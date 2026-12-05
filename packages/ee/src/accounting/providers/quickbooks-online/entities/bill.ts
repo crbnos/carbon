@@ -7,6 +7,7 @@ import {
   toBaseAmount
 } from "@carbon/database/accounting-currency";
 import type { KyselyTx } from "@carbon/database/client";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import { sql } from "kysely";
 import { billSendsTax } from "../../../core/bill-tax-plan";
 import {
@@ -21,7 +22,7 @@ import {
   type ShouldSyncContext
 } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
-import type { QboProvider } from "../provider";
+import { type QboProvider, qboCreateRetry } from "../provider";
 import { buildQboBillPayloadLines } from "./bill-lines";
 import {
   isQboUsCompany,
@@ -220,13 +221,15 @@ export class QboBillSyncer extends BaseEntitySyncer<
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     const seen = this.remoteMetaById.get(remoteId);
     const txMappingService = createMappingService(tx, this.companyId);
     await txMappingService.link("bill", localId, this.provider.id, remoteId, {
       remoteUpdatedAt:
         remoteUpdatedAt ?? parseQboDate(seen?.lastUpdatedTime) ?? undefined,
+      lastSyncedAt,
       ...(seen?.syncToken !== undefined
         ? { metadata: { syncToken: seen.syncToken } }
         : {})
@@ -630,7 +633,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
     }
 
     if (existingLocalId) {
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseInvoice")
         .set({
           supplierId,
@@ -645,7 +648,18 @@ export class QboBillSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseInvoiceStatus.from(data.status)
+            : purchaseInvoiceStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);
 
@@ -795,7 +809,11 @@ export class QboBillSyncer extends BaseEntitySyncer<
     const existingRemoteId = await this.getRemoteId(localId);
 
     if (!existingRemoteId) {
-      const created = await this.qboProvider.createBill(data);
+      const created = await this.qboProvider.createBill(
+        data,
+        this.createKey(localId),
+        qboCreateRetry(this.attemptCreateKey(localId), { refresh: true })
+      );
       this.rememberRemoteEntity(created);
       return created.Id;
     }

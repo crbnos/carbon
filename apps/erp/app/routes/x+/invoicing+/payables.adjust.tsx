@@ -12,7 +12,7 @@ import { path } from "~/utils/path";
 
 const adjustForm = z.object({ asOfDate: zfd.text(z.string().optional()) });
 
-// The new Draft journal entry opens in the editor, to review and post.
+/** The new Draft journal entry opens in the editor, to review and post. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(adjustForm).request(args);
   if ("invalid" in input) return input.invalid;

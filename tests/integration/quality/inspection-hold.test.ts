@@ -310,11 +310,17 @@ describe("goods-in inspection hold", () => {
       .where("stockTransferId", "=", result.created.id)
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
+    const received = await f.db
+      .selectFrom("receiptLine")
+      .select("id")
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
     expect(line).toMatchObject({
       fromStorageUnitId: inspectionUnit,
-      toStorageUnitId: shelf
+      toStorageUnitId: shelf,
+      receiptLineId: received.id
     });
-    expect(line.receiptLineId).not.toBeNull();
     const pick = await invokePosting(
       handlesOf(f.ctx),
       "post-stock-transfer",

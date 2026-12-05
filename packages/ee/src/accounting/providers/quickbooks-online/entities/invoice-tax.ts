@@ -12,6 +12,7 @@ import type {
 } from "../../../core/sales-document-components";
 import {
   buildTaxCodeMappingLookup,
+  TAX_DIRECTIONS,
   type TaxCodeMapping,
   type TaxDirection,
   type TaxRateOption
@@ -49,8 +50,19 @@ export async function loadQboInvoiceTaxCatalog(
   };
 }
 
-export function isQboUsCompany(catalog: QboInvoiceTaxCatalog): boolean {
+export function isQboUsCompany(
+  catalog: Pick<QboInvoiceTaxCatalog, "country">
+): boolean {
   return catalog.country.toUpperCase() === "US";
+}
+
+/**
+ * The directions a company's Carbon tax codes map to QuickBooks codes in. A
+ * US company tracks no purchase tax: its bills, purchase orders and vendor
+ * credits send no tax fields and read no purchase mapping.
+ */
+export function qboTaxDirections(country: string): readonly TaxDirection[] {
+  return country.toUpperCase() === "US" ? ["sales"] : TAX_DIRECTIONS;
 }
 
 /**
@@ -135,15 +147,88 @@ function directionRates(
 }
 
 /**
+ * The component rates of a US sales tax code: QuickBooks returns every US
+ * code as a tax group (`TaxGroup: true`, even with one rate), charged as the
+ * sum of its rates, each on the line's amount. Null when a component is
+ * missing, inactive, has no rate, or is charged on another tax.
+ */
+export function qboUsSalesRates(
+  catalog: Pick<QboInvoiceTaxCatalog, "taxRates">,
+  code: Qbo.TaxCode
+): Qbo.TaxRate[] | null {
+  const details = code.SalesTaxRateList?.TaxRateDetail ?? [];
+  if (code.Active === false || details.length === 0) return null;
+  const rates: Qbo.TaxRate[] = [];
+  for (const detail of details) {
+    if (
+      (detail.TaxTypeApplicable &&
+        detail.TaxTypeApplicable !== "TaxOnAmount") ||
+      (detail.TaxOnTaxOrder != null && detail.TaxOnTaxOrder !== 0)
+    )
+      return null;
+    const rate = catalog.taxRates.find(
+      (candidate) =>
+        candidate.Id === detail.TaxRateRef.value && candidate.Active !== false
+    );
+    if (!rate || !Number.isFinite(rate.RateValue)) return null;
+    rates.push(rate);
+  }
+  return rates;
+}
+
+/**
+ * The marker a US line with no tax goes out with. Intuit documents TAX and
+ * NON as protocol values, not catalog rows, so NON is offered as the 0% sales
+ * option whether or not the company's catalog lists it: an exempt Carbon code
+ * maps to it.
+ */
+export const QBO_US_NON_TAXABLE = "NON";
+
+/** A US code's charged percentage: the sum of its component rates. */
+function usSalesPercent(rates: readonly Qbo.TaxRate[]): number {
+  return round(rates.reduce((sum, rate) => sum + rate.RateValue!, 0));
+}
+
+/**
  * The mapping tab's options from the QuickBooks catalog: a code with exactly
  * one rate in the direction's list (SalesTaxRateList for sales,
  * PurchaseTaxRateList for purchases). `RateValue` is in percent points; the
- * option rate is a 0..1 fraction. Tax groups are not offered.
+ * option rate is a 0..1 fraction. Outside the US tax groups are not offered.
+ * A US company offers its sales codes, groups included, at the sum of their
+ * rates (`qboUsSalesRates`), and no purchase codes (`qboTaxDirections`).
  */
 export function qboTaxOptions(
-  catalog: Pick<QboInvoiceTaxCatalog, "taxCodes" | "taxRates">,
+  catalog: Pick<QboInvoiceTaxCatalog, "country" | "taxCodes" | "taxRates">,
   direction: TaxDirection
 ): TaxRateOption[] {
+  if (isQboUsCompany(catalog)) {
+    if (direction !== "sales") return [];
+    const nonTaxable = catalog.taxCodes.find(
+      (code) => code.Id === QBO_US_NON_TAXABLE
+    );
+    const groups = catalog.taxCodes.flatMap((code) => {
+      if (code.Id === QBO_US_NON_TAXABLE) return [];
+      const rates = qboUsSalesRates(catalog, code);
+      if (!rates) return [];
+      return [
+        {
+          id: code.Id,
+          name: code.Name ?? code.Id,
+          rate: usSalesPercent(rates) / 100,
+          direction
+        }
+      ];
+    });
+    return [
+      {
+        id: QBO_US_NON_TAXABLE,
+        name: nonTaxable?.Name ?? QBO_US_NON_TAXABLE,
+        rate: 0,
+        direction
+      },
+      ...groups
+    ];
+  }
   const rates = new Map(catalog.taxRates.map((rate) => [rate.Id, rate]));
   return catalog.taxCodes.flatMap((code) => {
     const details = directionRates(code, direction);
@@ -285,6 +370,76 @@ export function resolveQboLineTax(args: {
 }
 
 /**
+ * The QuickBooks code and rates one sales line goes out with
+ * (`resolveQboLineTax`). A US code may be a group of several rates
+ * (`qboUsSalesRates`); outside the US it has one.
+ */
+function resolveQboSalesLineTax(
+  args: Omit<Parameters<typeof resolveQboLineTax>[0], "direction">
+): { code: Qbo.TaxCode; rates: Qbo.TaxRate[] } {
+  if (!isQboUsCompany(args.catalog)) {
+    const { code, rate } = resolveQboLineTax({ ...args, direction: "sales" });
+    return { code, rates: [rate] };
+  }
+  const resolved = resolveProviderTaxRate({
+    documentId: args.documentId,
+    direction: "sales",
+    taxCodeId: args.taxCodeId,
+    taxPercent: args.taxPercent,
+    netAmount: args.netAmount,
+    taxAmount: args.taxAmount,
+    decimalPlaces: args.decimalPlaces,
+    mappings: args.mappings,
+    options: qboTaxOptions(args.catalog, "sales")
+  });
+  // An exempt code goes out at the NON marker, with no rate
+  // (`resolveProviderTaxRate` has checked the line charges no tax).
+  if (resolved.externalId === QBO_US_NON_TAXABLE) {
+    return { code: { Id: QBO_US_NON_TAXABLE }, rates: [] };
+  }
+  const code = args.catalog.taxCodes.find(
+    (candidate) => candidate.Id === resolved.externalId
+  );
+  const rates = code ? qboUsSalesRates(args.catalog, code) : null;
+  if (!code || !rates) {
+    throw taxWarning(
+      `QuickBooks tax code ${resolved.externalName} is not an active sales tax code`,
+      {
+        documentId: args.documentId,
+        taxCodeId: args.taxCodeId,
+        direction: "sales",
+        externalId: resolved.externalId
+      }
+    );
+  }
+  return { code, rates };
+}
+
+/**
+ * The tax lines QuickBooks books for a US transaction code: it recomputes them
+ * from the code, each rate on the transaction's taxable net rounded on its
+ * own, and ignores the amounts and `TotalTax` sent (seen on a US sandbox).
+ */
+function usTaxLines(
+  lines: ReadonlyArray<{ rates: readonly Qbo.TaxRate[]; netAmount: number }>,
+  decimalPlaces: number
+): Array<{ rate: Qbo.TaxRate; netAmount: number; taxAmount: number }> {
+  const byRate = new Map<string, { rate: Qbo.TaxRate; net: number }>();
+  for (const line of lines) {
+    for (const rate of line.rates) {
+      const total = byRate.get(rate.Id) ?? { rate, net: 0 };
+      total.net += line.netAmount;
+      byRate.set(rate.Id, total);
+    }
+  }
+  return [...byRate.values()].map(({ rate, net }) => ({
+    rate,
+    netAmount: net,
+    taxAmount: round((net * rate.RateValue!) / 100, decimalPlaces)
+  }));
+}
+
+/**
  * `TxnTaxDetail` from resolved lines: one `TaxLine` per QuickBooks rate, and
  * `TotalTax` their sum. A line at a mapped 0% rate (zero-rated, exempt) keeps
  * its tax line, so its net reaches the return; a line at the non-taxable code
@@ -402,17 +557,33 @@ export function resolveQboInvoiceTax(args: {
       .filter((line) => !line.taxCodeId)
       .map((line) => line.taxPercent)
   );
-  const resolved = new Map<number, { code: Qbo.TaxCode; rate?: Qbo.TaxRate }>();
+  const resolved = new Map<
+    number,
+    { code: Qbo.TaxCode; rates: Qbo.TaxRate[] }
+  >();
   for (const fraction of legacyRates) {
     if (!Number.isFinite(fraction) || fraction < 0)
       fail("Unsupported source fractional tax rate");
     if (fraction === 0 && isUS) continue;
     const percentage = round(fraction * 100);
-    let candidates: Array<{ code: Qbo.TaxCode; rate?: Qbo.TaxRate }> = [];
+    let candidates: Array<{ code: Qbo.TaxCode; rates: Qbo.TaxRate[] }> = [];
     for (const code of codes) {
+      if (isUS) {
+        const usRates = qboUsSalesRates(catalog, code);
+        if (
+          usRates &&
+          usRates.every(
+            (rate) =>
+              (rate.EffectiveTaxRate?.length ?? 0) === 0 && !rate.SpecialTaxType
+          ) &&
+          Math.abs(usSalesPercent(usRates) - percentage) <= EPSILON
+        )
+          candidates.push({ code, rates: usRates });
+        continue;
+      }
       const details = code.SalesTaxRateList?.TaxRateDetail ?? [];
       if (fraction === 0 && code.Taxable === false && details.length === 0) {
-        candidates.push({ code });
+        candidates.push({ code, rates: [] });
         continue;
       }
       if (details.length !== 1) continue;
@@ -433,7 +604,7 @@ export function resolveQboInvoiceTax(args: {
       )
         continue;
       if (Math.abs(round(rate.RateValue!) - percentage) <= EPSILON)
-        candidates.push({ code, rate });
+        candidates.push({ code, rates: [rate] });
     }
     // Several 0% codes (zero-rated, exempt, no VAT): an untaxed amount takes
     // the company's non-taxable code when it is one of them.
@@ -458,13 +629,17 @@ export function resolveQboInvoiceTax(args: {
   // Intuit's SDK quickstart documents TAX/NON; transaction rates still come
   // from the actual catalog resolved above.
   const marker = (taxable: boolean): Qbo.Ref => ({
-    value: taxable ? "TAX" : "NON"
+    value: taxable ? "TAX" : QBO_US_NON_TAXABLE
   });
   const lineTaxCodeRefs = new Map<string, Qbo.Ref>();
   const taxLines: Array<{
-    rate: Qbo.TaxRate | undefined;
+    rate: Qbo.TaxRate;
     netAmount: number;
     taxAmount: number;
+  }> = [];
+  const usTaxedLines: Array<{
+    rates: readonly Qbo.TaxRate[];
+    netAmount: number;
   }> = [];
   const transactionCodes = new Map<string, Qbo.TaxCode>();
   for (const line of document.components) {
@@ -472,9 +647,8 @@ export function resolveQboInvoiceTax(args: {
       fail("Non-finite document tax component");
     const taxCodeId = line.taxCodeId;
     const match = taxCodeId
-      ? resolveQboLineTax({
+      ? resolveQboSalesLineTax({
           documentId: document.invoiceId,
-          direction: "sales",
           taxCodeId,
           taxPercent: line.taxPercent,
           netAmount: line.netAmount,
@@ -506,22 +680,44 @@ export function resolveQboInvoiceTax(args: {
     if (line.taxPercent === 0 && (!taxCodeId || isUS)) continue;
     if (line.taxPercent !== 0)
       transactionCodes.set(match!.code.Id, match!.code);
-    taxLines.push({
-      rate: match!.rate,
-      netAmount: line.netAmount,
-      taxAmount: line.taxAmount
-    });
+    if (isUS) {
+      usTaxedLines.push({ rates: match!.rates, netAmount: line.netAmount });
+      continue;
+    }
+    for (const rate of match!.rates) {
+      taxLines.push({
+        rate,
+        netAmount: line.netAmount,
+        taxAmount: line.taxAmount
+      });
+    }
   }
   if (isUS && transactionCodes.size > 1)
     fail("US invoices support only one transaction tax code", [
       ...transactionCodes.values()
     ]);
-  const detail = buildQboTxnTaxDetail(taxLines, document.decimalPlaces);
+  const detail = buildQboTxnTaxDetail(
+    isUS ? usTaxLines(usTaxedLines, document.decimalPlaces) : taxLines,
+    document.decimalPlaces
+  );
   const totalTax = detail?.TotalTax ?? 0;
-  if (
-    !Number.isFinite(document.totalTax) ||
-    Math.abs(totalTax - document.totalTax) > EPSILON
-  )
+  if (!Number.isFinite(document.totalTax))
+    fail("Native tax detail does not reconcile to the document tax total");
+  // A US code of several rates is booked at each rate rounded on its own,
+  // which can differ from Carbon's tax by a cent: never book a different
+  // amount than Carbon's.
+  if (isUS && Math.abs(totalTax - document.totalTax) > EPSILON) {
+    const [code] = transactionCodes.values();
+    const severalRates = (detail?.TaxLine?.length ?? 0) > 1;
+    fail(
+      `QuickBooks would book ${totalTax} tax with tax code ${code?.Name ?? code?.Id} where Carbon has ${document.totalTax}${
+        severalRates
+          ? ", because it rounds each of the code's rates on its own. Map the Carbon tax code to a QuickBooks code with one combined rate"
+          : ""
+      }`
+    );
+  }
+  if (Math.abs(totalTax - document.totalTax) > EPSILON)
     fail("Native tax detail does not reconcile to the document tax total");
   if (!detail) return { lineTaxCodeRefs, txnTaxDetail: undefined };
   const [transactionCode] = transactionCodes.values();

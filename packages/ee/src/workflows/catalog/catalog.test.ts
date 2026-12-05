@@ -90,8 +90,18 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
   });
 
   it("answers for created and deleted, and has no generic updated event", () => {
-    expect(catalog.getEvent("purchaseOrder.created")).toBeDefined();
-    expect(catalog.getEvent("purchaseOrder.deleted")).toBeDefined();
+    const lifecycle = (id: string, operation: string) => ({
+      id,
+      match: { table: "purchaseOrder", operation },
+      outputs: { record: { kind: "entity", of: "purchaseOrder" } },
+      permission: "purchasing.purchaseOrders"
+    });
+    expect(catalog.getEvent("purchaseOrder.created")).toEqual(
+      lifecycle("purchaseOrder.created", "INSERT")
+    );
+    expect(catalog.getEvent("purchaseOrder.deleted")).toEqual(
+      lifecycle("purchaseOrder.deleted", "DELETE")
+    );
     expect(catalog.getEvent("purchaseOrder.updated")).toBeUndefined();
   });
 
@@ -224,8 +234,18 @@ describe("createWorkflowCatalog — entity properties", () => {
   it("describes reference-only entities", () => {
     const user = need(catalog.getEntity("user"), "user entity");
     expect(user.properties.email).toEqual({ kind: "primitive", of: "string" });
-    expect(catalog.getEntity("jobOperation")).toBeDefined();
-    expect(catalog.getEntity("location")).toBeDefined();
+    expect(catalog.getEntity("jobOperation")).toMatchObject({
+      name: "jobOperation",
+      display: ["description"],
+      permission: { "production.jobs": "View" },
+      properties: { assignee: { kind: "entity", of: "user" } }
+    });
+    expect(catalog.getEntity("location")).toMatchObject({
+      name: "location",
+      display: ["name"],
+      permission: { "resources.locations": "View" },
+      properties: { name: { kind: "primitive", of: "string" } }
+    });
   });
 });
 
@@ -317,7 +337,7 @@ describe("the per-company overlay", () => {
       createWorkflowCatalog(overlay).getEntity("salesOrder")?.properties;
     expect(properties?.["customFields.cf_1"]).toEqual(t.string);
     // The shipped columns are still there.
-    expect(properties?.status).toBeDefined();
+    expect(properties?.status).toEqual(t.string);
   });
 
   // A customer must not be able to shadow a real column.
@@ -345,7 +365,10 @@ describe("the per-company overlay", () => {
       required: false,
       choices: ["Low", "High"]
     });
-    expect(inputs?.salesOrder).toBeDefined();
+    expect(inputs?.salesOrder).toEqual({
+      type: { kind: "entity", of: "salesOrder" },
+      required: true
+    });
   });
 
   it("returns the customer's own name as the property label", () => {

@@ -59,8 +59,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// Answers with the result rather than redirecting, so a drawer opened
-// outside the item page (a supplier's parts, a change notice) stays put.
+/**
+ * Answers with the result rather than redirecting, so a drawer opened
+ * outside the item page (a supplier's parts, a change notice) stays put.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(supplierPartFormValidator).request(args, {
     params: ["itemId", "supplierPartId"]

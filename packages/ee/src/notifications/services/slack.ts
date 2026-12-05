@@ -49,7 +49,6 @@ export class SlackNotificationService implements NotificationService {
           companyId: event.companyId,
           id: event.data.id,
           status: event.data.status,
-          // @ts-expect-error - it's cool
           taskType: event.data.type,
           userId: event.userId
         });

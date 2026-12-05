@@ -17,6 +17,13 @@ import {
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
+import {
+  approvalRequestStatus,
+  purchaseOrderForceDeleteRequestStatus,
+  purchaseOrderStatus,
+  supplierQuoteStatus,
+  supplierSupplierStatus
+} from "@carbon/database/lifecycle";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
   convertUnitPrice,
@@ -27,6 +34,7 @@ import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
   approveRequest,
   canApproveRequest,
+  getAdminApprovers,
   getApprovalRuleByAmount,
   getApproverUserIdsForRule,
   getLatestApprovalRequestForDocument,
@@ -98,8 +106,8 @@ import {
   applyPurchasingPlanningActionsGate,
   plannedOrderChangePages
 } from "~/modules/production/production.utils";
-import { pegMovesForSettledActions } from "~/modules/projects/peg-transfer-plan";
 import {
+  pegMovesForSettledActions,
   applyTransferPlanningActions,
   checkProjectBudget,
   getPlanningSegmentOwners,
@@ -110,6 +118,9 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import {
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   incoterms,
   optionalTiptapDoc,
   purchaseOrderExternalNotesNote,
@@ -127,7 +138,7 @@ import {
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { fromServerFn } from "../shared/shared.service";
+import { designatedApproverId, fromServerFn } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,
@@ -362,7 +373,8 @@ export const cancelPurchasingRfq = defineServiceFn({
         .from("supplierQuote")
         .update({ status: "Cancelled", updatedBy: ctx.auditUserId })
         .in("id", quoteIds)
-        .eq("companyId", ctx.company.id);
+        .eq("companyId", ctx.company.id)
+        .in("status", supplierQuoteStatus.from("Cancelled"));
       if (quotes.error) {
         logger.error("Failed to cancel the RFQ's supplier quotes", {
           companyId: ctx.company.id,
@@ -1087,28 +1099,33 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       return ctx.error("internal", "Failed to save quote prices", failed.error);
     }
 
-    const submitted = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Active",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            lastSubmittedBy: submittedBy,
-            lastSubmittedByEmail: submittedByEmail,
-            lastSubmittedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const submitted = await client
+      .from("supplierQuote")
+      .update({
+        status: "Active",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          lastSubmittedBy: submittedBy,
+          lastSubmittedByEmail: submittedByEmail,
+          lastSubmittedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", companyId)
+      .in("status", supplierQuoteStatus.from("Active"))
+      .select("id");
     if (submitted.error) {
       return ctx.error(
         "internal",
         "Failed to submit the quote",
         submitted.error
+      );
+    }
+    if (submitted.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Active")
       );
     }
 
@@ -1165,29 +1182,34 @@ export const declineDigitalSupplierQuote = defineServiceFn({
     if (quote instanceof CarbonError) return quote;
 
     const now = datetime.timestamp();
-    const declined = await requireAffected(
-      client
-        .from("supplierQuote")
-        .update({
-          status: "Declined",
-          updatedAt: now,
-          externalNotes: {
-            ...((quote.externalNotes as Record<string, unknown>) || {}),
-            declineNote: note ?? null,
-            declinedBy: submittedBy,
-            declinedByEmail: submittedByEmail,
-            declinedAt: now
-          }
-        })
-        .eq("id", supplierQuoteId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
+    const declined = await client
+      .from("supplierQuote")
+      .update({
+        status: "Declined",
+        updatedAt: now,
+        externalNotes: {
+          ...((quote.externalNotes as Record<string, unknown>) || {}),
+          declineNote: note ?? null,
+          declinedBy: submittedBy,
+          declinedByEmail: submittedByEmail,
+          declinedAt: now
+        }
+      })
+      .eq("id", supplierQuoteId)
+      .eq("companyId", ctx.company.id)
+      .in("status", supplierQuoteStatus.from("Declined"))
+      .select("id");
     if (declined.error) {
       return ctx.error(
         "internal",
         "Failed to decline the quote",
         declined.error
+      );
+    }
+    if (declined.data.length === 0) {
+      return ctx.error(
+        "rule",
+        supplierQuoteStatus.refusal(quote.status, "Declined")
       );
     }
 
@@ -1293,6 +1315,7 @@ export const requestSupplierApproval = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Pending"))
         .select("id")
     );
     if (update.error) {
@@ -1359,6 +1382,7 @@ export const deactivateSupplier = defineServiceFn({
         })
         .eq("id", supplierId)
         .eq("companyId", companyId)
+        .in("supplierStatus", supplierSupplierStatus.from("Inactive"))
         .select("id")
     );
     if (update.error) {
@@ -2479,16 +2503,17 @@ const NOT_ADMIN_FORCE_DELETE =
  * @remarks
  * An Admin override for an order the normal delete refuses (a released
  * order, or one in approval the caller did not request). The caller must be
- * an Admin, give a reason and type the order's number. Nothing is deleted
- * here: the request and its `approvalRequest` (type
- * `purchaseOrderForceDelete`) are opened, and the other Admins are notified.
- * Another Admin approves it with `decidePurchaseOrderForceDelete`, which also
+ * an Admin, give a reason and type the order's number. The request and its
+ * `approvalRequest` (type `purchaseOrderForceDelete`) are opened and the
+ * other Admins notified; when the caller is the only Admin who can approve,
+ * it is approved at once. Approving (`decidePurchaseOrderForceDelete`) also
  * reverses the order's receipts. Refused while a shipment, invoice or
  * prepayment still names the order (`purchaseOrderForceDeleteBlockerMessage`),
  * while a receipt is being posted, or when stock a receipt brought in was
  * since used (it cannot be un-received). One open request per order.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `purchaseOrderReadableId`.
  */
 export const requestPurchaseOrderForceDelete = defineServiceFn({
   input: z.object({
@@ -2497,17 +2522,32 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .string()
       .trim()
       .min(PURCHASE_ORDER_FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: { "purchasing.purchaseOrders": "Full" },
 
-  async run(ctx, { purchaseOrderId, reason, confirmation }) {
+  async run(ctx, { purchaseOrderId, reason, confirmation, approverId }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
-      return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) return ctx.error("forbidden", NOT_ADMIN_FORCE_DELETE);
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const order = await db
@@ -2572,6 +2612,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -2604,10 +2645,23 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       event: "Requested",
       purchaseOrderId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decidePurchaseOrderForceDelete(ctx, {
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      purchaseOrderReadableId: order.purchaseOrderId
+    };
   }
 });
 
@@ -2647,7 +2701,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
   async run(ctx, { requestId, decision, notes }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -2680,27 +2734,47 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
       });
     };
     if (decision === "approve") {
+      const readPending = () =>
+        system
+          .selectFrom("purchaseOrderForceDeleteRequest")
+          .select([
+            "status",
+            "requestedBy",
+            "purchaseOrderId",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
+          ])
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+      const pending = await readPending();
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = purchaseOrderForceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
-      const pending = await system
-        .selectFrom("purchaseOrderForceDeleteRequest")
-        .select(["status", "requestedBy", "purchaseOrderId"])
-        .where("id", "=", requestId)
-        .where("companyId", "=", companyId)
-        .executeTakeFirst();
-      if (!pending) {
-        return ctx.error("notFound", "Force delete request not found");
-      }
       if (!claimed) {
+        const current = (await readPending()) ?? pending;
         return ctx.error(
           "rule",
           purchaseOrderForceDeleteApprovalRefusal({
-            status: pending.status,
-            requestedBy: pending.requestedBy,
+            status: current.status,
+            requestedBy: current.requestedBy,
+            approverId: current.approverId,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -2762,7 +2836,11 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             "requestedBy",
             "purchaseOrderId",
             "purchaseOrderReadableId",
-            "decidedBy"
+            "decidedBy",
+            designatedApproverId(
+              "purchaseOrderForceDelete",
+              "purchaseOrderForceDeleteRequest.id"
+            )
           ])
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
@@ -2782,8 +2860,9 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           const refusal = purchaseOrderForceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }
@@ -2910,6 +2989,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", approval.id)
           .where("companyId", "=", companyId)
+          .where("status", "in", approvalRequestStatus.from(decided))
           .execute();
         await db
           .updateTable("purchaseOrderForceDeleteRequest")
@@ -2923,6 +3003,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           })
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            purchaseOrderForceDeleteRequestStatus.from(
+              decision === "approve" ? "Executed" : "Rejected"
+            )
+          )
           .execute();
 
         if (decision === "approve" && request.purchaseOrderId) {
@@ -3031,6 +3118,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          purchaseOrderForceDeleteRequestStatus.from("Cancelled")
+        )
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -3038,7 +3130,11 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .where("documentType", "=", "purchaseOrderForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });
@@ -3174,14 +3270,19 @@ export const reopenPurchaseOrder = defineServiceFn({
           });
         }
         if (!createRevision) {
-          await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+          const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
             id: purchaseOrderId,
             companyId,
             status,
             assignee: undefined,
             updatedBy: userId
           });
-          return false;
+          return rows === 0
+            ? tx.error(
+                "rule",
+                purchaseOrderStatus.refusal(currentStatus, status)
+              )
+            : false;
         }
         const rows = await service.reopenPurchaseOrderAsRevision(
           tx.asSystem.pg,
@@ -3250,19 +3351,23 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
           userId: ctx.auditUserId,
           purchaseOrderIds: [purchaseOrderId]
         });
-        await service.setPurchaseOrderStatus(tx.asSystem.pg, {
+        const rows = await service.setPurchaseOrderStatus(tx.asSystem.pg, {
           id: purchaseOrderId,
           companyId: ctx.company.id,
           status: "Closed",
           assignee: null,
           updatedBy: ctx.auditUserId
         });
+        if (rows === 0) {
+          return tx.error("rule", purchaseOrderStatus.refusal(null, "Closed"));
+        }
         return requests.length;
       })
       .catch((err) =>
         ctx.error("internal", "Failed to update purchasing order status", err)
       );
     if (closed instanceof CarbonError) return closed;
+    if (closed.error) return closed.error;
     if (closed.data) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
@@ -3485,11 +3590,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           })
         )
         .catch((err) =>
-          ctx.error(
-            "internal",
-            "Failed to submit the purchase order for approval",
-            err
-          )
+          err instanceof InvalidInputError
+            ? ctx.error("rule", err.message, err)
+            : ctx.error(
+                "internal",
+                "Failed to submit the purchase order for approval",
+                err
+              )
         );
       if (submitted instanceof CarbonError) return submitted;
       trackWorkEvent(
@@ -3532,11 +3639,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       userId
     );
     if (finalize.error) {
-      return ctx.error(
-        "internal",
-        "Failed to finalize purchase order",
-        finalize.error
-      );
+      return finalize.error instanceof InvalidInputError
+        ? ctx.error("rule", finalize.error.message, finalize.error)
+        : ctx.error(
+            "internal",
+            "Failed to finalize purchase order",
+            finalize.error
+          );
     }
     trackWorkEvent(
       "purchase_order_finalized",

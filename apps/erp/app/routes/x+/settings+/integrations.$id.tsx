@@ -606,7 +606,12 @@ async function getTaxRateTabData(
           .map((mapping) =>
             buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
           ),
-    unmapped: computeUnmappedTaxCodes({ usage, mappings }),
+    directions: provider.directions,
+    unmapped: computeUnmappedTaxCodes({
+      usage,
+      mappings,
+      directions: provider.directions
+    }),
     // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
     unmappedFallbackDirections: noTaxCodeFallback
       ? unmappedNoTaxCodeDirections(usage, mappings)
@@ -1241,8 +1246,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The drawer's tabs post one intent each; the settings form itself posts
-// none and installs or updates the integration.
+/**
+ * The drawer's tabs post one intent each; the settings form itself posts
+ * none and installs or updates the integration.
+ */
 export async function action(args: ActionFunctionArgs) {
   const intent = (await args.request.clone().formData()).get("intent");
   const params = { params: ["id"] as const };
@@ -1432,7 +1439,7 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     })
   ) {
     // The connect route's refusal: the integrations page resolves the code to
-    // translated copy (`integration-errors.ts`).
+    // translated copy (`integrationErrors` in `settings.utils.ts`).
     throw redirect(
       `${path.to.integrations}?integration=${integrationId}&error=coming-soon`
     );
@@ -1940,6 +1947,7 @@ export default function IntegrationRoute() {
           mappings={taxRates.mappings}
           staleMappingKeys={taxRates.staleMappingKeys}
           unmapped={taxRates.unmapped}
+          directions={taxRates.directions}
           unmappedFallbackDirections={taxRates.unmappedFallbackDirections}
           proposals={taxRates.proposals}
         />

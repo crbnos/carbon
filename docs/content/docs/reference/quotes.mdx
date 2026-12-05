@@ -49,6 +49,15 @@ A companion [customer portal](/docs/reference/customer-portal) then shows the bu
 
 Converting a quote, internally or by the customer accepting, builds a sales order from its lines at the negotiated price. It opens at **To Ship and Invoice** when a line ships physical goods, or **To Invoice** for a service-only order with nothing to ship. The quote itself flips to **Ordered**, or **Partial** if only some lines converted.
 
+### Checking delivery before you convert
+
+When the [delivery date check](/docs/reference/sales-orders#delivery-date-check) is on, a quote shows whether each quantity can be delivered on time before you convert it. The date checked is today plus the quantity's lead time, the promised date the order line gets when you convert. Each quantity is checked alone, at the level, location and method its order line will have.
+
+- On a Draft or Sent quote, the line's pricing table has a **"Delivery"** row under **"Lead Time"**. A green **"On time"** badge means the date passes. An orange **"Earliest"** badge names the earliest date that passes; its tooltip says what blocks the date. Changing a lead time checks it again.
+- When you mark the quote won, the **"Lead Time"** column of each line shows the same badge for each quantity.
+
+The check only warns. To promise an earliest date, raise that quantity's lead time before you convert.
+
 <Callout type="info">
 There's no path from a quote straight to a production job. A <Term id="job">job</Term> is raised from a *sales order* line, so the sequence is always quote → order → job.
 </Callout>

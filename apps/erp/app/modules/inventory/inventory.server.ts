@@ -11,6 +11,12 @@ import {
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
+import {
+  pickingListStatus,
+  receiptStatus,
+  shipmentStatus,
+  warehouseTransferStatus
+} from "@carbon/database/lifecycle";
 import * as materialRequests from "@carbon/database/material-request";
 import { EPSILON, round } from "@carbon/database/precision";
 import { syncReceiptBatchQuantities } from "@carbon/database/receipt-batch-numbers";
@@ -26,6 +32,7 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { getOverReceiptViolations } from "@carbon/utils/receiving";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -496,7 +503,7 @@ export const postReceipt = defineServiceFn({
       .update({ status: "Pending" })
       .eq("id", receiptId)
       .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
+      .in("status", receiptStatus.from("Pending", ["Draft", "Pending"]))
       .select("id");
     if (pending.error) {
       return ctx.error("internal", "Failed to post receipt", pending.error);
@@ -504,7 +511,7 @@ export const postReceipt = defineServiceFn({
     if (!pending.data?.length) {
       return ctx.error(
         "conflict",
-        "This receipt has already been posted or voided"
+        receiptStatus.refusal(receipt.data.status, "Pending")
       );
     }
 
@@ -515,7 +522,7 @@ export const postReceipt = defineServiceFn({
         .update({ status: "Draft" })
         .eq("id", receiptId)
         .eq("companyId", companyId)
-        .eq("status", "Pending");
+        .in("status", receiptStatus.from("Draft", ["Pending"]));
 
     let failure: CarbonError | null = null;
     try {
@@ -2016,16 +2023,13 @@ export const postShipment = defineServiceFn({
       .update({ status: "Pending" })
       .eq("id", shipmentId)
       .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
+      .in("status", shipmentStatus.from("Pending", ["Draft", "Pending"]))
       .select("id");
     if (pending.error) {
       return ctx.error("internal", "Failed to post shipment", pending.error);
     }
     if (!pending.data?.length) {
-      return ctx.error(
-        "conflict",
-        "This shipment has already been posted or voided"
-      );
+      return ctx.error("conflict", shipmentStatus.refusal(null, "Pending"));
     }
 
     // Only from Pending: a concurrent post that won must stay Posted.
@@ -2035,7 +2039,7 @@ export const postShipment = defineServiceFn({
         .update({ status: "Draft" })
         .eq("id", shipmentId)
         .eq("companyId", companyId)
-        .eq("status", "Pending");
+        .in("status", shipmentStatus.from("Draft", ["Pending"]));
 
     let failure: CarbonError | null = null;
     let splitEntityIds: string[] = [];
@@ -3349,7 +3353,7 @@ export const setWarehouseTransferStatus = defineServiceFn({
   async run(ctx, { id, status, acknowledged }) {
     const transfer = await ctx.asCaller.supabase
       .from("warehouseTransfer")
-      .select("id")
+      .select("id, status")
       .eq("id", id)
       .eq("companyId", ctx.company.id)
       .maybeSingle();
@@ -3395,6 +3399,12 @@ export const setWarehouseTransferStatus = defineServiceFn({
       status,
       ctx.auditUserId
     );
+    if (update.error?.code === NOT_APPLIED_CODE) {
+      return ctx.error(
+        "rule",
+        warehouseTransferStatus.refusal(transfer.data.status, status)
+      );
+    }
     if (update.error) {
       return ctx.error(
         "internal",
@@ -4053,6 +4063,12 @@ export const setPickingListStatus = defineServiceFn({
       finalStatus,
       ctx.auditUserId
     );
+    if (update.error?.code === NOT_APPLIED_CODE) {
+      return ctx.error(
+        "rule",
+        pickingListStatus.refusal(current.data.status, finalStatus)
+      );
+    }
     if (update.error) {
       return ctx.error(
         "internal",

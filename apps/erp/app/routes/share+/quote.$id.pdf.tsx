@@ -22,8 +22,10 @@ import {
 
 const logger = getLogger("erp", "share", "digital-quote");
 
-// The PDF the quote was finalized with, for the customer holding its share
-// link. The path comes from the quote's own document row, never the request.
+/**
+ * The PDF the quote was finalized with, for the customer holding its share
+ * link. The path comes from the quote's own document row, never the request.
+ */
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) return new Response(null, { status: 404 });

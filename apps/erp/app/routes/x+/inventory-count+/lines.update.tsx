@@ -8,8 +8,10 @@ import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { inventoryCountLineValidator } from "~/modules/inventory/inventory.models";
 
-// Inline count entry persists one line at a time. The Draft-only guard is part
-// of the operation's single UPDATE, so a concurrent Confirm cannot slip in.
+/**
+ * Inline count entry persists one line at a time. The Draft-only guard is part
+ * of the operation's single UPDATE, so a concurrent Confirm cannot slip in.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventoryCountLineValidator).request(args);
   if ("invalid" in input) return input.invalid;

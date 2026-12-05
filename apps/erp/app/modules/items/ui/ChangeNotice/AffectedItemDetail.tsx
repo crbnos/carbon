@@ -50,13 +50,15 @@ const changeTypeOptions = changeNoticeChangeTypes.map((c) => ({
   label: c
 }));
 
-// The affected-item line detail: everything about the ONE selected affected item,
-// unwrapped from a single card into as many standalone cards as the change needs
-// (no tabs). Change Type comes first (carrying the item identity + remove), then
-// Part Supersession (cutover) right under it, the read-only Changes diff,
-// Properties, Supplier Parts, the method cards (BillOfMaterial / BillOfProcess,
-// which self-card), then Files + CAD Model (Revision / New Part) after the method
-// cards.
+/**
+ * The affected-item line detail: everything about the ONE selected affected item,
+ * unwrapped from a single card into as many standalone cards as the change needs
+ * (no tabs). Change Type comes first (carrying the item identity + remove), then
+ * Part Supersession (cutover) right under it, the read-only Changes diff,
+ * Properties, Supplier Parts, the method cards (BillOfMaterial / BillOfProcess,
+ * which self-card), then Files + CAD Model (Revision / New Part) after the method
+ * cards.
+ */
 export default function AffectedItemDetail({
   changeOrderId,
   affected,

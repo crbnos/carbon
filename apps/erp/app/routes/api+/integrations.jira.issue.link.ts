@@ -14,7 +14,7 @@ import { linkJiraIssue, unlinkJiraIssue } from "~/modules/shared/shared.server";
 
 const jira = getJiraClient();
 
-// POST links an existing Jira issue, DELETE unlinks it.
+/** POST links an existing Jira issue, DELETE unlinks it. */
 export async function action(args: ActionFunctionArgs) {
   if (args.request.method === "DELETE") {
     const input = await validator(unlinkJiraIssue.input).request(args, {

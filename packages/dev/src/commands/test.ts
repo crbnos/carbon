@@ -16,10 +16,12 @@ import {
   statSync,
   writeFileSync
 } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { intro, log as clackLog, outro } from "@clack/prompts";
+import { allSettled } from "better-all";
 import { execa } from "execa";
 import { join } from "pathe";
 import pc from "picocolors";
@@ -57,6 +59,9 @@ export type TestOptions = {
   headed: boolean;
   erpImage?: string;
   mesImage?: string;
+  /** E2E: each app's `build` folder is here already (CI restores it): start
+   *  it as it is. */
+  built?: boolean;
   /** What follows `--`: the runner's own arguments. */
   args: string[];
 };
@@ -341,14 +346,46 @@ async function integrationSuite(
   };
 }
 
-/** The Playwright image of the version the e2e runner drives. */
-function runnerImage(root: string): string {
-  const fromE2e = createRequire(join(root, "tests/package.json"));
-  const fromWeb = createRequire(fromE2e.resolve("@e2e-dev/web"));
+/** The Playwright image of the version the browser tests run on. */
+async function runnerImage(root: string): Promise<string> {
+  const fromE2e = createRequire(join(root, "tests/e2e/package.json"));
   const { version } = JSON.parse(
-    readFileSync(fromWeb.resolve("playwright-core/package.json"), "utf8")
+    await readFile(fromE2e.resolve("@playwright/test/package.json"), "utf8")
   ) as { version: string };
   return `mcr.microsoft.com/playwright:v${version}-noble`;
+}
+
+/** Playwright's arguments, with the two it does not know taken out:
+ *  `--changed-since <ref>`, by which the config picks the tests a change
+ *  reaches, and `--also <files>`, test files of tests/e2e run beside them
+ *  (the ones that failed in the run before). */
+export function runnerArgs(args: readonly string[]): {
+  args: string[];
+  changedSince?: string;
+  also?: string[];
+} {
+  let rest = [...args];
+  const take = (option: string, problem: string) => {
+    const at = rest.indexOf(option);
+    if (at < 0) return undefined;
+    const value = rest[at + 1];
+    if (!value || value.startsWith("-")) throw new Error(problem);
+    rest = rest.toSpliced(at, 2);
+    return value;
+  };
+  const changedSince = take(
+    "--changed-since",
+    "--changed-since takes a git ref"
+  );
+  const also = take(
+    "--also",
+    "--also takes test files of tests/e2e, comma-separated"
+  );
+  return {
+    args: rest,
+    ...(changedSince ? { changedSince } : {}),
+    ...(also ? { also: also.split(",").filter(Boolean) } : {})
+  };
 }
 
 /** Whether a container on the host network reaches this machine's ports:
@@ -395,52 +432,82 @@ async function waitForLogin(url: string, timeoutMs = 120_000) {
   throw new Error(`the ERP did not answer ${url}/login`);
 }
 
+/** Whether the e2e suite builds the apps first: not when it tests images, nor
+ *  when it is told the build is here. */
+export function buildsApps(
+  options: Pick<TestOptions, "erpImage" | "built">
+): boolean {
+  return !options.erpImage && !options.built;
+}
+
 async function e2eSuite(
   root: string,
   options: TestOptions,
   running: Running
 ): Promise<Ended> {
-  const image = runnerImage(root);
-  // Pulled first, with no time limit: the probe below runs the image and has
-  // one, and a first pull can take longer than the probe may.
-  if (!options.headed) {
-    const inspected = await execa("docker", ["image", "inspect", image], {
-      reject: false
-    });
-    if (inspected.exitCode !== 0) {
+  // The runner image, the stack and the build need nothing of each other, so
+  // they start together; the probe waits for the image, and the apps below for
+  // the stack and the build. Every one ends before a failure is thrown: one
+  // still starting would leave its stack up after the run stopped.
+  const startup = await allSettled({
+    async image() {
+      const image = await runnerImage(root);
+      // Pulled with no time limit: the probe runs the image and has one, and
+      // a first pull can take longer than the probe may.
+      if (options.headed) return image;
+      const inspected = await execa("docker", ["image", "inspect", image], {
+        reject: false
+      });
+      if (inspected.exitCode !== 0) {
+        const start = performance.now();
+        await execa("docker", ["pull", "--quiet", image]);
+        log(`pulled ${image} in ${seconds(start)}`);
+      }
+      return image;
+    },
+    async networking() {
+      if (options.headed) return;
+      if (!(await hostNetworking(await this.$.image))) {
+        throw new Error(
+          "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
+        );
+      }
+    },
+    async stack() {
+      const stack = await startTestStack({ root, services: "e2e", log });
+      // Stopped with the run whatever else fails.
+      running.stacks.push(stack);
+      return stack;
+    },
+    async built() {
+      if (!buildsApps(options)) return;
       const start = performance.now();
-      await execa("docker", ["pull", "--quiet", image]);
-      log(`pulled ${image} in ${seconds(start)}`);
+      const built = await runInherit(
+        "pnpm",
+        [
+          "exec",
+          "turbo",
+          "run",
+          "build",
+          "--filter=erp",
+          "--filter=mes",
+          "--output-logs=errors-only"
+        ],
+        root
+      );
+      if (!built) throw new Error("the apps did not build");
+      log(`built the apps in ${seconds(start)}`);
     }
+  });
+  for (const task of Object.values(startup)) {
+    if (task.status === "rejected") throw task.reason;
   }
-  if (!options.headed && !(await hostNetworking(image))) {
-    throw new Error(
-      "Turn on host networking: Docker Desktop → Settings → Resources → Network → Enable host networking."
-    );
-  }
-  const stack = await startTestStack({ root, services: "e2e", log });
-  running.stacks.push(stack);
+  const image = startup.image.status === "fulfilled" ? startup.image.value : "";
+  const stack =
+    startup.stack.status === "fulfilled" ? startup.stack.value : undefined;
+  if (!stack) throw new Error("the browser stack did not start");
   const ports = stack.appPorts;
   if (!ports) throw new Error("the browser stack has no app ports");
-
-  if (!options.erpImage) {
-    const start = performance.now();
-    const built = await runInherit(
-      "pnpm",
-      [
-        "exec",
-        "turbo",
-        "run",
-        "build",
-        "--filter=erp",
-        "--filter=mes",
-        "--output-logs=errors-only"
-      ],
-      root
-    );
-    if (!built) throw new Error("the apps did not build");
-    log(`built the apps in ${seconds(start)}`);
-  }
 
   const env = appEnv(stack.addresses, stack.jwt, ports);
   // Through execa: its `cleanup` stops the apps if crbn itself dies.
@@ -469,11 +536,16 @@ async function e2eSuite(
   await waitForLogin(env.ERP_URL ?? "");
   log(`the apps answer in ${seconds(start)} (log: tests/e2e/.e2e/app.log)`);
 
+  const { args, changedSince, also } = runnerArgs(options.args);
   const runnerEnv = {
     CARBON_TEST_ERP_URL: env.ERP_URL ?? "",
     CARBON_TEST_MES_URL: env.MES_URL ?? "",
     CARBON_TEST_EMAIL: TEST_USER_EMAIL,
-    E2E_TELEMETRY_DISABLED: "1",
+    ...(stack.addresses.mailPort
+      ? { CARBON_TEST_MAIL_URL: `http://127.0.0.1:${stack.addresses.mailPort}` }
+      : {}),
+    ...(changedSince ? { CARBON_TEST_CHANGED_SINCE: changedSince } : {}),
+    ...(also ? { CARBON_TEST_ALSO: also.join(",") } : {}),
     ...(process.env.CARBON_TEST_SOURCE_URL
       ? { CARBON_TEST_SOURCE_URL: process.env.CARBON_TEST_SOURCE_URL }
       : {}),
@@ -492,8 +564,8 @@ async function e2eSuite(
   if (options.headed) {
     return ended(
       await runInherit(
-        join(e2eDir, "node_modules/.bin/e2e"),
-        ["run", "--headed", ...options.args],
+        join(e2eDir, "node_modules/.bin/playwright"),
+        ["test", "--headed", ...args],
         e2eDir,
         runnerEnv
       )
@@ -536,9 +608,9 @@ async function e2eSuite(
       "-w",
       e2eDir,
       image,
-      "node_modules/.bin/e2e",
-      "run",
-      ...options.args
+      "node_modules/.bin/playwright",
+      "test",
+      ...args
     ],
     root,
     runnerEnv

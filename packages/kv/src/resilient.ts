@@ -32,7 +32,9 @@ function logReconnected(): void {
   }
 }
 
-// Never null: returning null ends ioredis reconnection permanently, defeating auto-recovery.
+/**
+ * Never null: returning null ends ioredis reconnection permanently, defeating auto-recovery.
+ */
 export const reconnectStrategy = (times: number): number =>
   Math.min(times * 200, 5000);
 
@@ -137,7 +139,9 @@ function linkOf(client: Redis): Link {
   };
 }
 
-// Proxy the client so an unreachable Redis degrades (reads null, collections [], writes null) instead of throwing.
+/**
+ * Proxy the client so an unreachable Redis degrades (reads null, collections [], writes null) instead of throwing.
+ */
 export function withResilience(client: Redis): Redis {
   const link = linkOf(client);
   // Only a Redis command is skipped while down: `on`, `duplicate` and the

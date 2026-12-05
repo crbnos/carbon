@@ -138,8 +138,10 @@ export const CO_TYPE_NAMES = new Set<string>(
 export const CO_ACTION_NAMES = new Set<string>(
   changeOrderRequiredActions.map((a) => a.name)
 );
-// Any catalog unit, not only the seeded ones: the apply adds the units a
-// dataset uses (ensureUnitsOfMeasure).
+/**
+ * Any catalog unit, not only the seeded ones: the apply adds the units a
+ * dataset uses (ensureUnitsOfMeasure).
+ */
 export const UOM_CODES = new Set<string>(
   unitOfMeasureCatalog.map((u) => u.code)
 );

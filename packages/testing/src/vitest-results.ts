@@ -10,6 +10,10 @@ export interface VitestJson {
   testResults: readonly {
     name: string;
     endTime: number;
+    /** "failed" too for a file that failed before its tests ran: an import
+     *  that throws, a hook that fails. Its `message` says why. */
+    status?: string;
+    message?: string;
     assertionResults: readonly {
       ancestorTitles: readonly string[];
       title: string;
@@ -52,6 +56,27 @@ export function integrationReport(
     const path = file.name.startsWith(root)
       ? file.name.slice(root.length)
       : file.name;
+    // A file that failed with none of its tests failing never ran them:
+    // one result says so, or the report would read green.
+    if (
+      file.status === "failed" &&
+      !file.assertionResults.some((test) => test.status === "failed")
+    ) {
+      results.push({
+        status: "failed",
+        file: path,
+        titlePath: ["the file did not run"],
+        attempts: [
+          {
+            durationMs: 0,
+            error: {
+              message:
+                (file.message ?? "").trim().split("\n")[0] || "failed to run"
+            }
+          }
+        ]
+      });
+    }
     for (const test of file.assertionResults) {
       if (test.status !== "passed" && test.status !== "failed") continue;
       const message = test.failureMessages?.[0];

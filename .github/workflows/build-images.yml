@@ -186,7 +186,7 @@ jobs:
           SHA: ${{ github.sha }}
           BUILT: ${{ steps.build.outputs.digest }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ steps.digest.outputs.key }}
           path: digest/image.json
@@ -227,12 +227,12 @@ jobs:
     needs: [apps, services, assembler]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digest-*
           path: digests
       - run: jq -s add digests/*/image.json > images.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: carbon-images
           path: images.json

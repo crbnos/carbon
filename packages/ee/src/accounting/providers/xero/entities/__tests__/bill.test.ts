@@ -305,6 +305,15 @@ describe("buildXeroBill", () => {
     });
   });
 
+  // Xero creates a bill only as DRAFT, SUBMITTED or AUTHORISED; it marks one
+  // PAID itself once the payment push applies the payments.
+  it.each(["Paid", "Partially Paid"] as const)(
+    "sends a %s bill as AUTHORISED",
+    (status) => {
+      expect(payload({}, { status }).Status).toBe("AUTHORISED");
+    }
+  );
+
   it("states lines with a mapped rate net of their tax", () => {
     expect(payload({}, {}, "INPUT2").LineAmountTypes).toBe("Exclusive");
   });
@@ -335,22 +344,21 @@ describe("BillSyncer", () => {
     ).toEqual(expect.any(String));
   });
 
-  it.each([false, true])(
-    "opts into supported unit precision at the actual bill transport (batch=%s)",
-    async (batch) => {
-      const { syncer, requests } = billPush({
-        request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
-      });
-      const payload = {
-        Type: "ACCPAY",
-        InvoiceNumber: "AP000001",
-        LineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
-      };
-      if (batch) await syncer.upsertRemoteBatch([{ localId: "pi_1", payload }]);
-      else await syncer.upsertRemote(payload, "pi_1");
-      expect(requests.map(({ path }) => path)).toEqual(["/Invoices?unitdp=4"]);
-    }
-  );
+  // The batch request's precision is XeroProvider.upsertInvoiceDocuments' (provider.test.ts).
+  it("opts into supported unit precision at the actual bill transport", async () => {
+    const { syncer, requests } = billPush({
+      request: () => ({ Invoices: [{ InvoiceID: "remote" }] })
+    });
+    const payload = {
+      Type: "ACCPAY",
+      InvoiceNumber: "AP000001",
+      LineItems: [{ LineAmount: 10, AccountCode: "2125", TaxType: "NONE" }]
+    };
+    await syncer.upsertRemote(payload, "pi_1");
+    expect(
+      requests.filter(({ method }) => method === "POST").map(({ path }) => path)
+    ).toEqual(["/Invoices?unitdp=4"]);
+  });
 });
 
 it("refuses unsupported Xero bill monetary precision without changing principal", () => {

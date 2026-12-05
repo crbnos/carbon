@@ -10,7 +10,7 @@ import {
   toDisplayMessages,
   toStoredParts,
   windowByChars
-} from "./agent.history";
+} from "./agent.service";
 
 let seq = 0;
 const row = (

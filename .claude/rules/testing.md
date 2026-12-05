@@ -80,7 +80,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
 - Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
 - Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
-- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time.
+- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS it needs host networking (Docker Desktop, or OrbStack). Two e2e runs in one checkout share `apps/*/build` and `tests/e2e/.e2e`: run one at a time. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` (`.github/workflows/browser-tests.yml`).
 
 ## Never
 
@@ -91,7 +91,6 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Never paste the same long literal into several tests.
 - Never name a test "works", "handles X correctly" or "regression for #1234".
 - Never replace `React.useState`, mock the form kit, or grep rendered HTML for a library's markup.
-- `.ai/playbooks/` holds one note for each flow no test covers whole yet. Add none, never count one as proof, and delete one with the test that replaces it.
 - Never edit a test that broke on a refactor until it passes again.
 - Never export another `test` from a fixture file, or `test.extend` for what a call can do.
 - Never write an `afterAll` that deletes rows.
@@ -109,6 +108,8 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `test-mocks-own-module`: no `vi.mock` of a relative or `~/` path, a `@carbon/*` package, or an unresolved package.
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
+- `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
+- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from

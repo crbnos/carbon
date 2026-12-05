@@ -35,6 +35,7 @@ cd packages/database && pnpm exec vitest list src/access
 - May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
+- Where a status may move: its machine in `src/lifecycle/<table>.ts` (`./lifecycle`).
 
 ## Domain terms
 
@@ -82,4 +83,5 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 - Claims and page permissions: `.claude/rules/authentication-system.md`
 - Events and realtime: `.claude/rules/event-system.md`, `.claude/rules/realtime-system.md`
 - Numbers: `.claude/rules/numeric-precision.md`
+- Status moves: `.claude/rules/lifecycle.md`
 - One-off scripts: `scripts/one-off/README.md`

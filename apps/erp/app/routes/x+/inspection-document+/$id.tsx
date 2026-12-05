@@ -48,9 +48,11 @@ export const handle: Handle = {
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.diagram?.name, "Inspection Plan");
 
-// The editor saves itself, and each save's response already carries the
-// saved rows — reloading the plan after every edit would only slow the next
-// save down.
+/**
+ * The editor saves itself, and each save's response already carries the
+ * saved rows — reloading the plan after every edit would only slow the next
+ * save down.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = ({
   formAction,
   defaultShouldRevalidate

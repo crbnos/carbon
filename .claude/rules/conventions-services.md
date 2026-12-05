@@ -62,7 +62,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 
 - Service function and its TSDoc: `getCustomers` in `apps/erp/app/modules/sales/sales.server.ts`.
 - Building blocks: `getCustomer`, `getCustomers`, `getCustomersList`, `upsertCustomer`, `insertCustomerContact`, `deleteCustomer` in `apps/erp/app/modules/sales/sales.service.ts`.
-- Kysely reorder: `updateQuoteLineOrder` (sales service) and `updateSortOrder` in `apps/erp/app/modules/shared/sort-order.ts`.
+- Kysely reorder: `updateQuoteLineOrder` (sales service) and `updateSortOrder` in `apps/erp/app/modules/shared/shared.service.ts`.
 - MES zero-or-one read: `getOpenClockEntry` in `apps/mes/app/services/people.service.ts`.
 - Context, gate and transaction: `ServiceContext` and `defineServiceFn` in `packages/api/src/service-fn.server.ts`; `rowRule`, `anyOfRule` in `packages/api/src/permissions.ts`; `admits` in `packages/database/src/access/admits.ts`.
 - MCP classification from the permission: `classify` in `scripts/lib/service-fn-metadata.ts`.

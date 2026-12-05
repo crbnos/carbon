@@ -8,10 +8,12 @@
 
 export type BatchRuleLevel = "must" | "guide" | "ignore";
 
-// The dimensions a batch can be gated on. `item` is the material line's own
-// item and the five properties are that line's material properties;
-// `producedItem` is the member's own produced item (candidate-level, not a
-// BOM line).
+/**
+ * The dimensions a batch can be gated on. `item` is the material line's own
+ * item and the five properties are that line's material properties;
+ * `producedItem` is the member's own produced item (candidate-level, not a
+ * BOM line).
+ */
 export const BATCH_RULE_DIMENSIONS = [
   "item",
   "substance",
@@ -26,9 +28,11 @@ export type BatchRuleDimension = (typeof BATCH_RULE_DIMENSIONS)[number];
 
 export type BatchRules = Partial<Record<BatchRuleDimension, BatchRuleLevel>>;
 
-// Defaults reproduce today's suggestion signature EXACTLY: substance/grade/
-// dimension split groups (guide), form/finish/item never do (ignore). Changing
-// these silently reshuffles every existing user's suggestion groups.
+/**
+ * Defaults reproduce today's suggestion signature EXACTLY: substance/grade/
+ * dimension split groups (guide), form/finish/item never do (ignore). Changing
+ * these silently reshuffles every existing user's suggestion groups.
+ */
 export const DEFAULT_BATCH_RULES: Required<BatchRules> = {
   item: "ignore",
   substance: "guide",

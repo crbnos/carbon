@@ -139,6 +139,7 @@ import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -380,7 +381,19 @@ function makeItem(
                 <TooltipTrigger asChild>
                   <Badge variant="red" className="gap-1">
                     <LuSquareChartGantt className="size-3 shrink-0" />
+                    <span className="sr-only">
+                      <Trans>Projected</Trans>{" "}
+                    </span>
                     {formatDate(projectedDate, undefined, locale)}
+                    {/* Red alone says nothing to a screen reader. */}
+                    <span className="sr-only">
+                      ,{" "}
+                      <Plural
+                        value={behindDays}
+                        one="behind target by # day"
+                        other="behind target by # days"
+                      />
+                    </span>
                   </Badge>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -396,6 +409,9 @@ function makeItem(
             ) : (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                 <LuSquareChartGantt className="size-3 shrink-0" />
+                <span className="sr-only">
+                  <Trans>Projected</Trans>{" "}
+                </span>
                 {formatDate(projectedDate, undefined, locale)}
               </span>
             ))}
@@ -1546,6 +1562,7 @@ function StepsForm({
         onOpen={disclosure.onOpen}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.step")}
           action={path.to.newJobOperationStep}
           method="post"
           validator={operationStepValidator}
@@ -2946,10 +2963,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["job-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -2989,7 +3008,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),

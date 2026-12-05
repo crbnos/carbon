@@ -451,6 +451,10 @@ test("a method is not copied from another company", async ({
     ...ALL_PARTS
   });
 
-  expect(result.error).not.toBeNull();
+  // The source is not among this company's make methods.
+  expect(result.error).toMatchObject({
+    message: "Failed to copy method",
+    reason: { values: { text: "Failed to get make methods" } }
+  });
   expect(await method(company, targetId)).toEqual(targetMethod(company));
 });

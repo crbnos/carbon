@@ -40,7 +40,8 @@ const plural = (count: number, one: string) =>
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
 
-/** What the e2e runner's `report.json` says of its run. */
+/** What the browser run's `report.json` says of it (`@carbon/testing`'s
+ *  results-table reporter writes it). */
 export function e2eDetail(report: {
   run: {
     summary: {
@@ -74,12 +75,15 @@ export function e2eDetail(report: {
     .filter(({ status }) => status !== "passed" && status !== "skipped")
     .map((result) => {
       const attempt = result.attempts.at(-1);
-      // A test's files are in a directory of its own, beside its trace.
+      // A test's files are in a directory of its own: its trace, and
+      // Playwright's account of the failure with the page as it was.
       const dir = attempt?.artifacts?.[0]?.path.split("/")[0];
       return {
         test: `${result.file} › ${result.titlePath.at(-1) ?? ""}`,
         why: firstLine(attempt?.error?.message ?? result.status),
-        ...(dir ? { open: `tests/e2e/.e2e/results/${dir}/trace.md` } : {})
+        ...(dir
+          ? { open: `tests/e2e/.e2e/results/${dir}/error-context.md` }
+          : {})
       };
     });
   return { counts: counts.join(", "), failures };

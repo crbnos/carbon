@@ -11,14 +11,16 @@ describe("purgeRefusal", () => {
     expect(purgeRefusal("inngest/function.invoked", "cloud")).toBeNull();
   });
 
+  const notInvoked = "not invoked from the Inngest dashboard";
+  const notCloud = "not Carbon Cloud";
   it.each([
-    ["a sent event", "carbon/purge-inactive-companies", "cloud"],
-    ["a cron tick", "inngest/scheduled.timer", "cloud"],
-    ["Community", "inngest/function.invoked", "community"],
-    ["Enterprise", "inngest/function.invoked", "enterprise"],
-    ["no edition", "inngest/function.invoked", undefined]
-  ])("refuses %s", (_label, name, edition) => {
-    expect(purgeRefusal(name, edition)).not.toBeNull();
+    ["a sent event", "carbon/purge-inactive-companies", "cloud", notInvoked],
+    ["a cron tick", "inngest/scheduled.timer", "cloud", notInvoked],
+    ["Community", "inngest/function.invoked", "community", notCloud],
+    ["Enterprise", "inngest/function.invoked", "enterprise", notCloud],
+    ["no edition", "inngest/function.invoked", undefined, notCloud]
+  ])("refuses %s", (_label, name, edition, refusal) => {
+    expect(purgeRefusal(name, edition)).toBe(refusal);
   });
 });
 

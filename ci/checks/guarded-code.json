@@ -59,7 +59,7 @@
       "file": "packages/ee/src/accounting/core/operations.ts",
       "functions": ["completeOperation", "failOperation"],
       "tests": [
-        "packages/jobs/src/inngest/functions/integrations/accounting-sync-retries.database.test.ts"
+        "tests/integration/integrations/accounting-sync-retries.test.ts"
       ]
     },
     {

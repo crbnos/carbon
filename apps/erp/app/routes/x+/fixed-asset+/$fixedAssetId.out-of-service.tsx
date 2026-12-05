@@ -43,8 +43,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return null;
 }
 
-// POST with `?intent=return` clears the out-of-service state and needs no
-// body; a plain POST takes the asset out of service with the form's reason.
+/**
+ * POST with `?intent=return` clears the out-of-service state and needs no
+ * body; a plain POST takes the asset out of service with the form's reason.
+ */
 export async function action(args: ActionFunctionArgs) {
   if (new URL(args.request.url).searchParams.get("intent") === "return") {
     const input = await validator().request(args, {

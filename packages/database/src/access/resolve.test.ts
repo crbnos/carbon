@@ -154,7 +154,7 @@ describe("expandClaims", () => {
   const expanded = expandClaims(raw, "c1");
 
   it("gives every page an entry", () => {
-    for (const page of PAGES) expect(expanded[page.id]).toBeDefined();
+    expect(Object.keys(expanded)).toEqual(PAGES.map((page) => page.id));
   });
 
   it("gives every page of the module the module grant's actions, up to its maxLevel", () => {

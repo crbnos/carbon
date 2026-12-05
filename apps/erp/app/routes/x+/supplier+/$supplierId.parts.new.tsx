@@ -59,8 +59,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The form posts to the picked item's own create route, so this route has no
-// action; the item decides the type and the inventory unit.
+/**
+ * The form posts to the picked item's own create route, so this route has no
+ * action; the item decides the type and the inventory unit.
+ */
 export default function SupplierNewSupplierPartRoute() {
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("Could not find supplierId");

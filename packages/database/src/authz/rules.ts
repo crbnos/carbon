@@ -606,9 +606,11 @@ export const group = <T extends Table>(
   };
 };
 
-// The FK stays a literal type so assigning the rule to its table's manifest entry is
-// what checks it: a column that table lacks does not compile, with no table repeated.
-// Each action is the parent table's.
+/**
+ * The FK stays a literal type so assigning the rule to its table's manifest entry is
+ * what checks it: a column that table lacks does not compile, with no table repeated.
+ * Each action is the parent table's.
+ */
 export const parent = <const F extends string>(
   table: Table,
   fk: F,

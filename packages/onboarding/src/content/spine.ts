@@ -6,12 +6,14 @@ import { msg } from "@lingui/core/macro";
 
 import type { StepDef } from "../types";
 
-// The six "path to live" steps. Each ends at exactly one gate (1:1). Product
-// "do-this-in-Carbon" actions are nested inside Configure + Acceptance and
-// auto-detect against real Carbon data (decision: nest product steps inside).
-//
-// Stable keys are baked in (NOT document-order) so template edits never corrupt
-// persisted state.
+/**
+ * The six "path to live" steps. Each ends at exactly one gate (1:1). Product
+ * "do-this-in-Carbon" actions are nested inside Configure + Acceptance and
+ * auto-detect against real Carbon data (decision: nest product steps inside).
+ *
+ * Stable keys are baked in (NOT document-order) so template edits never corrupt
+ * persisted state.
+ */
 export const SPINE: StepDef[] = [
   {
     key: "gate:discovery",

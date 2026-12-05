@@ -15,9 +15,11 @@ export const meta: MetaFunction = () => {
   return [{ title: "Carbon | Projects" }];
 };
 
-// No breadcrumb here: the detail route ($projectId.tsx) already emits the
-// "Projects" list link via detailBreadcrumb, so declaring it on the layout too
-// would render "Projects" twice.
+/**
+ * No breadcrumb here: the detail route ($projectId.tsx) already emits the
+ * "Projects" list link via detailBreadcrumb, so declaring it on the layout too
+ * would render "Projects" twice.
+ */
 export const handle: Handle = {};
 
 export async function loader({ request }: LoaderFunctionArgs) {

@@ -352,6 +352,7 @@ export default function PaymentDetailRoute() {
     stagedCredits,
     depositDocuments,
     isAdmin,
+    forceDeleteApproval,
     forceDeleteRequest
   } = useLoaderData<typeof loader>();
   const locked = isPaymentLocked(payment.status);
@@ -413,7 +414,7 @@ export default function PaymentDetailRoute() {
         documentId={payment.id}
         readableId={payment.paymentId ?? payment.id}
         status={payment.status ?? "Draft"}
-        forceDelete={{ isAdmin, forceDeleteRequest }}
+        forceDelete={{ isAdmin, forceDeleteApproval, forceDeleteRequest }}
       />
       <PaymentPostingNotice
         status={payment.status}

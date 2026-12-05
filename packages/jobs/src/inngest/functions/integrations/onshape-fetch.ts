@@ -19,8 +19,10 @@ import {
   signUploadUrls
 } from "../tasks/assembler-client";
 
-// The raw model cap is the temp-staging cap (2.5 GB), the limit a manual
-// upload has: an export past it is skipped permanently.
+/**
+ * The raw model cap is the temp-staging cap (2.5 GB), the limit a manual
+ * upload has: an export past it is skipped permanently.
+ */
 export const RAW_MODEL_MAX_BYTES = getFileSizeLimit("CAD_MODEL_UPLOAD").bytes;
 
 // How long the assembler may take to copy one export into staging.

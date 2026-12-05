@@ -236,7 +236,10 @@ describe("a printer route", () => {
       ...route,
       mediaSizeId: ""
     });
-    expect(label.error).not.toBeNull();
+    expect(label.error).toMatchObject({
+      category: "validation",
+      message: expect.stringContaining("Media size is required")
+    });
     expect(await routesOf(company)).toEqual([]);
 
     const document = await settings.savePrinterRoute(ctx, {
@@ -261,7 +264,10 @@ describe("a printer route", () => {
       { ...route, apiKey: "secret" }
     );
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({
+      category: "internal",
+      message: "Failed to save the printer API key"
+    });
     expect(await routesOf(company)).toEqual([]);
   });
 
@@ -518,7 +524,11 @@ describe("an accounting integration", () => {
     const refused = await retry([inFlight, foreign]);
     expect(refused.error?.category).toBe("rule");
     expect(refused.error?.cause).toEqual([
-      { id: inFlight, reason: "invalid transition In Flight → Pending" },
+      {
+        id: inFlight,
+        reason:
+          "An In Flight sync operation cannot move to Pending. It can move to Completed, Failed, Warning or Skipped."
+      },
       { id: foreign, reason: `Sync operation ${foreign} not found` }
     ]);
     expect(await statusOf(ours, failed)).toBe("Pending");
@@ -763,7 +773,10 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(updated.error).not.toBeNull();
+    expect(updated.error).toMatchObject({
+      category: "notFound",
+      message: "The custom field could not be found"
+    });
     expect(deleted.error?.category).toBe("notFound");
     expect(await stored(otherCompany)).toEqual(before);
   });

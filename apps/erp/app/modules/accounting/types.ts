@@ -46,9 +46,11 @@ export type AccountType = Database["public"]["Enums"]["accountType"];
 
 export type Chart = Account & Transaction;
 
-// Synthetic id for the computed "Net Income" equity line on the balance sheet
-// (undistributed current earnings rolled into equity — never a posted account).
-// Shared so the report tree can recognize and order/decorate the row.
+/**
+ * Synthetic id for the computed "Net Income" equity line on the balance sheet
+ * (undistributed current earnings rolled into equity — never a posted account).
+ * Shared so the report tree can recognize and order/decorate the row.
+ */
 export const NET_INCOME_ACCOUNT_ID = "net-income";
 
 export type CostCenter = NonNullable<
@@ -426,10 +428,12 @@ export type TranslatedTransaction = Transaction & {
   exchangeRate?: number;
 };
 
-// One report column's values for one account, keyed by ReportPeriodBucket.key.
-// `translatedBalance` is the translated cumulative balance (balanceAtDate × rate,
-// for balance-sheet/stock reads); `translatedNetChange` is the translated period
-// delta (netChange × rate, for income-statement/flow reads).
+/**
+ * One report column's values for one account, keyed by ReportPeriodBucket.key.
+ * `translatedBalance` is the translated cumulative balance (balanceAtDate × rate,
+ * for balance-sheet/stock reads); `translatedNetChange` is the translated period
+ * delta (netChange × rate, for income-statement/flow reads).
+ */
 export type PeriodCell = {
   netChange: number;
   balanceAtDate: number;
@@ -438,10 +442,12 @@ export type PeriodCell = {
   exchangeRate?: number;
 };
 
-// A chart row with multi-period values for the /x/reports statements. Reads
-// come from the "accounts" view merged with the accountTreeBalancePeriodSeries
-// RPC — only the hierarchy columns and per-period cells, no single-measure
-// balance columns.
+/**
+ * A chart row with multi-period values for the /x/reports statements. Reads
+ * come from the "accounts" view merged with the accountTreeBalancePeriodSeries
+ * RPC — only the hierarchy columns and per-period cells, no single-measure
+ * balance columns.
+ */
 export type ChartPeriodSeries = Account & {
   periods: Record<string, PeriodCell>;
 };

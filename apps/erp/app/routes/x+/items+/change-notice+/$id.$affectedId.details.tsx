@@ -24,8 +24,10 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "change-notice");
 
-// The open affected item's draft, loaded here and not by the $id loader: a
-// change notice can hold hundreds of items, and each draft takes many reads.
+/**
+ * The open affected item's draft, loaded here and not by the $id loader: a
+ * change notice can hold hundreds of items, and each draft takes many reads.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api, client, companyId } = await authorize(request, {
     "parts.changeNotices": "View"
@@ -81,9 +83,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The selected affected item's line detail, addressed by the URL (not client
-// state) — mirrors the sales order line route `$orderId.$lineId.details`, so
-// refresh + back/forward reselect it.
+/**
+ * The selected affected item's line detail, addressed by the URL (not client
+ * state) — mirrors the sales order line route `$orderId.$lineId.details`, so
+ * refresh + back/forward reselect it.
+ */
 export default function ChangeNoticeAffectedItemRoute() {
   const { id, affectedId } = useParams();
   if (!id) throw new Error("Could not find id");

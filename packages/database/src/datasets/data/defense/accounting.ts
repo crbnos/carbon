@@ -361,8 +361,10 @@ export const JOURNAL_ENTRIES: JournalEntrySpec[] = [
   }
 ];
 
-// Credit/Debit Note Issued invoices settle by their memos as zero-cash credit
-// applications, the way applyCreditsToInvoices records them.
+/**
+ * Credit/Debit Note Issued invoices settle by their memos as zero-cash credit
+ * applications, the way applyCreditsToInvoices records them.
+ */
 export const PAYMENTS: PaymentSpec[] = [
   {
     key: "orbsec-ach",
@@ -988,7 +990,9 @@ export const LABOR_CATEGORIES: LaborCategorySpec[] = [
   }
 ];
 
-// Draft this week, Submitted last week: the timesheet and the approvals queue.
+/**
+ * Draft this week, Submitted last week: the timesheet and the approvals queue.
+ */
 export const TIMESHEET_ENTRIES: TimesheetEntrySpec[] = [
   {
     project: "orbsec-block2",

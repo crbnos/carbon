@@ -8,7 +8,7 @@ import {
   type ServiceInvoiceItem,
   type ServiceInvoiceJob,
   type ServiceInvoiceTime
-} from "./service-job-invoice-plan";
+} from "./service.service";
 
 const timeAndMaterials: ServiceInvoiceJob = {
   serviceJobId: "SJ000001",

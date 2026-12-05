@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   faker,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -16,17 +17,16 @@ type Input = TestFormInput<typeof customerTypeValidator>;
 
 const newRecord = form<Input>("customerType");
 
-export const customerType = defineRecord({
-  name: "customerType",
+async function create({ app, ui }: RecordContext, input: Input = {}) {
+  await app.goto("/x/sales/customer-types/new");
+  const entered = await ui.save(newRecord, {
+    name: unique(faker.commerce.department()),
+    ...input
+  });
+  return { name: entered.name ?? "", entered };
+}
 
-  async create({ app, ui }: RecordContext, input: Input = {}) {
-    await app.open("/x/sales/customer-types/new");
-    const entered = await ui.save(newRecord, {
-      name: unique(faker.commerce.department()),
-      ...input
-    });
-    return { name: entered.name ?? "", entered };
-  },
-
-  actions: () => ({ assert: {} })
-});
+export class CustomerType extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "customerType";
+  static readonly create = create;
+}

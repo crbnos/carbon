@@ -81,7 +81,10 @@ describe("creating a fiscal year's periods", () => {
       { fiscalYear: 2026 }
     );
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({
+      category: "internal",
+      cause: { message: "refused" }
+    });
     expect(await periodsOf(company)).toEqual([]);
   });
 });

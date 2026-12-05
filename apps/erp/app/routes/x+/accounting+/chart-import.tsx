@@ -37,9 +37,7 @@ import {
 import {
   type AccountImportCsvError,
   parseChartCsv,
-  parseDefaultsCsv
-} from "~/modules/accounting/account-import-csv";
-import {
+  parseDefaultsCsv,
   hasAccountingCutover,
   importChartOfAccountsPermission
 } from "~/modules/accounting/accounting.utils";

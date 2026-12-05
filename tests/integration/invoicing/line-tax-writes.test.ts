@@ -293,7 +293,12 @@ describe("a purchase invoice line", () => {
       expect(error?.category, JSON.stringify(sent)).toBe("validation");
     }
     await assign(company, code("reverse"));
-    expect((await create({ supplierTaxAmount: 40 })).error).not.toBeNull();
+    expect((await create({ supplierTaxAmount: 40 })).error).toMatchObject({
+      category: "validation",
+      message: expect.stringMatching(
+        /^This line has a Reverse Charge tax code and a tax amount of 40\./
+      )
+    });
     expect(await linesOf(company)).toEqual([]);
 
     expect((await create({ taxCodeId: code("reverse") })).error).toBeNull();
@@ -353,7 +358,10 @@ describe("a purchase invoice line", () => {
         supplierTaxAmount
       });
 
-    expect((await update(17)).error).not.toBeNull();
+    expect((await update(17)).error).toMatchObject({
+      category: "validation",
+      message: expect.stringMatching(/^The tax code has no rate in force on /)
+    });
     expect(await linesOf(company)).toMatchObject([{ description: null }]);
 
     expect((await update(16.5)).error).toBeNull();
@@ -402,7 +410,12 @@ describe("a purchase invoice line", () => {
         .where("id", "=", id)
         .execute()
     );
-    expect((await update({ supplierTaxAmount: 40 })).error).not.toBeNull();
+    expect((await update({ supplierTaxAmount: 40 })).error).toMatchObject({
+      category: "validation",
+      message: expect.stringMatching(
+        /^This line has a Reverse Charge tax code and a tax amount of 40\./
+      )
+    });
     expect(await linesOf(company)).toMatchObject([{ supplierTaxAmount: 0 }]);
   });
 });
@@ -939,7 +952,7 @@ describe("a contract line", () => {
       free(company),
       company.serviceId
     ]);
-    expect(taxed.error).not.toBeNull();
+    expect(taxed.error).toMatchObject({ code: "CONTRACT_LINE_TAX" });
     expect(await contractLines(company)).toEqual([]);
 
     expect((await add(company, client, id, [free(company)])).error).toBeNull();
@@ -1165,7 +1178,9 @@ describe("retiring a tax code", () => {
       userId: USER
     });
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toBe(
+      "The tax code was not found, or you cannot change it"
+    );
     expect(await activeOf(otherCompany, foreign)).toMatchObject({
       active: true
     });

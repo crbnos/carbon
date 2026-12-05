@@ -159,7 +159,7 @@ export const periodRunsLists = {
   Lease: leaseRunsList
 } satisfies Record<RunType, ListDefinition>;
 
-// The accounting lists. Each entry follows `sales.server.ts`.
+/** The accounting lists. Each entry follows `sales.server.ts`. */
 export const accountingLists: Record<string, ListDefinition> = {
   [journalEntriesList.key]: journalEntriesList,
   [fixedAssetsList.key]: fixedAssetsList,

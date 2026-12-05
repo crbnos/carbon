@@ -863,8 +863,10 @@ export async function createAndSendConnectInvoice(
 // Deliberately kept out of `processStripeEvent` (@carbon/stripe/AGENTS.md fences
 // that to platform subscription state).
 
-// Re-exported so consumers (the ERP app) can type webhook payloads without
-// taking a direct dependency on the `stripe` package themselves.
+/**
+ * Re-exported so consumers (the ERP app) can type webhook payloads without
+ * taking a direct dependency on the `stripe` package themselves.
+ */
 export type ConnectWebhookEvent = Stripe.Event;
 export type ConnectInvoice = Stripe.Invoice;
 export type ConnectCharge = Stripe.Charge;

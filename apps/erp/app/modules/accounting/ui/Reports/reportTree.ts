@@ -5,7 +5,9 @@
 import type { FlatTree, FlatTreeItem } from "~/components/TreeView";
 import { NET_INCOME_ACCOUNT_ID } from "../../types";
 
-// The minimal account shape the report trees need to build/filter a hierarchy.
+/**
+ * The minimal account shape the report trees need to build/filter a hierarchy.
+ */
 export type ReportAccountNode = {
   id: string;
   parentId: string | null;
@@ -14,9 +16,11 @@ export type ReportAccountNode = {
   isGroup: boolean | null;
 };
 
-// Shared by the statement trees and their CSV exports: build the flat tree
-// in display order — groups sort before leaves, the computed Net Income line
-// always sorts to the end of its group, everything else alphabetically.
+/**
+ * Shared by the statement trees and their CSV exports: build the flat tree
+ * in display order — groups sort before leaves, the computed Net Income line
+ * always sorts to the end of its group, everything else alphabetically.
+ */
 export function accountsToFlatTree<T extends ReportAccountNode>(
   accounts: T[]
 ): FlatTree<T> {
@@ -59,8 +63,10 @@ export function accountsToFlatTree<T extends ReportAccountNode>(
   return result;
 }
 
-// Search filter: keep matched accounts plus all their ancestors so the tree
-// path to a match stays visible.
+/**
+ * Search filter: keep matched accounts plus all their ancestors so the tree
+ * path to a match stays visible.
+ */
 export function filterAccounts<T extends ReportAccountNode>(
   accounts: T[],
   search: string

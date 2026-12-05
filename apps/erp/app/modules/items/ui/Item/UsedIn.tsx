@@ -689,7 +689,9 @@ function getUseInLink(
   }
 }
 
-// Shared by four call sites (part/tool × tabbed/Buy branch) so the node shape can't drift.
+/**
+ * Shared by four call sites (part/tool × tabbed/Buy branch) so the node shape can't drift.
+ */
 export function changeNoticesUsedInNode(
   changeNotices: {
     id: string;

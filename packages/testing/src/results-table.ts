@@ -2,8 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { join } from "node:path";
-import type { Reporter } from "e2e";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import type {
+  FullConfig,
+  FullResult,
+  Reporter,
+  Suite,
+  TestError
+} from "@playwright/test/reporter";
 
 /** What the table reads of a test's result in the report. */
 export interface TableResult {
@@ -16,14 +24,29 @@ export interface TableResult {
       message: string;
       source?: { file: string; line: number };
     };
+    /** What the attempt left, each in a directory of its test's own. */
+    artifacts?: readonly { path: string }[];
   }[];
 }
 
-/** What the table reads of a run's report (`Report` of e2e). */
+/** A run's report, as the reporter below writes it to `report.json`. */
 export interface TableReport {
   run: {
+    /** Playwright's for the whole run: "timedout" and "interrupted" ended it
+     *  early, and "failed" with no test failed failed outside the tests (the
+     *  apps did not start). */
+    status?: string;
+    /** Machines of the run that sent no report. */
+    missing?: number;
     durationMs?: number;
-    summary: { passed: number };
+    summary: {
+      passed: number;
+      failed?: number;
+      flaky?: number;
+      skipped?: number;
+      /** Cut short when the run was stopped. */
+      interrupted?: number;
+    };
     results: readonly TableResult[];
   };
 }
@@ -145,7 +168,7 @@ function causeOf(result: Result, options: ResultsTableOptions) {
  * A run as one report for a pull request, laid out as Vitest's: the counts of
  * files and tests and the time, each test that failed with why and where, and
  * every file with its tests folded under them. A run split over machines is
- * one run here. The built-in `markdown` reporter writes the long form.
+ * one run here.
  */
 export function renderResultsTable(
   report: TableReport,
@@ -167,8 +190,10 @@ export function renderResultsTable(
     passed: `🟢 ${suite} passed`
   }[run];
 
+  const why = unfinished(report.run, tests);
   const lines = [
-    `### ${headline}`,
+    `### ${why && run !== "failed" ? `🔴 ${suite} did not finish` : headline}`,
+    ...(why ? ["", `> ${why}`] : []),
     "",
     "```text",
     ` Test Files  ${counts([...files.values()].map(worst))}`,
@@ -216,15 +241,41 @@ export function renderResultsTable(
   return `${lines.join("\n")}\n`;
 }
 
+/** Why a run did not finish, from its status and its machines; empty when it
+ *  did, whatever its tests did. */
+function unfinished(run: TableReport["run"], tests: readonly Test[]) {
+  const reasons = [
+    run.status === "timedout"
+      ? "The run timed out."
+      : run.status === "interrupted"
+        ? "The run was stopped."
+        : run.status === "failed" &&
+            !tests.some((test) => test.outcome === "failed")
+          ? "The run failed outside its tests."
+          : "",
+    run.missing
+      ? `${run.missing} of its machines sent no report: their tests are not counted.`
+      : ""
+  ];
+  return reasons.filter(Boolean).join(" ");
+}
+
 /**
- * The reports of a run split over machines (`e2e run --shard`), as one: every
+ * The reports of a run split over machines (`playwright test --shard`), as one: every
  * result, the counts added, and the time of the slowest, which is how long
  * the run took.
  */
-export function mergeReports(reports: readonly TableReport[]): TableReport {
+export function mergeReports(
+  reports: readonly TableReport[],
+  /** How many machines the run had; those with no report are counted. */
+  machines = reports.length
+): TableReport {
   const runs = reports.map((report) => report.run);
+  const missing = Math.max(0, machines - reports.length);
   return {
     run: {
+      status: runs.find((run) => run.status && run.status !== "passed")?.status,
+      ...(missing > 0 ? { missing } : {}),
       durationMs: Math.max(0, ...runs.map((run) => run.durationMs ?? 0)),
       summary: {
         passed: runs.reduce((total, run) => total + run.summary.passed, 0)
@@ -234,16 +285,99 @@ export function mergeReports(reports: readonly TableReport[]): TableReport {
   };
 }
 
-/** Writes the table as `results.md` beside `report.json`. */
-export function resultsTable(options: ResultsTableOptions = {}): Reporter {
-  return {
-    name: "results-table",
-    reportFiles: (run) => [
-      {
-        path: join(run.outputDir, "results.md"),
-        content: renderResultsTable(run.report, options),
-        label: "Results table"
+const OUTCOMES = {
+  expected: "passed",
+  unexpected: "failed",
+  flaky: "flaky",
+  skipped: "skipped"
+} as const;
+
+/**
+ * A Playwright reporter: writes the run as `report.json`, which
+ * `merge-results.ts` joins across machines, and the table as `results.md`.
+ * `sourceRoot` is where the suite's files can be read at the commit tested.
+ */
+export default class ResultsTable implements Reporter {
+  private root = "";
+  private suite: Suite | undefined;
+  // A plain field, not a parameter property: CI runs this file with Node's
+  // type stripping, which refuses one.
+  private readonly options: { outputDir: string; sourceRoot?: string };
+
+  constructor(options: { outputDir: string; sourceRoot?: string }) {
+    this.options = options;
+  }
+
+  onBegin(config: FullConfig, suite: Suite) {
+    this.root = config.rootDir;
+    this.suite = suite;
+  }
+
+  async onEnd(result: FullResult) {
+    const results = (this.suite?.allTests() ?? []).map((test) => {
+      const outputDir = test.parent.project()?.outputDir ?? this.root;
+      return {
+        status:
+          test.results.at(-1)?.status === "interrupted"
+            ? "interrupted"
+            : OUTCOMES[test.outcome()],
+        file: relative(this.root, test.location.file),
+        // Past the root, project and file suites: the describes and the title.
+        titlePath: test.titlePath().slice(3),
+        attempts: test.results.map((attempt) => ({
+          durationMs: attempt.duration,
+          ...(attempt.error ? { error: this.errorOf(attempt.error) } : {}),
+          artifacts: attempt.attachments.flatMap(({ path }) =>
+            path ? [{ path: relative(outputDir, path) }] : []
+          )
+        }))
+      };
+    });
+    const count = (status: string) =>
+      results.filter((each) => each.status === status).length;
+    const report: TableReport = {
+      run: {
+        status: result.status,
+        durationMs: result.duration,
+        summary: {
+          passed: count("passed"),
+          failed: count("failed"),
+          flaky: count("flaky"),
+          skipped: count("skipped"),
+          interrupted: count("interrupted")
+        },
+        results
       }
-    ]
-  };
+    };
+    const { outputDir, sourceRoot } = this.options;
+    await mkdir(outputDir, { recursive: true });
+    await Promise.all([
+      writeFile(join(outputDir, "report.json"), JSON.stringify(report)),
+      writeFile(
+        join(outputDir, "results.md"),
+        renderResultsTable(report, {
+          sourceUrl: sourceRoot
+            ? (file, line) => `${sourceRoot}/${file}#L${line}`
+            : undefined
+        })
+      )
+    ]);
+  }
+
+  /** The error's first line of the suite's own files: a failure inside
+   *  `ui` points at the record or test that called it. */
+  private errorOf(error: TestError) {
+    const message = stripVTControlCharacters(error.message ?? "");
+    const prefix = `${this.root}/`;
+    const at = (error.stack ?? "")
+      .split("\n")
+      .map((line) => line.match(/\(?(\/[^():]+):(\d+):\d+\)?$/))
+      .find((match) => match?.[1]?.startsWith(prefix));
+    return at?.[1]
+      ? {
+          message,
+          source: { file: at[1].slice(prefix.length), line: Number(at[2]) }
+        }
+      : { message };
+  }
 }

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { distributeRoundingResidual } from "@carbon/database/precision";
 import { createMappingService } from "../../../core/external-mapping";
 import {
@@ -621,7 +622,7 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
 
     if (existingLocalId) {
       // Update existing purchase order (mapping is handled by linkEntities in base class)
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseOrder")
         .set({
           supplierId: supplierId ?? undefined,
@@ -634,7 +635,18 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseOrderStatus.from(data.status)
+            : purchaseOrderStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       // Update lines
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);

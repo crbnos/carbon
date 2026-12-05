@@ -9,7 +9,6 @@
     "generate:api": "node scripts/generate-api-docs.mjs",
     "postinstall": "fumadocs-mdx",
     "clean": "rimraf .cache .turbo .next .source node_modules",
-    "lint": "oxlint --fix --no-error-on-unmatched-pattern",
     "format": "oxfmt .",
     "check": "oxlint --fix --no-error-on-unmatched-pattern && oxfmt .",
     "typecheck": "node scripts/generate-api-docs.mjs && fumadocs-mdx && tsc --noEmit",

@@ -903,6 +903,9 @@ msgstr "{assigned, plural, one {Назначено на # рабочий ден�
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {Назначено на # рабочий день} other {Назначено на # рабочих дней}}; {skipped, plural, one {# день уже забронирован или отпуск был сохранен} other {# дней уже забронировано или отпуск был сохранен}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {отставание от плана на # день} other {отставание от плана на # дней}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Отставание от плана на # день} other {Отставание от плана на # дней}}"
 
@@ -1268,6 +1271,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr "{names} могут утвердить это."
+
 msgid "{names} differs"
 msgstr "{names} отличаются"
 
@@ -1350,6 +1356,9 @@ msgstr "{previewCount, plural, one {Это установит +{hoursInput}ч п
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Это установит +{hoursInput}ч переработки на # человеко-день.} other {Это установит +{hoursInput}ч переработки на # человеко-дней.}}"
+
+msgid "{promised} cannot be met."
+msgstr "Срок {promised} не может быть выдержан."
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {Окончательно удалить # строку?} other {Окончательно удалить # строк?}}"
@@ -3136,6 +3145,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "Добавить"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "Добавить {0}"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "Добавить {0} операции"
@@ -4406,6 +4419,12 @@ msgstr "Любая группа товаров"
 msgid "Any item type"
 msgstr "Любой тип номенклатуры"
 
+msgid "Any of these Admins"
+msgstr "Любой из этих администраторов"
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr "Любой из этих администраторов может утвердить это: {names}."
+
 msgid "Any promised date saves without a warning."
 msgstr "Любая обещанная дата сохраняется без предупреждения."
 
@@ -4640,8 +4659,8 @@ msgstr "Одобрено"
 msgid "Approved On"
 msgstr "Утверждено"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "Утверждение также сторнирует его поступления {receipts}: поступивший по ним запас будет списан, а их проводки сторнированы. Операция отклоняется, если этот запас был использован после поступления."
+msgid "Approver"
+msgstr "Утверждающий"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Утверждение немедленно удалит {readableId}. Это нельзя отменить."
@@ -5212,9 +5231,6 @@ msgstr "Вы уверены, что хотите убрать эту номен�
 
 msgid "Are you sure you want to remove this line?"
 msgstr "Вы уверены, что хотите убрать эту строку?"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Вы уверены, что хотите сторнировать эту проводку? Это создаст новую проведенную запись с отрицательными суммами и пометит эту запись как Сторнировано."
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Вы уверены, что хотите отозвать приглашение для этого пользователя?"
@@ -6630,6 +6646,9 @@ msgstr "Называется метод в Carbon — компоненты пл�
 msgid "Camera"
 msgstr "Камера"
 
+msgid "Can be delivered by {promised}."
+msgstr "Можно поставить к {promised}."
+
 msgid "can create"
 msgstr "может создавать"
 
@@ -7337,6 +7356,9 @@ msgstr "Выберите номер партии"
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Выберите пакетируемый процесс, чтобы увидеть операции, которые могут выполняться вместе."
 
+msgid "Choose a CSV file"
+msgstr "Выберите файл CSV"
+
 msgid "Choose a customer"
 msgstr "Выберите покупателя"
 
@@ -7409,6 +7431,9 @@ msgstr "Выберите поставщика"
 
 msgid "Choose suppliers"
 msgstr "Выберите поставщиков"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "Выберите встречный счет для входящего остатка, чтобы увидеть проводки."
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "Выберите первый день текущего периода или одного из 3 периодов перед ним."
@@ -8625,6 +8650,9 @@ msgstr "Копировать имя документа"
 msgid "Copy document unique identifier"
 msgstr "Скопировать уникальный идентификатор документа"
 
+msgid "Copy Entry"
+msgstr "Копировать проводку"
+
 msgid "Copy from"
 msgstr "Копировать из"
 
@@ -9078,6 +9106,9 @@ msgstr "Не удалось сохранить"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Не удалось рассчитать количество для сборки"
+
+msgid "Couldn't check the delivery date."
+msgstr "Не удалось проверить дату поставки."
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Не удалось проверить дату поставки. Вы все равно можете сохранить."
@@ -11004,6 +11035,9 @@ msgstr "Поставки"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Доставки подписаны новым секретом сразу же. Обновите конечную точку этим секретом."
 
+msgid "Delivery"
+msgstr "Поставка"
+
 msgid "Delivery Address Line 1"
 msgstr "Адрес поставки, строка 1"
 
@@ -12004,6 +12038,9 @@ msgstr "Каждый, фунт, фут…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "Запас из ранних недель расходуется в первую очередь."
+
+msgid "Earliest {earliest}"
+msgstr "Не ранее {earliest}"
 
 msgid "Earliest operation start"
 msgstr "Самое раннее начало операции"
@@ -14517,8 +14554,11 @@ msgstr "Принудительно удалить {purchaseOrderReadableId}"
 msgid "Force delete {readableId}"
 msgstr "Принудительно удалить {readableId}"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "Принудительное удаление ожидает утверждения другим администратором"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "Принудительное удаление ожидает утверждения администратора"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "Принудительное удаление ожидает утверждения инициатора запроса"
 
 msgid "Forecast"
 msgstr "Прогноз"
@@ -16536,6 +16576,9 @@ msgstr "Номер счета-фактуры"
 msgid "Invoice posted and sent via Stripe"
 msgstr "Счет-фактура проведена и отправлена через Stripe"
 
+msgid "Invoice posted to the GL"
+msgstr "Счет-фактура проведен в главную книгу"
+
 msgid "Invoice Rate"
 msgstr "Валютный курс счета-фактуры"
 
@@ -16800,6 +16843,9 @@ msgstr "Открытые и закрытые проблемы по неделя�
 msgid "Issues: Hold Units"
 msgstr "Проблемы: приостановка единиц"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr "Также сторнирует его поступления {receipts}: запас, поступивший по ним, будет убран, а их проведения сторнированы. Операция будет отклонена, если этот запас с тех пор был использован."
+
 msgid "It could not start. Try again."
 msgstr "Не удалось начать. Попробуйте еще раз."
 
@@ -16809,8 +16855,8 @@ msgstr "Это определяет, как устанавливается це�
 msgid "It decides what the next step asks for."
 msgstr "Это определяет, что просит следующий шаг."
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "Документ в статусе {status}: утверждение сначала аннулирует его, сторнируя проводки. Если аннулирование отклонено, проводки сторнируются операцией."
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr "Документ имеет статус {status}: он аннулируется перед удалением, что сторнирует его проведения. Если аннулирование отклонено, его проведения сторнируются операцией."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Оно утверждено, но не может быть применено. Откройте его заново, проверьте эти строки, затем отправьте снова."
@@ -16821,8 +16867,8 @@ msgstr "Скоро она станет доступна. Свяжитесь с C
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "Он никогда не затрагивает сторону поставщика в учёте. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из счетов-фактур полученных. Запрос отклоняется, пока вы этого не сделаете."
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr "Оно никогда не затрагивает учёт поставщика. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из полученных счетов-фактур. Пока вы этого не сделаете, операция отклоняется."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Удаляет {readableId} навсегда, независимо от статуса. Это нельзя отменить."
@@ -21351,6 +21397,12 @@ msgstr "Бесплатная замена"
 msgid "No-charge Replacement"
 msgstr "Бесплатная замена"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "Никто в этой учётной записи не может утвердить принудительное удаление, поэтому запросить его нельзя. Сотрудники Carbon их не утверждают: запросить его должен один из собственных администраторов организации."
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "Сейчас никто в этой учётной записи не может это утвердить. Отмените его или назначьте администратором одного из собственных сотрудников организации."
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "Никто не имеет навыка {0}"
@@ -21608,11 +21660,8 @@ msgstr "Ничего здесь пока"
 msgid "Nothing in the archive"
 msgstr "Ничего в архиве"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и он будет удалён, когда один из них его утвердит."
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "Пока ничего не удалено. Запрос отправляется на утверждение другим администраторам, и заказ будет удалён, когда один из них его утвердит."
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "Пока ничего не удалено. Оно будет удалено, когда его утвердит один из этих администраторов: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Ничего не требуется. Счета-фактуры создаются автоматически при наступлении периода."
@@ -21797,6 +21846,9 @@ msgstr "Смещение поглощенных накладных расход�
 
 msgid "Offset Account"
 msgstr "Счет компенсации"
+
+msgid "Offset for value in the opening balance"
+msgstr "Встречный счет для стоимости во входящем остатке"
 
 msgid "ok"
 msgstr "хорошо"
@@ -23036,6 +23088,9 @@ msgstr "Номера деталей в документах"
 msgid "Part numbers on documents updated"
 msgstr "Номера деталей в документах обновлены"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "Часть этого счета-фактуры уже учтена в начальных остатках. Эта часть проведена по этому счету вместо запасов."
+
 msgid "Part Supersession"
 msgstr "Замещение деталей"
 
@@ -23925,6 +23980,9 @@ msgstr "Отправить квитанцию"
 msgid "Post Shipment"
 msgstr "Провести отгрузку"
 
+msgid "Post to GL"
+msgstr "Провести в главную книгу"
+
 msgid "Postal code"
 msgstr "Почтовый индекс"
 
@@ -23975,6 +24033,9 @@ msgstr "Дата проведения"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "При проведении возвращаются авансы, удерживаемые по этому документу."
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Проводит новую проводку с противоположными знаками всех сумм на выбранную вами дату и помечает эту проводку как «Сторнировано». Дата не может быть раньше даты проведения этой проводки или приходиться на закрытый период."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Проводит счет-фактуру и отправляет ее через подключенный аккаунт Stripe со ссылкой платежа. Счет-фактура для покупателя без привязки к Stripe проводится и помечается как неотправленная."
@@ -27096,11 +27157,16 @@ msgstr "Начало выручки"
 msgid "Revenue Type"
 msgstr "Тип выручки"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Дата сторно"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Сторнировать {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "Сторно {journalEntryId}"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Отменить все корректировки запасов"
@@ -27732,6 +27798,9 @@ msgstr "Сохранить применения"
 
 msgid "Save as Draft"
 msgstr "Сохранить как черновик"
+
+msgid "Save before copying"
+msgstr "Сохраните перед копированием"
 
 msgid "Save changes"
 msgstr "Сохранить изменения"
@@ -31586,6 +31655,9 @@ msgstr "Действие копирования сохраненного мет�
 msgid "The address must be listed in your GMail account's settings"
 msgstr "Адрес должен быть указан в настройках вашего аккаунта GMail"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "Утвердить его может только администратор, который подал запрос."
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Разрешенные значения для атрибута типа списка; пользователи выбирают из них вместо свободного ввода текста."
 
@@ -32575,6 +32647,9 @@ msgstr "Предварительно установленный пакет за�
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "Не удалось отрисовать предпросмотр. Показан последний удачный."
 
+msgid "The preview could not be loaded."
+msgstr "Не удалось загрузить предварительный просмотр."
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Цена часа на строке Time & Materials: ставка строки для сотрудника, иначе для категории труда, иначе стандартная ставка выставления счета категории труда, действующая на день."
 
@@ -33299,6 +33374,9 @@ msgstr "Истек срок действия ссылки для скачива�
 msgid "This download link is invalid or has been tampered with."
 msgstr "Эта ссылка для скачивания недействительна или была повреждена."
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "В этой проводке есть несохранённые изменения. Копия создаётся из сохранённой проводки, поэтому сначала сохраните черновик, а затем скопируйте его."
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Это значение должно остаться. Добавьте его снова через «Вставить значение»."
 
@@ -33354,6 +33432,9 @@ msgstr "Эта Счет-фактура не имеет пригодной дат
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "В этом счете-фактуре для {currencyCode} используется курс 1, но курс на сегодня — {currentRate}"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "Этот счет-фактура был проведен до перехода на новый учет, и его сумма не попала в главную книгу, поэтому к нему нельзя применить платежи. Проведение отражает то, что каждая строка отразила бы сегодня: полученные товары закрывают GR/IR, товары, которые еще на складе, увеличивают стоимость запасов, использованные товары относятся на отклонение закупочной цены, а кредиторская задолженность кредитуется на сумму счета-фактуры. Сам счет-фактура не меняется."
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Этот счет-фактура будет выставлен покупателю Stripe, уже связанному с этим покупателем Carbon. Чтобы изменить его данные, отредактируйте его в панели Stripe."
@@ -34420,6 +34501,9 @@ msgstr "Попробуйте другое имя."
 
 msgid "Try again"
 msgstr "Повторить попытку"
+
+msgid "Try this first"
+msgstr "Сначала попробуйте это"
 
 msgid "Tuesday"
 msgstr "Вторник"
@@ -35762,6 +35846,9 @@ msgstr "Аннулировать {0}"
 msgid "Void Charge"
 msgstr "Аннулировать списание"
 
+msgid "Void Instead"
+msgstr "Аннулировать вместо этого"
+
 msgid "Void Invoice"
 msgstr "Аннулировать счет-фактуру"
 
@@ -35788,6 +35875,9 @@ msgstr "Аннулировано <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "Аннулирование сторнирует его проведения и сохраняет документ в учёте. Обычно при ошибке этого достаточно, и утверждение не требуется."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Аннулирование этой счет-фактуры полученной приведет к:"
@@ -35840,8 +35930,8 @@ msgstr "Предупредить, но разрешить"
 msgid "Warn this many days before expiry"
 msgstr "Предупредить за столько дней до срока годности"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Предупреждает, если обещанную дату строки заказа на продажу нельзя выдержать. Чтобы задать другую проверку для одной номенклатуры, укажите её на вкладке «Планирование» этой номенклатуры."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Предупреждает, если обещанную дату строки заказа на продажу или срок поставки по предложению нельзя выдержать. Чтобы задать другую проверку для одной номенклатуры, укажите её на вкладке «Планирование» этой номенклатуры."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Предупреждать, когда лицо, проверяющее входящий товар, является тем же лицом, которое его получило."
@@ -36835,6 +36925,12 @@ msgstr "Вы"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "Вы редактируете черновую версию {draftVersion}. Её изменения попадут в новые производственные заказы, когда она станет активной версией."
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr "Вы единственный администратор, который может это утвердить, поэтому утверждение не нужно: оно будет удалено сразу после вашего подтверждения."
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "Вы единственный администратор, поэтому утвердите сами: кнопки «Утвердить» и «Удалить» ниже."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Вы принадлежите более чем одной организации. Выберите, где работать."

@@ -204,7 +204,8 @@ const xeroWrite = [
         Invoice: { InvoiceID: "remote-doc" },
         Account: { Code: "1000" },
         Amount: 100,
-        Date: "2026-08-07"
+        Date: "2026-08-07",
+        Reference: "Carbon payment pay_1"
       }
     ]
   }

@@ -88,7 +88,7 @@ jobs:
         id: snapshot
         # While the tools and the workspace install; waited for before the load.
         background: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
           key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
@@ -160,7 +160,7 @@ jobs:
           node packages/testing/src/integration-results.ts "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/results.md
           node packages/testing/src/integration-results.ts --summary "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/comment.md
           cat report/results.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: integration-report
@@ -179,7 +179,7 @@ jobs:
             docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
             echo "saved=1" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.save-snapshot.outputs.saved == '1'
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
@@ -246,7 +246,7 @@ jobs:
       RESULT: ${{ needs.integration-tests.result }}
     steps:
       # The report the tests' job wrote: posted as text, never run.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: integration-report

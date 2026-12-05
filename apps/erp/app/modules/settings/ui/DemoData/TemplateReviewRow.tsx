@@ -17,7 +17,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { DateTime } from "~/components";
-import type { CompanyTemplateRun } from "~/modules/settings/backups.service";
+import type { CompanyTemplateRun } from "~/modules/settings/settings.service";
 import {
   ExcludedRowsInfo,
   PurgeCorruptedRowsModal

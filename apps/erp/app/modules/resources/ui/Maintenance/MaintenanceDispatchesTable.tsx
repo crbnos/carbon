@@ -35,7 +35,7 @@ import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
-  maintenanceDispatchStatus,
+  maintenanceDispatchStatuses,
   maintenanceSource,
   oeeImpact
 } from "../../resources.models";
@@ -156,7 +156,7 @@ const MaintenanceDispatchesTable = memo(
           header: t`Status`,
           cell: (item) => {
             const status =
-              item.getValue<(typeof maintenanceDispatchStatus)[number]>();
+              item.getValue<(typeof maintenanceDispatchStatuses)[number]>();
             return <MaintenanceStatus status={status} />;
           },
           meta: {
@@ -164,7 +164,7 @@ const MaintenanceDispatchesTable = memo(
             icon: <LuStar />,
             filter: {
               type: "static",
-              options: maintenanceDispatchStatus.map((status) => ({
+              options: maintenanceDispatchStatuses.map((status) => ({
                 value: status,
                 label: <MaintenanceStatus status={status} />
               }))

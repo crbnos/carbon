@@ -445,7 +445,7 @@ describe("inventory counts", () => {
       .select("id")
       .where("id", "=", ids.postedCount)
       .executeTakeFirst();
-    expect(count).toBeDefined();
+    expect(count).toEqual({ id: ids.postedCount });
   });
 
   test("refuses a count on a count that is not Draft", async () => {

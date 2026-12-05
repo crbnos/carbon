@@ -19,7 +19,7 @@ import {
   type ProjectPostingProject,
   resolveProjectPostingAccount,
   reverseBillableItem
-} from "~/modules/projects/project-posting";
+} from "~/modules/projects/projects.service";
 
 const defaults = {
   projectExpenseAccount: "acct-expense",
@@ -231,6 +231,10 @@ describe("resolveProjectPostingAccount: Capitalize", () => {
   });
 });
 
+// The element page shows this refusal on Charge cost, word for word.
+const capitalProjectRefusal =
+  "An expense entry cannot charge a capital project. Use a charge or a purchase invoice.";
+
 describe("projectExpenseRefusal", () => {
   test.each(["Statistical", "Expense", "Contract"] as const)(
     "lets an expense entry charge a %s project",
@@ -245,7 +249,9 @@ describe("projectExpenseRefusal", () => {
       project: project({ costTreatment: "Capitalize" }),
       element: element()
     });
-    expect(projectExpenseRefusal(ctx, "2026-03-01")).not.toBeNull();
+    expect(projectExpenseRefusal(ctx, "2026-03-01")).toBe(
+      capitalProjectRefusal
+    );
   });
 
   test("refuses only on and after the date an ancestor's Capitalize takes effect", () => {
@@ -259,7 +265,9 @@ describe("projectExpenseRefusal", () => {
       ancestors: [parent]
     });
     expect(projectExpenseRefusal(ctx, "2026-02-28")).toBeNull();
-    expect(projectExpenseRefusal(ctx, "2026-03-01")).not.toBeNull();
+    expect(projectExpenseRefusal(ctx, "2026-03-01")).toBe(
+      capitalProjectRefusal
+    );
   });
 
   test("lets an element that expenses its own cost charge a Capitalize project", () => {
@@ -280,12 +288,12 @@ describe("projectExpenseRefusalOnEveryDate", () => {
           element: element()
         })
       )
-    ).not.toBeNull();
+    ).toBe(capitalProjectRefusal);
     expect(
       projectExpenseRefusalOnEveryDate(
         context({ element: element({ costTreatment: "Capitalize" }) })
       )
-    ).not.toBeNull();
+    ).toBe(capitalProjectRefusal);
   });
 
   test("refuses a dated Capitalize override over a Capitalize project", () => {
@@ -296,7 +304,7 @@ describe("projectExpenseRefusalOnEveryDate", () => {
         costTreatmentEffectiveFrom: "2026-03-01"
       })
     });
-    expect(projectExpenseRefusalOnEveryDate(ctx)).not.toBeNull();
+    expect(projectExpenseRefusalOnEveryDate(ctx)).toBe(capitalProjectRefusal);
   });
 
   test("lets a dated Capitalize override through: the dates before it post", () => {
@@ -324,8 +332,12 @@ describe("projectExpenseRefusalOnEveryDate", () => {
       }),
       ancestors: [parent]
     });
-    expect(projectExpenseRefusal(ctx, "2025-12-31")).not.toBeNull();
-    expect(projectExpenseRefusal(ctx, "2026-03-01")).not.toBeNull();
+    expect(projectExpenseRefusal(ctx, "2025-12-31")).toBe(
+      capitalProjectRefusal
+    );
+    expect(projectExpenseRefusal(ctx, "2026-03-01")).toBe(
+      capitalProjectRefusal
+    );
     expect(projectExpenseRefusalOnEveryDate(ctx)).toBeNull();
   });
 });

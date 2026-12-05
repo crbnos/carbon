@@ -10,7 +10,7 @@ import {
   resolvePickRule,
   resolvePickTarget,
   splitConsumeFirstPick
-} from "./supersession-pick";
+} from "./inventory.service";
 
 const TODAY = "2026-07-30";
 

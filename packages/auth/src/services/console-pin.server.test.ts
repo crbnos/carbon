@@ -182,7 +182,7 @@ describe("console pin-in cookie", () => {
       companyId,
       terminal
     );
-    expect(initial).not.toBeNull();
+    expect(initial).toMatchObject(operator);
 
     vi.setSystemTime(Date.now() + 50 * 60 * 1000);
     const activity = cookieValue(

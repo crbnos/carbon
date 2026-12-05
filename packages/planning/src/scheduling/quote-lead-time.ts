@@ -50,9 +50,11 @@ const DAY_MS = 24 * 3_600_000;
 /** Same fallback MRP uses when an item has no itemReplenishment.leadTime. */
 const DEFAULT_ITEM_LEAD_TIME_DAYS = 7;
 
-// A quote line's routing rows, already Number()-coerced by the loader. The
-// engine's SchedulingEngine reads jobOperation/jobMaterial; the quote what-if
-// feeds these hand-loaded quote rows through the same pure placement core.
+/**
+ * A quote line's routing rows, already Number()-coerced by the loader. The
+ * engine's SchedulingEngine reads jobOperation/jobMaterial; the quote what-if
+ * feeds these hand-loaded quote rows through the same pure placement core.
+ */
 export type QuoteMakeMethodRow = {
   id: string;
   parentMaterialId: string | null;

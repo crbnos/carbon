@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { areaLabel, BACKUP_SUMMARY_GROUPS, tableArea } from "./backups.areas";
+import { areaLabel, BACKUP_SUMMARY_GROUPS, tableArea } from "./settings.utils";
 
 describe("tableArea", () => {
   it("maps a headline entity to its popover group", () => {

@@ -16,13 +16,18 @@ cd packages/testing && pnpm exec vitest list
 
 - `ui` waits for the page to be idle before each step (`createUi`).
 - A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
+- A save is seen on the control pressed, its form, or a submission the router starts; opening a page is not one. A button that makes its record by opening a page (a purchase order's Invoice) is tapped with `waitForPage` (`watchSave`, `Action.tap`).
+- A wait whose read runs in the page looks again while a full page load replaces it (`poll` in `src/ui.ts`); Playwright's `expect.poll` gives up on a read that throws.
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
+- A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
+- `app.goto` moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it stayed on the same route (`createApp`, `openInApp` in `src/ui.ts`).
+- A control's name given as a string matches the whole name, case-sensitively, icon glyphs allowed (`byName` in `src/ui.ts`); a page's text is read as drawn (`textOf`).
 
 ## Where to start reading
 
 - Test id names and kinds: `TestRegistry`, `getTestId` in `src/registry.ts`.
 - Filling forms, pressing buttons and reading pages: the `Ui` interface and `createUi` in `src/ui.ts`.
-- Declaring a record and giving it to a test: `defineRecord`, `bindCreate`, `bindRecord` in `src/record.ts`.
+- Declaring a record and giving it to a test: a class extending `TestRecord` (its `create`, its actions as methods, `assert`), and `bindCreate`, `bindRecord` in `src/record.ts`.
 - What every test gets (`ui`): `test` in `src/helpers.ts`.
 - A form's input type from the app's validator: `TestFormInput`, `form`, `any` in `src/form.ts`.
 - Finished records to copy: `tests/e2e/records/`.
@@ -34,7 +39,7 @@ cd packages/testing && pnpm exec vitest list
 - Assert — under `assert`, what a record's pages must show (`part.assert.hasName`). It reads the page, never the database.
 - Test id — `<record>.<verb>` under a kind (action, dialog, form). An id is for what a test fills, and for the few buttons no name singles out. A field is found by its validator key.
 - Press — a button, tab or radio is found by what it reads (`ui.press("Finalize")`). `saves: true` for the press that posts a form; a plain press for one that only opens a dialog or drawer.
-- Settings — `test` reads `CARBON_TEST_SEED`. `tests/e2e/e2e.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
+- Settings — `test` reads `CARBON_TEST_SEED`. `tests/e2e/playwright.config.ts` sets it with the other `CARBON_TEST_*` variables and says what each is.
 - A run makes new records with unique names and leaves them in the company.
 
 ## Never
@@ -49,7 +54,7 @@ cd packages/testing && pnpm exec vitest list
 ## How it connects
 
 - apps and UI packages (`apps/erp`, `apps/mes`, `packages/form`, `packages/react`, `packages/ee`) import `getTestId` from the root export. `src/registry.ts` imports nothing, so it is safe in the browser.
-- tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with every record as `carbon`.
+- tests/e2e imports the helpers. `tests/e2e/test.ts` extends `test` with `carbon`, the test user's `Actor`: its page, `ui`, `app` and every record; `carbon.browser.new()` is another actor in a browser of its own.
 - CI imports `./areas`, `./app-image` and `./results-table` to pick, start and report a browser run.
 - This package must not import app code. A validator is imported by the record, with `import type`.
 - Renaming or removing a test id breaks a fork's tests. Ask first.

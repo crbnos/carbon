@@ -140,14 +140,23 @@ export const processesList = searchList({
   key: "processes",
   gate: { "resources.processes": "View" },
   paging: PROCESSES_PAGING,
-  service: getProcesses
+  service: getProcesses,
+  exportNames: { workCenters: "workCenter" },
+  exportValues: {
+    suppliers: (row) =>
+      ((row.suppliers ?? []) as { name?: string | null }[])
+        .map((supplier) => supplier.name)
+        .filter(Boolean)
+        .join(", ")
+  }
 });
 
 export const suggestionsList = searchList({
   key: "suggestions",
   gate: { "resources.suggestions": "View" },
   paging: SUGGESTIONS_PAGING,
-  service: getSuggestions
+  service: getSuggestions,
+  exportValues: { employee: (row) => row.employeeName }
 });
 
 export const trainingsList = searchList({
@@ -171,7 +180,7 @@ export const contractorsList = searchList({
   service: getContractors
 });
 
-// The resources lists. Each entry follows `sales.server.ts`.
+/** The resources lists. Each entry follows `sales.server.ts`. */
 export const resourcesLists: Record<string, ListDefinition> = {
   [abilitiesList.key]: abilitiesList,
   [contractorsList.key]: contractorsList,

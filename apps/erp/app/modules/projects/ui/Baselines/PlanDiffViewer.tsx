@@ -26,7 +26,7 @@ import {
   useQuantityFormatter,
   useRouteData
 } from "~/hooks";
-import type { DiffEntry } from "~/modules/shared/diff";
+import type { DiffEntry } from "~/modules/shared/shared.utils";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import type {

@@ -176,7 +176,13 @@ test("an expense reversal credits the account its original debited and keeps its
     .executeTakeFirstOrThrow();
   expect(Number(row.amount)).toEqual(-40);
   expect(row.unallowable).toBe(false);
-  expect(row.reversalOfId).not.toBeNull();
+  const original = await f.db
+    .selectFrom("projectLedger")
+    .select("id")
+    .where("documentId", "=", entry.id)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(row.reversalOfId).toBe(original.id);
 });
 
 test("an expense credits the employee payable when it is set, and its reversal credits what the original did", async ({

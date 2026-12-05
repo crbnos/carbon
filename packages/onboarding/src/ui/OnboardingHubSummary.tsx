@@ -21,8 +21,10 @@ type OnboardingHubSummaryProps = {
   onDismiss?: () => void;
 };
 
-// Compact card shown on the ERP home screen while a hub is active, pointing at
-// the next step and linking into the full hub.
+/**
+ * Compact card shown on the ERP home screen while a hub is active, pointing at
+ * the next step and linking into the full hub.
+ */
 export function OnboardingHubSummary({
   label,
   done,

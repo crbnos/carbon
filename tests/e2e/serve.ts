@@ -106,4 +106,9 @@ const { ERP_URL, MES_URL } = process.env;
 if (!ERP_URL || !MES_URL) throw new Error("ERP_URL and MES_URL are not set");
 start("mes", MES_URL);
 await answers(MES_URL);
+// The MES stopped before it answered: the run stops with it, not with the
+// ERP alone and every MES test failing on a page that never opens.
+if (running.some((server) => server.exitCode !== null)) {
+  throw new Error("the MES stopped before it answered; see .e2e/app.log");
+}
 start("erp", ERP_URL);

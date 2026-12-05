@@ -11,7 +11,7 @@ import { streamChat } from "~/modules/agent/agent.service";
 import { serviceContext } from "~/modules/service-context.server";
 import { getDatabaseClient } from "~/services/database.server";
 
-// `useChat` reads a refusal from the status; the answer streams back.
+/** `useChat` reads a refusal from the status; the answer streams back. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(chatRequest).request(args);
   if ("invalid" in input) {

@@ -237,7 +237,7 @@ test("rolls back the version, the activation and the copied lines when the copy 
       db,
       version(company, source, { activate: true })
     );
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([
@@ -259,7 +259,7 @@ test("leaves an Active source Active when the copy fails", async ({
       db,
       version(company, source, { activate: true })
     );
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([
@@ -306,7 +306,8 @@ test("writes nothing for a caller who cannot read the version", async ({
     version(company, source, { activate: true })
   );
 
-  expect(result.error).not.toBeNull();
+  // The anonymous caller reads no version to copy.
+  expect(result.error).toMatchObject({ code: "PGRST116" });
   expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
@@ -430,7 +431,7 @@ test("a failed copy leaves a Version change notice no Draft and the base a Draft
       companyId: company.companyId,
       userId: USER
     });
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([

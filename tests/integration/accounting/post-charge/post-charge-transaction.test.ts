@@ -4,7 +4,7 @@
 
 import { createCharge } from "@tests/helpers/charge";
 import { seed } from "@tests/helpers/company";
-import { withRefusedWrites } from "@tests/helpers/database";
+import { journalHeader, withRefusedWrites } from "@tests/helpers/database";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -19,7 +19,10 @@ test("posting creates a missing month from the stored transaction date", async (
     .where("companyId", "=", charge.companyId)
     .execute();
   const result = await postChargeTransaction(db, charge.args);
-  expect(result.journalId).toBeDefined();
+  expect(await journalHeader(db, charge.companyId, result.journalId)).toEqual({
+    sourceType: "Charge",
+    status: "Posted"
+  });
   const period = await db
     .selectFrom("accountingPeriod")
     .select([
@@ -62,7 +65,10 @@ test("posting shifts a locked month to the next open period", async ({
     .returning("id")
     .executeTakeFirstOrThrow();
   const result = await postChargeTransaction(db, charge.args);
-  expect(result.journalId).toBeDefined();
+  expect(await journalHeader(db, charge.companyId, result.journalId)).toEqual({
+    sourceType: "Charge",
+    status: "Posted"
+  });
   const journal = await db
     .selectFrom("journal")
     .select([
@@ -90,7 +96,10 @@ test("posting is atomic, dimension-complete, and idempotent", async ({
   const first = await postChargeTransaction(db, charge.args);
   const second = await postChargeTransaction(db, charge.args);
   expect(second).toEqual(first);
-  expect(first.journalId).toBeDefined();
+  expect(await journalHeader(db, charge.companyId, first.journalId)).toEqual({
+    sourceType: "Charge",
+    status: "Posted"
+  });
   const header = await db
     .selectFrom("charge")
     .select(["status", "journalId", "postedAt", "postedBy"])
@@ -190,7 +199,12 @@ test("posting only changes the matching company when ids overlap", async ({
     .executeTakeFirstOrThrow();
   expect(leftHeader).toEqual({ status: "Draft", journalId: null });
   expect(rightHeader.status).toEqual("Posted");
-  expect(rightHeader.journalId).toBeDefined();
+  expect(
+    await journalHeader(right.db, right.companyId, rightHeader.journalId)
+  ).toEqual({
+    sourceType: "Charge",
+    status: "Posted"
+  });
 });
 
 test("posting fails closed when company settings are missing", async ({
@@ -363,7 +377,10 @@ test("void validates provenance, reverses once, and is idempotent", async ({
 test("void refuses a forged original journal", async ({ db }) => {
   const charge = await createCharge(db);
   const posted = await postChargeTransaction(db, charge.args);
-  expect(posted.journalId).toBeDefined();
+  expect(await journalHeader(db, charge.companyId, posted.journalId)).toEqual({
+    sourceType: "Charge",
+    status: "Posted"
+  });
   await db.transaction().execute(async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx

@@ -14,6 +14,7 @@ import { noModulePermissionKey } from "./conformance/authz/no-module-permission-
 import { registryHelpersFresh } from "./conformance/authz/registry-helpers-fresh";
 import { routeGateNamesPage } from "./conformance/authz/route-gate-names-page";
 import { routeMapsToPage } from "./conformance/authz/route-maps-to-page";
+import { exportCommentTsdoc } from "./conformance/comments/export-comment-tsdoc";
 import { counterWriteRelative } from "./conformance/data-access/counter-write-relative";
 import { mesUnitWriteResolvesUnit } from "./conformance/data-access/mes-unit-write-resolves-unit";
 import { noDbClientInService } from "./conformance/data-access/no-db-client-in-service";
@@ -25,6 +26,7 @@ import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
+import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
 import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
@@ -75,6 +77,8 @@ import { e2eImportListed } from "./conformance/tests/e2e-import-listed";
 import { noSilentTestPass } from "./conformance/tests/no-silent-test-pass";
 import { testMocksOwnModule } from "./conformance/tests/test-mocks-own-module";
 import { testReadsSource } from "./conformance/tests/test-reads-source";
+import { testWeakAssertion } from "./conformance/tests/test-weak-assertion";
+import { unitTestNoDatabase } from "./conformance/tests/unit-test-no-database";
 import { formFieldBudget } from "./conformance/ui/form-field-budget";
 import { linguiMacroMisuse } from "./conformance/ui/lingui-macro-misuse";
 import { listSelectCoversColumns } from "./conformance/ui/list-select-covers-columns";
@@ -110,6 +114,7 @@ export const CHECKS: Check[] = [
   noDiscardedQueryError,
   mesUnitWriteResolvesUnit,
   statusWriteGuarded,
+  statusWriteThroughMachine,
   counterWriteRelative,
   eventIgnoredColumns,
   providerRoleBackfilled,
@@ -160,6 +165,9 @@ export const CHECKS: Check[] = [
   databaseTestsHome,
   testReadsSource,
   noSilentTestPass,
+  testWeakAssertion,
+  unitTestNoDatabase,
+  exportCommentTsdoc,
   noNoopOpenChange,
   noUnmountingDialog,
   noUnguardedSubmit,

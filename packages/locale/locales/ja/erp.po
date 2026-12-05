@@ -903,6 +903,9 @@ msgstr "{assigned, plural, one {# 営業日割当済} other {# 営業日割当�
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {# 営業日割当済} other {# 営業日割当済}}；{skipped, plural, one {# 日がすでに予約または休業のままでした} other {# 日がすでに予約または休業のままでした}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
 
@@ -1268,6 +1271,9 @@ msgstr "{name}: {changed}"
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
+msgid "{names} can approve it."
+msgstr "{names}がこれを承認できます。"
+
 msgid "{names} differs"
 msgstr "{names}が異なります"
 
@@ -1350,6 +1356,9 @@ msgstr "{previewCount, plural, one {# 人に +{hoursInput}h の超勤を設定�
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {# 人・日に +{hoursInput}h の超勤を設定します。} other {# 人・日に +{hoursInput}h の超勤を設定します。}}"
+
+msgid "{promised} cannot be met."
+msgstr "{promised}には間に合いません。"
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# 行を永久に削除しますか？} other {# 行を永久に削除しますか？}}"
@@ -3136,6 +3145,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "追加"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0}を追加"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "{0} 工程を追加"
@@ -4406,6 +4419,12 @@ msgstr "任意のアイテムグループ"
 msgid "Any item type"
 msgstr "任意の品目タイプ"
 
+msgid "Any of these Admins"
+msgstr "これらの管理者のいずれか"
+
+msgid "Any of these Admins can approve it: {names}."
+msgstr "これを承認できるのは次の管理者のいずれかです：{names}。"
+
 msgid "Any promised date saves without a warning."
 msgstr "約束日はすべて警告なしで保存されます。"
 
@@ -4640,8 +4659,8 @@ msgstr "承認者"
 msgid "Approved On"
 msgstr "承認日"
 
-msgid "Approving also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr "承認すると、入荷 {receipts} も取り消されます。入荷によって受け入れた在庫は削除され、その転記も取り消されます。その後にその在庫が使用されていた場合、承認は拒否されます。"
+msgid "Approver"
+msgstr "承認者"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "承認すると {readableId} は直ちに削除されます。この操作は元に戻せません。"
@@ -5212,9 +5231,6 @@ msgstr "この品目を価格リストから除去してもよろしいですか
 
 msgid "Are you sure you want to remove this line?"
 msgstr "この明細を除去してもよろしいですか？"
-
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "この仕訳行を反対仕訳してもよろしいですか？これは否定された金額で新しい転記済エントリを作成し、このエントリを反対仕訳済としてマークします。"
 
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "このユーザーの招待を取り消してもよろしいですか？"
@@ -6630,6 +6646,9 @@ msgstr "Carbonで「製法」と呼ばれるもの — 部品を製造するた�
 msgid "Camera"
 msgstr "カメラ"
 
+msgid "Can be delivered by {promised}."
+msgstr "{promised}までに納品できます。"
+
 msgid "can create"
 msgstr "作成できる"
 
@@ -7337,6 +7356,9 @@ msgstr "バッチ番号を選択"
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "バッチ可能な工法を選択して、一緒に実行できる工程を確認してください。"
 
+msgid "Choose a CSV file"
+msgstr "CSV ファイルを選択"
+
 msgid "Choose a customer"
 msgstr "得意先を選択"
 
@@ -7409,6 +7431,9 @@ msgstr "仕入先を選択"
 
 msgid "Choose suppliers"
 msgstr "仕入先を選択"
+
+msgid "Choose the account to offset the opening balance against to see the journal."
+msgstr "仕訳を表示するには、開始残高の相手勘定を選択してください。"
 
 msgid "Choose the first day of the current period or of one of the 3 periods before it."
 msgstr "当期または前3会計期間のいずれかの初日を選択してください。"
@@ -8625,6 +8650,9 @@ msgstr "文書名をコピー"
 msgid "Copy document unique identifier"
 msgstr "文書の識別子をコピー"
 
+msgid "Copy Entry"
+msgstr "仕訳を複写"
+
 msgid "Copy from"
 msgstr "...からコピー"
 
@@ -9078,6 +9106,9 @@ msgstr "保存できませんでした"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "製造可能数量を計算できませんでした"
+
+msgid "Couldn't check the delivery date."
+msgstr "納期を確認できませんでした。"
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "納期を確認できませんでしたが、保存はできます。"
@@ -11004,6 +11035,9 @@ msgstr "納品"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "配信は新しいシークレットで直ちに署名されます。エンドポイントを更新してください。"
 
+msgid "Delivery"
+msgstr "納期"
+
 msgid "Delivery Address Line 1"
 msgstr "配送先住所 1行目"
 
@@ -12004,6 +12038,9 @@ msgstr "各、ポンド、フィート…"
 
 msgid "Earlier weeks are consumed first."
 msgstr "早い週から消費されます。"
+
+msgid "Earliest {earliest}"
+msgstr "最短 {earliest}"
 
 msgid "Earliest operation start"
 msgstr "最早操作開始"
@@ -14517,8 +14554,11 @@ msgstr "{purchaseOrderReadableId} を強制削除"
 msgid "Force delete {readableId}"
 msgstr "{readableId} を強制削除"
 
-msgid "Force delete waiting for another Admin's approval"
-msgstr "強制削除は別の管理者の承認を待っています"
+msgid "Force delete waiting for an Admin's approval"
+msgstr "強制削除は管理者の承認待ち"
+
+msgid "Force delete waiting for the requester's approval"
+msgstr "強制削除は依頼者の承認待ち"
 
 msgid "Forecast"
 msgstr "予測"
@@ -16536,6 +16576,9 @@ msgstr "請求書番号"
 msgid "Invoice posted and sent via Stripe"
 msgstr "請求書が転記済および Stripe 経由で送信"
 
+msgid "Invoice posted to the GL"
+msgstr "請求書は総勘定元帳に転記済み"
+
 msgid "Invoice Rate"
 msgstr "請求書の為替レート"
 
@@ -16800,6 +16843,9 @@ msgstr "週ごとの問題の発生とクローズ"
 msgid "Issues: Hold Units"
 msgstr "問題：ユニットの保留"
 
+msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
+msgstr "また、入荷 {receipts} も取り消します。入荷した在庫は除去され、それらの転記は反対仕訳されます。その後にその在庫が使用されている場合は拒否されます。"
+
 msgid "It could not start. Try again."
 msgstr "開始できませんでした。もう一度試してください。"
 
@@ -16809,8 +16855,8 @@ msgstr "明細の価格設定方法を決定します。"
 msgid "It decides what the next step asks for."
 msgstr "次のステップの要件を決定します。"
 
-msgid "It is {status}: approving voids it first, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr "現在のステータスは {status} です。承認すると、まず取消され、その転記が取り消されます。取消が拒否された場合は、代わりに仕訳によって転記が取り消されます。"
+msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
+msgstr "ステータスは{status}です：削除の前に取消されるため、転記は反対仕訳されます。取消が拒否される場合は、代わりに仕訳で転記を反対仕訳します。"
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "承認済ですが適用できません。再オープンしてこれらの行を確認してから、もう一度提出してください。"
@@ -16821,8 +16867,8 @@ msgstr "近日公開予定です。会社向けに設定するには Carbon に�
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "「{table}」レコードで引き続き使用されています。先にそれを除去。"
 
-msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. The request is refused until you do."
-msgstr "仕入先側の帳簿には一切影響しません。先に、この注文の出荷と前払金を取消し、仕入先請求書からその明細を除去してください。それまで依頼は拒否されます。"
+msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
+msgstr "仕入先側の帳簿には一切影響しません。先に注文の出荷と前払金を取消し、仕入先請求書から明細を除去してください。それまでは拒否されます。"
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "ステータスにかかわらず、{readableId} を完全に削除します。元に戻すことはできません。"
@@ -21351,6 +21397,12 @@ msgstr "無償交換"
 msgid "No-charge Replacement"
 msgstr "無償交換"
 
+msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
+msgstr "このアカウントの誰も強制削除を承認できないため、依頼できません。Carbonのスタッフは承認しません。会社自身の管理者が依頼する必要があります。"
+
+msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
+msgstr "現在このアカウントの誰もこれを承認できません。キャンセルするか、会社の人員のいずれかを管理者にしてください。"
+
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
 msgstr "{0} 向けの適格者がいません"
@@ -21608,11 +21660,8 @@ msgstr "ここにはまだ何もありません"
 msgid "Nothing in the archive"
 msgstr "アーカイブに何もありません"
 
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and it is deleted when one of them approves it."
-msgstr "まだ何も削除されません。依頼は他の管理者の承認に回され、いずれかの管理者が承認した時点で削除されます。"
-
-msgid "Nothing is deleted yet. The request goes to the other Admins' approvals, and the order is deleted when one of them approves it."
-msgstr "まだ削除されていません。リクエストは他の管理者の承認に回され、そのうちの1人が承認すると注文が削除されます。"
+msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
+msgstr "まだ削除されていません。次の管理者のいずれかが承認すると削除されます：{names}。"
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
@@ -21797,6 +21846,9 @@ msgstr "相殺吸収間接費"
 
 msgid "Offset Account"
 msgstr "相殺勘定"
+
+msgid "Offset for value in the opening balance"
+msgstr "開始残高の金額の相手勘定"
 
 msgid "ok"
 msgstr "OK"
@@ -23036,6 +23088,9 @@ msgstr "帳票の部品番号"
 msgid "Part numbers on documents updated"
 msgstr "帳票の部品番号を更新しました"
 
+msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+msgstr "この請求書の一部は、すでに期首在庫に含まれています。その一部は在庫ではなく、この勘定に転記されます。"
+
 msgid "Part Supersession"
 msgstr "部品後継切替"
 
@@ -23925,6 +23980,9 @@ msgstr "領収書を転記"
 msgid "Post Shipment"
 msgstr "出荷を転記する"
 
+msgid "Post to GL"
+msgstr "総勘定元帳に転記する"
+
 msgid "Postal code"
 msgstr "郵便番号"
 
@@ -23975,6 +24033,9 @@ msgstr "転記日付"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "転記すると、この文書に対して保持されている前払金が返金されます。"
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "選択した日付で、すべての金額の符号を反転させた新しい仕訳を転記し、この仕訳を反対仕訳済にします。日付は、この仕訳の転記日より前にすることも、クローズ済の期間に含めることもできません。"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
@@ -27096,11 +27157,16 @@ msgstr "売上高開始"
 msgid "Revenue Type"
 msgstr "売上種別"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "反対仕訳日"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "{0}を反対仕訳"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} を反対仕訳"
 
 msgid "Reverse all inventory adjustments"
 msgstr "すべての在庫調整を取り消す"
@@ -27732,6 +27798,9 @@ msgstr "アプリケーションを保存"
 
 msgid "Save as Draft"
 msgstr "下書きとして保存"
+
+msgid "Save before copying"
+msgstr "コピーする前に保存"
 
 msgid "Save changes"
 msgstr "変更を保存"
@@ -31586,6 +31655,9 @@ msgstr "保存された製法（その材料、工程、および作業手順書
 msgid "The address must be listed in your GMail account's settings"
 msgstr "そのアドレスは Gmail アカウントの設定に登録されている必要があります"
 
+msgid "The Admin who asked is the only one who can approve it."
+msgstr "依頼した管理者だけがこれを承認できます。"
+
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "リスト型属性の許可された値。ユーザーは自由入力ではなくこれらの中から選択します。"
 
@@ -32575,6 +32647,9 @@ msgstr "このイシューに適用されるタスクと承認要件のプリセ
 msgid "The preview could not be drawn. It shows the last one that was."
 msgstr "プレビューを描画できませんでした。直前に描画できたプレビューを表示しています。"
 
+msgid "The preview could not be loaded."
+msgstr "プレビューを読み込めませんでした。"
+
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "タイム & マテリアル明細の 1 時間の価格：従業員の明細レート。それ以外の場合は労務カテゴリ。それ以外の場合は労務カテゴリの既定請求レート。その日から有効。"
 
@@ -33299,6 +33374,9 @@ msgstr "このダウンロードリンクは期限切れです。新しいリン
 msgid "This download link is invalid or has been tampered with."
 msgstr "このダウンロードリンクは無効であるか、改ざんされています。"
 
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "この仕訳には保存されていない変更があります。コピーは保存済みの仕訳から作成されるため、先に下書きを保存してからコピーしてください。"
+
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "この数値は残す必要があります。「値を挿入」で戻してください。"
 
@@ -33354,6 +33432,9 @@ msgstr "この請求書は使用可能な支払期日がありません。Stripe
 
 msgid "This invoice uses a rate of 1 for {currencyCode}, but today's rate is {currentRate}"
 msgstr "この請求書は {currencyCode} の為替レートとして 1 を使用していますが、本日の為替レートは {currentRate} です"
+
+msgid "This invoice was posted before the accounting cutover, and its amount never reached the GL, so payments cannot be applied to it. Posting books what each line would book today: received goods clear GR/IR, goods still in stock add to their inventory cost, used goods go to purchase price variance, and Accounts Payable is credited for the invoice. The invoice itself does not change."
+msgstr "この請求書は会計切替前に転記されており、その金額は総勘定元帳に反映されていないため、支払を適用できません。転記すると、各明細を現在の方法で計上した場合と同じ仕訳を計上します。受領済みの品目はGR/IRを消し込み、まだ在庫にある品目は在庫原価に加算し、使用済みの品目は購買価格差異に計上し、買掛金を請求書分だけ貸方に計上します。請求書自体は変更されません。"
 
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "この請求書は、すでにこのCarbon得意先にリンクされているStripe顧客に請求されます。詳細を変更するには、Stripeダッシュボードで編集してください。"
@@ -34420,6 +34501,9 @@ msgstr "別の名前を試してください。"
 
 msgid "Try again"
 msgstr "もう一度お試しください"
+
+msgid "Try this first"
+msgstr "まずこちらをお試しください"
 
 msgid "Tuesday"
 msgstr "火曜日"
@@ -35762,6 +35846,9 @@ msgstr "取消 {0}"
 msgid "Void Charge"
 msgstr "カード請求を取消"
 
+msgid "Void Instead"
+msgstr "代わりに取消"
+
 msgid "Void Invoice"
 msgstr "請求書を取消"
 
@@ -35788,6 +35875,9 @@ msgstr "取消済 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "取消済 <0/>（<1/>による）"
+
+msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
+msgstr "取消は転記を反対仕訳し、記録は残します。通常、誤りの修正はこれだけで足り、承認も不要です。"
 
 msgid "Voiding this purchase invoice will:"
 msgstr "この仕入先請求書を取消すると："
@@ -35840,8 +35930,8 @@ msgstr "警告するが許可する"
 msgid "Warn this many days before expiry"
 msgstr "使用期限の何日前に警告"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "受注明細の約束日に間に合わない場合に警告します。特定の品目で別のチェックを使うには、その品目の「計画」タブで設定します。"
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "受注明細の約束日、または見積のリードタイムに間に合わない場合に警告します。特定の品目で別のチェックを使うには、その品目の「計画」タブで設定します。"
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "受け取った人と同じ人が受け入れ品を検査する場合に警告します。"
@@ -36835,6 +36925,12 @@ msgstr "あなた"
 
 msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
 msgstr "下書きバージョン {draftVersion} を編集しています。変更は、このバージョンが有効になった後の新しい製造指図に反映されます。"
+
+msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
+msgstr "承認できる管理者はあなただけのため、承認は不要です。確定すると直ちに削除されます。"
+
+msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
+msgstr "管理者はあなただけのため、ご自身で承認します：下の「承認」と「削除」を実行してください。"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "複数の会社に属しています。作業する会社を選択してください。"

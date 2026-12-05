@@ -9,6 +9,10 @@ import { postServiceJobInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import {
+  serviceJobEstimateStatus,
+  serviceJobStatus
+} from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -617,6 +621,7 @@ export const setServiceJobStatus = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
+      .in("status", serviceJobStatus.from(transition.to, transition.from))
       .select("id");
     if (update.error) {
       return ctx.error(
@@ -855,6 +860,20 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (job.estimateStatus === "Accepted") {
       return ctx.error("rule", "The estimate was already accepted");
     }
+    // A job's first estimate has no status yet: it is a Draft.
+    const estimate = job.estimateStatus ?? "Draft";
+    if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
+      return ctx.error(
+        "rule",
+        serviceJobEstimateStatus.refusal(estimate, "Sent")
+      );
+    }
+    if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
+      return ctx.error(
+        "rule",
+        serviceJobStatus.refusal(job.status, "Awaiting Approval")
+      );
+    }
 
     const lines = await ctx.asCaller.supabase
       .from("serviceJobEstimateLine")
@@ -894,7 +913,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (filed instanceof CarbonError) return filed;
 
     const now = datetime.timestamp();
-    const update = await ctx.asCaller.supabase
+    const sending = ctx.asCaller.supabase
       .from("serviceJob")
       .update({
         estimateStatus: "Sent",
@@ -908,7 +927,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
-      .select("id");
+      .in("status", serviceJobStatus.from("Awaiting Approval"));
+    // Only while the estimate is still as it was read.
+    const update = await (
+      job.estimateStatus === null
+        ? sending.is("estimateStatus", null)
+        : sending.eq("estimateStatus", job.estimateStatus)
+    ).select("id");
     if (update.error) {
       return ctx.error("internal", "Failed to send the estimate", update.error);
     }
@@ -975,6 +1000,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
       return ctx.error("rule", "Only a sent or answered estimate is reopened");
     }
 
+    const status = job.status === "Awaiting Approval" ? "Open" : job.status;
     const now = datetime.timestamp();
     const update = await ctx.asCaller.supabase
       .from("serviceJob")
@@ -982,9 +1008,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
         estimateStatus: "Draft",
         estimateRespondedAt: null,
         estimateRespondedBy: null,
-        ...(job.status === "Awaiting Approval"
-          ? { status: "Open" as const }
-          : {}),
+        ...(status !== job.status ? { status } : {}),
         ...(job.estimateStatus === "Declined" ? { repairable: null } : {}),
         updatedBy: ctx.auditUserId,
         updatedAt: now
@@ -992,7 +1016,12 @@ export const reopenServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
+      .in("status", serviceJobStatus.from(status))
       .eq("estimateStatus", job.estimateStatus)
+      .in(
+        "estimateStatus",
+        serviceJobEstimateStatus.from("Draft", ["Sent", "Accepted", "Declined"])
+      )
       .select("id");
     if (update.error) {
       return ctx.error(
@@ -1032,6 +1061,10 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
     if (job.estimateStatus !== "Sent") {
       return ctx.error("rule", "Send the estimate before recording a response");
     }
+    const status = response === "Accepted" ? "In Progress" : "Open";
+    if (!serviceJobStatus.can(job.status, status)) {
+      return ctx.error("rule", serviceJobStatus.refusal(job.status, status));
+    }
 
     let fixedPrice: number | undefined;
     if (response === "Accepted" && job.billingMethod === "Fixed Price") {
@@ -1062,15 +1095,15 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
         estimateStatus: response,
         estimateRespondedAt: now,
         estimateRespondedBy: estimateRespondedBy || null,
-        ...(response === "Accepted"
-          ? { status: "In Progress" as const, fixedPrice }
-          : { status: "Open" as const, repairable: false }),
+        status,
+        ...(response === "Accepted" ? { fixedPrice } : { repairable: false }),
         updatedBy: ctx.auditUserId,
         updatedAt: now
       })
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
-      .eq("estimateStatus", "Sent")
+      .in("status", serviceJobStatus.from(status))
+      .in("estimateStatus", serviceJobEstimateStatus.from(response, ["Sent"]))
       .select("id");
     if (update.error) {
       return ctx.error(

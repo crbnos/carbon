@@ -43,10 +43,12 @@ export function createDatabaseSql(database: string): string {
   return `CREATE DATABASE "${database}" TEMPLATE ${TEMPLATE}`;
 }
 
-// A clone copies the template's contents but not pg_database's owner and ACL,
-// so the clone would belong to supabase_admin with no grants. The Supabase CLI
-// migrates as `postgres`, which is no superuser and needs CREATE. These match
-// the image's own `postgres` database. Run on every `up`: idempotent.
+/**
+ * A clone copies the template's contents but not pg_database's owner and ACL,
+ * so the clone would belong to supabase_admin with no grants. The Supabase CLI
+ * migrates as `postgres`, which is no superuser and needs CREATE. These match
+ * the image's own `postgres` database. Run on every `up`: idempotent.
+ */
 export function databaseGrantsSql(database: string): string {
   checkName(database);
   const db = `"${database}"`;
@@ -154,9 +156,11 @@ async function createWorktreeDatabase(database: string): Promise<boolean> {
   return created;
 }
 
-// cron.unschedule deletes the job in C, where triggers don't fire, and a
-// restore loads cron.job with triggers off. crbn runs this after each
-// migration run and each restore.
+/**
+ * cron.unschedule deletes the job in C, where triggers don't fire, and a
+ * restore loads cron.job with triggers off. crbn runs this after each
+ * migration run and each restore.
+ */
 export async function syncWorktreeCron(database: string): Promise<void> {
   checkName(database);
   await asAdmin(database, (c) => c.query("SELECT crbn.sync_cron()"));

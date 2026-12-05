@@ -117,7 +117,11 @@ export const assemblyInstructionsList = {
       exactCount,
       sorts,
       filters
-    })
+    }),
+  exportNames: {
+    itemId: "item",
+    itemName: { source: "itemName", from: "itemId" }
+  }
 } satisfies ListDefinition;
 
 /**

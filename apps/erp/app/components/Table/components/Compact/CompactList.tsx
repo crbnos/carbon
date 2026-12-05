@@ -24,7 +24,7 @@ import { BottomBar } from "~/components/Layout/Mobile/ChromeSlots";
 import { useSetAppBarOverride } from "~/components/Layout/Mobile/useAppBarOverride";
 import Money from "~/components/Money";
 import { useUrlParams } from "~/hooks";
-import type { fieldMappings } from "~/modules/shared/imports.models";
+import type { fieldMappings } from "~/modules/shared/shared.models";
 import type { InfiniteRows, ServerExportLinks } from "../../types";
 import { findScrollParent, useInfiniteScroll } from "../../useInfiniteScroll";
 import { useVirtualRows } from "../../useVirtualRows";

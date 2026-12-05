@@ -89,7 +89,9 @@ describe("diffMethod — materials", () => {
     expect(materials).toHaveLength(1);
     expect(materials[0].status).toBe("added");
     expect(materials[0].before).toBeNull();
-    expect(materials[0].after).not.toBeNull();
+    expect(materials[0].after).toEqual(
+      stagedMaterial({ sourceMaterialId: null })
+    );
   });
 
   it("classifies a base line nothing points at as removed", () => {
@@ -99,7 +101,7 @@ describe("diffMethod — materials", () => {
     });
     expect(materials).toHaveLength(1);
     expect(materials[0].status).toBe("removed");
-    expect(materials[0].before).not.toBeNull();
+    expect(materials[0].before).toEqual(baseMaterial());
     expect(materials[0].after).toBeNull();
   });
 

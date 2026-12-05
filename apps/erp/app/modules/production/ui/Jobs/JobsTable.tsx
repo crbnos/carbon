@@ -254,7 +254,7 @@ const JobsTable = memo((props: JobsTableProps) => {
       exportOnlyColumn<JobRow>({
         id: "itemName",
         header: t`Item Name`,
-        value: (row) => row.name ?? null
+        value: JOB_LIST_EXPORT_VALUES.itemName
       }),
       {
         id: "trackedEntityId",

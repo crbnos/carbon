@@ -7,22 +7,28 @@
 // journal counts nowhere until the accounting cutover; a Superseded one never
 // counts again.
 
-// Statuses a balance, report, snapshot, tie-out or sync counts.
+/** Statuses a balance, report, snapshot, tie-out or sync counts. */
 export const GL_JOURNAL_STATUSES = ["Posted", "Reversed"] as const;
-// Statuses a reader that follows one document's chain reads: void builders,
-// GR/IR, WIP sums, intercompany lookups.
+/**
+ * Statuses a reader that follows one document's chain reads: void builders,
+ * GR/IR, WIP sums, intercompany lookups.
+ */
 export const DOCUMENT_JOURNAL_STATUSES = [
   "Provisional",
   "Posted",
   "Reversed"
 ] as const;
-// Statuses an open-item lookup reads: payment control lines and the memo,
-// charge and reimbursement void checks.
+/**
+ * Statuses an open-item lookup reads: payment control lines and the memo,
+ * charge and reimbursement void checks.
+ */
 export const OPEN_ITEM_JOURNAL_STATUSES = ["Provisional", "Posted"] as const;
-// Statuses only an automatic posting from before the accounting cutover
-// carries: Provisional until the enable, Superseded after it when dated before
-// the cutover date. The enable wizard dates the start of Carbon's cost record
-// from the first such journal; no balance or chain reader uses this list.
+/**
+ * Statuses only an automatic posting from before the accounting cutover
+ * carries: Provisional until the enable, Superseded after it when dated before
+ * the cutover date. The enable wizard dates the start of Carbon's cost record
+ * from the first such journal; no balance or chain reader uses this list.
+ */
 export const PRE_CUTOVER_JOURNAL_STATUSES = [
   "Provisional",
   "Superseded"

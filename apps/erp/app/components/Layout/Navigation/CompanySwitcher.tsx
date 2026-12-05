@@ -35,8 +35,10 @@ import type { Company } from "~/modules/settings/types";
 import { path } from "~/utils/path";
 import { AddCompanyModal } from "./AddCompanyModal";
 
-// Switching company keeps a page that exists in every company (a list, a
-// settings page). A record's page does not, so that goes to the home page.
+/**
+ * Switching company keeps a page that exists in every company (a list, a
+ * settings page). A record's page does not, so that goes to the home page.
+ */
 export function useCompanySwitchRedirect() {
   const params = useParams();
   const { pathname, search } = useLocation();
