@@ -24,7 +24,8 @@ const classify = (
     record,
     itemIndex,
     seenKeys,
-    currencyCodes: new Set(["EUR", "USD"])
+    currencyCodes: new Set(["EUR", "USD"]),
+    unitCodes: new Set(["EA", "BOX"])
   });
 
 it("takes the drawer's defaults for blank cells", () => {
@@ -145,4 +146,24 @@ it("updates only the fields written, and never with a blank currency", () => {
       new Set(["supplierPartId", "minimumOrderQuantity", "currencyCode"])
     )
   ).toEqual({ supplierPartId: null, minimumOrderQuantity: 1 });
+});
+
+it("refuses a supplier unit of measure the company does not have", () => {
+  expect(
+    classify({
+      readableId: "BRK-10",
+      supplierId: "sup-a",
+      supplierUnitOfMeasureCode: "CRATE"
+    })
+  ).toEqual({
+    action: "error",
+    reason: 'Supplier Unit of Measure "CRATE" not found'
+  });
+  expect(
+    classify({
+      readableId: "BRK-10",
+      supplierId: "sup-a",
+      supplierUnitOfMeasureCode: "BOX"
+    })
+  ).toMatchObject({ action: "write" });
 });

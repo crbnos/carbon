@@ -4270,14 +4270,26 @@ export async function importMethods(
         continue;
       }
       const g = getGroup(readableId, text(record.revision), index);
-      // The first PART row describes the part. Before, a later one replaced
-      // it with no report.
-      if (g.partRow) {
+      // The first valid PART row describes the part; a later one is skipped.
+      // A refused lead time or unit cost gives way to a later valid row, and
+      // with none the part's group is refused (`validateGroup`).
+      const earlierError = g.partRow
+        ? itemExtrasError(g.partRow.record)
+        : undefined;
+      if (!g.partRow) {
+        g.partRow = { record, index };
+      } else if (earlierError && !itemExtrasError(record)) {
+        summary.errors.push({
+          row: rowOf(g.partRow.index),
+          reason: earlierError
+        });
+        g.partRow = { record, index };
+      } else {
         summary.skipped.push({
           row: rowOf(index),
           reason: `${g.readableId} rev ${g.revision} is already on an earlier PART row`
         });
-      } else g.partRow = { record, index };
+      }
       continue;
     }
 
@@ -6935,8 +6947,10 @@ async function writeItemPurchasingLeadTimes(
   if (entries.length === 0) return;
   const now = datetime.timestamp();
   for (const entry of entries) {
-    const numericLeadTime = Number.parseInt(entry.leadTime, 10);
-    if (Number.isNaN(numericLeadTime)) continue;
+    // Parsed as `itemExtrasError` validated it: "1e2" is 100, not 1.
+    const numericLeadTime = numberCell(entry.leadTime);
+    if (numericLeadTime === undefined || Number.isNaN(numericLeadTime))
+      continue;
     await trx
       .updateTable("itemReplenishment")
       .set({
@@ -6965,8 +6979,9 @@ async function writeItemUnitCosts(
   if (entries.length === 0) return;
   const now = datetime.timestamp();
   for (const entry of entries) {
-    const numericUnitCost = Number.parseFloat(entry.unitCost);
-    if (Number.isNaN(numericUnitCost)) continue;
+    const numericUnitCost = numberCell(entry.unitCost);
+    if (numericUnitCost === undefined || Number.isNaN(numericUnitCost))
+      continue;
     await trx
       .updateTable("itemCost")
       .set({
@@ -7683,8 +7698,10 @@ export function classifySupplierPartRow(params: {
   seenKeys: Set<string>;
   // Every ISO currency code the file names that exists.
   currencyCodes: ReadonlySet<string>;
+  // The company's units of measure the file names.
+  unitCodes: ReadonlySet<string>;
 }): SupplierPartRowDecision {
-  const { record, itemIndex, seenKeys, currencyCodes } = params;
+  const { record, itemIndex, seenKeys, currencyCodes, unitCodes } = params;
   const error = (reason: string): SupplierPartRowDecision => ({
     action: "error",
     reason
@@ -7708,6 +7725,13 @@ export function classifySupplierPartRow(params: {
   const currencyCode = cell(record.currencyCode).toUpperCase();
   if (currencyCode && !currencyCodes.has(currencyCode)) {
     return error(`Currency Code "${currencyCode}" not found`);
+  }
+
+  // The column has no foreign key, but the purchase order line a supplier
+  // part fills does: an unknown unit would fail there instead.
+  const unitCode = cell(record.supplierUnitOfMeasureCode);
+  if (unitCode && !unitCodes.has(unitCode)) {
+    return error(`Supplier Unit of Measure "${unitCode}" not found`);
   }
 
   // Rounded to the stored scale, as the drawer's number inputs commit them.
@@ -7802,7 +7826,12 @@ export async function importSupplierParts(
       records.map((r) => cell(r.currencyCode).toUpperCase()).filter(Boolean)
     )
   ];
-  const [itemIndex, knownCurrencies] = await Promise.all([
+  const fileUnits = [
+    ...new Set(
+      records.map((r) => cell(r.supplierUnitOfMeasureCode)).filter(Boolean)
+    )
+  ];
+  const [itemIndex, knownCurrencies, knownUnits] = await Promise.all([
     loadItemIndex(db, companyId, records),
     fileCurrencies.length > 0
       ? db
@@ -7810,9 +7839,18 @@ export async function importSupplierParts(
           .select("code")
           .where("code", "in", fileCurrencies)
           .execute()
+      : Promise.resolve([]),
+    fileUnits.length > 0
+      ? db
+          .selectFrom("unitOfMeasure")
+          .select("code")
+          .where("companyId", "=", companyId)
+          .where("code", "in", fileUnits)
+          .execute()
       : Promise.resolve([])
   ]);
   const currencyCodes = new Set(knownCurrencies.map((c) => c.code));
+  const unitCodes = new Set(knownUnits.map((u) => u.code));
 
   const seenKeys = new Set<string>();
   const writes: Array<{
@@ -7826,7 +7864,8 @@ export async function importSupplierParts(
       record,
       itemIndex,
       seenKeys,
-      currencyCodes
+      currencyCodes,
+      unitCodes
     });
     if (decision.action === "error") {
       summary.errors.push({ row, reason: decision.reason });
@@ -7895,7 +7934,7 @@ export async function importSupplierParts(
         )
         .execute()
     );
-    await updateRowsByKey(trx, {
+    const written = await updateRowsByKey(trx, {
       table: "supplierPart",
       companyId,
       userId,
@@ -7903,10 +7942,11 @@ export async function importSupplierParts(
       columns: SUPPLIER_PART_COLUMNS,
       rows: updates
     });
+    // A supplier part deleted since it was read is not counted.
+    summary.updated += written.size;
   });
 
   summary.inserted += inserts.length;
-  summary.updated += updates.length;
   for (const w of writes) {
     if (existingByPair.has(supplierPartKey(w.itemId, w.supplierId))) {
       summary.existingRows?.push(w.row);
@@ -10850,8 +10890,10 @@ async function importCsvRows(
 
           // Rejected rows are left out: one may name another company's
           // substance or form, and resolving it would create taxonomy rows
-          // under that parent.
+          // under that parent. So is a row with a refused lead time or unit
+          // cost, which writes nothing and must create nothing.
           for (const [, record] of acceptedRows) {
+            if (itemExtrasError(record)) continue;
             const substanceId = record.materialSubstanceId;
             const formId = record.materialFormId;
             // An explicit *Id (possible via direct invocation) wins over the
