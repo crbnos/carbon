@@ -11,7 +11,7 @@ import {
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
-import { classify, raisedText } from "@carbon/database/database-error";
+import { classify } from "@carbon/database/database-error";
 import {
   pickingListStatus,
   receiptStatus,
@@ -2883,9 +2883,7 @@ export const pickAllStockTransferLines = defineServiceFn({
       if (error instanceof service.StockTransferPickRefusal) {
         return ctx.error("rule", error.message);
       }
-      const raised = raisedText(error);
-      if (raised) return ctx.error("rule", raised, error);
-      return ctx.error("internal", "Failed to pick lines", error);
+      throw error;
     }
   }
 });

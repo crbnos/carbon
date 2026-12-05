@@ -446,7 +446,7 @@ describe("an internal failure's reason", () => {
     });
   });
 
-  it("carries a trigger's RAISE text as the reason", async () => {
+  it("refuses a trigger's RAISE as a rule, its text the reason", async () => {
     const update = failing({
       code: "P0001",
       message: "Accounting period is closed"
@@ -455,9 +455,10 @@ describe("an internal failure's reason", () => {
     expect(toResult({ data: null, error })).toEqual({
       data: null,
       error: {
-        category: "internal",
-        status: 500,
-        message: "Failed to update the purchase order",
+        category: "rule",
+        status: 422,
+        message:
+          "Failed to update the purchase order: Accounting period is closed",
         title: "Failed to update the purchase order",
         reason: { code: "raw", values: { text: "Accounting period is closed" } }
       }
@@ -641,6 +642,25 @@ describe("a body whose Kysely query throws", () => {
     const after = await throwing(toDatabaseError(driverError))(ctx, {});
     expect(toResult(after)).toEqual(toResult(before));
     expect(after.error).toBeInstanceOf(CarbonError);
+  });
+
+  it("refuses a thrown RAISE in its words, as the same error returned", async () => {
+    const raise = pgError("Close the period first", { code: "P0001" });
+    const thrown = await throwing(toDatabaseError(raise, { from: "pg" }))(
+      ctx,
+      {}
+    );
+    expect(toResult(thrown)).toEqual({
+      data: null,
+      error: {
+        category: "rule",
+        status: 422,
+        message: "Close the period first",
+        title: "Close the period first",
+        reason: { code: "raw", values: { text: "Close the period first" } }
+      }
+    });
+    expect(thrown.error?.cause).toBe(raise);
   });
 });
 

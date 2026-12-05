@@ -400,8 +400,9 @@ function reasonOf(kind: DatabaseErrorKind, f: Fields): FailureReason | null {
     case "unavailable":
     case "unauthenticated":
       return reason(kind);
+    // Our own SQL's words, written for the person: kept whole.
     case "raised":
-      return f.message ? rawReason(f.message) : null;
+      return f.message ? reason("raw", { text: f.message }) : null;
     case "schemaMismatch":
     case "aborted":
     case "defect":
@@ -435,7 +436,7 @@ function classifyFields(f: Fields): Classification {
     kind === "schemaMismatch" ? missingColumn(f.message) : undefined;
   return {
     kind,
-    reason: authored ? rawReason(f.message) : reasonOf(kind, f),
+    reason: authored ? reason("raw", { text: f.message }) : reasonOf(kind, f),
     ...(f.constraint && { constraint: f.constraint }),
     ...(column && { column })
   };
@@ -595,11 +596,11 @@ export class DatabaseError extends TaggedError(
     });
     // The stack's first line was written before `message` could be read.
     const stack = this.stack;
-    if (stack?.startsWith(`${this.name}\n`)) {
+    if (stack) {
       Object.defineProperty(this, "stack", {
         configurable: true,
         writable: true,
-        value: `${this.name}: ${message()}${stack.slice(this.name.length)}`
+        value: stack.replace(/^.*/, `${this.name}: ${message()}`)
       });
     }
   }
@@ -657,19 +658,12 @@ export function toDatabaseError(
   return new DatabaseError({ kind, reason: why, code, cause });
 }
 
-/**
- * The full text of a RAISE in our SQL, else null. A reason's text is cut to
- * 300 characters; a caller that shows the RAISE as its own message wants all
- * of it.
- */
+/** The text of a RAISE in our SQL, else null. */
 export function raisedText(error: unknown): string | null {
-  for (const candidate of [rawDatabaseError(error), causeOf(error)]) {
-    const fields = databaseFields(candidate);
-    if (fields?.message && CODES[fields.code] === "raised") {
-      return fields.message;
-    }
-  }
-  return null;
+  const failure = classify(error);
+  return failure?.kind === "raised"
+    ? (failure.reason?.values.text ?? null)
+    : null;
 }
 
 /**

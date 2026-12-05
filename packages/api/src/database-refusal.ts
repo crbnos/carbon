@@ -37,9 +37,8 @@ const CATEGORIES: Record<DatabaseErrorKind, ErrorCategory | null> = {
   notFound: "notFound",
   // A write that changed nothing: row-level security, or a record that is gone.
   notApplied: null,
-  // A `rule` where a building block's error is read (`serviceRefusal`); an
-  // operation that called the failure internal keeps it, the text its reason.
-  raised: null,
+  // A RAISE in our SQL: its text was written for the person.
+  raised: "rule",
   // A retry, a wait or a sign-in gets past these.
   contention: "conflict",
   unavailable: "unavailable",

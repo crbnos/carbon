@@ -10,11 +10,7 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import {
-  classify,
-  raisedText,
-  rawDatabaseError
-} from "@carbon/database/database-error";
+import { classify, rawDatabaseError } from "@carbon/database/database-error";
 import {
   type DatabaseClient,
   database,
@@ -511,9 +507,6 @@ export function serviceRefusal(
   // The driver's own error is the cause the log keeps, as `unwrap`'s is; a
   // DatabaseError's kind and reason decide the refusal.
   const cause = rawDatabaseError(error);
-  // A RAISE in our own SQL: its message was written for the person.
-  const raised = raisedText(error);
-  if (raised) return ctx.error("rule", raised, cause);
   const known = databaseRefusal(error);
   return known
     ? ctx.error(known.category, known.message, cause)
@@ -642,11 +635,15 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
         err,
         parsed.data
       );
-      logger[refused ? "warning" : "error"]("Service function threw: {error}", {
-        companyId: ctx.company.id,
-        inputKeys: keysOf(input),
-        error: err
-      });
+      logger[refused && refused.status < 500 ? "warning" : "error"](
+        "Service function threw: {error}",
+        {
+          companyId: ctx.company.id,
+          inputKeys: keysOf(input),
+          kind: classify(err)?.kind,
+          error: err
+        }
+      );
       return failed(
         refused ?? new CarbonError("internal", INTERNAL_MESSAGE, err)
       );
@@ -695,6 +692,8 @@ async function refusalFromDatabase(
 ): Promise<CarbonError | null> {
   const found = databaseRefusal(cause);
   if (!found) return null;
+  // The driver's own error is the cause the log keeps, as `serviceRefusal`'s.
+  cause = rawDatabaseError(cause);
   const known = withCallerValues(
     await withConstraintColumns(found, () => ctx.asSystem.pg),
     input

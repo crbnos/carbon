@@ -416,16 +416,22 @@ describe("toDatabaseError", () => {
     expect(error.stack?.split("\n")[0]).toBe(
       'DatabaseError: A record with this "id" already exists.'
     );
+    const raise = Object.assign(new Error("Close the period first"), {
+      code: "P0001"
+    });
+    expect(toDatabaseError(raise, { from: "pg" }).stack?.split("\n")[0]).toBe(
+      "DatabaseError: Close the period first"
+    );
   });
 });
 
 describe("raisedText", () => {
-  it("gives a RAISE's whole text, past the reason's 300 characters", () => {
+  it("gives a RAISE's whole text, which its reason keeps whole", () => {
     const long = `Units left to receive: ${"SN-0001, ".repeat(60)}`;
     const raise = Object.assign(new Error(long), { code: "P0001" });
     expect(raisedText(raise)).toBe(long);
     expect(raisedText(toDatabaseError(raise, { from: "pg" }))).toBe(long);
-    expect(classify(raise)?.reason?.values.text).toHaveLength(300);
+    expect(classify(raise)?.reason?.values.text).toBe(long);
   });
 
   it("is null for anything but a RAISE", () => {
