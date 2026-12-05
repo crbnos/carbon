@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -9,6 +10,7 @@ export default defineConfig({
     globals: false,
     environment: "node",
     passWithNoTests: true,
+    setupFiles: [fileURLToPath(new URL("./vitest-setup.ts", import.meta.url))],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     exclude: ["node_modules", "dist", "test/__fixtures__", ".turbo"],
     // Importing @carbon/kv or the auth package's Supabase client reads these.

@@ -16,7 +16,7 @@
         "!**/*.test.tsx",
         "!**/__tests__/**"
       ],
-      "env": ["VERCEL"],
+      "env": ["VERCEL", "CARBON_TEST_BUILD"],
       "outputs": [
         "dist/**",
         "build/**",
