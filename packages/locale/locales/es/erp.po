@@ -4685,8 +4685,8 @@ msgstr "Aproximándose al límite de {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
 msgid "Approval Date"
 msgstr "Fecha de Aprobación"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Se requiere aprobación en o por encima de este monto, hasta el mínimo de la siguiente regla"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Se requiere aprobación a partir de este monto y por debajo del mínimo de la siguiente regla activa"
 
 msgid "Approval Rejected"
 msgstr "Aprobación rechazada"
@@ -26997,8 +26997,8 @@ msgstr "Requerir una firma para aprobar órdenes de compra"
 msgid "Require a Supplier Contact and Location"
 msgstr "Requerir un contacto de proveedor y una ubicación"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "Exigir el PIN de un aprobador en planta antes de registrar desperdicio por encima de un valor estimado de material"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Exigir el PIN de un aprobador en planta antes de registrar desperdicio igual o superior a un valor estimado de material"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Requerir un operario asignado antes de que el programador coloque trabajo en una ubicación. Cuando está activado, los centros de trabajo sin personal no reciben trabajo y una operación sin cobertura de personal se muestra como no programable. Los centros de trabajo automáticos (24×7) están exentos."
@@ -28495,8 +28495,8 @@ msgstr "Descartar la unidad"
 msgid "Scrap Unit"
 msgstr "Unidad de Desperdicio"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "El desperdicio cuyo valor estimado de material sea igual o superior a este, hasta el mínimo de la siguiente regla, requiere el PIN de un aprobador en la tableta. 0 significa todo el desperdicio."
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "El desperdicio cuyo valor estimado de material sea igual o superior a este, y menor que el mínimo de la siguiente regla activa, requiere el PIN de un aprobador en la tableta. 0 significa todo el desperdicio; no permite que los aprobadores de esta regla aprueben niveles superiores."
 
 msgid "Scrapped"
 msgstr "Descartada"

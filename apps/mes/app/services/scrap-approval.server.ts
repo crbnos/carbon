@@ -140,14 +140,16 @@ export async function postScrapWithApproval<T>(args: {
   let requirement: Awaited<ReturnType<typeof getScrapApprovalRequirement>>;
   let scraps: Awaited<ReturnType<typeof describeScraps>>;
   try {
-    if (!(await hasScrapApprovalRules(serviceRole, companyId))) {
-      return postAsBefore();
-    }
+    // A resume confirms the approval its first attempt recorded, even if the
+    // rules have been turned off since.
     const approvedBefore = args.alreadyApproved
       ? await args.alreadyApproved()
       : null;
     if (approvedBefore) {
       return postApprovedBefore(approvedBefore.scrapRequestId);
+    }
+    if (!(await hasScrapApprovalRules(serviceRole, companyId))) {
+      return postAsBefore();
     }
     scraps = await describeScraps(db, companyId, args.subject);
     requirement = await getScrapApprovalRequirement(serviceRole, db, {
@@ -366,10 +368,17 @@ async function checkApproverPin(args: {
     return LOCKED_PIN_ERROR;
   }
 
+  // A check that did not run is no guess: both reservations are given back.
   const check = await verifyEmployeePin(getDatabaseClient(), {
     employeeId: approverId,
     companyId,
     pin: args.pin
+  }).catch(async (error: unknown) => {
+    await Promise.all([
+      pinLockout.refund(lockoutKey),
+      terminalRatelimit.refund(terminalKey)
+    ]);
+    throw error;
   });
 
   if (!check.hasPin) {

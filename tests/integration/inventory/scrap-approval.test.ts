@@ -14,7 +14,7 @@ import type { Actor } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import * as scrapApproval from "@carbon/ee/approvals/scrap.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { keyCaller } from "@tests/helpers/callers";
+import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
   createCompany,
   type Company,
@@ -266,6 +266,23 @@ describe("scrap approval", () => {
     expect(requirement.approvers.map((a) => a.id)).toEqual([people.approver]);
     expect(requirement.currencyCode).toBe("USD");
     expect(requirement.decimalPlaces).toBe(2);
+  });
+
+  // Read as "no group members", a failed read left the prompt with no
+  // approver, or without a group's members.
+  test("refuses to offer approvers when the approver group read fails", async () => {
+    await scrapRules(0);
+    await expect(
+      scrapApproval.getScrapApprovalRequirement(
+        clientRefusing(({ path }) => path === "rpc/users_for_groups"),
+        f.db,
+        {
+          companyId: f.companyId,
+          recordedBy: people.operator,
+          estimatedValue: 60
+        }
+      )
+    ).rejects.toThrow("Failed to read approver groups");
   });
 
   test("refuses the recorder and a person outside the rule", async () => {
