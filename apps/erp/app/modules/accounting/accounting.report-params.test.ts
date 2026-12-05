@@ -15,12 +15,20 @@ describe("financial report URL params", () => {
     ).toMatchObject({ startDate: "2028-02-29", endDate: "2028-03-31" });
   });
 
+  it("keeps 1900-01-01, the first report date", () => {
+    expect(
+      financialReportParamsValidator.parse({ endDate: "1900-01-01" })
+    ).toMatchObject({ endDate: "1900-01-01" });
+  });
+
   it.each([
     "2026-13-01",
     "2026-02-30",
     "2026-02-29",
     "2026-01-00",
     "2026-1-1",
+    "0000-01-01",
+    "1899-12-31",
     "last-month",
     ""
   ])("reads %j as no date and keeps the other params", (value) => {

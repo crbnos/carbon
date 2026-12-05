@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
+import { isReportDate } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { months } from "~/modules/shared/shared.models";
@@ -101,17 +102,23 @@ export const reportPinValidator = z.object({
   pinned: z.enum(["true", "false"])
 });
 
+const reportDateParam = z
+  .string()
+  .refine(isReportDate)
+  .optional()
+  .catch(undefined);
+
 /**
  * URL search params for the /x/reports financial statements. Parsed with
  * safeParse in the loaders — invalid params fall back to defaults rather than
- * failing the report. A date that is not a real calendar day (`2026-13-01`)
+ * failing the report. A date that is not a report date (`isReportDate`)
  * reads as absent, so the loader uses its default for that date only and keeps
  * the other params.
  */
 export const financialReportParamsValidator = z.object({
   companies: z.string().optional(),
-  startDate: z.iso.date().optional().catch(undefined),
-  endDate: z.iso.date().optional().catch(undefined),
+  startDate: reportDateParam,
+  endDate: reportDateParam,
   columns: z.enum(financialReportColumns).catch("month").default("month"),
   showTranslated: z
     .string()

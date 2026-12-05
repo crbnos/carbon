@@ -5,6 +5,7 @@
 import type { AccountClass } from "@carbon/database/ledger";
 import type { CalendarDate } from "@internationalized/date";
 import { endOfMonth, parseDate } from "@internationalized/date";
+import { z } from "zod";
 import { formatDate } from "./date";
 
 export {
@@ -104,6 +105,17 @@ export function defaultReportRange(endDate: string): {
       .toString(),
     endDate
   };
+}
+
+/**
+ * Whether a date from a report URL is one the reports can read: a real
+ * `YYYY-MM-DD` calendar day from 1900 on. No ledger holds an earlier day, and
+ * the default range stepped back from year 1 lands in year 0, which Postgres
+ * refuses. The report loaders and the period selector read any other value as
+ * no date.
+ */
+export function isReportDate(value: string): boolean {
+  return z.iso.date().safeParse(value).success && value >= "1900-01-01";
 }
 
 export type ReportColumnGranularity = "month" | "quarter" | "year";
