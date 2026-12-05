@@ -47,5 +47,5 @@ The server part of `write-time-checklist.md`: answer it the same way, before you
 - A failed read or write logs with context and throws or returns an error. A loader must not render an empty list that looks like success. Rejected input logs `warn`.
 - Bad input is never a 500. A ValidatedForm action validates with `validator(schema)` and returns a 422 field error. A JSON action uses `safeParse` and returns 400. Never `.parse()` on request input. [conventions-forms]
 - Only if the action does follow-up work after a committed write: wrap it, `logger.error` it, report it in its own response bucket, and let `success` depend on it. Never 500 an action that already applied.
-- Only if the table has a UNIQUE constraint: branch on `isUniqueViolation`. A form write returns a field error.
+- Only if the table has a UNIQUE constraint: branch on `classify`'s `duplicate` kind. A form write returns a field error.
 - Only if a scheduled job: an empty source list warns; "nothing due" stays silent.

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { encodeCursor } from "./cursor";
@@ -10,6 +11,7 @@ import {
   getEffectiveSorts,
   getGenericFilter,
   getGenericQueryFilters,
+  type Filterable,
   getSearchTokens,
   LIST_COUNT,
   listCount,
@@ -44,12 +46,12 @@ describe("getSearchTokens", () => {
   });
 });
 
-type ListQuery = Parameters<typeof setGenericQueryFilters>[0];
+type ListQuery = Filterable;
 
 /** What PostgREST is sent for a list query `apply` was applied to. */
 async function sent(apply: (query: ListQuery) => ListQuery) {
   let url: URL | undefined;
-  const client = createClient("http://list.test", "key", {
+  const client = createClient<Database>("http://list.test", "key", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
       fetch: async (input) => {
@@ -58,7 +60,8 @@ async function sent(apply: (query: ListQuery) => ListQuery) {
       }
     }
   });
-  await apply(client.from("list").select("*") as ListQuery);
+  // A real table: a typed builder is what the list helpers are given.
+  await apply(client.from("unitOfMeasure").select("*"));
   return [...url!.searchParams].filter(([key]) => key !== "select");
 }
 

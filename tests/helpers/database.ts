@@ -6,11 +6,13 @@
 // regressions (payments, memos, charges, reimbursements).
 // Loaded for its side effect too: it registers the numeric and date parsers
 // the app's client reads with, in node-postgres' process-wide registry.
-import "@carbon/database/client";
-import type { KyselyDatabase } from "@carbon/database/client";
 import {
-  Kysely,
-  PostgresDialect,
+  getPostgresClient,
+  type KyselyDatabase
+} from "@carbon/database/client";
+import {
+  type Kysely,
+  PostgresDriver,
   type RawBuilder,
   sql,
   type Transaction
@@ -44,16 +46,14 @@ function testFile(): string {
 export async function connectLocalTestDatabase({
   maxConnections = 1
 }: { maxConnections?: number } = {}): Promise<Db> {
-  return new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({ pool: openPool(maxConnections) })
-  });
+  // The client production builds, so a failed query throws the same
+  // DatabaseError.
+  return getPostgresClient(openPool(maxConnections), PostgresDriver);
 }
 
 /** The worker's connection, as the environment opened it. */
 export const workerDatabase = (): Db =>
-  new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({ pool: globalThis.databaseConnection })
-  });
+  getPostgresClient(globalThis.databaseConnection, PostgresDriver);
 
 function openPool(max: number): Pool {
   const pool = new Pool({
@@ -95,15 +95,14 @@ export async function connectWithoutTriggers(connect: Connect): Promise<Db> {
 
 /** Kysely over a `pg` client, for what must share its session. */
 export const databaseOver = (client: Client): Db =>
-  new Kysely<KyselyDatabase>({
-    dialect: new PostgresDialect({
-      pool: {
-        // The client is the test's: Kysely gives it back to nobody.
-        connect: async () => Object.assign(client, { release() {} }),
-        end: async () => undefined
-      }
-    })
-  });
+  getPostgresClient(
+    {
+      // The client is the test's: Kysely gives it back to nobody.
+      connect: async () => Object.assign(client, { release() {} }),
+      end: async () => undefined
+    },
+    PostgresDriver
+  );
 
 /**
  * Runs `fn` with `db`'s writes to `table` refused where `refused` holds, so a

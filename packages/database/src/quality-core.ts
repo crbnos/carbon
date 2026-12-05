@@ -6,6 +6,7 @@
 // engine (`./quality.ts`) shares.
 import type { Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import { classify } from "./database-error.ts";
 import { inspectionStatus } from "./lifecycle/index.ts";
 
 type Ok<T> = { data: T; error: null };
@@ -19,16 +20,11 @@ export function errResult(message: string, blockers?: unknown): Err {
   return { data: null, error: { message, ...(blockers ? { blockers } : {}) } };
 }
 
-export function isDatabaseError(err: unknown): boolean {
-  const e = err as { code?: unknown; severity?: unknown } | null;
-  return typeof e?.code === "string" && typeof e?.severity === "string";
-}
-
 export function engineErrResult(err: unknown, fallback: string): Err {
-  const code = (err as { code?: unknown } | null)?.code;
-  if (isDatabaseError(err) && code !== "P0001") {
+  const kind = classify(err)?.kind;
+  if (kind && kind !== "raised") {
     const message =
-      code === "40P01" || code === "40001"
+      kind === "contention"
         ? "Another change was saved at the same time. Try again."
         : fallback;
     return { data: null, error: { message, cause: err } };

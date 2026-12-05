@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -86,6 +87,7 @@ const UnitOfMeasureForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "unitOfMeasure")}
             validator={unitOfMeasureValidator}
             method="post"
             action={isEditing ? path.to.uom(initialValues.id!) : path.to.newUom}

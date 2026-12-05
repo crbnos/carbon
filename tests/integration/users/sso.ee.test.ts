@@ -845,7 +845,8 @@ describe("sign-in identities", () => {
       providerId: await newProvider()
     });
     expect(result.data).toBeNull();
-    expect(result.error).toContain("identities_user_id_fkey");
+    // The reason, not Postgres's sentence naming the constraint.
+    expect(result.error).toBe('"user_id" does not match an existing "users".');
   });
 
   test("linkSsoIdentityToUser moves the new SSO identity onto the account and drops its old one", async ({

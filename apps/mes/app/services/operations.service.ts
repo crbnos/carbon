@@ -14,6 +14,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
@@ -26,7 +27,6 @@ import type { JSONContent } from "@carbon/react";
 import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import {
   checkStepFiles,
   hasRequiredPhoto,
@@ -90,7 +90,8 @@ export {
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getOpenJobs(
@@ -3143,7 +3144,7 @@ async function writeStepRecords(
       return { error: null, refusal: error.message };
     }
     // The path is another record's photo.
-    if (isUniqueViolation(error)) {
+    if (classify(error)?.kind === "duplicate") {
       return { error: null, refusal: "A photo is not part of this step" };
     }
     return { error, refusal: null };

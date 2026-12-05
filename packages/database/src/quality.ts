@@ -15,6 +15,7 @@
 import type { NotNull, Selectable, Transaction } from "kysely";
 import { sql } from "kysely";
 import type { Kysely, KyselyDatabase } from "./client.ts";
+import { classify } from "./database-error.ts";
 import {
   computeLotStatus,
   deriveSampleStatus,
@@ -39,7 +40,6 @@ export {
   engineErrResult,
   errResult,
   type InspectionSource,
-  isDatabaseError,
   isInspectionClosed,
   type Result
 } from "./quality-core.ts";
@@ -1109,7 +1109,7 @@ export async function getOrCreateJobOperationInspection(
     // Concurrent first-open race: the partial unique index on
     // (sourceDocument, sourceDocumentLineId) rejects the second insert with a
     // unique violation. The winner's lot is the lot.
-    if ((err as { code?: string })?.code === "23505") {
+    if (classify(err)?.kind === "duplicate") {
       const existing = await selectExisting();
       if (existing)
         return { data: { id: existing.id, created: false }, error: null };

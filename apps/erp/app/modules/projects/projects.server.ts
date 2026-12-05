@@ -9,6 +9,7 @@ import {
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Constants, getCompanyTimeZone } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { applyRate } from "@carbon/database/precision";
 import {
   approveRequest,
@@ -824,7 +825,7 @@ export const upsertProjectState = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (result.error) {
-      return result.error.code === "23505"
+      return classify(result.error)?.kind === "duplicate"
         ? ctx.error("conflict", "A state with this name already exists")
         : ctx.error("internal", "Failed to save the state", result.error);
     }
@@ -927,7 +928,7 @@ export const upsertProjectLabel = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (result.error) {
-      return result.error.code === "23505"
+      return classify(result.error)?.kind === "duplicate"
         ? ctx.error("conflict", "A label with this name already exists")
         : ctx.error("internal", "Failed to save the label", result.error);
     }

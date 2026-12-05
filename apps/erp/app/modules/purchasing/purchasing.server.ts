@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
+import { InvalidInputError } from "@carbon/api/errors";
 import {
   CarbonError,
   defineServiceFn,
@@ -16,6 +16,7 @@ import {
   type Json
 } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { classify, raisedText } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
   approvalRequestStatus,
@@ -56,7 +57,6 @@ import type { JSONContent } from "@carbon/react";
 import { colorNames } from "@carbon/utils/color";
 import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sanitize } from "@carbon/utils/supabase";
@@ -2623,7 +2623,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       }
       requestId = opened.data.id;
     } catch (err) {
-      return isUniqueViolation(err)
+      return classify(err)?.kind === "duplicate"
         ? ctx.error(
             "conflict",
             "A force delete of this purchase order is already waiting for approval"
@@ -2943,7 +2943,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           } catch (error) {
             // A stock rule raised by the database (held stock, a picked Put
             // Away): a refusal in words for the person, as the void gives it.
-            const raised = raisedMessage(error);
+            const raised = raisedText(error);
             if (raised) {
               return ctx.error("rule", `Cannot force delete: ${raised}`);
             }

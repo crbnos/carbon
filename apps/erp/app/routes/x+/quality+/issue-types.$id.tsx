@@ -5,9 +5,9 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
@@ -80,7 +80,7 @@ export async function action({ request }: ActionFunctionArgs) {
     updatedBy: userId
   });
 
-  if (isUniqueViolation(updateIssueType.error)) {
+  if (classify(updateIssueType.error)?.kind === "duplicate") {
     return validationError({
       fieldErrors: { name: "An issue type with this name already exists" }
     });

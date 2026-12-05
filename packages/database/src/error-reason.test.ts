@@ -4,131 +4,17 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  databaseReason,
   describeCause,
   NOT_APPLIED_CODE,
-  NOT_APPLIED_TEXT,
-  reasonText
+  NOT_APPLIED_TEXT
 } from "./error-reason";
 
-// Shapes copied from what PostgREST and node-postgres return.
+// What PostgREST returns for a duplicate key.
 const duplicateId = {
   code: "23505",
   message: 'duplicate key value violates unique constraint "jobOperation_pkey"',
   details: 'Key (id, "companyId")=(abc, c1) already exists.'
 };
-const missingProcedure = {
-  code: "23503",
-  message:
-    'insert or update on table "jobOperation" violates foreign key constraint "jobOperation_procedureId_fkey"',
-  details: 'Key ("procedureId")=(p1) is not present in table "procedure".'
-};
-
-function textOf(error: unknown): string | null {
-  const reason = databaseReason(error);
-  return reason ? reasonText(reason) : null;
-}
-
-describe("reasonText of a database refusal", () => {
-  it("names the duplicate key, without the company or the value", () => {
-    expect(textOf(duplicateId)).toBe('A record with this "id" already exists.');
-    expect(textOf({ code: "23505" })).toBe(
-      "A record with these values already exists."
-    );
-  });
-
-  it("names the reference that matches nothing", () => {
-    expect(textOf(missingProcedure)).toBe(
-      '"procedureId" does not match an existing "procedure".'
-    );
-    expect(textOf({ code: "23503" })).toBe(
-      "A referenced record does not exist."
-    );
-  });
-
-  it("says what still uses a record that cannot be deleted", () => {
-    expect(
-      textOf({
-        code: "23503",
-        detail: 'Key (id)=(x) is still referenced from table "jobMaterial".'
-      })
-    ).toBe('It is still used by a "jobMaterial" record; remove that first.');
-    // Without the detail, the message names the table too.
-    expect(
-      textOf({
-        code: "23503",
-        message:
-          'update or delete on table "item" violates foreign key constraint "jobMaterial_itemId_fkey" on table "jobMaterial"'
-      })
-    ).toBe('It is still used by a "jobMaterial" record; remove that first.');
-  });
-
-  it("keeps a trigger's own text when it raised a constraint code", () => {
-    // Row-level security hides the detail, so the stock sentence would be a guess.
-    const inUse = {
-      code: "23503",
-      message:
-        'Cannot delete unit of measure "KG" because it is in use: jobMaterial (2)',
-      details: null
-    };
-    expect(databaseReason(inUse)).toEqual({
-      code: "raw",
-      values: { text: inUse.message }
-    });
-  });
-
-  it("names a missing required column, from PostgREST or node-postgres", () => {
-    const message =
-      'null value in column "processId" of relation "jobOperation" violates not-null constraint';
-    expect(textOf({ code: "23502", message })).toBe('"processId" is required.');
-    expect(textOf({ code: "23502", message, column: "processId" })).toBe(
-      '"processId" is required.'
-    );
-    expect(textOf({ code: "23502" })).toBe("A required field was missing.");
-  });
-
-  it("names the check constraint", () => {
-    expect(
-      textOf({
-        code: "23514",
-        message:
-          'new row for relation "x" violates check constraint "x_qty_check"'
-      })
-    ).toBe('The values break the rule "x_qty_check".');
-    expect(textOf({ code: "23514" })).toBe(
-      "The values break a rule on this record."
-    );
-  });
-
-  it("passes a bad value's own message through", () => {
-    expect(
-      textOf({
-        code: "22P02",
-        message: 'invalid input value for enum "factor": "Hours"'
-      })
-    ).toBe('Invalid input value for enum "factor": "Hours".');
-    expect(textOf({ code: "22001" })).toBe("A value is not valid.");
-  });
-
-  it("maps permission and not-found", () => {
-    expect(textOf({ code: "42501" })).toBe(
-      "You do not have permission to do this"
-    );
-    expect(textOf({ code: "PGRST116" })).toBe("No matching record was found.");
-  });
-
-  it("finds a driver error wrapped one cause deep", () => {
-    expect(
-      databaseReason(new Error("wrapped", { cause: duplicateId }))?.code
-    ).toBe("duplicate");
-  });
-
-  it("leaves failures the caller cannot fix alone", () => {
-    expect(databaseReason({ code: "08006", message: "connection" })).toBe(null);
-    expect(databaseReason(new Error("boom"))).toBe(null);
-    expect(databaseReason(null)).toBe(null);
-  });
-});
 
 describe("describeCause", () => {
   it("has nothing to say without a cause", () => {
@@ -223,14 +109,14 @@ describe("describeCause", () => {
     });
   });
 
-  it("shows an exception's or an unknown database error's message", () => {
+  it("shows an exception's message, and says a lost connection is temporary", () => {
     expect(describeCause(new Error("boom"))).toEqual({
       code: "raw",
       values: { text: "boom" }
     });
     expect(
       describeCause({ code: "08006", message: "connection refused" })
-    ).toEqual({ code: "raw", values: { text: "connection refused" } });
+    ).toEqual({ code: "unavailable", values: {} });
     expect(describeCause(new Error(""))).toBe(null);
   });
 

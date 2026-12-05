@@ -40,9 +40,6 @@ msgstr ", запущен"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "«{0}» требует доработки этой единицы."
 
-msgid "\"{column}\" is required."
-msgstr "«{column}» требуется."
-
 msgid "(Inactive)"
 msgstr "(Неактивный)"
 
@@ -160,12 +157,6 @@ msgstr "{0} Списано"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, выборка {sample}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "«{columns}» не соответствует существующему «{target}»."
-
-msgid "{columns} does not match an existing record."
-msgstr "«{columns}» не соответствует существующей записи."
 
 msgid "{companyName} logo"
 msgstr "Логотип {companyName}"
@@ -287,21 +278,6 @@ msgstr "Цвет задаёт акцент. Градиентные и сплош
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Предыдущее выполнение не завершилось. Повторное выполнение возобновляет оставшиеся шаги — количество не учитывается дважды."
-
-msgid "A record with these values already exists."
-msgstr "Запись с этими значениями уже существует."
-
-msgid "A record with this {columns} already exists."
-msgstr "Запись с таким «{columns}» уже существует."
-
-msgid "A referenced record does not exist."
-msgstr "Ссылаемая запись не существует."
-
-msgid "A required field was missing."
-msgstr "Отсутствовало обязательное поле."
-
-msgid "A value is not valid."
-msgstr "Значение недопустимо."
 
 msgid "About"
 msgstr "О системе"
@@ -1578,9 +1554,6 @@ msgstr "Списание"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Списание. Еще отсканировано: {waiting}."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Он все еще используется записью «{table}»; удалите его сначала."
-
 msgid "Italic"
 msgstr "Курсив"
 
@@ -2058,9 +2031,6 @@ msgstr "Совпадений нет"
 
 msgid "No matches. Type to create one."
 msgstr "Совпадений не найдено. Введите текст для создания."
-
-msgid "No matching record was found."
-msgstr "Соответствующая запись не найдена."
 
 msgid "No matching time"
 msgstr "Нет подходящего времени"
@@ -3583,12 +3553,6 @@ msgstr "Партия все еще будет распределена, но NCR
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Таймер и завершение общие для всех {0} производственных заказов. Шаги, материалы и файлы здесь — собственность этого производственного заказа."
 
-msgid "The values break a rule on this record."
-msgstr "Значения нарушают правило для этой записи."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Значения нарушают правило «{constraint}»."
-
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Их ракурсы удалены из этого шага. Фото остаются в записи."
 
@@ -4030,12 +3994,6 @@ msgstr "Вы все еще можете начать эту операцию."
 
 msgid "You can't work on this operation"
 msgstr "Вы не можете работать над этой операцией"
-
-msgid "You do not have permission to do this"
-msgstr "У вас нет права доступа для выполнения этого"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "У вас нет права доступа для изменения этой записи, или она больше не существует."
 
 msgid "You don't have the {processName} ability"
 msgstr "У вас нет навыка «{processName}»"

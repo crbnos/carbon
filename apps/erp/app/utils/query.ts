@@ -4,7 +4,6 @@
 
 import { badRequest } from "@carbon/auth";
 import { searchFilter } from "@carbon/utils/supabase";
-import type { PostgrestFilterBuilder } from "@supabase/postgrest-js";
 import type { Cursor, DefaultSort, KeysetSort, Paging, Sort } from "./cursor";
 import {
   buildKeysetFilter,
@@ -16,11 +15,29 @@ import { PAGE_SIZE } from "./pagination";
 
 export type { DefaultSort, Paging, Sort } from "./cursor";
 
-type GenericSchema = {
-  Tables: Record<string, unknown>;
-  Views: Record<string, unknown>;
-  Functions: Record<string, unknown>;
-};
+/**
+ * What the list helpers call on a query: both postgrest-js's builder and a
+ * `@carbon/database/postgrest` query have it. The columns are strings the URL
+ * or the list's paging named.
+ */
+export interface Filterable {
+  eq(column: string, value: unknown): this;
+  neq(column: string, value: unknown): this;
+  gt(column: string, value: unknown): this;
+  gte(column: string, value: unknown): this;
+  lt(column: string, value: unknown): this;
+  lte(column: string, value: unknown): this;
+  ilike(column: string, pattern: string): this;
+  in(column: string, values: readonly unknown[]): this;
+  overlaps(column: string, value: readonly unknown[]): this;
+  or(filters: string): this;
+  order(
+    column: string,
+    options?: { ascending?: boolean; foreignTable?: string }
+  ): this;
+  limit(count: number): this;
+  range(from: number, to: number): this;
+}
 
 /**
  * Count mode for every paged list endpoint — any query that goes through
@@ -181,22 +198,17 @@ export function formatRangeFilter(
   return `${from ?? ""},${to ?? ""}`;
 }
 
-export function getGenericFilter<
-  T extends GenericSchema,
-  U extends Record<string, unknown>,
-  V
->(
-  // @ts-expect-error TS2707 - TODO: fix type
-  query: PostgrestFilterBuilder<T, U, V>,
+export function getGenericFilter<Q extends Filterable>(
+  query: Q,
   column: string,
   operator: string,
   value: string
-) {
+): Q {
   switch (operator) {
     case "eq":
-      return query.eq(column, value as any);
+      return query.eq(column, value);
     case "neq":
-      return query.neq(column, value as any);
+      return query.neq(column, value);
     case "gt":
       return query.gt(column, getSafeNumber(value));
     case "gte":
@@ -210,7 +222,7 @@ export function getGenericFilter<
     case "startsWith":
       return query.ilike(column, `${value}%`);
     case "in":
-      return query.in(column, value.split(",") as any);
+      return query.in(column, value.split(","));
     case "between": {
       const { from, to } = parseRangeFilter(value);
       if (from) query = query.gte(column, getSafeNumber(from));
@@ -249,17 +261,11 @@ export function getEffectiveSorts(
  *   empty page, so the list ends rather than restarting at page 1.
  * - Without `args.cursor`, it pages by `offset` + `limit` (MCP, v1 API).
  */
-export function setGenericQueryFilters<
-  T extends GenericSchema,
-  U extends Record<string, unknown>,
-  V
->(
-  // @ts-expect-error TS2707 - TODO: fix type
-  query: PostgrestFilterBuilder<T, U, V>,
+export function setGenericQueryFilters<Q extends Filterable>(
+  query: Q,
   args: Partial<GenericQueryFilters>,
   paging?: Paging | DefaultSort[]
-  // @ts-expect-error TS2707 - TODO: fix type
-): PostgrestFilterBuilder<T, U, V> {
+): Q {
   const { defaultSorts, idColumn = "id" } = toPaging(paging);
 
   args.filters?.forEach((filter) => {
@@ -322,17 +328,11 @@ export function getSearchTokens(search: string): string[] {
     .filter(Boolean);
 }
 
-export function setSearchFilter<
-  T extends GenericSchema,
-  U extends Record<string, unknown>,
-  V
->(
-  // @ts-expect-error TS2707 - TODO: fix type
-  query: PostgrestFilterBuilder<T, U, V>,
+export function setSearchFilter<Q extends Filterable>(
+  query: Q,
   search: string | null | undefined,
   columns: string[]
-  // @ts-expect-error TS2707 - TODO: fix type
-): PostgrestFilterBuilder<T, U, V> {
+): Q {
   if (!search) return query;
 
   // Each token must match at least one column, and all tokens must match, so

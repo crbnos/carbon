@@ -6,6 +6,7 @@ import { getAppUrl } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { classify } from "@carbon/database/database-error";
 import { Ramp } from "@carbon/ee";
 import {
   buildRampClient,
@@ -16,7 +17,6 @@ import {
 } from "@carbon/ee/ramp.server";
 import { rampOnInstall } from "@carbon/ee/ramp/hooks.server";
 import { getLogger } from "@carbon/logger";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import type { IntegrationErrorCode } from "~/modules/settings/settings.utils";
@@ -177,10 +177,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       updatedBy: userId
     });
   } catch (error) {
-    // The one-active-per-role trigger raises 23505. Ramp's authorization
+    // The one-active-per-role trigger raises a duplicate. Ramp's authorization
     // already succeeded at this point, so the honest report is "another spend
     // integration holds the slot", not a generic save failure.
-    if (isUniqueViolation(error)) {
+    if (classify(error)?.kind === "duplicate") {
       logger.error("Ramp connect refused — a spend integration is active", {
         companyId
       });

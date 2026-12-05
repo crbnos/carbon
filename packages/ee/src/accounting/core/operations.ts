@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { type Database, fetchAllRecords } from "@carbon/database";
-import { isUniqueViolation } from "@carbon/utils/errors";
+import { classify } from "@carbon/database/database-error";
 import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
@@ -236,7 +236,7 @@ export async function enqueueSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       // A concurrent enqueue won the race on one of the unique indexes —
       // absorb by returning whichever row now holds it
       const byKey = await getOperationByIdempotencyKey(client, op);
@@ -328,7 +328,7 @@ export async function insertTerminalSyncOperation(
     .single();
 
   if (inserted.error) {
-    if (isUniqueViolation(inserted.error)) {
+    if (classify(inserted.error)?.kind === "duplicate") {
       const byKey = await getOperationByIdempotencyKey(client, op);
       if (byKey.data) return byKey;
 

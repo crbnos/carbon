@@ -38,9 +38,6 @@ msgstr ", zaokrąglono. Pokaż dokładną kwotę"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" nie jest dostępne na wybranej powierzchni/powierzchniach. Wybierz inne pole."
 
-msgid "\"{column}\" is required."
-msgstr "„{column}\" jest wymagane."
-
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "„{storageUnitName}\" ma {childCount} bezpośrednio zagnieżdżonych jednostek magazynowych. Usunięcie go spowoduje również usunięcie ich i wszystkiego pod nimi. Tej operacji nie można cofnąć."
 
@@ -947,12 +944,6 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "Opcje sortowania: {columnLabel}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} nie odpowiada istniejącemu „{target}\"."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} nie odpowiada istniejącemu rekordowi."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} z {quantity}"
@@ -2393,17 +2384,8 @@ msgstr "Status rachunku zmienia się"
 msgid "A receipt's supplier changes"
 msgstr "Dostawca rachunku zmienia się"
 
-msgid "A record with these values already exists."
-msgstr "Rekord z tymi wartościami już istnieje."
-
-msgid "A record with this {columns} already exists."
-msgstr "Rekord z tym {columns} już istnieje."
-
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Pozycja cykliczna jest rozliczana co okres w swojej stawce; pozycja jednorazowa jest rozliczana tylko raz."
-
-msgid "A referenced record does not exist."
-msgstr "Rekord, do którego się odwołujesz, nie istnieje."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Umowa wynajmu musi być w bazowej walucie firmy, aby mogła być aktywowana. Najpierw zmień walutę umowy."
@@ -2413,9 +2395,6 @@ msgstr "Wynajem spełniający którykolwiek z pięciu testów leasingu ASC 842, 
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Wymiana bez opłaty jest dodawana do zamówienia zamienniczego zwrotu. Jej koszt trafia do wydatku gwarancji, gdy zostanie wysłana. Następnie złomuj starą sztukę."
-
-msgid "A required field was missing."
-msgstr "Brakuje wymaganego pola."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "Autoryzacja zwrotu produktów (RMA) upoważnia klienta do zwrotu towarów w celu uzyskania kredytu, wymiany lub naprawy."
@@ -2671,9 +2650,6 @@ msgstr "Użytkownik zachowuje datę zamówienia sprzedaży, której nie da się 
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Użytkownik notuje termin ważności dla każdej partii produkcyjnej lub serii, gdy towary są odbierane. Użyj, gdy dostawcy wysyłają partie z różnymi terminami ważności."
-
-msgid "A value is not valid."
-msgstr "Wartość jest nieprawidłowa."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Zmienna opłata — przejazd nadmiarowy, uszkodzenie, dostawa, czyszczenie — jest rozliczana na następnej fakturze umowy."
@@ -16864,9 +16840,6 @@ msgstr "Jest zatwierdzone, ale nie może być zastosowane. Otwórz je ponownie, 
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Wkrótce będzie dostępna. Skontaktuj się z Carbon, aby skonfigurować ją dla Twojej firmy."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Jest nadal używane przez rekord „{table}\"; usuń je najpierw."
-
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nigdy nie zmienia strony dostawcy w księgach. Najpierw unieważnij wysyłki i zaliczki zamówienia oraz usuń z listy jego pozycje z faktur zakupu. Operacja jest odrzucana, dopóki tego nie zrobisz."
 
@@ -20822,9 +20795,6 @@ msgstr "Brak dopasowań. Wpisz, aby utworzyć jeden."
 
 msgid "No matching operations"
 msgstr "Brak zgodnych operacji"
-
-msgid "No matching record was found."
-msgstr "Nie znaleziono pasującego rekordu."
 
 msgid "No matching time"
 msgstr "Brak pasującej godziny"
@@ -33105,12 +33075,6 @@ msgstr "Użytkownicy w tej grupie; uprawnienia i powiadomienia o zakresie grupy 
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "Wartość warstw kosztowych datowanych przed przejęciem: <0/>"
 
-msgid "The values break a rule on this record."
-msgstr "Wartości naruszają regułę dla tego rekordu."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Wartości naruszają regułę „{constraint}\"."
-
 msgid "The version of the new document"
 msgstr "Wersja nowego dokumentu"
 
@@ -36951,17 +36915,11 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "Ukończono o {leftoverQuantity, plural, one {jedną część} few {# części} many {# części} other {# części}} więcej niż zamówiona ilość {jobQuantity}. Co chcesz zrobić z nadmiarem części?"
 
-msgid "You do not have permission to do this"
-msgstr "Nie masz uprawnień do tego"
-
 msgid "You do not have permission to do this on every matching row."
 msgstr "Nie masz uprawnień do tego dla każdego pasującego wiersza."
 
 msgid "You do not have permission to edit workflows"
 msgstr "Nie masz uprawnień do edytowania przepływów pracy"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Nie masz uprawnień do zmiany tego rekordu, lub już nie istnieje."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "Nie masz uprawnień do edytowania tej listy materiałów."

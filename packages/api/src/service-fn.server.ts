@@ -10,6 +10,13 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { classify, rawDatabaseError } from "@carbon/database/database-error";
+import {
+  type DatabaseClient,
+  database,
+  Err,
+  Ok
+} from "@carbon/database/postgrest";
 import type { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
@@ -22,6 +29,7 @@ import {
   withCallerValues,
   withConstraintColumns
 } from "./database-refusal";
+import { ERROR_STATUS, type ErrorCategory } from "./error-status";
 import { ForbiddenError, NotFoundError } from "./errors";
 import {
   type PermissionRule,
@@ -31,24 +39,11 @@ import {
   requirementOfRows,
   resolvePermissions
 } from "./permissions";
+import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 const logger = getLogger("api", "service-fn");
 
-/** Every way a service function refuses, and the HTTP status it maps to. */
-export const ERROR_STATUS = {
-  validation: 400,
-  unauthenticated: 401,
-  entitlement: 402,
-  forbidden: 403,
-  notFound: 404,
-  conflict: 409,
-  rule: 422,
-  rateLimited: 429,
-  internal: 500,
-  unavailable: 503
-} as const;
-
-export type ErrorCategory = keyof typeof ERROR_STATUS;
+export { ERROR_STATUS, type ErrorCategory } from "./error-status";
 
 /**
  * The one error a service function returns. `message` is written for the
@@ -131,9 +126,17 @@ export type ServiceContext = {
    * transaction: inside `ctx.transaction` reading it throws.
    */
   asCaller: { supabase: SupabaseClient<Database> };
+  /**
+   * The caller's PostgREST queries, each awaited to a `Result`
+   * (`@carbon/database/postgrest`): row-level security applies. Not part of a
+   * transaction, like `asCaller`.
+   */
+  db: DatabaseClient;
   /** Bypasses row-level security: every query scopes by `company.id` itself. */
   asSystem: {
     supabase: SupabaseClient<Database>;
+    /** `asSystem.supabase`'s queries, each awaited to a `Result`, like `db`. */
+    db: DatabaseClient;
     pg: Kysely<KyselyDatabase>;
   };
   kv: Kv;
@@ -237,6 +240,7 @@ class CallerHandles {
 
 class SystemHandles {
   private readonly handles: Handles;
+  private query?: DatabaseClient;
 
   constructor(handles: Handles) {
     this.handles = handles;
@@ -244,6 +248,11 @@ class SystemHandles {
 
   get supabase() {
     return this.handles.system();
+  }
+
+  get db() {
+    this.query ??= database(this.handles.system());
+    return this.query;
   }
 
   get pg() {
@@ -266,6 +275,7 @@ class Context implements ServiceContext {
   readonly nested: boolean;
   private readonly handles: Handles;
   private readonly inTransaction: boolean;
+  private query?: DatabaseClient;
 
   constructor(handles: Handles, nested: boolean, inTransaction: boolean) {
     this.actor = handles.actor;
@@ -281,6 +291,11 @@ class Context implements ServiceContext {
 
   get kv() {
     return this.handles.kv();
+  }
+
+  get db() {
+    this.query ??= database(this.asCaller.supabase);
+    return this.query;
   }
 
   can(required: AccessRequirement): boolean {
@@ -471,9 +486,59 @@ function failed<R>(error: CarbonError) {
   return { data: null, error } as Outcome<R>;
 }
 
+/**
+ * The refusal a failed data-layer call stands for: a rule our SQL or a
+ * building block raised, a database refusal the caller can fix, else an
+ * internal error. `unwrap` gives it for a `{ data, error }`, and the gate for
+ * a query's `Err`.
+ */
+export function serviceRefusal(
+  ctx: ServiceContext,
+  error: unknown
+): CarbonError {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === SERVICE_RULE_ERROR_CODE
+  ) {
+    return ctx.error("rule", String((error as { message?: unknown }).message));
+  }
+  // The driver's own error is the cause the log keeps, as `unwrap`'s is; a
+  // DatabaseError's kind and reason decide the refusal.
+  const cause = rawDatabaseError(error);
+  const known = databaseRefusal(error);
+  return known
+    ? ctx.error(known.category, known.message, cause)
+    : ctx.error("internal", "The operation could not be completed.", cause);
+}
+
+/**
+ * A body that returns a query's `Result` returns its value, or the refusal
+ * its error stands for, read from the `DatabaseError`'s kind: what `unwrap`
+ * gave for the `{ data, error }` the query returned before, and `unavailable`
+ * for a request that got no answer, which `unwrap` cannot tell apart.
+ */
+function settleQuery(ctx: ServiceContext, out: unknown): unknown {
+  if (out instanceof Ok) return out.value;
+  if (!(out instanceof Err)) return out;
+  const { error } = out;
+  if (error instanceof CarbonError) return error;
+  return serviceRefusal(ctx, error);
+}
+
+/** What `run` returned, with a query's `Ok` read as its value. */
+type Value<R> =
+  R extends Ok<infer T, unknown>
+    ? T
+    : R extends Err<unknown, unknown> | CarbonError
+      ? never
+      : R;
+
 type Outcome<R> = Result<
-  Exclude<R, CarbonError>,
+  Value<R>,
   | Extract<R, CarbonError>
+  | (R extends Err<unknown, unknown> ? CarbonError : never)
   | CarbonError<"internal" | "validation" | "forbidden" | "notFound">
 >;
 
@@ -525,9 +590,12 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
     if (refusal) return failed(refusal);
 
     try {
-      const out = await definition.run(
-        ctx instanceof Context ? ctx.inside() : ctx,
-        parsed.data
+      const out = settleQuery(
+        ctx,
+        await definition.run(
+          ctx instanceof Context ? ctx.inside() : ctx,
+          parsed.data
+        )
       );
       if (!(out instanceof CarbonError)) {
         return { data: out, error: null } as Outcome<R>;
@@ -540,12 +608,15 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
           out.cause,
           parsed.data
         );
-        logger[refused ? "warning" : "error"](
+        // A refusal the caller caused is expected traffic; a 5xx (the
+        // database unavailable) is still an error.
+        logger[refused && refused.status < 500 ? "warning" : "error"](
           "Service function failed: {message}: {error}",
           {
             message: out.message,
             companyId: ctx.company.id,
             inputKeys: keysOf(input),
+            kind: classify(out.cause)?.kind,
             error: out.cause
           }
         );
@@ -564,11 +635,15 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
         err,
         parsed.data
       );
-      logger[refused ? "warning" : "error"]("Service function threw: {error}", {
-        companyId: ctx.company.id,
-        inputKeys: keysOf(input),
-        error: err
-      });
+      logger[refused && refused.status < 500 ? "warning" : "error"](
+        "Service function threw: {error}",
+        {
+          companyId: ctx.company.id,
+          inputKeys: keysOf(input),
+          kind: classify(err)?.kind,
+          error: err
+        }
+      );
       return failed(
         refused ?? new CarbonError("internal", INTERNAL_MESSAGE, err)
       );
@@ -617,6 +692,8 @@ async function refusalFromDatabase(
 ): Promise<CarbonError | null> {
   const found = databaseRefusal(cause);
   if (!found) return null;
+  // The driver's own error is the cause the log keeps, as `serviceRefusal`'s.
+  cause = rawDatabaseError(cause);
   const known = withCallerValues(
     await withConstraintColumns(found, () => ctx.asSystem.pg),
     input

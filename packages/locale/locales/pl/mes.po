@@ -40,9 +40,6 @@ msgstr ", działa"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "„{0}” wymaga korekty tej sztuki."
 
-msgid "\"{column}\" is required."
-msgstr "„{column}\" jest wymagane."
-
 msgid "(Inactive)"
 msgstr "(Nieaktywny)"
 
@@ -160,12 +157,6 @@ msgstr "{0} Odrzuconych"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, próbka {sample}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} nie pasuje do istniejącego „{target}\"."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} nie pasuje do istniejącego rekordu."
 
 msgid "{companyName} logo"
 msgstr "Logo firmy {companyName}"
@@ -287,21 +278,6 @@ msgstr "Kolor ustawia akcent. Motywy gradientowe i jednolite kolorują też nawi
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Poprzednie zakończenie nie zostało ukończone. Ponowienie wznawia pozostałe kroki — ilości nie są liczone podwójnie."
-
-msgid "A record with these values already exists."
-msgstr "Rekord z takimi wartościami już istnieje."
-
-msgid "A record with this {columns} already exists."
-msgstr "Rekord z tym {columns} już istnieje."
-
-msgid "A referenced record does not exist."
-msgstr "Przywoływany rekord nie istnieje."
-
-msgid "A required field was missing."
-msgstr "Brakuje wymaganego pola."
-
-msgid "A value is not valid."
-msgstr "Wartość nie jest ważna."
 
 msgid "About"
 msgstr "O programie"
@@ -1578,9 +1554,6 @@ msgstr "Wydawanie"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Wydawanie. Zeskanowano jeszcze {waiting}."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Jest on nadal używany przez rekord „{table}\"; najpierw usuń ten."
-
 msgid "Italic"
 msgstr "Kursywa"
 
@@ -2058,9 +2031,6 @@ msgstr "Brak dopasowania"
 
 msgid "No matches. Type to create one."
 msgstr "Brak wyników. Wpisz, aby utworzyć nowy."
-
-msgid "No matching record was found."
-msgstr "Nie znaleziono pasującego rekordu."
 
 msgid "No matching time"
 msgstr "Brak pasującej godziny"
@@ -3583,12 +3553,6 @@ msgstr "Partia będzie nadal dyspozycjonowana, ale nie można utworzyć NCR, dop
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Czasomierz i zakończenie są wspólne dla wszystkich {0} zleceń produkcyjnych. Kroki, materiały i pliki tutaj należą do tego zlecenia produkcyjnego."
 
-msgid "The values break a rule on this record."
-msgstr "Wartości naruszają regułę dla tego rekordu."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Wartości naruszają regułę „{constraint}\"."
-
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Ich widoki usunięto z tego kroku. Pozostają w rekordzie."
 
@@ -4030,12 +3994,6 @@ msgstr "Możesz nadal rozpocząć tę operację."
 
 msgid "You can't work on this operation"
 msgstr "Nie możesz pracować nad tą operacją"
-
-msgid "You do not have permission to do this"
-msgstr "Nie masz uprawnień do tego"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Nie masz uprawnień do zmiany tego rekordu, lub już nie istnieje."
 
 msgid "You don't have the {processName} ability"
 msgstr "Nie masz umiejętności {processName}"

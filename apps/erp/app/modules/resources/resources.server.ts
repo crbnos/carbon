@@ -5,6 +5,7 @@
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
@@ -368,8 +369,8 @@ export const createProcess = defineServiceFn({
       companyId,
       createdBy: ctx.auditUserId
     });
-    // 23505: another request created the same name since the check above.
-    if (insert.error?.code === "23505") {
+    // A duplicate: another request created the same name since the check above.
+    if (classify(insert.error)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         service.processNameTakenMessage(process.name)
@@ -465,8 +466,8 @@ export const updateProcess = defineServiceFn({
       companyId,
       updatedBy: ctx.auditUserId
     });
-    // 23505: another request took the name since the check above.
-    if (update.code === "23505") {
+    // A duplicate: another request took the name since the check above.
+    if (classify(update)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         service.processNameTakenMessage(process.name)

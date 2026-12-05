@@ -9,6 +9,7 @@ import { postServiceJobInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import {
   serviceJobEstimateStatus,
   serviceJobStatus
@@ -1573,7 +1574,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
             createdBy: ctx.auditUserId
           }
     );
-    if (upsert.error?.code === "23505") {
+    if (classify(upsert.error)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         "The job is already scheduled for this technician on this day"

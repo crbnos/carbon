@@ -38,9 +38,6 @@ msgstr ", yuvarlanmış. Tam tutarı göster"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" seçili yüzey(ler)de kullanılabilir değildir. Başka bir alan seçin."
 
-msgid "\"{column}\" is required."
-msgstr "«{column}» gereklidir."
-
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" {childCount} adet doğrudan iç içe geçmiş depolama birimine sahip. Bunu silmek, onları ve altlarındaki her şeyi de silecektir. Bu geri alınamaz."
 
@@ -947,12 +944,6 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "{columnLabel} sıralama seçenekleri"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} mevcut bir «{target}» ile eşleşmez."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} mevcut bir kayıtla eşleşmez."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}/{quantity}"
@@ -2393,17 +2384,8 @@ msgstr "Makbuzun durumu değişti"
 msgid "A receipt's supplier changes"
 msgstr "Makbuzun tedarikçisi değişti"
 
-msgid "A record with these values already exists."
-msgstr "Bu değerleri içeren bir kayıt zaten mevcut."
-
-msgid "A record with this {columns} already exists."
-msgstr "Bu {columns} içeren bir kayıt zaten mevcut."
-
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Yinelenen satır her dönemde kendi oranında faturalanır; tek seferlik satır bir kez faturalanır."
-
-msgid "A referenced record does not exist."
-msgstr "Başvurulan bir kayıt mevcut değildir."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Bir kira sözleşmesi, etkinleştirilmek için şirketin temel para biriminde olmalıdır. Önce sözleşmenin para birimini değiştirin."
@@ -2413,9 +2395,6 @@ msgstr "Beş ASC 842 kira testinden herhangi birini karşılayan bir kiralama, s
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Ücretşiz bir yedek parça, iadın yedek siparişine eklenir. Maliyeti gönderilirken garanti giderine gider. Sonra eski adeti fire edin."
-
-msgid "A required field was missing."
-msgstr "Gerekli bir alan eksikti."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "İade malı yetkilendirmesi (RMA), bir müşterinin kredi, yedek veya onarım için malları iade etmesine yetki verir."
@@ -2671,9 +2650,6 @@ msgstr "Bir kullanıcı karşılanamayacak bir satış siparişi tarihini korur"
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Kullanıcı, mallar alındığında her parti veya seri için son kullanma tarihini kaydeder. Tedarikçiler farklı son kullanma tarihlerine sahip partiler gönderdiğinde kullanılır."
-
-msgid "A value is not valid."
-msgstr "Bir değer geçerli değildir."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Değişken bir ücret — kilometre fazlası, hasar, teslimat, temizlik — sözleşmenin bir sonraki faturasında faturalandırılır."
@@ -16864,9 +16840,6 @@ msgstr "Onaylandı ama uygulanamıyor. Yeniden açın, bu satırları kontrol ed
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Yakında kullanıma sunulacak. Şirketiniz için kurulması için Carbon ile iletişime geçin."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Yine de bir «{table}» kaydı tarafından kullanılıyor; önce bunu kaldırın."
-
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Tedarikçiye ait muhasebe tarafına hiçbir zaman dokunmaz. Önce siparişin sevkiyatlarını ve avanslarını hükümsüz kılın ve satırlarını alış faturalarından kaldırın. Bunu yapana kadar reddedilir."
 
@@ -20822,9 +20795,6 @@ msgstr "Eşleşme yok. Bir tane oluşturmak için yazın."
 
 msgid "No matching operations"
 msgstr "Eşleşen operasyon yok"
-
-msgid "No matching record was found."
-msgstr "Eşleşen kayıt bulunamadı."
 
 msgid "No matching time"
 msgstr "Eşleşen saat yok"
@@ -33105,12 +33075,6 @@ msgstr "Bu gruptaki kullanıcılar; grup kapsamlı izinler ve bildirimler her ü
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "Devirden önce tarihli maliyet katmanlarının değeri: <0/>"
 
-msgid "The values break a rule on this record."
-msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
-
 msgid "The version of the new document"
 msgstr "Yeni belgenin versiyonu"
 
@@ -36952,17 +36916,11 @@ msgid "You completed {leftoverQuantity} more \n"
 msgstr "Sipariş edilen {jobQuantity} adetlik miktarın üzerinde {leftoverQuantity} adet daha {0} tamamladınız.\n"
 "                        Fazla {0} ile ne yapmak istersiniz?"
 
-msgid "You do not have permission to do this"
-msgstr "Bunu yapmak için izniniz yok"
-
 msgid "You do not have permission to do this on every matching row."
 msgstr "Her eşleşen satırda bunu yapmak için izniniz yok."
 
 msgid "You do not have permission to edit workflows"
 msgstr "İş akışlarını Düzenlemek için İzniniz yok"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "Bu kaydı değiştirmek için izniniz yok veya artık mevcut değil."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "Bu Malzeme listesini Düzenlemek için İzniniz yok."

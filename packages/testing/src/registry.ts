@@ -140,6 +140,7 @@ export const TestRegistry = {
     "supplierQuote.line",
     "supplierType",
     "training",
+    "unitOfMeasure",
     "warehouseTransfer",
     "warehouseTransfer.line",
     "workCenter"

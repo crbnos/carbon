@@ -17,6 +17,7 @@
  */
 
 import type { PoolClient } from "pg";
+import { classify } from "../database-error.ts";
 import { seedCompanyReferenceData } from "./bootstrap.ts";
 import { COVERAGE_SCOPES, coverageFloorsFor } from "./coverage.ts";
 import { applyDatasetTiers } from "./index.ts";
@@ -31,9 +32,6 @@ export type VerifyResult = {
   error?: string;
   durationMs: number;
 };
-
-/** Postgres `undefined_table` — the database is behind on migrations. */
-const UNDEFINED_TABLE = "42P01";
 
 /**
  * The scratch company needs a real user id for its foreign keys. Prefer the
@@ -58,7 +56,8 @@ export async function resolveCheckUserId(
     );
     return any.rows[0]?.id ?? null;
   } catch (err) {
-    if ((err as { code?: string }).code === UNDEFINED_TABLE) return null;
+    // The database is behind on migrations.
+    if (classify(err)?.kind === "schemaMismatch") return null;
     throw err;
   }
 }

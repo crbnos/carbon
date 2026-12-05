@@ -5,7 +5,6 @@
 import {
   InvalidInputError,
   NotFoundError,
-  raisedMessage,
   ServerFnError
 } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
@@ -52,6 +51,7 @@ import type {
   KyselyTx
 } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { raisedText } from "@carbon/database/database-error";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
@@ -15133,7 +15133,7 @@ async function refusingHeldStock<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    const raised = raisedMessage(error);
+    const raised = raisedText(error);
     if (raised) throw new InvalidInputError(`Cannot void: ${raised}`);
     throw error;
   }

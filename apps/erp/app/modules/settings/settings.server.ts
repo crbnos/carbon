@@ -9,6 +9,7 @@ import { logOwnershipTransfer } from "@carbon/auth/auth-events.server";
 import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -100,7 +101,6 @@ import { getBillingPortalRedirectUrl } from "@carbon/stripe/stripe.server";
 import { formatDateTimeInZone } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import { canResendToPrinter } from "@carbon/utils/labels";
 import { unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -1714,7 +1714,7 @@ export const saveLabelTemplate = defineServiceFn({
       companyId: ctx.company.id,
       userId: ctx.auditUserId
     });
-    if (isUniqueViolation(result.error)) {
+    if (classify(result.error)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         "A template for this label type and media size already exists"
@@ -2543,7 +2543,7 @@ export const renameIntegrationConnection = defineServiceFn({
       ctx.auditUserId
     );
     // Names are unique per app: the unique index refuses a taken one.
-    if (update.error?.code === "23505") {
+    if (classify(update.error)?.kind === "duplicate") {
       return ctx.error(
         "conflict",
         "An account is already called that — pick a different name."

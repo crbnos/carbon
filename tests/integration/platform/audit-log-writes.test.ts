@@ -155,7 +155,7 @@ test("a new audit table is append-only, and the API roles reach none of it", asy
           trx
         );
       })
-    ).rejects.toThrow("permission denied");
+    ).rejects.toMatchObject({ code: "42501" }); // insufficient_privilege
   }
 });
 

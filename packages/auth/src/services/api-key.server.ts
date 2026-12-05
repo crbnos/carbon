@@ -8,6 +8,7 @@ import {
   legacyGrants,
   REGISTRY_HASH
 } from "@carbon/database/access";
+import { classify } from "@carbon/database/database-error";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
@@ -22,8 +23,6 @@ const API_KEY_CACHE_PREFIX = `apikey:auth:${REGISTRY_HASH}:`;
 // a key, a grant write and a restore clear it at once). Negative results are cached too —
 // a bad key hammering the endpoint must not hammer Postgres.
 const API_KEY_CACHE_TTL_SECONDS = 30;
-/** PostgREST's code for a `.single()` that matched no rows. */
-const NO_ROWS_FOUND = "PGRST116";
 
 export function hashApiKey(rawKey: string): string {
   return createHash("sha256").update(rawKey).digest("hex");
@@ -72,7 +71,7 @@ export async function getApiKeyRecord(
   // Only cache a verdict the database actually gave. `.single()` reports "no rows"
   // as PGRST116; any other error also yields a null row, and caching THAT would
   // reject a valid key for the full TTL over a momentary outage.
-  if (error && error.code !== NO_ROWS_FOUND) {
+  if (error && classify(error)?.kind !== "notFound") {
     const legacy = await loadLegacyApiKeyRecord(keyHash);
     if (legacy) return legacy;
     log.error("Failed to read api key record", { error });

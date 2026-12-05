@@ -38,9 +38,6 @@ msgstr ", округлено. Показать точную сумму"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" недоступно на выбранной поверхности (поверхностях). Выберите другое поле."
 
-msgid "\"{column}\" is required."
-msgstr "«{column}» является обязательным."
-
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" содержит {childCount} прямо вложенных единиц хранения. При удалении также будут удалены они и всё находящееся под ними. Это невозможно отменить."
 
@@ -947,12 +944,6 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "Варианты сортировки для {columnLabel}"
-
-msgid "{columns} does not match an existing \"{target}\"."
-msgstr "{columns} не соответствует существующему «{target}»."
-
-msgid "{columns} does not match an existing record."
-msgstr "{columns} не соответствует существующей записи."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} из {quantity}"
@@ -2393,17 +2384,8 @@ msgstr "Статус квитанции меняется"
 msgid "A receipt's supplier changes"
 msgstr "Поставщик квитанции меняется"
 
-msgid "A record with these values already exists."
-msgstr "Запись с этими значениями уже существует."
-
-msgid "A record with this {columns} already exists."
-msgstr "Запись с этим {columns} уже существует."
-
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Повторяющаяся строка выставляет счет каждый период по своему тарифу; одноразовая строка выставляет счет один раз."
-
-msgid "A referenced record does not exist."
-msgstr "Ссылочная запись не существует."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Договор аренды должен быть в базовой валюте организации для активации. Сначала измените валюту договора."
@@ -2413,9 +2395,6 @@ msgstr "Аренда, которая удовлетворяет любому и�
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Замена без стоимости добавляется в заказ замены возврата. Её себестоимость переводится на расходы по гарантии при отгрузке. После этого исходный блок отправьте в брак."
-
-msgid "A required field was missing."
-msgstr "Обязательное поле отсутствовало."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "Разрешение на возврат товара (RMA) разрешает покупателю возвращать товар в целях получения кредита, замены или ремонта."
@@ -2671,9 +2650,6 @@ msgstr "Пользователь сохраняет дату заказа пок
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Пользователь записывает срок годности для каждой серии при получении товара. Используется, когда поставщики отправляют партии с разными датами окончания срока годности."
-
-msgid "A value is not valid."
-msgstr "Значение недействительно."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Переменная плата — превышение пробега, повреждение, доставка, уборка — выставляется счетом по следующей счет-фактуре договора."
@@ -16864,9 +16840,6 @@ msgstr "Оно утверждено, но не может быть примен�
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Скоро она станет доступна. Свяжитесь с Carbon, чтобы её настроили для вашей компании."
 
-msgid "It is still used by a \"{table}\" record; remove that first."
-msgstr "Оно все еще используется записью «{table}»; сначала уберите эту запись."
-
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Оно никогда не затрагивает учёт поставщика. Сначала аннулируйте отгрузки и предоплаты заказа и уберите его строки из полученных счетов-фактур. Пока вы этого не сделаете, операция отклоняется."
 
@@ -20822,9 +20795,6 @@ msgstr "Совпадений не найдено. Введите текст дл
 
 msgid "No matching operations"
 msgstr "Нет совпадающих операций"
-
-msgid "No matching record was found."
-msgstr "Никакая совпадающая запись не найдена."
 
 msgid "No matching time"
 msgstr "Нет подходящего времени"
@@ -33105,12 +33075,6 @@ msgstr "Пользователи в этой группе; права досту
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "Стоимость слоев себестоимости с датой до перехода: <0/>"
 
-msgid "The values break a rule on this record."
-msgstr "Значения нарушают правило для этой записи."
-
-msgid "The values break the rule \"{constraint}\"."
-msgstr "Значения нарушают правило «{constraint}»."
-
 msgid "The version of the new document"
 msgstr "Версия нового документа"
 
@@ -36951,17 +36915,11 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "Вы выполнили на {leftoverQuantity} больше {0}, чем заказано ({jobQuantity}). Что сделать с лишними деталями?"
 
-msgid "You do not have permission to do this"
-msgstr "У вас нет права доступа для выполнения этого"
-
 msgid "You do not have permission to do this on every matching row."
 msgstr "У вас нет права доступа для выполнения этого для всех совпадающих строк."
 
 msgid "You do not have permission to edit workflows"
 msgstr "У вас нет права доступа для изменения рабочих процессов"
-
-msgid "You don't have permission to change this record, or it no longer exists."
-msgstr "У вас нет права доступа для изменения этой записи, или она больше не существует."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "У вас нет права доступа для изменения этой спецификации материалов."

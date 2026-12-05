@@ -31,6 +31,7 @@ import {
   type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { toJson } from "@carbon/database/json";
 import {
@@ -38,6 +39,7 @@ import {
   changeOrderStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
+import type { DatabaseClient } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
@@ -57,7 +59,6 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import { isUniqueViolation } from "@carbon/utils/errors";
 import {
   getReadableIdWithRevision,
   getMaterialId,
@@ -1039,13 +1040,8 @@ export async function deleteMethodOperationTool(
   );
 }
 
-export async function deleteUnitOfMeasure(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("unitOfMeasure").delete().eq("id", id).select("id")
-  );
+export function deleteUnitOfMeasure(db: DatabaseClient, id: string) {
+  return db.from("unitOfMeasure").delete().eq("id", id).select("id").single();
 }
 
 export async function getConfigurationRules(
@@ -2034,7 +2030,8 @@ export async function getMethodMaterials(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getMethodMaterialsByMakeMethod(
@@ -2785,12 +2782,12 @@ export async function getTools(
   return query;
 }
 
-export async function getUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasure(
+  db: DatabaseClient,
   id: string,
   companyId: string
 ) {
-  return client
+  return db
     .from("unitOfMeasure")
     .select("*")
     .eq("id", id)
@@ -2803,23 +2800,20 @@ export async function getUnitOfMeasure(
  * empty means safe to delete (or id not visible to the caller). RPC-backed so
  * the answer doesn't depend on the caller's module permissions.
  */
-export async function getUnitOfMeasureUsage(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return client.rpc("get_unit_of_measure_usage", { p_id: id });
+export function getUnitOfMeasureUsage(db: DatabaseClient, id: string) {
+  return db.rpc("get_unit_of_measure_usage", { p_id: id });
 }
 
 export const UNIT_OF_MEASURES_PAGING: Paging = {
   defaultSorts: [{ column: "name", ascending: true }]
 };
 
-export async function getUnitOfMeasures(
-  client: SupabaseClient<Database>,
+export function getUnitOfMeasures(
+  db: DatabaseClient,
   companyId: string,
   args: GenericQueryFilters & { search: string | null }
 ) {
-  let query = client
+  let query = db
     .from("unitOfMeasure")
     .select("*", {
       count: listCount(args)
@@ -2830,19 +2824,15 @@ export async function getUnitOfMeasures(
     query = query.or(searchFilter(["name", "code"], args.search));
   }
 
-  query = setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
-  return query;
+  return setGenericQueryFilters(query, args, UNIT_OF_MEASURES_PAGING);
 }
 
 /**
  * Every unit of the company, inactive ones too: records that use an inactive
  * unit still show its name. The unit pickers offer active units only.
  */
-export async function getUnitOfMeasuresList(
-  client: SupabaseClient<Database>,
-  companyId: string
-) {
-  return client
+export function getUnitOfMeasuresList(db: DatabaseClient, companyId: string) {
+  return db
     .from("unitOfMeasure")
     .select("name, code, active")
     .eq("companyId", companyId)
@@ -5060,7 +5050,7 @@ export async function createMakeMethodVersion(
     // The copy's refusal, with the status its category is read from.
     if (error instanceof ServerFnError) return { data: null, error };
     // A taken version number is the caller's to retry.
-    if (!isUniqueViolation(error)) {
+    if (classify(error)?.kind !== "duplicate") {
       logger.error("Failed to create make method version", {
         companyId,
         copyFromId,
@@ -7230,8 +7220,8 @@ export async function updateUnitsOfMeasureActive(
     .select("id");
 }
 
-export async function upsertUnitOfMeasure(
-  client: SupabaseClient<Database>,
+export function upsertUnitOfMeasure(
+  db: DatabaseClient,
   unitOfMeasure:
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         companyId: string;
@@ -7245,7 +7235,7 @@ export async function upsertUnitOfMeasure(
       })
 ) {
   if ("id" in unitOfMeasure) {
-    return client
+    return db
       .from("unitOfMeasure")
       .update(sanitize(unitOfMeasure))
       .eq("id", unitOfMeasure.id)
@@ -7253,11 +7243,7 @@ export async function upsertUnitOfMeasure(
       .single();
   }
 
-  return client
-    .from("unitOfMeasure")
-    .insert([unitOfMeasure])
-    .select("id")
-    .single();
+  return db.from("unitOfMeasure").insert([unitOfMeasure]).select("id").single();
 }
 
 /**
@@ -7894,9 +7880,9 @@ export async function createChangeNoticeDraftMethod(
         draftId = res.data.id;
         break;
       }
-      // 23505 = unique_violation (makeMethod_unique_itemId_version); a parallel
-      // CO grabbed this number first — recompute the next free version + retry.
-      if (isUniqueViolation(res.error)) {
+      // A duplicate on makeMethod_unique_itemId_version: a parallel CO grabbed
+      // this number first — recompute the next free version + retry.
+      if (classify(res.error)?.kind === "duplicate") {
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;
