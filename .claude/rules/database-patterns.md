@@ -15,7 +15,7 @@ Applies when a loader, action, service function or building block reads or write
 - Pass `bypassRls: true` only when the work needs the service role; it is honored for employees only.
 - In a migrated action call `authorize(request)` with no gate. The service function takes its clients from its context: `ctx.asCaller.supabase`, `ctx.asSystem.supabase`, `ctx.asSystem.pg`.
 - Put database logic in module files: `defineServiceFn` operations in `{module}.server.ts`, building blocks in `{module}.service.ts` (MES: `apps/mes/app/services/`). See `module-files.md`.
-- Make a building block take the client first and return supabase's `{ data, error }` without throwing. The service function reads `error` (`unwrap`, `paged` from `@carbon/api/service-tools.server`, or `ctx.error(...)`); a legacy route turns it into `flash(request, error(...))`.
+- Make a building block take the client first and return supabase's `{ data, error }` without throwing. The service function reads `error` (`unwrap`, `paged` from `@carbon/api/service-tools.server`, or a refusal); a legacy route turns it into `flash(request, error(...))`.
 - Scope every list query by `companyId`, even though RLS also does.
 - Give list endpoints `GenericQueryFilters` and run them through `setGenericQueryFilters` (`~/utils/query`).
 - Count lists with `{ count: LIST_COUNT }` (estimated), not `"exact"`. A paged list counts with `listCount(args)`, which asks for exact only in the table's separate count request (`table-infinite-scroll.md`). The reason is on `LIST_COUNT` in `apps/erp/app/utils/query.ts`.
