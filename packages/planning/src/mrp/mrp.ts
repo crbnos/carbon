@@ -141,12 +141,6 @@ export async function runMrp(
   logger.info("run started", { type, companyId, userId });
 
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
-  const ranges = getStartAndEndDates(
-    today,
-    "Week",
-    await getPlanningWeekStartDay(db, companyId)
-  );
-  const periods = await getOrCreateDemandPeriods(db, ranges, "Week");
 
   const locations = await client
     .from("location")
@@ -169,7 +163,6 @@ export async function runMrp(
         companyId,
         userId,
         today,
-        periods,
         locations: locations.data,
         deps,
         attempt
@@ -277,18 +270,30 @@ async function loadPlanAndWrite(
     companyId: string;
     userId: string;
     today: CalendarDate;
-    periods: DemandPeriod[];
     locations: Database["public"]["Tables"]["location"]["Row"][];
     deps: MrpDeps | undefined;
     attempt: number;
   }
 ) {
-  const { companyId, userId, today, periods, locations, deps, attempt } = args;
+  const { companyId, userId, today, locations, deps, attempt } = args;
 
   // Before any input is read: the attempt's place in the newest-read-wins
   // order (an attempt that plans again reads again, so it starts again).
   const runStartedAt = await databaseNow(db);
   logger.info("run attempt started", { companyId, attempt, runStartedAt });
+
+  // Read after the start: a planning week start day changed before it is the
+  // one this attempt plans in, and an attempt that started earlier never saves
+  // over this one (`newestRunSaves`).
+  const periods = await getOrCreateDemandPeriods(
+    db,
+    getStartAndEndDates(
+      today,
+      "Week",
+      await getPlanningWeekStartDay(db, companyId)
+    ),
+    "Week"
+  );
 
   const {
     plannedOrderSnapshot,

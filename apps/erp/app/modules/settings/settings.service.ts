@@ -26,7 +26,8 @@ import {
   activeJobStatuses,
   fetchAllFromTable,
   getCompanyTimeZone,
-  PERIOD_LOCK_KEY
+  PERIOD_LOCK_KEY,
+  planningWeekIsoDay
 } from "@carbon/database";
 import { ownersOf } from "@carbon/database/access";
 import { ACCOUNT_DEFAULT_COLUMNS } from "@carbon/database/account-import";
@@ -4231,8 +4232,7 @@ export async function setPlanningWeekStartDay(
     .execute();
 
   const shift = startDay === "Monday" ? 1 : -1;
-  // ISO day of week of the weeks the projections leave: 7 Sunday, 1 Monday.
-  const oldDay = startDay === "Monday" ? 7 : 1;
+  const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
 
   // `period` is shared by every company with no unique key on a week: missing
   // weeks are inserted under the lock every period writer takes.
