@@ -639,11 +639,6 @@ const PurchaseOrderSummary = ({
             )}
             <SummaryHeaderTotal
               value={<Money value={total} currency={baseCurrency} />}
-              secondaryValue={
-                shouldConvertCurrency ? (
-                  <Money value={supplierTotal} currency={orderCurrency} />
-                ) : undefined
-              }
             />
           </div>
         </HStack>
