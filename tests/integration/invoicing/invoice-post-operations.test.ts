@@ -7,6 +7,7 @@
 //
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { MissingAccountDefaultError } from "@carbon/database/journal-posting-status";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import {
   payInvoice,
@@ -177,7 +178,7 @@ test("a sales invoice whose post fails goes back to Draft with the posting's ref
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe(
+  expect(expectRefusal(result).message).toBe(
     new MissingAccountDefaultError("deferredRevenueAccount").message
   );
   expect((await salesInvoiceRow(company, invoiceId)).status).toBe("Draft");
@@ -192,7 +193,7 @@ test("a sales invoice that is no longer a Draft is refused and left as it is", a
 
   const result = await postSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(expectRefusal(result).category).toBe("conflict");
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Pending",
     postingDate: null
@@ -234,7 +235,7 @@ test("an Email post whose contact has no email is refused before anything posts"
     customerContact: customerContactId
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await salesInvoiceRow(company, invoiceId)).toMatchObject({
     status: "Draft",
     postingDate: null,
@@ -249,7 +250,7 @@ test("a send that fails after the post keeps the invoice posted, stamps the erro
 }) => {
   const invoiceId = await salesInvoice(company, "1");
   const posted = await postSalesInvoice(contextOf(company), { invoiceId });
-  expect(posted.error).toBeNull();
+  expectOk(posted);
 
   // The post refuses a contact it cannot email, so the send fails after
   // the post only when it is called on its own: here, with no contact.
@@ -291,7 +292,7 @@ test("a purchase invoice whose post fails goes back to Draft with the posting's 
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.message).toBe("Cannot post to a group account");
+  expect(expectRefusal(result).message).toBe("Cannot post to a group account");
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Draft");
 });
 
@@ -308,7 +309,7 @@ test("a posted purchase invoice is refused and left posted", async ({
 
   const result = await postPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("conflict");
+  expect(expectRefusal(result).category).toBe("conflict");
   expect(await purchaseInvoiceStatus(company, invoiceId)).toBe("Open");
 });
 
@@ -337,12 +338,12 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
     bankAccount: reimbursement.account("expense")
   });
 
-  expect(result.error).toBeNull();
-  expect(result.data?.warning).toEqual(expect.any(String));
+  expectOk(result);
+  expect(valueIn(result)?.warning).toEqual(expect.any(String));
   const payment = await reimbursement.db
     .selectFrom("payment")
     .select(["status", "employeeId"])
-    .where("id", "=", result.data!.paymentId)
+    .where("id", "=", result.unwrap()!.paymentId)
     .executeTakeFirstOrThrow();
   expect(payment).toEqual({
     status: "Draft",
@@ -351,7 +352,7 @@ test("a reimbursement payout whose post fails keeps the applied Draft payment an
   const applied = await reimbursement.db
     .selectFrom("invoiceSettlement")
     .select(["targetReimbursementId", "sourceAmount"])
-    .where("paymentId", "=", result.data!.paymentId)
+    .where("paymentId", "=", result.unwrap()!.paymentId)
     .execute();
   expect(
     applied.map((row) => [row.targetReimbursementId, Number(row.sourceAmount)])
@@ -402,7 +403,7 @@ test("a posted purchase invoice refuses a new supplier and keeps its own", async
     supplierId: other
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: null
@@ -425,7 +426,7 @@ test("a posted purchase invoice still takes its other fields with the same suppl
     supplierReference: "REF-2"
   });
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   expect(await purchaseInvoiceRow(company, invoiceId)).toEqual({
     supplierId: company.supplierId,
     supplierReference: "REF-2"
@@ -445,7 +446,7 @@ test("a draft purchase invoice changes supplier", async ({ company }) => {
     supplierId: other
   });
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   expect((await purchaseInvoiceRow(company, invoiceId)).supplierId).toBe(other);
 });
 
@@ -457,8 +458,8 @@ test("the sales void operation refuses a settled invoice before the posting runs
 
   const result = await voidSalesInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
+  expect(expectRefusal(result).category).toBe("rule");
+  expect(expectRefusal(result).message).toBe(SALES_INVOICE_SETTLED_VOID_ERROR);
   expect((await salesInvoiceRow(company, invoiceId)).status).not.toBe("Voided");
 });
 
@@ -506,7 +507,9 @@ test("the purchase void operation refuses a settled invoice before the posting r
 
   const result = await voidPurchaseInvoice(contextOf(company), { invoiceId });
 
-  expect(result.error?.category).toBe("rule");
-  expect(result.error?.message).toBe(PURCHASE_INVOICE_SETTLED_VOID_ERROR);
+  expect(expectRefusal(result).category).toBe("rule");
+  expect(expectRefusal(result).message).toBe(
+    PURCHASE_INVOICE_SETTLED_VOID_ERROR
+  );
   expect(await purchaseInvoiceStatus(company, invoiceId)).not.toBe("Voided");
 });

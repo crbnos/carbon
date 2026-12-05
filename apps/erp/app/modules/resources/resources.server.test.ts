@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expectRefusal } from "@carbon/testing/result";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -25,7 +26,7 @@ describe("issuing a spare part to a dispatch", () => {
         ...sent
       });
 
-      expect(result.error?.category).toBe("validation");
+      expect(expectRefusal(result).category).toBe("validation");
     }
   );
 });
@@ -42,6 +43,6 @@ describe("a training's guide or video", () => {
       value
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
   });
 });

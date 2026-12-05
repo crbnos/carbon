@@ -7,6 +7,7 @@
 // return or on an asset, and the location of a job with issued parts.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import {
   type ServiceCompany,
@@ -108,19 +109,19 @@ describe("updating a service job's header", () => {
 
     // Another customer's contact and asset are refused.
     const contactRefused = await update("customerContactId", otherContact.id);
-    expect(contactRefused.error).toMatchObject({
+    expect(expectRefusal(contactRefused)).toMatchObject({
       category: "notFound",
       message:
         "The customer contact could not be found. It may have been deleted, or it belongs to another company."
     });
     const assetRefused = await update("customerAssetId", otherAsset.id);
-    expect(assetRefused.error?.message).toBe(
+    expect(expectRefusal(assetRefused).message).toBe(
       "The asset belongs to another customer"
     );
 
     // No parts issued: the location changes.
     const moved = await update("locationId", otherLocationId);
-    expect(moved.error).toBeNull();
+    expectOk(moved);
 
     // A Part line pins the location.
     await f.db
@@ -137,7 +138,7 @@ describe("updating a service job's header", () => {
       })
       .execute();
     const pinned = await update("locationId", locationId);
-    expect(pinned.error?.message).toBe(
+    expect(expectRefusal(pinned).message).toBe(
       "Return the issued parts before changing the job's location."
     );
 
@@ -152,7 +153,7 @@ describe("updating a service job's header", () => {
       field: "customerId",
       value: otherCustomerId
     });
-    expect(customerRefused.error?.message).toBe(
+    expect(expectRefusal(customerRefused).message).toBe(
       "A job from a return or on a customer asset keeps its customer."
     );
     const plain = await f.addJob({ locationId });
@@ -161,6 +162,6 @@ describe("updating a service job's header", () => {
       field: "customerId",
       value: otherCustomerId
     });
-    expect(customerChanged.error).toBeNull();
+    expectOk(customerChanged);
   });
 });

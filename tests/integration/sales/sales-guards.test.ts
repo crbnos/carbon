@@ -6,6 +6,7 @@
 // with ids from the caller's body, so each must refuse another company's rows.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -114,8 +115,8 @@ test("an RFQ line maps to the company's item and records the customer's part", a
     ]
   });
 
-  expect(result.error).toBeNull();
-  expect(result.data?.failed).toBe(0);
+  expectOk(result);
+  expect(valueIn(result)?.failed).toBe(0);
   expect(await rfq.lineItem(rfq.own.line)).toBe(rfq.own.item);
   expect(await rfq.customerParts()).toEqual([
     {
@@ -133,7 +134,7 @@ test("mapping refuses a line of another RFQ", async ({ client, db }) => {
     mappings: [{ lineId: rfq.other.line, action: "map", itemId: rfq.own.item }]
   });
 
-  expect(result.error).toMatchObject({ category: "notFound" });
+  expect(expectRefusal(result)).toMatchObject({ category: "notFound" });
   expect(await rfq.lineItem(rfq.other.line)).toBeNull();
 });
 
@@ -144,7 +145,7 @@ test("mapping refuses another company's item", async ({ client, db }) => {
     mappings: [{ lineId: rfq.own.line, action: "map", itemId: rfq.other.item }]
   });
 
-  expect(result.error).toMatchObject({ category: "notFound" });
+  expect(expectRefusal(result)).toMatchObject({ category: "notFound" });
   expect(await rfq.lineItem(rfq.own.line)).toBeNull();
 });
 
@@ -166,7 +167,7 @@ test("mapping refuses another company's customer before writing", async ({
     ]
   });
 
-  expect(result.error).toMatchObject({ category: "notFound" });
+  expect(expectRefusal(result)).toMatchObject({ category: "notFound" });
   expect(await rfq.lineItem(rfq.own.line)).toBeNull();
   expect(await rfq.customerParts()).toEqual([]);
 });
@@ -187,7 +188,7 @@ test("a customer bank account takes only its own columns from the body", async (
     active: false,
     createdAt: "2001-01-01T00:00:00Z"
   });
-  expect(created.error).toBeNull();
+  expectOk(created);
 
   const row = await rfq.db
     .selectFrom("customerBankAccount")
@@ -208,7 +209,7 @@ test("a customer bank account takes only its own columns from the body", async (
     accountNumber: "123456789",
     isPrimary: true
   });
-  expect(updated.error).toBeNull();
+  expectOk(updated);
   const after = await rfq.db
     .selectFrom("customerBankAccount")
     .select(["isPrimary"])

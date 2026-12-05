@@ -8,6 +8,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { ExpandedClaims } from "@carbon/database/access";
+import { expectOk, expectRefusal, valueIn } from "@carbon/testing/result";
 import { RENTAL_HOLD_EARLY_INVOICE } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seed } from "@tests/helpers/company";
@@ -587,20 +588,20 @@ test("an early invoice with an early-return credit due needs permission to creat
     await userContext(rental, invoicing),
     input
   );
-  expect(refused.error?.category).toBe("forbidden");
+  expect(expectRefusal(refused).category).toBe("forbidden");
   expect(await writtenRows(rental)).toEqual(before);
 
   const drafted = await sales.invoiceRentalAgreementPeriods(
     await userContext(rental, [...invoicing, "invoicing.creditMemos"]),
     input
   );
-  expect(drafted.error).toBeNull();
+  expectOk(drafted);
   expect(
     await rental.db
       .selectFrom("salesInvoiceLine")
       .select("rentalAgreementId")
       .distinct()
-      .where("invoiceId", "=", drafted.data?.invoiceId ?? "")
+      .where("invoiceId", "=", valueIn(drafted)?.invoiceId ?? "")
       .where("companyId", "=", rental.companyId)
       .execute()
   ).toEqual([{ rentalAgreementId: rental.agreementId }]);
@@ -608,9 +609,9 @@ test("an early invoice with an early-return credit due needs permission to creat
     await rental.db
       .selectFrom("memo")
       .select(["direction", "status"])
-      .where("id", "=", drafted.data?.creditMemoId ?? "")
+      .where("id", "=", valueIn(drafted)?.creditMemoId ?? "")
       .where("companyId", "=", rental.companyId)
       .executeTakeFirst()
   ).toEqual({ direction: "Credit", status: "Draft" });
-  expect(drafted.data?.earlyReturnCredit).toBe(100);
+  expect(valueIn(drafted)?.earlyReturnCredit).toBe(100);
 });

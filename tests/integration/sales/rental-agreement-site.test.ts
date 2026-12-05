@@ -8,6 +8,7 @@
 // refused on insert, on a Draft and on an Active agreement alike.
 //
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { seed } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { operationContext } from "@tests/helpers/supabase";
@@ -163,9 +164,9 @@ test("a site changed on an Active agreement bills and ships only the invoices dr
       value
     });
 
-  expect((await setSite(ownSite)).error).toBeNull();
+  expectOk(await setSite(ownSite));
   const first = await draftInvoice(rental);
-  expect((await setSite(secondSite)).error).toBeNull();
+  expectOk(await setSite(secondSite));
   const second = await draftInvoice(rental);
 
   // Both invoices read after the second change: the first keeps its sites.
@@ -191,7 +192,7 @@ test("an Active agreement refuses a change to a locked term such as the billing 
     field: "billingCycle",
     value: "28 Days"
   });
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   const row = await db
     .selectFrom("rentalAgreement")
     .select("billingCycle")
@@ -213,7 +214,7 @@ test("an Active agreement refuses a site of another customer", async ({
     field: "customerLocationId",
     value: otherSite
   });
-  expect(result.error?.category).toBe("rule");
+  expect(expectRefusal(result).category).toBe("rule");
   expect(await agreementSite(db, rental)).toBeNull();
 });
 

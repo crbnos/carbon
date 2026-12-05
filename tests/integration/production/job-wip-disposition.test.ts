@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { expectOk } from "@carbon/testing/result";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
@@ -189,7 +190,7 @@ test("attaching an operation to an existing issue holds all 1,001 output serials
       lineId: job.operationId
     }
   );
-  expect(attached.error).toBeNull();
+  expectOk(attached);
   const held = await db
     .selectFrom("unitQualityHold")
     .select("trackedEntityId")
@@ -307,7 +308,7 @@ test("deleting the last holding issue releases a stocked serial accepted by an e
   const deleted = await deleteIssue(operationContext(company, client, USER), {
     nonConformanceId: holding
   });
-  expect(deleted.error).toBeNull();
+  expectOk(deleted);
   expect(await statusOf(company, unit)).toBe("Available");
 });
 

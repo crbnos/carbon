@@ -9,6 +9,7 @@ import {
   type Actor,
   createServiceContext
 } from "@carbon/api/service-fn.server";
+import { expectRefusal } from "@carbon/testing/result";
 import {
   createCompany,
   type Company,
@@ -99,7 +100,7 @@ describe("Get Method on a job with recorded production", () => {
       .where("jobOperation.jobId", "=", job.jobId)
       .execute();
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(events.map((row) => row.id)).toEqual([job.operationId]);
   });
 

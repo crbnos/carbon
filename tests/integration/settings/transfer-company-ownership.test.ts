@@ -7,6 +7,7 @@
 // else holding Billing at Edit from taking the company.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { type Db, testId } from "@tests/helpers/database";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -168,7 +169,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.admin
     });
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
@@ -177,7 +178,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.outsider
     });
 
-    expect(result.error?.category).toBe("validation");
+    expect(expectRefusal(result).category).toBe("validation");
     expect(await ownerOfOurGroup()).toBe(ids.owner);
   });
 
@@ -186,7 +187,7 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.next
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await ownerOfOurGroup()).toBe(ids.next);
     const theirs = await db
       .selectFrom("companyGroup")
@@ -204,8 +205,8 @@ describe("transferCompanyOwnership", () => {
       newOwnerId: ids.owner
     });
 
-    expect(handed.error).toBeNull();
-    expect(result.error?.category).toBe("forbidden");
+    expectOk(handed);
+    expect(expectRefusal(result).category).toBe("forbidden");
     expect(await ownerOfOurGroup()).toBe(ids.next);
   });
 });

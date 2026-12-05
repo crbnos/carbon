@@ -5,6 +5,7 @@
 // What
 // the published quality operations write, and refuse, read back from the rows.
 
+import { errorIn, expectOk, expectRefusal } from "@carbon/testing/result";
 import { clientRefusing } from "@tests/helpers/callers";
 import {
   type Company,
@@ -134,7 +135,7 @@ describe("opening an issue", () => {
         ...input,
         ...foreign
       });
-      expect(result.error, JSON.stringify(foreign)).toMatchObject({
+      expect(errorIn(result), JSON.stringify(foreign)).toMatchObject({
         category: "notFound"
       });
     }
@@ -165,13 +166,13 @@ describe("a closed issue", () => {
         .execute()
     );
 
-    expect((await reopen()).error?.category).toBe("rule");
+    expect(expectRefusal(await reopen()).category).toBe("rule");
     expect(await issuesOf(company)).toMatchObject([{ status: "Closed" }]);
 
     await seed(company, (trx) =>
       trx.deleteFrom("itemLedger").where("documentId", "=", id).execute()
     );
-    expect((await reopen()).error).toBeNull();
+    expectOk(await reopen());
     expect(await issuesOf(company)).toMatchObject([{ status: "Registered" }]);
   });
 
@@ -188,7 +189,7 @@ describe("a closed issue", () => {
       value: "High"
     });
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect((await issuesOf(company)).map((row) => row.priority)).toEqual([
       "Low",
       "Low"
@@ -227,9 +228,9 @@ describe("a closed issue", () => {
         value: "Scrap"
       });
 
-    expect((await scrap(closed)).error?.category).toBe("rule");
-    expect((await scrap(foreign)).error?.category).toBe("notFound");
-    expect((await scrap("no-such-row")).error?.category).toBe("notFound");
+    expect(expectRefusal(await scrap(closed)).category).toBe("rule");
+    expect(expectRefusal(await scrap(foreign)).category).toBe("notFound");
+    expect(expectRefusal(await scrap("no-such-row")).category).toBe("notFound");
     for (const f of [ours, otherCompany]) {
       expect(
         await f.db
@@ -283,7 +284,7 @@ describe("a quality document's tags", () => {
       }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await tagsOf(ours)).toEqual(["ISO 9001"]);
     expect(await tagsOf(otherCompany)).toEqual(["old"]);
   });
@@ -325,8 +326,8 @@ describe("a gauge's calibration status", () => {
       lastCalibrationDate: "2026-01-01",
       nextCalibrationDate: "2999-01-01"
     });
-    expect(created.error).toBeNull();
-    const id = (created.data as { id: string }).id;
+    expectOk(created);
+    const id = (created.unwrap() as { id: string }).id;
     expect(await gaugeOf(company, id)).toMatchObject({
       gaugeCalibrationStatus: "In-Calibration"
     });
@@ -351,7 +352,7 @@ describe("a gauge's calibration status", () => {
       manufacturer: "Mitutoyo",
       gaugeCalibrationStatus: "In-Calibration"
     } as never);
-    expect(renamed.error).toBeNull();
+    expectOk(renamed);
     expect(await gaugeOf(company, id)).toEqual({
       gaugeCalibrationStatus: "Out-of-Calibration",
       manufacturer: "Mitutoyo"
@@ -382,7 +383,7 @@ describe("a gauge's calibration status", () => {
       manufacturer: "Mitutoyo"
     });
 
-    expect(result.error?.category).toBe("notFound");
+    expect(expectRefusal(result).category).toBe("notFound");
     expect((await gaugeOf(otherCompany, id)).manufacturer).toBeNull();
   });
 });
@@ -411,8 +412,8 @@ describe("an issue workflow", () => {
       ...workflow,
       id: "ncw-chosen"
     } as never);
-    expect(created.error).toBeNull();
-    const id = (created.data as { id: string }).id;
+    expectOk(created);
+    const id = (created.unwrap() as { id: string }).id;
     expect(id).not.toBe("ncw-chosen");
 
     const updated = await quality.updateIssueWorkflow(ctx, {
@@ -420,7 +421,7 @@ describe("an issue workflow", () => {
       id,
       name: "Renamed"
     });
-    expect(updated).toEqual({ data: { id }, error: null });
+    expect(expectOk(updated)).toEqual({ id });
     expect(await workflowsOf(company)).toEqual([{ id, name: "Renamed" }]);
   });
 
@@ -453,7 +454,7 @@ describe("an issue workflow", () => {
         .execute();
     });
     const own = await quality.createIssueWorkflow(ctx, workflow);
-    const id = (own.data as { id: string }).id;
+    const id = (own.unwrap() as { id: string }).id;
 
     const results = [
       await quality.updateIssueWorkflow(ctx, { ...workflow, id: foreign }),
@@ -470,7 +471,7 @@ describe("an issue workflow", () => {
     ];
 
     for (const result of results) {
-      expect(result.error?.category).toBe("notFound");
+      expect(expectRefusal(result).category).toBe("notFound");
     }
     expect(await workflowsOf(otherCompany)).toEqual([
       { id: foreign, name: "Theirs" }
@@ -531,7 +532,7 @@ describe("a risk", () => {
       as.apiKey({ "quality.risks": ["view"] }),
       risk
     );
-    expect(viewer.error?.category).toBe("forbidden");
+    expect(expectRefusal(viewer).category).toBe("forbidden");
     expect(await risksOf(company)).toEqual([]);
 
     const creator = await quality.createRisk(
@@ -539,7 +540,7 @@ describe("a risk", () => {
       risk
     );
     expect(await risksOf(company)).toMatchObject([
-      { id: creator.data!.id, title: risk.title, assignee: USER }
+      { id: creator.unwrap()!.id, title: risk.title, assignee: USER }
     ]);
   });
 
@@ -565,7 +566,7 @@ describe("a risk", () => {
 
     for (const reference of await references(otherCompany)) {
       const result = await quality.createRisk(ctx, { ...risk, ...reference });
-      expect(result.error?.category, JSON.stringify(reference)).toBe(
+      expect(errorIn(result)?.category, JSON.stringify(reference)).toBe(
         "notFound"
       );
     }
@@ -573,7 +574,7 @@ describe("a risk", () => {
 
     for (const reference of await references(ours)) {
       const result = await quality.createRisk(ctx, { ...risk, ...reference });
-      expect(result.error, JSON.stringify(reference)).toBeNull();
+      expect(errorIn(result), JSON.stringify(reference)).toBeNull();
     }
   });
 
@@ -587,19 +588,19 @@ describe("a risk", () => {
       quality.createRisk(ctx, { ...risk, assignee });
 
     expect(
-      (await assign(await person(otherCompany, "theirs"))).error?.category
+      errorIn(await assign(await person(otherCompany, "theirs")))?.category
     ).toBe("rule");
     expect(
-      (await assign(await person(company, "gone", false))).error?.category
+      errorIn(await assign(await person(company, "gone", false)))?.category
     ).toBe("rule");
     expect(await risksOf(company)).toEqual([]);
 
     const ada = await person(company, "ada");
     const recorded = await assign(ada);
-    expect(recorded.error).toBeNull();
+    expectOk(recorded);
     expect(
       receivedEvents({ companyId: company.companyId }).filter(
-        ({ data }) => data.documentId === recorded.data!.id
+        ({ data }) => data.documentId === recorded.unwrap()!.id
       )
     ).toHaveLength(1);
   });
@@ -622,7 +623,7 @@ describe("a risk", () => {
       assignee: gone,
       notes: { type: "doc", content: [] } as never
     });
-    const id = created.data!.id;
+    const id = created.unwrap()!.id;
     await seed(company, async (trx) => {
       await trx
         .updateTable("employee")
@@ -649,7 +650,7 @@ describe("a risk", () => {
         ...sent
       });
 
-    expect(await save({})).toEqual({ data: { id }, error: null });
+    expect(expectOk(await save({}))).toEqual({ id });
     expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
     const changed = [
@@ -658,11 +659,11 @@ describe("a risk", () => {
       [{ sourceId: otherCompany.assemblyId }, "notFound"]
     ] as const;
     for (const [sent, category] of changed) {
-      expect((await save(sent)).error?.category).toBe(category);
+      expect(expectRefusal(await save(sent)).category).toBe(category);
     }
     expect(await risksOf(company)).toEqual([{ ...stored, title: "Renamed" }]);
 
-    expect((await save({ assignee: undefined })).error).toBeNull();
+    expectOk(await save({ assignee: undefined }));
     expect(await risksOf(company)).toMatchObject([{ assignee: null }]);
   });
 
@@ -676,11 +677,11 @@ describe("a risk", () => {
 
     const result = await quality.updateRisk(unreadable, {
       ...risk,
-      id: created.data!.id,
+      id: created.unwrap()!.id,
       title: "Renamed"
     });
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "internal",
       cause: { message: "refused" }
     });

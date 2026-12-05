@@ -7,6 +7,7 @@
 // rows. The writes a page makes past RLS are in settings-scoping.test.ts, and
 // one record's custom fields in record-custom-fields.test.ts.
 
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import {
   clientRefusingWritesTo,
   keyCaller,
@@ -43,7 +44,7 @@ describe("a settings page", () => {
       { kanbanOutput: "label" }
     );
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await stored(ours)).toEqual({ ...before, kanbanOutput: "label" });
     expect(await stored(otherCompany)).toEqual(theirsBefore);
   });
@@ -81,7 +82,7 @@ describe("a settings page", () => {
     await save({ name: "Acme", city: "Chicago", postalCode: "60601" });
     const result = await save({ city: null });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(
       await company.db
         .selectFrom("companyAccountsReceivableBillingAddress")
@@ -105,7 +106,7 @@ describe("a settings page", () => {
       { invoiceAutomation: "Post and Send via Stripe" }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect(
       await company.db
         .selectFrom("companySettings")
@@ -132,7 +133,7 @@ describe("a location's staffing requirement", () => {
           }
         }
       );
-      expect(result.error).toBeNull();
+      expectOk(result);
       return receivedEvents({ companyId: company.companyId })
         .filter(({ name }) => name === "carbon/schedule.inputs.changed")
         .map(({ data }) => data.entityId);
@@ -210,7 +211,7 @@ describe("a printer route", () => {
         id,
         ...sent
       });
-      expect(result.error).toBeNull();
+      expectOk(result);
       return keyOf(company, client, id);
     };
 
@@ -236,7 +237,7 @@ describe("a printer route", () => {
       ...route,
       mediaSizeId: ""
     });
-    expect(label.error).toMatchObject({
+    expect(expectRefusal(label)).toMatchObject({
       category: "validation",
       message: expect.stringContaining("Media size is required")
     });
@@ -247,7 +248,7 @@ describe("a printer route", () => {
       format: "pdf",
       mediaSizeId: ""
     });
-    expect(document.error).toBeNull();
+    expectOk(document);
     expect(await routesOf(company)).toMatchObject([
       { format: "pdf", mediaSizeId: null }
     ]);
@@ -264,7 +265,7 @@ describe("a printer route", () => {
       { ...route, apiKey: "secret" }
     );
 
-    expect(result.error).toMatchObject({
+    expect(expectRefusal(result)).toMatchObject({
       category: "internal",
       message: "Failed to save the printer API key"
     });
@@ -300,7 +301,7 @@ describe("a printer route", () => {
       id
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await routesOf(company)).toEqual([]);
     // `get_printer_api_key` finds no key without its route: read the vault.
     const { rows } = await sql`
@@ -368,7 +369,7 @@ describe("managing the companies of a group", () => {
       }
     );
 
-    expect(result.error?.category).toBe("forbidden");
+    expect(expectRefusal(result).category).toBe("forbidden");
     expect(
       await company.db
         .selectFrom("company")
@@ -413,7 +414,7 @@ describe("an accounting integration", () => {
       { integrationId: "xero", syncEnabled: true }
     );
 
-    expect(result.error?.category).toBe("rule");
+    expect(expectRefusal(result).category).toBe("rule");
     expect((await metadataOf(company)).settings).toEqual({
       syncEnabled: false
     });
@@ -447,7 +448,7 @@ describe("an accounting integration", () => {
       periodLockPolicy: "park"
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     const saved = await metadataOf(company);
     expect(saved.tenantId).toBe("t-1");
     expect(saved.settings.syncEnabled).toBe(true);
@@ -516,14 +517,14 @@ describe("an accounting integration", () => {
         to: "Pending"
       });
 
-    expect(await retry([failed, completed])).toEqual({
-      data: { count: 2, to: "Pending" },
-      error: null
+    expect(expectOk(await retry([failed, completed]))).toEqual({
+      count: 2,
+      to: "Pending"
     });
 
     const refused = await retry([inFlight, foreign]);
-    expect(refused.error?.category).toBe("rule");
-    expect(refused.error?.cause).toEqual([
+    expect(expectRefusal(refused).category).toBe("rule");
+    expect(expectRefusal(refused).cause).toEqual([
       {
         id: inFlight,
         reason:
@@ -598,7 +599,7 @@ describe("a record's custom fields", () => {
       }
     );
 
-    expect(result).toEqual({ data: { ids: ["P-1"] }, error: null });
+    expect(expectOk(result)).toEqual({ ids: ["P-1"] });
     expect(await partFields(company)).toEqual({ [color(company)]: "Red" });
     expect(await partFields(otherCompany)).toEqual({});
 
@@ -606,7 +607,7 @@ describe("a record's custom fields", () => {
       as.employee({ parts: "all" }),
       { table: "part", ids: ["P-2"], customFields: { [color(company)]: "Red" } }
     );
-    expect(missing.error?.category).toBe("notFound");
+    expect(expectRefusal(missing).category).toBe("notFound");
   });
 
   test("of a table the company group shares are changed in the group only", async ({
@@ -634,7 +635,7 @@ describe("a record's custom fields", () => {
       }
     );
 
-    expect(result.data).toEqual({ ids: [ours.account("sales")] });
+    expect(result.unwrap()).toEqual({ ids: [ours.account("sales")] });
     expect(await fieldsOf(ours)).toEqual({ [color(ours)]: "Red" });
     expect(await fieldsOf(otherCompany)).toEqual(theirsBefore);
   });
@@ -664,11 +665,11 @@ describe("a record's custom fields", () => {
       { sales: ["update"] }
     ];
     for (const held of refused) {
-      expect((await save(held, red)).error?.category).toBe("forbidden");
+      expect(expectRefusal(await save(held, red)).category).toBe("forbidden");
     }
     expect(await partFields(company)).toEqual({});
 
-    expect((await save({ parts: ["update"] }, red)).error).toBeNull();
+    expectOk(await save({ parts: ["update"] }, red));
     expect(await partFields(company)).toEqual(red);
   });
 
@@ -685,12 +686,12 @@ describe("a record's custom fields", () => {
         customFields
       });
 
-    expect((await save("apiKey", {})).error?.category).toBe("validation");
+    expect(expectRefusal(await save("apiKey", {})).category).toBe("validation");
     const unknown = await save("part", {
       [color(company)]: "Red",
       notAField: "junk"
     });
-    expect(unknown.error?.category).toBe("validation");
+    expect(expectRefusal(unknown).category).toBe("validation");
     expect(await partFields(company)).toEqual({});
   });
 });
@@ -739,7 +740,7 @@ describe("a custom field definition", () => {
         id,
         ...sent
       });
-      expect(result).toEqual({ data: { id }, error: null });
+      expect(expectOk(result)).toEqual({ id });
       return stored(company);
     };
     const before = await stored(company);
@@ -773,11 +774,11 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(updated.error).toMatchObject({
+    expect(expectRefusal(updated)).toMatchObject({
       category: "notFound",
       message: "The custom field could not be found"
     });
-    expect(deleted.error?.category).toBe("notFound");
+    expect(expectRefusal(deleted).category).toBe("notFound");
     expect(await stored(otherCompany)).toEqual(before);
   });
 
@@ -788,7 +789,7 @@ describe("a custom field definition", () => {
       id
     });
 
-    expect(result.error).toBeNull();
+    expectOk(result);
     expect(await stored(company)).toBeUndefined();
   });
 });
@@ -825,8 +826,8 @@ describe("a serial sequence", () => {
       sequence(otherCompany.partId)
     );
 
-    expect(created.error).toBeNull();
-    expect(foreign.error?.category).toBe("notFound");
+    expectOk(created);
+    expect(expectRefusal(foreign).category).toBe("notFound");
     expect(await sequencesOf(company)).toEqual([
       {
         id: expect.not.stringMatching("seq-chosen"),
@@ -868,15 +869,14 @@ describe("a serial sequence", () => {
       `${otherCompany.prefix}-seq`,
       otherCompany.partId
     );
-    expect(otherItem.error?.category).toBe("notFound");
-    expect(foreign.error?.category).toBe("notFound");
+    expect(expectRefusal(otherItem).category).toBe("notFound");
+    expect(expectRefusal(foreign).category).toBe("notFound");
     expect(await sequencesOf(company)).toMatchObject([{ prefix: "SN" }]);
     expect(await sequencesOf(otherCompany)).toMatchObject([{ prefix: "SN" }]);
 
-    expect(await update(`${company.prefix}-seq`, company.partId)).toEqual({
-      data: { id: `${company.prefix}-seq` },
-      error: null
-    });
+    expect(
+      expectOk(await update(`${company.prefix}-seq`, company.partId))
+    ).toEqual({ id: `${company.prefix}-seq` });
     expect(await sequencesOf(company)).toMatchObject([
       { itemId: company.partId, prefix: "NEW" }
     ]);

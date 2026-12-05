@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { errorIn } from "@carbon/testing/result";
 import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -186,7 +187,7 @@ test("a generated batch follows its line's received quantity while the receipt i
     field: "receivedQuantity",
     value: "3"
   });
-  expect(updated.error).toBeFalsy();
+  expect(errorIn(updated)).toBeFalsy();
 
   const [received] = await batchesOf(company, receiptId);
   expect(received).toMatchObject({ status: "On Hold" });

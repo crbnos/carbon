@@ -7,6 +7,7 @@
 // operations, on a Draft of 620 coded 500 + 120.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { expectOk, expectRefusal } from "@carbon/testing/result";
 import { USER } from "@tests/helpers/company";
 import {
   createReimbursement,
@@ -91,7 +92,7 @@ test("recoded lines that sum to the amount are saved and posted as recoded", asy
     edited(reimbursement, [300, 320])
   );
 
-  expect(result.error).toBeNull();
+  expectOk(result);
   expect(await state(reimbursement)).toEqual({
     status: "Posted",
     lines: [
@@ -133,7 +134,7 @@ test("recoded lines that do not sum to the amount are refused, and nothing is sa
     edited(reimbursement, [300, 150])
   );
 
-  expect(result.error?.message).toBe(
+  expect(expectRefusal(result).message).toBe(
     "The coding lines must sum to the reimbursement amount before posting"
   );
   expect(await state(reimbursement)).toEqual({
@@ -157,7 +158,9 @@ test("a posted reimbursement's lines cannot be changed", async ({ db }) => {
     edited(reimbursement, [300, 320])
   );
 
-  expect(result.error?.message).toBe("A posted reimbursement cannot be edited");
+  expect(expectRefusal(result).message).toBe(
+    "A posted reimbursement cannot be edited"
+  );
   expect(await state(reimbursement)).toEqual({
     status: "Posted",
     lines: [
