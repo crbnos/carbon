@@ -172,9 +172,14 @@ export function getTestId<
 
 /**
  * Set on `<html>` by `AppState` in @carbon/react. `hydrated` is there once the
- * page is hydrated. A test reads whether the app is idle from React Router's
- * own state, and whether a save ended from `aria-busy` (`ui.ts`).
+ * page is hydrated. `location` holds the key of the location React last put on
+ * screen: React Router changes the URL and goes idle before React commits the
+ * page, which it renders in a transition, so until the two keys match the page
+ * still shows the last one. A test reads whether the app is idle from React
+ * Router's own state and this, and whether a save ended from `aria-busy`
+ * (`ui.ts`).
  */
 export const appStateAttributes = {
-  hydrated: "data-app-hydrated"
+  hydrated: "data-app-hydrated",
+  location: "data-app-location"
 } as const;

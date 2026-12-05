@@ -309,6 +309,13 @@ function IssueMaterialBody({
     trackingType === "Batch" ? selectedItemId : undefined,
     operationId
   );
+  // The lots a number is checked against, not here yet: a number scanned
+  // before they arrive (a scanner is faster than the list) has no verdict
+  // yet, and Issue waits for them.
+  const lotsLoading =
+    Boolean(selectedItemId) &&
+    ((trackingType === "Serial" && serialNumbers?.data === undefined) ||
+      (trackingType === "Batch" && batchNumbers?.data === undefined));
   const batchOptions = useMemo(() => {
     return (
       batchNumbers?.data
@@ -821,6 +828,7 @@ function IssueMaterialBody({
         (sn, i) => sn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate serial number";
+      if (lotsLoading) return null;
       const isValid = serialOptions.some((opt) => opt.value === value);
       if (!isValid) {
         const sn = serialNumbers?.data?.find((s) => s.id === value);
@@ -829,7 +837,7 @@ function IssueMaterialBody({
       }
       return null;
     },
-    [selectedSerialNumbers, serialOptions, serialNumbers?.data]
+    [selectedSerialNumbers, serialOptions, serialNumbers?.data, lotsLoading]
   );
 
   const validateBatchNumber = useCallback(
@@ -839,6 +847,7 @@ function IssueMaterialBody({
         (bn, i) => bn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate batch number";
+      if (lotsLoading) return null;
       const batchOption = batchOptions.find((opt) => opt.value === value);
       if (!batchOption) {
         const bn = batchNumbers?.data?.find((b) => b.id === value);
@@ -850,7 +859,7 @@ function IssueMaterialBody({
         return `Quantity cannot exceed available quantity (${batchOption.availableQuantity})`;
       return null;
     },
-    [selectedBatchNumbers, batchOptions, batchNumbers?.data]
+    [selectedBatchNumbers, batchOptions, batchNumbers?.data, lotsLoading]
   );
 
   // Update functions for serial numbers
@@ -991,6 +1000,7 @@ function IssueMaterialBody({
         }));
         return false;
       }
+      if (lotsLoading) return true;
 
       const batchOption = batchOptions.find((opt) => opt.value === value);
       if (!batchOption) {
@@ -1028,7 +1038,7 @@ function IssueMaterialBody({
       });
       return true;
     },
-    [selectedBatchNumbers, batchOptions, updateBatchNumber]
+    [selectedBatchNumbers, batchOptions, updateBatchNumber, lotsLoading]
   );
 
   const toggleTrackedInput = useCallback((id: string) => {
@@ -1071,7 +1081,7 @@ function IssueMaterialBody({
 
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
-    if (issueBlocked) return;
+    if (issueBlocked || lotsLoading) return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -1144,6 +1154,7 @@ function IssueMaterialBody({
     }
   }, [
     issueBlocked,
+    lotsLoading,
     issueSerialNumbers,
     validateSerialNumber,
     parentId,
@@ -1159,7 +1170,7 @@ function IssueMaterialBody({
   ]);
 
   const handleSubmitBatch = useCallback(() => {
-    if (issueBlocked) return;
+    if (issueBlocked || lotsLoading) return;
     if (!batchId && !parentId) {
       toast.error("Parent tracking ID is required for batch tracked items.");
       return;
@@ -1240,6 +1251,7 @@ function IssueMaterialBody({
     }
   }, [
     issueBlocked,
+    lotsLoading,
     issueBatchNumbers,
     validateBatchNumber,
     batchId,
@@ -2387,10 +2399,11 @@ function IssueMaterialBody({
                     ? handleSubmitSerial
                     : handleSubmitBatch
                 }
-                isLoading={fetcher.state !== "idle"}
+                isLoading={fetcher.state !== "idle" || lotsLoading}
                 isDisabled={
                   issueBlocked ||
                   fetcher.state !== "idle" ||
+                  lotsLoading ||
                   !selectedItemId ||
                   isLoadingItem
                 }

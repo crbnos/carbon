@@ -5879,9 +5879,17 @@ export async function updateDefaultAccounts(
     defaultAccounts
   );
   if (validation.error) return { data: null, error: validation.error };
+  // The form posts a cleared optional account as "", which no account id
+  // matches: each column is a foreign key, so the whole save would fail.
+  const row = Object.fromEntries(
+    Object.entries(defaultAccounts).map(([key, value]) => [
+      key,
+      value === "" ? null : value
+    ])
+  ) as Database["public"]["Tables"]["accountDefault"]["Update"];
   return client
     .from("accountDefault")
-    .update(defaultAccounts)
+    .update(row)
     .eq("companyId", defaultAccounts.companyId);
 }
 

@@ -144,6 +144,9 @@ export function appEnv(
     // No cookie domain: the session cookie is this host's alone.
     DOMAIN: "",
     BOT_PROTECTION: "none",
+    // Every worker's browser signs in from this machine, one IP: the per-IP
+    // sign-in limit (10 in 5 minutes) would refuse a machine's workers.
+    RATE_LIMIT: "100000",
     // No mail leaves a run: it goes to the run's own mailbox server, where a
     // test reads it as a person reads their inbox.
     RESEND_API_KEY: "",
@@ -249,13 +252,26 @@ async function freePorts(count: number): Promise<number[]> {
   return ports;
 }
 
-/** A container for compose service `name`, on `network`, known there by its
- *  service name and its compose aliases. A file it mounts is copied in; a
- *  named volume becomes the container's own disk. */
+/**
+ * The name one run's containers and network share, by suite and process:
+ * `<project>-<service>` names each container, and the compose project label
+ * groups them, so `docker ps`, OrbStack and Docker Desktop show a run as one
+ * project apart from any other.
+ */
+export function stackProject(services: StackServices, pid = process.pid) {
+  return `crbn-test-${services}-${pid}`;
+}
+
+/** The network a run's containers share, and the project they belong to. */
+type Run = { network: StartedNetwork; project: string };
+
+/** A container for compose service `name`, on the run's network, known there
+ *  by its service name and its compose aliases. A file it mounts is copied
+ *  in; a named volume becomes the container's own disk. */
 function containerOf(
   name: string,
   service: ComposeService,
-  network: StartedNetwork,
+  { network, project }: Run,
   image = service.image
 ): GenericContainer {
   const aliases = Object.values(service.networks ?? {}).flatMap(
@@ -285,6 +301,11 @@ function containerOf(
         ipAddress
       }));
   let container = new GenericContainer(image)
+    .withName(`${project}-${name}`)
+    .withLabels({
+      "com.docker.compose.project": project,
+      "com.docker.compose.service": name
+    })
     .withNetwork(network)
     .withNetworkAliases(name, ...aliases)
     .withEnvironment(environment)
@@ -337,21 +358,57 @@ export async function startTestStack({
   log: Log;
 }): Promise<TestStack> {
   const started: StartedTestContainer[] = [];
-  const network = await new Network().start();
+  const project = stackProject(services);
+  const network = await new Network({ nextUuid: () => project }).start();
+  const removeContainers = async () => {
+    await Promise.allSettled(
+      started.splice(0).map((c) => c.stop({ timeout: 0 }))
+    );
+    // One created but never started (its port was taken) holds its name.
+    const { stdout } = await execa("docker", [
+      "ps",
+      "--all",
+      "--quiet",
+      "--filter",
+      `label=com.docker.compose.project=${project}`
+    ]);
+    const left = stdout.split("\n").filter(Boolean);
+    if (left.length) await execa("docker", ["rm", "--force", ...left]);
+  };
   const stop = async () => {
-    await Promise.allSettled(started.map((c) => c.stop({ timeout: 0 })));
+    await removeContainers();
     await network.stop().catch(() => undefined);
   };
-  try {
-    return await startOn(network, started, stop, { root, services, log });
-  } catch (error) {
-    await stop();
-    throw error;
+  // The ports are chosen free before the containers that bind them start,
+  // and another process (another run's stack) can take one in between: the
+  // stack then starts again on new ones.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startOn({ network, project }, started, stop, {
+        root,
+        services,
+        log
+      });
+    } catch (error) {
+      if (attempt < 3 && isPortTaken(error)) {
+        log(`another process took one of the stack's ports; starting again`);
+        await removeContainers();
+        continue;
+      }
+      await stop();
+      throw error;
+    }
   }
 }
 
+/** Docker's answer when a container's host port is already bound. */
+export function isPortTaken(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /address already in use|port is already allocated/i.test(message);
+}
+
 async function startOn(
-  network: StartedNetwork,
+  where: Run,
   started: StartedTestContainer[],
   stop: () => Promise<void>,
   { root, services, log }: { root: string; services: StackServices; log: Log }
@@ -439,7 +496,7 @@ async function startOn(
   });
   const snapshot = `${SNAPSHOT_REPO}:${key}`;
   const startPostgres = async (image: string, fresh: boolean) => {
-    let container = containerOf("postgres", postgres, network, image)
+    let container = containerOf("postgres", postgres, where, image)
       .withNetworkAliases("postgres", "db")
       .withExposedPorts({ container: 5432, host: dbPort });
     // The data directory lives in the container, so a commit keeps it.
@@ -477,7 +534,7 @@ async function startOn(
     // migrations, as on any stack. Carbon's migrations write into them.
     const builders = await Promise.all(
       ["gotrue", "storage", "realtime"].map(async (name) => {
-        let container = containerOf(name, service(dev, name), network);
+        let container = containerOf(name, service(dev, name), where);
         if (name === "gotrue") container = container.withExposedPorts(9999);
         const c = await container.start();
         started.push(c);
@@ -553,13 +610,15 @@ async function startOn(
     from: Record<string, ComposeService>,
     ports: (number | { container: number; host: number })[] = []
   ) => {
-    let container = containerOf(name, service(from, name), network);
+    let container = containerOf(name, service(from, name), where);
     if (ports.length) container = container.withExposedPorts(...ports);
     const c = await container.start();
     started.push(c);
     return c;
   };
-  await Promise.all([
+  // Every start settles before a failure is thrown, so the ones that started
+  // are in `started` when the stack is stopped, not after.
+  const starts = await Promise.allSettled([
     run("postgrest", dev),
     run("redis", shared, [{ container: 6379, host: redisPort }]),
     ...(browser
@@ -576,6 +635,8 @@ async function startOn(
         ]
       : [])
   ]);
+  const failed = starts.find((start) => start.status === "rejected");
+  if (failed) throw failed.reason;
   await run("api-gw", dev, [{ container: 8000, host: apiPort }]);
   await waitForApi(apiPort, jwt.serviceKey, { auth: browser });
   if (browser) {

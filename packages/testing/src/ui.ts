@@ -227,23 +227,49 @@ function saveEnded(): boolean {
 }
 
 /**
- * Runs in the page. True once the page is hydrated, React Router has no
- * navigation, reload or fetcher in flight, and no part of the page says it is busy. The framework puts its router on
- * `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator` in
- * @carbon/react) starts in a microtask, so this never reads the gap before it.
+ * Runs in the page. What keeps the app busy, or "" once the page is hydrated,
+ * React Router has no navigation, reload or fetcher in flight, React has put
+ * the router's location on screen, the query cache (`window.clientCache`)
+ * loads and saves nothing, and no part of the page says it is busy.
+ * A wait that runs out shows the last of these. The framework puts its router
+ * on `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator`
+ * in @carbon/react) starts in a microtask, so this never reads the gap before
+ * it.
+ *
+ * React Router changes the URL and goes idle first, then renders the page in a
+ * transition: until React commits it, the page shows the last location, whose
+ * links still point where they did. `AppState` sets `data-app-location` to the
+ * key of the location it commits.
  */
-function isAppIdle(): boolean {
+function appBusyWith(): string {
   // A literal: the function runs in the page, without this module.
-  if (!document.documentElement.hasAttribute("data-app-hydrated")) return false;
+  const html = document.documentElement;
+  if (!html.hasAttribute("data-app-hydrated")) return "hydrating";
   const router = Reflect.get(window, "__reactRouterDataRouter");
-  if (!router) return false;
-  const { navigation, revalidation, fetchers } = router.state;
-  if (navigation.state !== "idle" || revalidation !== "idle") return false;
-  for (const fetcher of fetchers.values()) {
-    if (fetcher.state !== "idle") return false;
+  if (!router) return "no router on the page";
+  const { navigation, revalidation, fetchers, location } = router.state;
+  if (navigation.state !== "idle")
+    return `navigation ${navigation.state} to ${navigation.location?.pathname}`;
+  if (revalidation !== "idle") return `revalidation ${revalidation}`;
+  if (html.getAttribute("data-app-location") !== location.key)
+    return `React has not shown ${location.pathname} yet`;
+  for (const [key, fetcher] of fetchers) {
+    if (fetcher.state !== "idle")
+      return `fetcher ${key} ${fetcher.state} ${fetcher.formMethod ?? ""} ${fetcher.formAction ?? ""}`;
   }
+  // What a page reads after it renders (a picker's options, the batches a
+  // field checks a number against) goes through the apps' query cache. A
+  // field left before its list arrived turned a valid batch down.
+  const cache = Reflect.get(window, "clientCache");
+  const [query] =
+    cache?.getQueryCache().findAll({ fetchStatus: "fetching" }) ?? [];
+  if (query) return `query ${JSON.stringify(query.queryKey)} loading`;
+  if (cache?.isMutating()) return "a mutation saving";
   // A part that saves without the router says so itself.
-  return document.querySelector('[aria-busy="true"]') === null;
+  const busy = document.querySelector('[aria-busy="true"]');
+  if (!busy) return "";
+  const testId = busy.getAttribute("data-testid");
+  return `${busy.tagName.toLowerCase()}${testId ? ` ${testId}` : ""} is busy`;
 }
 
 /**
@@ -797,10 +823,10 @@ class PageUi implements Scope {
   // A loaded machine can take seconds to settle a page; waiting costs nothing
   // once it has.
   private async settled(timeout = ANSWER_TIMEOUT) {
-    await poll(() => this.page.evaluate(isAppIdle), {
+    await poll(() => this.page.evaluate(appBusyWith), {
       message: "the app never became idle",
       timeout
-    }).toBe(true);
+    }).toBe("");
   }
 
   /** Taps `control`, then waits for the save it starts and the reload after. */
@@ -938,14 +964,28 @@ async function pick(
   const popoverId = await trigger.getAttribute("aria-controls");
   if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
   await trigger.click();
+  let clickedAt = Date.now();
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
   // Some lists show nothing until searched (the people pickers): a person
   // types the name they are after first.
-  await poll(async () => (await options.count()) + (await search.count()), {
-    message: `${label} lists nothing`
-  }).toBeGreaterThan(0);
+  await poll(
+    async () => {
+      // A click while the page still draws itself (a field taking focus) can
+      // leave the list shut: a person who sees it still shut a moment later
+      // clicks it again. Sooner, the list may only be opening.
+      if (
+        Date.now() - clickedAt > 1000 &&
+        (await trigger.getAttribute("aria-expanded")) === "false"
+      ) {
+        await trigger.click();
+        clickedAt = Date.now();
+      }
+      return (await options.count()) + (await search.count());
+    },
+    { message: `${label} lists nothing` }
+  ).toBeGreaterThan(0);
   if (value !== any && (await search.count()) > 0) {
     await search.fill(String(value));
   }
