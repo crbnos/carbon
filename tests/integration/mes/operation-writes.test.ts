@@ -23,6 +23,7 @@ import {
 } from "@mes/services/kanban-scan.server";
 import { finishJobOperation } from "@mes/services/operations.service";
 import { productionEventAction } from "@mes/services/production-event.server";
+import type { postScrapWithApproval } from "@mes/services/scrap-approval.server";
 import { completeAllSteps, recordStep } from "@mes/services/step-record.server";
 import { issueTravelerUnit } from "@mes/services/traveler.server";
 import { SELECT_UNIT_FIRST } from "@mes/services/work-unit.server";
@@ -552,16 +553,28 @@ test("Complete posts the named unit, whatever the form says about tracking", asy
 
 // --- Scrap (scrap route) ----------------------------------------------------
 
+// No scrap approval rule: the posting runs as it does without one.
+const postWithoutApproval = (async ({ post: postScrap }) => {
+  const posted = await postScrap();
+  return posted.error
+    ? { status: "refused", message: posted.error.message, error: posted.error }
+    : { status: "posted", data: posted.data };
+}) as typeof postScrapWithApproval;
+
 const scrap = ({ deps, caller, op }: Scene, fields = {}) =>
-  scrapOperationQuantity(deps, {
-    ...caller,
-    request: form({
-      jobOperationId: op,
-      quantity: "1",
-      scrapReasonId: "reason",
-      ...fields
-    })
-  });
+  scrapOperationQuantity(
+    { ...deps, postWithApproval: postWithoutApproval },
+    {
+      ...caller,
+      sessionUserId: caller.userId,
+      request: form({
+        jobOperationId: op,
+        quantity: "1",
+        scrapReasonId: "reason",
+        ...fields
+      })
+    }
+  );
 
 test("Scrap scraps only a named open unit", async ({ client, company }) => {
   const scene = await createScene(client, company, LATER);

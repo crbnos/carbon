@@ -1554,6 +1554,9 @@ msgstr "+{0}h"
 msgid "+{more} more"
 msgstr "+{more} 更多"
 
+msgid "<0/> and above"
+msgstr "<0/> 及以上"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
 
@@ -4598,8 +4601,8 @@ msgstr "接近 {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB 上限。"
 msgid "Approval Date"
 msgstr "审批日期"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "此金额及以上需要审批，直到下一规则的最小值"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "达到或超过此金额且低于下一条已启用规则的最低金额时需要审批"
 
 msgid "Approval Rejected"
 msgstr "审批已拒绝"
@@ -4652,6 +4655,9 @@ msgstr "已审批"
 
 msgid "Approved <0/> by <1/>"
 msgstr "由<1/>审批的<0/>"
+
+msgid "Approved At"
+msgstr "已审批时间"
 
 msgid "Approved By"
 msgstr "批准人"
@@ -13151,6 +13157,9 @@ msgstr "应用于批量生产批次中每个工单的估计报废数量。"
 msgid "Estimated time"
 msgstr "预计时间"
 
+msgid "Estimated Value"
+msgstr "预估价值"
+
 msgid "Estimated versus actual time by job"
 msgstr "按工单统计的预估与实际工时"
 
@@ -14878,8 +14887,8 @@ msgstr "总账和月末结账"
 msgid "Generate"
 msgstr "生成"
 
-msgid "Generate a new 4-digit PIN. The operator's current PIN stops working immediately."
-msgstr "生成新的4位数PIN。操作员的当前PIN将立即停止工作。"
+msgid "Generate a new 4-digit PIN. Their current PIN stops working immediately."
+msgstr "生成新的4位数PIN。当前PIN将立即停止工作。"
 
 msgid "Generate and send customer invoices"
 msgstr "生成并发送客户发票"
@@ -19117,6 +19126,9 @@ msgstr "最小订单:"
 msgid "Minimum Reserve Quantity"
 msgstr "最小储备数量"
 
+msgid "Minimum Scrap Value"
+msgstr "最低报废价值"
+
 msgid "Minute"
 msgstr "分钟"
 
@@ -21504,6 +21516,9 @@ msgstr "未配置"
 msgid "Not Configured"
 msgstr "未配置"
 
+msgid "Not confirmed"
+msgstr "未确认"
+
 msgid "Not delivered"
 msgstr "未交付"
 
@@ -21812,6 +21827,9 @@ msgstr "共 {0}h"
 
 msgid "of {budgetText}"
 msgstr "共{budgetText}"
+
+msgid "of any value"
+msgstr "任意价值的"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "在拨款成本中，从75%到85%"
@@ -22799,9 +22817,6 @@ msgstr "委外加工"
 
 msgid "Outstanding"
 msgstr "未清结"
-
-msgid "over <0/>"
-msgstr "超过 <0/>"
 
 msgid "Over estimate first"
 msgstr "优先显示超额估计"
@@ -26621,6 +26636,9 @@ msgstr "需要签名审批采购订单"
 msgid "Require a Supplier Contact and Location"
 msgstr "需要供应商联系人和地点"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "在记录达到或超过预估材料价值的报废之前，要求审批人在车间输入 PIN"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "排程前需要已分配的操作员才能在地点安排工作。启用时，无人工作中心不会分配工作，且无人工覆盖的工序显示为无法排程。熄灯（24×7）工作中心豁免。"
 
@@ -28035,6 +28053,9 @@ msgstr "报废/质量成本"
 msgid "scrap +{scrap}"
 msgstr "报废 +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "报废审批"
+
 msgid "Scrap Percent"
 msgstr "报废率"
 
@@ -28070,6 +28091,9 @@ msgstr "报废该件"
 
 msgid "Scrap Unit"
 msgstr "报废件"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "预估材料价值达到或超过此值、且低于下一条已启用规则最低值的报废，需要审批人在平板上输入 PIN。0 表示所有报废；这不会让此规则的审批人审批更高的层级。"
 
 msgid "Scrapped"
 msgstr "已报废"
@@ -29163,8 +29187,8 @@ msgstr "分享报价"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "将此PIN与 {name} 分享，以便他们可以在MES终端登入。"
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "将此PIN与操作员分享，以便他们可以在MES终端登入。"
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "将此PIN分享给对方。对方在MES中输入它以登入或批准报废。"
 
 msgid "Shared"
 msgstr "共享"

@@ -64,6 +64,8 @@ type EmployeesTableProps = {
   employeeTypes: ListItem[];
   unrevokedInviteEmails: string[];
   mfaEnrolledUserIds: string[];
+  /** A scrap approval rule is on: approvers need a console PIN to sign. */
+  scrapApproverPins?: boolean;
 };
 
 const defaultColumnVisibility = {
@@ -78,7 +80,8 @@ const EmployeesTable = memo(
     infinite,
     employeeTypes,
     unrevokedInviteEmails,
-    mfaEnrolledUserIds
+    mfaEnrolledUserIds,
+    scrapApproverPins = false
   }: EmployeesTableProps) => {
     const { t } = useLingui();
     const navigate = useNavigate();
@@ -391,8 +394,9 @@ const EmployeesTable = memo(
                   <Trans>Edit Permissions</Trans>
                 </MenuItem>
                 {/* A hint only: the row has no operator flag or type, so the
-                    synthetic email stands in; resetConsoleOperatorPin decides. */}
-                {settings.consoleEnabled &&
+                    synthetic email stands in; resetConsoleOperatorPin decides.
+                    Scrap approvers sign with the same PIN. */}
+                {(settings.consoleEnabled || scrapApproverPins) &&
                   permissions.has({ "users.operators": "Edit" }) &&
                   (permissions.has(nonOperatorPinResetPermission) ||
                     row.email?.endsWith("@console.internal")) && (
@@ -474,6 +478,7 @@ const EmployeesTable = memo(
         permissions,
         resendInviteModal,
         revokeInviteModal,
+        scrapApproverPins,
         settings.consoleEnabled,
         unrevokedInviteSet
       ]
