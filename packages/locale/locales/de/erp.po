@@ -9926,6 +9926,9 @@ msgstr "Kundenstandort"
 msgid "Customer Location"
 msgstr "Kundenstandort"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Kundenname"
 
@@ -9946,6 +9949,9 @@ msgstr "Nur Kundenteilenummer"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Kundenteilenummer, dann Carbon-Teilenummer"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Kundenteils-Revision"
@@ -16962,6 +16968,12 @@ msgstr "Artikelname"
 
 msgid "Item pages"
 msgstr "Artikel-Seiten"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Artikelbereich"
@@ -30809,6 +30821,9 @@ msgstr "Lieferantenstandort"
 msgid "Supplier Location"
 msgstr "Lieferantenstandort"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Lieferantenname"
 
@@ -30862,6 +30877,9 @@ msgstr "Lieferantenanzahlungen"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Anzahlungen an Lieferanten müssen mit der Rohbilanz abgestimmt sein. <0>Zur Rohbilanz</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "Lieferantenverfahren"

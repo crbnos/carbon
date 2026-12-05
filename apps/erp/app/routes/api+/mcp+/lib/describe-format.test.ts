@@ -4,12 +4,14 @@
 
 import type { ManifestEntry } from "@carbon/api";
 import {
+  BULK_DATA_TOOLS,
   closestToolNames,
   deriveNameDescription,
   formatParamSummary,
   formatSchemaType,
   formatSearchResults,
   formatToolDescription,
+  getServerInstructions,
   MCP_DEFAULT_LIMIT,
   paginatingSibling,
   searchLineDescription
@@ -278,4 +280,33 @@ describe("paginatingSibling", () => {
   });
 });
 
-describe("getServerInstructions", () => {});
+describe("getServerInstructions", () => {
+  // A renamed operation leaves no alias, so an example naming it would send
+  // the agent to a tool that does not exist.
+  test("names only tools the catalog publishes", () => {
+    const instructions = getServerInstructions(
+      "2026-09-11",
+      toolMetadata as unknown as Parameters<typeof getServerInstructions>[1]
+    );
+    const published = new Set(toolMetadata.tools.map((t) => t.name));
+    const modules = [...new Set(toolMetadata.tools.map((t) => t.module))];
+    const named =
+      instructions.match(
+        new RegExp(`\\b(?:${modules.join("|")})_[A-Za-z]+\\b`, "g")
+      ) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((name) => !published.has(name))).toEqual([]);
+  });
+
+  test("points bulk writes at tools the catalog publishes", () => {
+    const instructions = getServerInstructions(
+      "2026-09-11",
+      toolMetadata as unknown as Parameters<typeof getServerInstructions>[1]
+    );
+    const published = new Set(toolMetadata.tools.map((t) => t.name));
+    for (const name of BULK_DATA_TOOLS) {
+      expect(published.has(name)).toBe(true);
+      expect(instructions).toContain(name);
+    }
+  });
+});

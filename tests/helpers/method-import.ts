@@ -187,7 +187,10 @@ export async function createMethodImport(db: Db) {
       };
       await importMethods(on, {
         table,
-        mappedRecords,
+        // Each record keeps its row number, as the CSV import passes them.
+        rows: mappedRecords.map(
+          (record, row): [number, Record<string, string>] => [row, record]
+        ),
         companyId,
         userId: USER,
         summary,

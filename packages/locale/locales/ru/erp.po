@@ -9926,6 +9926,9 @@ msgstr "Площадка покупателя"
 msgid "Customer Location"
 msgstr "Площадка покупателя"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Название покупателя"
 
@@ -9946,6 +9949,9 @@ msgstr "Только номер детали покупателя"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Номер детали покупателя, затем номер детали Carbon"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Ревизия детали покупателя"
@@ -16962,6 +16968,12 @@ msgstr "Название позиции"
 
 msgid "Item pages"
 msgstr "Страницы номенклатуры"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Область применения товара"
@@ -30809,6 +30821,9 @@ msgstr "Место расположения поставщика"
 msgid "Supplier Location"
 msgstr "Местоположение поставщика"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Название поставщика"
 
@@ -30862,6 +30877,9 @@ msgstr "Предоплаты поставщику"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Предоплаты поставщикам необходимо сверить с сальдовой ведомостью. <0>Перейти к сальдовой ведомости</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "Процесс поставщика"

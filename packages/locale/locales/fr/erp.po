@@ -9926,6 +9926,9 @@ msgstr "Localisation client"
 msgid "Customer Location"
 msgstr "Localisation client"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Nom du client"
 
@@ -9946,6 +9949,9 @@ msgstr "Numéro de pièce client uniquement"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Numéro de pièce client, puis numéro de pièce Carbon"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Révision de la pièce client"
@@ -16962,6 +16968,12 @@ msgstr "Nom de l'article"
 
 msgid "Item pages"
 msgstr "Pages Articles"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Portée des articles"
@@ -30809,6 +30821,9 @@ msgstr "Localisation du fournisseur"
 msgid "Supplier Location"
 msgstr "Localisation du fournisseur"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Nom du fournisseur"
 
@@ -30862,6 +30877,9 @@ msgstr "Acomptes fournisseur"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Les acomptes fournisseurs doivent être rapprochés de la balance de vérification. <0>Accéder à la balance de vérification</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "Processus Fournisseur"

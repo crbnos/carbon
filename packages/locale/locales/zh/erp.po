@@ -9926,6 +9926,9 @@ msgstr "客户位置"
 msgid "Customer Location"
 msgstr "客户位置"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "客户名称"
 
@@ -9946,6 +9949,9 @@ msgstr "仅显示客户零件号"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "客户零件号，然后是 Carbon 零件号"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "客户零件修订版"
@@ -16962,6 +16968,12 @@ msgstr "物料名称"
 
 msgid "Item pages"
 msgstr "物料页面"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "物品范围"
@@ -30809,6 +30821,9 @@ msgstr "供应商位置"
 msgid "Supplier Location"
 msgstr "供应商位置"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "供应商名称"
 
@@ -30862,6 +30877,9 @@ msgstr "供应商预付款"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "供应商预付款必须与试算平衡表核对一致。<0>前往试算平衡表</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "供应商工艺"

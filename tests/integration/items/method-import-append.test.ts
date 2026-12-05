@@ -136,7 +136,10 @@ async function fixture(db: Db) {
       };
       await importMethods(db, {
         table,
-        mappedRecords,
+        // Each record keeps its row number, as the CSV import passes them.
+        rows: mappedRecords.map(
+          (record, row): [number, Record<string, string>] => [row, record]
+        ),
         companyId,
         userId: USER,
         summary,
