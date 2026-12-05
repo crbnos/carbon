@@ -27,6 +27,7 @@ import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kys
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
+import { transactionResultUsed } from "./conformance/data-access/transaction-result-used";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
 import { eventIgnoredColumns } from "./conformance/drift/event-ignored-columns";
@@ -105,6 +106,7 @@ export const CHECKS: Check[] = [
   routeMapsToPage,
   routeGateNamesPage,
   noInlineSqlstate,
+  transactionResultUsed,
   noRawOrSearch,
   noPostgresChanges,
   noDbClientInService,
