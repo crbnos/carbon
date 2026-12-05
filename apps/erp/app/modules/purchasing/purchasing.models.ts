@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
@@ -24,6 +24,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
 import { addDays } from "@carbon/utils/revenue-schedule";
@@ -41,7 +42,6 @@ import {
   type CalendarDate,
   getLocalTimeZone,
   parseDate,
-  startOfWeek,
   today
 } from "@internationalized/date";
 import { z } from "zod";
@@ -1648,16 +1648,21 @@ export function planningQuantityChange(
  * The week a planned PO line is ordered in, as the date that week starts.
  * Planning raises one PO per supplier per week, so each PO can be finalized
  * and sent alone while the later weeks stay Planned and MRP can still change
- * them. Weeks start on Sunday, as the planning grid's periods do
- * (`getOrCreatePeriods`). A line due before `asOf` (the location's today), or
- * with no due date, is in the current week: it is late, so it goes on the next PO sent.
+ * them. Weeks start on the company's planning week start day, as the planning
+ * grid's periods do (`getOrCreatePeriods`). A line due before `asOf` (the
+ * location's today), or with no due date, is in the current week: it is late,
+ * so it goes on the next PO sent.
  */
 export function planningPurchaseOrderWeek(
   requiredDate: string | null | undefined,
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): string {
   const due = requiredDate ? parseDate(requiredDate) : asOf;
-  return startOfWeek(due.compare(asOf) < 0 ? asOf : due, "en-US").toString();
+  return startOfPlanningWeek(
+    due.compare(asOf) < 0 ? asOf : due,
+    weekStartDay
+  ).toString();
 }
 
 export type PurchaseOrderSupplierParty = {
@@ -1843,7 +1848,8 @@ export function findPlanningPurchaseOrder<
 >(
   candidates: P[],
   target: { supplierId: string; currencyCode: string; week: string },
-  asOf: CalendarDate
+  asOf: CalendarDate,
+  weekStartDay: WeekStartDay
 ): P | undefined {
   return candidates.find(
     (po) =>
@@ -1852,7 +1858,8 @@ export function findPlanningPurchaseOrder<
       po.purchaseOrderLine.length > 0 &&
       po.purchaseOrderLine.every(
         (line) =>
-          planningPurchaseOrderWeek(line.requiredDate, asOf) === target.week
+          planningPurchaseOrderWeek(line.requiredDate, asOf, weekStartDay) ===
+          target.week
       )
   );
 }

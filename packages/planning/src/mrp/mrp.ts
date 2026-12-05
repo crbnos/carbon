@@ -6,19 +6,17 @@ import { randomUUID } from "node:crypto";
 import {
   type Database,
   getCompanyTimeZone,
-  PERIOD_LOCK_KEY
+  getPlanningWeekStartDay,
+  PERIOD_LOCK_KEY,
+  type WeekStartDay
 } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import type { MethodType } from "@carbon/database/mrp-engine";
 import type { WriteGroupPegs } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils/datetime";
-import {
-  type CalendarDate,
-  parseDate,
-  startOfWeek
-} from "@internationalized/date";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
+import { type CalendarDate, parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -143,7 +141,11 @@ export async function runMrp(
   logger.info("run started", { type, companyId, userId });
 
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
-  const ranges = getStartAndEndDates(today, "Week");
+  const ranges = getStartAndEndDates(
+    today,
+    "Week",
+    await getPlanningWeekStartDay(db, companyId)
+  );
   const periods = await getOrCreateDemandPeriods(db, ranges, "Week");
 
   const locations = await client
@@ -1005,10 +1007,11 @@ async function companyHasPlanningGroups(
 
 function getStartAndEndDates(
   today: CalendarDate,
-  groupBy: "Week" | "Day" | "Month"
+  groupBy: "Week" | "Day" | "Month",
+  weekStartDay: WeekStartDay
 ): { startDate: string; endDate: string }[] {
   const periods: { startDate: string; endDate: string }[] = [];
-  const start = startOfWeek(today, "en-US");
+  const start = startOfPlanningWeek(today, weekStartDay);
   const end = start.add({ weeks: WEEKS_TO_FORECAST });
 
   switch (groupBy) {

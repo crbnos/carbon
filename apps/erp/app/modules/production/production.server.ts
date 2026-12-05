@@ -7168,15 +7168,18 @@ const demandProjectionInput = z.object({
  * @remarks
  * Needs demand forecasting (the FORECAST feature). A projection is a weekly
  * quantity the planning run counts as demand. A week is named by its start
- * date, a Sunday, among the 52 weeks from this week on in the company's time
- * zone or in the location's (the two can differ by a week). The week before
+ * date, a Sunday (a Monday when the company's planning weeks start on Monday,
+ * `settings_updatePlanningSettings`), among the 52 weeks from this week on in
+ * the company's time zone or in the location's (the two can differ by a
+ * week). The week before
  * them is skipped and not written: a form left open over a week boundary
  * still sends it. Only weeks above 0 are written, and at least one must be.
  * A week the item already has is overwritten.
  *
  * @param itemId - The item.
  * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
+ * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, the first day
+ * of a planning week) and `quantity`.
  * @returns The weeks written, each with its period id (see production_getDemandProjections).
  *
  * @mcp
@@ -7201,13 +7204,14 @@ export const createDemandProjections = defineServiceFn({
  * @remarks
  * Needs demand forecasting (the FORECAST feature). Every week sent is
  * written: 0 removes its projection. Weeks not sent keep their quantity. A
- * week is named by its start date, a Sunday, among the weeks a create takes
- * (see `createDemandProjections`); the week before them is skipped, as a
- * create skips it.
+ * week is named by its start date, the first day of a planning week, among
+ * the weeks a create takes (see `createDemandProjections`); the week before
+ * them is skipped, as a create skips it.
  *
  * @param itemId - The item.
  * @param locationId - The location.
- * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, a Sunday) and `quantity`.
+ * @param weeks - The weekly quantities: `weekStart` (YYYY-MM-DD, the first day
+ * of a planning week) and `quantity`.
  * @returns The weeks written, each with its period id (see production_getDemandProjections).
  *
  * @mcp

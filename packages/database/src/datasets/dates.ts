@@ -105,8 +105,9 @@ export function monthBack(
 
 /**
  * `count` consecutive Sunday-start weeks beginning with the anchor's own week.
- * Mirrors getOrCreatePeriods' startOfWeek(today, "en-US") so the seeded periods
- * are the ones the projections loader looks up rather than duplicates.
+ * Mirrors getOrCreatePeriods for a company on the default planning week start
+ * (Sunday) so the seeded periods are the ones the projections loader looks up
+ * rather than duplicates.
  */
 export function weekRangesFrom(
   anchor: CalendarDate,

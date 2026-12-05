@@ -24,13 +24,9 @@ import type { ChartConfig } from "@carbon/react/Chart";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
 import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
+import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { TEXT_SIZES } from "@carbon/utils/ui-scale";
-import {
-  getLocalTimeZone,
-  parseDate,
-  startOfWeek,
-  today
-} from "@internationalized/date";
+import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
@@ -154,10 +150,14 @@ const DemandProjectionsForm = ({
     ? !permissions.has({ "production.demandForecasts": "Edit" })
     : !permissions.has({ "production.demandForecasts": "Create" });
 
-  const useCalendarWeeks = useCompanySettings()?.useCalendarWeeks ?? false;
+  const companySettings = useCompanySettings();
+  const useCalendarWeeks = companySettings?.useCalendarWeeks ?? false;
   // Each column is the week its hidden `weekStarts[i]` posts: the loader's
   // period, else the browser's week (the form posts no week without one).
-  const firstWeek = startOfWeek(today(getLocalTimeZone()), "en-US").toString();
+  const firstWeek = startOfPlanningWeek(
+    today(getLocalTimeZone()),
+    companySettings?.planningWeekStartDay ?? "Sunday"
+  ).toString();
   const weekStarts = Array.from(
     { length: WEEK_COUNT },
     (_, i) =>

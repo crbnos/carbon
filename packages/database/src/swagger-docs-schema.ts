@@ -122883,6 +122883,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123257,6 +123260,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -123583,6 +123589,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planningWeekStartDay"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -203668,7 +203677,8 @@ export default {
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planningWeekStartDay"
       ],
       properties: {
         id: {
@@ -204230,6 +204240,12 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        planningWeekStartDay: {
+          default: "Sunday",
+          enum: ["Sunday", "Monday"],
+          format: 'public."weekStartDay"',
+          type: "string"
         }
       },
       type: "object"
@@ -270684,6 +270700,12 @@ export default {
     },
     "rowFilter.companySettings.pickMadePartsOnRelease": {
       name: "pickMadePartsOnRelease",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planningWeekStartDay": {
+      name: "planningWeekStartDay",
       required: false,
       in: "query",
       type: "string"

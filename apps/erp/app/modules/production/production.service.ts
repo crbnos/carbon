@@ -27,6 +27,7 @@ import {
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
+  getPlanningWeekStartDay,
   journalReference,
   type Json
 } from "@carbon/database";
@@ -179,7 +180,7 @@ import {
   planBatchCompletion
 } from "@carbon/utils/batch-time-split";
 import { HOUR_MS } from "@carbon/utils/date";
-import { datetime } from "@carbon/utils/datetime";
+import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
@@ -204,7 +205,6 @@ import {
 import {
   parseDate,
   parseDateTime,
-  startOfWeek,
   toCalendarDateTime
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -32042,20 +32042,22 @@ export async function demandProjectionFormWeeks(
   ctx: ServiceContext,
   locationId: string
 ) {
-  const [companyToday, locationToday] = await Promise.all([
+  const [companyToday, locationToday, weekStartDay] = await Promise.all([
     getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id).then((tz) =>
       datetime.today(tz)
     ),
     getLocationTimeZone(ctx.asCaller.supabase, locationId, ctx.company.id).then(
       (tz) => datetime.today(tz)
-    )
+    ),
+    getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
   ]);
   const sameWeek =
-    startOfWeek(companyToday, "en-US").compare(
-      startOfWeek(locationToday, "en-US")
+    startOfPlanningWeek(companyToday, weekStartDay).compare(
+      startOfPlanningWeek(locationToday, weekStartDay)
     ) === 0;
   return getOrCreatePeriods(
     ctx.asSystem.pg,
+    ctx.company.id,
     companyToday.compare(locationToday) <= 0 ? companyToday : locationToday,
     DEMAND_PROJECTION_WEEKS + (sameWeek ? 0 : 1)
   );

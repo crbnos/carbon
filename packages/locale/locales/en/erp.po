@@ -11124,6 +11124,9 @@ msgstr "Demand forecast = BOM-exploded demand from open sales orders, active job
 msgid "Demand Forecasts"
 msgstr "Demand Forecasts"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr "Demand forecasts move to the new week that shares six of their seven days."
+
 msgid "Demand projection"
 msgstr "Demand projection"
 
@@ -23920,6 +23923,12 @@ msgstr "Planning time fence (days)"
 msgid "Planning time fence days"
 msgstr "Planning time fence days"
 
+msgid "Planning Week"
+msgstr "Planning Week"
+
+msgid "Planning week start updated"
+msgstr "Planning week start updated"
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 
@@ -32121,6 +32130,9 @@ msgstr "The date this operation must finish to keep the job on schedule. Pinning
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "The date you received this RFQ from the customer. Defaults to today."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+
 msgid "The deadline to send your quote to the customer."
 msgstr "The deadline to send your quote to the customer."
 
@@ -36213,6 +36225,9 @@ msgstr "Weeks are numbered in Settings → Company."
 
 msgid "Weeks Open"
 msgstr "Weeks Open"
+
+msgid "Weeks start on"
+msgstr "Weeks start on"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."

@@ -1220,7 +1220,8 @@ export const Constants = {
         "To Receive",
         "Completed",
         "Cancelled"
-      ]
+      ],
+      weekStartDay: ["Sunday", "Monday"]
     }
   },
   storage: {

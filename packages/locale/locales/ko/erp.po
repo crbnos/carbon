@@ -11124,6 +11124,9 @@ msgstr "소요량 예측 = 미결 수주, 활동 중인 작업 지시, 및 생�
 msgid "Demand Forecasts"
 msgstr "소요량 예측"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr ""
+
 msgid "Demand projection"
 msgstr "소요량 예상"
 
@@ -23920,6 +23923,12 @@ msgstr "계획 타임 펜스 (일)"
 msgid "Planning time fence days"
 msgstr "계획 타임 펜스 (일)"
 
+msgid "Planning Week"
+msgstr ""
+
+msgid "Planning week start updated"
+msgstr ""
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "계획에서 제안하는 보충 수량의 하한선으로, 공급업체-부품 레코드에 있는 공급업체의 MOQ와는 별개입니다."
 
@@ -32121,6 +32130,9 @@ msgstr "작업을 일정에 맞게 유지하기 위해 이 작업이 완료되�
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "고객으로부터 이 RFQ를 받은 날짜입니다. 기본값은 오늘입니다."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr ""
+
 msgid "The deadline to send your quote to the customer."
 msgstr "고객에게 견적을 보내야 하는 마감일입니다."
 
@@ -36213,6 +36225,9 @@ msgstr "주 번호는 설정 → 회사에서 지정합니다."
 
 msgid "Weeks Open"
 msgstr "미결 주수"
+
+msgid "Weeks start on"
+msgstr ""
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "주는 월요일에 시작합니다. 1주차는 그 해 첫 목요일이 속한 주이므로 한 주가 나뉘지 않습니다. 예: 2027년 1월 1일(금요일)은 2026년 53주차에 속합니다."

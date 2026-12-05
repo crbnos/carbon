@@ -11124,6 +11124,9 @@ msgstr "Previsão de demanda = Demanda desdobrada da BOM a partir de pedidos de 
 msgid "Demand Forecasts"
 msgstr "Previsões de Demanda"
 
+msgid "Demand forecasts move to the new week that shares six of their seven days."
+msgstr ""
+
 msgid "Demand projection"
 msgstr "Projeção de demanda"
 
@@ -23920,6 +23923,12 @@ msgstr "Horizonte de congelamento do planejamento (dias)"
 msgid "Planning time fence days"
 msgstr "Horizonte de congelamento do planejamento (dias)"
 
+msgid "Planning Week"
+msgstr ""
+
+msgid "Planning week start updated"
+msgstr ""
+
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inferior de planejamento em uma quantidade de reabastecimento sugerida; distinto do MOQ de um fornecedor, que vive no registro de parte do fornecedor."
 
@@ -32121,6 +32130,9 @@ msgstr "A data em que esta operação deve terminar para manter o trabalho no cr
 msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "A data em que você recebeu esta cotação do cliente. Padrão para hoje."
 
+msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
+msgstr ""
+
 msgid "The deadline to send your quote to the customer."
 msgstr "O prazo para enviar sua cotação ao cliente."
 
@@ -36213,6 +36225,9 @@ msgstr "As semanas são numeradas em Configurações → Empresa."
 
 msgid "Weeks Open"
 msgstr "Semanas Abertas"
+
+msgid "Weeks start on"
+msgstr ""
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "As semanas começam na segunda-feira. A semana 1 é a semana que contém a primeira quinta-feira do ano, para que nenhuma semana seja separada: sexta-feira, 1º de janeiro de 2027, está na semana 53 de 2026."
