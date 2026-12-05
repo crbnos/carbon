@@ -47,14 +47,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   }
 
+  const rows = approvals.data ?? [];
   return {
-    approvals: approvals.data ?? [],
-    count: approvals.count ?? 0
+    approvals: rows,
+    count: approvals.count ?? 0,
+    isTruncated: rows.length >= SINGLE_LOAD_LIMIT
   };
 }
 
 export default function ScrapApprovalsRoute() {
-  const { approvals, count } = useLoaderData<typeof loader>();
+  const { approvals, count, isTruncated } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "APPROVAL_RULES" });
 
   if (isGated) {
@@ -63,7 +65,11 @@ export default function ScrapApprovalsRoute() {
 
   return (
     <VStack spacing={0} className="h-full">
-      <ScrapApprovalsTable data={approvals} count={count} />
+      <ScrapApprovalsTable
+        data={approvals}
+        count={count}
+        isTruncated={isTruncated}
+      />
     </VStack>
   );
 }

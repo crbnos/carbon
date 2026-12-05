@@ -723,7 +723,8 @@ export async function getApprovalRuleByAmount(
 
 export async function getApproverUserIdsForRule(
   client: SupabaseClient<Database>,
-  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">
+  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  options: { failClosed?: boolean } = {}
 ): Promise<string[]> {
   const groupIds = rule.approverGroupIds?.filter(Boolean) ?? [];
   const defaultId = rule.defaultApproverId ?? null;
@@ -737,6 +738,7 @@ export async function getApproverUserIdsForRule(
     logger.error("getApproverUserIdsForRule: users_for_groups failed", {
       error: fromGroups.error
     });
+    if (options.failClosed) throw new Error("Failed to read approver groups");
     return defaultId ? [defaultId] : [];
   }
 

@@ -4601,8 +4601,8 @@ msgstr "Approche de la limite de {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
 msgid "Approval Date"
 msgstr "Date d'approbation"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "L'approbation est requise à partir de ce montant ou au-delà, jusqu'au minimum de la règle suivante"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "L'approbation est requise à partir de ce montant et en dessous du minimum de la règle active suivante"
 
 msgid "Approval Rejected"
 msgstr "Approbation rejetée"
@@ -26636,8 +26636,8 @@ msgstr "Exiger une signature pour approuver les bons de commande"
 msgid "Require a Supplier Contact and Location"
 msgstr "Exiger un Contact Fournisseur et un Site"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "Exiger le code PIN d'un approbateur à l'atelier avant d'enregistrer un rebut dont la valeur estimée des matières est supérieure à un seuil"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Exiger le code PIN d'un approbateur à l'atelier avant d'enregistrer un rebut dont la valeur estimée des matières atteint un seuil"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Exiger un opérateur assigné avant que le planificateur ne place le travail sur un site. Lorsque c'est activé, les postes de travail non dotés en personnel ne reçoivent pas de travail et une opération sans couverture en main-d'œuvre s'affiche comme non planifiable. Les postes de travail sans interruption (24×7) sont exemptés."
@@ -28092,8 +28092,8 @@ msgstr "Mettre l'unité au rebut"
 msgid "Scrap Unit"
 msgstr "Unité au rebut"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "Un rebut dont la valeur estimée des matières est égale ou supérieure à ce seuil, et inférieure au minimum de la règle suivante, nécessite le code PIN d'un approbateur sur la tablette. 0 signifie tout rebut."
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Un rebut dont la valeur estimée des matières est égale ou supérieure à ce seuil, et inférieure au minimum de la règle active suivante, nécessite le code PIN d'un approbateur sur la tablette. 0 signifie tout rebut ; cela ne permet pas aux approbateurs de cette règle d'approuver les niveaux supérieurs."
 
 msgid "Scrapped"
 msgstr "Mise au rebut"

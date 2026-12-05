@@ -4601,8 +4601,8 @@ msgstr "Yaklaşan {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB sınırı."
 msgid "Approval Date"
 msgstr "Onay Tarihi"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Onay, bu tutar veya daha yüksek bir tutarda ve sonraki kuralın minimumuna kadar gereklidir"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Bu tutar ve üzerinde, bir sonraki etkin kuralın en düşük tutarının altında onay gerekir"
 
 msgid "Approval Rejected"
 msgstr "Onay Reddedildi"
@@ -26636,8 +26636,8 @@ msgstr "Satın alma siparişlerini onaylamak için İmza Gerekli"
 msgid "Require a Supplier Contact and Location"
 msgstr "Tedarikçi İlgili Kişisi ve Lokasyonu İste"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "Atölyede, tahmini malzeme değerinin üzerindeki fire kaydedilmeden önce onaylayıcının PIN kodu istensin"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Tahmini malzeme değerine eşit veya üzerindeki hurda kaydedilmeden önce atölyede bir onaylayıcının PIN'ini iste"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Çizelgeleme sistemi bir lokasyon'da iş yerleştirmeden önce atanmış bir operatör gerekli kılın. Etkinleştirildiğinde, personel olmayan iş merkezleri iş almaz ve uygun personel olmayan bir operasyon zamanlanmaz olarak görünür. Tam otomasyonlu (24×7) iş merkezleri muaftır."
@@ -28092,8 +28092,8 @@ msgstr "Adeti fire edin"
 msgid "Scrap Unit"
 msgstr "Fire Adet"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "Tahmini malzeme değeri bu değere eşit veya bu değerden büyük olup bir sonraki kuralın minimum değerine kadar kalan fire, tablette onaylayıcının PIN kodunu gerektirir. 0 değeri her fire anlamına gelir."
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Tahmini malzeme değeri bu değere eşit veya üzerinde ve bir sonraki etkin kuralın en düşük değerinin altında olan hurda, tablette bir onaylayıcının PIN'ini gerektirir. 0 her hurda anlamına gelir; bu kuralın onaylayıcılarının daha yüksek kademeleri onaylamasına izin vermez."
 
 msgid "Scrapped"
 msgstr "Çıkartıldı"

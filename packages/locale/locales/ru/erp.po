@@ -4601,8 +4601,8 @@ msgstr "Приближение к лимиту {PO_EMAIL_ATTACHMENT_LIMIT_MB} М
 msgid "Approval Date"
 msgstr "Дата утверждения"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "Утверждение требуется для сумм, равных этой сумме или выше, вплоть до минимума следующего правила"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "Утверждение требуется от этой суммы и ниже минимума следующего активного правила"
 
 msgid "Approval Rejected"
 msgstr "Утверждение отклонено"
@@ -26636,8 +26636,8 @@ msgstr "Требовать подпись для утверждения зака
 msgid "Require a Supplier Contact and Location"
 msgstr "Требовать контактное лицо и площадку поставщика"
 
-msgid "Require an approver's PIN on the shop floor before scrap above an estimated material value is recorded"
-msgstr "Требовать PIN-код утверждающего в цехе до записи брака выше расчётной стоимости материала"
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Требовать PIN утверждающего в цеху, прежде чем регистрировать брак с оценочной стоимостью материала не ниже порога"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Требовать назначенного оператора перед размещением планировщиком работ на площадке. Когда включено, рабочие центры без персонала не получают работу, а операция без назначенного оператора отображается как невозможная для планирования. Круглосуточные (24×7) рабочие центры освобождены от этого требования."
@@ -28092,8 +28092,8 @@ msgstr "Отправить единицу в брак"
 msgid "Scrap Unit"
 msgstr "Единица брака"
 
-msgid "Scrap whose estimated material value is at or above this, up to the next rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap."
-msgstr "Брак, у которого расчётная стоимость материала не ниже этого значения и меньше минимума следующего правила, требует PIN-кода утверждающего на планшете. 0 означает весь брак."
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Брак, оценочная стоимость материала которого не ниже этого значения и ниже минимума следующего активного правила, требует PIN утверждающего на планшете. 0 означает любой брак; это не позволяет утверждающим этого правила утверждать более высокие уровни."
 
 msgid "Scrapped"
 msgstr "Списано"
