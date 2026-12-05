@@ -118,7 +118,7 @@ export async function grantWriteRefusal(
 ): Promise<ServiceError | null> {
   const error = write instanceof Promise ? (await write).error : write;
   return error
-    ? refusal(error.code, error.message, { cause: error.cause })
+    ? refusal(error.code, { message: error.message, cause: error.cause })
     : null;
 }
 

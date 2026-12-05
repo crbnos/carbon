@@ -11,11 +11,7 @@ import { classify } from "@carbon/database/database-error";
 import { failSpan, withSpan } from "@carbon/logger/span";
 import { ServerFnError, toServerFnError } from "./errors";
 import { isServiceError, refusal, type ServiceError } from "./refusal";
-import {
-  type ErrorCategory,
-  type ServiceContext,
-  serviceRefusal
-} from "./service-fn.server";
+import type { ErrorCategory, ServiceContext } from "./service-fn.server";
 
 type StampField =
   | "companyId"
@@ -186,7 +182,7 @@ export function serverFnRefusal(
   const { status, message } = error;
   const category =
     STATUS_CATEGORIES[status] ?? (message ? "validation" : "internal");
-  return refusal(category, message || fallback, { cause: error });
+  return refusal(category, { message: message || fallback, cause: error });
 }
 
 /**
@@ -198,11 +194,10 @@ export function serverFnRefusal(
 function read(result: unknown, paginates = false): unknown {
   if (!isRecord(result)) return result;
 
-  if (isServiceError(result.error)) return result.error;
   if (result.error instanceof ServerFnError) {
     return serverFnRefusal(result.error);
   }
-  if (result.error) return serviceRefusal(result.error);
+  if (result.error) return refusal(result.error);
 
   if ("data" in result) {
     return paginates

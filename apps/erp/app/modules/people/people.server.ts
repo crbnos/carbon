@@ -54,7 +54,8 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create shift", {
+      return new InternalFailure({
+        message: "Failed to create shift",
         cause: created.error
       });
     }
@@ -92,7 +93,8 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return new InternalFailure("Failed to update shift", {
+      return new InternalFailure({
+        message: "Failed to update shift",
         cause: previous.error
       });
     }
@@ -102,11 +104,13 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure("Failed to update shift", {
+      return new InternalFailure({
+        message: "Failed to update shift",
         cause: updated.error
       });
     }
-    if (!updated.data) return new NotFoundRefusal("Shift not found");
+    if (!updated.data)
+      return new NotFoundRefusal({ message: "Shift not found" });
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -153,7 +157,8 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure("Failed to update job", {
+      return new InternalFailure({
+        message: "Failed to update job",
         cause: updated.error
       });
     }
@@ -225,7 +230,8 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return new InternalFailure("Failed to add entry", {
+      return new InternalFailure({
+        message: "Failed to add entry",
         cause: created.error
       });
     }
@@ -251,7 +257,8 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure("Failed to update entry", {
+      return new InternalFailure({
+        message: "Failed to update entry",
         cause: updated.error
       });
     }
@@ -269,7 +276,8 @@ export const deletePersonTimeCardEntry = defineServiceFn({
       entryId
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete entry", {
+      return new InternalFailure({
+        message: "Failed to delete entry",
         cause: deleted.error
       });
     }

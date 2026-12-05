@@ -67,6 +67,7 @@ import {
   keepInspectionHeldStock,
   planHeldStockDraw
 } from "@carbon/database/picked-consumption";
+import { Result as QueryResult } from "@carbon/database/postgrest";
 import * as engine from "@carbon/database/quality";
 import {
   errResult,
@@ -1814,9 +1815,10 @@ async function supplierRefusal(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (supplier) return null;
-  return new NotFoundRefusal(
-    "The supplier could not be found. It may have been deleted, or it belongs to another company."
-  );
+  return new NotFoundRefusal({
+    message:
+      "The supplier could not be found. It may have been deleted, or it belongs to another company."
+  });
 }
 
 /**
@@ -1836,9 +1838,9 @@ async function approverRefusal(
     .where("active", "=", true)
     .executeTakeFirst();
   if (employee) return null;
-  return new ValidationRefusal(
-    "Approved By must be an active employee of this company"
-  );
+  return new ValidationRefusal({
+    message: "Approved By must be an active employee of this company"
+  });
 }
 
 /** A calibration record's fields, as its operations take them. */
@@ -2069,7 +2071,7 @@ export async function saveGaugeCalibrationRecord(
       ? await lockStoredCalibration(db, companyId, args.id)
       : undefined;
     if (args.id && !stored) {
-      return new NotFoundRefusal("Calibration record not found");
+      return new NotFoundRefusal({ message: "Calibration record not found" });
     }
     const decided = calibrationFlags({
       requiresAction: record.requiresAction ?? stored?.requiresAction,
@@ -2081,7 +2083,7 @@ export async function saveGaugeCalibrationRecord(
       ...decided,
       inspectionStatus: record.inspectionStatus
     });
-    if (contradiction) return new ValidationRefusal(contradiction);
+    if (contradiction) return new ValidationRefusal({ message: contradiction });
     if (record.supplierId && record.supplierId !== stored?.supplierId) {
       const refused = await supplierRefusal(db, companyId, record.supplierId);
       if (refused) return refused;
@@ -2095,7 +2097,7 @@ export async function saveGaugeCalibrationRecord(
       stored?.gaugeId ?? record.gaugeId
     ]);
     const gauge = gauges.find((row) => row.id === record.gaugeId);
-    if (!gauge) return new NotFoundRefusal("Gauge not found");
+    if (!gauge) return new NotFoundRefusal({ message: "Gauge not found" });
 
     const id = await writeCalibrationRecord(db, {
       companyId,
@@ -2520,14 +2522,17 @@ export async function refuseUnlessAllOwned(
     .eq("companyId", ctx.company.id)
     .in("id", wanted);
   if (error) {
-    return new InternalFailure(`Failed to read the ${name}s`, { cause: error });
+    return new InternalFailure({
+      message: `Failed to read the ${name}s`,
+      cause: error
+    });
   }
   const found = new Set(data.map((row) => row.id));
   const missing = wanted.filter((id) => !found.has(id));
   if (missing.length === 0) return null;
-  return new NotFoundRefusal(
-    `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
-  );
+  return new NotFoundRefusal({
+    message: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
+  });
 }
 
 /** The table each risk source's `sourceId` names a row of; none for General. */
@@ -3836,12 +3841,14 @@ export async function inspectionDocumentLockRefusal(
     .where("companyId", "=", ctx.company.id)
     .executeTakeFirst();
   if (!plan) {
-    return new NotFoundRefusal("The inspection plan could not be found");
+    return new NotFoundRefusal({
+      message: "The inspection plan could not be found"
+    });
   }
   if (plan.status !== "Draft") {
-    return new RuleRefusal(
-      `This inspection plan version is ${plan.status}. Make a new version to change it.`
-    );
+    return new RuleRefusal({
+      message: `This inspection plan version is ${plan.status}. Make a new version to change it.`
+    });
   }
   return null;
 }
@@ -3856,7 +3863,9 @@ export async function inspectionDocumentWriteRefusal(
 ) {
   return (
     (await inspectionDocumentLockRefusal(ctx, id)) ??
-    new ConflictRefusal("The inspection plan changed. Reload it and try again.")
+    new ConflictRefusal({
+      message: "The inspection plan changed. Reload it and try again."
+    })
   );
 }
 
@@ -5671,24 +5680,25 @@ export async function closeIssue(
     );
   }
   if (partialLot && !plan.some((row) => row.itemId === partialLot.itemId)) {
-    const partialItem = await db
-      .selectFrom("item")
-      .select("itemTrackingType")
-      .where("id", "=", partialLot.itemId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst()
-      .catch((error) => {
-        logger.error("closeIssue: failed to read the lot's item", {
-          companyId,
-          nonConformanceId,
-          error
-        });
-        return null;
+    const read = await QueryResult.tryPromise({
+      try: () =>
+        db
+          .selectFrom("item")
+          .select("itemTrackingType")
+          .where("id", "=", partialLot.itemId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst(),
+      catch: (error) => error
+    });
+    if (read.isErr()) {
+      logger.error("closeIssue: failed to read the lot's item", {
+        companyId,
+        nonConformanceId,
+        error: read.error
       });
-    if (partialItem === null) {
       return errResult("Failed to load the disposition origin");
     }
-    if (partialItem?.itemTrackingType === "Inventory") {
+    if (read.value?.itemTrackingType === "Inventory") {
       return errResult(
         "Add a disposition for the rejected part of the lot, then close this NCR."
       );
@@ -7142,18 +7152,20 @@ export async function attachJobOperationToIssue(
     .eq("job.companyId", companyId)
     .maybeSingle();
   if (visible.error) {
-    return new InternalFailure("Failed to load the job operation", {
+    return new InternalFailure({
+      message: "Failed to load the job operation",
       cause: visible.error
     });
   }
-  if (!visible.data) return new NotFoundRefusal("Job operation not found");
+  if (!visible.data)
+    return new NotFoundRefusal({ message: "Job operation not found" });
 
   return withTransaction(ctx.asSystem.pg, async (trx) => {
     const { status } = await lockIssueDispositions(trx, {
       companyId,
       nonConformanceId
     });
-    if (isIssueLocked(status)) return new RuleRefusal(issueLocked);
+    if (isIssueLocked(status)) return new RuleRefusal({ message: issueLocked });
     const operation = await trx
       .selectFrom("jobOperation as op")
       .innerJoin("job", (join) =>
@@ -7167,7 +7179,8 @@ export async function attachJobOperationToIssue(
       .where("op.companyId", "=", companyId)
       .forShare()
       .executeTakeFirst();
-    if (!operation) return new NotFoundRefusal("Job operation not found");
+    if (!operation)
+      return new NotFoundRefusal({ message: "Job operation not found" });
 
     const existing = await trx
       .selectFrom("nonConformanceJobOperation")
@@ -7467,7 +7480,7 @@ export async function activateQualityDocuments(
         })
       : ({ status: "not-required" } as const);
   if (opened.status === "failed") {
-    return new InternalFailure("Failed to submit for approval");
+    return new InternalFailure({ message: "Failed to submit for approval" });
   }
 
   const awaitingApproval = new Set(
@@ -7517,7 +7530,8 @@ export async function activateQualityDocuments(
       .eq("companyId", companyId)
       .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
-      return new InternalFailure("Failed to update the document", {
+      return new InternalFailure({
+        message: "Failed to update the document",
         cause: update.error
       });
     }
@@ -7621,19 +7635,19 @@ export async function scarTask(
     link.data.companyId !== ctx.company.id ||
     link.data.documentType !== "Non-Conformance Supplier"
   ) {
-    return new NotFoundRefusal("Could not find id");
+    return new NotFoundRefusal({ message: "Could not find id" });
   }
   const issue = await getIssueFromExternalLink(
     serviceRole,
     link.data.documentId
   );
   if (!issue.data || issue.data.companyId !== ctx.company.id) {
-    return new NotFoundRefusal("Could not find the issue");
+    return new NotFoundRefusal({ message: "Could not find the issue" });
   }
   if (issue.data.nonConformance?.status === "Closed") {
-    return new RuleRefusal(
-      "Issue has been closed already. Unable to make changes"
-    );
+    return new RuleRefusal({
+      message: "Issue has been closed already. Unable to make changes"
+    });
   }
   const tasks = await getIssueActionTasks(
     serviceRole,
@@ -7642,7 +7656,7 @@ export async function scarTask(
     issue.data.supplierId
   );
   if (!tasks.data?.some((task) => task.id === taskId)) {
-    return new NotFoundRefusal("Invalid task id");
+    return new NotFoundRefusal({ message: "Invalid task id" });
   }
   return taskId;
 }
@@ -8086,10 +8100,10 @@ export async function openInspectionNcr(
       getIssueTypesList(client, companyId)
     ]);
   if (inspection.error || !inspection.data) {
-    return new InternalFailure(
-      `${args.outcome}, but failed to load it for NCR`,
-      { cause: inspection.error }
-    );
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to load it for NCR`,
+      cause: inspection.error
+    });
   }
   // The inspection view embeds joins its generated type does not carry.
   const insp = inspection.data as any;
@@ -8100,9 +8114,9 @@ export async function openInspectionNcr(
     receiptLotIssueType(issueTypes.data);
   const locationId = lotLocationId ?? userDefaults.data?.locationId ?? null;
   if (!issueType || !locationId) {
-    return new RuleRefusal(
-      `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
-    );
+    return new RuleRefusal({
+      message: `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
+    });
   }
 
   // A manual lot has no supplier or receipt line: it inspects stock on hand.
@@ -8147,7 +8161,8 @@ export async function openInspectionNcr(
     createdBy: userId
   });
   if (created.error || !created.data) {
-    return new InternalFailure(`${args.outcome}, but failed to create NCR`, {
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to create NCR`,
       cause: created.error
     });
   }
@@ -8172,7 +8187,7 @@ export async function openInspectionNcr(
   };
   const abandon = async (message: string, cause: unknown) => {
     await removeOpenedIssue();
-    return new InternalFailure(message, { cause: cause });
+    return new InternalFailure({ message: message, cause: cause });
   };
 
   // Every tracked entity in the lot: the sampled ones plus the un-sampled
@@ -8334,7 +8349,7 @@ export async function openInspectionNcr(
   } catch (err) {
     if (err instanceof LotHasNcrError) {
       await removeOpenedIssue();
-      return new ConflictRefusal(err.message);
+      return new ConflictRefusal({ message: err.message });
     }
     return abandon(
       `${args.outcome}, but failed to link the NCR to the lot`,

@@ -4157,7 +4157,7 @@ export function nothingSent(
   input: object
 ): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? new ValidationRefusal("Send at least one setting to change")
+    ? new ValidationRefusal({ message: "Send at least one setting to change" })
     : null;
 }
 
@@ -4181,7 +4181,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure(failure, { cause: error }) : null;
+  return error ? new InternalFailure({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4235,7 +4235,8 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return new InternalFailure("Failed to read the timekeeping settings", {
+    return new InternalFailure({
+      message: "Failed to read the timekeeping settings",
       cause: current.error
     });
   }
@@ -4245,18 +4246,18 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return new ValidationRefusal(
-      "DCAA mode needs the certification text for exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for exempt staff"
+    });
   }
   const nonExempt =
     sent.certificationTextNonExempt !== undefined
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return new ValidationRefusal(
-      "DCAA mode needs the certification text for non-exempt staff"
-    );
+    return new ValidationRefusal({
+      message: "DCAA mode needs the certification text for non-exempt staff"
+    });
   }
 
   if (current.data?.timekeepingControls === "DCAA") return null;
@@ -4273,10 +4274,10 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return new InternalFailure(
-      "Failed to check the projects' cost objectives",
-      { cause: missing.error }
-    );
+    return new InternalFailure({
+      message: "Failed to check the projects' cost objectives",
+      cause: missing.error
+    });
   }
   const count = missing.count ?? 0;
   if (count > 0) {
@@ -4287,11 +4288,11 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return new RuleRefusal(
-      `Set a cost objective on ${count} ${
+    return new RuleRefusal({
+      message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
-    );
+    });
   }
   return null;
 }
@@ -4322,20 +4323,20 @@ export async function refuseBaseCurrencyChange(
     companyId
   );
   if (blockers.length === 0) return null;
-  return new RuleRefusal(
-    `The base currency can't change: ${blockers
+  return new RuleRefusal({
+    message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
-  );
+  });
 }
 
 /** Multi-company management: Carbon staff, and the companies the `multi-company-management` flag turns it on for. */
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
-  const refused = new ForbiddenRefusal(
-    "Managing companies is not available to this account"
-  );
+  const refused = new ForbiddenRefusal({
+    message: "Managing companies is not available to this account"
+  });
   if (ctx.actor.type !== "user") return refused;
   const { data } = await ctx.asSystem.supabase
     .from("user")
@@ -4380,7 +4381,8 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return new InternalFailure("Failed to create headquarters location", {
+    return new InternalFailure({
+      message: "Failed to create headquarters location",
       cause: headquarters.error
     });
   }
@@ -4393,7 +4395,8 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return new InternalFailure("Failed to create employee job record", {
+    return new InternalFailure({
+      message: "Failed to create employee job record",
       cause: job.error
     });
   }
@@ -4448,7 +4451,7 @@ export async function saveIntegrationMetadata(
     updatedBy: ctx.auditUserId
   });
   if (update.error)
-    return new InternalFailure(failure, { cause: update.error });
+    return new InternalFailure({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }

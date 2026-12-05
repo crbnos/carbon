@@ -57,7 +57,8 @@ describe("defineServiceFn", () => {
     input: z.object({ by: z.number().default(2) }),
     permission: { "production.jobs": "View" },
     async run(ctx, { by }) {
-      if (by === 0) return new RuleRefusal("Cannot divide by zero");
+      if (by === 0)
+        return new RuleRefusal({ message: "Cannot divide by zero" });
       if (by < 0) throw new Error("negative");
       return { result: 10 / by };
     }
@@ -375,7 +376,10 @@ describe("toResult", () => {
 
   it("sends an error as its category, message and status only", () => {
     const cause = new Error("duplicate key");
-    const error = new ConflictRefusal("Job unavailable", { cause: cause });
+    const error = new ConflictRefusal({
+      message: "Job unavailable",
+      cause: cause
+    });
     expect(toResult(QueryResult.err(error))).toEqual({
       data: null,
       error: {
@@ -397,7 +401,8 @@ describe("toResult", () => {
 
 describe("toPublicResult", () => {
   it("sends an internal error as a generic message, without its cause's text", () => {
-    const error = new InternalFailure("Failed to update the task", {
+    const error = new InternalFailure({
+      message: "Failed to update the task",
       cause: {
         code: "P0001",
         message: 'relation "nonConformanceActionTask" is locked'
@@ -415,9 +420,9 @@ describe("toPublicResult", () => {
   });
 
   it("keeps a refusal's own message", () => {
-    const error = new RuleRefusal(
-      "Issue has been closed already. Unable to make changes"
-    );
+    const error = new RuleRefusal({
+      message: "Issue has been closed already. Unable to make changes"
+    });
     expect(toPublicResult(QueryResult.err(error))).toEqual({
       data: null,
       error: {
@@ -436,7 +441,8 @@ describe("an internal failure's reason", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure("Failed to update the purchase order", {
+        return new InternalFailure({
+          message: "Failed to update the purchase order",
           cause: cause
         });
       }

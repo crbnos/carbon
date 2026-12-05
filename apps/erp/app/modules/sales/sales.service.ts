@@ -9363,7 +9363,7 @@ export async function refuseReturnLine(
   }
 ): Promise<ServiceError | null> {
   if (isServiceReturnLine(line.returnType) && line.quantity !== 1) {
-    return new RuleRefusal(SERVICE_RETURN_LINE_QUANTITY_MESSAGE);
+    return new RuleRefusal({ message: SERVICE_RETURN_LINE_QUANTITY_MESSAGE });
   }
   if (
     line.customerAssetId &&
@@ -9375,9 +9375,10 @@ export async function refuseReturnLine(
         companyId: ctx.company.id
       })))
   ) {
-    return new RuleRefusal(
-      "The asset must be a unit of the line's item that belongs to the return order's customer"
-    );
+    return new RuleRefusal({
+      message:
+        "The asset must be a unit of the line's item that belongs to the return order's customer"
+    });
   }
   return null;
 }
@@ -9997,14 +9998,17 @@ export function rentalContactError(
   context: Record<string, unknown>
 ) {
   if (error.code?.startsWith("RENTAL_")) {
-    return new RuleRefusal(error.message ?? "", { cause: error });
+    return new RuleRefusal({ message: error.message ?? "", cause: error });
   }
   logger.error("rental agreement contact write failed", {
     companyId: ctx.company.id,
     ...context,
     error
   });
-  return new InternalFailure("Failed to update contacts", { cause: error });
+  return new InternalFailure({
+    message: "Failed to update contacts",
+    cause: error
+  });
 }
 
 /** The agreement's other contacts (the primary contact is
@@ -11686,10 +11690,10 @@ export function contractLineWriteResult<
   S extends { data: unknown; error: { code: string; message: string } | null }
 >(ctx: ServiceContext, saved: S) {
   if (saved.error?.code === CONTRACT_LINE_CHANGED) {
-    return new ConflictRefusal(saved.error.message);
+    return new ConflictRefusal({ message: saved.error.message });
   }
   if (saved.error?.code.startsWith("CONTRACT_")) {
-    return new RuleRefusal(saved.error.message);
+    return new RuleRefusal({ message: saved.error.message });
   }
   return unwrap(ctx, saved);
 }
@@ -15225,18 +15229,22 @@ export function updatedDocuments(
   { field, documents }: { field: string; documents: string }
 ) {
   if (field === "customerId" && classify(update.error)?.kind === "noMatch") {
-    return new NotFoundRefusal(
-      "The customer could not be found. It may have been deleted, or it belongs to another company.",
-      { cause: update.error }
-    );
+    return new NotFoundRefusal({
+      message:
+        "The customer could not be found. It may have been deleted, or it belongs to another company.",
+      cause: update.error
+    });
   }
   if (update.error) {
-    return new InternalFailure(`Failed to update the ${documents}`, {
+    return new InternalFailure({
+      message: `Failed to update the ${documents}`,
       cause: update.error
     });
   }
   if (!update.data || update.data.length === 0) {
-    return new NotFoundRefusal(`None of the ${documents} was found`);
+    return new NotFoundRefusal({
+      message: `None of the ${documents} was found`
+    });
   }
   return { ids: update.data.map((row) => row.id) };
 }
@@ -15351,7 +15359,10 @@ export async function placeDroppedFile(
         `${companyId}/${args.documentFolder}/${fileName}`
       );
     return move.error
-      ? new InternalFailure("Failed to move file", { cause: move.error })
+      ? new InternalFailure({
+          message: "Failed to move file",
+          cause: move.error
+        })
       : null;
   }
 
@@ -15366,7 +15377,8 @@ export async function placeDroppedFile(
     .company(companyId)
     .download(args.documentPath);
   if (!raw.data) {
-    return new InternalFailure("Failed to read model file", {
+    return new InternalFailure({
+      message: "Failed to read model file",
       cause: raw.error
     });
   }
@@ -15374,7 +15386,8 @@ export async function placeDroppedFile(
     .from(TEMP_STAGING_BUCKET)
     .upload(newPath, raw.data, { upsert: true });
   if (staged.error) {
-    return new InternalFailure("Failed to stage model file", {
+    return new InternalFailure({
+      message: "Failed to stage model file",
       cause: staged.error
     });
   }
@@ -15388,13 +15401,15 @@ export async function placeDroppedFile(
     createdBy: ctx.auditUserId
   });
   if (recordCreate.error) {
-    return new InternalFailure("Failed to insert model record", {
+    return new InternalFailure({
+      message: "Failed to insert model record",
       cause: recordCreate.error
     });
   }
   const recordUpdate = await args.setModel(modelId);
   if (recordUpdate.error) {
-    return new InternalFailure(`Failed to update ${args.lineName} with model`, {
+    return new InternalFailure({
+      message: `Failed to update ${args.lineName} with model`,
       cause: recordUpdate.error
     });
   }
@@ -15424,7 +15439,7 @@ export async function attachDocumentPdf(
   | ServiceError
 > {
   if (args.pdf.headers.get("content-type") !== "application/pdf") {
-    return new InternalFailure("Failed to generate PDF");
+    return new InternalFailure({ message: "Failed to generate PDF" });
   }
   const companyId = ctx.company.id;
   const file = await args.pdf.arrayBuffer();
@@ -15439,7 +15454,8 @@ export async function attachDocumentPdf(
       upsert: true
     });
   if (upload.error) {
-    return new InternalFailure("Failed to upload PDF to storage", {
+    return new InternalFailure({
+      message: "Failed to upload PDF to storage",
       cause: upload.error
     });
   }
@@ -15456,7 +15472,8 @@ export async function attachDocumentPdf(
     companyId
   });
   if (document.error) {
-    return new InternalFailure("Failed to create document record", {
+    return new InternalFailure({
+      message: "Failed to create document record",
       cause: document.error
     });
   }
@@ -15531,7 +15548,8 @@ export async function attachSalesOrderPdf(
 ) {
   const order = await getSalesOrder(ctx.asSystem.supabase, args.salesOrderId);
   if (!order.data?.salesOrderId || !order.data.opportunityId) {
-    return new InternalFailure("Failed to get sales order", {
+    return new InternalFailure({
+      message: "Failed to get sales order",
       cause: order.error
     });
   }
@@ -15647,9 +15665,13 @@ export async function unlockedQuote(ctx: ServiceContext, quoteId: string) {
   // RLS needs to read the quote; an unread status would pass as unlocked.
   const quote = await getQuote(ctx.asSystem.supabase, quoteId);
   if (quote.error || !quote.data) {
-    return new InternalFailure("Failed to load quote", { cause: quote.error });
+    return new InternalFailure({
+      message: "Failed to load quote",
+      cause: quote.error
+    });
   }
-  if (isQuoteLocked(quote.data.status)) return new RuleRefusal(quoteLocked);
+  if (isQuoteLocked(quote.data.status))
+    return new RuleRefusal({ message: quoteLocked });
   return quote.data;
 }
 
@@ -15858,7 +15880,10 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (part.error || !part.data?.id) {
-    return new InternalFailure("Failed to create part", { cause: part.error });
+    return new InternalFailure({
+      message: "Failed to create part",
+      cause: part.error
+    });
   }
   const partId = part.data.id;
 
@@ -15878,7 +15903,8 @@ export async function createQuoteLineForFile(
     createdBy: userId
   });
   if (line.error || !line.data) {
-    return new InternalFailure("Failed to create quote line.", {
+    return new InternalFailure({
+      message: "Failed to create quote line.",
       cause: line.error
     });
   }
@@ -15892,7 +15918,8 @@ export async function createQuoteLineForFile(
     userId
   });
   if (method.error) {
-    return new InternalFailure("Failed to create quote line method.", {
+    return new InternalFailure({
+      message: "Failed to create quote line method.",
       cause: method.error
     });
   }
@@ -15912,10 +15939,14 @@ export async function sentQuote(ctx: ServiceContext, quoteId: string) {
     .eq("companyId", ctx.company.id)
     .single();
   if (quote.error)
-    return new NotFoundRefusal("Quote not found", { cause: quote.error });
+    return new NotFoundRefusal({
+      message: "Quote not found",
+      cause: quote.error
+    });
   // Without this a replayed link creates duplicate orders, or flips an
   // ordered quote back to Lost.
-  if (quote.data.status !== "Sent") return new RuleRefusal(digitalQuoteClosed);
+  if (quote.data.status !== "Sent")
+    return new RuleRefusal({ message: digitalQuoteClosed });
   return quote.data;
 }
 
@@ -16020,9 +16051,11 @@ export async function advancingStatusRefusal(
   });
   if (!gate.blocked) return null;
   const errors = gate.blocked.violations.filter((v) => v.severity === "error");
-  return new RuleRefusal(
-    errors.map((v) => v.message).join("; ") || "A sales rule blocks this status"
-  );
+  return new RuleRefusal({
+    message:
+      errors.map((v) => v.message).join("; ") ||
+      "A sales rule blocks this status"
+  });
 }
 
 /** A sales order line keeps only the target its type uses. */
@@ -16061,11 +16094,13 @@ export async function unlockedSalesOrder(
   // Read as the system: an unread status would pass as unlocked.
   const order = await getSalesOrder(ctx.asSystem.supabase, salesOrderId);
   if (order.error || !order.data) {
-    return new InternalFailure("Failed to load sales order", {
+    return new InternalFailure({
+      message: "Failed to load sales order",
       cause: order.error
     });
   }
-  if (isSalesOrderLocked(order.data.status)) return new RuleRefusal(message);
+  if (isSalesOrderLocked(order.data.status))
+    return new RuleRefusal({ message: message });
   return null;
 }
 
@@ -16926,7 +16961,8 @@ export async function linkIssueToReturnLine(
       createdBy: userId
     });
   if (lineLink.error) {
-    return new InternalFailure("Failed to link the Issue to the RMA", {
+    return new InternalFailure({
+      message: "Failed to link the Issue to the RMA",
       cause: lineLink.error
     });
   }
@@ -16944,10 +16980,10 @@ export async function linkIssueToReturnLine(
         }))
       );
     if (entityLinks.error) {
-      return new InternalFailure(
-        "Failed to link the returned entities to the Issue",
-        { cause: entityLinks.error }
-      );
+      return new InternalFailure({
+        message: "Failed to link the returned entities to the Issue",
+        cause: entityLinks.error
+      });
     }
     const quantities = await serviceRole
       .from("trackedEntity")
@@ -16955,10 +16991,10 @@ export async function linkIssueToReturnLine(
       .in("id", args.entityIds)
       .eq("companyId", companyId);
     if (quantities.error) {
-      return new InternalFailure(
-        "Failed to read the returned entities for the Issue",
-        { cause: quantities.error }
-      );
+      return new InternalFailure({
+        message: "Failed to read the returned entities for the Issue",
+        cause: quantities.error
+      });
     }
     entityRows = quantities.data.map((entity) => ({
       id: entity.id,
@@ -17004,7 +17040,8 @@ export async function linkIssueToReturnLine(
     });
     return null;
   } catch (err) {
-    return new InternalFailure("Failed to set the Issue's item", {
+    return new InternalFailure({
+      message: "Failed to set the Issue's item",
       cause: err
     });
   }
@@ -17072,7 +17109,7 @@ export async function refuseUnlessQuoteMethodRows(
 // --- Contracts --------------------------------------------------------------
 
 export const forbidden = (ctx: ServiceContext) =>
-  new ForbiddenRefusal("You do not have permission to do this");
+  new ForbiddenRefusal({ message: "You do not have permission to do this" });
 
 /** Today in the company's timezone: the date a contract or rental acts on. */
 export async function companyToday(ctx: ServiceContext) {
@@ -17109,7 +17146,8 @@ export async function ownRentalAgreement(ctx: ServiceContext, id: string) {
     ctx.company.id
   );
   if (agreement.error || agreement.data?.companyId !== ctx.company.id) {
-    return new NotFoundRefusal("Rental agreement not found", {
+    return new NotFoundRefusal({
+      message: "Rental agreement not found",
       cause: agreement.error
     });
   }
@@ -18096,12 +18134,13 @@ export async function earlyRentalInvoice<T>(
     });
   } catch (err) {
     if (err instanceof RentalEarlyInvoiceRefusal) {
-      return new RuleRefusal(err.message);
+      return new RuleRefusal({ message: err.message });
     }
     if (err instanceof RentalCreditMemoForbidden) {
-      return new ForbiddenRefusal(err.message);
+      return new ForbiddenRefusal({ message: err.message });
     }
-    return new InternalFailure("Failed to invoice the rental agreement", {
+    return new InternalFailure({
+      message: "Failed to invoice the rental agreement",
       cause: err
     });
   }
@@ -26350,9 +26389,11 @@ export function salesRulesEntitlementRefusal(
   err: unknown
 ) {
   if (!(err instanceof EntitlementError)) throw err;
-  return new EntitlementRefusal(
-    defaultUpgradeMessage(resolveRequirement({ feature: "SALES_RULES" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(
+      resolveRequirement({ feature: "SALES_RULES" })
+    )
+  });
 }
 
 // --- Contract invoice schedule ------------------------------------------------

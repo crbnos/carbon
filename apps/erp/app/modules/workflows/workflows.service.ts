@@ -807,9 +807,9 @@ export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
     { feature: "WORKFLOWS" }
   );
   if (enabled) return null;
-  return new EntitlementRefusal(
-    defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
+  });
 }
 
 const optionsLogger = getLogger("erp", "workflows", "options");

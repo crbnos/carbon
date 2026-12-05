@@ -47,12 +47,12 @@ import {
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
-  RuleRefusal,
+  INTERNAL_MESSAGE,
+  REFUSALS,
   refusal,
   type ServiceError,
   ValidationRefusal
 } from "./refusal";
-import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 const logger = getLogger("api", "service-fn");
 
@@ -116,16 +116,23 @@ export type ServiceContext = {
    */
   can(required: AccessRequirement): boolean;
   /**
-   * Runs `fn` in one transaction on `asSystem.pg`. A returned refusal (a
-   * `ServiceError`, or a service function's `Err` with one) rolls back, as a
-   * throw does, and is returned as the `Err`; an `Ok` is returned as its
-   * value. Called inside a transaction, it joins it: the refusal is returned
-   * and the outer transaction rolls back when its own body returns it.
+   * The refusal `rule` gives the actor for `input`, or null: a permission only
+   * `run` can name (an id inside a list, an id that can be an item or one of
+   * its make methods). Reads the rows a row rule names, as the entry gate does.
+   */
+  check<I>(rule: PermissionRule<I>, input: I): Promise<Refused>;
+  /**
+   * Runs `fn` in one transaction on `asSystem.pg`, as a `Result`: the body's
+   * value (an `Ok` read as its value), or the refusal that rolled it back. A
+   * returned refusal or `Err` rolls back, and so does a throw, which comes
+   * back as an `InternalFailure` with the thrown error as its `cause`. Called
+   * inside a transaction, it joins it: a refusal is returned and a throw goes
+   * on to the outer one.
    */
   transaction<R>(fn: (tx: ServiceContext) => Promise<R>): Promise<Settled<R>>;
 };
 
-/** The refusal a transaction's body can return: bare, or a service function's `Err`. */
+/** The refusal a body can return: bare, or a service function's `Err`. */
 type RefusalIn<R> =
   | Extract<R, ServiceError>
   | (R extends Err<unknown, infer E> ? Extract<E, ServiceError> : never);
@@ -139,7 +146,7 @@ type Value<R> =
       : R;
 
 /** A transaction's result: the body's value, or the refusal that rolled it back. */
-export type Settled<R> = Result<Value<R>, RefusalIn<R>>;
+export type Settled<R> = Result<Value<R>, RefusalIn<R> | ServiceError>;
 
 type Handles = {
   actor: Actor;
@@ -152,8 +159,8 @@ type Handles = {
 };
 
 class Rollback {
-  readonly error: ServiceError;
-  constructor(error: ServiceError) {
+  readonly error: unknown;
+  constructor(error: unknown) {
     this.error = error;
   }
 }
@@ -164,16 +171,14 @@ function auditUserIdOf(actor: Actor): string {
   return actor.onBehalfOf;
 }
 
-function refusalIn(out: unknown): ServiceError | null {
-  if (isServiceError(out)) return out;
-  if (out instanceof Err && isServiceError(out.error)) return out.error;
-  return null;
-}
-
-function settle<R>(out: R): Settled<R> {
-  const error = refusalIn(out);
-  if (error) return Result.err(error) as Settled<R>;
-  return Result.ok(out instanceof Ok ? out.value : out) as Settled<R>;
+/**
+ * What a body gave, as a `Result`: an `Ok` or `Err` as it is, a bare refusal
+ * as its `Err`, anything else as the value. The error stays as the body gave
+ * it (a `DatabaseError` too), for the gate to read.
+ */
+function outcomeOf(out: unknown): Result<unknown, unknown> {
+  if (out instanceof Ok || out instanceof Err) return out;
+  return isServiceError(out) ? Result.err(out) : Result.ok(out);
 }
 
 // Classes, not object literals with getters: a context is built for every
@@ -262,6 +267,10 @@ class Context implements ServiceContext {
     return admits(this.actor, this.company.id, required);
   }
 
+  check<I>(rule: PermissionRule<I>, input: I): Promise<Refused> {
+    return gate(this, rule, input, false);
+  }
+
   inside(): Context {
     return this.nested
       ? this
@@ -273,35 +282,32 @@ class Context implements ServiceContext {
   ): Promise<Settled<R>> {
     const pg = this.handles.pg();
     if (pg.isTransaction) {
-      return settle(
-        await fn(
-          this.inTransaction
-            ? this
-            : new Context(this.handles, this.nested, true)
-        )
-      );
+      const joined = this.inTransaction
+        ? this
+        : new Context(this.handles, this.nested, true);
+      return outcomeOf(await fn(joined)).mapError(refusal) as Settled<R>;
     }
-
-    try {
-      return settle(
-        await pg.transaction().execute(async (trx) => {
+    // Kysely rolls back on a throw: a refused body throws it as a Rollback,
+    // and the catch below gives it back as the Err. Any other throw comes back
+    // as an InternalFailure caused by it, which the gate reads as the
+    // database refusal it stands for (`withDetail`).
+    return (await Result.tryPromise({
+      try: () =>
+        pg.transaction().execute(async (trx) => {
           const tx = new Context(
             { ...this.handles, pg: () => trx },
             this.nested,
             true
           );
-          const out = await fn(tx);
-          const refusal = refusalIn(out);
-          if (refusal) throw new Rollback(refusal);
-          return out;
-        })
-      );
-    } catch (err) {
-      if (err instanceof Rollback) {
-        return Result.err(err.error) as Settled<R>;
-      }
-      throw err;
-    }
+          const out = outcomeOf(await fn(tx));
+          if (out.isErr()) throw new Rollback(out.error);
+          return out.value;
+        }),
+      catch: (err) =>
+        err instanceof Rollback
+          ? refusal(err.error)
+          : new InternalFailure({ message: INTERNAL_MESSAGE, cause: err })
+    })) as Settled<R>;
   }
 }
 
@@ -354,7 +360,9 @@ function forbidden(ctx: ServiceContext, required: unknown) {
     companyId: ctx.company.id,
     required
   });
-  return new ForbiddenRefusal("You do not have permission to do this");
+  return new ForbiddenRefusal({
+    message: "You do not have permission to do this"
+  });
 }
 
 type Refused =
@@ -365,24 +373,11 @@ type Refused =
   | null;
 
 /**
- * The refusal `rule` gives the context's actor for `input`, or null: the
- * entry gate of every service function, and the check of a permission only
- * `run` can name (an id that can be an item or one of its make methods). A
- * row rule reads its rows as the system; the system actor holds everything
- * and reads nothing.
- */
-export function refusalOf<I>(
-  ctx: ServiceContext,
-  rule: PermissionRule<I>,
-  input: I
-): Promise<Refused> {
-  return gate(ctx, rule, input, false);
-}
-
-/**
- * `refusalOf`, or for a nested call (one an outer function's gate already
- * authorized) only the rule that survives nesting: no one but the system
- * passes a system-only function.
+ * The refusal `rule` gives the context's actor for `input`, or null: the entry
+ * gate of every service function, and `ctx.check`. A row rule reads its rows
+ * as the system; the system actor holds everything and reads nothing. For a
+ * nested call (one an outer function's gate already authorized) only the rule
+ * that survives nesting: no one but the system passes a system-only function.
  */
 async function gate<I>(
   ctx: ServiceContext,
@@ -396,9 +391,9 @@ async function gate<I>(
   } catch (err) {
     // A keyed value with no rule, or a row rule's field with no id: bad
     // input, not a 403.
-    return new ValidationRefusal(
-      err instanceof Error ? err.message : "Invalid input"
-    );
+    return new ValidationRefusal({
+      message: err instanceof Error ? err.message : "Invalid input"
+    });
   }
   if (ctx.actor.type === "system") return null;
   if (nested) return resolved === "system" ? forbidden(ctx, resolved) : null;
@@ -412,14 +407,17 @@ async function gate<I>(
       );
     } catch (err) {
       if (err instanceof NotFoundError) {
-        return new NotFoundRefusal(err.message);
+        return new NotFoundRefusal({ message: err.message });
       }
       if (err instanceof ForbiddenError) return forbidden(ctx, resolved.row);
       logger.error("Service function permission read failed: {error}", {
         companyId: ctx.company.id,
         error: err
       });
-      return new InternalFailure("Something went wrong", { cause: err });
+      return new InternalFailure({
+        message: "Something went wrong",
+        cause: err
+      });
     }
   } else {
     required = resolved;
@@ -441,44 +439,6 @@ function failed<R>(error: ServiceError) {
 }
 
 /**
- * The refusal a failed data-layer call stands for: a rule our SQL or a
- * building block raised, a database refusal the caller can fix, else an
- * internal error. `unwrap` gives it for a `{ data, error }`, and the gate for
- * a query's `Err`.
- */
-export function serviceRefusal(error: unknown): ServiceError {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === SERVICE_RULE_ERROR_CODE
-  ) {
-    return new RuleRefusal(String((error as { message?: unknown }).message));
-  }
-  // The driver's own error is the cause the log keeps, as `unwrap`'s is; a
-  // DatabaseError's kind and reason decide the refusal.
-  const cause = rawDatabaseError(error);
-  const known = databaseRefusal(error);
-  return known
-    ? refusal(known.category, known.message, { cause })
-    : new InternalFailure("The operation could not be completed.", { cause });
-}
-
-/**
- * A body that returns a query's `Result` returns its value, or the refusal
- * its error stands for, read from the `DatabaseError`'s kind: what `unwrap`
- * gave for the `{ data, error }` the query returned before, and `unavailable`
- * for a request that got no answer, which `unwrap` cannot tell apart.
- */
-function settleQuery(out: unknown): unknown {
-  if (out instanceof Ok) return out.value;
-  if (!(out instanceof Err)) return out;
-  const { error } = out;
-  if (isServiceError(error)) return error;
-  return serviceRefusal(error);
-}
-
-/**
  * What a service function gives: `run`'s value (a query's `Ok` read as its
  * value), or its refusal. Any `ServiceError` can come back besides the ones
  * `run` returns by name: the gate's own, and the one a database failure
@@ -495,10 +455,11 @@ export type ServiceFn<I extends z.ZodType, R> = {
 /**
  * Define an operation once: its input, who may run it, and what it does.
  *
- * `run` returns its value, or a `ServiceError` (`@carbon/api/refusal`) to
- * refuse, bare or in an `Err`. Callers always get a `Result` and never an
- * exception: anything `run` throws comes back as an `InternalFailure` with
- * the detail logged and withheld.
+ * `run` returns its value, or a refusal (`@carbon/api/refusal`), bare or in an
+ * `Err`. Callers always get a `Result`, never an exception: whatever `run`
+ * returns or throws becomes its refusal by one path (`refusal`, then
+ * `withDetail`), and anything the caller cannot fix is an `InternalFailure`
+ * with the detail logged and withheld.
  *
  * Every entry call is checked against `permission` for its actor. A call made
  * from inside another service function's `run` is not checked again, except
@@ -521,75 +482,47 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
     schema ??= z.compile(definition.input);
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
-      return failed(new ValidationRefusal(z.prettifyError(parsed.error)));
+      return failed(
+        new ValidationRefusal({ message: z.prettifyError(parsed.error) })
+      );
     }
 
-    const refusal = await gate(
+    const denied = await gate(
       ctx,
       permission,
       parsed.data,
       ctx instanceof Context && ctx.nested
     );
-    if (refusal) return failed(refusal);
+    if (denied) return failed(denied);
 
-    try {
-      const out = settleQuery(
-        await definition.run(
-          ctx instanceof Context ? ctx.inside() : ctx,
-          parsed.data
-        )
-      );
-      if (!isServiceError(out)) return Result.ok(out) as Outcome<R>;
-      if (out.category === "internal") {
-        const authored = withoutCause(out.message, out.cause);
-        const refused = await refusalFromDatabase(
-          ctx,
-          authored === null ? out.message : authored || undefined,
-          out.cause,
-          parsed.data
-        );
-        // A refusal the caller caused is expected traffic; a 5xx (the
-        // database unavailable) is still an error.
-        logger[refused && refused.status < 500 ? "warning" : "error"](
-          "Service function failed: {message}: {error}",
-          {
-            message: out.message,
-            companyId: ctx.company.id,
-            inputKeys: keysOf(input),
-            kind: classify(out.cause)?.kind,
-            error: out.cause
-          }
-        );
-        if (refused) return failed(refused);
-        if (authored !== null) {
-          return failed(
-            new InternalFailure(authored || INTERNAL_MESSAGE, {
-              cause: out.cause
-            })
-          );
-        }
-      }
-      return failed(out);
-    } catch (err) {
-      const refused = await refusalFromDatabase(
-        ctx,
-        undefined,
-        err,
-        parsed.data
-      );
-      logger[refused && refused.status < 500 ? "warning" : "error"](
-        "Service function threw: {error}",
+    const outcome = (
+      await Result.tryPromise({
+        try: () =>
+          definition.run(
+            ctx instanceof Context ? ctx.inside() : ctx,
+            parsed.data
+          ),
+        catch: (thrown) => thrown
+      })
+    ).andThen(outcomeOf);
+    if (outcome.isOk()) return outcome as Outcome<R>;
+
+    const error = await withDetail(ctx, refusal(outcome.error), parsed.data);
+    if (error.category === "internal" || databaseRefusal(error.cause)) {
+      // A refusal the caller caused is expected traffic; a 5xx (the
+      // database unavailable) is still an error.
+      logger[error.status < 500 ? "warning" : "error"](
+        "Service function failed: {message}: {error}",
         {
+          message: error.message,
           companyId: ctx.company.id,
           inputKeys: keysOf(input),
-          kind: classify(err)?.kind,
-          error: err
+          kind: classify(error.cause)?.kind,
+          error: error.cause ?? outcome.error
         }
       );
-      return failed(
-        refused ?? new InternalFailure(INTERNAL_MESSAGE, { cause: err })
-      );
     }
+    return failed(error);
   };
 
   return Object.assign(call, {
@@ -597,8 +530,6 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
     permission
   });
 }
-
-const INTERNAL_MESSAGE = "Something went wrong";
 
 /**
  * A message ending in its cause's own text (Postgres' words, which never leave
@@ -621,41 +552,62 @@ function withoutCause(message: string, cause: unknown): string | null {
 }
 
 /**
- * An `internal` failure whose cause is a database refusal the caller can fix
- * (a duplicate id, a reference to nothing, a missing value) is that refusal:
- * its category, and a message that names the record, the field and the value
- * sent after the operation's own (`reason.values` carries them as data).
+ * The refusal with what the database said about it, one path for a returned
+ * and a thrown failure:
+ * - an `internal` failure whose cause is a database refusal the caller can
+ *   fix (a duplicate id, a reference to nothing, a missing value) is that
+ *   refusal, titled by the failure's own message;
+ * - a refusal `refusal(error)` made of a database error names the columns
+ *   Postgres left out (under RLS) and the record and value the caller sent;
+ * - an `internal` failure's message never echoes its cause's text.
+ * A refusal written by hand otherwise goes out as written.
  */
-async function refusalFromDatabase(
+async function withDetail(
   ctx: ServiceContext,
-  message: string | undefined,
-  cause: unknown,
+  error: ServiceError,
   input: unknown
-): Promise<ServiceError | null> {
+): Promise<ServiceError> {
+  const { category, message, cause } = error;
   const found = databaseRefusal(cause);
-  if (!found) return null;
-  // The driver's own error is the cause the log keeps, as `serviceRefusal`'s.
-  cause = rawDatabaseError(cause);
+  const internal = category === "internal";
+  const madeOfCause =
+    !internal &&
+    error.constructor === REFUSALS[category] &&
+    found?.message === message;
+  if (!found || !(internal || madeOfCause)) {
+    if (!internal) return error;
+    const authored = withoutCause(message, cause);
+    return authored === null
+      ? error
+      : new InternalFailure({ message: authored || INTERNAL_MESSAGE, cause });
+  }
   const known = withCallerValues(
     await withConstraintColumns(found, () => ctx.asSystem.pg),
     input
   );
-  if (!message) {
-    return refusal(known.category, known.message, {
-      cause,
-      reason: known.reason
+  const raw = rawDatabaseError(cause);
+  const authored = internal ? withoutCause(message, cause) : "";
+  const title = (authored === null ? message : authored).replace(
+    /[.:]\s*$/,
+    ""
+  );
+  if (!title || message === INTERNAL_MESSAGE) {
+    return refusal(known.category, {
+      message: known.message,
+      reason: known.reason,
+      cause: raw
     });
   }
   const { record, value } = known.reason.values;
   const why = value
     ? `${known.message.replace(/\.$/, "")} (value "${value}").`
     : known.message;
-  const title = message.replace(/[.:]\s*$/, "");
   const subject = record ? `${title} "${record}"` : title;
-  return refusal(known.category, `${subject}: ${why}`, {
-    cause,
+  return refusal(known.category, {
+    message: `${subject}: ${why}`,
     title,
-    reason: known.reason
+    reason: known.reason,
+    cause: raw
   });
 }
 

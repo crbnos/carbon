@@ -279,7 +279,7 @@ export const createProject = defineServiceFn({
         companyId
       );
       if (settings.data?.timekeepingControls === "DCAA") {
-        return new ValidationRefusal(COST_OBJECTIVE_REQUIRED);
+        return new ValidationRefusal({ message: COST_OBJECTIVE_REQUIRED });
       }
     }
 
@@ -299,10 +299,11 @@ export const createProject = defineServiceFn({
           });
       return { projectId };
     } catch (err) {
-      return new InternalFailure(
-        "Failed to create the project. Check that its identifier is not in use.",
-        { cause: err }
-      );
+      return new InternalFailure({
+        message:
+          "Failed to create the project. Check that its identifier is not in use.",
+        cause: err
+      });
     }
   }
 });
@@ -336,7 +337,7 @@ export const updateProject = defineServiceFn({
     if (!fields.costObjective) {
       const settings = await getCompanySettings(client, companyId);
       if (settings.data?.timekeepingControls === "DCAA") {
-        return new ValidationRefusal(COST_OBJECTIVE_REQUIRED);
+        return new ValidationRefusal({ message: COST_OBJECTIVE_REQUIRED });
       }
     }
 
@@ -350,7 +351,9 @@ export const updateProject = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (milestone.error || !milestone.data) {
-        return new ValidationRefusal("Choose a milestone of this project");
+        return new ValidationRefusal({
+          message: "Choose a milestone of this project"
+        });
       }
     }
 
@@ -358,7 +361,8 @@ export const updateProject = defineServiceFn({
     // disabled, so its absent value never turns it off.
     const current = await service.getProject(client, companyId, projectId);
     if (current.error) {
-      return new InternalFailure("Failed to load the project", {
+      return new InternalFailure({
+        message: "Failed to load the project",
         cause: current.error
       });
     }
@@ -373,9 +377,9 @@ export const updateProject = defineServiceFn({
         : current.data.projectStock;
     if (planningGroupId) {
       if (!hasProjectStock) {
-        return new ValidationRefusal(
-          "Only a project with project stock can join a group"
-        );
+        return new ValidationRefusal({
+          message: "Only a project with project stock can join a group"
+        });
       }
       const group = await client
         .from("planningGroup")
@@ -384,12 +388,12 @@ export const updateProject = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (group.error || !group.data) {
-        return new ValidationRefusal("Choose a planning group");
+        return new ValidationRefusal({ message: "Choose a planning group" });
       }
       if (group.data.locationId !== fields.locationId) {
-        return new ValidationRefusal(
-          "The group must be at the project's location"
-        );
+        return new ValidationRefusal({
+          message: "The group must be at the project's location"
+        });
       }
     }
 
@@ -407,7 +411,8 @@ export const updateProject = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure("Failed to update the project", {
+      return new InternalFailure({
+        message: "Failed to update the project",
         cause: update.error
       });
     }
@@ -458,7 +463,8 @@ export const updateProjectTemplate = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure("Failed to change the template flag", {
+      return new InternalFailure({
+        message: "Failed to change the template flag",
         cause: result.error
       });
     }
@@ -492,7 +498,8 @@ export const updateProjectStatus = defineServiceFn({
 
     const project = await service.getProject(client, companyId, projectId);
     if (project.error || !project.data) {
-      return new InternalFailure("Failed to load project", {
+      return new InternalFailure({
+        message: "Failed to load project",
         cause: project.error
       });
     }
@@ -500,12 +507,12 @@ export const updateProjectStatus = defineServiceFn({
     // C16: the building block refuses this too. Asking first means a stopped
     // project creates no capital assets below.
     const stopped = stopWorkStatusRefusal(project.data.stopWorkDate, status);
-    if (stopped) return new RuleRefusal(stopped);
+    if (stopped) return new RuleRefusal({ message: stopped });
 
     if (!canChangeProjectStatus(project.data.status, status)) {
-      return new RuleRefusal(
-        `A ${project.data.status} project cannot change to ${status}`
-      );
+      return new RuleRefusal({
+        message: `A ${project.data.status} project cannot change to ${status}`
+      });
     }
 
     // A capital project needs its assets under construction before it takes
@@ -519,10 +526,10 @@ export const updateProjectStatus = defineServiceFn({
           projectId
         });
       } catch (err) {
-        return new InternalFailure(
-          "Failed to create the assets under construction",
-          { cause: err }
-        );
+        return new InternalFailure({
+          message: "Failed to create the assets under construction",
+          cause: err
+        });
       }
     }
 
@@ -587,15 +594,18 @@ export const stopProjectWork = defineServiceFn({
       });
       if (result.error) {
         return "code" in result.error && result.error.code
-          ? new InternalFailure(result.error.message ?? "Failed to stop work", {
+          ? new InternalFailure({
+              message: result.error.message ?? "Failed to stop work",
               cause: result.error
             })
-          : new RuleRefusal(result.error.message ?? "Failed to stop work");
+          : new RuleRefusal({
+              message: result.error.message ?? "Failed to stop work"
+            });
       }
       return { projectId: input.projectId };
     } catch (err) {
       if (err instanceof EntitlementError) {
-        return new EntitlementRefusal(err.message);
+        return new EntitlementRefusal({ message: err.message });
       }
       throw err;
     }
@@ -621,10 +631,13 @@ export const resumeProjectWork = defineServiceFn({
     });
     if (result.error) {
       return "code" in result.error && result.error.code
-        ? new InternalFailure(result.error.message ?? "Failed to resume work", {
+        ? new InternalFailure({
+            message: result.error.message ?? "Failed to resume work",
             cause: result.error
           })
-        : new RuleRefusal(result.error.message ?? "Failed to resume work");
+        : new RuleRefusal({
+            message: result.error.message ?? "Failed to resume work"
+          });
     }
     return { projectId: input.projectId };
   }
@@ -649,14 +662,15 @@ export const updateProjectControlSettings = defineServiceFn({
         userId: ctx.auditUserId
       });
       if (result.error) {
-        return new InternalFailure("Failed to save the control settings", {
+        return new InternalFailure({
+          message: "Failed to save the control settings",
           cause: result.error
         });
       }
       return { projectId: input.projectId };
     } catch (err) {
       if (err instanceof EntitlementError) {
-        return new EntitlementRefusal(err.message);
+        return new EntitlementRefusal({ message: err.message });
       }
       throw err;
     }
@@ -715,7 +729,9 @@ export const addProjectMember = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (employee.error || !employee.data) {
-      return new ValidationRefusal("Choose an employee of this company");
+      return new ValidationRefusal({
+        message: "Choose an employee of this company"
+      });
     }
 
     const result = await service.addProjectMember(client, {
@@ -725,7 +741,8 @@ export const addProjectMember = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure("Failed to add the member", {
+      return new InternalFailure({
+        message: "Failed to add the member",
         cause: result.error
       });
     }
@@ -750,7 +767,8 @@ export const removeProjectMember = defineServiceFn({
       companyId: ctx.company.id
     });
     if (result.error) {
-      return new InternalFailure("Failed to remove the member", {
+      return new InternalFailure({
+        message: "Failed to remove the member",
         cause: result.error
       });
     }
@@ -830,8 +848,11 @@ export const upsertProjectState = defineServiceFn({
         });
     if (result.error) {
       return classify(result.error)?.kind === "duplicate"
-        ? new ConflictRefusal("A state with this name already exists")
-        : new InternalFailure("Failed to save the state", {
+        ? new ConflictRefusal({
+            message: "A state with this name already exists"
+          })
+        : new InternalFailure({
+            message: "Failed to save the state",
             cause: result.error
           });
     }
@@ -858,7 +879,7 @@ export const deleteProjectState = defineServiceFn({
       companyId: ctx.company.id,
       id: input.id
     });
-    if (result.error) return new RuleRefusal(result.error.message);
+    if (result.error) return new RuleRefusal({ message: result.error.message });
     return result.data;
   }
 });
@@ -882,7 +903,7 @@ export const setProjectStateDefault = defineServiceFn({
       id: input.id,
       updatedBy: ctx.auditUserId
     });
-    if (result.error) return new RuleRefusal(result.error.message);
+    if (result.error) return new RuleRefusal({ message: result.error.message });
     return result.data;
   }
 });
@@ -935,8 +956,11 @@ export const upsertProjectLabel = defineServiceFn({
         });
     if (result.error) {
       return classify(result.error)?.kind === "duplicate"
-        ? new ConflictRefusal("A label with this name already exists")
-        : new InternalFailure("Failed to save the label", {
+        ? new ConflictRefusal({
+            message: "A label with this name already exists"
+          })
+        : new InternalFailure({
+            message: "Failed to save the label",
             cause: result.error
           });
     }
@@ -962,7 +986,8 @@ export const deleteProjectLabel = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return new InternalFailure("Failed to delete the label", {
+      return new InternalFailure({
+        message: "Failed to delete the label",
         cause: result.error
       });
     }
@@ -1022,7 +1047,8 @@ export const upsertProjectMilestone = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (result.error) {
-      return new InternalFailure("Failed to save the milestone", {
+      return new InternalFailure({
+        message: "Failed to save the milestone",
         cause: result.error
       });
     }
@@ -1055,7 +1081,8 @@ export const completeProjectMilestone = defineServiceFn({
       }
     );
     if (result.error) {
-      return new InternalFailure("Failed to update the milestone", {
+      return new InternalFailure({
+        message: "Failed to update the milestone",
         cause: result.error
       });
     }
@@ -1099,7 +1126,8 @@ export const deleteProjectMilestone = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return new InternalFailure("Failed to delete the milestone", {
+      return new InternalFailure({
+        message: "Failed to delete the milestone",
         cause: result.error
       });
     }
@@ -1377,7 +1405,9 @@ export const getLaborDistribution = defineServiceFn({
       periodId
     });
     if (!rows) {
-      return new NotFoundRefusal("The accounting period could not be found");
+      return new NotFoundRefusal({
+        message: "The accounting period could not be found"
+      });
     }
     return buildLaborDistribution(rows);
   }
@@ -1396,7 +1426,7 @@ export const upsertProjectReportPin = defineServiceFn({
   permission: { "projects.reports": "View" },
   async run(ctx, input) {
     if (!isProjectReportKey(input.reportKey)) {
-      return new NotFoundRefusal("The report could not be found");
+      return new NotFoundRefusal({ message: "The report could not be found" });
     }
     const result = await upsertReportPin(ctx.asCaller.supabase, {
       reportKey: `projects:${input.reportKey}`,
@@ -1405,7 +1435,8 @@ export const upsertProjectReportPin = defineServiceFn({
       companyId: ctx.company.id
     });
     if (result.error) {
-      return new InternalFailure("Failed to update pin", {
+      return new InternalFailure({
+        message: "Failed to update pin",
         cause: result.error
       });
     }
@@ -1484,7 +1515,10 @@ export const createProjectBaseline = defineServiceFn({
         source: "Manual"
       });
     } catch (err) {
-      return new InternalFailure("Failed to take the baseline", { cause: err });
+      return new InternalFailure({
+        message: "Failed to take the baseline",
+        cause: err
+      });
     }
   }
 });
@@ -1557,12 +1591,13 @@ export const createProjectChangeRequest = defineServiceFn({
       input.projectId
     );
     if (project.error || !project.data) {
-      return new NotFoundRefusal("Failed to load the project", {
+      return new NotFoundRefusal({
+        message: "Failed to load the project",
         cause: project.error
       });
     }
     if (project.data.status === "Closed") {
-      return new RuleRefusal("A Closed project cannot change");
+      return new RuleRefusal({ message: "A Closed project cannot change" });
     }
 
     try {
@@ -1574,7 +1609,8 @@ export const createProjectChangeRequest = defineServiceFn({
         reason: input.reason
       });
     } catch (err) {
-      return new InternalFailure("Failed to open the change request", {
+      return new InternalFailure({
+        message: "Failed to open the change request",
         cause: err
       });
     }
@@ -1618,13 +1654,16 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
       companyId
     );
     if (changeRequest.error || changeRequest.data.projectId !== projectId) {
-      return new NotFoundRefusal("The change request does not exist", {
+      return new NotFoundRefusal({
+        message: "The change request does not exist",
         cause: changeRequest.error
       });
     }
     const { status, readableId } = changeRequest.data;
     if (!projectChangeRequestIntentFrom[intent].includes(status)) {
-      return new ConflictRefusal(`A ${status} change request cannot ${intent}`);
+      return new ConflictRefusal({
+        message: `A ${status} change request cannot ${intent}`
+      });
     }
 
     const scope = { companyId, userId, projectId, changeRequestId };
@@ -1652,12 +1691,15 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
           companyId
         );
         if (items.error) {
-          return new InternalFailure("Failed to submit", {
+          return new InternalFailure({
+            message: "Failed to submit",
             cause: items.error
           });
         }
         if ((items.count ?? 0) === 0) {
-          return new RuleRefusal("Change the plan before you submit");
+          return new RuleRefusal({
+            message: "Change the plan before you submit"
+          });
         }
 
         if (
@@ -1676,7 +1718,8 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             createdBy: userId
           });
           if (created.error) {
-            return new InternalFailure("Failed to request approval", {
+            return new InternalFailure({
+              message: "Failed to request approval",
               cause: created.error
             });
           }
@@ -1712,7 +1755,7 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
           to: "In Review",
           set: { submittedAt: true }
         });
-        if (!moved) return new ConflictRefusal("Failed to submit");
+        if (!moved) return new ConflictRefusal({ message: "Failed to submit" });
         return { message: `${readableId} submitted for review` };
       }
 
@@ -1730,9 +1773,9 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             userId
           );
           if (!canApprove) {
-            return new ForbiddenRefusal(
-              "You do not have permission to approve this request"
-            );
+            return new ForbiddenRefusal({
+              message: "You do not have permission to approve this request"
+            });
           }
           // The approvals engine moves the change request to Approved or
           // Rejected in its own transaction.
@@ -1750,10 +1793,10 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
                 notes || undefined
               );
           if (result.error) {
-            return new RuleRefusal(
-              result.error.message ?? "Failed to record the decision",
-              { cause: result.error }
-            );
+            return new RuleRefusal({
+              message: result.error.message ?? "Failed to record the decision",
+              cause: result.error
+            });
           }
           if (
             pendingApproval.requestedBy &&
@@ -1788,7 +1831,9 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             set: { decided: true, decisionNotes: notes ?? null }
           });
           if (!moved) {
-            return new ConflictRefusal("Failed to record the decision");
+            return new ConflictRefusal({
+              message: "Failed to record the decision"
+            });
           }
         }
         if (!approved) return { message: `${readableId} rejected` };
@@ -1808,21 +1853,21 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
           };
         } catch (err) {
           if (err instanceof service.ProjectChangeConflictError) {
-            return new ConflictRefusal(
-              `${readableId} is approved but cannot apply: the current plan changed under ${err.conflicts.length} of its rows. Reopen it to fix them.`,
-              { cause: err }
-            );
+            return new ConflictRefusal({
+              message: `${readableId} is approved but cannot apply: the current plan changed under ${err.conflicts.length} of its rows. Reopen it to fix them.`,
+              cause: err
+            });
           }
           if (err instanceof service.ProjectChangeRequestError) {
-            return new RuleRefusal(
-              `${readableId} is approved but cannot apply: ${err.message}`,
-              { cause: err }
-            );
+            return new RuleRefusal({
+              message: `${readableId} is approved but cannot apply: ${err.message}`,
+              cause: err
+            });
           }
-          return new InternalFailure(
-            `${readableId} is approved but failed to apply`,
-            { cause: err }
-          );
+          return new InternalFailure({
+            message: `${readableId} is approved but failed to apply`,
+            cause: err
+          });
         }
       }
 
@@ -1834,7 +1879,8 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
             userId
           );
           if (cancelled.error) {
-            return new RuleRefusal(cancelled.error.message, {
+            return new RuleRefusal({
+              message: cancelled.error.message,
               cause: cancelled.error
             });
           }
@@ -1844,7 +1890,7 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
           from: ["Draft", "In Review"],
           to: "Cancelled"
         });
-        if (!moved) return new ConflictRefusal("Failed to cancel");
+        if (!moved) return new ConflictRefusal({ message: "Failed to cancel" });
         return { message: `${readableId} cancelled` };
       }
 
@@ -1859,12 +1905,12 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
           };
         } catch (err) {
           if (err instanceof service.ProjectChangeRequestError) {
-            return new RuleRefusal(err.message, { cause: err });
+            return new RuleRefusal({ message: err.message, cause: err });
           }
-          return new InternalFailure(
-            err instanceof Error ? err.message : "Failed to reopen",
-            { cause: err }
-          );
+          return new InternalFailure({
+            message: err instanceof Error ? err.message : "Failed to reopen",
+            cause: err
+          });
         }
       }
     }
@@ -1894,7 +1940,8 @@ export const createProjectChangeRequestComment = defineServiceFn({
       changeRequest.error ||
       changeRequest.data.projectId !== input.projectId
     ) {
-      return new NotFoundRefusal("The change request does not exist", {
+      return new NotFoundRefusal({
+        message: "The change request does not exist",
         cause: changeRequest.error
       });
     }
@@ -1911,7 +1958,8 @@ export const createProjectChangeRequestComment = defineServiceFn({
       }
     );
     if (inserted.error) {
-      return new InternalFailure("Failed to comment", {
+      return new InternalFailure({
+        message: "Failed to comment",
         cause: inserted.error
       });
     }
@@ -1943,7 +1991,8 @@ export const resolveProjectChangeRequestComment = defineServiceFn({
       changeRequest.error ||
       changeRequest.data.projectId !== input.projectId
     ) {
-      return new NotFoundRefusal("The change request does not exist", {
+      return new NotFoundRefusal({
+        message: "The change request does not exist",
         cause: changeRequest.error
       });
     }
@@ -1957,7 +2006,7 @@ export const resolveProjectChangeRequestComment = defineServiceFn({
       }
     );
     if (!resolved) {
-      return new NotFoundRefusal("Failed to resolve the comment");
+      return new NotFoundRefusal({ message: "Failed to resolve the comment" });
     }
     return { id: input.id };
   }
@@ -1986,7 +2035,8 @@ export const deleteProjectChangeRequestComment = defineServiceFn({
       changeRequest.error ||
       changeRequest.data.projectId !== input.projectId
     ) {
-      return new NotFoundRefusal("The change request does not exist", {
+      return new NotFoundRefusal({
+        message: "The change request does not exist",
         cause: changeRequest.error
       });
     }
@@ -2000,7 +2050,10 @@ export const deleteProjectChangeRequestComment = defineServiceFn({
       }
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete", { cause: deleted.error });
+      return new InternalFailure({
+        message: "Failed to delete",
+        cause: deleted.error
+      });
     }
     return { id: input.id };
   }
@@ -2027,7 +2080,8 @@ export const updateProjectChangeRequestView = defineServiceFn({
       { ...input, companyId: ctx.company.id, userId: ctx.auditUserId }
     );
     if (result.error) {
-      return new InternalFailure("Failed to save the mark", {
+      return new InternalFailure({
+        message: "Failed to save the mark",
         cause: result.error
       });
     }
@@ -2064,12 +2118,13 @@ export const importProjectWbs = defineServiceFn({
       input.projectId
     );
     if (project.error || !project.data) {
-      return new NotFoundRefusal("Failed to load the project", {
+      return new NotFoundRefusal({
+        message: "Failed to load the project",
         cause: project.error
       });
     }
     if (project.data.status === "Closed") {
-      return new RuleRefusal("A Closed project cannot change");
+      return new RuleRefusal({ message: "A Closed project cannot change" });
     }
 
     const locked = await service.requireProjectPlanEditable(client, {
@@ -2077,14 +2132,16 @@ export const importProjectWbs = defineServiceFn({
       companyId,
       changeRequestId: null
     });
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     if (input.rows.length === 0) {
-      return new ValidationRefusal("The file has no rows");
+      return new ValidationRefusal({ message: "The file has no rows" });
     }
     // The largest file the import reads.
     if (input.rows.length > 5000) {
-      return new ValidationRefusal("The file has more than 5000 rows");
+      return new ValidationRefusal({
+        message: "The file has more than 5000 rows"
+      });
     }
 
     try {
@@ -2096,10 +2153,11 @@ export const importProjectWbs = defineServiceFn({
         apply: input.apply
       });
     } catch (err) {
-      return new InternalFailure(
-        err instanceof Error ? err.message : "Failed to import the WBS",
-        { cause: err }
-      );
+      return new InternalFailure({
+        message:
+          err instanceof Error ? err.message : "Failed to import the WBS",
+        cause: err
+      });
     }
   }
 });
@@ -2121,7 +2179,7 @@ export const pinProjectWbsCodes = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId: input.projectId, companyId, changeRequestId: null }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     try {
       const count = await service.pinProjectWbsCodes(ctx.asSystem.pg, {
@@ -2131,7 +2189,10 @@ export const pinProjectWbsCodes = defineServiceFn({
       });
       return { count };
     } catch (err) {
-      return new InternalFailure("Failed to pin the WBS codes", { cause: err });
+      return new InternalFailure({
+        message: "Failed to pin the WBS codes",
+        cause: err
+      });
     }
   }
 });
@@ -2156,7 +2217,7 @@ export const renumberProjectWbsSubtree = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId: input.projectId, companyId, changeRequestId: null }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     try {
       const count = await service.renumberWbsSubtree(ctx.asSystem.pg, {
@@ -2167,7 +2228,10 @@ export const renumberProjectWbsSubtree = defineServiceFn({
       });
       return { count };
     } catch (err) {
-      return new InternalFailure("Failed to renumber the WBS", { cause: err });
+      return new InternalFailure({
+        message: "Failed to renumber the WBS",
+        cause: err
+      });
     }
   }
 });
@@ -2303,7 +2367,7 @@ export const createProjectElement = defineServiceFn({
         changeRequestId: changeRequestId ?? null
       }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     const project = await service.requireOpenProject(
       ctx,
@@ -2367,7 +2431,7 @@ export const updateProjectElementField = defineServiceFn({
         ctx.asCaller.supabase,
         { projectId, companyId: ctx.company.id, changeRequestId }
       );
-      if (locked) return new RuleRefusal(locked);
+      if (locked) return new RuleRefusal({ message: locked });
     }
     if (changeRequestId && planLayer) {
       const queued = await run(ctx, "updateProjectElementField", () =>
@@ -2391,7 +2455,10 @@ export const updateProjectElementField = defineServiceFn({
       projectId,
       companyId: ctx.company.id
     });
-    if (!own) return new ValidationRefusal("Choose elements of this project");
+    if (!own)
+      return new ValidationRefusal({
+        message: "Choose elements of this project"
+      });
 
     const updated = unwrap(
       ctx,
@@ -2447,9 +2514,9 @@ export const updateProjectElementBilling = defineServiceFn({
     const project = await service.requireOpenProject(ctx, input.projectId);
     if (isServiceError(project)) return project;
     if (input.isBilling && project.costTreatment !== "Contract") {
-      return new RuleRefusal(
-        "Only a Contract WIP project has billing elements"
-      );
+      return new RuleRefusal({
+        message: "Only a Contract WIP project has billing elements"
+      });
     }
     const updated = unwrap(
       ctx,
@@ -2526,7 +2593,7 @@ export const moveProjectElement = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     const write = {
       companyId: ctx.company.id,
@@ -2612,7 +2679,7 @@ export const updateProjectElementOrder = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
     if (updates.length === 0) return { count: 0 };
 
     const saved = await run(ctx, "updateProjectElementOrder", async () => {
@@ -2668,7 +2735,7 @@ export const deleteProjectElement = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     if (changeRequestId) {
       const queued = await run(ctx, "deleteProjectElement", () =>
@@ -2723,14 +2790,15 @@ export const updateProjectElementEarnedValue = defineServiceFn({
         if ("code" in result.error && result.error.code) {
           return unwrap(ctx, result);
         }
-        return new ValidationRefusal(
-          result.error.message ?? "Failed to save the earned value fields"
-        );
+        return new ValidationRefusal({
+          message:
+            result.error.message ?? "Failed to save the earned value fields"
+        });
       }
       return { elementId: fields.elementId };
     } catch (err) {
       if (err instanceof EntitlementError) {
-        return new EntitlementRefusal(err.message, { cause: err });
+        return new EntitlementRefusal({ message: err.message, cause: err });
       }
       throw err;
     }
@@ -2790,7 +2858,7 @@ export const upsertProjectElementLink = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     if (changeRequestId) {
       return run(ctx, "upsertProjectElementLink", () =>
@@ -2842,7 +2910,7 @@ export const deleteProjectElementLink = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
 
     if (changeRequestId) {
       const queued = await run(ctx, "deleteProjectElementLink", () =>
@@ -2927,13 +2995,14 @@ export const saveParameterFormula = defineServiceFn({
       ctx.asCaller.supabase,
       { projectId, companyId: ctx.company.id, changeRequestId }
     );
-    if (locked) return new RuleRefusal(locked);
+    if (locked) return new RuleRefusal({ message: locked });
     // A formula rewrites its feeds links, which a change request does not
     // carry yet.
     if (changeRequestId) {
-      return new RuleRefusal(
-        "A formula cannot change in a change request. Leave the change request to edit it."
-      );
+      return new RuleRefusal({
+        message:
+          "A formula cannot change in a change request. Leave the change request to edit it."
+      });
     }
 
     const saved = await service.saveParameterFormula(ctx.asSystem.pg, {
@@ -2943,7 +3012,8 @@ export const saveParameterFormula = defineServiceFn({
       formula: input.formula,
       projectId
     });
-    if ("error" in saved) return new ValidationRefusal(saved.error);
+    if ("error" in saved)
+      return new ValidationRefusal({ message: saved.error });
     return saved;
   }
 });
@@ -3103,7 +3173,8 @@ export const upsertProjectElementMaterial = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (saved.error || !saved.data) {
-      return new InternalFailure("Failed to save the material", {
+      return new InternalFailure({
+        message: "Failed to save the material",
         cause: saved.error
       });
     }
@@ -3154,7 +3225,8 @@ export const deleteProjectElementMaterial = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete the line", {
+      return new InternalFailure({
+        message: "Failed to delete the line",
         cause: deleted.error
       });
     }
@@ -3216,7 +3288,8 @@ export const upsertProjectElementLabor = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (saved.error || !saved.data) {
-      return new InternalFailure("Failed to save the labor", {
+      return new InternalFailure({
+        message: "Failed to save the labor",
         cause: saved.error
       });
     }
@@ -3267,7 +3340,8 @@ export const deleteProjectElementLabor = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete the line", {
+      return new InternalFailure({
+        message: "Failed to delete the line",
         cause: deleted.error
       });
     }
@@ -3329,7 +3403,8 @@ export const upsertProjectElementCost = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (saved.error || !saved.data) {
-      return new InternalFailure("Failed to save the cost", {
+      return new InternalFailure({
+        message: "Failed to save the cost",
         cause: saved.error
       });
     }
@@ -3380,7 +3455,8 @@ export const deleteProjectElementCost = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete the line", {
+      return new InternalFailure({
+        message: "Failed to delete the line",
         cause: deleted.error
       });
     }
@@ -3504,10 +3580,10 @@ export const buildElementsFromPart = defineServiceFn({
         }
       );
     } catch (error) {
-      return new InternalFailure(
-        getErrorMessage(error, "The elements could not be created"),
-        { cause: error }
-      );
+      return new InternalFailure({
+        message: getErrorMessage(error, "The elements could not be created"),
+        cause: error
+      });
     }
   }
 });
@@ -3569,13 +3645,19 @@ export const createJobFromMaterial = defineServiceFn({
           error: material.error
         });
       }
-      return new NotFoundRefusal("The material is not on this element");
+      return new NotFoundRefusal({
+        message: "The material is not on this element"
+      });
     }
     if (material.data.methodType !== "Make to Order") {
-      return new RuleRefusal("Only a Make to Order material makes a job");
+      return new RuleRefusal({
+        message: "Only a Make to Order material makes a job"
+      });
     }
     if (material.data.jobId) {
-      return new ConflictRefusal("This material already has a job");
+      return new ConflictRefusal({
+        message: "This material already has a job"
+      });
     }
 
     // A part CLIN that bills this task: the job builds its part (section 10).
@@ -3648,12 +3730,13 @@ export const createProjectElementJob = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (item.error || !item.data) {
-      return new NotFoundRefusal("The part could not be found", {
+      return new NotFoundRefusal({
+        message: "The part could not be found",
         cause: item.error
       });
     }
     if (item.data.type !== "Part" || item.data.replenishmentSystem === "Buy") {
-      return new RuleRefusal("Only a part you make gets a job");
+      return new RuleRefusal({ message: "Only a part you make gets a job" });
     }
 
     const customerContractLineId = await service.findPartContractLine(
@@ -3758,24 +3841,29 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
           error: material.error
         });
       }
-      return new NotFoundRefusal("The material is not on this element");
+      return new NotFoundRefusal({
+        message: "The material is not on this element"
+      });
     }
     if (material.data.methodType !== "Purchase to Order") {
-      return new RuleRefusal(
-        "Only a Purchase to Order material makes a PO line"
-      );
+      return new RuleRefusal({
+        message: "Only a Purchase to Order material makes a PO line"
+      });
     }
     if (material.data.purchaseOrderLineId) {
-      return new ConflictRefusal("This material already has a PO line");
+      return new ConflictRefusal({
+        message: "This material already has a PO line"
+      });
     }
     if (supplier.error || !supplier.data) {
-      return new NotFoundRefusal("The supplier does not exist");
+      return new NotFoundRefusal({ message: "The supplier does not exist" });
     }
     const chargeError = await service.chargeNumberError(client, companyId, {
       projectId,
       projectElementId
     });
-    if (chargeError) return new ValidationRefusal(chargeError.message);
+    if (chargeError)
+      return new ValidationRefusal({ message: chargeError.message });
 
     const itemId = material.data.itemId;
     const terms = await service.getSupplierPartTerms(client, {
@@ -3785,7 +3873,9 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
       quantity
     });
     if (terms.purchasingBlocked) {
-      return new RuleRefusal("Purchasing is blocked for this item");
+      return new RuleRefusal({
+        message: "Purchasing is blocked for this item"
+      });
     }
     const { conversionFactor, purchaseQuantity } = terms;
     const part = terms.part;
@@ -3804,7 +3894,8 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
       locationId
     });
     if (opened.error) {
-      return refusal(opened.error.category, opened.error.message, {
+      return refusal(opened.error.category, {
+        message: opened.error.message,
         cause: opened.error.cause
       });
     }
@@ -3819,7 +3910,7 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
       order,
       baseCurrencyCode: opened.data.baseCurrencyCode
     });
-    if (priced.error) return new RuleRefusal(priced.error.message);
+    if (priced.error) return new RuleRefusal({ message: priced.error.message });
     const supplierUnitPrice = priced.data;
     const taxPercent = Number(supplier.data.taxPercent ?? 0);
     const line = await upsertPurchaseOrderLine(client, {
@@ -3848,7 +3939,8 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (line.error || !line.data) {
-      return new InternalFailure("Failed to create the purchase order line", {
+      return new InternalFailure({
+        message: "Failed to create the purchase order line",
         cause: line.error
       });
     }
@@ -3917,14 +4009,15 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
         .maybeSingle()
     ]);
     if (supplier.error || !supplier.data) {
-      return new NotFoundRefusal("The supplier does not exist");
+      return new NotFoundRefusal({ message: "The supplier does not exist" });
     }
     const chargeError = await service.chargeNumberError(client, companyId, {
       projectId,
       projectElementId,
       assetId: input.lineType === "Fixed Asset" ? input.assetId : null
     });
-    if (chargeError) return new ValidationRefusal(chargeError.message);
+    if (chargeError)
+      return new ValidationRefusal({ message: chargeError.message });
 
     const projectLocationId = project.data?.locationId ?? undefined;
     const target = await service.getProjectPurchaseLineTarget(client, {
@@ -3936,7 +4029,7 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
       systemClient: ctx.asSystem.supabase
     });
     if (target.error) {
-      return refusal(target.error.category, target.error.message);
+      return refusal(target.error.category, { message: target.error.message });
     }
     const { row, quantity } = target.data;
 
@@ -3949,7 +4042,8 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
       locationId: projectLocationId
     });
     if (opened.error) {
-      return refusal(opened.error.category, opened.error.message, {
+      return refusal(opened.error.category, {
+        message: opened.error.message,
         cause: opened.error.cause
       });
     }
@@ -3989,7 +4083,7 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
           });
     if (budget?.status === "block") {
       await discardNewOrder();
-      return new RuleRefusal(budget.message);
+      return new RuleRefusal({ message: budget.message });
     }
 
     const taxPercent = Number(supplier.data.taxPercent ?? 0);
@@ -4014,7 +4108,8 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
     });
     if (line.error || !line.data) {
       await discardNewOrder();
-      return new InternalFailure("Failed to create the purchase order line", {
+      return new InternalFailure({
+        message: "Failed to create the purchase order line",
         cause: line.error
       });
     }
@@ -4098,7 +4193,8 @@ export const createManualPeg = defineServiceFn({
       );
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use planning groups", {
+      return new EntitlementRefusal({
+        message: "Upgrade to use planning groups",
         cause: err
       });
     }
@@ -4108,9 +4204,9 @@ export const createManualPeg = defineServiceFn({
         projectId: input.projectId,
         error: result.error
       });
-      return new RuleRefusal(
-        result.error ?? "The peg has changed. Reload the page."
-      );
+      return new RuleRefusal({
+        message: result.error ?? "The peg has changed. Reload the page."
+      });
     }
     return { id: result.id };
   }
@@ -4303,7 +4399,9 @@ export const upsertLaborCategory = defineServiceFn({
           : { "projects.laborCategories": "Create" }
       )
     ) {
-      return new ForbiddenRefusal("You do not have permission to do this");
+      return new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
     }
     const result = id
       ? await service.upsertLaborCategory(ctx.asCaller.supabase, {
@@ -4318,12 +4416,12 @@ export const upsertLaborCategory = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (result.error) {
-      return new InternalFailure(
-        id
+      return new InternalFailure({
+        message: id
           ? "Failed to update the labor category"
           : "Failed to create the labor category",
-        { cause: result.error }
-      );
+        cause: result.error
+      });
     }
     return { id: result.data.id };
   }
@@ -4376,7 +4474,8 @@ export const upsertLaborCategoryRate = defineServiceFn({
           createdBy: ctx.auditUserId
         });
     if (result.error) {
-      return new InternalFailure("Failed to save the rate", {
+      return new InternalFailure({
+        message: "Failed to save the rate",
         cause: result.error
       });
     }
@@ -4456,9 +4555,9 @@ export const saveTimesheetEntry = defineServiceFn({
       employeeId !== ctx.auditUserId &&
       !ctx.can({ "projects.approvals": "Edit" })
     ) {
-      return new ForbiddenRefusal(
-        "Changing another employee's time needs Edit on Approvals"
-      );
+      return new ForbiddenRefusal({
+        message: "Changing another employee's time needs Edit on Approvals"
+      });
     }
 
     const saved = await run(ctx, "save-timesheet-entry", () =>
@@ -4512,7 +4611,8 @@ export const logTimesheetEntry = defineServiceFn({
       ctx.company.id
     );
     if (settings.error) {
-      return new InternalFailure("Failed to load the company settings", {
+      return new InternalFailure({
+        message: "Failed to load the company settings",
         cause: settings.error
       });
     }
@@ -4529,7 +4629,8 @@ export const logTimesheetEntry = defineServiceFn({
       )
     );
     if (isServiceError(saved)) return saved;
-    if (!saved.entryId) return new InternalFailure("Failed to log the time");
+    if (!saved.entryId)
+      return new InternalFailure({ message: "Failed to log the time" });
     const entryId = saved.entryId;
 
     // Budget control (Government Contracting 5c): a timesheet only warns
@@ -4608,7 +4709,9 @@ export const submitTimesheetWeek = defineServiceFn({
     if (isServiceError(submitted)) return submitted;
     const { entryIds, warnings } = submitted;
     if (entryIds.length === 0) {
-      return new RuleRefusal("This week has no draft hours to submit");
+      return new RuleRefusal({
+        message: "This week has no draft hours to submit"
+      });
     }
 
     const settings = await getCompanySettings(
@@ -4668,22 +4771,23 @@ export const approveTimesheetEntries = defineServiceFn({
       ctx.asCaller.supabase,
       { companyId: ctx.company.id, approverId: ctx.auditUserId, ids }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
     const approved = await service.approveTimesheetEntries(
       ctx.asCaller.supabase,
       { ids, companyId: ctx.company.id, approvedBy: ctx.auditUserId }
     );
     if (approved.error) {
-      return new InternalFailure("Failed to approve the time", {
+      return new InternalFailure({
+        message: "Failed to approve the time",
         cause: approved.error
       });
     }
     const approvedIds = (approved.data ?? []).map((row) => row.id);
     if (approvedIds.length === 0) {
-      return new ConflictRefusal(
-        "No entry could be approved. Reload the page."
-      );
+      return new ConflictRefusal({
+        message: "No entry could be approved. Reload the page."
+      });
     }
 
     const postingError = await service.postTimesheetEntries(ctx, {
@@ -4729,7 +4833,9 @@ export const rejectTimesheetEntries = defineServiceFn({
   async run(ctx, input) {
     const note = input.note.trim();
     if (!note) {
-      return new ValidationRefusal("A note is required to reject time");
+      return new ValidationRefusal({
+        message: "A note is required to reject time"
+      });
     }
     const rejected = await service.rejectTimesheetEntries(
       ctx.asCaller.supabase,
@@ -4741,7 +4847,8 @@ export const rejectTimesheetEntries = defineServiceFn({
       }
     );
     if (rejected.error) {
-      return new InternalFailure("Failed to reject the time", {
+      return new InternalFailure({
+        message: "Failed to reject the time",
         cause: rejected.error
       });
     }
@@ -4781,7 +4888,9 @@ export const createTimesheetCorrection = defineServiceFn({
       .eq("employeeId", ctx.auditUserId)
       .maybeSingle();
     if (entry.error || !entry.data) {
-      return new NotFoundRefusal("The timesheet entry does not exist");
+      return new NotFoundRefusal({
+        message: "The timesheet entry does not exist"
+      });
     }
 
     let correction: Awaited<
@@ -4798,10 +4907,11 @@ export const createTimesheetCorrection = defineServiceFn({
         companyId: ctx.company.id,
         error: err
       });
-      return new RuleRefusal(
-        err instanceof Error ? err.message : "Failed to correct the entry",
-        { cause: err }
-      );
+      return new RuleRefusal({
+        message:
+          err instanceof Error ? err.message : "Failed to correct the entry",
+        cause: err
+      });
     }
 
     const settings = await getCompanySettings(
@@ -4868,10 +4978,10 @@ export const acceptTimesheetReview = defineServiceFn({
         companyId: ctx.company.id,
         error: err
       });
-      return new RuleRefusal(
-        err instanceof Error ? err.message : "Failed to accept",
-        { cause: err }
-      );
+      return new RuleRefusal({
+        message: err instanceof Error ? err.message : "Failed to accept",
+        cause: err
+      });
     }
   }
 });
@@ -4938,7 +5048,8 @@ export const getTimesheetApprovalCount = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return new InternalFailure("Failed to count the timesheet approvals", {
+      return new InternalFailure({
+        message: "Failed to count the timesheet approvals",
         cause: result.error
       });
     }
@@ -5025,7 +5136,8 @@ export const sendMissingTimeReminders = defineServiceFn({
         employeeIds,
         error: err
       });
-      return new InternalFailure("Failed to send the reminders", {
+      return new InternalFailure({
+        message: "Failed to send the reminders",
         cause: err
       });
     }
@@ -5062,9 +5174,9 @@ export const updateTimesheetRequired = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
       if (!updated) {
-        return new RuleRefusal(
-          "Set up the person's job before you change this"
-        );
+        return new RuleRefusal({
+          message: "Set up the person's job before you change this"
+        });
       }
     } catch (err) {
       logger.error("Failed to update timesheetRequired", {
@@ -5072,7 +5184,7 @@ export const updateTimesheetRequired = defineServiceFn({
         employeeId,
         error: err
       });
-      return new InternalFailure("Failed to update", { cause: err });
+      return new InternalFailure({ message: "Failed to update", cause: err });
     }
     return { employeeId, timesheetRequired };
   }
@@ -5113,10 +5225,12 @@ export const createProjectExpense = defineServiceFn({
         ]
       }
     );
-    if (budget.status === "block") return new RuleRefusal(budget.message);
+    if (budget.status === "block")
+      return new RuleRefusal({ message: budget.message });
 
     const added = await service.addProjectExpense(ctx, input);
-    if ("postingError" in added) return new RuleRefusal(added.postingError);
+    if ("postingError" in added)
+      return new RuleRefusal({ message: added.postingError });
     return {
       id: added.id,
       budgetWarning: budget.status === "warn" ? budget.message : null
@@ -5163,7 +5277,8 @@ export const postProjectIssue = defineServiceFn({
           ]
         }
       );
-      if (budget.status === "block") return new RuleRefusal(budget.message);
+      if (budget.status === "block")
+        return new RuleRefusal({ message: budget.message });
       if (budget.status === "warn") budgetWarning = budget.message;
     }
 
@@ -5459,12 +5574,14 @@ export const upsertPlanningGroup = defineServiceFn({
           });
       // A refusal of the ee service carries no code: its message is for the person.
       if (result.error && !result.error.code) {
-        return new RuleRefusal(result.error.message);
+        return new RuleRefusal({ message: result.error.message });
       }
       return unwrap(ctx, result);
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use planning groups");
+      return new EntitlementRefusal({
+        message: "Upgrade to use planning groups"
+      });
     }
   }
 });
@@ -5609,7 +5726,8 @@ export const upsertProjectStockTransfer = defineServiceFn({
           .eq("companyId", companyId)
           .single();
         if (borrow.error || borrow.data.status !== "Open") {
-          return new ValidationRefusal("Select an open borrow to pay back", {
+          return new ValidationRefusal({
+            message: "Select an open borrow to pay back",
             cause: borrow.error
           });
         }
@@ -5642,7 +5760,8 @@ export const upsertProjectStockTransfer = defineServiceFn({
       input.id
     );
     if (current.error) {
-      return new NotFoundRefusal("Failed to load the transfer", {
+      return new NotFoundRefusal({
+        message: "Failed to load the transfer",
         cause: current.error
       });
     }
@@ -5898,7 +6017,8 @@ export const upsertIndirectPool = defineServiceFn({
       if (result.error) {
         const fieldErrors = indirectRatesFieldErrors(result.error);
         if (fieldErrors) {
-          return new ConflictRefusal(Object.values(fieldErrors)[0]!, {
+          return new ConflictRefusal({
+            message: Object.values(fieldErrors)[0]!,
             cause: result.error
           });
         }
@@ -5906,7 +6026,9 @@ export const upsertIndirectPool = defineServiceFn({
       return unwrap(ctx, result);
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6023,14 +6145,16 @@ export const deleteIndirectPool = defineServiceFn({
       if (deleted.error) {
         // A refusal of the ee service carries no code: its message is for the person.
         if (!("code" in deleted.error) || !deleted.error.code) {
-          return new RuleRefusal(deleted.error.message);
+          return new RuleRefusal({ message: deleted.error.message });
         }
         return unwrap(ctx, deleted);
       }
       return { id };
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6064,19 +6188,22 @@ export const upsertIndirectPoolAccount = defineServiceFn({
       if (result.error) {
         const fieldErrors = indirectRatesFieldErrors(result.error);
         if (fieldErrors) {
-          return new ConflictRefusal(Object.values(fieldErrors)[0]!, {
+          return new ConflictRefusal({
+            message: Object.values(fieldErrors)[0]!,
             cause: result.error
           });
         }
         // A refusal of the ee service carries no code: its message is for the person.
         if (!("code" in result.error) || !result.error.code) {
-          return new RuleRefusal(result.error.message);
+          return new RuleRefusal({ message: result.error.message });
         }
       }
       return unwrap(ctx, result);
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6104,7 +6231,9 @@ export const deleteIndirectPoolAccount = defineServiceFn({
       return { id };
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6138,19 +6267,23 @@ export const setIndirectRate = defineServiceFn({
       });
       // A refusal of the ee service carries no code: its message is for the person.
       if (result.error && (!("code" in result.error) || !result.error.code)) {
-        return new RuleRefusal(result.error.message);
+        return new RuleRefusal({ message: result.error.message });
       }
       const rates = unwrap(ctx, result);
       if (isServiceError(rates)) return rates;
       if (!rates) {
-        return new InternalFailure("Failed to save the indirect rates");
+        return new InternalFailure({
+          message: "Failed to save the indirect rates"
+        });
       }
       // One row per period from `fromPeriod` on; an object, so the tool does
       // not read as a paged list.
       return { ids: rates.map((rate) => rate.id) };
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6181,11 +6314,14 @@ export const runIndirectRatePeriod = defineServiceFn({
           accountingPeriodId
         }
       );
-      if (result.error) return new RuleRefusal(result.error.message);
+      if (result.error)
+        return new RuleRefusal({ message: result.error.message });
       return { accountingPeriodId, completed: true as const };
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });
@@ -6220,11 +6356,14 @@ export const runFinalTrueUp = defineServiceFn({
           accountingPeriodId
         }
       );
-      if (result.error) return new RuleRefusal(result.error.message);
+      if (result.error)
+        return new RuleRefusal({ message: result.error.message });
       return { accountingPeriodId, fiscalYear, completed: true as const };
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
-      return new EntitlementRefusal("Upgrade to use indirect rates");
+      return new EntitlementRefusal({
+        message: "Upgrade to use indirect rates"
+      });
     }
   }
 });

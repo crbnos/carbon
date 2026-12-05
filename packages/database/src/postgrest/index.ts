@@ -36,7 +36,8 @@ export {
   Ok,
   Result,
   TaggedError,
-  type TaggedErrorClass
+  type TaggedErrorClass,
+  type TaggedErrorInstance
 } from "better-result";
 export {
   type Classification,

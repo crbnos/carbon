@@ -2901,7 +2901,7 @@ export async function saveEmployeeAbility(
     expiresAt
   });
   if (upsert.error)
-    return new InternalFailure(failure, { cause: upsert.error });
+    return new InternalFailure({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2931,13 +2931,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return new InternalFailure("Failed to load the dispatch", {
+    return new InternalFailure({
+      message: "Failed to load the dispatch",
       cause: dispatch.error
     });
   }
-  if (!dispatch.data) return new NotFoundRefusal("Dispatch not found");
+  if (!dispatch.data)
+    return new NotFoundRefusal({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return new RuleRefusal(DISPATCH_LOCKED);
+    return new RuleRefusal({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3419,7 +3421,7 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return new RuleRefusal("Choose an employee of this company");
+    return new RuleRefusal({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
 }

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
-import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { trigger } from "@carbon/jobs";
@@ -49,19 +49,21 @@ export const regenerateModelThumbnail = defineServiceFn({
       .eq("companyId", companyId)
       .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return new InternalFailure("Failed to read the parts", {
+      return new InternalFailure({
+        message: "Failed to read the parts",
         cause: owned.error
       });
     }
     if (owned.data.length > 0) {
       // Each item needs its own type's page: Tools for a tool.
-      const refused = await refusalOf(ctx, itemRule("Edit", { id: "ids" }), {
+      const refused = await ctx.check(itemRule("Edit", { id: "ids" }), {
         ids: owned.data.map((item) => item.id)
       });
       if (refused?.category === "forbidden") {
-        return new ForbiddenRefusal(
-          "Replacing an item's thumbnail needs permission to update the item"
-        );
+        return new ForbiddenRefusal({
+          message:
+            "Replacing an item's thumbnail needs permission to update the item"
+        });
       }
       if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
@@ -70,7 +72,8 @@ export const regenerateModelThumbnail = defineServiceFn({
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return new InternalFailure("Failed to clear the part's thumbnail", {
+        return new InternalFailure({
+          message: "Failed to clear the part's thumbnail",
           cause: cleared.error
         });
       }
@@ -167,7 +170,8 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return new InternalFailure("Failed to cancel the optimisation", {
+      return new InternalFailure({
+        message: "Failed to cancel the optimisation",
         cause: cancelled.error
       });
     }
@@ -225,7 +229,8 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return new InternalFailure("Failed to record the download", {
+      return new InternalFailure({
+        message: "Failed to record the download",
         cause: recorded.error
       });
     }

@@ -197,13 +197,16 @@ export const planDraftJob = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (job.error) {
-      return new InternalFailure("Failed to read the job", {
+      return new InternalFailure({
+        message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal("Job not found");
+    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
     if (job.data.status !== "Draft") {
-      return new ConflictRefusal("Only a Draft job can be planned.");
+      return new ConflictRefusal({
+        message: "Only a Draft job can be planned."
+      });
     }
 
     const recalc = await service.recalculateJobRequirements(
@@ -212,10 +215,11 @@ export const planDraftJob = defineServiceFn({
       { id: jobId, companyId, userId }
     );
     if (recalc.error) {
-      return new InternalFailure(
-        "The job's materials and operations could not be recalculated, so it was not planned. Recalculate the job and try again.",
-        { cause: recalc.error }
-      );
+      return new InternalFailure({
+        message:
+          "The job's materials and operations could not be recalculated, so it was not planned. Recalculate the job and try again.",
+        cause: recalc.error
+      });
     }
 
     const flipped = await service.updateJobStatus(ctx.asCaller.supabase, {
@@ -226,12 +230,15 @@ export const planDraftJob = defineServiceFn({
       fromStatuses: ["Draft"]
     });
     if (flipped.error) {
-      return new InternalFailure("Failed to plan the job", {
+      return new InternalFailure({
+        message: "Failed to plan the job",
         cause: flipped.error
       });
     }
     if (!flipped.updated) {
-      return new ConflictRefusal("Only a Draft job can be planned.");
+      return new ConflictRefusal({
+        message: "Only a Draft job can be planned."
+      });
     }
 
     const mrp = await service.runMRP(ctx.asSystem.supabase, ctx.asSystem.pg, {
@@ -309,7 +316,8 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (recalc.error) {
         return report(
-          new InternalFailure("The job could not be recalculated", {
+          new InternalFailure({
+            message: "The job could not be recalculated",
             cause: recalc.error
           })
         );
@@ -347,14 +355,17 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (update.error) {
         return report(
-          new InternalFailure("The job could not be released", {
+          new InternalFailure({
+            message: "The job could not be released",
             cause: update.error
           })
         );
       }
       if (!update.updated) {
         return report(
-          new ConflictRefusal("The job is no longer Draft or Planned")
+          new ConflictRefusal({
+            message: "The job is no longer Draft or Planned"
+          })
         );
       }
       releasedJobIds.push(id);
@@ -425,13 +436,13 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (purchaseOrder.error) {
         return report(
-          new InternalFailure(
-            `The job is released, but its purchase orders could not be created: ${getErrorMessage(
+          new InternalFailure({
+            message: `The job is released, but its purchase orders could not be created: ${getErrorMessage(
               purchaseOrder.error,
               "unknown error"
             )}`,
-            { cause: purchaseOrder.error }
-          )
+            cause: purchaseOrder.error
+          })
         );
       }
       Object.assign(
@@ -456,10 +467,11 @@ export const releaseCheckedJobs = defineServiceFn({
           error: stamped.error
         });
         return report(
-          new InternalFailure(
-            "The job is released, but its release date could not be saved",
-            { cause: stamped.error }
-          )
+          new InternalFailure({
+            message:
+              "The job is released, but its release date could not be saved",
+            cause: stamped.error
+          })
         );
       }
     }
@@ -532,7 +544,8 @@ export const releaseJobs = defineServiceFn({
         .in("id", batch)
         .eq("companyId", companyId);
       if (page.error) {
-        return new InternalFailure("Failed to load the jobs", {
+        return new InternalFailure({
+          message: "Failed to load the jobs",
           cause: page.error
         });
       }
@@ -568,7 +581,8 @@ export const releaseJobs = defineServiceFn({
       companyId
     );
     if (readiness.error || !readiness.data) {
-      return new InternalFailure("Failed to validate the jobs", {
+      return new InternalFailure({
+        message: "Failed to validate the jobs",
         cause: readiness.error
       });
     }
@@ -703,7 +717,7 @@ export const cancelJob = defineServiceFn({
       .where("id", "=", jobId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!job) return new NotFoundRefusal("Job not found");
+    if (!job) return new NotFoundRefusal({ message: "Job not found" });
 
     const update = await service.updateJobStatus(ctx.asCaller.supabase, {
       id: jobId,
@@ -714,14 +728,15 @@ export const cancelJob = defineServiceFn({
       fromStatuses
     });
     if (update.error) {
-      return new InternalFailure("Failed to update job status", {
+      return new InternalFailure({
+        message: "Failed to update job status",
         cause: update.error
       });
     }
     if (!update.updated) {
-      return new ConflictRefusal(
-        "The job's status changed; cancel it on the job"
-      );
+      return new ConflictRefusal({
+        message: "The job's status changed; cancel it on the job"
+      });
     }
 
     const sweep = await service.returnPickedRemaindersForJob(
@@ -811,16 +826,17 @@ export const resumeJob = defineServiceFn({
       companyId
     );
     if (job.error) {
-      return new InternalFailure("Failed to read the job", {
+      return new InternalFailure({
+        message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal("Job not found");
+    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
     if (job.data.status !== "Paused") {
-      return new RuleRefusal("Only a Paused job can be resumed");
+      return new RuleRefusal({ message: "Only a Paused job can be resumed" });
     }
     if (job.data.item?.itemReplenishment?.manufacturingBlocked) {
-      return new RuleRefusal("Manufacturing is blocked");
+      return new RuleRefusal({ message: "Manufacturing is blocked" });
     }
     if (job.data.fixedAssetClassId || job.data.fixedAssetId) {
       const itemError = makeToAssetItemError({
@@ -829,11 +845,12 @@ export const resumeJob = defineServiceFn({
         itemTrackingType: job.data.item?.itemTrackingType,
         quantity: job.data.quantity
       });
-      if (itemError) return new RuleRefusal(itemError);
+      if (itemError) return new RuleRefusal({ message: itemError });
       if (job.data.salesOrderLineId) {
-        return new RuleRefusal(
-          "A job linked to a sales order line cannot complete to a fixed asset"
-        );
+        return new RuleRefusal({
+          message:
+            "A job linked to a sales order line cannot complete to a fixed asset"
+        });
       }
     }
 
@@ -899,16 +916,17 @@ export const reopenJob = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (job.error) {
-      return new InternalFailure("Failed to read the job", {
+      return new InternalFailure({
+        message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal("Job not found");
+    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
     const status = job.data.status;
     if (status !== "Cancelled" && status !== "Completed") {
-      return new RuleRefusal(
-        "Only a Cancelled or Completed job can be reopened"
-      );
+      return new RuleRefusal({
+        message: "Only a Cancelled or Completed job can be reopened"
+      });
     }
     return service.moveJobStatus(ctx, jobId, {
       from: [status],
@@ -1036,12 +1054,13 @@ export const completeJob = defineServiceFn({
             )
           : await ctx.asCaller.supabase.rpc("complete_job_to_inventory", args);
     if (rpc.error) {
-      return new RuleRefusal(
-        expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
-          ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
-          : rpc.error.message || "Failed to complete job",
-        { cause: rpc.error }
-      );
+      return new RuleRefusal({
+        message:
+          expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
+            ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
+            : rpc.error.message || "Failed to complete job",
+        cause: rpc.error
+      });
     }
 
     // A re-completion is supported; the job id is the idempotency key, so a
@@ -1112,7 +1131,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
       .in("id", [...new Set(jobIds)])
       .eq("companyId", companyId);
     if (jobs.error) {
-      return new InternalFailure("Failed to load the batch's jobs", {
+      return new InternalFailure({
+        message: "Failed to load the batch's jobs",
         cause: jobs.error
       });
     }
@@ -1134,7 +1154,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
       companyId
     );
     if (readiness.error || !readiness.data) {
-      return new InternalFailure("Failed to validate the batch's jobs", {
+      return new InternalFailure({
+        message: "Failed to validate the batch's jobs",
         cause: readiness.error
       });
     }
@@ -1143,9 +1164,9 @@ export const releaseBatchMemberJobs = defineServiceFn({
       jobReleaseProblems(job).map((problem) => `${job.jobId}: ${problem}`)
     );
     if (problems.length > 0) {
-      return new RuleRefusal(
-        `Fix these jobs before releasing: ${problems.join("; ")}`
-      );
+      return new RuleRefusal({
+        message: `Fix these jobs before releasing: ${problems.join("; ")}`
+      });
     }
 
     const starting = startingPurchaseOrders(readiness.data.suppliers, {
@@ -1153,9 +1174,10 @@ export const releaseBatchMemberJobs = defineServiceFn({
       carried: carriedPurchaseOrders
     });
     if (starting.suppliersToChoose.size > 0) {
-      return new RuleRefusal(
-        "Outside operations need a purchase order choice — open the batch to release it"
-      );
+      return new RuleRefusal({
+        message:
+          "Outside operations need a purchase order choice — open the batch to release it"
+      });
     }
 
     const released = await releaseCheckedJobs(ctx, {
@@ -1210,7 +1232,8 @@ export const releaseBatches = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (batches.error) {
-      return new InternalFailure("Failed to load the batches", {
+      return new InternalFailure({
+        message: "Failed to load the batches",
         cause: batches.error
       });
     }
@@ -1253,7 +1276,8 @@ export const releaseBatches = defineServiceFn({
       )
       .eq("companyId", companyId);
     if (members.error) {
-      return new InternalFailure("Failed to load the batch members", {
+      return new InternalFailure({
+        message: "Failed to load the batch members",
         cause: members.error
       });
     }
@@ -1341,7 +1365,8 @@ export const reorderScheduleOperations = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const invalid = () => new RuleRefusal("Invalid scheduling request");
+    const invalid = () =>
+      new RuleRefusal({ message: "Invalid scheduling request" });
     const ids = updates.map((u) => u.id);
 
     const [operations, workCenter] = await Promise.all([
@@ -1418,7 +1443,7 @@ export const reorderScheduleOperations = defineServiceFn({
             isJobLocked(j.status) || j.locationId !== destination.locationId
         )
       ) {
-        return new ConflictRefusal("Job unavailable");
+        return new ConflictRefusal({ message: "Job unavailable" });
       }
 
       const rows = await sql<{ id: string }>`
@@ -1442,7 +1467,7 @@ export const reorderScheduleOperations = defineServiceFn({
       // An operation that finished, left or changed process since the read:
       // none are written.
       if (rows.rows.length !== ids.length) {
-        return new ConflictRefusal("Operation unavailable");
+        return new ConflictRefusal({ message: "Operation unavailable" });
       }
     });
     if (written.isErr()) return written.error;
@@ -1485,7 +1510,7 @@ export const moveScheduleJob = defineServiceFn({
     const companyId = ctx.company.id;
     const dueDate = getDueDateForColumn(columnId);
     if (dueDate === undefined) {
-      return new ValidationRefusal("Invalid form data");
+      return new ValidationRefusal({ message: "Invalid form data" });
     }
 
     const current = await ctx.asCaller.supabase
@@ -1497,12 +1522,13 @@ export const moveScheduleJob = defineServiceFn({
       .not("status", "in", `(${JOB_LOCKED_STATUSES.join(",")})`)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure(current.error.message, {
+      return new InternalFailure({
+        message: current.error.message,
         cause: current.error
       });
     }
     if (current.data === null) {
-      return new ConflictRefusal("Job unavailable or locked");
+      return new ConflictRefusal({ message: "Job unavailable or locked" });
     }
 
     // Production → Jobs owns the job; this board's permission is the gate.
@@ -1526,9 +1552,10 @@ export const moveScheduleJob = defineServiceFn({
       .not("status", "in", `(${JOB_LOCKED_STATUSES.join(",")})`)
       .select("id")
       .maybeSingle();
-    if (error) return new InternalFailure(error.message, { cause: error });
+    if (error)
+      return new InternalFailure({ message: error.message, cause: error });
     if (data === null) {
-      return new ConflictRefusal("Job unavailable or locked");
+      return new ConflictRefusal({ message: "Job unavailable or locked" });
     }
 
     await service.notifyScheduleInputsChanged(
@@ -1563,13 +1590,15 @@ export const createProductionEvent = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure("Failed to read the operation", {
+      return new InternalFailure({
+        message: "Failed to read the operation",
         cause: operation.error
       });
     }
-    if (!operation.data) return new NotFoundRefusal("Operation not found");
+    if (!operation.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal(JOB_LOCKED_MESSAGE);
+      return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
     }
 
     const insert = await service.upsertProductionEvent(ctx.asCaller.supabase, {
@@ -1579,9 +1608,10 @@ export const createProductionEvent = defineServiceFn({
     });
     if (insert.error) {
       if (service.isSecondOpenTimer(insert.error)) {
-        return new RuleRefusal(service.SECOND_OPEN_TIMER_MESSAGE);
+        return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
-      return new InternalFailure("Failed to insert production event", {
+      return new InternalFailure({
+        message: "Failed to insert production event",
         cause: insert.error
       });
     }
@@ -1618,9 +1648,10 @@ export const updateProductionEvent = defineServiceFn({
     });
     if (update.error) {
       if (service.isSecondOpenTimer(update.error)) {
-        return new RuleRefusal(service.SECOND_OPEN_TIMER_MESSAGE);
+        return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
-      return new InternalFailure("Failed to update production event", {
+      return new InternalFailure({
+        message: "Failed to update production event",
         cause: update.error
       });
     }
@@ -1667,7 +1698,7 @@ export const startOperationTimer = defineServiceFn({
 
   async run(ctx, input) {
     if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal(TIMER_NEEDS_SIGN_IN);
+      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
     }
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const started = await timer.startOperationTimer(deps, {
@@ -1679,7 +1710,8 @@ export const startOperationTimer = defineServiceFn({
       trackedEntityId: input.trackedEntityId
     });
     if (!started.ok) {
-      return refusal(started.category, started.reason ?? started.message, {
+      return refusal(started.category, {
+        message: started.reason ?? started.message,
         cause: started.cause
       });
     }
@@ -1710,7 +1742,7 @@ export const endOperationTimer = defineServiceFn({
 
   async run(ctx, { productionEventId }) {
     if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal(TIMER_NEEDS_SIGN_IN);
+      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
     }
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const ended = await timer.endOperationTimer(deps, {
@@ -1719,7 +1751,8 @@ export const endOperationTimer = defineServiceFn({
       eventId: productionEventId
     });
     if (!ended.ok) {
-      return refusal(ended.category, ended.reason ?? ended.message, {
+      return refusal(ended.category, {
+        message: ended.reason ?? ended.message,
         cause: ended.cause
       });
     }
@@ -1763,14 +1796,17 @@ export const deleteJobs = defineServiceFn({
         .in("status", [...JOB_DELETABLE_STATUSES])
         .select("id");
       if (result.error) {
-        return new InternalFailure("Failed to delete the jobs", {
+        return new InternalFailure({
+          message: "Failed to delete the jobs",
           cause: result.error
         });
       }
       deleted.push(...result.data.map((job) => job.id));
     }
     if (deleted.length === 0) {
-      return new RuleRefusal("Only Draft and Planned jobs can be deleted");
+      return new RuleRefusal({
+        message: "Only Draft and Planned jobs can be deleted"
+      });
     }
     return { ids: deleted, skipped: unique.length - deleted.length };
   }
@@ -1822,11 +1858,12 @@ export const setJobItem = defineServiceFn({
         .maybeSingle()
     ]);
     if (item.error) {
-      return new InternalFailure("Failed to read the item", {
+      return new InternalFailure({
+        message: "Failed to read the item",
         cause: item.error
       });
     }
-    if (!item.data) return new NotFoundRefusal("Item not found");
+    if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
 
     const lotSize = manufacturing.data?.lotSize ?? 0;
     for (const job of jobs) {
@@ -1835,7 +1872,7 @@ export const setJobItem = defineServiceFn({
         itemTrackingType: item.data.itemTrackingType,
         quantity: lotSize === 0 ? job.quantity : lotSize
       });
-      if (itemError) return new RuleRefusal(itemError);
+      if (itemError) return new RuleRefusal({ message: itemError });
     }
 
     const updatedAt = datetime.timestamp();
@@ -1864,7 +1901,8 @@ export const setJobItem = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     const failed = itemUpdate.error ?? makeMethodUpdate.error;
-    if (failed) return new InternalFailure(failed.message, { cause: failed });
+    if (failed)
+      return new InternalFailure({ message: failed.message, cause: failed });
 
     for (const id of ids) {
       const method = await service.upsertJobMethod(
@@ -2025,7 +2063,10 @@ export const setJobQuantity = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
 
     for (const id of ids) {
@@ -2035,7 +2076,8 @@ export const setJobQuantity = defineServiceFn({
         { id, companyId, userId }
       );
       if (recalc.error) {
-        return new InternalFailure("Failed to recalculate job requirements", {
+        return new InternalFailure({
+          message: "Failed to recalculate job requirements",
           cause: recalc.error
         });
       }
@@ -2076,14 +2118,16 @@ export const setJobSalesOrderLine = defineServiceFn({
     };
     if (salesOrderLineId) {
       if (jobs.some((job) => job.consumeToProject)) {
-        return new RuleRefusal(
-          "A job that consumes to a project cannot be linked to a sales order line"
-        );
+        return new RuleRefusal({
+          message:
+            "A job that consumes to a project cannot be linked to a sales order line"
+        });
       }
       if (jobs.some((job) => job.receiveToProjectStock)) {
-        return new RuleRefusal(
-          "A job that receives into project stock cannot be linked to a sales order line"
-        );
+        return new RuleRefusal({
+          message:
+            "A job that receives into project stock cannot be linked to a sales order line"
+        });
       }
       const line = await client
         .from("salesOrderLine")
@@ -2092,14 +2136,15 @@ export const setJobSalesOrderLine = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (line.error || !line.data) {
-        return new NotFoundRefusal("Sales order line not found", {
+        return new NotFoundRefusal({
+          message: "Sales order line not found",
           cause: line.error
         });
       }
       if (isSalesOrderClosed(line.data.salesOrder?.status)) {
-        return new RuleRefusal(
-          "Cannot link a job to a completed or cancelled sales order"
-        );
+        return new RuleRefusal({
+          message: "Cannot link a job to a completed or cancelled sales order"
+        });
       }
       link = {
         salesOrderId: line.data.salesOrderId,
@@ -2118,7 +2163,10 @@ export const setJobSalesOrderLine = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -2160,9 +2208,9 @@ export const setJobChargeNumber = defineServiceFn({
     if (
       jobs.some((job) => job.status !== "Draft" && job.status !== "Planned")
     ) {
-      return new RuleRefusal(
-        "The charge number is fixed once the job is released"
-      );
+      return new RuleRefusal({
+        message: "The charge number is fixed once the job is released"
+      });
     }
     const chargeRefusal = await service.jobChargeNumberRefusal(ctx, client, {
       projectId: projectId || null,
@@ -2179,7 +2227,8 @@ export const setJobChargeNumber = defineServiceFn({
           .single()
       : null;
     if (project?.error) {
-      return new InternalFailure("Failed to read the project", {
+      return new InternalFailure({
+        message: "Failed to read the project",
         cause: project.error
       });
     }
@@ -2202,7 +2251,10 @@ export const setJobChargeNumber = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -2250,7 +2302,10 @@ export const setJobFields = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -2290,7 +2345,8 @@ export const updateJobDetails = defineServiceFn({
     const userId = ctx.auditUserId;
     const jobs = await service.readUnlockedJobs(ctx, [id]);
     if (isServiceError(jobs)) return jobs;
-    if (jobs.length === 0) return new NotFoundRefusal("Job not found");
+    if (jobs.length === 0)
+      return new NotFoundRefusal({ message: "Job not found" });
 
     const owned = await service.requireOwnRecords(ctx, [
       ["fixedAssetClass", job.fixedAssetClassId, "fixed asset class"],
@@ -2316,7 +2372,7 @@ export const updateJobDetails = defineServiceFn({
         ...job,
         itemTrackingType: item.data?.itemTrackingType
       });
-      if (itemError) return new RuleRefusal(itemError);
+      if (itemError) return new RuleRefusal({ message: itemError });
     }
 
     const budget = await service.jobBudgetCheck(ctx, { ...job, jobId: id });
@@ -2345,7 +2401,8 @@ export const updateJobDetails = defineServiceFn({
       updatedBy: userId
     });
     if (result.error) {
-      return new InternalFailure("Failed to update job", {
+      return new InternalFailure({
+        message: "Failed to update job",
         cause: result.error
       });
     }
@@ -2356,7 +2413,8 @@ export const updateJobDetails = defineServiceFn({
       { id, companyId, userId }
     );
     if (recalculate.error) {
-      return new InternalFailure("Failed to recalculate job requirements", {
+      return new InternalFailure({
+        message: "Failed to recalculate job requirements",
         cause: recalculate.error
       });
     }
@@ -2415,13 +2473,17 @@ export const configureJob = defineServiceFn({
         .maybeSingle()
     ]);
     if (result.error) {
-      return new InternalFailure("Failed to update job", {
+      return new InternalFailure({
+        message: "Failed to update job",
         cause: result.error
       });
     }
     if (job.error)
-      return new InternalFailure("Failed to get job", { cause: job.error });
-    if (!job.data) return new NotFoundRefusal("Job not found");
+      return new InternalFailure({
+        message: "Failed to get job",
+        cause: job.error
+      });
+    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
 
     const method = await service.upsertJobMethod(
       ctx.asSystem.supabase,
@@ -2436,7 +2498,8 @@ export const configureJob = defineServiceFn({
       }
     );
     if (method.error) {
-      return new InternalFailure("Failed to update job method", {
+      return new InternalFailure({
+        message: "Failed to update job method",
         cause: method.error
       });
     }
@@ -2533,7 +2596,10 @@ export const createJobs = defineServiceFn({
       );
     }
     if (failed)
-      return new InternalFailure("Failed to insert job", { cause: failed });
+      return new InternalFailure({
+        message: "Failed to insert job",
+        cause: failed
+      });
     return { jobIds };
   }
 });
@@ -2597,7 +2663,8 @@ export const createJob = defineServiceFn({
       { source: "erp" }
     );
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to insert job", {
+      return new InternalFailure({
+        message: "Failed to insert job",
         cause: created.error
       });
     }
@@ -2669,10 +2736,10 @@ export const copyMethodToJob = defineServiceFn({
       }
     );
     if (copied.error) {
-      return new InternalFailure(
-        copied.error.message ?? "Failed to get job method",
-        { cause: copied.error }
-      );
+      return new InternalFailure({
+        message: copied.error.message ?? "Failed to get job method",
+        cause: copied.error
+      });
     }
 
     const recalculated = await service.recalculateJob(ctx, method.targetId);
@@ -2711,11 +2778,13 @@ export const copyMethodToMaterial = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (target.error) {
-      return new InternalFailure("Failed to read the method", {
+      return new InternalFailure({
+        message: "Failed to read the method",
         cause: target.error
       });
     }
-    if (!target.data) return new NotFoundRefusal("Make method not found");
+    if (!target.data)
+      return new NotFoundRefusal({ message: "Make method not found" });
     const job = await service.requireJob(ctx, target.data.jobId);
     if (isServiceError(job)) return job;
     const refused = await service.jobMethodReplacementRefusal(
@@ -2731,10 +2800,11 @@ export const copyMethodToMaterial = defineServiceFn({
       { ...method, companyId: ctx.company.id, userId: ctx.auditUserId }
     );
     if (copied.error) {
-      return new InternalFailure(
-        copied.error.message ?? "Failed to update method from job method",
-        { cause: copied.error }
-      );
+      return new InternalFailure({
+        message:
+          copied.error.message ?? "Failed to update method from job method",
+        cause: copied.error
+      });
     }
     return { jobMakeMethodId: method.targetId };
   }
@@ -2798,7 +2868,8 @@ export const createJobMaterial = defineServiceFn({
       createdBy: userId
     });
     if (insert.error || !insert.data?.id) {
-      return new InternalFailure("Failed to insert job material", {
+      return new InternalFailure({
+        message: "Failed to insert job material",
         cause: insert.error
       });
     }
@@ -2816,10 +2887,10 @@ export const createJobMaterial = defineServiceFn({
         }
       );
       if (pulled.error) {
-        return new InternalFailure(
-          "Failed to insert job material make method",
-          { cause: pulled.error }
-        );
+        return new InternalFailure({
+          message: "Failed to insert job material make method",
+          cause: pulled.error
+        });
       }
     }
 
@@ -2872,11 +2943,13 @@ export const updateJobMaterial = defineServiceFn({
       })
     ]);
     if (existing.error) {
-      return new InternalFailure("Failed to load job material", {
+      return new InternalFailure({
+        message: "Failed to load job material",
         cause: existing.error
       });
     }
-    if (!existing.data) return new NotFoundRefusal("Job material not found");
+    if (!existing.data)
+      return new NotFoundRefusal({ message: "Job material not found" });
     if (parents) return parents;
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
@@ -2887,7 +2960,8 @@ export const updateJobMaterial = defineServiceFn({
       updatedBy: userId
     });
     if (update.error || !update.data?.id) {
-      return new InternalFailure("Failed to update job material", {
+      return new InternalFailure({
+        message: "Failed to update job material",
         cause: update.error
       });
     }
@@ -2905,10 +2979,10 @@ export const updateJobMaterial = defineServiceFn({
         }
       );
       if (pulled.error) {
-        return new InternalFailure(
-          "Failed to insert job material make method",
-          { cause: pulled.error }
-        );
+        return new InternalFailure({
+          message: "Failed to insert job material make method",
+          cause: pulled.error
+        });
       }
     }
 
@@ -2947,7 +3021,8 @@ export const deleteJobMaterial = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete job material", {
+      return new InternalFailure({
+        message: "Failed to delete job material",
         cause: deleted.error
       });
     }
@@ -2980,7 +3055,8 @@ export const deleteJobMaterials = defineServiceFn({
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return new InternalFailure("Failed to delete job materials", {
+      return new InternalFailure({
+        message: "Failed to delete job materials",
         cause: deleted.error
       });
     }
@@ -3044,7 +3120,8 @@ export const createJobOperation = defineServiceFn({
     );
     const inserted = unwrap(ctx, insert);
     if (isServiceError(inserted)) return inserted;
-    if (!inserted) return new InternalFailure("Failed to insert job operation");
+    if (!inserted)
+      return new InternalFailure({ message: "Failed to insert job operation" });
 
     const recalculated = await service.recalculateMaterialMethod(ctx, {
       jobId: operation.jobId,
@@ -3079,7 +3156,8 @@ export const updateJobOperation = defineServiceFn({
       { ...operation, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
     );
     if (update.error || !update.data?.id) {
-      return new InternalFailure("Failed to update job operation", {
+      return new InternalFailure({
+        message: "Failed to update job operation",
         cause: update.error
       });
     }
@@ -3113,11 +3191,13 @@ export const setJobOperationWorkInstruction = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure("Failed to read the job operation", {
+      return new InternalFailure({
+        message: "Failed to read the job operation",
         cause: operation.error
       });
     }
-    if (!operation.data) return new NotFoundRefusal("Operation not found");
+    if (!operation.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     const job = await service.requireJob(ctx, operation.data.jobId);
     if (isServiceError(job)) return job;
     return setOperationWorkInstruction(ctx, "jobOperation", id, text);
@@ -3147,15 +3227,16 @@ export const deleteJobOperation = defineServiceFn({
       .eq("jobOperationId", id)
       .eq("companyId", ctx.company.id);
     if (events.error) {
-      return new InternalFailure(
-        "Failed to check for recorded production events",
-        { cause: events.error }
-      );
+      return new InternalFailure({
+        message: "Failed to check for recorded production events",
+        cause: events.error
+      });
     }
     if ((events.count ?? 0) > 0) {
-      return new RuleRefusal(
-        "Cannot delete an operation that has recorded production events"
-      );
+      return new RuleRefusal({
+        message:
+          "Cannot delete an operation that has recorded production events"
+      });
     }
 
     const deleted = await requireAffected(
@@ -3168,7 +3249,8 @@ export const deleteJobOperation = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure(deleted.error.message, {
+      return new InternalFailure({
+        message: deleted.error.message,
         cause: deleted.error
       });
     }
@@ -3202,15 +3284,16 @@ export const deleteJobOperations = defineServiceFn({
       .in("jobOperationId", ids)
       .eq("companyId", ctx.company.id);
     if (events.error) {
-      return new InternalFailure(
-        "Failed to check for recorded production events",
-        { cause: events.error }
-      );
+      return new InternalFailure({
+        message: "Failed to check for recorded production events",
+        cause: events.error
+      });
     }
     if ((events.count ?? 0) > 0) {
-      return new RuleRefusal(
-        "Cannot delete an operation that has recorded production events"
-      );
+      return new RuleRefusal({
+        message:
+          "Cannot delete an operation that has recorded production events"
+      });
     }
 
     const deleted = await client
@@ -3220,7 +3303,8 @@ export const deleteJobOperations = defineServiceFn({
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return new InternalFailure(deleted.error.message, {
+      return new InternalFailure({
+        message: deleted.error.message,
         cause: deleted.error
       });
     }
@@ -3261,13 +3345,17 @@ export const reorderJobOperations = defineServiceFn({
         Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
       );
     } catch (err) {
-      return new InternalFailure("Failed to update sort order", { cause: err });
+      return new InternalFailure({
+        message: "Failed to update sort order",
+        cause: err
+      });
     }
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
     if (recalculated) {
-      return new InternalFailure("Failed to recalculate dependencies", {
+      return new InternalFailure({
+        message: "Failed to recalculate dependencies",
         cause: recalculated.cause
       });
     }
@@ -3304,7 +3392,8 @@ export const setJobOperationStatus = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (update.error) {
-      return new InternalFailure("Failed to update status", {
+      return new InternalFailure({
+        message: "Failed to update status",
         cause: update.error
       });
     }
@@ -3316,14 +3405,16 @@ export const setJobOperationStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return new InternalFailure("Failed to update status", {
+        return new InternalFailure({
+          message: "Failed to update status",
           cause: current.error
         });
       }
-      if (!current.data) return new NotFoundRefusal("Operation not found");
-      return new RuleRefusal(
-        jobOperationStatus.refusal(current.data.status, status)
-      );
+      if (!current.data)
+        return new NotFoundRefusal({ message: "Operation not found" });
+      return new RuleRefusal({
+        message: jobOperationStatus.refusal(current.data.status, status)
+      });
     }
 
     if (status === "Done") {
@@ -3387,16 +3478,19 @@ export const completeOperation = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure("Failed to read the operation", {
+      return new InternalFailure({
+        message: "Failed to read the operation",
         cause: operation.error
       });
     }
-    if (!operation.data) return new NotFoundRefusal("Operation not found");
+    if (!operation.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     const method = operation.data.jobMakeMethod;
     if (method?.requiresSerialTracking || method?.requiresBatchTracking) {
-      return new RuleRefusal(
-        "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
-      );
+      return new RuleRefusal({
+        message:
+          "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
+      });
     }
 
     // Strict backflush: refuse before the quantity is recorded.
@@ -3424,10 +3518,10 @@ export const completeOperation = defineServiceFn({
       issueMaterial
     );
     if (issued.error) {
-      return new InternalFailure(
-        `The quantity is recorded, but its materials were not issued: ${issued.error.message}`,
-        { cause: issued.error }
-      );
+      return new InternalFailure({
+        message: `The quantity is recorded, but its materials were not issued: ${issued.error.message}`,
+        cause: issued.error
+      });
     }
 
     // Scrap is left out, as the database's own completion check leaves it.
@@ -3452,15 +3546,16 @@ export const completeOperation = defineServiceFn({
       .in("status", jobOperationStatus.from("Done"))
       .select("id");
     if (finished.error) {
-      return new InternalFailure(
-        "The quantity is recorded, but the operation could not be finished",
-        { cause: finished.error }
-      );
+      return new InternalFailure({
+        message:
+          "The quantity is recorded, but the operation could not be finished",
+        cause: finished.error
+      });
     }
     if (finished.data.length === 0) {
-      return new RuleRefusal(
-        `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
-      );
+      return new RuleRefusal({
+        message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
+      });
     }
 
     const warnings: string[] = [];
@@ -3557,11 +3652,13 @@ export const setJobOperationDueDate = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (update.error) {
-      return new InternalFailure("Failed to update due date", {
+      return new InternalFailure({
+        message: "Failed to update due date",
         cause: update.error
       });
     }
-    if (!update.data) return new NotFoundRefusal("Operation not found");
+    if (!update.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     await service.notifyScheduleInputsChanged(
       ctx.company.id,
       "reorder",
@@ -3592,11 +3689,13 @@ export const syncJobOperationProcedure = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure("Failed to read the operation", {
+      return new InternalFailure({
+        message: "Failed to read the operation",
         cause: operation.error
       });
     }
-    if (!operation.data) return new NotFoundRefusal("Operation not found");
+    if (!operation.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     const job = await service.requireJob(ctx, operation.data.jobId);
     if (isServiceError(job)) return job;
 
@@ -3615,7 +3714,8 @@ export const syncJobOperationProcedure = defineServiceFn({
       service.getMethod
     );
     if (sync.error) {
-      return new InternalFailure("Failed to sync procedure", {
+      return new InternalFailure({
+        message: "Failed to sync procedure",
         cause: sync.error
       });
     }
@@ -3655,7 +3755,10 @@ export const reprioritizeBatch = defineServiceFn({
       batch.data.status === "Completing" ||
       batch.data.status === "Completed"
     ) {
-      return new RuleRefusal("Batch unavailable", { cause: batch.error });
+      return new RuleRefusal({
+        message: "Batch unavailable",
+        cause: batch.error
+      });
     }
 
     // Production → Jobs owns the operations; this page's permission is the
@@ -3671,8 +3774,10 @@ export const reprioritizeBatch = defineServiceFn({
       .eq("companyId", companyId)
       .not("status", "in", "(Done,Canceled)")
       .select("id");
-    if (error) return new InternalFailure(error.message, { cause: error });
-    if (data.length === 0) return new RuleRefusal("Batch unavailable");
+    if (error)
+      return new InternalFailure({ message: error.message, cause: error });
+    if (data.length === 0)
+      return new RuleRefusal({ message: "Batch unavailable" });
     return { batchId };
   }
 });
@@ -3703,10 +3808,10 @@ export const mergeBatchOutputs = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (batch.error || batch.data?.status !== "Completed") {
-      return new RuleRefusal(
-        "Only a completed batch's output lots can be merged",
-        { cause: batch.error }
-      );
+      return new RuleRefusal({
+        message: "Only a completed batch's output lots can be merged",
+        cause: batch.error
+      });
     }
 
     const outputs = await service.getBatchOutputLots(
@@ -3715,12 +3820,14 @@ export const mergeBatchOutputs = defineServiceFn({
       companyId
     );
     if (outputs.error) {
-      return new InternalFailure("Failed to load the output lots", {
+      return new InternalFailure({
+        message: "Failed to load the output lots",
         cause: outputs.error
       });
     }
     const lots = (outputs.data ?? []).filter((lot) => lot.itemId === itemId);
-    if (lots.length < 2) return new RuleRefusal("No mergeable output lots");
+    if (lots.length < 2)
+      return new RuleRefusal({ message: "No mergeable output lots" });
 
     const merge = await mergeTrackedEntities(
       ctx.asSystem.supabase,
@@ -3732,10 +3839,10 @@ export const mergeBatchOutputs = defineServiceFn({
       }
     );
     if (merge.error) {
-      return new InternalFailure(
-        getErrorMessage(merge.error, "Failed to merge lots"),
-        { cause: merge.error }
-      );
+      return new InternalFailure({
+        message: getErrorMessage(merge.error, "Failed to merge lots"),
+        cause: merge.error
+      });
     }
     return { readableId: merge.data?.readableId ?? null };
   }
@@ -3788,10 +3895,10 @@ export const createBatch = defineServiceFn({
       { ...batch, companyId, userId }
     );
     if (result.error) {
-      return new RuleRefusal(
-        getErrorMessage(result.error, "Failed to create batch"),
-        { cause: result.error }
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, "Failed to create batch"),
+        cause: result.error
+      });
     }
     const created = result.data as { id?: string; readableId?: string } | null;
     const batchId = created?.id ?? null;
@@ -3803,7 +3910,8 @@ export const createBatch = defineServiceFn({
         .in("id", batch.jobOperationIds)
         .eq("companyId", companyId);
       if (ops.error) {
-        return new InternalFailure("Failed to load the operations", {
+        return new InternalFailure({
+          message: "Failed to load the operations",
           cause: ops.error
         });
       }
@@ -3837,10 +3945,13 @@ export const createBatch = defineServiceFn({
         { batchId, companyId, userId }
       );
       if (flipped.error) {
-        return new RuleRefusal(
-          getErrorMessage(flipped.error, "Failed to release the batch"),
-          { cause: flipped.error }
-        );
+        return new RuleRefusal({
+          message: getErrorMessage(
+            flipped.error,
+            "Failed to release the batch"
+          ),
+          cause: flipped.error
+        });
       }
       await service.notifyScheduleInputsChanged(
         companyId,
@@ -3881,10 +3992,10 @@ export const unreleaseBatch = defineServiceFn({
       { batchId, companyId, userId: ctx.auditUserId }
     );
     if (unreleased.error) {
-      return new RuleRefusal(
-        getErrorMessage(unreleased.error, "Failed to unrelease batch"),
-        { cause: unreleased.error }
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(unreleased.error, "Failed to unrelease batch"),
+        cause: unreleased.error
+      });
     }
 
     // After the status flip is persisted: the wave must see the new state.
@@ -3933,10 +4044,10 @@ export const updateBatch = defineServiceFn({
       }
     );
     if (result.error) {
-      return new RuleRefusal(
-        getErrorMessage(result.error, `Failed to ${type} batch`),
-        { cause: result.error }
-      );
+      return new RuleRefusal({
+        message: getErrorMessage(result.error, `Failed to ${type} batch`),
+        cause: result.error
+      });
     }
     return { batchId: batch.batchId };
   }
@@ -3965,7 +4076,8 @@ export const dissolveBatches = defineServiceFn({
         .order("id")
     );
     if (batches.error) {
-      return new InternalFailure("Failed to load the batches", {
+      return new InternalFailure({
+        message: "Failed to load the batches",
         cause: batches.error
       });
     }
@@ -4056,7 +4168,8 @@ export const unassignPerson = defineServiceFn({
       ctx.company.id
     );
     if (removed.error) {
-      return new InternalFailure("Failed to remove people member", {
+      return new InternalFailure({
+        message: "Failed to remove people member",
         cause: removed.error
       });
     }
@@ -4094,7 +4207,8 @@ export const markPersonAbsent = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (written.error) {
-      return new InternalFailure("Failed to mark absent", {
+      return new InternalFailure({
+        message: "Failed to mark absent",
         cause: written.error
       });
     }
@@ -4128,7 +4242,8 @@ export const clearPersonAbsence = defineServiceFn({
       ctx.company.id
     );
     if (cleared.error) {
-      return new InternalFailure("Failed to clear absence", {
+      return new InternalFailure({
+        message: "Failed to clear absence",
         cause: cleared.error
       });
     }
@@ -4220,7 +4335,7 @@ export const movePersonCell = defineServiceFn({
     );
     if (isServiceError(moved)) return moved;
     if ("refused" in moved) {
-      return new RuleRefusal("This person is absent that day.");
+      return new RuleRefusal({ message: "This person is absent that day." });
     }
     await service.notifyPeopleChange(ctx, "People assignment moved", [
       moved.workCenterId
@@ -4295,7 +4410,8 @@ export const setPersonHours = defineServiceFn({
       { id, hours: hours ?? null, updatedBy: ctx.auditUserId }
     );
     if (result.error) {
-      return new InternalFailure("Failed to set hours", {
+      return new InternalFailure({
+        message: "Failed to set hours",
         cause: result.error
       });
     }
@@ -4647,9 +4763,9 @@ export const orderPlannedJobs = defineServiceFn({
     const db = ctx.asSystem.pg;
 
     if (items.some((item) => item.orders.some((o) => o.existingId))) {
-      return new ValidationRefusal(
-        "Existing jobs are changed from the Open Jobs list"
-      );
+      return new ValidationRefusal({
+        message: "Existing jobs are changed from the Open Jobs list"
+      });
     }
 
     // Every id comes from the caller and the writes use the service role.
@@ -4679,7 +4795,7 @@ export const orderPlannedJobs = defineServiceFn({
         itemIds,
         error: ownedLocation.error ?? ownedItems.error
       });
-      return new NotFoundRefusal("Not found");
+      return new NotFoundRefusal({ message: "Not found" });
     }
     const readableIdByItem = new Map(
       ownedItems.data.map((item) => [
@@ -4711,7 +4827,7 @@ export const orderPlannedJobs = defineServiceFn({
         segmentIds: segments.unknownIds,
         error: segments.error
       });
-      return new NotFoundRefusal("Project not found");
+      return new NotFoundRefusal({ message: "Project not found" });
     }
 
     const createdJobs: { itemId: string; id: string; readableId: string }[] =
@@ -4765,7 +4881,8 @@ export const orderPlannedJobs = defineServiceFn({
       ),
       companyId
     });
-    if (unreleased.error) return new InternalFailure(unreleased.error);
+    if (unreleased.error)
+      return new InternalFailure({ message: unreleased.error });
     const heldByChangeNotice = new Map(
       unreleased.data.map((held) => [held.itemId, held])
     );
@@ -4999,9 +5116,9 @@ export const orderPlannedJobs = defineServiceFn({
       ...pastStartRefusalMessages(refusedOrders, readableIdOf, today)
     ];
     if (problems.length > 0 && processedItems === 0) {
-      return new RuleRefusal(
-        nothingOrderedMessage("jobs", problems, errors.length === 0)
-      );
+      return new RuleRefusal({
+        message: nothingOrderedMessage("jobs", problems, errors.length === 0)
+      });
     }
 
     return {
@@ -5056,7 +5173,7 @@ export const updatePlannedJob = defineServiceFn({
     const target = await service.readPlanningJob(ctx, job.id, locationId);
     if (isServiceError(target)) return target;
     if (!isJobEditableFromPlanning(target.status)) {
-      return new ConflictRefusal(notEditableFromPlanning);
+      return new ConflictRefusal({ message: notEditableFromPlanning });
     }
 
     const saved = await service.updatePlanningJob(ctx.asSystem.supabase, {
@@ -5068,12 +5185,14 @@ export const updatePlannedJob = defineServiceFn({
         : { dueDate: job.value })
     });
     if (saved.error) {
-      return new InternalFailure("Failed to update job", {
+      return new InternalFailure({
+        message: "Failed to update job",
         cause: saved.error
       });
     }
     // Released (or finished) after the status check above.
-    if (!saved.updated) return new ConflictRefusal(notEditableFromPlanning);
+    if (!saved.updated)
+      return new ConflictRefusal({ message: notEditableFromPlanning });
 
     // Saved from here on: a failure below is a warning on a saved edit.
     if (job.field === "quantity") {
@@ -5130,12 +5249,14 @@ export const planJobFromPlanning = defineServiceFn({
     const target = await service.readPlanningJob(ctx, jobId, locationId);
     if (isServiceError(target)) return target;
     if (target.salesOrderId || target.salesOrderLineId) {
-      return new ConflictRefusal(
-        "This job is for a sales order. Plan it on the job."
-      );
+      return new ConflictRefusal({
+        message: "This job is for a sales order. Plan it on the job."
+      });
     }
     if (target.status !== "Draft") {
-      return new ConflictRefusal("Only a Draft job can be planned.");
+      return new ConflictRefusal({
+        message: "Only a Draft job can be planned."
+      });
     }
     const planned = await planDraftJob(ctx, { jobId: target.id });
     if (planned.isErr()) return planned.error;
@@ -5238,7 +5359,8 @@ export const applyPlanningActions = defineServiceFn({
           companyId
         });
         if (actionRows.error) {
-          return new InternalFailure("Failed to read planning actions", {
+          return new InternalFailure({
+            message: "Failed to read planning actions",
             cause: actionRows.error
           });
         }
@@ -5618,7 +5740,9 @@ export const firmPlannedOrder = defineServiceFn({
     );
     if (isServiceError(firmed)) return firmed;
     if (!firmed) {
-      return new ConflictRefusal("The planned order changed since it was read");
+      return new ConflictRefusal({
+        message: "The planned order changed since it was read"
+      });
     }
     await service.replanAfterChange(ctx, `planned order ${id} firmed`);
     return done;
@@ -5660,7 +5784,9 @@ export const unfirmPlannedOrder = defineServiceFn({
     );
     if (isServiceError(unfirmed)) return unfirmed;
     if (!unfirmed) {
-      return new ConflictRefusal("The planned order changed since it was read");
+      return new ConflictRefusal({
+        message: "The planned order changed since it was read"
+      });
     }
     await service.replanAfterChange(ctx, `planned order ${id} unfirmed`);
     return done;
@@ -5683,7 +5809,9 @@ export const updatePlannedOrder = defineServiceFn({
   permission: { anyOf: utils.plannedOrderChangeGate },
   async run(ctx, { id, locationId, quantity, dueDate }) {
     if (quantity === undefined && dueDate === undefined) {
-      return new ValidationRefusal("Change the quantity or the due date");
+      return new ValidationRefusal({
+        message: "Change the quantity or the due date"
+      });
     }
     const order = await service.readPlannedOrderForChange(ctx, id, locationId);
     if (isServiceError(order)) return order;
@@ -5697,14 +5825,17 @@ export const updatePlannedOrder = defineServiceFn({
     } catch (err) {
       // a due date no planning week holds: the order would have no week
       if (err instanceof service.PlannedOrderOutsideHorizonError) {
-        return new ValidationRefusal(err.message);
+        return new ValidationRefusal({ message: err.message });
       }
-      return new InternalFailure("Failed to update the planned order", {
+      return new InternalFailure({
+        message: "Failed to update the planned order",
         cause: err
       });
     }
     if (changed.length === 0) {
-      return new ConflictRefusal("The planned order changed since it was read");
+      return new ConflictRefusal({
+        message: "The planned order changed since it was read"
+      });
     }
     await service.replanAfterChange(ctx, `planned order ${id} edited`);
     return { id, status: "Firm" as const, message: "Planned order updated" };
@@ -5797,7 +5928,9 @@ export const assignProductionPlanningActions = defineServiceFn({
         assignee
       ))
     ) {
-      return new ValidationRefusal("Choose an employee of this company");
+      return new ValidationRefusal({
+        message: "Choose an employee of this company"
+      });
     }
     const result = await service.assignPlanningActions(ctx.asSystem.pg, {
       ids: planningActionIds,
@@ -5840,13 +5973,15 @@ export const createProductionQuantity = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure("Failed to read the operation", {
+      return new InternalFailure({
+        message: "Failed to read the operation",
         cause: operation.error
       });
     }
-    if (!operation.data) return new NotFoundRefusal("Operation not found");
+    if (!operation.data)
+      return new NotFoundRefusal({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal(JOB_LOCKED_MESSAGE);
+      return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
     }
 
     const scrapReasonId =
@@ -5862,7 +5997,8 @@ export const createProductionQuantity = defineServiceFn({
       }
     );
     if (insert.error || !insert.data?.id) {
-      return new InternalFailure("Failed to insert production quantity", {
+      return new InternalFailure({
+        message: "Failed to insert production quantity",
         cause: insert.error
       });
     }
@@ -5914,7 +6050,8 @@ export const updateProductionQuantity = defineServiceFn({
       }
     );
     if (update.error) {
-      return new InternalFailure("Failed to update production quantity", {
+      return new InternalFailure({
+        message: "Failed to update production quantity",
         cause: update.error
       });
     }
@@ -5956,12 +6093,15 @@ export const setProcedureFields = defineServiceFn({
     if (parsedContent !== undefined) update = update.eq("status", "Draft");
     const updated = await update.select("id");
     if (updated.error) {
-      return new InternalFailure("Failed to update procedure", {
+      return new InternalFailure({
+        message: "Failed to update procedure",
         cause: updated.error
       });
     }
     if (parsedContent !== undefined && updated.data.length !== ids.length) {
-      return new RuleRefusal("Only a Draft procedure's content can change");
+      return new RuleRefusal({
+        message: "Only a Draft procedure's content can change"
+      });
     }
     return { ids };
   }
@@ -6012,16 +6152,19 @@ export const createAssemblyInstruction = defineServiceFn({
 
     const derived = await service.getModelForItem(client, itemId, companyId);
     if (!derived.item) {
-      return new NotFoundRefusal("Failed to load the selected item");
+      return new NotFoundRefusal({
+        message: "Failed to load the selected item"
+      });
     }
     if (!model && derived.model && derived.modelState !== "none") {
       model = derived.model;
       modelState = derived.modelState;
     }
     if (!model) {
-      return new RuleRefusal(
-        "The selected item has no 3D model. Upload a STEP file on the item's Model tab first."
-      );
+      return new RuleRefusal({
+        message:
+          "The selected item has no 3D model. Upload a STEP file on the item's Model tab first."
+      });
     }
 
     // A model that still needs converting can't become a usable instruction
@@ -6041,7 +6184,8 @@ export const createAssemblyInstruction = defineServiceFn({
       createdBy: userId
     });
     if (create.error || !create.data?.id) {
-      return new InternalFailure("Failed to create assembly instruction", {
+      return new InternalFailure({
+        message: "Failed to create assembly instruction",
         cause: create.error
       });
     }
@@ -6096,9 +6240,9 @@ export const replanAssembly = defineServiceFn({
     const { modelUploadId } = instruction;
 
     if (instruction.modelUpload?.processingStatus !== "Success") {
-      return new RuleRefusal(
-        "The model must finish converting before planning"
-      );
+      return new RuleRefusal({
+        message: "The model must finish converting before planning"
+      });
     }
     if (!(await service.isAssemblerServiceHealthy())) {
       return service.geometryServiceDown(ctx, "motion planning");
@@ -6109,7 +6253,9 @@ export const replanAssembly = defineServiceFn({
       modelUploadId
     );
     if (isAssemblyPlanRunning(planJob.data)) {
-      return new ConflictRefusal("Motion planning is already running");
+      return new ConflictRefusal({
+        message: "Motion planning is already running"
+      });
     }
     if (
       planJob.data?.status === "Queued" ||
@@ -6148,9 +6294,10 @@ export const replanAssembly = defineServiceFn({
         .eq("companyId", companyId)
         .or("planConfidence.eq.manual,status.eq.Done");
       if ((locked.count ?? 0) > 0) {
-        return new RuleRefusal(
-          "Some steps are manually authored or Done — reset or delete them before regenerating"
-        );
+        return new RuleRefusal({
+          message:
+            "Some steps are manually authored or Done — reset or delete them before regenerating"
+        });
       }
     }
 
@@ -6230,15 +6377,16 @@ export const generateAssemblySteps = defineServiceFn({
       return { planning: true, created: 0, unmappedComponentCount: 0 };
     }
 
-    return new RuleRefusal(
-      result.reason === "steps-exist"
-        ? "Steps already exist — delete them before generating from the plan"
-        : result.reason === "steps-locked"
-          ? (result.message ?? "Some steps are locked — cannot regenerate")
-          : result.reason === "no-model"
-            ? "This instruction has no processed model"
-            : (result.message ?? "Failed to generate steps")
-    );
+    return new RuleRefusal({
+      message:
+        result.reason === "steps-exist"
+          ? "Steps already exist — delete them before generating from the plan"
+          : result.reason === "steps-locked"
+            ? (result.message ?? "Some steps are locked — cannot regenerate")
+            : result.reason === "no-model"
+              ? "This instruction has no processed model"
+              : (result.message ?? "Failed to generate steps")
+    });
   }
 });
 
@@ -6277,7 +6425,8 @@ export const cancelAssemblyJob = defineServiceFn({
       .eq("status", "Processing")
       .select("id");
     if (cancelled.error) {
-      return new InternalFailure("Could not cancel the job", {
+      return new InternalFailure({
+        message: "Could not cancel the job",
         cause: cancelled.error
       });
     }
@@ -6330,7 +6479,8 @@ export const reconvertAssemblyModel = defineServiceFn({
       instruction.modelUploadId
     );
     if (invalidated.error) {
-      return new InternalFailure("Could not invalidate the model cache", {
+      return new InternalFailure({
+        message: "Could not invalidate the model cache",
         cause: invalidated.error
       });
     }
@@ -6362,17 +6512,20 @@ export const convertAssemblyModel = defineServiceFn({
     const instruction = await service.readInstructionModel(ctx, id);
     if (isServiceError(instruction)) return instruction;
     if (!instruction.modelUpload) {
-      return new NotFoundRefusal("Could not find the instruction's model");
+      return new NotFoundRefusal({
+        message: "Could not find the instruction's model"
+      });
     }
     const modelState = getAssemblyModelState(instruction.modelUpload);
     if (modelState !== "convertible" && modelState !== "failed") {
-      return new RuleRefusal(
-        modelState === "processing"
-          ? "Model conversion is already in progress"
-          : modelState === "converted"
-            ? "The model is already converted"
-            : "This model cannot be converted (only STEP files are supported)"
-      );
+      return new RuleRefusal({
+        message:
+          modelState === "processing"
+            ? "Model conversion is already in progress"
+            : modelState === "converted"
+              ? "The model is already converted"
+              : "This model cannot be converted (only STEP files are supported)"
+      });
     }
     if (!(await service.isAssemblerServiceHealthy())) {
       return service.geometryServiceDown(ctx, "model conversion");
@@ -6412,7 +6565,7 @@ export const matchAssemblyBom = defineServiceFn({
       ctx.asCaller.supabase,
       args
     );
-    if ("error" in result) return new RuleRefusal(result.error);
+    if ("error" in result) return new RuleRefusal({ message: result.error });
     const materials = await service.syncAssemblyStepMaterialsFromMappings(
       ctx.asCaller.supabase,
       args
@@ -6457,7 +6610,10 @@ export const mapAssemblyComponent = defineServiceFn({
       }
     );
     if (upsert.error) {
-      return new InternalFailure("Failed to map part", { cause: upsert.error });
+      return new InternalFailure({
+        message: "Failed to map part",
+        cause: upsert.error
+      });
     }
     await service.syncAssemblyStepMaterialsFromMappings(ctx.asCaller.supabase, {
       assemblyInstructionId: id,
@@ -6542,11 +6698,13 @@ export const setAssemblyStepComponents = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return new InternalFailure("Failed to read the step", {
+      return new InternalFailure({
+        message: "Failed to read the step",
         cause: previous.error
       });
     }
-    if (!previous.data) return new NotFoundRefusal("Step not found");
+    if (!previous.data)
+      return new NotFoundRefusal({ message: "Step not found" });
 
     const update = await service.updateAssemblyStepComponents(client, {
       id: stepId,
@@ -6554,7 +6712,8 @@ export const setAssemblyStepComponents = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure("Failed to update components", {
+      return new InternalFailure({
+        message: "Failed to update components",
         cause: update.error
       });
     }
@@ -6598,14 +6757,15 @@ export const syncAssemblyToOperation = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error || !operation.data) {
-      return new NotFoundRefusal("Operation not found", {
+      return new NotFoundRefusal({
+        message: "Operation not found",
         cause: operation.error
       });
     }
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal(
-        "This job is locked — steps can't be synced to it"
-      );
+      return new RuleRefusal({
+        message: "This job is locked — steps can't be synced to it"
+      });
     }
     try {
       return await service.syncAssemblyInstructionToOperation(ctx.asSystem.pg, {
@@ -6615,10 +6775,11 @@ export const syncAssemblyToOperation = defineServiceFn({
         userId: ctx.auditUserId
       });
     } catch (err) {
-      return new RuleRefusal(
-        err instanceof Error ? err.message : "Failed to sync assembly to BOP",
-        { cause: err }
-      );
+      return new RuleRefusal({
+        message:
+          err instanceof Error ? err.message : "Failed to sync assembly to BOP",
+        cause: err
+      });
     }
   }
 });
@@ -6652,7 +6813,8 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
       .eq("companyId", companyId)
       .not("itemId", "is", null);
     if (lines.error) {
-      return new InternalFailure("Failed to read the order lines", {
+      return new InternalFailure({
+        message: "Failed to read the order lines",
         cause: lines.error
       });
     }
@@ -6663,7 +6825,8 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
         companyId
       }
     );
-    if (unreleased.error) return new InternalFailure(unreleased.error);
+    if (unreleased.error)
+      return new InternalFailure({ message: unreleased.error });
 
     const converted = await service.convertSalesOrderLinesToJobs(
       ctx.asSystem.supabase,
@@ -6681,14 +6844,14 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
       }
     );
     if (converted.error) {
-      return new RuleRefusal(
-        `Failed to convert sales order lines to jobs: ${
+      return new RuleRefusal({
+        message: `Failed to convert sales order lines to jobs: ${
           typeof converted.error === "string"
             ? converted.error
             : converted.error.message
         }`,
-        { cause: converted.error }
-      );
+        cause: converted.error
+      });
     }
     return { orderId };
   }
@@ -6721,12 +6884,15 @@ export const createSalesOrderLineJob = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to read the order line", {
+      return new InternalFailure({
+        message: "Failed to read the order line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal("The sales order line could not be found.");
+      return new NotFoundRefusal({
+        message: "The sales order line could not be found."
+      });
     }
 
     const refusal = await jobCreationRefusal(ctx, job);
@@ -6767,7 +6933,8 @@ export const createSalesOrderLineJob = defineServiceFn({
       }
     );
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to insert job", {
+      return new InternalFailure({
+        message: "Failed to insert job",
         cause: created.error
       });
     }
@@ -7141,7 +7308,9 @@ export const createDemandProjections = defineServiceFn({
     if (isServiceError(rows)) return rows;
     const positive = rows.filter((row) => row.forecastQuantity > 0);
     if (positive.length === 0) {
-      return new ValidationRefusal("No forecast quantities provided");
+      return new ValidationRefusal({
+        message: "No forecast quantities provided"
+      });
     }
     return service.writeDemandProjections(ctx, input, positive);
   }
@@ -7232,7 +7401,9 @@ export const getDemandForecastReport = defineServiceFn({
   permission: { "production.demandForecasts": "View" },
   async run(ctx, input) {
     if (input.startDate && input.endDate && input.startDate > input.endDate) {
-      return new ValidationRefusal("startDate must be on or before endDate");
+      return new ValidationRefusal({
+        message: "startDate must be on or before endDate"
+      });
     }
     const cursorKeys = [
       "demandForecastReport:v1",
@@ -7257,7 +7428,9 @@ export const getDemandForecastReport = defineServiceFn({
         !cursorItemId ||
         !cursor.id)
     ) {
-      return new ValidationRefusal("Invalid demand forecast cursor");
+      return new ValidationRefusal({
+        message: "Invalid demand forecast cursor"
+      });
     }
     return service.getDemandForecastReport(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -7916,7 +8089,8 @@ export const getJobOperationStepTimings = defineServiceFn({
       )
     );
     if (isServiceError(timings)) return timings;
-    if (!timings) return new NotFoundRefusal("Job operation not found");
+    if (!timings)
+      return new NotFoundRefusal({ message: "Job operation not found" });
     return timings;
   }
 });
@@ -8424,9 +8598,11 @@ export const updateJobBatchNumber = defineServiceFn({
     if ("error" in result) return unwrap(ctx, result);
     switch (result.status) {
       case "locked":
-        return new RuleRefusal(JOB_LOCKED_MESSAGE);
+        return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
       case "notUnit":
-        return new NotFoundRefusal("The unit is not one of this job's");
+        return new NotFoundRefusal({
+          message: "The unit is not one of this job's"
+        });
       case "renamed":
         return result.unit;
     }
@@ -8566,13 +8742,13 @@ export const updateMethodOperationStepOrder = defineServiceFn({
       id: operationId,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const refusal = await methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     await updateSortOrder(ctx.asSystem.pg, {
       table: "methodOperationStep",
       column: "sortOrder",
@@ -9095,7 +9271,9 @@ export const upsertMakeMethodFromJob = defineServiceFn({
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
     if (!ctx.can({ "production.jobs": "Edit" })) {
-      return new ForbiddenRefusal("Saving a job's method needs Edit on Jobs");
+      return new ForbiddenRefusal({
+        message: "Saving a job's method needs Edit on Jobs"
+      });
     }
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
@@ -9125,7 +9303,9 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
     if (!ctx.can({ "production.jobs": "Edit" })) {
-      return new ForbiddenRefusal("Saving a job's method needs Edit on Jobs");
+      return new ForbiddenRefusal({
+        message: "Saving a job's method needs Edit on Jobs"
+      });
     }
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
@@ -9656,7 +9836,8 @@ export const notifyScheduleInputsChanged = defineServiceFn({
       input.reason,
       input.entityId
     );
-    if (!sent) return new UnavailableRefusal("The scheduler was not told");
+    if (!sent)
+      return new UnavailableRefusal({ message: "The scheduler was not told" });
   }
 });
 

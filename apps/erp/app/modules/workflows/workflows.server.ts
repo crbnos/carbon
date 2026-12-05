@@ -40,7 +40,8 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create workflow", {
+      return new InternalFailure({
+        message: "Failed to create workflow",
         cause: created.error
       });
     }
@@ -57,10 +58,10 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (version.error) {
-      return new InternalFailure(
-        "Failed to create the first workflow version",
-        { cause: version.error }
-      );
+      return new InternalFailure({
+        message: "Failed to create the first workflow version",
+        cause: version.error
+      });
     }
 
     return { id: created.data.id };
@@ -91,7 +92,8 @@ export const deleteWorkflow = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete workflow", {
+      return new InternalFailure({
+        message: "Failed to delete workflow",
         cause: deleted.error
       });
     }

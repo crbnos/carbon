@@ -165,7 +165,7 @@ export const createIssue = defineServiceFn({
         companyId,
         refusals: refused.map((refusal) => refusal.message)
       });
-      return new NotFoundRefusal("Failed to insert issue");
+      return new NotFoundRefusal({ message: "Failed to insert issue" });
     }
 
     const created = await service.insertIssue(serviceRole, {
@@ -194,7 +194,8 @@ export const createIssue = defineServiceFn({
       customFields: input.customFields
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to insert issue", {
+      return new InternalFailure({
+        message: "Failed to insert issue",
         cause: created.error
       });
     }
@@ -215,10 +216,10 @@ export const createIssue = defineServiceFn({
             error: removed.error
           });
         }
-        return new InternalFailure(
-          "Failed to link the tracked entities to the issue",
-          { cause: err }
-        );
+        return new InternalFailure({
+          message: "Failed to link the tracked entities to the issue",
+          cause: err
+        });
       }
     }
 
@@ -236,7 +237,8 @@ export const createIssue = defineServiceFn({
     const tasks = await service.createIssueTasks(ctx, issueId);
     if (tasks.error) {
       await service.deleteIssue(ctx, issueId);
-      return new InternalFailure("Failed to create tasks", {
+      return new InternalFailure({
+        message: "Failed to create tasks",
         cause: tasks.error
       });
     }
@@ -325,12 +327,13 @@ export const updateIssueField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (issues.error) {
-      return new InternalFailure("Failed to update issue", {
+      return new InternalFailure({
+        message: "Failed to update issue",
         cause: issues.error
       });
     }
     if (issues.data.some((issue) => isIssueLocked(issue.status))) {
-      return new RuleRefusal(service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
     const isArrayField = (issueArrayFields as readonly string[]).includes(
@@ -354,7 +357,8 @@ export const updateIssueField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure("Failed to update issue", {
+      return new InternalFailure({
+        message: "Failed to update issue",
         cause: update.error
       });
     }
@@ -371,7 +375,8 @@ export const updateIssueField = defineServiceFn({
       );
       const failed = reconciled.find((r) => r.error)?.error;
       if (failed) {
-        return new InternalFailure("Failed to update issue tasks", {
+        return new InternalFailure({
+          message: "Failed to update issue tasks",
           cause: failed
         });
       }
@@ -413,11 +418,13 @@ export const setIssueStatus = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to update issue status", {
+      return new InternalFailure({
+        message: "Failed to update issue status",
         cause: current.error
       });
     }
-    if (!current.data) return new NotFoundRefusal("Issue not found");
+    if (!current.data)
+      return new NotFoundRefusal({ message: "Issue not found" });
     if (current.data.status === "Closed") {
       const posted = await serviceRole
         .from("itemLedger")
@@ -427,14 +434,16 @@ export const setIssueStatus = defineServiceFn({
         .eq("companyId", companyId)
         .limit(1);
       if (posted.error) {
-        return new InternalFailure("Failed to update issue status", {
+        return new InternalFailure({
+          message: "Failed to update issue status",
           cause: posted.error
         });
       }
       if (posted.data.length > 0) {
-        return new RuleRefusal(
-          "This NCR posted inventory transactions and can't be reopened. Create a correcting entry instead."
-        );
+        return new RuleRefusal({
+          message:
+            "This NCR posted inventory transactions and can't be reopened. Create a correcting entry instead."
+        });
       }
     }
 
@@ -448,12 +457,15 @@ export const setIssueStatus = defineServiceFn({
     });
     if (update.error) {
       const refusal = raisedText(update.error);
-      if (refusal) return new RuleRefusal(refusal, { cause: update.error });
-      return new InternalFailure("Failed to update issue status", {
+      if (refusal)
+        return new RuleRefusal({ message: refusal, cause: update.error });
+      return new InternalFailure({
+        message: "Failed to update issue status",
         cause: update.error
       });
     }
-    if (update.data.length === 0) return new NotFoundRefusal("Issue not found");
+    if (update.data.length === 0)
+      return new NotFoundRefusal({ message: "Issue not found" });
 
     await service.notifyIssue(
       ctx,
@@ -506,7 +518,8 @@ export const completeIssue = defineServiceFn({
       }
     );
     if (result.error) {
-      return new RuleRefusal(result.error.message ?? "Failed to close NCR", {
+      return new RuleRefusal({
+        message: result.error.message ?? "Failed to close NCR",
         cause: result.error
       });
     }
@@ -562,7 +575,8 @@ export const setIssueTaskStatus = defineServiceFn({
       userId
     });
     if (update.error) {
-      return new InternalFailure("Failed to update status", {
+      return new InternalFailure({
+        message: "Failed to update status",
         cause: update.error
       });
     }
@@ -616,11 +630,12 @@ export const setIssueTaskSupplier = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (result.error) {
-      return new InternalFailure("Failed to update task supplier", {
+      return new InternalFailure({
+        message: "Failed to update task supplier",
         cause: result.error
       });
     }
-    if (!result.data) return new NotFoundRefusal("Task not found");
+    if (!result.data) return new NotFoundRefusal({ message: "Task not found" });
     return { id };
   }
 });
@@ -643,7 +658,8 @@ export const setIssueActionDueDate = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .select("id")
     );
-    if (error) return new InternalFailure(error.message, { cause: error });
+    if (error)
+      return new InternalFailure({ message: error.message, cause: error });
     return { id };
   }
 });
@@ -667,7 +683,8 @@ export const reorderIssueActionTasks = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (tasks.error) {
-      return new InternalFailure("Failed to update sort order", {
+      return new InternalFailure({
+        message: "Failed to update sort order",
         cause: tasks.error
       });
     }
@@ -680,7 +697,7 @@ export const reorderIssueActionTasks = defineServiceFn({
       others.length > 0 ||
       tasks.data.length !== ids.length
     ) {
-      return new RuleRefusal("The tasks must belong to one issue");
+      return new RuleRefusal({ message: "The tasks must belong to one issue" });
     }
 
     await updateSortOrder(ctx.asSystem.pg, {
@@ -738,10 +755,10 @@ export const updateIssueItemField = defineServiceFn({
     // Without this, an update against a missing row matches nothing and
     // still reports success.
     if (parent.error || !parent.data) {
-      return new NotFoundRefusal("Issue item not found");
+      return new NotFoundRefusal({ message: "Issue item not found" });
     }
     if (isIssueLocked(parent.data.nonConformance?.status)) {
-      return new RuleRefusal(service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
     if (input.field === "quantity") {
@@ -752,7 +769,8 @@ export const updateIssueItemField = defineServiceFn({
         quantity: input.value,
         expectedQuantity: input.expectedQuantity
       });
-      if (result.error) return new RuleRefusal(result.error.message);
+      if (result.error)
+        return new RuleRefusal({ message: result.error.message });
       return { id: input.id };
     }
 
@@ -769,7 +787,8 @@ export const updateIssueItemField = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure("Failed to update issue item", {
+      return new InternalFailure({
+        message: "Failed to update issue item",
         cause: update.error
       });
     }
@@ -807,7 +826,8 @@ export const createIssueAssociation = defineServiceFn({
     const userId = ctx.auditUserId;
     const failed = (noun: string, cause?: unknown) => {
       logger.error("Failed to create association", { error: cause });
-      return new InternalFailure(`Failed to create issue ${noun}`, {
+      return new InternalFailure({
+        message: `Failed to create issue ${noun}`,
         cause: cause
       });
     };
@@ -819,9 +839,9 @@ export const createIssueAssociation = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (issue.error) return failed("association", issue.error);
-    if (!issue.data) return new NotFoundRefusal("Issue not found");
+    if (!issue.data) return new NotFoundRefusal({ message: "Issue not found" });
     if (isIssueLocked(issue.data.status)) {
-      return new RuleRefusal(service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
     // These link tables' foreign keys take any company's row.
@@ -870,7 +890,7 @@ export const createIssueAssociation = defineServiceFn({
         });
         if (!linked.ok) {
           return linked.refusal
-            ? new RuleRefusal(linked.refusal)
+            ? new RuleRefusal({ message: linked.refusal })
             : failed("inbound inspection");
         }
         break;
@@ -978,21 +998,22 @@ export const draftIssueSupplierReturn = defineServiceFn({
       ]);
 
     if (issue.error) {
-      return new NotFoundRefusal("Failed to load issue", {
+      return new NotFoundRefusal({
+        message: "Failed to load issue",
         cause: issue.error
       });
     }
     if (issue.data.status === "Closed") {
-      return new RuleRefusal("Issue is already closed");
+      return new RuleRefusal({ message: "Issue is already closed" });
     }
 
     const returnRows = (itemRows.data ?? []).filter(
       (row) => row.disposition === "Return to Supplier"
     );
     if (returnRows.length === 0) {
-      return new RuleRefusal(
-        "No disposition rows are set to Return to Supplier"
-      );
+      return new RuleRefusal({
+        message: "No disposition rows are set to Return to Supplier"
+      });
     }
 
     // Supplier: explicit choice → the single associated supplier → the
@@ -1004,7 +1025,8 @@ export const draftIssueSupplierReturn = defineServiceFn({
         .eq("id", explicitSupplierId)
         .eq("companyId", companyId)
         .maybeSingle();
-      if (!supplier.data) return new NotFoundRefusal("Supplier not found");
+      if (!supplier.data)
+        return new NotFoundRefusal({ message: "Supplier not found" });
     }
     let supplierId = explicitSupplierId ?? null;
     if (!supplierId) {
@@ -1037,9 +1059,9 @@ export const draftIssueSupplierReturn = defineServiceFn({
       }
     }
     if (!supplierId) {
-      return new RuleRefusal(
-        "Could not resolve a single supplier — select one explicitly"
-      );
+      return new RuleRefusal({
+        message: "Could not resolve a single supplier — select one explicitly"
+      });
     }
 
     // Tracked-entity provenance against the resolved supplier. Provenance is
@@ -1072,9 +1094,10 @@ export const draftIssueSupplierReturn = defineServiceFn({
         (receipt) => receipt.supplierId && receipt.supplierId !== supplierId
       );
       if (foreign) {
-        return new RuleRefusal(
-          "A tracked entity on this issue was received from a different supplier"
-        );
+        return new RuleRefusal({
+          message:
+            "A tracked entity on this issue was received from a different supplier"
+        });
       }
     }
 
@@ -1238,7 +1261,8 @@ export const draftIssueSupplierReturn = defineServiceFn({
       locationId: issue.data.locationId ?? undefined
     });
     if (returnOrder.error || !returnOrder.data) {
-      return new InternalFailure("Failed to create supplier return", {
+      return new InternalFailure({
+        message: "Failed to create supplier return",
         cause: returnOrder.error
       });
     }
@@ -1260,7 +1284,10 @@ export const draftIssueSupplierReturn = defineServiceFn({
       const suffix = deleted.error
         ? ` The draft return ${purchaseReturnOrderReadableId} could not be removed — delete it manually before retrying.`
         : "";
-      return new InternalFailure(`${message}${suffix}`, { cause: cause });
+      return new InternalFailure({
+        message: `${message}${suffix}`,
+        cause: cause
+      });
     };
 
     // Every line and its picks FIRST; the coverage rows LAST, in one batch,
@@ -1369,7 +1396,10 @@ export const createManualInspection = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (created.error) {
-      return new RuleRefusal(created.error.message, { cause: created.error });
+      return new RuleRefusal({
+        message: created.error.message,
+        cause: created.error
+      });
     }
     return { id: created.data.id, inspectionId: created.data.inspectionId };
   }
@@ -1395,7 +1425,10 @@ export const deleteManualInspection = defineServiceFn({
       companyId: ctx.company.id
     });
     if (deleted.error) {
-      return new RuleRefusal(deleted.error.message, { cause: deleted.error });
+      return new RuleRefusal({
+        message: deleted.error.message,
+        cause: deleted.error
+      });
     }
     return { id: deleted.data.id };
   }
@@ -1423,7 +1456,8 @@ export const cancelManualInspection = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (cancelled.error) {
-      return new RuleRefusal(cancelled.error.message, {
+      return new RuleRefusal({
+        message: cancelled.error.message,
         cause: cancelled.error
       });
     }
@@ -1479,10 +1513,10 @@ export const rejectInspection = defineServiceFn({
         requireOpen
       });
       if (decided.error) {
-        return new RuleRefusal(
-          decided.error.message || "Failed to reject lot",
-          { cause: decided.error }
-        );
+        return new RuleRefusal({
+          message: decided.error.message || "Failed to reject lot",
+          cause: decided.error
+        });
       }
 
       const writeOff = decided.data?.writeOff;
@@ -1503,11 +1537,10 @@ export const rejectInspection = defineServiceFn({
           })
         );
         if (isServiceError(posted)) {
-          return refusal(
-            posted.category,
-            `The lot was not rejected: its inventory write-off could not post. ${posted.message}`,
-            { cause: posted }
-          );
+          return refusal(posted.category, {
+            message: `The lot was not rejected: its inventory write-off could not post. ${posted.message}`,
+            cause: posted
+          });
         }
       }
       return decided.data;
@@ -1583,12 +1616,13 @@ export const partialInspection = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (lot.error) {
-      return new InternalFailure("Failed to read the inspection", {
+      return new InternalFailure({
+        message: "Failed to read the inspection",
         cause: lot.error
       });
     }
     if (!lot.data) {
-      return new NotFoundRefusal("Inspection not found");
+      return new NotFoundRefusal({ message: "Inspection not found" });
     }
     const trackingType = lot.data.item?.itemTrackingType;
     const untracked = trackingType === "Inventory";
@@ -1614,7 +1648,8 @@ export const partialInspection = defineServiceFn({
         .not("trackedEntityId", "is", null)
         .limit(1);
       if (failed.error) {
-        return new InternalFailure("Failed to read the lot's failed units", {
+        return new InternalFailure({
+          message: "Failed to read the lot's failed units",
           cause: failed.error
         });
       }
@@ -1628,12 +1663,13 @@ export const partialInspection = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (receipt.error) {
-        return new InternalFailure("Failed to read the lot's receipt", {
+        return new InternalFailure({
+          message: "Failed to read the lot's receipt",
           cause: receipt.error
         });
       }
       if (receipt.data?.status === "Voided") {
-        return new RuleRefusal("This lot's receipt was voided.");
+        return new RuleRefusal({ message: "This lot's receipt was voided." });
       }
     }
 
@@ -1651,7 +1687,7 @@ export const partialInspection = defineServiceFn({
         id,
         nonConformanceTypeId
       });
-      if (missing) return new RuleRefusal(missing);
+      if (missing) return new RuleRefusal({ message: missing });
     }
 
     let rejectedQuantity: number | null;
@@ -1686,10 +1722,10 @@ export const partialInspection = defineServiceFn({
             return { id, issueId: link?.nonConformanceId ?? null };
           }
         }
-        return new RuleRefusal(
-          partial.error?.message ?? "Failed to mark the lot partial",
-          { cause: partial.error }
-        );
+        return new RuleRefusal({
+          message: partial.error?.message ?? "Failed to mark the lot partial",
+          cause: partial.error
+        });
       }
       rejectedQuantity = partial.data.rejectedQuantity;
     }
@@ -1709,10 +1745,10 @@ export const partialInspection = defineServiceFn({
         .eq("status", "Failed")
         .not("trackedEntityId", "is", null);
       if (failed.error) {
-        return new InternalFailure(
-          "Lot marked partial, but failed to read its failed units",
-          { cause: failed.error }
-        );
+        return new InternalFailure({
+          message: "Lot marked partial, but failed to read its failed units",
+          cause: failed.error
+        });
       }
       const failedRows = failed.data ?? [];
       trackedEntityIds = failedRows
@@ -1745,11 +1781,11 @@ export const partialInspection = defineServiceFn({
       }
       return ncrMissing
         ? opened
-        : refusal(
-            opened.category,
-            "Lot marked partial, but its NCR did not open. Use Open NCR.",
-            { cause: opened }
-          );
+        : refusal(opened.category, {
+            message:
+              "Lot marked partial, but its NCR did not open. Use Open NCR.",
+            cause: opened
+          });
     }
     return { id, issueId: opened.issueId, ncrOpened: true };
   }
@@ -1773,7 +1809,10 @@ export const acceptInspection = defineServiceFn({
       requireSource: ["Receipt", "Manual"]
     });
     if (accepted.error) {
-      return new RuleRefusal(accepted.error.message, { cause: accepted.error });
+      return new RuleRefusal({
+        message: accepted.error.message,
+        cause: accepted.error
+      });
     }
     return { id: accepted.data.id };
   }
@@ -1791,7 +1830,10 @@ export const recordInspectionSample = defineServiceFn({
       inspectedBy: ctx.auditUserId
     });
     if (saved.error) {
-      return new RuleRefusal(saved.error.message, { cause: saved.error });
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
     }
     return saved.data;
   }
@@ -1809,7 +1851,10 @@ export const recordInspectionMeasurement = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (saved.error) {
-      return new RuleRefusal(saved.error.message, { cause: saved.error });
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
     }
     return saved.data;
   }
@@ -1829,7 +1874,10 @@ export const setInspectionGauge = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (saved.error) {
-      return new RuleRefusal(saved.error.message, { cause: saved.error });
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
     }
     return saved.data;
   }
@@ -1854,7 +1902,10 @@ export const setInspectionDocument = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (changed.error) {
-      return new RuleRefusal(changed.error.message, { cause: changed.error });
+      return new RuleRefusal({
+        message: changed.error.message,
+        cause: changed.error
+      });
     }
     return changed.data;
   }
@@ -1916,9 +1967,9 @@ export const saveInspectionDocument = defineServiceFn({
       (!drawingPath.startsWith(`${companyId}/`) ||
         isUnsafeStoragePath(drawingPath))
     ) {
-      return new ValidationRefusal(
-        "The drawing must be a file in this company's storage"
-      );
+      return new ValidationRefusal({
+        message: "The drawing must be a file in this company's storage"
+      });
     }
 
     let features: InspectionSaveFeaturesPayload =
@@ -1931,9 +1982,9 @@ export const saveInspectionDocument = defineServiceFn({
       balloons = geometry.data;
     } else if (input.balloons || input.anchors) {
       if (input.balloons && !input.anchors) {
-        return new ValidationRefusal(
-          "Legacy balloons payload requires anchors"
-        );
+        return new ValidationRefusal({
+          message: "Legacy balloons payload requires anchors"
+        });
       }
       const translated = service.translateLegacyInspectionSavePayload(
         input.anchors!,
@@ -1975,7 +2026,8 @@ export const saveInspectionDocument = defineServiceFn({
         return service.inspectionDocumentWriteRefusal(ctx, id);
       }
       if (sampling.error) {
-        return new InternalFailure("Failed to save default sampling", {
+        return new InternalFailure({
+          message: "Failed to save default sampling",
           cause: sampling.error
         });
       }
@@ -1998,7 +2050,10 @@ export const saveInspectionDocument = defineServiceFn({
           }
         );
       } catch (err) {
-        return new InternalFailure("Failed to save parameters", { cause: err });
+        return new InternalFailure({
+          message: "Failed to save parameters",
+          cause: err
+        });
       }
       if (!parameters) return service.inspectionDocumentWriteRefusal(ctx, id);
     }
@@ -2015,10 +2070,13 @@ export const saveInspectionDocument = defineServiceFn({
       balloons
     });
     if (saved.error || !saved.data) {
-      return new RuleRefusal(
-        service.rpcErrorMessage(saved.error, "Failed to save inspection plan"),
-        { cause: saved.error }
-      );
+      return new RuleRefusal({
+        message: service.rpcErrorMessage(
+          saved.error,
+          "Failed to save inspection plan"
+        ),
+        cause: saved.error
+      });
     }
     return {
       ...(saved.data as {
@@ -2057,7 +2115,8 @@ export const setInspectionDocumentName = defineServiceFn({
       .eq("status", "Draft")
       .select("id");
     if (updated.error) {
-      return new InternalFailure("Failed to update the inspection name", {
+      return new InternalFailure({
+        message: "Failed to update the inspection name",
         cause: updated.error
       });
     }
@@ -2095,7 +2154,8 @@ export const setInspectionDocumentWorkInstruction = defineServiceFn({
       .eq("status", "Draft")
       .select("id");
     if (updated.error) {
-      return new InternalFailure("Failed to update the work instructions", {
+      return new InternalFailure({
+        message: "Failed to update the work instructions",
         cause: updated.error
       });
     }
@@ -2135,7 +2195,8 @@ export const attachInspectionDocumentModel = defineServiceFn({
     // The path comes from the caller: it must be the one minted for this
     // model, inside this tenant's storage prefix.
     if (!isModelUploadPath(ctx.company.id, modelId, path)) {
-      return new RuleRefusal("Failed to record the model", {
+      return new RuleRefusal({
+        message: "Failed to record the model",
         cause: {
           message: "Invalid model path"
         }
@@ -2162,22 +2223,25 @@ export const attachInspectionDocumentModel = defineServiceFn({
         }
       );
     } catch (error) {
-      return new InternalFailure("Failed to attach the model", {
+      return new InternalFailure({
+        message: "Failed to attach the model",
         cause: error
       });
     }
     if (!attached.ok) {
       switch (attached.reason) {
         case "notFound":
-          return new NotFoundRefusal("The inspection plan could not be found");
+          return new NotFoundRefusal({
+            message: "The inspection plan could not be found"
+          });
         case "locked":
-          return new RuleRefusal(
-            `This inspection plan version is ${attached.status}. Make a new version to change it.`
-          );
+          return new RuleRefusal({
+            message: `This inspection plan version is ${attached.status}. Make a new version to change it.`
+          });
         case "hasDrawing":
-          return new RuleRefusal(
-            "This inspection plan already has a drawing or a model"
-          );
+          return new RuleRefusal({
+            message: "This inspection plan already has a drawing or a model"
+          });
       }
     }
     return { id, modelUploadId: modelId };
@@ -2217,7 +2281,8 @@ export const updateQualityDocumentField = defineServiceFn({
     };
     const written = (result: { error: unknown }) =>
       result.error
-        ? new InternalFailure("Failed to update the document", {
+        ? new InternalFailure({
+            message: "Failed to update the document",
             cause: result.error
           })
         : { ids };
@@ -2234,7 +2299,7 @@ export const updateQualityDocumentField = defineServiceFn({
     }
 
     if (typeof value !== "string") {
-      return new ValidationRefusal("Invalid form data");
+      return new ValidationRefusal({ message: "Invalid form data" });
     }
 
     if (field === "name" || field === "content") {
@@ -2249,7 +2314,7 @@ export const updateQualityDocumentField = defineServiceFn({
 
     const status = value as (typeof qualityDocumentStatus.states)[number];
     if (!qualityDocumentStatus.states.includes(status)) {
-      return new ValidationRefusal("Invalid status");
+      return new ValidationRefusal({ message: "Invalid status" });
     }
     // These documents drive service-role approval writes below — this
     // company's documents only.
@@ -2259,7 +2324,8 @@ export const updateQualityDocumentField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (documents.error) {
-      return new InternalFailure("Failed to load the documents", {
+      return new InternalFailure({
+        message: "Failed to load the documents",
         cause: documents.error
       });
     }
@@ -2277,7 +2343,8 @@ export const updateQualityDocumentField = defineServiceFn({
         onlyRequesterOrApprover: status === "Draft"
       });
       if (cancelled.error) {
-        return new RuleRefusal(cancelled.error.message, {
+        return new RuleRefusal({
+          message: cancelled.error.message,
           cause: cancelled.error
         });
       }
@@ -2334,7 +2401,7 @@ export const decideQualityDocumentApproval = defineServiceFn({
           : result.error.code === "forbidden"
             ? "forbidden"
             : "internal",
-        result.error.message
+        { message: result.error.message }
       );
     }
 
@@ -2381,15 +2448,16 @@ export const seedQualityDocuments = defineServiceFn({
       client.from("company").select("name").eq("id", companyId).single()
     ]);
     if (current.error) {
-      return new InternalFailure(current.error.message, {
+      return new InternalFailure({
+        message: current.error.message,
         cause: current.error
       });
     }
     if (current.data.length > 0) {
-      return new RuleRefusal("Documents already exist");
+      return new RuleRefusal({ message: "Documents already exist" });
     }
     if (company.error || !company.data) {
-      return new NotFoundRefusal("Company not found");
+      return new NotFoundRefusal({ message: "Company not found" });
     }
 
     // Loaded here, not at import: the templates are a large literal that
@@ -2407,7 +2475,8 @@ export const seedQualityDocuments = defineServiceFn({
       }))
     );
     if (inserted.error) {
-      return new InternalFailure(inserted.error.message, {
+      return new InternalFailure({
+        message: inserted.error.message,
         cause: inserted.error
       });
     }
@@ -2443,7 +2512,8 @@ export const updateIssueWorkflowField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (error) {
-      return new InternalFailure("Failed to update the workflow", {
+      return new InternalFailure({
+        message: "Failed to update the workflow",
         cause: error
       });
     }
@@ -2496,7 +2566,7 @@ export const createRisk = defineServiceFn({
         input.assignee
       ))
     ) {
-      return new RuleRefusal("Choose an employee of this company");
+      return new RuleRefusal({ message: "Choose an employee of this company" });
     }
     const referenceRefused = await service.riskReferenceRefusal(ctx, input);
     if (referenceRefused) return referenceRefused;
@@ -2508,7 +2578,8 @@ export const createRisk = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure("Failed to create risk", {
+      return new InternalFailure({
+        message: "Failed to create risk",
         cause: result.error
       });
     }
@@ -2540,7 +2611,8 @@ export const updateRisk = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const previous = unwrap(ctx, await service.getRisk(client, id));
     if (isServiceError(previous)) return previous;
-    if (!previous) return new NotFoundRefusal("The risk could not be found");
+    if (!previous)
+      return new NotFoundRefusal({ message: "The risk could not be found" });
     const posted = assignee || null;
     const assigneeChanged = posted !== (previous.assignee ?? null);
     const newAssignee = assigneeChanged ? posted : null;
@@ -2551,7 +2623,7 @@ export const updateRisk = defineServiceFn({
       newAssignee &&
       !(await isActiveCompanyEmployee(client, ctx.company.id, newAssignee))
     ) {
-      return new RuleRefusal("Choose an employee of this company");
+      return new RuleRefusal({ message: "Choose an employee of this company" });
     }
     // Only a changed reference is checked, as the assignee is.
     const sourceChanged =
@@ -2575,7 +2647,8 @@ export const updateRisk = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure("Failed to update risk", {
+      return new InternalFailure({
+        message: "Failed to update risk",
         cause: result.error
       });
     }
@@ -2608,7 +2681,8 @@ export const setScarTaskStatus = defineServiceFn({
       type: "action"
     });
     if (update.error) {
-      return new InternalFailure("Failed to update task status", {
+      return new InternalFailure({
+        message: "Failed to update task status",
         cause: update.error
       });
     }
@@ -2637,7 +2711,8 @@ export const updateScarTaskNotes = defineServiceFn({
       type: "action"
     });
     if (update.error) {
-      return new InternalFailure("Failed to update content", {
+      return new InternalFailure({
+        message: "Failed to update content",
         cause: update.error
       });
     }
@@ -2765,7 +2840,7 @@ export const deleteIssueAssociation = defineServiceFn({
       input.type,
       input.associationId
     );
-    if (result.error) return new RuleRefusal(result.error.message);
+    if (result.error) return new RuleRefusal({ message: result.error.message });
     return result;
   }
 });
@@ -3760,11 +3835,13 @@ export const updateGauge = defineServiceFn({
       datesSent ? getCompanyTimeZone(client, ctx.company.id) : null
     ]);
     if (stored.error) {
-      return new InternalFailure("Failed to load the gauge", {
+      return new InternalFailure({
+        message: "Failed to load the gauge",
         cause: stored.error
       });
     }
-    if (!stored.data) return new NotFoundRefusal("Gauge not found");
+    if (!stored.data)
+      return new NotFoundRefusal({ message: "Gauge not found" });
     const dates = {
       lastCalibrationDate: service.sentOrStored(
         input.lastCalibrationDate,
@@ -4013,13 +4090,14 @@ export const updateIssue = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (issue.error) {
-      return new InternalFailure("Failed to update issue", {
+      return new InternalFailure({
+        message: "Failed to update issue",
         cause: issue.error
       });
     }
-    if (!issue.data) return new NotFoundRefusal("Issue not found");
+    if (!issue.data) return new NotFoundRefusal({ message: "Issue not found" });
     if (isIssueLocked(issue.data.status)) {
-      return new RuleRefusal(service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
     return unwrap(
       ctx,
@@ -4106,7 +4184,9 @@ export const updateIssueWorkflow = defineServiceFn({
       payload(ctx, input).forUpdate() as never
     );
     if (updated.error?.code === NOT_APPLIED_CODE) {
-      return new NotFoundRefusal("The workflow could not be found");
+      return new NotFoundRefusal({
+        message: "The workflow could not be found"
+      });
     }
     const saved = unwrap(ctx, updated);
     if (isServiceError(saved)) return saved;
@@ -4661,14 +4741,16 @@ export const deleteInspectionDocument = defineServiceFn({
         ctx.company.id
       );
     } catch (err) {
-      return new InternalFailure("Failed to delete inspection plan", {
+      return new InternalFailure({
+        message: "Failed to delete inspection plan",
         cause: err
       });
     }
     if (!deleted) {
-      return new NotFoundRefusal("Inspection plan not found");
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
-    if ("refused" in deleted) return new RuleRefusal(deleted.refused);
+    if ("refused" in deleted)
+      return new RuleRefusal({ message: deleted.refused });
     if (deleted.storagePath) {
       const removed = await storage(ctx.asSystem.supabase)
         .company(ctx.company.id)
@@ -4704,12 +4786,13 @@ export const getInspectionDocumentVersions = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (plan.error) {
-      return new InternalFailure("Failed to load the inspection plan", {
+      return new InternalFailure({
+        message: "Failed to load the inspection plan",
         cause: plan.error
       });
     }
     if (!plan.data) {
-      return new NotFoundRefusal("Inspection plan not found");
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
     return unwrap(
       ctx,
@@ -4747,12 +4830,13 @@ export const createInspectionDocumentVersion = defineServiceFn({
         userId: ctx.auditUserId
       });
     } catch (err) {
-      return new InternalFailure("Failed to create a new version", {
+      return new InternalFailure({
+        message: "Failed to create a new version",
         cause: err
       });
     }
     if (!created) {
-      return new NotFoundRefusal("Inspection plan not found");
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
     return created;
   }
@@ -4782,12 +4866,13 @@ export const activateInspectionDocumentVersion = defineServiceFn({
         { id: input.id, companyId: ctx.company.id, userId: ctx.auditUserId }
       );
     } catch (err) {
-      return new InternalFailure("Failed to publish the version", {
+      return new InternalFailure({
+        message: "Failed to publish the version",
         cause: err
       });
     }
     if (!activated) {
-      return new NotFoundRefusal("Inspection plan not found");
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
     }
     return activated;
   }

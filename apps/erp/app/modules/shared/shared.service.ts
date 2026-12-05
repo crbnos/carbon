@@ -1135,11 +1135,13 @@ export async function withOperationStandards<T extends OperationStandards>(
   ]);
   const failed = process.error ?? workCenters.error ?? supplierProcess?.error;
   if (failed) {
-    return new InternalFailure("Failed to read the process defaults", {
+    return new InternalFailure({
+      message: "Failed to read the process defaults",
       cause: failed
     });
   }
-  if (!process.data) return new NotFoundRefusal("Process not found");
+  if (!process.data)
+    return new NotFoundRefusal({ message: "Process not found" });
 
   const centers = (workCenters.data ?? []).map((row) =>
     "workCenter" in row
@@ -1147,7 +1149,7 @@ export async function withOperationStandards<T extends OperationStandards>(
       : (row as WorkCenterStandards)
   );
   if (operation.workCenterId && centers.length === 0) {
-    return new NotFoundRefusal("Work center not found");
+    return new NotFoundRefusal({ message: "Work center not found" });
   }
   return fillOperationStandards(operation, {
     processStandardFactor: process.data.defaultStandardFactor,
@@ -1187,11 +1189,13 @@ export async function setOperationWorkInstruction(
     .select("id")
     .maybeSingle();
   if (updated.error) {
-    return new InternalFailure("Failed to save the work instruction", {
+    return new InternalFailure({
+      message: "Failed to save the work instruction",
       cause: updated.error
     });
   }
-  if (!updated.data) return new NotFoundRefusal("Operation not found");
+  if (!updated.data)
+    return new NotFoundRefusal({ message: "Operation not found" });
   return { id: updated.data.id };
 }
 
@@ -1661,10 +1665,9 @@ export async function refuseUnlessOwned(
     return null;
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;
-    return refusal(
-      thrown.status === 404 ? "notFound" : "internal",
-      await thrown.text()
-    );
+    return refusal(thrown.status === 404 ? "notFound" : "internal", {
+      message: await thrown.text()
+    });
   }
 }
 
@@ -1686,13 +1689,13 @@ export function refuseKeyWithout(
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ");
   const gates = "anyOf" in required ? required.anyOf : [required];
-  return new ForbiddenRefusal(
-    `This API key needs ${
+  return new ForbiddenRefusal({
+    message: `This API key needs ${
       gates.length === 1
         ? named(gates[0]!)
         : `one of ${gates.map(named).join("; ")}`
     } to do this`
-  );
+  });
 }
 
 /**
@@ -2177,11 +2180,13 @@ export async function editableActionTask(
       actionId,
       ctx.company.id
     );
-    return refusal ? new RuleRefusal(refusal) : task;
+    return refusal ? new RuleRefusal({ message: refusal }) : task;
   }
   if (entityType !== "changeOrderActionTask") return task;
 
-  const notFound = new NotFoundRefusal("Could not find change notice");
+  const notFound = new NotFoundRefusal({
+    message: "Could not find change notice"
+  });
   if (!task.parentId) return notFound;
   const notice = await client
     .from("changeOrder")
@@ -2191,7 +2196,9 @@ export async function editableActionTask(
     .maybeSingle();
   if (notice.error || !notice.data) return notFound;
   if (!canEditChangeNoticeWorkflow(notice.data.status)) {
-    return new RuleRefusal(changeNoticeLockedMessage(notice.data.status));
+    return new RuleRefusal({
+      message: changeNoticeLockedMessage(notice.data.status)
+    });
   }
   return task;
 }

@@ -1185,6 +1185,6 @@ export function timeCardError(
   message: string
 ) {
   return "code" in error
-    ? new InternalFailure(message, { cause: error })
-    : new RuleRefusal(error.message);
+    ? new InternalFailure({ message: message, cause: error })
+    : new RuleRefusal({ message: error.message });
 }

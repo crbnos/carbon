@@ -43,7 +43,7 @@ import {
   changeOrderStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
-import type { DatabaseClient } from "@carbon/database/postgrest";
+import { type DatabaseClient, Result } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
@@ -4989,70 +4989,69 @@ export async function createMakeMethodVersion(
     if (canActivate.error) return { data: null, error: canActivate.error };
   }
 
-  try {
-    const draftId = await withTransaction(db, async (trx) => {
-      // Read under the lock an activation takes: the source goes Active only
-      // while no other version of the item is.
-      const setActive =
-        activate &&
-        !(
-          await sharedPostings.lockItemMakeMethods(trx, {
-            itemIds: [source.data.itemId],
-            companyId
+  const created = await Result.tryPromise({
+    try: () =>
+      withTransaction(db, async (trx) => {
+        // Read under the lock an activation takes: the source goes Active only
+        // while no other version of the item is.
+        const setActive =
+          activate &&
+          !(
+            await sharedPostings.lockItemMakeMethods(trx, {
+              itemIds: [source.data.itemId],
+              companyId
+            })
+          ).some(
+            (method) => method.id !== copyFromId && method.status === "Active"
+          );
+
+        const draft = await trx
+          .insertInto("makeMethod")
+          .values({
+            itemId: source.data.itemId,
+            customFields: toJson(source.data.customFields),
+            tags: source.data.tags,
+            changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
+            status: "Draft",
+            version,
+            companyId,
+            createdBy
           })
-        ).some(
-          (method) => method.id !== copyFromId && method.status === "Active"
-        );
+          .returning("id")
+          .executeTakeFirstOrThrow();
 
-      const draft = await trx
-        .insertInto("makeMethod")
-        .values({
-          itemId: source.data.itemId,
-          customFields: toJson(source.data.customFields),
-          tags: source.data.tags,
-          changeOrderId: args.changeOrderId ?? source.data.changeOrderId,
-          status: "Draft",
-          version,
+        if (setActive) {
+          // A source set Active meanwhile, or archived behind a newer Active, is
+          // not outranked by the new Draft either: nothing to refuse.
+          await trx
+            .updateTable("makeMethod")
+            .set({ status: "Active" })
+            .where("id", "=", copyFromId)
+            .where("companyId", "=", companyId)
+            .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
+            .execute();
+        }
+
+        const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
+          sourceId: copyFromId,
+          targetId: draft.id,
+          billOfMaterial: true,
+          billOfProcess: true,
+          parameters: true,
+          tools: true,
+          steps: true,
+          workInstructions: true,
           companyId,
-          createdBy
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+          userId: createdBy
+        });
+        if (copy.error) throw copy.error;
 
-      if (setActive) {
-        // A source set Active meanwhile, or archived behind a newer Active, is
-        // not outranked by the new Draft either: nothing to refuse.
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", copyFromId)
-          .where("companyId", "=", companyId)
-          .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
-          .execute();
-      }
-
-      const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
-        sourceId: copyFromId,
-        targetId: draft.id,
-        billOfMaterial: true,
-        billOfProcess: true,
-        parameters: true,
-        tools: true,
-        steps: true,
-        workInstructions: true,
-        companyId,
-        userId: createdBy
-      });
-      if (copy.error) throw copy.error;
-
-      return draft.id;
-    });
-
-    return {
-      data: { id: draftId, itemId: source.data.itemId, type: source.data.type },
-      error: null
-    };
-  } catch (error) {
+        return draft.id;
+      }),
+    catch: (error) => error
+  });
+  if (created.isErr()) {
+    const { error } = created;
     // The copy's refusal, with the status its category is read from.
     if (error instanceof ServerFnError) return { data: null, error };
     // A taken version number is the caller's to retry.
@@ -5066,6 +5065,15 @@ export async function createMakeMethodVersion(
     }
     return { data: null, error: writeError(error) };
   }
+
+  return {
+    data: {
+      id: created.value,
+      itemId: source.data.itemId,
+      type: source.data.type
+    },
+    error: null
+  };
 }
 
 /**
@@ -11535,7 +11543,7 @@ export function itemRule<const L extends GateLevel, const K extends string>(
 /**
  * `itemRule` for an input field that holds an item id or a make method id
  * (`copyMethod`'s source and target), which no single row rule can name:
- * `run` checks it with `refusalOf`.
+ * `run` checks it with `ctx.check`.
  */
 export function itemOrMethodRule<
   const L extends GateLevel,
@@ -12524,12 +12532,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return new ConflictRefusal(error.message);
+    return new ConflictRefusal({ message: error.message });
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return new RuleRefusal(error.message);
+    return new RuleRefusal({ message: error.message });
   }
-  return new InternalFailure(fallback, { cause: error });
+  return new InternalFailure({ message: fallback, cause: error });
 }
 
 /**
@@ -12553,7 +12561,8 @@ export async function reorderMethodRows(
     )
     .eq("companyId", companyId);
   if (rows.error) {
-    return new InternalFailure("Failed to update sort order", {
+    return new InternalFailure({
+      message: "Failed to update sort order",
       cause: rows.error
     });
   }
@@ -12566,7 +12575,9 @@ export async function reorderMethodRows(
     others.length > 0 ||
     rows.data.length !== updates.length
   ) {
-    return new RuleRefusal("The rows must belong to one make method");
+    return new RuleRefusal({
+      message: "The rows must belong to one make method"
+    });
   }
 
   const lock = await checkRevisionLock(ctx.asCaller.supabase, {
@@ -12574,7 +12585,7 @@ export async function reorderMethodRows(
     id: makeMethodId,
     companyId
   });
-  if (!lock.ok) return new RuleRefusal(lock.message);
+  if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
   await updateSortOrder(ctx.asSystem.pg, {
     table,
@@ -12635,7 +12646,9 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return new RuleRefusal(`${unreleasedIssue} A job cannot be made for it.`);
+    return new RuleRefusal({
+      message: `${unreleasedIssue} A job cannot be made for it.`
+    });
   }
 
   if (job.fixedAssetClassId || job.fixedAssetId) {
@@ -12649,7 +12662,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return new RuleRefusal(itemError);
+    if (itemError) return new RuleRefusal({ message: itemError });
   }
   return null;
 }
@@ -12665,7 +12678,7 @@ export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
     id: targetId,
     companyId: ctx.company.id
   });
-  return lock.ok ? null : new RuleRefusal(lock.message);
+  return lock.ok ? null : new RuleRefusal({ message: lock.message });
 }
 
 // Demand projection

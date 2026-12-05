@@ -28,6 +28,7 @@ import {
   warehouseTransferStatus
 } from "@carbon/database/lifecycle";
 import * as materialRequests from "@carbon/database/material-request";
+import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
 import { syncReceiptBatchQuantities } from "@carbon/database/receipt-batch-numbers";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
@@ -175,7 +176,8 @@ export const createReceipt = defineServiceFn({
         .limit(1)
         .maybeSingle();
       if (existing.error) {
-        return new InternalFailure("Failed to check for an existing receipt", {
+        return new InternalFailure({
+          message: "Failed to check for an existing receipt",
           cause: existing.error
         });
       }
@@ -276,11 +278,13 @@ export const updateReceipt = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to load receipt", {
+      return new InternalFailure({
+        message: "Failed to load receipt",
         cause: current.error
       });
     }
-    if (!current.data) return new NotFoundRefusal(RECEIPT_NOT_FOUND);
+    if (!current.data)
+      return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
 
     const sourceChanged =
       current.data.sourceDocument !== receipt.sourceDocument ||
@@ -289,9 +293,10 @@ export const updateReceipt = defineServiceFn({
       current.data.sourceDocument === "Rental Agreement" ||
       receipt.sourceDocument === "Rental Agreement";
     if (isRental && sourceChanged) {
-      return new RuleRefusal(
-        "A rental receipt keeps its rental agreement. Create it from the agreement."
-      );
+      return new RuleRefusal({
+        message:
+          "A rental receipt keeps its rental agreement. Create it from the agreement."
+      });
     }
 
     const rebuild =
@@ -299,9 +304,10 @@ export const updateReceipt = defineServiceFn({
       (sourceChanged || current.data.locationId !== receipt.locationId);
     // A rebuild replaces the lines: on a posted receipt, the posted ones.
     if (rebuild && current.data.status !== "Draft") {
-      return new RuleRefusal(
-        "Only a Draft receipt can change its source document or location"
-      );
+      return new RuleRefusal({
+        message:
+          "Only a Draft receipt can change its source document or location"
+      });
     }
     if (!rebuild) {
       const updated = await service.upsertReceipt(ctx.asCaller.supabase, {
@@ -310,7 +316,8 @@ export const updateReceipt = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
       if (updated.error) {
-        return new InternalFailure("Failed to update receipt", {
+        return new InternalFailure({
+          message: "Failed to update receipt",
           cause: updated.error
         });
       }
@@ -353,7 +360,7 @@ export const updateReceipt = defineServiceFn({
       }
     })();
     if (!created) {
-      return new ValidationRefusal("Unsupported source document");
+      return new ValidationRefusal({ message: "Unsupported source document" });
     }
     if (created.error || !created.data) {
       return service.serverFnFailure(
@@ -425,12 +432,15 @@ export const postReceipt = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle()
     ]);
-    if (!receipt.data) return new NotFoundRefusal(RECEIPT_NOT_FOUND);
+    if (!receipt.data)
+      return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
     if (receipt.data.status === "Posted") {
-      return new ConflictRefusal("This receipt has already been posted");
+      return new ConflictRefusal({
+        message: "This receipt has already been posted"
+      });
     }
     if (receipt.data.status === "Voided") {
-      return new ConflictRefusal("This receipt has been voided");
+      return new ConflictRefusal({ message: "This receipt has been voided" });
     }
 
     if (receipt.data.sourceDocument === "Purchase Order") {
@@ -448,7 +458,7 @@ export const postReceipt = defineServiceFn({
         locationId: receipt.data.locationId,
         lines: lines.data ?? []
       });
-      if (refused) return new RuleRefusal(refused);
+      if (refused) return new RuleRefusal({ message: refused });
     }
 
     const isTransfer = receipt.data.sourceDocument === "Inbound Transfer";
@@ -516,14 +526,15 @@ export const postReceipt = defineServiceFn({
       .in("status", receiptStatus.from("Pending", ["Draft", "Pending"]))
       .select("id");
     if (pending.error) {
-      return new InternalFailure("Failed to post receipt", {
+      return new InternalFailure({
+        message: "Failed to post receipt",
         cause: pending.error
       });
     }
     if (!pending.data?.length) {
-      return new ConflictRefusal(
-        receiptStatus.refusal(receipt.data.status, "Pending")
-      );
+      return new ConflictRefusal({
+        message: receiptStatus.refusal(receipt.data.status, "Pending")
+      });
     }
 
     // Only from Pending: a concurrent post that won must stay Posted.
@@ -546,7 +557,7 @@ export const postReceipt = defineServiceFn({
         });
       if (linesMissingSerials.length > 0) {
         await backToDraft();
-        return new RuleRefusal("Serial numbers are missing");
+        return new RuleRefusal({ message: "Serial numbers are missing" });
       }
       const posted = await invokePosting(
         ctx,
@@ -566,13 +577,15 @@ export const postReceipt = defineServiceFn({
               posted.error,
               posted.error.message || "Failed to post receipt"
             )
-          : new InternalFailure("Failed to post receipt", {
+          : new InternalFailure({
+              message: "Failed to post receipt",
               cause: posted.error
             });
       }
     } catch (thrown) {
       await backToDraft();
-      failure = new InternalFailure("Failed to post receipt", {
+      failure = new InternalFailure({
+        message: "Failed to post receipt",
         cause: thrown
       });
     }
@@ -657,18 +670,21 @@ export const voidReceipt = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (receipt.error) {
-      return new InternalFailure("Failed to void receipt", {
+      return new InternalFailure({
+        message: "Failed to void receipt",
         cause: receipt.error
       });
     }
-    if (!receipt.data) return new NotFoundRefusal("Receipt not found");
+    if (!receipt.data)
+      return new NotFoundRefusal({ message: "Receipt not found" });
     if (receipt.data.status !== "Posted") {
-      return new RuleRefusal("Can only void posted receipts");
+      return new RuleRefusal({ message: "Can only void posted receipts" });
     }
     if (receipt.data.invoiced) {
-      return new RuleRefusal(
-        "Cannot void a receipt created by a purchase invoice. Void the invoice instead."
-      );
+      return new RuleRefusal({
+        message:
+          "Cannot void a receipt created by a purchase invoice. Void the invoice instead."
+      });
     }
 
     const voided = await invokePosting(
@@ -688,7 +704,8 @@ export const voidReceipt = defineServiceFn({
             voided.error,
             voided.error.message || "Failed to void receipt"
           )
-        : new InternalFailure("Failed to void receipt", {
+        : new InternalFailure({
+            message: "Failed to void receipt",
             cause: voided.error
           });
     }
@@ -723,13 +740,18 @@ export const splitReceiptLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to split line", { cause: line.error });
+      return new InternalFailure({
+        message: "Failed to split line",
+        cause: line.error
+      });
     }
     if (!line.data?.receipt) {
-      return new NotFoundRefusal("The receipt line could not be found");
+      return new NotFoundRefusal({
+        message: "The receipt line could not be found"
+      });
     }
     if (line.data.receipt.status !== "Draft") {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
 
     const split = await invokeCreate(ctx, {
@@ -774,15 +796,18 @@ export const updateReceiptLines = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (lines.error) {
-      return new InternalFailure("Failed to load receipt lines", {
+      return new InternalFailure({
+        message: "Failed to load receipt lines",
         cause: lines.error
       });
     }
     if (lines.data.length !== new Set(ids).size) {
-      return new NotFoundRefusal("The receipt line could not be found");
+      return new NotFoundRefusal({
+        message: "The receipt line could not be found"
+      });
     }
     if (lines.data.some((line) => line.receipt?.status !== "Draft")) {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
     const receiptIds = [...new Set(lines.data.map((line) => line.receiptId))];
     // Each edit holds its receipts Draft (FOR SHARE) while it writes. A post
@@ -803,7 +828,9 @@ export const updateReceiptLines = defineServiceFn({
     if (field === "receivedQuantity") {
       const receivedQuantity = Number(value || 0);
       if (!Number.isFinite(receivedQuantity)) {
-        return new ValidationRefusal("Received quantity must be a number");
+        return new ValidationRefusal({
+          message: "Received quantity must be a number"
+        });
       }
       if (
         receivedQuantity < 0 &&
@@ -812,7 +839,9 @@ export const updateReceiptLines = defineServiceFn({
             line.requiresInspection && Number(line.orderQuantity ?? 0) >= 0
         )
       ) {
-        return new ValidationRefusal("Received quantity cannot be negative");
+        return new ValidationRefusal({
+          message: "Received quantity cannot be negative"
+        });
       }
       // Drop serials beyond the new quantity in the same transaction.
       try {
@@ -866,9 +895,10 @@ export const updateReceiptLines = defineServiceFn({
             }
             return true;
           });
-        if (!held) return new RuleRefusal(RECEIPT_LOCKED);
+        if (!held) return new RuleRefusal({ message: RECEIPT_LOCKED });
       } catch (error) {
-        return new InternalFailure("Failed to update receipt lines", {
+        return new InternalFailure({
+          message: "Failed to update receipt lines",
           cause: error
         });
       }
@@ -897,7 +927,9 @@ export const updateReceiptLines = defineServiceFn({
           .execute()
       ]);
       if (!unit) {
-        return new NotFoundRefusal("The storage unit could not be found");
+        return new NotFoundRefusal({
+          message: "The storage unit could not be found"
+        });
       }
       if (
         lines.some(
@@ -905,9 +937,9 @@ export const updateReceiptLines = defineServiceFn({
             (line.locationId ?? line.receiptLocationId) !== unit.locationId
         )
       ) {
-        return new ValidationRefusal(
-          "Choose a storage unit at the receipt's location"
-        );
+        return new ValidationRefusal({
+          message: "Choose a storage unit at the receipt's location"
+        });
       }
     }
 
@@ -926,9 +958,10 @@ export const updateReceiptLines = defineServiceFn({
           .execute();
         return true;
       });
-      if (!held) return new RuleRefusal(RECEIPT_LOCKED);
+      if (!held) return new RuleRefusal({ message: RECEIPT_LOCKED });
     } catch (error) {
-      return new InternalFailure("Failed to update receipt lines", {
+      return new InternalFailure({
+        message: "Failed to update receipt lines",
         cause: error
       });
     }
@@ -960,10 +993,14 @@ export const updateReceiptFixedAssetLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error || !line.data?.receipt) {
-      return new NotFoundRefusal("The receipt line could not be found");
+      return new NotFoundRefusal({
+        message: "The receipt line could not be found"
+      });
     }
     if (line.data.receipt.status !== "Draft") {
-      return new RuleRefusal("A posted receipt can no longer be changed");
+      return new RuleRefusal({
+        message: "A posted receipt can no longer be changed"
+      });
     }
 
     const update = await requireAffected(
@@ -978,7 +1015,8 @@ export const updateReceiptFixedAssetLine = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure("Failed to update the line", {
+      return new InternalFailure({
+        message: "Failed to update the line",
         cause: update.error
       });
     }
@@ -1021,12 +1059,13 @@ export const setReceiptLineBatch = defineServiceFn({
     ]);
     if (line instanceof Error) return line;
     if (receipt.error) {
-      return new InternalFailure("Failed to load receipt", {
+      return new InternalFailure({
+        message: "Failed to load receipt",
         cause: receipt.error
       });
     }
     if (receipt.data?.status !== "Draft") {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
 
     let trackedEntityId = input.trackedEntityId;
@@ -1040,16 +1079,18 @@ export const setReceiptLineBatch = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (entity.error || !entity.data) {
-        return new NotFoundRefusal("The tracked entity could not be found");
+        return new NotFoundRefusal({
+          message: "The tracked entity could not be found"
+        });
       }
       const attributes = (entity.data.attributes ?? {}) as Record<
         string,
         unknown
       >;
       if (attributes["Receipt Line"] !== input.receiptLineId) {
-        return new ValidationRefusal(
-          "The tracked entity is not this receipt line's batch"
-        );
+        return new ValidationRefusal({
+          message: "The tracked entity is not this receipt line's batch"
+        });
       }
     } else {
       const existing = await ctx.asCaller.supabase
@@ -1059,7 +1100,8 @@ export const setReceiptLineBatch = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (existing.error) {
-        return new InternalFailure("Failed to query batch number", {
+        return new InternalFailure({
+          message: "Failed to query batch number",
           cause: existing.error
         });
       }
@@ -1078,7 +1120,8 @@ export const setReceiptLineBatch = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure("Failed to update tracking", {
+      return new InternalFailure({
+        message: "Failed to update tracking",
         cause: updated.error
       });
     }
@@ -1119,49 +1162,58 @@ export const setReceiptLineSerial = defineServiceFn({
       receiptLineId: input.receiptLineId,
       index: input.index
     };
-    let saved: service.ReceiptSerialBoxResult;
-    try {
-      saved = await service.saveReceiptSerialBox(ctx.asSystem.pg, {
-        ...box,
-        receiptId: input.receiptId,
-        itemId: line.itemId ?? "",
-        serialNumber: input.serialNumber.trim(),
-        expiryDate: input.expiryDate,
-        properties: input.properties
-      });
-    } catch (error) {
+    const result = await Result.tryPromise({
+      try: () =>
+        service.saveReceiptSerialBox(ctx.asSystem.pg, {
+          ...box,
+          receiptId: input.receiptId,
+          itemId: line.itemId ?? "",
+          serialNumber: input.serialNumber.trim(),
+          expiryDate: input.expiryDate,
+          properties: input.properties
+        }),
+      catch: (error) => error
+    });
+    if (result.isErr()) {
       // The position shows a value that did not save; empty it so its
       // previous serial cannot post in its place.
-      await service
-        .clearReceiptSerialBox(ctx.asSystem.pg, box)
-        .catch((clearError) =>
-          logger.error("Failed to clear the serial box", {
-            ...box,
-            error: clearError
-          })
-        );
-      if (classify(error)?.kind === "duplicate") {
-        return new ConflictRefusal(
-          "Serial number already exists for this item"
-        );
+      const cleared = await Result.tryPromise({
+        try: () => service.clearReceiptSerialBox(ctx.asSystem.pg, box),
+        catch: (error) => error
+      });
+      if (cleared.isErr()) {
+        logger.error("Failed to clear the serial box", {
+          ...box,
+          error: cleared.error
+        });
       }
-      return new InternalFailure("Failed to update tracking", { cause: error });
+      if (classify(result.error)?.kind === "duplicate") {
+        return new ConflictRefusal({
+          message: "Serial number already exists for this item"
+        });
+      }
+      return new InternalFailure({
+        message: "Failed to update tracking",
+        cause: result.error
+      });
     }
 
+    const saved = result.value;
     if (!saved.ok) {
       switch (saved.reason) {
         case "notFound":
-          return new NotFoundRefusal(RECEIPT_NOT_FOUND);
+          return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
         case "locked":
-          return new RuleRefusal(RECEIPT_LOCKED);
+          return new RuleRefusal({ message: RECEIPT_LOCKED });
         case "unit":
-          return new ConflictRefusal(
-            "Serial number already belongs to an existing unit"
-          );
+          return new ConflictRefusal({
+            message: "Serial number already belongs to an existing unit"
+          });
         case "box":
-          return new ConflictRefusal(
-            "Serial number is already used for a different item or position"
-          );
+          return new ConflictRefusal({
+            message:
+              "Serial number is already used for a different item or position"
+          });
       }
     }
     return { receiptLineId: input.receiptLineId, index: input.index };
@@ -1203,22 +1255,27 @@ export const setReceiptLineSerialProperties = defineServiceFn({
         properties: input.properties
       });
     } catch (error) {
-      return new InternalFailure("Failed to update tracking", { cause: error });
+      return new InternalFailure({
+        message: "Failed to update tracking",
+        cause: error
+      });
     }
     if (!saved.ok) {
       switch (saved.reason) {
         case "notFound":
-          return new NotFoundRefusal(RECEIPT_NOT_FOUND);
+          return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
         case "locked":
-          return new RuleRefusal(RECEIPT_LOCKED);
+          return new RuleRefusal({ message: RECEIPT_LOCKED });
         case "notSerial":
-          return new RuleRefusal(
-            "Serial properties can only be set on a serial-tracked line"
-          );
+          return new RuleRefusal({
+            message:
+              "Serial properties can only be set on a serial-tracked line"
+          });
         case "noUnits":
-          return new RuleRefusal(
-            "Enter a serial number first. The properties are saved on the line's serials."
-          );
+          return new RuleRefusal({
+            message:
+              "Enter a serial number first. The properties are saved on the line's serials."
+          });
       }
     }
     return { receiptLineId: input.receiptLineId };
@@ -1267,15 +1324,15 @@ export const assignReceiptReturnEntity = defineServiceFn({
     ]);
     if (returnLine instanceof Error) return returnLine;
     if (receipt.data?.status !== "Draft") {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
     if (!entity.data) {
-      return new ValidationRefusal("Tracked entity not found");
+      return new ValidationRefusal({ message: "Tracked entity not found" });
     }
     if (entity.data.status !== "Consumed") {
-      return new RuleRefusal(
-        "Only shipped (consumed) entities can be returned"
-      );
+      return new RuleRefusal({
+        message: "Only shipped (consumed) entities can be returned"
+      });
     }
 
     // "Which serial is it" lives on the receipt: the return order does not
@@ -1291,14 +1348,14 @@ export const assignReceiptReturnEntity = defineServiceFn({
       !orderLine.data ||
       orderLine.data.salesReturnOrderId !== returnLine.returnOrderId
     ) {
-      return new ValidationRefusal(
-        "Return line does not belong to this receipt's return order"
-      );
+      return new ValidationRefusal({
+        message: "Return line does not belong to this receipt's return order"
+      });
     }
     if (entity.data.itemId !== orderLine.data.itemId) {
-      return new ValidationRefusal(
-        "Entity is a different item than this return line"
-      );
+      return new ValidationRefusal({
+        message: "Entity is a different item than this return line"
+      });
     }
 
     const attributes = (entity.data.attributes ?? {}) as Record<
@@ -1324,7 +1381,9 @@ export const assignReceiptReturnEntity = defineServiceFn({
             .maybeSingle()
         : { data: null };
     if (!shippedToCustomer.data) {
-      return new RuleRefusal("Entity was not shipped to this customer");
+      return new RuleRefusal({
+        message: "Entity was not shipped to this customer"
+      });
     }
 
     // Overwriting another OPEN return receipt's claim would strip a validated
@@ -1352,9 +1411,9 @@ export const assignReceiptReturnEntity = defineServiceFn({
         otherReceipt.data.sourceDocument === "Sales Return Order" &&
         otherReceipt.data.status === "Draft"
       ) {
-        return new ConflictRefusal(
-          `Entity is already assigned on receipt ${otherReceipt.data.receiptId}. Remove it there first.`
-        );
+        return new ConflictRefusal({
+          message: `Entity is already assigned on receipt ${otherReceipt.data.receiptId}. Remove it there first.`
+        });
       }
     }
 
@@ -1402,7 +1461,8 @@ export const assignReceiptReturnEntity = defineServiceFn({
         .select("id")
     );
     if (assigned.error) {
-      return new InternalFailure("Failed to update tracking", {
+      return new InternalFailure({
+        message: "Failed to update tracking",
         cause: assigned.error
       });
     }
@@ -1445,10 +1505,10 @@ export const removeReceiptReturnEntity = defineServiceFn({
     ]);
     if (returnLine instanceof Error) return returnLine;
     if (receipt.data?.status !== "Draft") {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
     if (!entity.data) {
-      return new ValidationRefusal("Tracked entity not found");
+      return new ValidationRefusal({ message: "Tracked entity not found" });
     }
 
     const attributes = (entity.data.attributes ?? {}) as Record<
@@ -1456,7 +1516,9 @@ export const removeReceiptReturnEntity = defineServiceFn({
       unknown
     >;
     if (attributes["Receipt Line"] !== receiptLineId) {
-      return new RuleRefusal("Entity is not assigned to this receipt line");
+      return new RuleRefusal({
+        message: "Entity is not assigned to this receipt line"
+      });
     }
 
     const cleared = await requireAffected(
@@ -1472,7 +1534,8 @@ export const removeReceiptReturnEntity = defineServiceFn({
         .select("id")
     );
     if (cleared.error) {
-      return new InternalFailure("Failed to update tracking", {
+      return new InternalFailure({
+        message: "Failed to update tracking",
         cause: cleared.error
       });
     }
@@ -1528,10 +1591,10 @@ export const createShipment = defineServiceFn({
         locationId
       );
       if (location.error) {
-        return new InternalFailure(
-          "Failed to load the sales order's location",
-          { cause: location.error }
-        );
+        return new InternalFailure({
+          message: "Failed to load the sales order's location",
+          cause: location.error
+        });
       }
       locationId = location.data ?? undefined;
     }
@@ -1540,7 +1603,7 @@ export const createShipment = defineServiceFn({
       !locationId &&
       (sourceDocument === "Sales Order" || sourceDocument === "Purchase Order")
     ) {
-      return new RuleRefusal(NO_DEFAULT_LOCATION);
+      return new RuleRefusal({ message: NO_DEFAULT_LOCATION });
     }
 
     // One open draft per return order, agreement or contract: a second Ship
@@ -1562,7 +1625,8 @@ export const createShipment = defineServiceFn({
         .limit(1)
         .maybeSingle();
       if (existing.error) {
-        return new InternalFailure("Failed to check for an existing shipment", {
+        return new InternalFailure({
+          message: "Failed to check for an existing shipment",
           cause: existing.error
         });
       }
@@ -1673,11 +1737,13 @@ export const updateShipment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to load shipment", {
+      return new InternalFailure({
+        message: "Failed to load shipment",
         cause: current.error
       });
     }
-    if (!current.data) return new NotFoundRefusal(SHIPMENT_NOT_FOUND);
+    if (!current.data)
+      return new NotFoundRefusal({ message: SHIPMENT_NOT_FOUND });
 
     const sourceChanged =
       current.data.sourceDocument !== shipment.sourceDocument ||
@@ -1689,14 +1755,16 @@ export const updateShipment = defineServiceFn({
       current.data.sourceDocument === "Customer Contract" ||
       shipment.sourceDocument === "Customer Contract";
     if (isContract && sourceChanged) {
-      return new RuleRefusal(
-        "A contract delivery keeps its contract. Create it from the contract."
-      );
+      return new RuleRefusal({
+        message:
+          "A contract delivery keeps its contract. Create it from the contract."
+      });
     }
     if (isRental && sourceChanged) {
-      return new RuleRefusal(
-        "A rental shipment keeps its rental agreement. Create it from the agreement."
-      );
+      return new RuleRefusal({
+        message:
+          "A rental shipment keeps its rental agreement. Create it from the agreement."
+      });
     }
 
     const rebuild =
@@ -1705,9 +1773,10 @@ export const updateShipment = defineServiceFn({
       (sourceChanged || current.data.locationId !== shipment.locationId);
     // A rebuild replaces the lines: on a posted shipment, the posted ones.
     if (rebuild && current.data.status !== "Draft") {
-      return new RuleRefusal(
-        "Only a Draft shipment can change its source document or location"
-      );
+      return new RuleRefusal({
+        message:
+          "Only a Draft shipment can change its source document or location"
+      });
     }
     if (!rebuild) {
       const updated = await service.upsertShipment(ctx.asCaller.supabase, {
@@ -1716,7 +1785,8 @@ export const updateShipment = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
       if (updated.error) {
-        return new InternalFailure("Failed to update shipment", {
+        return new InternalFailure({
+          message: "Failed to update shipment",
           cause: updated.error
         });
       }
@@ -1765,9 +1835,9 @@ export const updateShipment = defineServiceFn({
       }
     })();
     if (!created) {
-      return new ValidationRefusal(
-        `Unsupported source document: ${shipment.sourceDocument}`
-      );
+      return new ValidationRefusal({
+        message: `Unsupported source document: ${shipment.sourceDocument}`
+      });
     }
     if (created.error || !created.data) {
       return service.serverFnFailure(
@@ -1850,10 +1920,11 @@ export const postShipment = defineServiceFn({
     // outside this company stops here.
     if (!shipment.data) {
       logger.error("Shipment not found for company", { companyId, shipmentId });
-      return new NotFoundRefusal(SHIPMENT_NOT_FOUND);
+      return new NotFoundRefusal({ message: SHIPMENT_NOT_FOUND });
     }
     if (lines.error) {
-      return new InternalFailure("Failed to load the shipment's lines", {
+      return new InternalFailure({
+        message: "Failed to load the shipment's lines",
         cause: lines.error
       });
     }
@@ -1957,10 +2028,10 @@ export const postShipment = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (tagged.error) {
-      return new InternalFailure(
-        "Failed to load the shipment's tracked units",
-        { cause: tagged.error }
-      );
+      return new InternalFailure({
+        message: "Failed to load the shipment's tracked units",
+        cause: tagged.error
+      });
     }
     // A unit tagged to a deleted line is not on the shipment.
     const entities = utils.liveShipmentTags(
@@ -1997,9 +2068,9 @@ export const postShipment = defineServiceFn({
       const ids = expired.map((e) => e.readableId ?? e.id).join(", ");
       const batches = expired.length === 1 ? "batch" : "batches";
       if (policy === "Block" || policy === "BlockWithOverride") {
-        return new RuleRefusal(
-          `Cannot post shipment with expired ${batches}: ${ids}`
-        );
+        return new RuleRefusal({
+          message: `Cannot post shipment with expired ${batches}: ${ids}`
+        });
       }
       warning = `Posted shipment with expired ${batches}: ${ids}`;
     }
@@ -2019,12 +2090,12 @@ export const postShipment = defineServiceFn({
             .eq("companyId", companyId)
             .maybeSingle()
         : null;
-      return new RuleRefusal(
-        utils.serialShortfallMessage(
+      return new RuleRefusal({
+        message: utils.serialShortfallMessage(
           shortfall,
           item?.data?.readableIdWithRevision
         )
-      );
+      });
     }
 
     const pending = await ctx.asCaller.supabase
@@ -2035,12 +2106,15 @@ export const postShipment = defineServiceFn({
       .in("status", shipmentStatus.from("Pending", ["Draft", "Pending"]))
       .select("id");
     if (pending.error) {
-      return new InternalFailure("Failed to post shipment", {
+      return new InternalFailure({
+        message: "Failed to post shipment",
         cause: pending.error
       });
     }
     if (!pending.data?.length) {
-      return new ConflictRefusal(shipmentStatus.refusal(null, "Pending"));
+      return new ConflictRefusal({
+        message: shipmentStatus.refusal(null, "Pending")
+      });
     }
 
     // Only from Pending: a concurrent post that won must stay Posted.
@@ -2073,7 +2147,8 @@ export const postShipment = defineServiceFn({
       splitEntityIds = posted.data?.splitEntityIds ?? [];
     } catch (thrown) {
       await backToDraft();
-      failure = new InternalFailure("Failed to post shipment", {
+      failure = new InternalFailure({
+        message: "Failed to post shipment",
         cause: thrown
       });
     }
@@ -2151,13 +2226,15 @@ export const voidShipment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (shipment.error) {
-      return new InternalFailure("Failed to void shipment", {
+      return new InternalFailure({
+        message: "Failed to void shipment",
         cause: shipment.error
       });
     }
-    if (!shipment.data) return new NotFoundRefusal(SHIPMENT_NOT_FOUND);
+    if (!shipment.data)
+      return new NotFoundRefusal({ message: SHIPMENT_NOT_FOUND });
     if (shipment.data.status !== "Posted") {
-      return new RuleRefusal("Can only void posted shipments");
+      return new RuleRefusal({ message: "Can only void posted shipments" });
     }
 
     const voided = await invokePosting(
@@ -2207,13 +2284,18 @@ export const splitShipmentLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to split line", { cause: line.error });
+      return new InternalFailure({
+        message: "Failed to split line",
+        cause: line.error
+      });
     }
     if (!line.data?.shipment) {
-      return new NotFoundRefusal("The shipment line could not be found");
+      return new NotFoundRefusal({
+        message: "The shipment line could not be found"
+      });
     }
     if (line.data.shipment.status !== "Draft") {
-      return new RuleRefusal(SHIPMENT_LOCKED);
+      return new RuleRefusal({ message: SHIPMENT_LOCKED });
     }
 
     const split = await invokeCreate(ctx, {
@@ -2256,15 +2338,18 @@ export const updateShipmentLines = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (lines.error) {
-      return new InternalFailure("Failed to load shipment lines", {
+      return new InternalFailure({
+        message: "Failed to load shipment lines",
         cause: lines.error
       });
     }
     if (lines.data.length !== new Set(ids).size) {
-      return new NotFoundRefusal("The shipment line could not be found");
+      return new NotFoundRefusal({
+        message: "The shipment line could not be found"
+      });
     }
     if (lines.data.some((line) => line.shipment?.status !== "Draft")) {
-      return new RuleRefusal(SHIPMENT_LOCKED);
+      return new RuleRefusal({ message: SHIPMENT_LOCKED });
     }
 
     const update = await ctx.asCaller.supabase
@@ -2281,7 +2366,8 @@ export const updateShipmentLines = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return new InternalFailure("Failed to update shipment lines", {
+      return new InternalFailure({
+        message: "Failed to update shipment lines",
         cause: update.error
       });
     }
@@ -2311,10 +2397,14 @@ export const updateShipmentFixedAssetLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error || !line.data?.shipment) {
-      return new NotFoundRefusal("The shipment line could not be found");
+      return new NotFoundRefusal({
+        message: "The shipment line could not be found"
+      });
     }
     if (line.data.shipment.status !== "Draft") {
-      return new RuleRefusal("A posted shipment can no longer be changed");
+      return new RuleRefusal({
+        message: "A posted shipment can no longer be changed"
+      });
     }
 
     const update = await requireAffected(
@@ -2333,7 +2423,8 @@ export const updateShipmentFixedAssetLine = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure("Failed to update the line", {
+      return new InternalFailure({
+        message: "Failed to update the line",
         cause: update.error
       });
     }
@@ -2400,22 +2491,25 @@ export const assignShipmentLineEntity = defineServiceFn({
         .single()
     ]);
     if (entity.error) {
-      return new NotFoundRefusal("Tracked entity not found", {
+      return new NotFoundRefusal({
+        message: "Tracked entity not found",
         cause: entity.error
       });
     }
     // A failed lookup must not fall back to "Available": that would refuse a
     // legitimate On Hold return-to-customer assignment.
     if (shipment.error) {
-      return new InternalFailure("Failed to load shipment", {
+      return new InternalFailure({
+        message: "Failed to load shipment",
         cause: shipment.error
       });
     }
     if (shipment.data.status !== "Draft") {
-      return new RuleRefusal(SHIPMENT_LOCKED);
+      return new RuleRefusal({ message: SHIPMENT_LOCKED });
     }
     if (line.error) {
-      return new InternalFailure("Failed to load shipment line", {
+      return new InternalFailure({
+        message: "Failed to load shipment line",
         cause: line.error
       });
     }
@@ -2424,9 +2518,9 @@ export const assignShipmentLineEntity = defineServiceFn({
       line.data.itemId &&
       entity.data.itemId !== line.data.itemId
     ) {
-      return new ValidationRefusal(
-        "Tracked entity does not match the line's item"
-      );
+      return new ValidationRefusal({
+        message: "Tracked entity does not match the line's item"
+      });
     }
 
     // The statuses this source may ship (`shippableEntityStatuses`): a
@@ -2457,21 +2551,23 @@ export const assignShipmentLineEntity = defineServiceFn({
               .maybeSingle()
           : { data: null, error: null };
       if (provenance.error) {
-        return new InternalFailure("Failed to verify the entity's provenance", {
+        return new InternalFailure({
+          message: "Failed to verify the entity's provenance",
           cause: provenance.error
         });
       }
       if (!provenance.data) {
-        return new RuleRefusal(
-          "Tracked entity was not received on this return order and cannot ship back on it"
-        );
+        return new RuleRefusal({
+          message:
+            "Tracked entity was not received on this return order and cannot ship back on it"
+        });
       }
     }
 
     if (!allowedStatuses.includes(entity.data.status)) {
-      return new RuleRefusal(
-        `Tracked entity is not available. Current status: ${entity.data.status}`
-      );
+      return new RuleRefusal({
+        message: `Tracked entity is not available. Current status: ${entity.data.status}`
+      });
     }
 
     // Rejected alone is not provenance either: a rejected unit goes back only
@@ -2494,14 +2590,16 @@ export const assignShipmentLineEntity = defineServiceFn({
               .maybeSingle()
           : { data: null, error: null };
       if (provenance.error) {
-        return new InternalFailure("Failed to verify the entity's provenance", {
+        return new InternalFailure({
+          message: "Failed to verify the entity's provenance",
           cause: provenance.error
         });
       }
       if (!provenance.data) {
-        return new RuleRefusal(
-          "Rejected tracked entity was not received from this supplier and cannot be returned to it"
-        );
+        return new RuleRefusal({
+          message:
+            "Rejected tracked entity was not received from this supplier and cannot be returned to it"
+        });
       }
     }
 
@@ -2511,7 +2609,7 @@ export const assignShipmentLineEntity = defineServiceFn({
       input.trackingType === "batch" &&
       round(entity.data.quantity) < round(input.quantity)
     ) {
-      return new RuleRefusal("Batch has insufficient quantity");
+      return new RuleRefusal({ message: "Batch has insufficient quantity" });
     }
 
     const serviceRole = ctx.asSystem.supabase;
@@ -2533,14 +2631,15 @@ export const assignShipmentLineEntity = defineServiceFn({
       .eq("status", entity.data.status)
       .select("id");
     if (updated.error) {
-      return new InternalFailure("Failed to assign the tracked entity", {
+      return new InternalFailure({
+        message: "Failed to assign the tracked entity",
         cause: updated.error
       });
     }
     if (!updated.data?.length) {
-      return new ConflictRefusal(
-        `Tracked entity is no longer ${entity.data.status}`
-      );
+      return new ConflictRefusal({
+        message: `Tracked entity is no longer ${entity.data.status}`
+      });
     }
 
     // Only now is the slot's previous entity cleared: for a batch any other
@@ -2643,7 +2742,7 @@ export const createStockTransfer = defineServiceFn({
       items.map((item) => [item.id, item.itemTrackingType])
     );
     if (input.some((line) => !trackingByItem.has(line.itemId))) {
-      return new NotFoundRefusal("Item not found");
+      return new NotFoundRefusal({ message: "Item not found" });
     }
     const lines = input.map((line) => ({
       ...line,
@@ -2659,7 +2758,7 @@ export const createStockTransfer = defineServiceFn({
         isSameStorageUnit(line.fromStorageUnitId, line.toStorageUnitId)
       )
     ) {
-      return new ValidationRefusal(SAME_STORAGE_UNIT_MESSAGE);
+      return new ValidationRefusal({ message: SAME_STORAGE_UNIT_MESSAGE });
     }
     // A transfer moves stock within one location of this company.
     const unitIds = [
@@ -2688,11 +2787,12 @@ export const createStockTransfer = defineServiceFn({
             .where("locationId", "=", locationId)
             .execute()
     ]);
-    if (!location) return new NotFoundRefusal("Location not found");
+    if (!location)
+      return new NotFoundRefusal({ message: "Location not found" });
     if (units.length !== unitIds.length) {
-      return new ValidationRefusal(
-        "A storage unit is not at the transfer's location"
-      );
+      return new ValidationRefusal({
+        message: "A storage unit is not at the transfer's location"
+      });
     }
     if (
       lines.some(
@@ -2702,9 +2802,9 @@ export const createStockTransfer = defineServiceFn({
           line.quantity !== 1
       )
     ) {
-      return new ValidationRefusal(
-        "A line that names a serial unit moves exactly one"
-      );
+      return new ValidationRefusal({
+        message: "A line that names a serial unit moves exactly one"
+      });
     }
 
     const rules = await service.storageRuleViolations(
@@ -2733,7 +2833,8 @@ export const createStockTransfer = defineServiceFn({
       customFields
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create stock transfer", {
+      return new InternalFailure({
+        message: "Failed to create stock transfer",
         cause: created.error
       });
     }
@@ -2852,19 +2953,24 @@ export const pickAllStockTransferLines = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (transfer.error) {
-      return new InternalFailure("Failed to load stock transfer", {
+      return new InternalFailure({
+        message: "Failed to load stock transfer",
         cause: transfer.error
       });
     }
     if (!transfer.data) {
-      return new NotFoundRefusal("The stock transfer could not be found");
+      return new NotFoundRefusal({
+        message: "The stock transfer could not be found"
+      });
     }
     if (transfer.data.status === "Completed") {
-      return new RuleRefusal("Cannot pick from a completed stock transfer.");
+      return new RuleRefusal({
+        message: "Cannot pick from a completed stock transfer."
+      });
     }
     // Release runs the storage rules; picking a Draft would step past them.
     if (transfer.data.status === "Draft") {
-      return new RuleRefusal(service.STOCK_TRANSFER_NOT_RELEASED);
+      return new RuleRefusal({ message: service.STOCK_TRANSFER_NOT_RELEASED });
     }
     try {
       const pickedLineIds = await service.pickUntrackedStockTransferLines(
@@ -2879,10 +2985,12 @@ export const pickAllStockTransferLines = defineServiceFn({
     } catch (error) {
       // The locked re-read can still find it gone or Completed.
       if (error instanceof NotFoundError) {
-        return new NotFoundRefusal("The stock transfer could not be found");
+        return new NotFoundRefusal({
+          message: "The stock transfer could not be found"
+        });
       }
       if (error instanceof service.StockTransferPickRefusal) {
-        return new RuleRefusal(error.message);
+        return new RuleRefusal({ message: error.message });
       }
       throw error;
     }
@@ -2911,7 +3019,8 @@ export const getTrackedStockAtLocation = defineServiceFn({
         locationId
       });
     } catch (error) {
-      return new InternalFailure("Failed to load serial and batch stock", {
+      return new InternalFailure({
+        message: "Failed to load serial and batch stock",
         cause: error
       });
     }
@@ -2958,12 +3067,13 @@ export const assignBatchToUnnumberedStock = defineServiceFn({
       });
     } catch (error) {
       if (error instanceof NotFoundError) {
-        return new NotFoundRefusal(error.message);
+        return new NotFoundRefusal({ message: error.message });
       }
       if (error instanceof service.AssignBatchRefusal) {
-        return new RuleRefusal(error.message);
+        return new RuleRefusal({ message: error.message });
       }
-      return new InternalFailure("Failed to give the stock a batch", {
+      return new InternalFailure({
+        message: "Failed to give the stock a batch",
         cause: error
       });
     }
@@ -3006,12 +3116,15 @@ export const setStockTransferStatus = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to load stock transfer", {
+      return new InternalFailure({
+        message: "Failed to load stock transfer",
         cause: current.error
       });
     }
     if (!current.data) {
-      return new NotFoundRefusal("The stock transfer could not be found");
+      return new NotFoundRefusal({
+        message: "The stock transfer could not be found"
+      });
     }
     // Reopening unlocks completed inventory moves.
     if (
@@ -3019,19 +3132,20 @@ export const setStockTransferStatus = defineServiceFn({
       current.data.status === "Completed" &&
       !ctx.can({ "inventory.stockTransfers": "Full" })
     ) {
-      return new ForbiddenRefusal(
-        "Reopening a completed stock transfer needs the inventory delete permission"
-      );
+      return new ForbiddenRefusal({
+        message:
+          "Reopening a completed stock transfer needs the inventory delete permission"
+      });
     }
 
     // The page's Complete button rule, checked here so a refused request
     // does no rule work, and again under the lock as it is written.
     if (status === "Completed") {
       if (current.data.status === "Completed") {
-        return new RuleRefusal(COMPLETED_ALREADY);
+        return new RuleRefusal({ message: COMPLETED_ALREADY });
       }
       if (current.data.status === "Draft") {
-        return new RuleRefusal(COMPLETE_NEEDS_RELEASE);
+        return new RuleRefusal({ message: COMPLETE_NEEDS_RELEASE });
       }
       // Filtered, so a picked line past PostgREST's row cap is still found.
       const picked = await ctx.asSystem.supabase
@@ -3042,12 +3156,13 @@ export const setStockTransferStatus = defineServiceFn({
         .neq("pickedQuantity", 0)
         .limit(1);
       if (picked.error) {
-        return new InternalFailure("Failed to load stock transfer lines", {
+        return new InternalFailure({
+          message: "Failed to load stock transfer lines",
           cause: picked.error
         });
       }
       if (picked.data.length === 0) {
-        return new RuleRefusal(COMPLETE_NEEDS_PICK);
+        return new RuleRefusal({ message: COMPLETE_NEEDS_PICK });
       }
     }
 
@@ -3060,13 +3175,14 @@ export const setStockTransferStatus = defineServiceFn({
         .eq("stockTransferId", id)
         .eq("companyId", ctx.company.id);
       if (lines.error) {
-        return new InternalFailure("Failed to load stock transfer lines", {
+        return new InternalFailure({
+          message: "Failed to load stock transfer lines",
           cause: lines.error
         });
       }
 
       if (lines.data.some(service.isPutAwayMissingToUnit)) {
-        return new RuleRefusal(service.PUT_AWAY_NEEDS_TO_UNIT);
+        return new RuleRefusal({ message: service.PUT_AWAY_NEEDS_TO_UNIT });
       }
 
       const rules = await service.storageRuleViolations(
@@ -3095,13 +3211,17 @@ export const setStockTransferStatus = defineServiceFn({
         userId: ctx.auditUserId
       });
       if (refusal === "notFound") {
-        return new NotFoundRefusal("The stock transfer could not be found");
+        return new NotFoundRefusal({
+          message: "The stock transfer could not be found"
+        });
       }
       if (refusal === "status") {
-        return new RuleRefusal("The stock transfer's status has changed");
+        return new RuleRefusal({
+          message: "The stock transfer's status has changed"
+        });
       }
       if (refusal === "nothingPicked") {
-        return new RuleRefusal(COMPLETE_NEEDS_PICK);
+        return new RuleRefusal({ message: COMPLETE_NEEDS_PICK });
       }
       return { id, status };
     }
@@ -3111,7 +3231,8 @@ export const setStockTransferStatus = defineServiceFn({
       { id, status, completedAt: null, updatedBy: ctx.auditUserId }
     );
     if (update.error) {
-      return new InternalFailure("Failed to update stock transfer status", {
+      return new InternalFailure({
+        message: "Failed to update stock transfer status",
         cause: update.error
       });
     }
@@ -3147,7 +3268,7 @@ export const pickStockTransferLine = defineServiceFn({
       !trackedEntityId &&
       (line.requiresSerialTracking || line.requiresBatchTracking)
     ) {
-      return new ValidationRefusal("Tracked entity not found");
+      return new ValidationRefusal({ message: "Tracked entity not found" });
     }
     return service.postStockTransferLine(
       ctx,
@@ -3191,7 +3312,7 @@ export const unpickStockTransferLine = defineServiceFn({
       !trackedEntityId &&
       (line.requiresSerialTracking || line.requiresBatchTracking)
     ) {
-      return new ValidationRefusal("Tracked entity not found");
+      return new ValidationRefusal({ message: "Tracked entity not found" });
     }
     return service.postStockTransferLine(
       ctx,
@@ -3247,7 +3368,7 @@ export const pickStockTransferLineEntity = defineServiceFn({
       lineQuantity: Number(line.quantity ?? 0),
       pickedQuantity: Number(line.pickedQuantity ?? 0)
     });
-    if (!forward.ok) return new RuleRefusal(forward.message);
+    if (!forward.ok) return new RuleRefusal({ message: forward.message });
 
     return service.postStockTransferLine(
       ctx,
@@ -3289,21 +3410,21 @@ export const updateStockTransferLines = defineServiceFn({
       { companyId: ctx.company.id, userId: ctx.auditUserId, ids, field, value }
     );
     if (refusal === "notFound") {
-      return new NotFoundRefusal("Stock transfer line not found");
+      return new NotFoundRefusal({ message: "Stock transfer line not found" });
     }
     if (refusal === "locked") {
-      return new RuleRefusal(service.STOCK_TRANSFER_LOCKED);
+      return new RuleRefusal({ message: service.STOCK_TRANSFER_LOCKED });
     }
     if (refusal === "putAwaySource") {
-      return new RuleRefusal(service.PUT_AWAY_LINE_FIXED);
+      return new RuleRefusal({ message: service.PUT_AWAY_LINE_FIXED });
     }
     if (refusal === "same") {
-      return new ValidationRefusal(SAME_STORAGE_UNIT_MESSAGE);
+      return new ValidationRefusal({ message: SAME_STORAGE_UNIT_MESSAGE });
     }
     if (refusal === "unknownUnit") {
-      return new ValidationRefusal(
-        "The storage unit is not at the transfer's location"
-      );
+      return new ValidationRefusal({
+        message: "The storage unit is not at the transfer's location"
+      });
     }
     return { ids };
   }
@@ -3348,12 +3469,15 @@ export const setWarehouseTransferStatus = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (transfer.error) {
-      return new InternalFailure("Failed to load warehouse transfer", {
+      return new InternalFailure({
+        message: "Failed to load warehouse transfer",
         cause: transfer.error
       });
     }
     if (!transfer.data) {
-      return new NotFoundRefusal(service.WAREHOUSE_TRANSFER_NOT_FOUND);
+      return new NotFoundRefusal({
+        message: service.WAREHOUSE_TRANSFER_NOT_FOUND
+      });
     }
 
     if (WAREHOUSE_TRANSFER_COMMITS.has(status)) {
@@ -3388,12 +3512,13 @@ export const setWarehouseTransferStatus = defineServiceFn({
       ctx.auditUserId
     );
     if (update.error?.code === NOT_APPLIED_CODE) {
-      return new RuleRefusal(
-        warehouseTransferStatus.refusal(transfer.data.status, status)
-      );
+      return new RuleRefusal({
+        message: warehouseTransferStatus.refusal(transfer.data.status, status)
+      });
     }
     if (update.error) {
-      return new InternalFailure("Failed to update warehouse transfer status", {
+      return new InternalFailure({
+        message: "Failed to update warehouse transfer status",
         cause: update.error
       });
     }
@@ -3441,7 +3566,8 @@ export const createWarehouseTransferLine = defineServiceFn({
       }
     );
     if (created.error) {
-      return new InternalFailure("Failed to create warehouse transfer line", {
+      return new InternalFailure({
+        message: "Failed to create warehouse transfer line",
         cause: created.error
       });
     }
@@ -3483,7 +3609,8 @@ export const updateWarehouseTransferLine = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure("Failed to update warehouse transfer line", {
+      return new InternalFailure({
+        message: "Failed to update warehouse transfer line",
         cause: updated.error
       });
     }
@@ -3517,7 +3644,8 @@ export const removeWarehouseTransferLine = defineServiceFn({
       id
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete warehouse transfer line", {
+      return new InternalFailure({
+        message: "Failed to delete warehouse transfer line",
         cause: deleted.error
       });
     }
@@ -3559,7 +3687,8 @@ export const createInventoryCount = defineServiceFn({
       companyId
     );
     if (sequence.error || !sequence.data) {
-      return new InternalFailure("Failed to generate inventory count id", {
+      return new InternalFailure({
+        message: "Failed to generate inventory count id",
         cause: sequence.error
       });
     }
@@ -3583,7 +3712,8 @@ export const createInventoryCount = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create inventory count", {
+      return new InternalFailure({
+        message: "Failed to create inventory count",
         cause: created.error
       });
     }
@@ -3605,7 +3735,8 @@ export const createInventoryCount = defineServiceFn({
         created.data.id,
         companyId
       );
-      return new InternalFailure("Failed to generate count lines", {
+      return new InternalFailure({
+        message: "Failed to generate count lines",
         cause: error
       });
     }
@@ -3647,9 +3778,10 @@ export const createReceiptPutAway = defineServiceFn({
       .eq("id", receiptId)
       .eq("companyId", ctx.company.id)
       .maybeSingle();
-    if (!receipt.data) return new NotFoundRefusal(RECEIPT_NOT_FOUND);
+    if (!receipt.data)
+      return new NotFoundRefusal({ message: RECEIPT_NOT_FOUND });
     if (receipt.data.status !== "Posted" || !receipt.data.locationId) {
-      return new RuleRefusal(RECEIPT_NOT_PUT_AWAY_POSTED);
+      return new RuleRefusal({ message: RECEIPT_NOT_PUT_AWAY_POSTED });
     }
 
     // The rules are read before the transaction (a REST read inside it would
@@ -3660,7 +3792,7 @@ export const createReceiptPutAway = defineServiceFn({
       receiptId
     );
     if (planned.length === 0) {
-      return new RuleRefusal(NOTHING_TO_PUT_AWAY);
+      return new RuleRefusal({ message: NOTHING_TO_PUT_AWAY });
     }
     const locationId = receipt.data.locationId;
     const rules = await service.storageRuleViolations(
@@ -3689,11 +3821,12 @@ export const createReceiptPutAway = defineServiceFn({
       receiptId
     });
     if ("refusal" in result) {
-      return new RuleRefusal(
-        result.refusal === "notPosted"
-          ? RECEIPT_NOT_PUT_AWAY_POSTED
-          : NOTHING_TO_PUT_AWAY
-      );
+      return new RuleRefusal({
+        message:
+          result.refusal === "notPosted"
+            ? RECEIPT_NOT_PUT_AWAY_POSTED
+            : NOTHING_TO_PUT_AWAY
+      });
     }
     return result.created;
   }
@@ -3727,9 +3860,9 @@ export const postInventoryCount = defineServiceFn({
       ctx.company.id
     );
     if (header.data?.status !== "Pending") {
-      return new RuleRefusal(
-        "Only a confirmed (pending) count can be made effective"
-      );
+      return new RuleRefusal({
+        message: "Only a confirmed (pending) count can be made effective"
+      });
     }
 
     const posted = await invokePosting(
@@ -3847,7 +3980,7 @@ export const adjustInventory = defineServiceFn({
       ctx.company.id,
       adjustment
     );
-    if (held) return new RuleRefusal(held);
+    if (held) return new RuleRefusal({ message: held });
 
     const line = [
       {
@@ -3916,12 +4049,15 @@ export const removeStorageUnit = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (unit.error) {
-      return new InternalFailure("Failed to delete storage unit", {
+      return new InternalFailure({
+        message: "Failed to delete storage unit",
         cause: unit.error
       });
     }
     if (!unit.data) {
-      return new NotFoundRefusal("The storage unit could not be found");
+      return new NotFoundRefusal({
+        message: "The storage unit could not be found"
+      });
     }
 
     const deleted = cascade
@@ -3931,7 +4067,8 @@ export const removeStorageUnit = defineServiceFn({
         )
       : await service.deleteStorageUnit(ctx.asCaller.supabase, storageUnitId);
     if (deleted.error) {
-      return new InternalFailure("Failed to delete storage unit", {
+      return new InternalFailure({
+        message: "Failed to delete storage unit",
         cause: deleted.error
       });
     }
@@ -3975,20 +4112,23 @@ export const setPickingListStatus = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to read the picking list", {
+      return new InternalFailure({
+        message: "Failed to read the picking list",
         cause: current.error
       });
     }
-    if (!current.data) return new NotFoundRefusal("Picking list not found");
+    if (!current.data)
+      return new NotFoundRefusal({ message: "Picking list not found" });
 
     if (
       isPickingListLocked(current.data.status) &&
       !isPickingListLocked(status) &&
       !ctx.can({ "inventory.pickingLists": "Full" })
     ) {
-      return new ForbiddenRefusal(
-        "Reopening a closed picking list needs the inventory delete permission"
-      );
+      return new ForbiddenRefusal({
+        message:
+          "Reopening a closed picking list needs the inventory delete permission"
+      });
     }
 
     let finalStatus = status;
@@ -3998,17 +4138,18 @@ export const setPickingListStatus = defineServiceFn({
         getCompanySettings(client, companyId)
       ]);
       if (lines.error) {
-        return new InternalFailure("Failed to check picking list lines", {
+        return new InternalFailure({
+          message: "Failed to check picking list lines",
           cause: lines.error
         });
       }
       // Fail closed: an unreadable policy must not fall back to the
       // bypassable 'warn' default.
       if (settings.error || !settings.data) {
-        return new InternalFailure(
-          "Failed to read the picking list completion policy",
-          { cause: settings.error }
-        );
+        return new InternalFailure({
+          message: "Failed to read the picking list completion policy",
+          cause: settings.error
+        });
       }
       const finish = finishPickingList({
         unresolvedItemNames: lines.unresolved.map((line) => line.itemName),
@@ -4016,7 +4157,8 @@ export const setPickingListStatus = defineServiceFn({
         policy: settings.data.incompletePickingListPolicy,
         acknowledged: acknowledged ?? false
       });
-      if (finish.outcome === "refuse") return new RuleRefusal(finish.message);
+      if (finish.outcome === "refuse")
+        return new RuleRefusal({ message: finish.message });
       if (finish.outcome === "ask") {
         return {
           needsAcknowledgement: true as const,
@@ -4033,12 +4175,13 @@ export const setPickingListStatus = defineServiceFn({
       ctx.auditUserId
     );
     if (update.error?.code === NOT_APPLIED_CODE) {
-      return new RuleRefusal(
-        pickingListStatus.refusal(current.data.status, finalStatus)
-      );
+      return new RuleRefusal({
+        message: pickingListStatus.refusal(current.data.status, finalStatus)
+      });
     }
     if (update.error) {
-      return new InternalFailure("Failed to update picking list status", {
+      return new InternalFailure({
+        message: "Failed to update picking list status",
         cause: update.error
       });
     }
@@ -4103,9 +4246,9 @@ export const createMaterialRequest = defineServiceFn({
       }
     );
     if (created.error || !created.data) {
-      return new RuleRefusal(
-        created.error ?? "The material request could not be created"
-      );
+      return new RuleRefusal({
+        message: created.error ?? "The material request could not be created"
+      });
     }
     return { materialRequestId: created.data.id };
   }
@@ -4136,12 +4279,14 @@ export const resolveMaterialRequest = defineServiceFn({
       }
     );
     if (resolved.error?.code === "CARBON_NOT_APPLIED") {
-      return new ForbiddenRefusal(
-        "Only the requester or an inventory editor can resolve this request"
-      );
+      return new ForbiddenRefusal({
+        message:
+          "Only the requester or an inventory editor can resolve this request"
+      });
     }
     if (resolved.error) {
-      return new InternalFailure("Failed to resolve the material request", {
+      return new InternalFailure({
+        message: "Failed to resolve the material request",
         cause: resolved.error
       });
     }
@@ -4175,14 +4320,15 @@ export const updatePickingList = defineServiceFn({
       pickingListId
     );
     if (existing.error || !existing.data) {
-      return new NotFoundRefusal("Picking list not found", {
+      return new NotFoundRefusal({
+        message: "Picking list not found",
         cause: existing.error
       });
     }
     if (existing.data.status !== "Draft") {
-      return new RuleRefusal(
-        "Cannot modify a locked picking list. Reopen it first."
-      );
+      return new RuleRefusal({
+        message: "Cannot modify a locked picking list. Reopen it first."
+      });
     }
 
     const updated = await service.upsertPickingList(ctx.asCaller.supabase, {
@@ -4193,7 +4339,8 @@ export const updatePickingList = defineServiceFn({
       customFields: customFields as NonNullable<Json> | undefined
     });
     if (updated.error) {
-      return new InternalFailure("Failed to update picking list", {
+      return new InternalFailure({
+        message: "Failed to update picking list",
         cause: updated.error
       });
     }
@@ -4377,7 +4524,8 @@ export const scanKanban = defineServiceFn({
 
     const kanban = await service.getKanban(client, kanbanId, companyId);
     if (kanban.error || !kanban.data) {
-      return new NotFoundRefusal("Kanban is not active", {
+      return new NotFoundRefusal({
+        message: "Kanban is not active",
         cause: kanban.error
       });
     }
@@ -4510,7 +4658,8 @@ export const scanKanban = defineServiceFn({
 
     if (card.replenishmentSystem === "Make") {
       if (card.jobReadableId) return { type: "collision" };
-      if (!card.itemId) return new RuleRefusal("Failed to create job");
+      if (!card.itemId)
+        return new RuleRefusal({ message: "Failed to create job" });
 
       const [manufacturing, defaultStorageUnit] = await Promise.all([
         getItemReplenishment(client, card.itemId, companyId),
@@ -4550,7 +4699,8 @@ export const scanKanban = defineServiceFn({
         { skipMethod: true, skipRecalculate: true, source: "kanban" }
       );
       if (createdJob.error || !createdJob.data) {
-        return new InternalFailure("Failed to create job", {
+        return new InternalFailure({
+          message: "Failed to create job",
           cause: createdJob.error
         });
       }
@@ -4572,7 +4722,8 @@ export const scanKanban = defineServiceFn({
         })
       ]);
       if (associated.error) {
-        return new InternalFailure("Failed to associate kanban with job", {
+        return new InternalFailure({
+          message: "Failed to associate kanban with job",
           cause: associated.error
         });
       }
@@ -4641,7 +4792,8 @@ export const scanKanban = defineServiceFn({
           createdBy: userId
         });
         if (created.error || !created.data) {
-          return new InternalFailure("Failed to create purchase order", {
+          return new InternalFailure({
+            message: "Failed to create purchase order",
             cause: created.error
           });
         }
@@ -4697,12 +4849,16 @@ export const scanKanban = defineServiceFn({
           )
         : null;
       if (pricing?.error) {
-        return new InternalFailure(pricing.error.message, {
+        return new InternalFailure({
+          message: pricing.error.message,
           cause: pricing.error
         });
       }
       if (item.error) {
-        return new InternalFailure("Failed to get item", { cause: item.error });
+        return new InternalFailure({
+          message: "Failed to get item",
+          cause: item.error
+        });
       }
       const supplierUnitPrice = resolveSupplierPrice(
         pricing?.data ?? null,
@@ -4741,7 +4897,8 @@ export const scanKanban = defineServiceFn({
         createdBy: userId
       });
       if (line.error) {
-        return new InternalFailure("Failed to create purchase order line", {
+        return new InternalFailure({
+          message: "Failed to create purchase order line",
           cause: line.error
         });
       }
@@ -4750,7 +4907,7 @@ export const scanKanban = defineServiceFn({
 
     if (card.replenishmentSystem === "Transfer") {
       if (!card.itemId) {
-        return new RuleRefusal("Failed to create stock transfer");
+        return new RuleRefusal({ message: "Failed to create stock transfer" });
       }
       // kanban-replenish re-reads the kanban under companyId, checks both
       // storage units belong to the kanban's location, and writes the
@@ -4765,21 +4922,26 @@ export const scanKanban = defineServiceFn({
         { as: service.replenishKanbanPermission }
       );
       if (replenish.error) {
-        return new InternalFailure("Failed to create stock transfer", {
+        return new InternalFailure({
+          message: "Failed to create stock transfer",
           cause: replenish.error
         });
       }
       const outcome = replenish.data.results[0];
       if (outcome?.outcome === "invalid") {
-        return new RuleRefusal(outcome.reason);
+        return new RuleRefusal({ message: outcome.reason });
       }
       if (outcome?.outcome === "created") {
         return { type: "stockTransfer", stockTransferId: outcome.id };
       }
-      return new InternalFailure("Failed to create stock transfer");
+      return new InternalFailure({
+        message: "Failed to create stock transfer"
+      });
     }
 
-    return new RuleRefusal(`${card.replenishmentSystem} is not supported`);
+    return new RuleRefusal({
+      message: `${card.replenishmentSystem} is not supported`
+    });
   }
 });
 /**
@@ -4848,13 +5010,15 @@ export const deleteReceipt = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (receipt.error) {
-      return new InternalFailure("Failed to get receipt", {
+      return new InternalFailure({
+        message: "Failed to get receipt",
         cause: receipt.error
       });
     }
-    if (!receipt.data) return new NotFoundRefusal("Receipt not found");
+    if (!receipt.data)
+      return new NotFoundRefusal({ message: "Receipt not found" });
     if (receipt.data.postingDate) {
-      return new RuleRefusal("Cannot delete a posted receipt");
+      return new RuleRefusal({ message: "Cannot delete a posted receipt" });
     }
     return unwrap(
       ctx,
@@ -4885,15 +5049,18 @@ export const deleteReceiptLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to load receipt line", {
+      return new InternalFailure({
+        message: "Failed to load receipt line",
         cause: line.error
       });
     }
     if (!line.data?.receipt) {
-      return new NotFoundRefusal("The receipt line could not be found");
+      return new NotFoundRefusal({
+        message: "The receipt line could not be found"
+      });
     }
     if (line.data.receipt.status !== "Draft") {
-      return new RuleRefusal(RECEIPT_LOCKED);
+      return new RuleRefusal({ message: RECEIPT_LOCKED });
     }
     return unwrap(
       ctx,
@@ -4924,13 +5091,15 @@ export const deleteShipment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (shipment.error) {
-      return new InternalFailure("Failed to get shipment", {
+      return new InternalFailure({
+        message: "Failed to get shipment",
         cause: shipment.error
       });
     }
-    if (!shipment.data) return new NotFoundRefusal("Shipment not found");
+    if (!shipment.data)
+      return new NotFoundRefusal({ message: "Shipment not found" });
     if (shipment.data.postingDate) {
-      return new RuleRefusal("Cannot delete a posted shipment");
+      return new RuleRefusal({ message: "Cannot delete a posted shipment" });
     }
     const deleted = await service.deleteShipment(
       ctx.asCaller.supabase,
@@ -4965,15 +5134,18 @@ export const deleteShipmentLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to load shipment line", {
+      return new InternalFailure({
+        message: "Failed to load shipment line",
         cause: line.error
       });
     }
     if (!line.data?.shipment) {
-      return new NotFoundRefusal("The shipment line could not be found");
+      return new NotFoundRefusal({
+        message: "The shipment line could not be found"
+      });
     }
     if (line.data.shipment.status !== "Draft") {
-      return new RuleRefusal(SHIPMENT_LOCKED);
+      return new RuleRefusal({ message: SHIPMENT_LOCKED });
     }
     const deleted = await service.deleteShipmentLine(
       ctx.asCaller.supabase,
@@ -5059,12 +5231,13 @@ export const deleteStockTransferLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to load stock transfer line", {
+      return new InternalFailure({
+        message: "Failed to load stock transfer line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal("Stock transfer line not found");
+      return new NotFoundRefusal({ message: "Stock transfer line not found" });
     }
     const transfer = await service.unlockedStockTransfer(
       ctx,
@@ -5357,7 +5530,7 @@ export const getStockTransfer = defineServiceFn({
       input.stockTransferId
     );
     if (transfer.data && transfer.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, transfer);
   }
@@ -5454,7 +5627,7 @@ export const getReceipt = defineServiceFn({
       input.receiptId
     );
     if (receipt.data && receipt.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, receipt);
   }
@@ -5702,7 +5875,7 @@ export const getStorageUnit = defineServiceFn({
       input.storageUnitId
     );
     if (unit.data && unit.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, unit);
   }
@@ -5918,7 +6091,7 @@ export const getShipment = defineServiceFn({
       input.shipmentId
     );
     if (shipment.data && shipment.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, shipment);
   }
@@ -6048,7 +6221,7 @@ export const getShippingMethod = defineServiceFn({
       input.shippingMethodId
     );
     if (method.data && method.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, method);
   }
@@ -6181,7 +6354,7 @@ export const getTrackedEntity = defineServiceFn({
       input.trackedEntityId
     );
     if (entity.data && entity.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, entity);
   }
@@ -6303,7 +6476,7 @@ export const getWarehouseTransfer = defineServiceFn({
       input.transferId
     );
     if (transfer.data && transfer.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, transfer);
   }
@@ -6341,7 +6514,7 @@ export const getWarehouseTransferLine = defineServiceFn({
       input.lineId
     );
     if (line.data && line.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, line);
   }
@@ -6516,7 +6689,8 @@ export const getInventoryCountGroups = defineServiceFn({
       ctx.company.id
     );
     if (header.error || !header.data) {
-      return new NotFoundRefusal("Inventory count not found", {
+      return new NotFoundRefusal({
+        message: "Inventory count not found",
         cause: header.error
       });
     }
@@ -6606,15 +6780,17 @@ export const deleteInventoryCount = defineServiceFn({
       ctx.company.id
     );
     if (count.error && classify(count.error)?.kind !== "notFound") {
-      return new InternalFailure("Failed to load inventory count", {
+      return new InternalFailure({
+        message: "Failed to load inventory count",
         cause: count.error
       });
     }
     // A posted count is the record of the adjustments it booked.
     if (count.data?.status === "Posted") {
-      return new RuleRefusal(
-        "Cannot delete a posted count. Correct its stock movements instead."
-      );
+      return new RuleRefusal({
+        message:
+          "Cannot delete a posted count. Correct its stock movements instead."
+      });
     }
     return unwrap(
       ctx,
@@ -6650,9 +6826,9 @@ export const updateInventoryCountLine = defineServiceFn({
       countedBy: ctx.auditUserId
     });
     if (!updated) {
-      return new ConflictRefusal(
-        "Counts can only be edited while the document is Draft"
-      );
+      return new ConflictRefusal({
+        message: "Counts can only be edited while the document is Draft"
+      });
     }
     return updated;
   }
@@ -6698,9 +6874,9 @@ export const recordInventoryCountScan = defineServiceFn({
       quantity: input.quantity
     });
     if (!result) {
-      return new ConflictRefusal(
-        "Counts can only be edited while the document is Draft"
-      );
+      return new ConflictRefusal({
+        message: "Counts can only be edited while the document is Draft"
+      });
     }
     return result;
   }
@@ -6735,9 +6911,9 @@ export const addInventoryCountUnit = defineServiceFn({
       quantity: input.quantity
     });
     if (!result) {
-      return new ConflictRefusal(
-        "Counts can only be edited while the document is Draft"
-      );
+      return new ConflictRefusal({
+        message: "Counts can only be edited while the document is Draft"
+      });
     }
     return result;
   }
@@ -6776,14 +6952,14 @@ export const setInventoryCountUnnumberedQuantity = defineServiceFn({
       }
     );
     if (!result) {
-      return new ConflictRefusal(
-        "Counts can only be edited while the document is Draft"
-      );
+      return new ConflictRefusal({
+        message: "Counts can only be edited while the document is Draft"
+      });
     }
     if ("tooMany" in result) {
-      return new RuleRefusal(
-        `Only ${result.tooMany} unit(s) here have no serial number. Scan or type a serial number for each extra unit.`
-      );
+      return new RuleRefusal({
+        message: `Only ${result.tooMany} unit(s) here have no serial number. Scan or type a serial number for each extra unit.`
+      });
     }
     return result;
   }
@@ -6815,17 +6991,18 @@ export const assignInventoryCountSerial = defineServiceFn({
     if ("refusal" in result) {
       switch (result.refusal) {
         case "notDraft":
-          return new ConflictRefusal(
-            "Counts can only be edited while the document is Draft"
-          );
+          return new ConflictRefusal({
+            message: "Counts can only be edited while the document is Draft"
+          });
         case "notFoundUnnumbered":
-          return new RuleRefusal(
-            "Only a counted unit with no serial number can be given one"
-          );
+          return new RuleRefusal({
+            message:
+              "Only a counted unit with no serial number can be given one"
+          });
         case "numberTaken":
-          return new RuleRefusal(
-            `${input.readableId} is already on another unit of this item`
-          );
+          return new RuleRefusal({
+            message: `${input.readableId} is already on another unit of this item`
+          });
       }
     }
     return result;
@@ -6871,9 +7048,9 @@ export const importInventoryCountResults = defineServiceFn({
       rows: input.rows
     });
     if (!result) {
-      return new ConflictRefusal(
-        "Counts can only be edited while the document is Draft"
-      );
+      return new ConflictRefusal({
+        message: "Counts can only be edited while the document is Draft"
+      });
     }
     return result;
   }
@@ -6897,9 +7074,10 @@ export const removeInventoryCountUnit = defineServiceFn({
       companyId: ctx.company.id
     });
     if (!removed) {
-      return new ConflictRefusal(
-        "Only a unit added while counting can be removed, while the count is Draft"
-      );
+      return new ConflictRefusal({
+        message:
+          "Only a unit added while counting can be removed, while the count is Draft"
+      });
     }
     return { lineId };
   }
@@ -6929,13 +7107,15 @@ export const updateInventoryCountStatus = defineServiceFn({
       ctx.company.id
     );
     if (count.error && classify(count.error)?.kind !== "notFound") {
-      return new InternalFailure("Failed to load inventory count", {
+      return new InternalFailure({
+        message: "Failed to load inventory count",
         cause: count.error
       });
     }
-    if (!count.data) return new NotFoundRefusal("Inventory count not found");
+    if (!count.data)
+      return new NotFoundRefusal({ message: "Inventory count not found" });
     if (count.data.status !== from.status) {
-      return new RuleRefusal(from.refusal);
+      return new RuleRefusal({ message: from.refusal });
     }
     const update = await service.updateInventoryCountStatus(
       ctx.asCaller.supabase,
@@ -6948,7 +7128,8 @@ export const updateInventoryCountStatus = defineServiceFn({
       }
     );
     if (update.error) {
-      return new InternalFailure("Failed to update inventory count status", {
+      return new InternalFailure({
+        message: "Failed to update inventory count status",
         cause: update.error
       });
     }
@@ -7152,7 +7333,8 @@ export const updateKanban = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure("Failed to load kanban", {
+      return new InternalFailure({
+        message: "Failed to load kanban",
         cause: current.error
       });
     }
@@ -7263,7 +7445,7 @@ export const updateStorageUnit = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (!current.data)
-      return new NotFoundRefusal(NOT_FOUND, { cause: current.error });
+      return new NotFoundRefusal({ message: NOT_FOUND, cause: current.error });
     // A key sent without a value clears the column; a key left out keeps it.
     const refused = await service.refuseLinesideKitRack(ctx, {
       ...current.data,
@@ -7367,7 +7549,7 @@ export const createStockTransferLine = defineServiceFn({
   permission: { "inventory.stockTransfers": "Create" },
   async run(ctx, input) {
     if (isSameStorageUnit(input.fromStorageUnitId, input.toStorageUnitId)) {
-      return new ValidationRefusal(SAME_STORAGE_UNIT_MESSAGE);
+      return new ValidationRefusal({ message: SAME_STORAGE_UNIT_MESSAGE });
     }
     const transfer = await service.unlockedStockTransfer(
       ctx,
@@ -7409,7 +7591,7 @@ export const updateStockTransferLine = defineServiceFn({
   permission: { "inventory.stockTransfers": "Edit" },
   async run(ctx, input) {
     if (isSameStorageUnit(input.fromStorageUnitId, input.toStorageUnitId)) {
-      return new ValidationRefusal(SAME_STORAGE_UNIT_MESSAGE);
+      return new ValidationRefusal({ message: SAME_STORAGE_UNIT_MESSAGE });
     }
     const transfer = await service.unlockedStockTransfer(
       ctx,
@@ -7428,12 +7610,13 @@ export const updateStockTransferLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure("Failed to load stock transfer line", {
+      return new InternalFailure({
+        message: "Failed to load stock transfer line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal("Stock transfer line not found");
+      return new NotFoundRefusal({ message: "Stock transfer line not found" });
     }
     if (
       line.data.receiptLineId &&
@@ -7442,7 +7625,7 @@ export const updateStockTransferLine = defineServiceFn({
           input.fromStorageUnitId ||
         Math.abs(Number(line.data.quantity) - input.quantity) > EPSILON)
     ) {
-      return new RuleRefusal(service.PUT_AWAY_LINE_FIXED);
+      return new RuleRefusal({ message: service.PUT_AWAY_LINE_FIXED });
     }
     const update = line.data.receiptLineId
       ? {
@@ -7538,15 +7721,16 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
       ctx.company.id
     );
     if (usage.error) {
-      return new InternalFailure("Failed to load storage type usage", {
+      return new InternalFailure({
+        message: "Failed to load storage type usage",
         cause: usage.error
       });
     }
     if (usage.count) {
       if (!cascade) {
-        return new RuleRefusal(
-          "Storage type is in use; confirm cascade to delete"
-        );
+        return new RuleRefusal({
+          message: "Storage type is in use; confirm cascade to delete"
+        });
       }
       // The cascade edits those storage units.
       if (
@@ -7560,7 +7744,9 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
           )
         })
       ) {
-        return new ForbiddenRefusal("You do not have permission to do this");
+        return new ForbiddenRefusal({
+          message: "You do not have permission to do this"
+        });
       }
     }
     await service.deleteStorageTypeWithCascade(
@@ -7614,7 +7800,7 @@ export const getStorageType = defineServiceFn({
       input.id
     );
     if (storageType.data && storageType.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, storageType);
   }
@@ -7741,7 +7927,8 @@ export const getTrackedEntityExpirations = defineServiceFn({
       .in("id", trackedEntityIds)
       .eq("companyId", ctx.company.id);
     if (entities.error) {
-      return new InternalFailure("Failed to load expiration dates", {
+      return new InternalFailure({
+        message: "Failed to load expiration dates",
         cause: entities.error
       });
     }
@@ -7796,7 +7983,7 @@ export const getPickingList = defineServiceFn({
       input.pickingListId
     );
     if (list.data && list.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, list);
   }
@@ -7914,7 +8101,7 @@ export const getPickingListLine = defineServiceFn({
       input.lineId
     );
     if (line.data && line.data.companyId !== ctx.company.id) {
-      return new NotFoundRefusal(NOT_FOUND);
+      return new NotFoundRefusal({ message: NOT_FOUND });
     }
     return unwrap(ctx, line);
   }

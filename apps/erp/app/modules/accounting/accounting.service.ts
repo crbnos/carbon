@@ -13513,8 +13513,8 @@ export function refusal(
 ): ServiceError {
   const message = (err as { message?: unknown } | null)?.message;
   return typeof message === "string" && message !== "" && !isDataLayerError(err)
-    ? new RuleRefusal(message, { cause: err })
-    : new InternalFailure(fallback, { cause: err });
+    ? new RuleRefusal({ message: message, cause: err })
+    : new InternalFailure({ message: fallback, cause: err });
 }
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
@@ -13554,7 +13554,7 @@ export async function proposeRunAt(
     ctx.company.id,
     periodEnd
   );
-  if (futureError) return new RuleRefusal(futureError);
+  if (futureError) return new RuleRefusal({ message: futureError });
 
   // A period can have more than one run of a type (a second picks up rows
   // that fell due after the first posted), but only one Draft at a time.
@@ -13567,10 +13567,10 @@ export async function proposeRunAt(
     .eq("status", "Draft")
     .maybeSingle();
   if (existingDraft.data) {
-    return new ConflictRefusal(
-      `${existingDraft.data.runId} is already a draft for this period. Recalculate it instead.`,
-      { cause: { draftRunId: existingDraft.data.id } }
-    );
+    return new ConflictRefusal({
+      message: `${existingDraft.data.runId} is already a draft for this period. Recalculate it instead.`,
+      cause: { draftRunId: existingDraft.data.id }
+    });
   }
 
   // The proposal creates nothing when nothing is due.
@@ -13587,7 +13587,7 @@ export async function proposeRunAt(
     return fromServerFn(ctx, proposal.error, "Failed to create the run");
   }
   if (!proposal.data) {
-    return new RuleRefusal("Nothing to post for this period");
+    return new RuleRefusal({ message: "Nothing to post for this period" });
   }
   return { id: proposal.data.id, readableId: proposal.data.runId, type };
 }

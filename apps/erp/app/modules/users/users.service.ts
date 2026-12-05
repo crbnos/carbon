@@ -728,7 +728,9 @@ export async function refuseForeignGroupMembers(
   groupId?: string
 ): Promise<ServiceError | null> {
   if (groupId && members.groupIds.includes(groupId)) {
-    return new ValidationRefusal("A group cannot be a member of itself");
+    return new ValidationRefusal({
+      message: "A group cannot be a member of itself"
+    });
   }
   if (members.userIds.length > 0) {
     const outside = await refuseUnlessCompanyUsers(ctx, members.userIds);
@@ -741,12 +743,13 @@ export async function refuseForeignGroupMembers(
       .eq("companyId", ctx.company.id)
       .in("id", chunk);
     if (groups.error) {
-      return new InternalFailure("Failed to read the groups", {
+      return new InternalFailure({
+        message: "Failed to read the groups",
         cause: groups.error
       });
     }
     if (groups.data.length !== chunk.length) {
-      return new NotFoundRefusal("Group not found");
+      return new NotFoundRefusal({ message: "Group not found" });
     }
   }
   return null;
@@ -865,13 +868,14 @@ export async function refuseEmailOutsideSso(
       companyId,
       error: connection.error
     });
-    return new UnavailableRefusal(
-      "Could not verify the company's single sign-on configuration. Try again."
-    );
+    return new UnavailableRefusal({
+      message:
+        "Could not verify the company's single sign-on configuration. Try again."
+    });
   }
   if (!connection.data) return null;
   const refusal = uncoveredSsoDomainError(connection.data.domains ?? [], email);
-  return refusal ? new RuleRefusal(refusal) : null;
+  return refusal ? new RuleRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -2200,7 +2204,7 @@ export async function convertConsoleOperatorToUser(
       userId,
       error: membership.error
     });
-    return new NotFoundRefusal("User is not a console operator");
+    return new NotFoundRefusal({ message: "User is not a console operator" });
   }
   if (targetEmployeeType.error || !targetEmployeeType.data) {
     logger.error("Employee type is not in the company", {
@@ -2208,7 +2212,7 @@ export async function convertConsoleOperatorToUser(
       employeeType,
       error: targetEmployeeType.error
     });
-    return new NotFoundRefusal("Employee type not found");
+    return new NotFoundRefusal({ message: "Employee type not found" });
   }
   // Verify the user is a console operator
   // Note: isConsoleOperator field added by migration 20260319000000_console-mode.sql
@@ -2219,7 +2223,7 @@ export async function convertConsoleOperatorToUser(
     .single();
 
   if (existingUser.error || !(existingUser.data as any)?.isConsoleOperator) {
-    return new NotFoundRefusal("User is not a console operator");
+    return new NotFoundRefusal({ message: "User is not a console operator" });
   }
 
   // Check email isn't already taken
@@ -2230,7 +2234,7 @@ export async function convertConsoleOperatorToUser(
     .maybeSingle();
 
   if (emailCheck.data) {
-    return new ConflictRefusal("Email is already in use");
+    return new ConflictRefusal({ message: "Email is already in use" });
   }
 
   // Create Supabase Auth account with the same user ID
@@ -2242,7 +2246,8 @@ export async function convertConsoleOperatorToUser(
   });
 
   if (createAuth.error) {
-    return new InternalFailure("Failed to create the sign-in account", {
+    return new InternalFailure({
+      message: "Failed to create the sign-in account",
       cause: createAuth.error
     });
   }
@@ -2459,7 +2464,8 @@ export async function emailAccountInvite(
       .eq("id", account.userId)
       .single()
   ]);
-  if (!sender) return new InternalFailure("Failed to load company or user");
+  if (!sender)
+    return new InternalFailure({ message: "Failed to load company or user" });
   await sendInviteEmail(ctx, {
     ...sender,
     email: account.email,
@@ -2481,11 +2487,11 @@ export function refuseUnlessCan(
   const keyRefused = refuseKeyWithout(ctx, required);
   if (keyRefused) return keyRefused;
   if (ctx.can(required)) return null;
-  return new ForbiddenRefusal(
-    `You need ${Object.entries(required)
+  return new ForbiddenRefusal({
+    message: `You need ${Object.entries(required)
       .map(([page, level]) => `${page}: ${level}`)
       .join(", ")} to do this`
-  );
+  });
 }
 
 type AccountRole = Database["public"]["Enums"]["role"];
@@ -2611,7 +2617,7 @@ function someIdNotIn(ties: CompanyTie[], userIds: string[]) {
 }
 
 function refused(category: ErrorCategory, message: string) {
-  return Result.err(refusal(category, message));
+  return Result.err(refusal(category, { message: message }));
 }
 
 export type RevocableInvite = {
@@ -2727,7 +2733,7 @@ export function companyUsersRefusal(
   userIds: string[]
 ): ServiceError | null {
   return someIdNotIn(ties.filter(isTiedToCompany), userIds)
-    ? new NotFoundRefusal("User not found")
+    ? new NotFoundRefusal({ message: "User not found" })
     : null;
 }
 
@@ -2752,7 +2758,7 @@ export async function readRevocableInvites(
         ? "Failed to load users"
         : "Failed to read the invites";
     return Result.err(
-      new InternalFailure(message, { cause: ties.error.cause })
+      new InternalFailure({ message: message, cause: ties.error.cause })
     );
   }
   return revocableInvites(ties.data, userIds);
@@ -2778,7 +2784,7 @@ export async function readReinviteRevocations(
         ? "Failed to read the invites"
         : "Failed to read the users";
     return Result.err(
-      new InternalFailure(message, { cause: ties.error.cause })
+      new InternalFailure({ message: message, cause: ties.error.cause })
     );
   }
   return reinviteRevocations(ties.data, userIds);
@@ -2835,7 +2841,10 @@ export async function stampPendingInvites(
     .select("id");
   if (stamped.error) {
     return Result.err(
-      new InternalFailure("Failed to revoke invites", { cause: stamped.error })
+      new InternalFailure({
+        message: "Failed to revoke invites",
+        cause: stamped.error
+      })
     );
   }
   return Result.ok(stamped.data.map((invite) => invite.id));
@@ -2892,7 +2901,8 @@ export async function deactivateRevokedUser(
   });
   if (deactivated === null) return "queue";
   if (!deactivated.success) {
-    return new InternalFailure("Failed to deactivate user", {
+    return new InternalFailure({
+      message: "Failed to deactivate user",
       cause: deactivated.message
     });
   }
@@ -2929,10 +2939,11 @@ export async function queueRevokedDeactivations(
       }))
     );
   } catch (cause) {
-    return new InternalFailure(
-      "Revoked the invites, but deactivating their users may not have been queued: revoke them again to finish",
-      { cause: cause }
-    );
+    return new InternalFailure({
+      message:
+        "Revoked the invites, but deactivating their users may not have been queued: revoke them again to finish",
+      cause: cause
+    });
   }
   return null;
 }
@@ -2985,7 +2996,8 @@ export async function refuseUnlessCompanyEmployees(
       .in("id", chunk)
       .eq("companyId", ctx.company.id);
     if (employees.error) {
-      return new InternalFailure("Failed to read the employees", {
+      return new InternalFailure({
+        message: "Failed to read the employees",
         cause: employees.error
       });
     }
@@ -2994,7 +3006,7 @@ export async function refuseUnlessCompanyEmployees(
         companyId: ctx.company.id,
         userIds: chunk
       });
-      return new NotFoundRefusal("Employee not found");
+      return new NotFoundRefusal({ message: "Employee not found" });
     }
   }
   return null;
@@ -3019,7 +3031,7 @@ export async function refuseUnlessCompanyUsers(
       ties.error.table === "invite"
         ? "Failed to read the invites"
         : "Failed to read the users";
-    return new InternalFailure(message, { cause: ties.error.cause });
+    return new InternalFailure({ message: message, cause: ties.error.cause });
   }
   return companyUsersRefusal(ties.data, userIds);
 }
@@ -3052,7 +3064,8 @@ export async function refuseUninvitableContact(
       .eq("companyId", companyId)
       .maybeSingle();
     if (row.error) {
-      return new InternalFailure("Failed to read the contact", {
+      return new InternalFailure({
+        message: "Failed to read the contact",
         cause: row.error
       });
     }
@@ -3067,7 +3080,8 @@ export async function refuseUninvitableContact(
       .eq("companyId", companyId)
       .maybeSingle();
     if (row.error) {
-      return new InternalFailure("Failed to read the contact", {
+      return new InternalFailure({
+        message: "Failed to read the contact",
         cause: row.error
       });
     }
@@ -3076,14 +3090,17 @@ export async function refuseUninvitableContact(
     }
   }
   if (email === undefined) {
-    return new NotFoundRefusal(
-      contact.role === "customer"
-        ? "Customer contact not found"
-        : "Supplier contact not found"
-    );
+    return new NotFoundRefusal({
+      message:
+        contact.role === "customer"
+          ? "Customer contact not found"
+          : "Supplier contact not found"
+    });
   }
   if (!email) {
-    return new ValidationRefusal("The contact has no email address");
+    return new ValidationRefusal({
+      message: "The contact has no email address"
+    });
   }
 
   // The invite is upserted on (email, company): an open one, of any role,
@@ -3103,19 +3120,22 @@ export async function refuseUninvitableContact(
       .is("revokedAt", null)
   ]);
   if (user.error) {
-    return new InternalFailure("Failed to read the user", {
+    return new InternalFailure({
+      message: "Failed to read the user",
       cause: user.error
     });
   }
   if (openInvites.error) {
-    return new InternalFailure("Failed to read the invites", {
+    return new InternalFailure({
+      message: "Failed to read the invites",
       cause: openInvites.error
     });
   }
   if (openInvites.data.length > 0) {
-    return new ConflictRefusal(
-      "This person already has a pending invite in the company: send it again or revoke it first"
-    );
+    return new ConflictRefusal({
+      message:
+        "This person already has a pending invite in the company: send it again or revoke it first"
+    });
   }
   if (!user.data) return null;
 
@@ -3141,14 +3161,15 @@ export async function refuseUninvitableContact(
           .maybeSingle()
   ]);
   if (member.error || account.error) {
-    return new InternalFailure("Failed to read the accounts", {
+    return new InternalFailure({
+      message: "Failed to read the accounts",
       cause: member.error ?? account.error
     });
   }
   if (member.data || account.data) {
-    return new ConflictRefusal(
-      "This person already has an account in the company"
-    );
+    return new ConflictRefusal({
+      message: "This person already has an account in the company"
+    });
   }
   return null;
 }
@@ -3312,7 +3333,8 @@ export async function refusePinReset(ctx: ServiceContext, userId: string) {
       .executeTakeFirst(),
     readEffectiveAccess(ctx, userId)
   ]);
-  if (!row || !access) return new NotFoundRefusal("Operator not found");
+  if (!row || !access)
+    return new NotFoundRefusal({ message: "Operator not found" });
   const admin = access.some((page) => page.source === "admin");
   const actorIsAdmin =
     admin &&
@@ -3328,7 +3350,7 @@ export async function refusePinReset(ctx: ServiceContext, userId: string) {
     companyId: ctx.company.id,
     target: { ...row, admin, levels: access }
   });
-  return refusal ? new ForbiddenRefusal(refusal) : null;
+  return refusal ? new ForbiddenRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -3479,7 +3501,8 @@ export async function recordItarCertification(
     .select("id")
     .single();
   if (inserted.error || !inserted.data) {
-    return new InternalFailure("Failed to record certification", {
+    return new InternalFailure({
+      message: "Failed to record certification",
       cause: inserted.error
     });
   }
@@ -4000,15 +4023,18 @@ export async function refuseAttributeValueChange(
   refusal: string
 ) {
   if (ctx.can({ "people.attributes": "Edit" })) return null;
-  if (ctx.auditUserId !== userId) return new ForbiddenRefusal(refusal);
+  if (ctx.auditUserId !== userId)
+    return new ForbiddenRefusal({ message: refusal });
 
   const attribute = await getAttribute(ctx.asCaller.supabase, userAttributeId);
   if (attribute.error) {
-    return new InternalFailure("Failed to get attribute", {
+    return new InternalFailure({
+      message: "Failed to get attribute",
       cause: attribute.error
     });
   }
-  if (!attribute.data?.canSelfManage) return new ForbiddenRefusal(refusal);
+  if (!attribute.data?.canSelfManage)
+    return new ForbiddenRefusal({ message: refusal });
   return null;
 }
 

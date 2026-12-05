@@ -152,7 +152,8 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure("Failed to insert job operation", {
+        return new InternalFailure({
+          message: "Failed to insert job operation",
           cause: duplicateId
         });
       }
@@ -183,7 +184,10 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure("Failed", { cause: new Error("timeout") });
+        return new InternalFailure({
+          message: "Failed",
+          cause: new Error("timeout")
+        });
       }
     });
     const { error } = toResult(await create(ctx, {}));
@@ -199,7 +203,8 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure(missingTable.message, {
+        return new InternalFailure({
+          message: missingTable.message,
           cause: missingTable
         });
       }
@@ -220,10 +225,10 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure(
-          `Failed to apply planning actions: ${missingTable.message}`,
-          { cause: missingTable }
-        );
+        return new InternalFailure({
+          message: `Failed to apply planning actions: ${missingTable.message}`,
+          cause: missingTable
+        });
       }
     });
     const { error } = toResult(await apply(ctx, {}));
@@ -238,7 +243,10 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure(duplicateId.message, { cause: duplicateId });
+        return new InternalFailure({
+          message: duplicateId.message,
+          cause: duplicateId
+        });
       }
     });
     const { error } = toResult(await create(ctx, {}));

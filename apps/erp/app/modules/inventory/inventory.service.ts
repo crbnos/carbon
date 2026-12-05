@@ -4655,14 +4655,17 @@ export async function refuseLinesideKitRack(
       unit.parentId
     );
     if (inherited.error) {
-      return new InternalFailure("Failed to save storage unit", {
+      return new InternalFailure({
+        message: "Failed to save storage unit",
         cause: inherited.error
       });
     }
     lineside = Boolean(inherited.data);
   }
   return lineside
-    ? new RuleRefusal("A kit rack cannot be assigned to a work center")
+    ? new RuleRefusal({
+        message: "A kit rack cannot be assigned to a work center"
+      })
     : null;
 }
 
@@ -4684,15 +4687,16 @@ export async function refuseNonNettableKanbanUnits(
     .eq("companyId", ctx.company.id)
     .eq("effectiveNettable", false);
   if (error) {
-    return new InternalFailure("Failed to check the storage units", {
+    return new InternalFailure({
+      message: "Failed to check the storage units",
       cause: error
     });
   }
   const unit = data?.[0];
   if (!unit) return null;
-  return new RuleRefusal(
-    `${unit.name} is non-nettable. A kanban cannot replenish into or from a non-nettable storage unit.`
-  );
+  return new RuleRefusal({
+    message: `${unit.name} is non-nettable. A kanban cannot replenish into or from a non-nettable storage unit.`
+  });
 }
 
 export async function upsertKanban(
@@ -8700,11 +8704,10 @@ export function serverFnFailure(
   error: ServerFnError | null,
   message: string
 ): ServiceError {
-  return refusal(
-    (error && CATEGORY_BY_STATUS[error.status]) || "internal",
-    message,
-    { cause: error }
-  );
+  return refusal((error && CATEGORY_BY_STATUS[error.status]) || "internal", {
+    message: message,
+    cause: error
+  });
 }
 
 /**
@@ -8718,7 +8721,7 @@ export function postingFailure(
 ): ServiceError {
   return error.status < 500
     ? serverFnFailure(ctx, error, error.message)
-    : new InternalFailure(message, { cause: error });
+    : new InternalFailure({ message: message, cause: error });
 }
 
 /**
@@ -9022,14 +9025,16 @@ export async function receiptLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return new InternalFailure("Failed to verify the receipt line", {
+    return new InternalFailure({
+      message: "Failed to verify the receipt line",
       cause: line.error
     });
   }
   if (!line.data) {
-    return new NotFoundRefusal(
-      "The receipt line could not be found. It may have been deleted, or it belongs to another company."
-    );
+    return new NotFoundRefusal({
+      message:
+        "The receipt line could not be found. It may have been deleted, or it belongs to another company."
+    });
   }
   return line.data;
 }
@@ -9058,12 +9063,12 @@ export async function returnReceiptLineOf(
       .maybeSingle()
   ]);
   if (!receipt.data || receipt.data.sourceDocument !== "Sales Return Order") {
-    return new ValidationRefusal(
-      "Return tracking requires a sales-return receipt"
-    );
+    return new ValidationRefusal({
+      message: "Return tracking requires a sales-return receipt"
+    });
   }
   if (!line.data?.lineId) {
-    return new ValidationRefusal("Receipt line not found");
+    return new ValidationRefusal({ message: "Receipt line not found" });
   }
   return {
     returnOrderId: receipt.data.sourceDocumentId,
@@ -9168,22 +9173,25 @@ export async function stockTransferLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return new InternalFailure("Failed to load stock transfer line", {
+    return new InternalFailure({
+      message: "Failed to load stock transfer line",
       cause: line.error
     });
   }
   if (!line.data) {
-    return new NotFoundRefusal("Stock transfer line not found");
+    return new NotFoundRefusal({ message: "Stock transfer line not found" });
   }
   // An unpick is how a wrong pick is undone, also after the last pick
   // completed the transfer: the posting reopens it.
   if (forPick && line.data.stockTransfer?.status === "Completed") {
-    return new RuleRefusal("Cannot pick from a completed stock transfer.");
+    return new RuleRefusal({
+      message: "Cannot pick from a completed stock transfer."
+    });
   }
   // Release runs the storage rules, so a Draft is not picked. Unpicking stays
   // open: a transfer reopened to Draft can still put its stock back.
   if (forPick && line.data.stockTransfer?.status === "Draft") {
-    return new RuleRefusal(STOCK_TRANSFER_NOT_RELEASED);
+    return new RuleRefusal({ message: STOCK_TRANSFER_NOT_RELEASED });
   }
   return line.data;
 }
@@ -9985,15 +9993,16 @@ export async function unlockedWarehouseTransfer(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (transfer.error) {
-    return new InternalFailure("Failed to load warehouse transfer", {
+    return new InternalFailure({
+      message: "Failed to load warehouse transfer",
       cause: transfer.error
     });
   }
   if (!transfer.data) {
-    return new NotFoundRefusal(WAREHOUSE_TRANSFER_NOT_FOUND);
+    return new NotFoundRefusal({ message: WAREHOUSE_TRANSFER_NOT_FOUND });
   }
   if (isWarehouseTransferLocked(transfer.data.status)) {
-    return new RuleRefusal(WAREHOUSE_TRANSFER_LOCKED);
+    return new RuleRefusal({ message: WAREHOUSE_TRANSFER_LOCKED });
   }
   return transfer.data;
 }
@@ -10066,14 +10075,17 @@ export async function refuseTrackedAdjustment(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (item.error) {
-    return new InternalFailure("Failed to load item", { cause: item.error });
+    return new InternalFailure({
+      message: "Failed to load item",
+      cause: item.error
+    });
   }
-  if (!item.data) return new NotFoundRefusal("Item not found");
+  if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
   const refusal = trackedAdjustmentRefusal(
     item.data.itemTrackingType,
     adjustment
   );
-  return refusal ? new ValidationRefusal(refusal) : null;
+  return refusal ? new ValidationRefusal({ message: refusal }) : null;
 }
 
 export const STOCK_TRANSFER_NOT_RELEASED =
@@ -10094,15 +10106,18 @@ export async function unlockedStockTransfer(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (transfer.error) {
-    return new InternalFailure("Failed to load stock transfer", {
+    return new InternalFailure({
+      message: "Failed to load stock transfer",
       cause: transfer.error
     });
   }
   if (!transfer.data) {
-    return new NotFoundRefusal("The stock transfer could not be found");
+    return new NotFoundRefusal({
+      message: "The stock transfer could not be found"
+    });
   }
   if (isStockTransferLocked(transfer.data.status)) {
-    return new RuleRefusal(STOCK_TRANSFER_LOCKED);
+    return new RuleRefusal({ message: STOCK_TRANSFER_LOCKED });
   }
   return transfer.data;
 }
@@ -10120,14 +10135,15 @@ export async function warehouseTransferLineOf(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (line.error) {
-    return new InternalFailure("Failed to load warehouse transfer line", {
+    return new InternalFailure({
+      message: "Failed to load warehouse transfer line",
       cause: line.error
     });
   }
   if (!line.data) {
-    return new NotFoundRefusal(
-      "The warehouse transfer line could not be found"
-    );
+    return new NotFoundRefusal({
+      message: "The warehouse transfer line could not be found"
+    });
   }
   return line.data;
 }
@@ -10139,13 +10155,14 @@ export async function warehouseTransferLineOf(
  * whose message is not theirs to read, logged as the cause.
  */
 export function pickRefusal(ctx: ServiceContext, error: unknown) {
-  if (typeof error === "string") return new RuleRefusal(error);
+  if (typeof error === "string") return new RuleRefusal({ message: error });
   if (error instanceof ServerFnError && error.status < 500) {
-    return refusal(CATEGORY_BY_STATUS[error.status] ?? "rule", error.message, {
+    return refusal(CATEGORY_BY_STATUS[error.status] ?? "rule", {
+      message: error.message,
       cause: error
     });
   }
-  return new InternalFailure("Failed to pick line", { cause: error });
+  return new InternalFailure({ message: "Failed to pick line", cause: error });
 }
 export type LineageDirection = "up" | "down" | "both";
 

@@ -162,7 +162,7 @@ export const inviteEmployee = defineServiceFn({
 
     // 22 CFR 120.62: the inviter attests the invitee is a U.S. person.
     if (CONTROLLED_ENVIRONMENT && !input.usPersonAttestation) {
-      return new ValidationRefusal(US_PERSON_ATTESTATION_REQUIRED);
+      return new ValidationRefusal({ message: US_PERSON_ATTESTATION_REQUIRED });
     }
 
     const outsideSso = await service.refuseEmailOutsideSso(ctx, input.email);
@@ -184,14 +184,15 @@ export const inviteEmployee = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure(
-        created.message ?? "Failed to create employee account",
-        { cause: created }
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create employee account",
+        cause: created
+      });
     }
 
     const sender = await service.inviteSender(ctx);
-    if (!sender) return new InternalFailure("Failed to load company or user");
+    if (!sender)
+      return new InternalFailure({ message: "Failed to load company or user" });
     await service.sendInviteEmail(ctx, {
       ...sender,
       email: input.email,
@@ -247,10 +248,10 @@ export const inviteCustomerContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure(
-        created.message ?? "Failed to create customer account",
-        { cause: created }
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create customer account",
+        cause: created
+      });
     }
     return service.emailAccountInvite(ctx, created);
   }
@@ -304,10 +305,10 @@ export const inviteSupplierContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return new InternalFailure(
-        created.message ?? "Failed to create supplier account",
-        { cause: created }
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create supplier account",
+        cause: created
+      });
     }
     return service.emailAccountInvite(ctx, created);
   }
@@ -369,7 +370,10 @@ export const resendInvites = defineServiceFn({
           }))
         );
       } catch (err) {
-        return new InternalFailure("Failed to reinvite users", { cause: err });
+        return new InternalFailure({
+          message: "Failed to reinvite users",
+          cause: err
+        });
       }
       return { queued: true };
     }
@@ -385,7 +389,7 @@ export const resendInvites = defineServiceFn({
         .single()
     ]);
     if (!company.data || !user.data) {
-      return new InternalFailure("Failed to load company or user");
+      return new InternalFailure({ message: "Failed to load company or user" });
     }
 
     // An acceptance or a revoke since the check above fails the refresh: no
@@ -397,14 +401,17 @@ export const resendInvites = defineServiceFn({
       revokedAt: revokedAt.get(userId) ?? null
     }).catch(
       (cause: unknown) =>
-        new InternalFailure(
-          cause instanceof Error ? cause.message : "Failed to refresh invite",
-          { cause: cause }
-        )
+        new InternalFailure({
+          message:
+            cause instanceof Error ? cause.message : "Failed to refresh invite",
+          cause: cause
+        })
     );
     if (isServiceError(refreshed)) return refreshed;
     if ("failure" in refreshed) {
-      return refusal(REFRESH_REFUSAL[refreshed.failure], refreshed.message);
+      return refusal(REFRESH_REFUSAL[refreshed.failure], {
+        message: refreshed.message
+      });
     }
 
     const inviter = await serviceRole
@@ -534,7 +541,7 @@ export const deactivateUsers = defineServiceFn({
     const { ip } = ctx.origin;
     const actorId = ctx.auditUserId;
     if (userIds.includes(actorId)) {
-      return new RuleRefusal("You cannot deactivate yourself");
+      return new RuleRefusal({ message: "You cannot deactivate yourself" });
     }
     const adminRefused = await adminRemovalRefusal(ctx.asSystem.pg, {
       companyId,
@@ -557,9 +564,9 @@ export const deactivateUsers = defineServiceFn({
         ip
       );
       if (!result.success) {
-        return new InternalFailure(
-          result.message ?? "Failed to deactivate user"
-        );
+        return new InternalFailure({
+          message: result.message ?? "Failed to deactivate user"
+        });
       }
       return { queued: false, message: result.message };
     }
@@ -572,7 +579,10 @@ export const deactivateUsers = defineServiceFn({
         }))
       );
     } catch (err) {
-      return new InternalFailure("Failed to deactivate users", { cause: err });
+      return new InternalFailure({
+        message: "Failed to deactivate users",
+        cause: err
+      });
     }
     return {
       queued: true,
@@ -726,7 +736,8 @@ export const getEffectiveAccess = defineServiceFn({
   permission: subjectGates("View").person,
   async run(ctx, { userId }) {
     const access = await service.readEffectiveAccess(ctx, userId);
-    if (!access) return new NotFoundRefusal(SUBJECT_RULES.person.notFound);
+    if (!access)
+      return new NotFoundRefusal({ message: SUBJECT_RULES.person.notFound });
     return access;
   }
 });
@@ -867,7 +878,10 @@ export const createGroup = defineServiceFn({
       });
       return { id };
     } catch (err) {
-      return new InternalFailure("Failed to create the group", { cause: err });
+      return new InternalFailure({
+        message: "Failed to create the group",
+        cause: err
+      });
     }
   }
 });
@@ -909,9 +923,12 @@ export const updateGroup = defineServiceFn({
         companyId: ctx.company.id,
         members
       });
-      if (!replaced) return new NotFoundRefusal("Group not found");
+      if (!replaced) return new NotFoundRefusal({ message: "Group not found" });
     } catch (err) {
-      return new InternalFailure("Failed to update group", { cause: err });
+      return new InternalFailure({
+        message: "Failed to update group",
+        cause: err
+      });
     }
     return { id };
   }
@@ -938,10 +955,10 @@ export const addConsoleOperator = defineServiceFn({
       .eq("systemType", "Console Operator")
       .single();
     if (operatorType.error || !operatorType.data) {
-      return new InternalFailure(
-        "Console Operator employee type not found. Run the migration.",
-        { cause: operatorType.error }
-      );
+      return new InternalFailure({
+        message: "Console Operator employee type not found. Run the migration.",
+        cause: operatorType.error
+      });
     }
 
     const created = await service.createConsoleOperator(ctx.asCaller.supabase, {
@@ -953,10 +970,10 @@ export const addConsoleOperator = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (!created.success) {
-      return new InternalFailure(
-        created.message ?? "Failed to create console operator",
-        { cause: created }
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create console operator",
+        cause: created
+      });
     }
 
     const pin = generateConsolePin();
@@ -969,10 +986,11 @@ export const addConsoleOperator = defineServiceFn({
       });
     } catch (err) {
       await updateSubscriptionQuantityForCompany(companyId);
-      return new InternalFailure(
-        "Operator created, but the PIN could not be set. Use Reset PIN.",
-        { cause: err }
-      );
+      return new InternalFailure({
+        message:
+          "Operator created, but the PIN could not be set. Use Reset PIN.",
+        cause: err
+      });
     }
 
     await updateSubscriptionQuantityForCompany(companyId);
@@ -1007,7 +1025,10 @@ export const resetConsoleOperatorPin = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
     } catch (err) {
-      return new InternalFailure("Failed to reset PIN", { cause: err });
+      return new InternalFailure({
+        message: "Failed to reset PIN",
+        cause: err
+      });
     }
     return { pin };
   }
@@ -1061,7 +1082,8 @@ export const certifyItarEntity = defineServiceFn({
   }),
   permission: { "users.accounts": "Edit" },
   async run(ctx, form) {
-    if (ctx.actor.type !== "user") return new ForbiddenRefusal(RIDER_SIGNER);
+    if (ctx.actor.type !== "user")
+      return new ForbiddenRefusal({ message: RIDER_SIGNER });
     const signer = await ctx.asSystem.supabase
       .from("user")
       .select("email")
@@ -1069,12 +1091,14 @@ export const certifyItarEntity = defineServiceFn({
       .single();
     const email = signer.data?.email;
     if (!email || !requiresItarEntityCertification(email)) {
-      return new ForbiddenRefusal(RIDER_SIGNER);
+      return new ForbiddenRefusal({ message: RIDER_SIGNER });
     }
 
     const parsed = itarEntityCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return new ValidationRefusal(service.firstIssue(parsed.error));
+      return new ValidationRefusal({
+        message: service.firstIssue(parsed.error)
+      });
     }
     return service.recordItarCertification(ctx, {
       type: "entity",
@@ -1099,7 +1123,9 @@ export const certifyItarUser = defineServiceFn({
   async run(ctx, form) {
     const parsed = itarUserCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return new ValidationRefusal(service.firstIssue(parsed.error));
+      return new ValidationRefusal({
+        message: service.firstIssue(parsed.error)
+      });
     }
     return service.recordItarCertification(ctx, {
       type: "user",
@@ -1607,7 +1633,8 @@ export const updateOwnProfile = defineServiceFn({
       ...profile
     });
     if (saved.error) {
-      return new InternalFailure("Failed to update profile", {
+      return new InternalFailure({
+        message: "Failed to update profile",
         cause: saved.error
       });
     }
@@ -1630,7 +1657,7 @@ export const updateOwnAvatar = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (!isAllowedAvatarValue(userId, path)) {
-      return new ValidationRefusal("Invalid avatar path");
+      return new ValidationRefusal({ message: "Invalid avatar path" });
     }
 
     const client = ctx.asCaller.supabase;
@@ -1644,7 +1671,8 @@ export const updateOwnAvatar = defineServiceFn({
     }
     const saved = await service.updateAvatar(client, userId, path);
     if (saved.error) {
-      return new InternalFailure("Failed to update avatar", {
+      return new InternalFailure({
+        message: "Failed to update avatar",
         cause: saved.error
       });
     }
@@ -1680,7 +1708,7 @@ export const updateOwnSignature = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (path !== null && !isOwnSignaturePath(userId, path)) {
-      return new ValidationRefusal("Invalid signature path");
+      return new ValidationRefusal({ message: "Invalid signature path" });
     }
     const saved = await service.updateSignature(
       ctx.asCaller.supabase,
@@ -1689,7 +1717,8 @@ export const updateOwnSignature = defineServiceFn({
       path
     );
     if (saved.error) {
-      return new InternalFailure("Failed to update signature", {
+      return new InternalFailure({
+        message: "Failed to update signature",
         cause: saved.error
       });
     }
@@ -1733,7 +1762,8 @@ export const upsertAttributeValue = defineServiceFn({
       }
     );
     if (saved.error) {
-      return new InternalFailure("Failed to update attribute value", {
+      return new InternalFailure({
+        message: "Failed to update attribute value",
         cause: saved.error
       });
     }
@@ -1768,7 +1798,8 @@ export const deleteAttributeValue = defineServiceFn({
       value
     );
     if (deleted.error) {
-      return new InternalFailure("Failed to delete attribute value", {
+      return new InternalFailure({
+        message: "Failed to delete attribute value",
         cause: deleted.error
       });
     }
@@ -1792,7 +1823,8 @@ export const setOwnFlag = defineServiceFn({
       .eq("id", userId)
       .single();
     if (user.error) {
-      return new InternalFailure("Failed to read user flags", {
+      return new InternalFailure({
+        message: "Failed to read user flags",
         cause: user.error
       });
     }
@@ -1806,7 +1838,8 @@ export const setOwnFlag = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return new InternalFailure("Failed to update flag", {
+      return new InternalFailure({
+        message: "Failed to update flag",
         cause: updated.error
       });
     }

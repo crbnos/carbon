@@ -40,7 +40,7 @@ const updateForm = z.object({
 });
 
 const invalid = (message: string) =>
-  toResult(Result.err(new ValidationRefusal(message)));
+  toResult(Result.err(new ValidationRefusal({ message: message })));
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(updateForm).request(args);

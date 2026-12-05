@@ -13,7 +13,7 @@ import {
   RuleRefusal,
   ValidationRefusal
 } from "@carbon/api/refusal";
-import { defineServiceFn, refusalOf } from "@carbon/api/service-fn.server";
+import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { classify, raisedText } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
@@ -135,8 +135,10 @@ export const setItemTrackingType = defineServiceFn({
       .eq("companyId", ctx.company.id);
     if (update.error) {
       const refusal = raisedText(update.error);
-      if (refusal) return new RuleRefusal(refusal, { cause: update.error });
-      return new InternalFailure("Failed to change the tracking type", {
+      if (refusal)
+        return new RuleRefusal({ message: refusal, cause: update.error });
+      return new InternalFailure({
+        message: "Failed to change the tracking type",
         cause: update.error
       });
     }
@@ -175,7 +177,10 @@ export const setItemFields = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -234,7 +239,10 @@ export const setItemSourcing = defineServiceFn({
         cascade
       });
     } catch (err) {
-      return new InternalFailure("Failed to update item", { cause: err });
+      return new InternalFailure({
+        message: "Failed to update item",
+        cause: err
+      });
     }
     return { ids };
   }
@@ -262,13 +270,14 @@ export const setItemActive = defineServiceFn({
         ctx.asSystem.supabase,
         { itemIds: ids, companyId }
       );
-      if (unreleased.error) return new InternalFailure(unreleased.error);
+      if (unreleased.error)
+        return new InternalFailure({ message: unreleased.error });
       if (unreleased.data.length > 0) {
-        return new RuleRefusal(
-          `${service.unreleasedChangeOrderItemsMessage(
+        return new RuleRefusal({
+          message: `${service.unreleasedChangeOrderItemsMessage(
             unreleased.data
           )} Release the change notice to activate it.`
-        );
+        });
       }
     }
 
@@ -282,7 +291,10 @@ export const setItemActive = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -309,7 +321,10 @@ export const setItemTaxable = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure(update.error.message, { cause: update.error });
+      return new InternalFailure({
+        message: update.error.message,
+        cause: update.error
+      });
     }
     return { ids };
   }
@@ -344,7 +359,8 @@ export const setItemPostingGroup = defineServiceFn({
       .in("itemId", ids)
       .eq("companyId", companyId);
     if (existing.error) {
-      return new InternalFailure(existing.error.message, {
+      return new InternalFailure({
+        message: existing.error.message,
         cause: existing.error
       });
     }
@@ -358,7 +374,8 @@ export const setItemPostingGroup = defineServiceFn({
         .in("itemId", [...costed])
         .eq("companyId", companyId);
       if (update.error) {
-        return new InternalFailure(update.error.message, {
+        return new InternalFailure({
+          message: update.error.message,
           cause: update.error
         });
       }
@@ -380,7 +397,8 @@ export const setItemPostingGroup = defineServiceFn({
         }))
       );
       if (insert.error) {
-        return new InternalFailure(insert.error.message, {
+        return new InternalFailure({
+          message: insert.error.message,
           cause: insert.error
         });
       }
@@ -417,7 +435,8 @@ export const updateItems = defineServiceFn({
         .in("id", chunk)
         .eq("companyId", ctx.company.id);
       if (items.error) {
-        return new InternalFailure("Failed to read the items", {
+        return new InternalFailure({
+          message: "Failed to read the items",
           cause: items.error
         });
       }
@@ -441,10 +460,10 @@ export const updateItems = defineServiceFn({
               });
       if (update.isErr()) {
         return done > 0
-          ? new InternalFailure(
-              `Updated ${done} items, then the update failed: ${update.error.message}`,
-              { cause: update.error }
-            )
+          ? new InternalFailure({
+              message: `Updated ${done} items, then the update failed: ${update.error.message}`,
+              cause: update.error
+            })
           : update.error;
       }
       done += owned.length;
@@ -489,10 +508,15 @@ export const setItemReadableId = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (item.error) {
-      return new InternalFailure(item.error.message, { cause: item.error });
+      return new InternalFailure({
+        message: item.error.message,
+        cause: item.error
+      });
     }
     if (!item.data) {
-      return new NotFoundRefusal(`Item is not a ${type.toLowerCase()}`);
+      return new NotFoundRefusal({
+        message: `Item is not a ${type.toLowerCase()}`
+      });
     }
     const current = item.data.readableId;
 
@@ -500,31 +524,29 @@ export const setItemReadableId = defineServiceFn({
       updatedBy: ctx.auditUserId,
       updatedAt: datetime.timestamp()
     };
-    try {
-      // The type row is keyed by the readable id, so both renames land or
-      // neither does. The function's gate is the update policy of both tables.
-      await ctx.transaction(async (tx) => {
-        await tx.asSystem.pg
-          .updateTable("item")
-          .set({ readableId, ...audit })
-          .where("readableId", "=", current)
-          .where("type", "=", type)
-          .where("companyId", "=", companyId)
-          .execute();
-        await tx.asSystem.pg
-          .updateTable(renumberedTable[type] as "part")
-          .set({ id: readableId, ...audit })
-          .where("id", "=", current)
-          .where("companyId", "=", companyId)
-          .execute();
-      });
-    } catch (err) {
-      if (classify(err)?.kind === "duplicate") {
-        return new ConflictRefusal(
-          `A ${type.toLowerCase()} with this number already exists`
-        );
-      }
-      throw err;
+    // The type row is keyed by the readable id, so both renames land or
+    // neither does. The function's gate is the update policy of both tables.
+    const renamed = await ctx.transaction(async (tx) => {
+      await tx.asSystem.pg
+        .updateTable("item")
+        .set({ readableId, ...audit })
+        .where("readableId", "=", current)
+        .where("type", "=", type)
+        .where("companyId", "=", companyId)
+        .execute();
+      await tx.asSystem.pg
+        .updateTable(renumberedTable[type] as "part")
+        .set({ id: readableId, ...audit })
+        .where("id", "=", current)
+        .where("companyId", "=", companyId)
+        .execute();
+    });
+    if (renamed.isErr()) {
+      return classify(renamed.error.cause)?.kind === "duplicate"
+        ? new ConflictRefusal({
+            message: `A ${type.toLowerCase()} with this number already exists`
+          })
+        : renamed.error;
     }
     return { id, readableId };
   }
@@ -557,11 +579,13 @@ export const renameService = defineServiceFn({
         userId: ctx.auditUserId
       });
     } catch (err) {
-      return new InternalFailure("Failed to update service name", {
+      return new InternalFailure({
+        message: "Failed to update service name",
         cause: err
       });
     }
-    if (renamed.error) return new RuleRefusal(renamed.error.message);
+    if (renamed.error)
+      return new RuleRefusal({ message: renamed.error.message });
     return renamed.data;
   }
 });
@@ -599,11 +623,14 @@ export const setMaterialProperties = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (items.error) {
-      return new InternalFailure(items.error.message, { cause: items.error });
+      return new InternalFailure({
+        message: items.error.message,
+        cause: items.error
+      });
     }
     const materialIds = [...new Set(items.data.map((item) => item.readableId))];
     if (materialIds.length === 0) {
-      return new NotFoundRefusal("No materials found");
+      return new NotFoundRefusal({ message: "No materials found" });
     }
 
     const changes = Object.fromEntries(
@@ -625,7 +652,8 @@ export const setMaterialProperties = defineServiceFn({
       );
       if (update.error) failures.push(`${materialId}: ${update.error.message}`);
     }
-    if (failures.length > 0) return new RuleRefusal(failures.join("; "));
+    if (failures.length > 0)
+      return new RuleRefusal({ message: failures.join("; ") });
     return { materialIds };
   }
 });
@@ -692,7 +720,8 @@ export const updatePart = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure("Failed to update part", {
+      return new InternalFailure({
+        message: "Failed to update part",
         cause: updated.error
       });
     }
@@ -727,7 +756,8 @@ export const updateTool = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure("Failed to update tool", {
+      return new InternalFailure({
+        message: "Failed to update tool",
         cause: updated.error
       });
     }
@@ -762,7 +792,8 @@ export const updateItemManufacturing = defineServiceFn({
       }
     );
     if (update.error) {
-      return new InternalFailure("Failed to update item manufacturing", {
+      return new InternalFailure({
+        message: "Failed to update item manufacturing",
         cause: update.error
       });
     }
@@ -802,7 +833,7 @@ export const updateItemPlanning = defineServiceFn({
         planning.responsibleEmployee
       ))
     ) {
-      return new RuleRefusal("Choose an employee of this company");
+      return new RuleRefusal({ message: "Choose an employee of this company" });
     }
 
     const update = await service.upsertItemPlanning(client, {
@@ -814,7 +845,8 @@ export const updateItemPlanning = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure("Failed to update item planning", {
+      return new InternalFailure({
+        message: "Failed to update item planning",
         cause: update.error
       });
     }
@@ -849,8 +881,9 @@ export const setItemSupersession = defineServiceFn({
     });
     if (upsert.error) {
       return upsert.error.code === service.SUPERSESSION_CYCLE_CODE
-        ? new RuleRefusal(upsert.error.message)
-        : new InternalFailure("Failed to update supersession", {
+        ? new RuleRefusal({ message: upsert.error.message })
+        : new InternalFailure({
+            message: "Failed to update supersession",
             cause: upsert.error
           });
     }
@@ -878,7 +911,9 @@ export const addItemPredecessor = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     if (predecessorItemId === itemId) {
-      return new RuleRefusal("A part cannot be its own predecessor");
+      return new RuleRefusal({
+        message: "A part cannot be its own predecessor"
+      });
     }
 
     const [predecessor, existing] = await Promise.all([
@@ -890,9 +925,11 @@ export const addItemPredecessor = defineServiceFn({
         .maybeSingle(),
       service.getItemSupersession(client, predecessorItemId, companyId)
     ]);
-    if (!predecessor.data) return new NotFoundRefusal("Part not found");
+    if (!predecessor.data)
+      return new NotFoundRefusal({ message: "Part not found" });
     if (existing.error) {
-      return new InternalFailure("Failed to read the part's supersession", {
+      return new InternalFailure({
+        message: "Failed to read the part's supersession",
         cause: existing.error
       });
     }
@@ -900,9 +937,9 @@ export const addItemPredecessor = defineServiceFn({
       existing.data?.successorItemId &&
       existing.data.successorItemId !== itemId
     ) {
-      return new RuleRefusal(
-        `${predecessor.data.readableIdWithRevision ?? predecessorItemId} already has a successor (${existing.data.successor?.readableIdWithRevision ?? existing.data.successorItemId}). Change it from that part's planning page.`
-      );
+      return new RuleRefusal({
+        message: `${predecessor.data.readableIdWithRevision ?? predecessorItemId} already has a successor (${existing.data.successor?.readableIdWithRevision ?? existing.data.successorItemId}). Change it from that part's planning page.`
+      });
     }
 
     const upsert = await service.upsertItemSupersession(client, {
@@ -915,8 +952,9 @@ export const addItemPredecessor = defineServiceFn({
     });
     if (upsert.error) {
       return upsert.error.code === service.SUPERSESSION_CYCLE_CODE
-        ? new RuleRefusal(upsert.error.message)
-        : new InternalFailure("Failed to add predecessor", {
+        ? new RuleRefusal({ message: upsert.error.message })
+        : new InternalFailure({
+            message: "Failed to add predecessor",
             cause: upsert.error
           });
     }
@@ -960,10 +998,11 @@ export const createSupplierPart = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (classify(created.error)?.kind === "duplicate") {
-      return new ConflictRefusal(supplierPartTaken);
+      return new ConflictRefusal({ message: supplierPartTaken });
     }
     if (created.error) {
-      return new InternalFailure("Failed to create supplier part", {
+      return new InternalFailure({
+        message: "Failed to create supplier part",
         cause: created.error
       });
     }
@@ -1014,17 +1053,18 @@ export const updateSupplierPart = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (classify(updated.error)?.kind === "duplicate") {
-      return new ConflictRefusal(supplierPartTaken);
+      return new ConflictRefusal({ message: supplierPartTaken });
     }
     if (updated.error) {
-      return new InternalFailure("Failed to update supplier part", {
+      return new InternalFailure({
+        message: "Failed to update supplier part",
         cause: updated.error
       });
     }
 
     // The caller's update above proved the supplier part is the company's.
     if (priceBreaks) {
-      await ctx.transaction(async (tx) => {
+      const saved = await ctx.transaction(async (tx) => {
         await tx.asSystem.pg
           .deleteFrom("supplierPartPrice")
           .where("supplierPartId", "=", id)
@@ -1037,6 +1077,7 @@ export const updateSupplierPart = defineServiceFn({
             .execute();
         }
       });
+      if (saved.isErr()) return saved.error;
     }
     return { id };
   }
@@ -1064,13 +1105,11 @@ export const copyMethod = defineServiceFn({
 
   async run(ctx, input) {
     const refused =
-      (await refusalOf(
-        ctx,
+      (await ctx.check(
         service.itemOrMethodRule("Edit", "targetId", input.targetId),
         input
       )) ??
-      (await refusalOf(
-        ctx,
+      (await ctx.check(
         service.itemOrMethodRule("View", "sourceId", input.sourceId),
         input
       ));
@@ -1083,7 +1122,7 @@ export const copyMethod = defineServiceFn({
       id: input.targetId,
       companyId
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const args = { ...input, companyId, userId: ctx.auditUserId };
     const copy =
@@ -1092,7 +1131,8 @@ export const copyMethod = defineServiceFn({
         ? await service.copyMakeMethod(system, ctx.asSystem.pg, args)
         : await service.copyItem(system, ctx.asSystem.pg, args);
     if (copy.error) {
-      return new InternalFailure("Failed to copy method", {
+      return new InternalFailure({
+        message: "Failed to copy method",
         cause: copy.error
       });
     }
@@ -1129,7 +1169,9 @@ export const createMethodVersion = defineServiceFn({
     const { copyFromId, activeVersionId, version } = input;
     // Any other id could be another item's version, set Active beside its own.
     if (activeVersionId && activeVersionId !== copyFromId) {
-      return new RuleRefusal("Only the version being copied can be set Active");
+      return new RuleRefusal({
+        message: "Only the version being copied can be set Active"
+      });
     }
     if (activeVersionId) {
       const db = ctx.asSystem.pg;
@@ -1140,7 +1182,7 @@ export const createMethodVersion = defineServiceFn({
           companyId: ctx.company.id
         });
         if (parts.length > 0) {
-          return new RuleRefusal(activationRefusalMessage(parts));
+          return new RuleRefusal({ message: activationRefusalMessage(parts) });
         }
       }
     }
@@ -1158,13 +1200,15 @@ export const createMethodVersion = defineServiceFn({
     );
     // The copy runs as the system, so its refusal is ours, as `copyMethod` reads it.
     if (result.error instanceof ServerFnError) {
-      return new InternalFailure("Failed to create new version", {
+      return new InternalFailure({
+        message: "Failed to create new version",
         cause: result.error
       });
     }
     // `data` is set whenever `error` is not; the null is the union's, not a case.
     return (
-      unwrap(ctx, result) ?? new InternalFailure("Failed to create new version")
+      unwrap(ctx, result) ??
+      new InternalFailure({ message: "Failed to create new version" })
     );
   }
 });
@@ -1207,7 +1251,7 @@ export const syncOnshapeMethod = defineServiceFn({
       .eq("id", input.makeMethodId)
       .maybeSingle();
     if (method.data?.companyId !== companyId) {
-      return new NotFoundRefusal("Invalid make method id");
+      return new NotFoundRefusal({ message: "Invalid make method id" });
     }
     const { itemId } = method.data;
 
@@ -1282,7 +1326,7 @@ export const deleteMethodOperation = defineServiceFn({
       id,
       companyId
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await requireAffected(
       client
@@ -1293,7 +1337,8 @@ export const deleteMethodOperation = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure(deleted.error.message, {
+      return new InternalFailure({
+        message: deleted.error.message,
         cause: deleted.error
       });
     }
@@ -1323,21 +1368,22 @@ export const deleteMethodOperations = defineServiceFn({
       ids
     );
     if (makeMethod.error) {
-      return new InternalFailure("Failed to load the operations", {
+      return new InternalFailure({
+        message: "Failed to load the operations",
         cause: makeMethod.error
       });
     }
     if (!makeMethod.data) {
-      return new ValidationRefusal(
-        "The operations must belong to one bill of process"
-      );
+      return new ValidationRefusal({
+        message: "The operations must belong to one bill of process"
+      });
     }
     const lock = await service.checkRevisionLock(client, {
       kind: "makeMethod",
       id: makeMethod.data,
       companyId
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await client
       .from("methodOperation")
@@ -1346,7 +1392,8 @@ export const deleteMethodOperations = defineServiceFn({
       .eq("makeMethodId", makeMethod.data)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return new InternalFailure(deleted.error.message, {
+      return new InternalFailure({
+        message: deleted.error.message,
         cause: deleted.error
       });
     }
@@ -1381,21 +1428,25 @@ export const recalculateItemCost = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (makeMethod.error || !makeMethod.data?.id) {
-      return new NotFoundRefusal("No make method found for this item", {
+      return new NotFoundRefusal({
+        message: "No make method found for this item",
         cause: makeMethod.error
       });
     }
 
     const methodTree = await service.getMethodTree(client, makeMethod.data.id);
     if (methodTree.error) {
-      return new InternalFailure("Failed to load method tree", {
+      return new InternalFailure({
+        message: "Failed to load method tree",
         cause: methodTree.error
       });
     }
     const methods =
       methodTree.data.length > 0 ? flattenTree(methodTree.data[0]) : [];
     if (methods.length === 0) {
-      return new NotFoundRefusal("No methods found in the method tree");
+      return new NotFoundRefusal({
+        message: "No methods found in the method tree"
+      });
     }
 
     const makeMethodIds = pluckUnique(methods, (m) => m.data.makeMethodId);
@@ -1474,7 +1525,8 @@ export const recalculateItemCost = defineServiceFn({
       .eq("itemId", itemId)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure("Failed to update item cost", {
+      return new InternalFailure({
+        message: "Failed to update item cost",
         cause: update.error
       });
     }
@@ -1531,7 +1583,8 @@ export const createChangeNotice = defineServiceFn({
       customFields: input.customFields
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create change notice", {
+      return new InternalFailure({
+        message: "Failed to create change notice",
         cause: created.error
       });
     }
@@ -1624,7 +1677,8 @@ export const createChangeNoticeForItem = defineServiceFn({
         .toString()
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create change notice", {
+      return new InternalFailure({
+        message: "Failed to create change notice",
         cause: created.error
       });
     }
@@ -1695,7 +1749,8 @@ export const setChangeNoticeStatus = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (current.data?.status !== fromStatus) {
-        return new ConflictRefusal(service.changeNoticeUpdatedElsewhere, {
+        return new ConflictRefusal({
+          message: service.changeNoticeUpdatedElsewhere,
           cause: current.error
         });
       }
@@ -1723,13 +1778,15 @@ export const setChangeNoticeStatus = defineServiceFn({
         );
       }
       if (opened.status === "failed") {
-        return new InternalFailure("Failed to submit for approval");
+        return new InternalFailure({
+          message: "Failed to submit for approval"
+        });
       }
       if (opened.status === "opened") {
         if (opened.requested.length === 0) {
-          return new ConflictRefusal(
-            "This change notice is already waiting for approval"
-          );
+          return new ConflictRefusal({
+            message: "This change notice is already waiting for approval"
+          });
         }
         return { id, status: fromStatus, approvalRequested: true };
       }
@@ -1838,8 +1895,7 @@ export const decideChangeNoticeApproval = defineServiceFn({
           : result.error.code === "forbidden"
             ? "forbidden"
             : "internal",
-        result.error.message,
-        { cause: result.error }
+        { message: result.error.message, cause: result.error }
       );
     }
 
@@ -1893,7 +1949,7 @@ export const activateMethodVersion = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.id }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -1951,11 +2007,9 @@ export const createRevision = defineServiceFn({
   permission: anyOfRule("item", "Create"),
   async run(ctx, input) {
     // The source item sits inside `item`: its type is checked here.
-    const refused = await refusalOf(
-      ctx,
-      service.itemRule("Create", { id: "id" }),
-      { id: input.item.id }
-    );
+    const refused = await ctx.check(service.itemRule("Create", { id: "id" }), {
+      id: input.item.id
+    });
     if (refused) return refused;
     return unwrap(
       ctx,
@@ -2234,7 +2288,7 @@ export const deleteMethodMaterial = defineServiceFn({
       ctx.company.id,
       [{ kind: "material", id: input.id }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -2270,21 +2324,22 @@ export const deleteMethodMaterials = defineServiceFn({
       ids
     );
     if (makeMethod.error) {
-      return new InternalFailure("Failed to load the materials", {
+      return new InternalFailure({
+        message: "Failed to load the materials",
         cause: makeMethod.error
       });
     }
     if (!makeMethod.data) {
-      return new ValidationRefusal(
-        "The materials must belong to one bill of material"
-      );
+      return new ValidationRefusal({
+        message: "The materials must belong to one bill of material"
+      });
     }
     const lock = await service.checkRevisionLock(client, {
       kind: "makeMethod",
       id: makeMethod.data,
       companyId
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
 
     const deleted = await client
       .from("methodMaterial")
@@ -2293,7 +2348,8 @@ export const deleteMethodMaterials = defineServiceFn({
       .eq("makeMethodId", makeMethod.data)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return new InternalFailure("Failed to delete method material", {
+      return new InternalFailure({
+        message: "Failed to delete method material",
         cause: deleted.error
       });
     }
@@ -2319,9 +2375,10 @@ export const assertMethodOperationIsDraft = defineServiceFn({
         input.operationId
       );
     } catch (err) {
-      return new RuleRefusal(
-        err instanceof Error ? err.message : "Failed to find method operation"
-      );
+      return new RuleRefusal({
+        message:
+          err instanceof Error ? err.message : "Failed to find method operation"
+      });
     }
     return { operationId: input.operationId };
   }
@@ -2344,13 +2401,13 @@ export const deleteMethodOperationStep = defineServiceFn({
       id: input.id,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const refusal = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { stepId: input.id }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -2378,7 +2435,7 @@ export const deleteMethodOperationStepSlide = defineServiceFn({
       ctx.company.id,
       { slideId: input.id }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.deleteMethodOperationStepSlide(
@@ -2406,7 +2463,7 @@ export const deleteMethodOperationParameter = defineServiceFn({
       ctx.company.id,
       [{ kind: "parameter", id: input.id }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -2437,7 +2494,7 @@ export const deleteMethodOperationTool = defineServiceFn({
       ctx.company.id,
       [{ kind: "tool", id: input.id }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -4125,8 +4182,7 @@ export const updateMaterialOrder = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (input.updates.length > 0) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", {
           id: "ids",
           from: "methodMaterial",
@@ -4156,8 +4212,7 @@ export const updateOperationOrder = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (input.updates.length > 0) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", {
           id: "ids",
           from: "methodOperation",
@@ -4864,7 +4919,7 @@ export const createMethodMaterial = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -4923,7 +4978,7 @@ export const updateMethodMaterial = defineServiceFn({
         { kind: "makeMethod", id: input.makeMethodId }
       ]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5032,7 +5087,7 @@ export const createMethodOperation = defineServiceFn({
       ctx.company.id,
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5144,7 +5199,7 @@ export const updateMethodOperation = defineServiceFn({
         { kind: "makeMethod", id: input.makeMethodId }
       ]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5182,13 +5237,13 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const notDraft = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId: id }
     );
-    if (notDraft) return new RuleRefusal(notDraft);
+    if (notDraft) return new RuleRefusal({ message: notDraft });
     return service.withLockNotice(
       lock,
       await setOperationWorkInstruction(ctx, "methodOperation", id, text)
@@ -5241,13 +5296,13 @@ export const createMethodOperationStep = defineServiceFn({
       id: input.operationId,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     const refusal = await service.methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId: input.operationId }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5311,7 +5366,7 @@ export const updateMethodOperationStep = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     for (const ref of [
       { stepId: input.id },
       { operationId: input.operationId }
@@ -5321,7 +5376,7 @@ export const updateMethodOperationStep = defineServiceFn({
         ctx.company.id,
         ref
       );
-      if (refusal) return new RuleRefusal(refusal);
+      if (refusal) return new RuleRefusal({ message: refusal });
     }
     return service.withLockNotice(
       lock,
@@ -5353,7 +5408,7 @@ export const duplicateMethodOperationStep = defineServiceFn({
       ctx.company.id,
       { stepId: input.id }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.duplicateMethodOperationStep(
@@ -5409,7 +5464,7 @@ export const createMethodOperationStepSlide = defineServiceFn({
       ctx.company.id,
       { stepId: input.stepId }
     );
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
     return unwrap(
       ctx,
       await service.upsertMethodOperationStepSlide(
@@ -5468,7 +5523,7 @@ export const updateMethodOperationStepSlide = defineServiceFn({
         ctx.company.id,
         ref
       );
-      if (refusal) return new RuleRefusal(refusal);
+      if (refusal) return new RuleRefusal({ message: refusal });
     }
     return unwrap(
       ctx,
@@ -5509,7 +5564,7 @@ export const createMethodOperationParameter = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id: input.operationId }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5557,7 +5612,7 @@ export const updateMethodOperationParameter = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5600,7 +5655,7 @@ export const createMethodOperationTool = defineServiceFn({
       ctx.company.id,
       [{ kind: "operation", id: input.operationId }]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5648,7 +5703,7 @@ export const updateMethodOperationTool = defineServiceFn({
         { kind: "operation", id: input.operationId }
       ]
     );
-    if (!lock.ok) return new RuleRefusal(lock.message);
+    if (!lock.ok) return new RuleRefusal({ message: lock.message });
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5683,13 +5738,15 @@ export const setMethodMaterialStepLink = defineServiceFn({
     const refusal = await service.methodStepRefusal(client, ctx.company.id, {
       stepId: input.methodOperationStepId
     });
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
     // A step's share never exceeds the bill of materials line: the line is what
     // the method requires. A step that uses none of a part is unlinked instead.
     if (input.linked && input.quantity != null) {
       if (!(input.quantity > 0)) {
-        return new ValidationRefusal("A step's quantity must be above zero");
+        return new ValidationRefusal({
+          message: "A step's quantity must be above zero"
+        });
       }
       const material = await client
         .from("methodMaterial")
@@ -5698,20 +5755,21 @@ export const setMethodMaterialStepLink = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (material.error) {
-        return new InternalFailure("Failed to load method material", {
+        return new InternalFailure({
+          message: "Failed to load method material",
           cause: material.error
         });
       }
       if (!material.data) {
-        return new NotFoundRefusal("Method material not found");
+        return new NotFoundRefusal({ message: "Method material not found" });
       }
       if (
         material.data.quantity !== null &&
         input.quantity > material.data.quantity
       ) {
-        return new ValidationRefusal(
-          "A step cannot use more than the bill of materials line"
-        );
+        return new ValidationRefusal({
+          message: "A step cannot use more than the bill of materials line"
+        });
       }
     }
 
@@ -5752,17 +5810,20 @@ export const setMethodOperationToolStepLink = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (step.error) {
-      return new InternalFailure("Failed to load the step", {
+      return new InternalFailure({
+        message: "Failed to load the step",
         cause: step.error
       });
     }
     if (step.data?.operationId !== input.operationId) {
-      return new NotFoundRefusal("The step is not on this operation");
+      return new NotFoundRefusal({
+        message: "The step is not on this operation"
+      });
     }
     const refusal = await service.methodStepRefusal(client, ctx.company.id, {
       operationId: input.operationId
     });
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
 
     return unwrap(
       ctx,
@@ -5846,7 +5907,7 @@ export const createMaterial = defineServiceFn({
     if (isServiceError(plan)) return plan;
     const identity = newMaterialIdentity(plan.generated, input);
     if ("refusal" in identity) {
-      return refusal(identity.refusal, identity.message);
+      return refusal(identity.refusal, { message: identity.message });
     }
 
     const created = unwrap(
@@ -5859,7 +5920,8 @@ export const createMaterial = defineServiceFn({
       )
     );
     if (isServiceError(created)) return created;
-    if (!created?.id) return new InternalFailure("Failed to insert material");
+    if (!created?.id)
+      return new InternalFailure({ message: "Failed to insert material" });
     return { id: created.id };
   }
 });
@@ -6439,7 +6501,8 @@ export const updateUnitsOfMeasureActive = defineServiceFn({
       }
     );
     if (result.error) {
-      return new InternalFailure("Failed to update units of measure", {
+      return new InternalFailure({
+        message: "Failed to update units of measure",
         cause: result.error
       });
     }
@@ -6637,7 +6700,7 @@ export const updateChangeNotice = defineServiceFn({
             : "workflow"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNotice(
@@ -6858,7 +6921,7 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.addChangeNoticeAffectedItem(
@@ -6891,14 +6954,14 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     const switched = await service.updateChangeNoticeAffectedItemChangeType(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
       payload(ctx, input).withUser().forUpdate() as never
     );
     if (switched.error?.message === service.changeNoticeUpdatedElsewhere) {
-      return new ConflictRefusal(switched.error.message);
+      return new ConflictRefusal({ message: switched.error.message });
     }
     return unwrap(ctx, switched);
   }
@@ -6932,7 +6995,7 @@ export const updateChangeNoticeAffectedItemCutover = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNoticeAffectedItemCutover(
@@ -6988,7 +7051,7 @@ export const removeChangeNoticeAffectedItem = defineServiceFn({
         scope: "engineering"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.removeChangeNoticeAffectedItem(
@@ -7062,7 +7125,7 @@ export const updateChangeNoticeActionStatus = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.updateChangeNoticeActionStatus(
@@ -7091,7 +7154,7 @@ export const deleteChangeNoticeAction = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.deleteChangeNoticeAction(
@@ -7122,7 +7185,7 @@ export const updateChangeNoticeActionOrder = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return await service.updateChangeNoticeActionOrder(
       ctx.asSystem.pg,
       ctx.company.id,
@@ -7263,7 +7326,7 @@ export const setChangeNoticeActionTasks = defineServiceFn({
         scope: "workflow"
       }
     );
-    if (locked) return new RuleRefusal(locked.error.message);
+    if (locked) return new RuleRefusal({ message: locked.error.message });
     return unwrap(
       ctx,
       await service.setChangeNoticeActionTasks(
@@ -7403,11 +7466,10 @@ export const insertModelUpload = defineServiceFn({
   permission: anyOfRule("item", "Edit"),
   async run(ctx, input) {
     if (!service.isModelUploadPath(ctx.company.id, input.modelId, input.path)) {
-      return new ValidationRefusal("Invalid model path");
+      return new ValidationRefusal({ message: "Invalid model path" });
     }
     if (input.itemId) {
-      const refused = await refusalOf(
-        ctx,
+      const refused = await ctx.check(
         service.itemRule("Edit", { id: "itemId" }),
         { itemId: input.itemId }
       );
@@ -7535,7 +7597,8 @@ export const getBuildableQuantity = defineServiceFn({
         .where("id", "=", locationId)
         .where("companyId", "=", ctx.company.id)
         .executeTakeFirst();
-      if (!location) return new NotFoundRefusal("Location not found");
+      if (!location)
+        return new NotFoundRefusal({ message: "Location not found" });
 
       const result = await loadBuildable(ctx.asSystem.pg, {
         companyId: ctx.company.id,
@@ -7543,9 +7606,10 @@ export const getBuildableQuantity = defineServiceFn({
         locationId,
         targetQuantity
       });
-      return result ?? new NotFoundRefusal("Item not found");
+      return result ?? new NotFoundRefusal({ message: "Item not found" });
     } catch (error) {
-      return new InternalFailure("Failed to calculate buildable quantity", {
+      return new InternalFailure({
+        message: "Failed to calculate buildable quantity",
         cause: error
       });
     }

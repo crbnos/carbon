@@ -2,11 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { isTaggedError, TaggedError } from "@carbon/database/postgrest";
+import { rawDatabaseError } from "@carbon/database/database-error";
+import {
+  isTaggedError,
+  TaggedError,
+  type TaggedErrorInstance
+} from "@carbon/database/postgrest";
 import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
+import { databaseRefusal } from "./database-refusal";
 import { ERROR_STATUS, type ErrorCategory } from "./error-status";
+import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
-type Detail = {
+/** The message of a failure the caller cannot fix: its cause is logged, never sent. */
+export const INTERNAL_MESSAGE = "Something went wrong";
+
+/** What every refusal carries besides its own fields. */
+export type RefusalProps = {
+  /** Written for the person. */
+  message: string;
   /** The underlying failure: logged, never sent. */
   cause?: unknown;
   /** The operation's own message, when `reason` says why it failed. */
@@ -15,38 +28,54 @@ type Detail = {
   reason?: FailureReason;
 };
 
-type Props<C extends ErrorCategory> = Detail & {
-  message: string;
-  category: C;
+/** A refusal: tagged `Tag`, refused as `C`, with its own `Props`. */
+export type RefusalInstance<
+  Tag extends string,
+  C extends ErrorCategory,
+  Props = {}
+> = TaggedErrorInstance<Tag, Props & RefusalProps & { category: C }> & {
+  readonly status: (typeof ERROR_STATUS)[C];
 };
 
+/** The class `Refusal(tag, category)` gives, like `TaggedError(tag)`: its own fields as type arguments. */
+export type RefusalClass<Tag extends string, C extends ErrorCategory> = new <
+  Props extends Record<string, unknown> = {}
+>(
+  props: Props & RefusalProps
+) => RefusalInstance<Tag, C, Props>;
+
 /**
- * The class of an error a service function returns: tagged `tag` (sent as
- * `code`), refused as `category` (which gives the HTTP status). `message` is
- * written for the person. The ten category classes below come from it, and so
- * does a named error a caller branches on:
- * `class StockTransferNotReleased extends Refusal("StockTransferNotReleased", "rule") {}`.
+ * An error a service function returns, declared as better-result's
+ * `TaggedError` is, with the `category` that gives its HTTP status:
+ *
+ * ```ts
+ * class TransferCompleted extends Refusal("TransferCompleted", "rule")<{
+ *   transferId: string;
+ * }> {}
+ * new TransferCompleted({ transferId, message: "Cannot pick from a completed stock transfer." });
+ * ```
+ *
+ * `_tag` goes out as the error's `code`.
  */
-export function Refusal<Tag extends string, C extends ErrorCategory>(
-  tag: Tag,
-  category: C
-) {
-  return class extends TaggedError(tag)<Props<C>> {
-    constructor(message: string, detail: Detail = {}) {
+export function Refusal<
+  const Tag extends string,
+  const C extends ErrorCategory
+>(tag: Tag, category: C): RefusalClass<Tag, C> {
+  class Base extends TaggedError(tag)<RefusalProps & { category: C }> {
+    constructor(props: RefusalProps) {
       // A refusal is returned, not thrown: nobody reads its stack, and
       // capturing one is most of what creating it costs.
       const limit = Error.stackTraceLimit;
       if (category !== "internal") Error.stackTraceLimit = 0;
       const reason =
-        detail.reason ??
-        (category === "internal" ? describeCause(detail.cause) : null) ??
+        props.reason ??
+        (category === "internal" ? describeCause(props.cause) : null) ??
         undefined;
       super({
-        message,
+        ...props,
         category,
-        cause: detail.cause,
         reason,
-        title: detail.title ?? (reason ? message : undefined)
+        title: props.title ?? (reason ? props.message : undefined)
       });
       Error.stackTraceLimit = limit;
     }
@@ -57,15 +86,16 @@ export function Refusal<Tag extends string, C extends ErrorCategory>(
 
     /** Its fields as data: never the cause or the stack, which quote the server. */
     override toJSON() {
-      return {
-        _tag: this._tag,
-        category: this.category,
-        message: this.message,
-        ...(this.title && { title: this.title }),
-        ...(this.reason && { reason: this.reason })
-      };
+      const {
+        cause: _cause,
+        stack: _stack,
+        name: _name,
+        ...fields
+      } = this as unknown as Record<string, unknown>;
+      return { ...fields, _tag: this._tag, message: this.message };
     }
-  };
+  }
+  return Base as unknown as RefusalClass<Tag, C>;
 }
 
 export class ValidationRefusal extends Refusal("Validation", "validation") {}
@@ -103,7 +133,7 @@ export type RefusalOf<C extends ErrorCategory> = InstanceType<
 >;
 
 /** Any error a service function returns. A named refusal is one of these too. */
-export type ServiceError = InstanceType<ReturnType<typeof Refusal>>;
+export type ServiceError = RefusalInstance<string, ErrorCategory>;
 
 /** Whether `value` is an error a service function returns. */
 export function isServiceError(value: unknown): value is ServiceError {
@@ -112,11 +142,43 @@ export function isServiceError(value: unknown): value is ServiceError {
   return typeof category === "string" && category in ERROR_STATUS;
 }
 
-/** The refusal of `category`: for a category only known at run time (a status, a table). */
+/** The refusal of a category known only at run time: a status, a table. */
 export function refusal<C extends ErrorCategory>(
   category: C,
-  message: string,
-  detail?: Detail
-): RefusalOf<C> {
-  return new REFUSALS[category](message, detail) as RefusalOf<C>;
+  props: RefusalProps
+): RefusalOf<C>;
+/**
+ * Anything as a `ServiceError`: a refusal as it is; a rule a service wrote
+ * (`SERVICE_RULE_ERROR_CODE`) as a rule; a database failure the caller can
+ * fix as its category (`classify`); anything else as an `InternalFailure`
+ * with the driver's own error as the cause.
+ */
+export function refusal(error: unknown): ServiceError;
+export function refusal(
+  ...args: [ErrorCategory, RefusalProps] | [unknown]
+): ServiceError {
+  if (args.length === 2) return new REFUSALS[args[0]](args[1]);
+  const [error] = args;
+  if (isServiceError(error)) return error;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === SERVICE_RULE_ERROR_CODE
+  ) {
+    return new RuleRefusal({
+      message: String((error as { message?: unknown }).message)
+    });
+  }
+  const cause = rawDatabaseError(error);
+  const known = databaseRefusal(error);
+  return known
+    ? new REFUSALS[known.category]({
+        message: known.message,
+        reason: known.reason,
+        cause
+      })
+    : new InternalFailure({
+        message: INTERNAL_MESSAGE,
+        cause
+      });
 }

@@ -34,7 +34,8 @@ export const createAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (created.error) {
-      return new InternalFailure("Failed to create the chat", {
+      return new InternalFailure({
+        message: "Failed to create the chat",
         cause: created.error
       });
     }
@@ -57,7 +58,8 @@ export const deleteAgentThread = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (deleted.error) {
-      return new InternalFailure("Failed to delete the chat", {
+      return new InternalFailure({
+        message: "Failed to delete the chat",
         cause: deleted.error
       });
     }
@@ -90,15 +92,16 @@ export const startAgentTurn = defineServiceFn({
     const allowed = await companyHasFeature(client, companyId, {
       feature: "AI_AGENT"
     });
-    if (!allowed) return new EntitlementRefusal("Upgrade required");
+    if (!allowed)
+      return new EntitlementRefusal({ message: "Upgrade required" });
 
     const { success } = await agentRatelimit.limit(
       `agent:${companyId}:${userId}`
     );
     if (!success) {
-      return new RateLimitedRefusal(
-        "Rate limit exceeded. Please wait a moment."
-      );
+      return new RateLimitedRefusal({
+        message: "Rate limit exceeded. Please wait a moment."
+      });
     }
 
     // The browser sends only its new message and a thread id: the thread must
@@ -109,11 +112,13 @@ export const startAgentTurn = defineServiceFn({
       userId
     });
     if (thread.error) {
-      return new InternalFailure("Failed to load the conversation", {
+      return new InternalFailure({
+        message: "Failed to load the conversation",
         cause: thread.error
       });
     }
-    if (!thread.data) return new NotFoundRefusal("Conversation not found");
+    if (!thread.data)
+      return new NotFoundRefusal({ message: "Conversation not found" });
 
     const saveQuestion = async (question: string) => {
       try {
@@ -126,7 +131,8 @@ export const startAgentTurn = defineServiceFn({
         });
         return null;
       } catch (error) {
-        return new InternalFailure("Failed to save your message", {
+        return new InternalFailure({
+          message: "Failed to save your message",
           cause: error
         });
       }
@@ -137,7 +143,8 @@ export const startAgentTurn = defineServiceFn({
         companyId
       });
       if (history.error) {
-        return new InternalFailure("Failed to load the conversation", {
+        return new InternalFailure({
+          message: "Failed to load the conversation",
           cause: history.error
         });
       }
@@ -168,7 +175,9 @@ export const startAgentTurn = defineServiceFn({
         history = await loadHistory();
         if (isServiceError(history)) return history;
       } else if (pending === null) {
-        return new ConflictRefusal("There is no question to answer");
+        return new ConflictRefusal({
+          message: "There is no question to answer"
+        });
       }
     }
 

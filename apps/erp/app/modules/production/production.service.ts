@@ -13465,31 +13465,36 @@ export async function readPlannedOrderForChange(
       .where("companyId", "=", ctx.company.id)
       .executeTakeFirst();
   } catch (err) {
-    return new InternalFailure("Failed to read the planned order", {
+    return new InternalFailure({
+      message: "Failed to read the planned order",
       cause: err
     });
   }
-  if (!row) return new NotFoundRefusal("Planned order not found");
+  if (!row) return new NotFoundRefusal({ message: "Planned order not found" });
   // The drawer lists one location's planned orders.
   if (row.locationId !== locationId) {
-    return new ConflictRefusal("This planned order is for another location.");
+    return new ConflictRefusal({
+      message: "This planned order is for another location."
+    });
   }
   if (row.orderType === "Transfer") {
-    return new RuleRefusal("A Transfer planned order cannot be changed");
+    return new RuleRefusal({
+      message: "A Transfer planned order cannot be changed"
+    });
   }
   if (!ctx.can(plannedOrderChangePages[row.orderType])) {
-    return new ForbiddenRefusal(
-      `Changing a ${row.orderType} planned order needs Edit on ${
+    return new ForbiddenRefusal({
+      message: `Changing a ${row.orderType} planned order needs Edit on ${
         row.orderType === "Make" ? "Production" : "Purchasing"
       } → Material Planning`
-    );
+    });
   }
   if (!isPlannedOrderEditable(row.status)) {
-    return new RuleRefusal(
-      `This planned order is ${row.status}: change its ${
+    return new RuleRefusal({
+      message: `This planned order is ${row.status}: change its ${
         row.orderType === "Make" ? "job" : "purchase order line"
       } instead`
-    );
+    });
   }
   return row;
 }
@@ -15089,7 +15094,8 @@ export async function stampSupplierChoices(
       )
   ]);
   if (operations.error || supplierProcesses.error) {
-    return new InternalFailure("Failed to save the supplier choice", {
+    return new InternalFailure({
+      message: "Failed to save the supplier choice",
       cause: operations.error ?? supplierProcesses.error
     });
   }
@@ -15103,14 +15109,14 @@ export async function stampSupplierChoices(
   for (const [operationId, supplierProcessId] of entries) {
     const processId = processOfOperation.get(operationId);
     if (!processId) {
-      return new ValidationRefusal(
-        `Operation ${operationId} does not belong to these jobs`
-      );
+      return new ValidationRefusal({
+        message: `Operation ${operationId} does not belong to these jobs`
+      });
     }
     if (processOfSupplierProcess.get(supplierProcessId) !== processId) {
-      return new ValidationRefusal(
-        "Selected supplier does not belong to the operation's process"
-      );
+      return new ValidationRefusal({
+        message: "Selected supplier does not belong to the operation's process"
+      });
     }
   }
 
@@ -15128,7 +15134,8 @@ export async function stampSupplierChoices(
   );
   const failed = updates.find((update) => update.error)?.error;
   return failed
-    ? new InternalFailure("Failed to save the supplier choice", {
+    ? new InternalFailure({
+        message: "Failed to save the supplier choice",
         cause: failed
       })
     : null;
@@ -15156,9 +15163,13 @@ export async function moveJobStatus(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return new InternalFailure("Failed to read the job", { cause: job.error });
-  if (!job.data) return new NotFoundRefusal("Job not found");
-  if (!from.includes(job.data.status)) return new RuleRefusal(refusal);
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: job.error
+    });
+  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+  if (!from.includes(job.data.status))
+    return new RuleRefusal({ message: refusal });
 
   const update = await updateJobStatus(ctx.asCaller.supabase, {
     id: jobId,
@@ -15168,12 +15179,15 @@ export async function moveJobStatus(
     fromStatuses: [...from]
   });
   if (update.error) {
-    return new InternalFailure("Failed to update job status", {
+    return new InternalFailure({
+      message: "Failed to update job status",
       cause: update.error
     });
   }
   if (!update.updated) {
-    return new ConflictRefusal("The job's status changed; reload the job");
+    return new ConflictRefusal({
+      message: "The job's status changed; reload the job"
+    });
   }
   return { jobId, status: to };
 }
@@ -15286,15 +15300,16 @@ export async function requireOwnRecords(
           .eq("companyId", ctx.company.id)
           .maybeSingle();
         if (row.error) {
-          return new InternalFailure(`Failed to verify the ${label}`, {
+          return new InternalFailure({
+            message: `Failed to verify the ${label}`,
             cause: row.error
           });
         }
         return row.data
           ? null
-          : new NotFoundRefusal(
-              `The ${label} could not be found. It may have been deleted, or it belongs to another company.`
-            );
+          : new NotFoundRefusal({
+              message: `The ${label} could not be found. It may have been deleted, or it belongs to another company.`
+            });
       })
   );
   return checks.find((check) => check !== null) ?? null;
@@ -15313,12 +15328,13 @@ export async function readUnlockedJobs(ctx: ServiceContext, ids: string[]) {
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (jobs.error) {
-    return new InternalFailure("Failed to read the jobs", {
+    return new InternalFailure({
+      message: "Failed to read the jobs",
       cause: jobs.error
     });
   }
   if (jobs.data.some((job) => isJobLocked(job.status))) {
-    return new RuleRefusal(JOB_LOCKED_MESSAGE);
+    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
   }
   return jobs.data;
 }
@@ -15341,7 +15357,7 @@ export async function jobChargeNumberRefusal(
   }
 ): Promise<ServiceError | null> {
   const refusal = await chargeNumberError(client, ctx.company.id, job);
-  return refusal ? new ValidationRefusal(refusal.message) : null;
+  return refusal ? new ValidationRefusal({ message: refusal.message }) : null;
 }
 
 /**
@@ -15400,7 +15416,10 @@ export async function jobBudgetCheck(
     ]
   });
   if (budget.status === "block") {
-    return { refusal: new ConflictRefusal(budget.message), note: "" };
+    return {
+      refusal: new ConflictRefusal({ message: budget.message }),
+      note: ""
+    };
   }
   return {
     refusal: null,
@@ -15468,10 +15487,13 @@ export async function requireJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return new InternalFailure("Failed to read the job", { cause: job.error });
-  if (!job.data) return new NotFoundRefusal("Job not found");
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: job.error
+    });
+  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
   if (isJobLocked(job.data.status)) {
-    return new RuleRefusal(JOB_LOCKED_MESSAGE);
+    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
   }
   return job.data;
 }
@@ -15668,7 +15690,7 @@ export async function jobMethodReplacementRefusal(
     scope,
     parts
   );
-  return message ? new RuleRefusal(message) : null;
+  return message ? new RuleRefusal({ message: message }) : null;
 }
 
 /** The same check inside Get Method's transaction, under its row locks. */
@@ -15711,15 +15733,16 @@ export async function recalculateJob(
     )
   ]);
   if (quantities?.error) {
-    return new InternalFailure("Failed to calculate job quantities", {
+    return new InternalFailure({
+      message: "Failed to calculate job quantities",
       cause: quantities.error
     });
   }
   if (dependencies?.error) {
-    return new InternalFailure(
-      "Failed to recalculate job operation dependencies",
-      { cause: dependencies.error }
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job operation dependencies",
+      cause: dependencies.error
+    });
   }
   return null;
 }
@@ -15756,11 +15779,14 @@ export async function requireJobChildren(
   ]);
   const failed = method?.error ?? operation?.error;
   if (failed)
-    return new InternalFailure("Failed to read the job", { cause: failed });
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: failed
+    });
   if (method && !method.data)
-    return new NotFoundRefusal("Make method not found");
+    return new NotFoundRefusal({ message: "Make method not found" });
   if (operation && !operation.data) {
-    return new NotFoundRefusal("Operation not found");
+    return new NotFoundRefusal({ message: "Operation not found" });
   }
   return null;
 }
@@ -15793,16 +15819,16 @@ export async function recalculateMaterialMethod(
       : null
   ]);
   if (requirements.error) {
-    return new InternalFailure(
-      "Failed to recalculate job make method requirements",
-      { cause: requirements.error }
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job make method requirements",
+      cause: requirements.error
+    });
   }
   if (dependencyResult?.error) {
-    return new InternalFailure(
-      "Failed to recalculate job operation dependencies",
-      { cause: dependencyResult.error }
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job operation dependencies",
+      cause: dependencyResult.error
+    });
   }
   return null;
 }
@@ -15855,7 +15881,7 @@ export async function requireBoardReferences(
     companyId: ctx.company.id,
     refs
   });
-  return new NotFoundRefusal("Not found");
+  return new NotFoundRefusal({ message: "Not found" });
 }
 
 /** Tell the scheduler once per work center; with none, once, unscoped. */
@@ -15908,7 +15934,7 @@ export async function catchInternal<T>(
   try {
     return await write();
   } catch (err) {
-    return new InternalFailure(message, { cause: err });
+    return new InternalFailure({ message: message, cause: err });
   }
 }
 
@@ -15925,11 +15951,16 @@ export async function readPlanningJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (target.error || !target.data) {
-    return new NotFoundRefusal("Job not found", { cause: target.error });
+    return new NotFoundRefusal({
+      message: "Job not found",
+      cause: target.error
+    });
   }
   // The drawer lists one location's jobs.
   if (target.data.locationId !== locationId) {
-    return new ConflictRefusal("This job is for another location.");
+    return new ConflictRefusal({
+      message: "This job is for another location."
+    });
   }
   return target.data;
 }
@@ -15945,15 +15976,16 @@ export function changedPlanningActions(
   verb: "dismiss" | "reopen" | "assign"
 ) {
   if (result.error) {
-    return new InternalFailure(`Failed to ${verb} planning actions`, {
+    return new InternalFailure({
+      message: `Failed to ${verb} planning actions`,
       cause: result.error
     });
   }
   const changed = result.data?.length ?? 0;
   if (changed === 0) {
-    return new ConflictRefusal(
-      `Nothing to ${verb} — these actions changed since the page loaded`
-    );
+    return new ConflictRefusal({
+      message: `Nothing to ${verb} — these actions changed since the page loaded`
+    });
   }
   return { changed, requested };
 }
@@ -15971,13 +16003,15 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (instruction.error) {
-    return new InternalFailure("Failed to read the instruction", {
+    return new InternalFailure({
+      message: "Failed to read the instruction",
       cause: instruction.error
     });
   }
-  if (!instruction.data) return new NotFoundRefusal("Instruction not found");
+  if (!instruction.data)
+    return new NotFoundRefusal({ message: "Instruction not found" });
   if (!instruction.data.modelUploadId) {
-    return new RuleRefusal("This instruction has no model");
+    return new RuleRefusal({ message: "This instruction has no model" });
   }
   return {
     modelUploadId: instruction.data.modelUploadId,
@@ -15987,9 +16021,9 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
 
 /** The geometry service is down: no conversion or planning can start. */
 export const geometryServiceDown = (ctx: ServiceContext, work: string) =>
-  new UnavailableRefusal(
-    `The geometry service is unavailable — ${work} can't run right now.`
-  );
+  new UnavailableRefusal({
+    message: `The geometry service is unavailable — ${work} can't run right now.`
+  });
 
 /**
  * Start motion planning for a model: the job row first, so the page shows
@@ -16086,9 +16120,9 @@ export async function outsideProcessingToReceiveRefusal(
     .orderBy("po.purchaseOrderId")
     .execute();
   if (orders.length === 0) return null;
-  return new RuleRefusal(
-    `Outside processing on ${orders.map((order) => order.purchaseOrderId).join(", ")} is still to receive. Receive it, or stop receiving the line, before closing the job.`
-  );
+  return new RuleRefusal({
+    message: `Outside processing on ${orders.map((order) => order.purchaseOrderId).join(", ")} is still to receive. Receive it, or stop receiving the line, before closing the job.`
+  });
 }
 
 export async function closeJob(
@@ -32052,9 +32086,9 @@ export async function demandProjectionFormWeeks(
  */
 export function forecastEntitlementRefusal(ctx: ServiceContext, err: unknown) {
   if (!(err instanceof EntitlementError)) throw err;
-  return new EntitlementRefusal(
-    defaultUpgradeMessage(resolveRequirement({ feature: "FORECAST" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "FORECAST" }))
+  });
 }
 
 /**
@@ -32128,7 +32162,8 @@ export async function planDemandProjections(
     input,
     { companyId: ctx.company.id, userId: ctx.auditUserId }
   );
-  if ("refusal" in planned) return new ValidationRefusal(planned.refusal);
+  if ("refusal" in planned)
+    return new ValidationRefusal({ message: planned.refusal });
   return planned.rows;
 }
 
@@ -32150,7 +32185,8 @@ export async function clearDemandProjections(
       futurePeriodIds: formWeeks.map((week) => week.id)
     });
     if (deleted.error) {
-      return new InternalFailure("Failed to delete demand forecasts", {
+      return new InternalFailure({
+        message: "Failed to delete demand forecasts",
         cause: deleted.error
       });
     }
@@ -32180,7 +32216,8 @@ export async function writeDemandProjections(
       rows.map(({ weekStart: _weekStart, ...row }) => row)
     );
     if (written.error) {
-      return new InternalFailure("Failed to save demand forecasts", {
+      return new InternalFailure({
+        message: "Failed to save demand forecasts",
         cause: written.error
       });
     }

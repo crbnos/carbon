@@ -117,10 +117,13 @@ export const assignRecord = defineServiceFn({
       assignee
     });
     if (assigned.error) {
-      return new InternalFailure("Failed to assign", { cause: assigned.error });
+      return new InternalFailure({
+        message: "Failed to assign",
+        cause: assigned.error
+      });
     }
     if (!assigned.data?.length) {
-      return new NotFoundRefusal("No record was found to assign");
+      return new NotFoundRefusal({ message: "No record was found to assign" });
     }
 
     const event = assignee ? service.assignmentEvent(table) : null;
@@ -162,7 +165,10 @@ export const assignRecord = defineServiceFn({
         from: ctx.auditUserId
       });
     } catch (error) {
-      return new InternalFailure("Failed to notify user", { cause: error });
+      return new InternalFailure({
+        message: "Failed to notify user",
+        cause: error
+      });
     }
     return { id };
   }
@@ -202,9 +208,9 @@ export const setNotes = defineServiceFn({
   async run(ctx, { table, id, field, text }) {
     const fields: readonly string[] = noteFields[table];
     if (!fields.includes(field)) {
-      return new ValidationRefusal(
-        `${table} has no ${field}; it takes ${fields.join(" or ")}`
-      );
+      return new ValidationRefusal({
+        message: `${table} has no ${field}; it takes ${fields.join(" or ")}`
+      });
     }
     const updated = await service.setRecordNotes(ctx.asCaller.supabase, {
       table,
@@ -215,12 +221,13 @@ export const setNotes = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure("Failed to save the notes", {
+      return new InternalFailure({
+        message: "Failed to save the notes",
         cause: updated.error
       });
     }
     if (!updated.data?.length) {
-      return new NotFoundRefusal("No record was found to update");
+      return new NotFoundRefusal({ message: "No record was found to update" });
     }
     return { id };
   }
@@ -283,11 +290,13 @@ export const importCsvFile = defineServiceFn({
   async run(ctx, { table, filePath, enumMappings, ...input }) {
     const anyOf = importAnyOf[table];
     if (anyOf && !ctx.can(anyOf)) {
-      return new ForbiddenRefusal("You do not have permission to do this");
+      return new ForbiddenRefusal({
+        message: "You do not have permission to do this"
+      });
     }
     const mapped = importSchemas[table].safeParse(input.columnMappings);
     if (!mapped.success) {
-      return new ValidationRefusal(z.prettifyError(mapped.error));
+      return new ValidationRefusal({ message: z.prettifyError(mapped.error) });
     }
     const columnMappings = mapped.data as Record<string, string>;
 
@@ -309,7 +318,8 @@ export const importCsvFile = defineServiceFn({
           enumMappings
         });
     if (imported.error) {
-      return new InternalFailure(imported.error.message, {
+      return new InternalFailure({
+        message: imported.error.message,
         cause: imported.error
       });
     }
@@ -375,7 +385,8 @@ export const createImportLookups = defineServiceFn({
       .select("id, name")
       .eq("companyId", companyId);
     if (existing.error) {
-      return new InternalFailure("Failed to read the values", {
+      return new InternalFailure({
+        message: "Failed to read the values",
         cause: existing.error
       });
     }
@@ -403,7 +414,8 @@ export const createImportLookups = defineServiceFn({
         )
         .select("id, name");
       if (inserted.error) {
-        return new InternalFailure("Failed to create the values", {
+        return new InternalFailure({
+          message: "Failed to create the values",
           cause: inserted.error
         });
       }
@@ -453,7 +465,8 @@ export const enrollImplementationHub = defineServiceFn({
       tier: "self_serve"
     });
     if (enrolled.error) {
-      return new InternalFailure("Failed to enroll company", {
+      return new InternalFailure({
+        message: "Failed to enroll company",
         cause: enrolled.error
       });
     }
@@ -494,20 +507,23 @@ export const createIssueFromSlack = defineServiceFn({
     try {
       workspace = await getSlackWorkspace(serviceRole, companyId);
     } catch (error) {
-      return new InternalFailure("Failed to read the Slack connection", {
+      return new InternalFailure({
+        message: "Failed to read the Slack connection",
         cause: error
       });
     }
     if (workspace === null) {
-      return new NotFoundRefusal(
-        "Slack integration not found for this workspace."
-      );
+      return new NotFoundRefusal({
+        message: "Slack integration not found for this workspace."
+      });
     }
 
     // The configured channel, not the one the form was opened from.
     const channelId = workspace.channelId;
     if (!channelId) {
-      return new RuleRefusal("No channel configured for Slack integration");
+      return new RuleRefusal({
+        message: "No channel configured for Slack integration"
+      });
     }
     const slackToken = workspace.token;
 
@@ -518,7 +534,8 @@ export const createIssueFromSlack = defineServiceFn({
       companyId
     );
     if (employee.error || !employee.data) {
-      return new InternalFailure("Failed to get employee", {
+      return new InternalFailure({
+        message: "Failed to get employee",
         cause: employee.error
       });
     }
@@ -537,7 +554,8 @@ export const createIssueFromSlack = defineServiceFn({
       source: "Internal"
     });
     if (created.error || !created.data) {
-      return new InternalFailure("Failed to create issue", {
+      return new InternalFailure({
+        message: "Failed to create issue",
         cause: created.error
       });
     }
@@ -593,9 +611,9 @@ export const startStripeConnectOnboarding = defineServiceFn({
 
   async run(ctx, { origin }) {
     if (!StripeConnect.active) {
-      return new UnavailableRefusal(
-        "Stripe Connect isn't available on this platform."
-      );
+      return new UnavailableRefusal({
+        message: "Stripe Connect isn't available on this platform."
+      });
     }
 
     const client = ctx.asCaller.supabase;
@@ -609,7 +627,8 @@ export const startStripeConnectOnboarding = defineServiceFn({
       .eq("id", ctx.auditUserId)
       .single();
     if (user.error || !user.data?.email) {
-      return new InternalFailure("Failed to read your email", {
+      return new InternalFailure({
+        message: "Failed to read your email",
         cause: user.error
       });
     }
@@ -667,10 +686,10 @@ export const startStripeConnectOnboarding = defineServiceFn({
       if (saved.error) {
         // Without the account id the callback fails with "No Stripe Connect
         // account found", after onboarding against an unrecorded account.
-        return new InternalFailure(
-          `Failed to save Stripe Connect account id: ${saved.error.message}`,
-          { cause: saved.error }
-        );
+        return new InternalFailure({
+          message: `Failed to save Stripe Connect account id: ${saved.error.message}`,
+          cause: saved.error
+        });
       }
 
       return { redirectUrl };
@@ -688,9 +707,9 @@ export const startStripeConnectOnboarding = defineServiceFn({
         (stripeError.code ?? stripeError.raw?.code) ===
         "platform_account_required"
       ) {
-        return new UnavailableRefusal(message, { cause: error });
+        return new UnavailableRefusal({ message: message, cause: error });
       }
-      return new InternalFailure(message, { cause: error });
+      return new InternalFailure({ message: message, cause: error });
     }
   }
 });
@@ -778,7 +797,8 @@ export const createJiraIssue = defineServiceFn({
       description,
       assigneeId: input.assignee || undefined
     });
-    if (!issue) return new InternalFailure("Failed to create Jira issue");
+    if (!issue)
+      return new InternalFailure({ message: "Failed to create Jira issue" });
 
     const linked = await linkNewIssue(ctx.asSystem.supabase, {
       companyId,
@@ -787,7 +807,8 @@ export const createJiraIssue = defineServiceFn({
       entityId: actionId,
       issueId: issue.id
     });
-    if ("error" in linked) return new InternalFailure(linked.error);
+    if ("error" in linked)
+      return new InternalFailure({ message: linked.error });
 
     await jira.createRemoteLink(
       companyId,
@@ -827,7 +848,7 @@ export const linkJiraIssue = defineServiceFn({
       entityId: actionId,
       issueId
     });
-    if ("error" in linked) return new RuleRefusal(linked.error);
+    if ("error" in linked) return new RuleRefusal({ message: linked.error });
 
     const linkedIssueId = String(linked.issue.id);
     await getJiraClient().createRemoteLink(
@@ -872,7 +893,8 @@ export const unlinkJiraIssue = defineServiceFn({
       actionId
     });
     if (unlinked.error) {
-      return new InternalFailure("Failed to unlink issue", {
+      return new InternalFailure({
+        message: "Failed to unlink issue",
         cause: unlinked.error
       });
     }
@@ -935,7 +957,8 @@ export const createLinearIssue = defineServiceFn({
       description: input.description || undefined,
       assigneeId: input.assignee || null
     });
-    if (!issue) return new InternalFailure("Failed to create Linear issue");
+    if (!issue)
+      return new InternalFailure({ message: "Failed to create Linear issue" });
 
     const linked = await linkNewIssue(ctx.asSystem.supabase, {
       companyId,
@@ -944,7 +967,8 @@ export const createLinearIssue = defineServiceFn({
       entityId: actionId,
       issueId: issue.id
     });
-    if ("error" in linked) return new InternalFailure(linked.error);
+    if ("error" in linked)
+      return new InternalFailure({ message: linked.error });
 
     await linear.createAttachmentLink(companyId, {
       issueId: issue.id,
@@ -983,7 +1007,7 @@ export const linkLinearIssue = defineServiceFn({
       entityId: actionId,
       issueId
     });
-    if ("error" in linked) return new RuleRefusal(linked.error);
+    if ("error" in linked) return new RuleRefusal({ message: linked.error });
 
     const linkedIssueId = String(linked.issue.id);
     await getLinearClient().createAttachmentLink(companyId, {
@@ -1028,7 +1052,8 @@ export const unlinkLinearIssue = defineServiceFn({
       actionId
     });
     if (unlinked.error) {
-      return new InternalFailure("Failed to unlink issue", {
+      return new InternalFailure({
+        message: "Failed to unlink issue",
         cause: unlinked.error
       });
     }
@@ -1120,9 +1145,10 @@ export const getPlanningPeriods = defineServiceFn({
   permission: "employee",
   async run(ctx, { locationId }) {
     if (!ctx.can(planningScreens)) {
-      return new ForbiddenRefusal(
-        "Planning periods need View on Material Planning, Demand Forecasts or an item page"
-      );
+      return new ForbiddenRefusal({
+        message:
+          "Planning periods need View on Material Planning, Demand Forecasts or an item page"
+      });
     }
     const owned = await service.refuseUnlessOwned(ctx, "location", {
       id: locationId
@@ -1387,8 +1413,9 @@ export const updateSavedViewOrder = defineServiceFn({
       );
     } catch (err) {
       return err instanceof NotFoundError
-        ? new NotFoundRefusal(err.message)
-        : new InternalFailure("Failed to update the view order", {
+        ? new NotFoundRefusal({ message: err.message })
+        : new InternalFailure({
+            message: "Failed to update the view order",
             cause: err
           });
     }

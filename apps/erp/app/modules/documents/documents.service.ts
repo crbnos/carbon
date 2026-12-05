@@ -435,11 +435,12 @@ export async function findModel(ctx: ServiceContext, modelUploadId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (model.error) {
-    return new InternalFailure("Failed to read the model", {
+    return new InternalFailure({
+      message: "Failed to read the model",
       cause: model.error
     });
   }
-  if (!model.data) return new NotFoundRefusal("Model not found");
+  if (!model.data) return new NotFoundRefusal({ message: "Model not found" });
   return null;
 }
 
@@ -452,7 +453,9 @@ export function refuseForeignPath(
   if (path.startsWith(`${ctx.company.id}/`) && !isUnsafeStoragePath(path)) {
     return null;
   }
-  return new ValidationRefusal("The file must be in this company's storage");
+  return new ValidationRefusal({
+    message: "The file must be in this company's storage"
+  });
 }
 
 /** How long a file link handed to an API caller lasts: an hour, as the
@@ -479,14 +482,16 @@ export async function documentDownloadUrl(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (document.error) {
-    return new InternalFailure("Failed to read the document", {
+    return new InternalFailure({
+      message: "Failed to read the document",
       cause: document.error
     });
   }
-  if (!document.data) return new NotFoundRefusal("Document not found");
+  if (!document.data)
+    return new NotFoundRefusal({ message: "Document not found" });
   // The list mints no link for a row without a file either.
   if (!document.data.path) {
-    return new NotFoundRefusal("The document has no file");
+    return new NotFoundRefusal({ message: "The document has no file" });
   }
 
   const token = await generateDownloadToken(
@@ -522,9 +527,10 @@ export async function signRecordFileUrl(
     .createSignedUrl(key, FILE_LINK_SECONDS);
   if (!signed.data) {
     if (await isStorageNotFound(signed.error)) {
-      return new NotFoundRefusal("File not found");
+      return new NotFoundRefusal({ message: "File not found" });
     }
-    return new InternalFailure("Failed to sign the file's link", {
+    return new InternalFailure({
+      message: "Failed to sign the file's link",
       cause: signed.error
     });
   }

@@ -57,6 +57,7 @@ import {
   supplierQuoteStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
 import {
   assertBalanced,
   equals,
@@ -2763,7 +2764,8 @@ export async function purchaseOrderFundsGate(
       .eq("companyId", ctx.company.id)
       .in("id", lineIds);
     if (lines.error) {
-      return new InternalFailure("Failed to read the purchase order lines", {
+      return new InternalFailure({
+        message: "Failed to read the purchase order lines",
         cause: lines.error
       });
     }
@@ -2777,11 +2779,12 @@ export async function purchaseOrderFundsGate(
     intent
   );
   if (funds.error) {
-    return new InternalFailure("Failed to read the purchase order", {
+    return new InternalFailure({
+      message: "Failed to read the purchase order",
       cause: funds.error
     });
   }
-  return funds.data ? new RuleRefusal(funds.data) : null;
+  return funds.data ? new RuleRefusal({ message: funds.data }) : null;
 }
 
 /**
@@ -2854,30 +2857,36 @@ export async function withPurchaseOrderEditLock<T>(
   const keys = [...new Set(purchaseOrderIds)].map(
     (id) => `purchase-order-edit:${ctx.company.id}:${id}`
   );
-  try {
-    return await withTransaction(ctx.asSystem.pg, async (trx) => {
-      await sql`SET LOCAL lock_timeout = '5s'`.execute(trx);
-      try {
+  const edited = await Result.tryPromise({
+    try: () =>
+      withTransaction(ctx.asSystem.pg, async (trx) => {
+        await sql`SET LOCAL lock_timeout = '5s'`.execute(trx);
         // Sorted by key, so two edits of the same orders cannot deadlock.
-        await sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
-          trx
-        );
-      } catch (error) {
-        if (classify(error)?.kind === "contention") {
-          throw new EditLockBusy();
+        const locked = await Result.tryPromise({
+          try: () =>
+            sql`SELECT pg_advisory_xact_lock(k) FROM (SELECT DISTINCT hashtextextended(key, 0) AS k FROM unnest(${keys}::text[]) AS key ORDER BY k) AS locks`.execute(
+              trx
+            ),
+          catch: (error) => error
+        });
+        if (locked.isErr()) {
+          throw classify(locked.error)?.kind === "contention"
+            ? new EditLockBusy()
+            : locked.error;
         }
-        throw error;
-      }
-      return run();
-    });
-  } catch (error) {
-    if (error instanceof EditLockBusy) {
-      return new ConflictRefusal(
+        return run();
+      }),
+    catch: (error) => error
+  });
+  if (edited.isOk()) return edited.value;
+  if (edited.error instanceof EditLockBusy) {
+    return new ConflictRefusal({
+      message:
         "Another change to this purchase order is being saved. Try again in a moment."
-      );
-    }
-    throw error;
+    });
   }
+  // Anything else is the edit's own failure, for the operation to report.
+  throw edited.error;
 }
 
 type AmendPurchaseOrderOptions = {
@@ -2958,15 +2967,17 @@ async function amendLockedPurchaseOrder<T>(
     { supplierId, currencyCode }
   );
   if (gate.error) {
-    return new InternalFailure("Failed to read the purchase order", {
+    return new InternalFailure({
+      message: "Failed to read the purchase order",
       cause: gate.error
     });
   }
-  if (!gate.data) return new NotFoundRefusal("Purchase order not found");
-  if (gate.data.refusal) return new RuleRefusal(gate.data.refusal);
+  if (!gate.data)
+    return new NotFoundRefusal({ message: "Purchase order not found" });
+  if (gate.data.refusal) return new RuleRefusal({ message: gate.data.refusal });
   if (setsPartNumberDisplay) {
     const refusal = purchaseOrderPartNumberRefusal(gate.data.status);
-    if (refusal) return new RuleRefusal(refusal);
+    if (refusal) return new RuleRefusal({ message: refusal });
   }
   if (line) {
     const lineRefusal =
@@ -2974,7 +2985,7 @@ async function amendLockedPurchaseOrder<T>(
         ? purchaseOrderLineDeleteRefusal(gate.data.status)
         : null) ??
       purchaseOrderLineAmendRefusal(line, line.purchaseQuantity, line.edit);
-    if (lineRefusal) return new RuleRefusal(lineRefusal);
+    if (lineRefusal) return new RuleRefusal({ message: lineRefusal });
     // A date the edit changes follows the same rule as the date routes. A
     // date the edit leaves out is not a change.
     for (const [field, value] of Object.entries(line.dates ?? {})) {
@@ -2985,7 +2996,7 @@ async function amendLockedPurchaseOrder<T>(
         status: gate.data.status,
         receivedComplete: line.receivedComplete ?? false
       });
-      if (dateRefusal) return new RuleRefusal(dateRefusal);
+      if (dateRefusal) return new RuleRefusal({ message: dateRefusal });
     }
   }
 
@@ -3001,7 +3012,8 @@ async function amendLockedPurchaseOrder<T>(
         ])
       ).get(purchaseOrderId);
     } catch (error) {
-      return new InternalFailure("Failed to read the purchase order", {
+      return new InternalFailure({
+        message: "Failed to read the purchase order",
         cause: error
       });
     }
@@ -3071,7 +3083,9 @@ export async function unreleasedChangeOrderRefusal(
     itemId,
     companyId: ctx.company.id
   });
-  return issue ? new RuleRefusal(`${issue} It cannot be purchased.`) : null;
+  return issue
+    ? new RuleRefusal({ message: `${issue} It cannot be purchased.` })
+    : null;
 }
 
 /**
@@ -3093,15 +3107,17 @@ export async function lineOperationJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (operation.error) {
-    return new InternalFailure("Failed to read the job operation", {
+    return new InternalFailure({
+      message: "Failed to read the job operation",
       cause: operation.error
     });
   }
-  if (!operation.data) return new NotFoundRefusal("Job operation not found");
+  if (!operation.data)
+    return new NotFoundRefusal({ message: "Job operation not found" });
   if (line.jobId && line.jobId !== operation.data.jobId) {
-    return new ValidationRefusal(
-      "The operation is not an operation of the line's job"
-    );
+    return new ValidationRefusal({
+      message: "The operation is not an operation of the line's job"
+    });
   }
   return operation.data.jobId;
 }
@@ -9214,7 +9230,8 @@ export async function statusesOf(
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (rows.error) {
-    return new InternalFailure("Failed to read the records", {
+    return new InternalFailure({
+      message: "Failed to read the records",
       cause: rows.error
     });
   }
@@ -9244,7 +9261,8 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   ]);
   if (isServiceError(statuses)) return statuses;
   if (stored.error) {
-    return new InternalFailure("Failed to read the purchase order delivery", {
+    return new InternalFailure({
+      message: "Failed to read the purchase order delivery",
       cause: stored.error
     });
   }
@@ -9256,7 +9274,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   const refusal = statuses
     .map(purchaseOrderPromisedDateRefusal)
     .find((message) => message !== null);
-  return refusal ? new RuleRefusal(refusal) : null;
+  return refusal ? new RuleRefusal({ message: refusal }) : null;
 }
 
 /**
@@ -9282,7 +9300,8 @@ export async function supplierQuoteLink(
     companyId: ctx.company.id
   });
   if (link.error || !link.data) {
-    return new InternalFailure("Failed to create the share link", {
+    return new InternalFailure({
+      message: "Failed to create the share link",
       cause: link.error
     });
   }
@@ -9315,11 +9334,12 @@ export async function sharedSupplierQuote(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (quote.error) {
-    return new InternalFailure("Failed to read the quote", {
+    return new InternalFailure({
+      message: "Failed to read the quote",
       cause: quote.error
     });
   }
-  if (!quote.data) return new NotFoundRefusal("Quote not found");
+  if (!quote.data) return new NotFoundRefusal({ message: "Quote not found" });
   return quote.data;
 }
 
@@ -9332,8 +9352,8 @@ export function refusedBy(
   fallback: string
 ): ServiceError {
   return err instanceof Error && !isDataLayerError(err)
-    ? new RuleRefusal(err.message, { cause: err })
-    : new InternalFailure(fallback, { cause: err });
+    ? new RuleRefusal({ message: err.message, cause: err })
+    : new InternalFailure({ message: fallback, cause: err });
 }
 
 // ── Leases (lessee) ─────────────────────────────────────────────────────────
@@ -9346,7 +9366,7 @@ async function leaseNotFound(
 ): Promise<ServiceError | null> {
   const lease = await getLease(ctx.asCaller.supabase, leaseId, ctx.company.id);
   return lease.error || lease.data?.companyId !== ctx.company.id
-    ? new NotFoundRefusal("Lease not found", { cause: lease.error })
+    ? new NotFoundRefusal({ message: "Lease not found", cause: lease.error })
     : null;
 }
 
@@ -9411,15 +9431,18 @@ export async function writeClassificationOverride(
       .maybeSingle()
   ]);
   if (lease.error || line.error) {
-    return new InternalFailure("Leased asset not found", {
+    return new InternalFailure({
+      message: "Leased asset not found",
       cause: lease.error ?? line.error
     });
   }
   if (!lease.data || !line.data) {
-    return new NotFoundRefusal("Leased asset not found");
+    return new NotFoundRefusal({ message: "Leased asset not found" });
   }
   const fixed = () =>
-    new RuleRefusal("The classification is fixed once the lease is activated");
+    new RuleRefusal({
+      message: "The classification is fixed once the lease is activated"
+    });
   if (lease.data.status !== "Draft") return fixed();
 
   // Activation stamps `lesseeClassification`, so an unstamped asset is one
@@ -9440,12 +9463,12 @@ export async function writeClassificationOverride(
     .select("id")
     .maybeSingle();
   if (update.error) {
-    return new InternalFailure(
-      override
+    return new InternalFailure({
+      message: override
         ? "Failed to override the classification"
         : "Failed to remove the classification override",
-      { cause: update.error }
-    );
+      cause: update.error
+    });
   }
   if (!update.data) return fixed();
 
@@ -10540,7 +10563,10 @@ export async function attachPurchaseOrderPdf(
       locale
     });
   } catch (err) {
-    return new InternalFailure("Failed to generate PDF", { cause: err });
+    return new InternalFailure({
+      message: "Failed to generate PDF",
+      cause: err
+    });
   }
 
   const fileName = storedDocumentPdfName(
@@ -10556,7 +10582,8 @@ export async function attachPurchaseOrderPdf(
       upsert: true
     });
   if (upload.error) {
-    return new InternalFailure("Failed to upload file", {
+    return new InternalFailure({
+      message: "Failed to upload file",
       cause: upload.error
     });
   }
@@ -10574,7 +10601,8 @@ export async function attachPurchaseOrderPdf(
     companyId
   });
   if (document.error) {
-    return new InternalFailure("Failed to create document", {
+    return new InternalFailure({
+      message: "Failed to create document",
       cause: document.error
     });
   }
@@ -10808,9 +10836,9 @@ export function worklistChange(
       Reopened: "reopen",
       Assigned: "assign"
     }[verb];
-    return new ConflictRefusal(
-      `Nothing to ${what} — these actions changed since the page loaded`
-    );
+    return new ConflictRefusal({
+      message: `Nothing to ${what} — these actions changed since the page loaded`
+    });
   }
   return {
     changed,
