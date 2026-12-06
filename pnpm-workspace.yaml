@@ -73,6 +73,7 @@ patchedDependencies:
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
   kysely@0.28.17: patches/kysely@0.28.17.patch
   linguito@0.5.2: patches/linguito@0.5.2.patch
+  playwright-core@1.65.1: patches/playwright-core@1.65.1.patch
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 

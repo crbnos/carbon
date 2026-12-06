@@ -429,6 +429,7 @@ patchedDependencies:
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
   kysely@0.28.17: fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a
   linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
+  playwright-core@1.65.1: 83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880
   vite@8.3.3: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
   yoga-layout@2.0.1: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
 
@@ -28709,11 +28710,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.1(patch_hash=83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880): {}
 
   playwright@1.65.1:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.65.1(patch_hash=83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880)
 
   pofile-ts@4.0.3: {}
 
