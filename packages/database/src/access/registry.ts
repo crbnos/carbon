@@ -421,19 +421,53 @@ function segmentsCoverage(
 }
 
 /**
- * A page's `paths`, each split once. The navigation asks for the page of
- * every link on every render, so a lookup must not split the registry's
- * paths again. Keyed by the `paths` array: it holds no more than the pages do.
+ * A list of pages' paths as a tree of their segments, where every `$param`
+ * segment is one child that matches any segment. Each node holds the pages,
+ * by their place in the list, a path of which ends there.
  */
-const SPLIT_PATHS = new WeakMap<readonly string[], readonly string[][]>();
+type PathTree = {
+  next: Map<string, PathTree>;
+  param: PathTree | undefined;
+  pages: number[];
+};
 
-function splitPaths(paths: readonly string[]): readonly string[][] {
-  let split = SPLIT_PATHS.get(paths);
-  if (!split) {
-    split = paths.map(urlSegments);
-    SPLIT_PATHS.set(paths, split);
-  }
-  return split;
+/**
+ * Built once for each list of pages. The navigation asks for the page of
+ * every link on every render, so a lookup walks the URL's few segments, not
+ * every page's paths. Keyed by the list: it holds no more than the pages do.
+ */
+const PATH_TREES = new WeakMap<readonly object[], PathTree>();
+
+const emptyPathTree = (): PathTree => ({
+  next: new Map(),
+  param: undefined,
+  pages: []
+});
+
+function pathTreeOf(pages: readonly { paths: readonly string[] }[]) {
+  const built = PATH_TREES.get(pages);
+  if (built) return built;
+  const root = emptyPathTree();
+  for (const [index, page] of pages.entries())
+    for (const path of page.paths) {
+      let node = root;
+      for (const part of urlSegments(path)) {
+        if (part.startsWith("$")) {
+          node.param ??= emptyPathTree();
+          node = node.param;
+        } else {
+          let child = node.next.get(part);
+          if (!child) {
+            child = emptyPathTree();
+            node.next.set(part, child);
+          }
+          node = child;
+        }
+      }
+      node.pages.push(index);
+    }
+  PATH_TREES.set(pages, root);
+  return root;
 }
 
 /**
@@ -448,16 +482,28 @@ export function pagesOfUrl<P extends { id: string; paths: readonly string[] }>(
 ): P["id"][] {
   const url = urlSegments(pathname);
   let best = 0;
-  let found: P["id"][] = [];
-  for (const page of pages)
-    for (const path of splitPaths(page.paths)) {
-      const length = segmentsCoverage(path, url);
-      if (length === 0 || length < best) continue;
-      if (length > best) found = [];
-      best = length;
-      if (!found.includes(page.id)) found.push(page.id);
+  let found: number[] = [];
+  // Every node the URL reaches: through its segment's own child, and
+  // through a `$param` child. A node at depth n ends paths n segments long.
+  const walk = (node: PathTree, depth: number) => {
+    if (depth > 0 && node.pages.length > 0 && depth >= best) {
+      if (depth > best) found = [];
+      best = depth;
+      found.push(...node.pages);
     }
-  return found;
+    const part = url[depth];
+    if (part === undefined) return;
+    const child = node.next.get(part);
+    if (child) walk(child, depth + 1);
+    if (node.param) walk(node.param, depth + 1);
+  };
+  walk(pathTreeOf(pages), 0);
+  const ids: P["id"][] = [];
+  for (const index of new Set(found.sort((a, b) => a - b))) {
+    const page = pages[index];
+    if (page) ids.push(page.id);
+  }
+  return ids;
 }
 
 /**
