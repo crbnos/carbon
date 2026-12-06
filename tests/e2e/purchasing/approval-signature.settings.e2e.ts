@@ -78,7 +78,9 @@ test.describe("purchasing.approval-signature", () => {
     let ruleMade = false;
     try {
       if (!wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders");
+        await ui.press("Require a Signature to Approve Purchase Orders", {
+          saves: true
+        });
         await expect(required).toBeChecked();
       }
       await requirePurchaseOrderApproval({ app, ui }, APPROVAL_ABOVE);
@@ -125,7 +127,9 @@ test.describe("purchasing.approval-signature", () => {
       if (ruleMade) await deleteApprovalRule({ app, ui }, RULE);
       await app.goto("/x/settings/purchasing");
       if ((await required.isChecked()) !== wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders");
+        await ui.press("Require a Signature to Approve Purchase Orders", {
+          saves: true
+        });
         await expect(required).toBeChecked({ checked: wasRequired });
       }
     }
