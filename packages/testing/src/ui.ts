@@ -319,9 +319,15 @@ function untilTappable(control: Element, timeout: number): Promise<string> {
 /**
  * Runs in the page. Opens `to` (a path with its query) through the app's own
  * router, as a link a person follows would, and says whether that stands for
- * a page load: "loaded", or "reload" when the router could not go there (no
- * hydrated app, a navigation held back, a redirect), or when it stayed on the
- * same route, whose forms could still hold what was typed.
+ * a page load: "loaded", or "reload" when the router went nowhere (no
+ * hydrated app, a navigation held back, a redirect to another document), or
+ * showed the route already open for another record, whose forms could still
+ * hold what they took from the last one.
+ *
+ * The page already open would stay mounted and keep what the last visit left:
+ * an open dialog, a form's values, a wizard's step. Record actions open their
+ * record's page before each step, mostly the page already open. It is left
+ * for the app's home first, as a person would, and then mounted afresh.
  */
 async function openInApp(to: string): Promise<"loaded" | "reload"> {
   // A literal: the function runs in the page, without this module.
@@ -329,7 +335,16 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
   if (!router || !document.documentElement.hasAttribute("data-app-hydrated"))
     return "reload";
   const leaf = () => router.state.matches.at(-1)?.route.id;
+  // Every navigation the router makes, to the same path too, is a new key:
+  // false when it went nowhere.
+  const go = async (path: string) => {
+    const { key } = router.state.location;
+    await router.navigate(path);
+    return router.state.location.key !== key;
+  };
   const from = leaf();
+  const { pathname, search } = router.state.location;
+  const want = new URL(to, location.origin);
   // A page load starts with no toasts; the last page's would stay over this
   // one (one the mouse rests on never times out). Closed as a person closes
   // them, before the new page shows its own.
@@ -337,11 +352,10 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
     "[data-sonner-toast] [data-close-button]"
   ))
     close.click();
-  await router.navigate(to);
-  const want = new URL(to, location.origin);
-  const { pathname, search } = router.state.location;
-  if (pathname + search !== want.pathname + want.search) return "reload";
-  return leaf() === from ? "reload" : "loaded";
+  const again = pathname + search === want.pathname + want.search;
+  if (again && (!(await go("/x")) || leaf() === from)) return "reload";
+  if (!(await go(to))) return "reload";
+  return !again && leaf() === from ? "reload" : "loaded";
 }
 
 /** Opens the app's pages: `app.goto("/x/part/new")`. */
