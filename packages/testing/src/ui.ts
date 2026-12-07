@@ -317,6 +317,34 @@ function untilTappable(control: Element, timeout: number): Promise<string> {
 }
 
 /**
+ * Runs in the page. True once nothing the app saves is in flight: no
+ * navigation, no fetcher posting, no query-cache mutation. A page that is not
+ * the app yet has nothing to wait for. Opening a page through the router
+ * while a fetcher posts leaves that fetcher "submitting" for good, where a
+ * full page load dropped it, so `idle` would never pass after.
+ */
+function nothingSaving(): boolean {
+  // Inside: the function runs in the page, without this module.
+  function savingNow(): string {
+    const router = Reflect.get(window, "__reactRouterDataRouter");
+    const html = document.documentElement;
+    if (!router || !html.hasAttribute("data-app-hydrated")) return "";
+    const { navigation, fetchers } = router.state;
+    if (navigation.state !== "idle")
+      return `navigation ${navigation.state} to ${navigation.location?.pathname}`;
+    for (const [key, fetcher] of fetchers) {
+      if (fetcher.state === "submitting")
+        return `fetcher ${key} posting to ${fetcher.formAction ?? ""}`;
+    }
+    const cache = Reflect.get(window, "clientCache");
+    return cache?.isMutating() ? "a mutation saving" : "";
+  }
+  const busy = savingNow();
+  Reflect.set(window, "__carbonTestBusy", busy);
+  return busy === "";
+}
+
+/**
  * Runs in the page. Opens `to` (a path with its query) through the app's own
  * router, as a link a person follows would, and says whether that stands for
  * a page load: "loaded", or "reload" when the router went nowhere (no
@@ -408,11 +436,18 @@ class PageApp implements App {
     if (at.startsWith("http")) {
       // As `page.goto` reads it: a path is the ERP's, from any app's page.
       const target = new URL(path, this.baseURL);
-      const opened =
-        target.origin === new URL(at).origin &&
-        (await page.evaluate(openInApp, target.pathname + target.search)) ===
-          "loaded";
-      if (opened) return;
+      if (target.origin === new URL(at).origin) {
+        // A save the last step started finishes first: a full page load
+        // would cut it off too.
+        await until(page, nothingSaving, {
+          message: `a save was still running when opening ${path}`
+        });
+        const opened = await page.evaluate(
+          openInApp,
+          target.pathname + target.search
+        );
+        if (opened === "loaded") return;
+      }
     }
     await page.goto(path);
   }

@@ -17,10 +17,10 @@ cd packages/testing && pnpm exec vitest list
 - `ui` waits for the page to be idle before each step (`createUi`).
 - A press that saves fails after 30 seconds when no save starts (`ANSWER_TIMEOUT`).
 - A save is seen on the control pressed, its form, or a submission the router starts; opening a page is not one. A button that makes its record by opening a page (a purchase order's Invoice) is tapped with `waitForPage` (`watchSave`, `Action.tap`).
-- A wait whose read runs in the page looks again while a full page load replaces it (`poll` in `src/ui.ts`); Playwright's `expect.poll` gives up on a read that throws.
+- A wait whose read runs in the page looks again while a full page load replaces it: `poll` in `src/ui.ts` reads from Node, `until` checks in the page on every frame (Playwright's `waitForFunction`, which runs the check again in the new page). Playwright's `expect.poll` gives up on a read that throws.
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 - A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
-- `app.goto` moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it showed the same route for another record. The page already open is left for the app's home (`/x`) and opened again, so what the last visit left (an open dialog, a form's values) is gone without a page load (`createApp`, `openInApp` in `src/ui.ts`).
+- `app.goto` waits for a save in flight to finish, then moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it showed the same route for another record. The page already open is left for the app's home (`/x`) and opened again, so what the last visit left (an open dialog, a form's values) is gone without a page load (`createApp`, `nothingSaving`, `openInApp` in `src/ui.ts`).
 - A wait for the page to be idle that runs out says what kept it busy (`appBusyWith`); a failed test's requests are its `network` attachment (`src/helpers.ts`).
 - A control's name given as a string matches the whole name, case-sensitively, icon glyphs allowed (`byName` in `src/ui.ts`); a page's text is read as drawn (`textOf`).
 
@@ -47,7 +47,7 @@ cd packages/testing && pnpm exec vitest list
 
 - Type a test id as a string at the element. Add the name to `TestRegistry` in the change that adds the test, and use `getTestId`.
 - Give an element a test id so a test can read it. Read it by its text, role and name (`ui.sees`, `ui.status().sees`, `ui.in`).
-- Find an element by CSS.
+- Find an element by CSS. Only the functions in `src/ui.ts` that run in the page read the toast library's own attributes (`data-sonner-toast`), to close a toast in the way.
 - Sleep or wait a fixed time. Wait for `idle`, a submission or a locator.
 - Import `@carbon/testing/helpers` from app code. It loads the test runner. App code imports `@carbon/testing` only.
 - Read or change the database from a browser test. What no page shows is tested in `tests/integration/`.
