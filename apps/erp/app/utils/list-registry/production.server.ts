@@ -21,6 +21,7 @@ import {
 } from "~/modules/production/production.service";
 import { BATCH_LIST_EXPORT_VALUES } from "~/modules/production/ui/Batches/batch-list-export";
 import { JOB_LIST_EXPORT_VALUES } from "~/modules/production/ui/Jobs/job-list-export";
+import { PLANNING_RUN_LIST_EXPORT_VALUES } from "~/modules/production/ui/Planning/planning-run-list-export";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -173,7 +174,8 @@ export const planningRunsList = searchList({
   key: "planning-runs",
   gate: { "production.materialPlanning": "View" },
   paging: PLANNING_RUNS_PAGING,
-  service: getPlanningRuns
+  service: getPlanningRuns,
+  exportValues: PLANNING_RUN_LIST_EXPORT_VALUES
 });
 
 export const scrapReasonsList = searchList({

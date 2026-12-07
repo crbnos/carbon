@@ -67,7 +67,7 @@ const ZERO_COUNTERS = {
   planningActionsCreated: 0,
   planningActionsUpdated: 0,
   planningActionsDeleted: 0,
-  openActionCount: 0
+  openActionCount: null
 };
 
 describe("the MRP run log", () => {

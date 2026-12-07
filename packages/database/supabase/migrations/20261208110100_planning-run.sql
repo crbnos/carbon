@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS "planningRun" (
   "planningActionsCreated" INTEGER NOT NULL DEFAULT 0,
   "planningActionsUpdated" INTEGER NOT NULL DEFAULT 0,
   "planningActionsDeleted" INTEGER NOT NULL DEFAULT 0,
-  "openActionCount" INTEGER NOT NULL DEFAULT 0,
+  -- the company's Open actions as the run left them; NULL when the run
+  -- saved nothing (Skipped, Failed), which is not "zero open"
+  "openActionCount" INTEGER,
   "errorMessage" TEXT,
   "createdBy" TEXT NOT NULL REFERENCES "user"("id") ON DELETE RESTRICT,
   "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),

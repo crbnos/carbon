@@ -196245,7 +196245,6 @@ export default {
         "planningActionsCreated",
         "planningActionsUpdated",
         "planningActionsDeleted",
-        "openActionCount",
         "createdBy",
         "createdAt"
       ],
@@ -196320,7 +196319,6 @@ export default {
           type: "integer"
         },
         openActionCount: {
-          default: 0,
           format: "integer",
           type: "integer"
         },

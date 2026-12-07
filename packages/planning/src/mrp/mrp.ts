@@ -169,7 +169,9 @@ export async function runMrp(
   logger.info("run started", { type, companyId, userId, trigger });
 
   // First, before any other work: the log row's startedAt on the database
-  // clock, so a failure in the setup is logged with it too.
+  // clock, so a failure in the setup is logged with it too. It is not the
+  // newest-run-wins stamp: each attempt reads its own `runStartedAt` after
+  // the setup, and that one is what `companySettings` keeps.
   const startedAt = await databaseNow(db);
   const logRow = {
     companyId,

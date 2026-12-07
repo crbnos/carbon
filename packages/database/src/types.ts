@@ -53131,7 +53131,7 @@ export type Database = {
           errorMessage: string | null;
           id: string;
           itemCount: number;
-          openActionCount: number;
+          openActionCount: number | null;
           plannedOrdersCreated: number;
           plannedOrdersDeleted: number;
           plannedOrdersUpdated: number;
@@ -53154,7 +53154,7 @@ export type Database = {
           errorMessage?: string | null;
           id?: string;
           itemCount?: number;
-          openActionCount?: number;
+          openActionCount?: number | null;
           plannedOrdersCreated?: number;
           plannedOrdersDeleted?: number;
           plannedOrdersUpdated?: number;
@@ -53176,7 +53176,7 @@ export type Database = {
           errorMessage?: string | null;
           id?: string;
           itemCount?: number;
-          openActionCount?: number;
+          openActionCount?: number | null;
           plannedOrdersCreated?: number;
           plannedOrdersDeleted?: number;
           plannedOrdersUpdated?: number;

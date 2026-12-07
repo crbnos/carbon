@@ -2999,7 +2999,7 @@ export const PLANNING_RUNS_PAGING: Paging = {
   defaultSorts: [{ column: "startedAt", ascending: false }]
 };
 
-/** The MRP run log, newest first. `search` matches the trigger reason. */
+/** The MRP run log, newest first. `search` matches the reason or the error. */
 export async function getPlanningRuns(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3014,7 +3014,9 @@ export async function getPlanningRuns(
     .eq("companyId", companyId);
 
   if (args?.search) {
-    query = query.ilike("triggerReason", `%${args.search}%`);
+    query = query.or(
+      searchFilter(["triggerReason", "errorMessage"], args.search)
+    );
   }
 
   if (args) {

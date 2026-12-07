@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Constants } from "@carbon/database";
 import { formatDateTime } from "@carbon/utils/date";
-import { formatDurationMilliseconds } from "@carbon/utils/duration";
-import { parseAbsolute } from "@internationalized/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
 import {
@@ -23,17 +22,8 @@ import { EmployeeAvatar, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import type { PlanningRunListItem } from "~/modules/production/types";
+import { PLANNING_RUN_LIST_EXPORT_VALUES } from "./planning-run-list-export";
 import { PlanningRunStatus } from "./PlanningRunStatus";
-
-const PLANNING_RUN_TRIGGERS = ["Cron", "Manual", "Replan", "Document"] as const;
-const PLANNING_RUN_STATUSES = ["Succeeded", "Skipped", "Failed"] as const;
-
-/** Milliseconds between two instants, without a JS Date. */
-function durationMs(startedAt: string, completedAt: string): number {
-  return parseAbsolute(completedAt, "UTC").compare(
-    parseAbsolute(startedAt, "UTC")
-  );
-}
 
 type PlanningRunsTableProps = {
   data: PlanningRunListItem[];
@@ -62,7 +52,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
           icon: <LuStar />,
           filter: {
             type: "static",
-            options: PLANNING_RUN_STATUSES.map((value) => ({
+            options: Constants.public.Enums.planningRunStatus.map((value) => ({
               value,
               label: <PlanningRunStatus status={value} />
             }))
@@ -78,7 +68,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
           icon: <LuZap />,
           filter: {
             type: "static",
-            options: PLANNING_RUN_TRIGGERS.map((value) => ({
+            options: Constants.public.Enums.planningRunTrigger.map((value) => ({
               value,
               label: <Enumerable value={value} />
             }))
@@ -92,13 +82,17 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         meta: { icon: <LuHash /> }
       },
       {
-        accessorKey: "completedAt",
+        // computed per row, so it neither sorts nor exports as a column of
+        // the list; the export value is shared with the background export
+        id: "duration",
         header: t`Duration`,
+        enableSorting: false,
         cell: ({ row }) =>
-          formatDurationMilliseconds(
-            durationMs(row.original.startedAt, row.original.completedAt)
-          ),
-        meta: { icon: <LuClock /> }
+          PLANNING_RUN_LIST_EXPORT_VALUES.duration(row.original),
+        meta: {
+          icon: <LuClock />,
+          exportValue: PLANNING_RUN_LIST_EXPORT_VALUES.duration
+        }
       },
       {
         accessorKey: "itemCount",
@@ -145,23 +139,17 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       {
         accessorKey: "openActionCount",
         header: t`Open actions`,
-        cell: ({ row }) => row.original.openActionCount,
+        // null: the run saved nothing, so it did not count the worklist
+        cell: ({ row }) => row.original.openActionCount ?? "—",
         meta: { icon: <LuListChecks /> }
       },
       {
         accessorKey: "createdBy",
         header: t`Started by`,
-        cell: ({ row }) =>
-          // the cron runs as the system user, which has no employee row
-          row.original.createdBy === "system" ? (
-            <Trans>System</Trans>
-          ) : (
-            <EmployeeAvatar employeeId={row.original.createdBy} />
-          ),
-        meta: {
-          icon: <LuUser />,
-          exportValue: (row: PlanningRunListItem) => row.createdBy
-        }
+        cell: ({ row }) => (
+          <EmployeeAvatar employeeId={row.original.createdBy} />
+        ),
+        meta: { icon: <LuUser /> }
       },
       {
         accessorKey: "errorMessage",
@@ -188,7 +176,6 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       infinite={infinite}
       title={t`MRP Runs`}
       table="planningRun"
-      withPagination
     />
   );
 });

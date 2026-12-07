@@ -47,7 +47,7 @@ export const ZERO_PLANNING_RUN_COUNTS: PlanningRunCounts = {
 /**
  * One run's log row. `completedAt` and `openActionCount` are not here: the
  * write sets them from the database (now(), and the company's Open actions
- * for a Succeeded run).
+ * for a Succeeded run; NULL for a run that saved nothing).
  */
 export type PlanningRunRow = PlanningRunCounts & {
   companyId: string;
@@ -103,12 +103,12 @@ export async function writePlanningRun(
         planningActionsCreated: row.planningActionsCreated,
         planningActionsUpdated: row.planningActionsUpdated,
         planningActionsDeleted: row.planningActionsDeleted,
-        // the worklist as the run leaves it; a run that wrote nothing
-        // reports nothing
+        // the worklist as the run leaves it; a run that saved nothing left
+        // it as it was, which is not "zero open"
         openActionCount:
           row.status === "Succeeded"
             ? sql<number>`(SELECT count(*)::int FROM "planningAction" WHERE "companyId" = ${row.companyId} AND "status" = 'Open')`
-            : 0,
+            : null,
         errorMessage: row.errorMessage,
         createdBy: row.createdBy
       })
