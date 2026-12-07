@@ -1142,7 +1142,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           families: resolvedPostingSettings.families,
           sourceTypes: resolvedPostingSettings.sourceTypes,
           periodLockPolicy: resolvedPostingSettings.periodLockPolicy,
-          lockDate: resolvedPostingSettings.lockDate
+          lockDate: resolvedPostingSettings.lockDate,
+          syncFromDate: resolvedPostingSettings.syncFromDate?.slice(0, 10)
         },
         // Manual never syncs (POSTING_POLICY syncable: false) and is never
         // rendered as a configurable row.

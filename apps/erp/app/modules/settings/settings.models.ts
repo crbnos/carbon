@@ -846,7 +846,8 @@ export const postingSyncSettingsValidator = z.object({
   familyCreditMemo: z.enum(["documents", "journals", "none"]),
   familySupplierCredit: z.enum(["documents", "journals", "none"]),
   periodLockPolicy: z.enum(["park", "redate"]),
-  lockDate: zfd.text(z.string().optional())
+  lockDate: zfd.text(z.string().optional()),
+  syncFromDate: zfd.text(z.string().optional())
 });
 
 /**

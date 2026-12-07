@@ -15137,6 +15137,9 @@ msgstr "Canlı Yayına Geçiş ve Kabul"
 msgid "Go-live and acceptance sign-off"
 msgstr "Canlı yayına geçiş ve kabul imzası"
 
+msgid "Go-live date"
+msgstr ""
+
 msgid "Go-Live Date"
 msgstr "Başlangıç Tarihi"
 
@@ -28712,6 +28715,9 @@ msgstr "Gönderme Hatası"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Tahmini Gönder {serviceJobId}"
+
+msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
+msgstr ""
 
 msgid "Send Invite"
 msgstr "Davet Gönder"

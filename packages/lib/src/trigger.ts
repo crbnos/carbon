@@ -11,6 +11,7 @@ import { inngest } from "./inngest/client.ts";
  * to `trigger("notify", payload)` with minimal changes.
  */
 const taskToEvent = {
+  "accounting-history-sync": "carbon/accounting-history-sync",
   "accounting-journal-backfill": "carbon/accounting-journal-backfill",
   "accounting-master-sync": "carbon/accounting-master-sync",
   "assembly-convert": "carbon/assembly-convert",

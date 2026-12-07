@@ -15137,6 +15137,9 @@ msgstr "गो-लाइव और स्वीकृति"
 msgid "Go-live and acceptance sign-off"
 msgstr "Go-live और स्वीकृति sign-off"
 
+msgid "Go-live date"
+msgstr ""
+
 msgid "Go-Live Date"
 msgstr "गो-लाइव तारीख"
 
@@ -28712,6 +28715,9 @@ msgstr "त्रुटि भेजें"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "अनुमान भेजें {serviceJobId}"
+
+msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
+msgstr ""
 
 msgid "Send Invite"
 msgstr "आमंत्रण भेजें"

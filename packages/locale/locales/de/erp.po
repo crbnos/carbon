@@ -15137,6 +15137,9 @@ msgstr "Go-Live und Akzeptanz"
 msgid "Go-live and acceptance sign-off"
 msgstr "Go-live und Akzeptanzfreigabe"
 
+msgid "Go-live date"
+msgstr ""
+
 msgid "Go-Live Date"
 msgstr "Go-Live-Datum"
 
@@ -28712,6 +28715,9 @@ msgstr "Fehler beim Senden"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Kostenvoranschlag {serviceJobId} senden"
+
+msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
+msgstr ""
 
 msgid "Send Invite"
 msgstr "Einladung senden"

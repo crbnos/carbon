@@ -53,6 +53,7 @@ export type PostingSyncSettingsValues = {
   >;
   periodLockPolicy: "park" | "redate";
   lockDate?: string;
+  syncFromDate?: string;
 };
 
 export type PostingSyncPolicyRow = {
@@ -275,7 +276,8 @@ export function PostingSyncSettings({
         familyCreditMemo: settings.families.creditMemo,
         familySupplierCredit: settings.families.supplierCredit,
         periodLockPolicy: settings.periodLockPolicy,
-        lockDate: settings.lockDate
+        lockDate: settings.lockDate,
+        syncFromDate: settings.syncFromDate
       }}
       className="flex h-full min-h-0 flex-1 flex-col"
     >
@@ -476,6 +478,16 @@ export function PostingSyncSettings({
             <Trans>
               Journals dated on or before this date are treated as locked.
               Merged with the provider-reported lock date when both exist.
+            </Trans>
+          </p>
+        </section>
+
+        <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
+          <DatePicker name="syncFromDate" label={t`Go-live date`} />
+          <p className="text-xs text-muted-foreground">
+            <Trans>
+              Send history sends documents and journals posted from this date,
+              and documents posted before it that are still open.
             </Trans>
           </p>
         </section>

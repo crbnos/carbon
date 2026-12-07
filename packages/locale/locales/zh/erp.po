@@ -15137,6 +15137,9 @@ msgstr "上线和验收"
 msgid "Go-live and acceptance sign-off"
 msgstr "上线和验收签字"
 
+msgid "Go-live date"
+msgstr ""
+
 msgid "Go-Live Date"
 msgstr "上线日期"
 
@@ -28712,6 +28715,9 @@ msgstr "发送错误"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "发送估价 {serviceJobId}"
+
+msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
+msgstr ""
 
 msgid "Send Invite"
 msgstr "发送邀请"

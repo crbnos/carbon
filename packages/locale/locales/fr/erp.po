@@ -15137,6 +15137,9 @@ msgstr "Mise en service et acceptation"
 msgid "Go-live and acceptance sign-off"
 msgstr "Mise en production et approbation de la signature"
 
+msgid "Go-live date"
+msgstr ""
+
 msgid "Go-Live Date"
 msgstr "Date de Mise en Vigueur"
 
@@ -28712,6 +28715,9 @@ msgstr "Erreur d'envoi"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Envoyer Devis {serviceJobId}"
+
+msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
+msgstr ""
 
 msgid "Send Invite"
 msgstr "Envoyer une invitation"

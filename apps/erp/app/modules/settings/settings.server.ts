@@ -3514,7 +3514,9 @@ export const updatePostingSync = defineServiceFn({
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().optional()
+    lockDate: z.string().optional(),
+    /** Go-live date: history from it is what "Send history" sends. */
+    syncFromDate: z.string().optional()
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, input) {
@@ -3581,7 +3583,8 @@ export const updatePostingSync = defineServiceFn({
             },
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
-            ...(input.lockDate ? { lockDate: input.lockDate } : {})
+            ...(input.lockDate ? { lockDate: input.lockDate } : {}),
+            ...(input.syncFromDate ? { syncFromDate: input.syncFromDate } : {})
           }
         }
       },
