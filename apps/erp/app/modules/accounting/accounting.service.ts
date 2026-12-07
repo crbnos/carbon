@@ -4208,8 +4208,10 @@ const REFUSED_SYNC_OPERATION_STATUSES = new Set(["Failed", "Warning"]);
  * sync operation, for any of the integrations, is Failed or Warning. A
  * refused document is as missing from the external ledger as an undelivered
  * journal, and its journal is Excluded as document-backed, so the journal
- * check alone passed the close with it missing. A failed evidence read
- * fails closed: every document of that source counts.
+ * check alone passed the close with it missing. A pulled payment's refusal,
+ * keyed by the provider's id, counts against the Carbon payment it is linked
+ * to. A failed evidence read fails closed: every document of that source
+ * counts.
  */
 async function getPeriodRefusedSyncDocuments(
   client: SupabaseClient<Database>,
@@ -4263,12 +4265,30 @@ async function getPeriodRefusedSyncDocuments(
           latestStatusByEntityId.set(operation.entityId, operation.status);
         }
       }
+      const unresolved: string[] = [];
       for (const [entityId, status] of latestStatusByEntityId) {
-        if (
-          documentIds.has(entityId) &&
-          REFUSED_SYNC_OPERATION_STATUSES.has(status)
-        ) {
-          refused.add(entityId);
+        if (!REFUSED_SYNC_OPERATION_STATUSES.has(status)) continue;
+        if (documentIds.has(entityId)) refused.add(entityId);
+        else if (source.table === "payment") unresolved.push(entityId);
+      }
+      // A pulled payment's operation is keyed by the provider's id: a
+      // refusal there (the provider changed a payment Carbon recorded)
+      // leaves the two ledgers disagreeing on the Carbon payment it maps to.
+      for (const chunk of chunkArray(unresolved, 100)) {
+        const mapped = await client
+          .from("externalIntegrationMapping")
+          .select("entityId")
+          .eq("companyId", args.companyId)
+          .eq("integration", integrationId)
+          .eq("entityType", "payment")
+          .in("externalId", chunk);
+        if (mapped.error) {
+          for (const id of documentIds) refused.add(id);
+          break;
+        }
+        for (const row of mapped.data ?? []) {
+          const paymentId = row.entityId.split(":")[0] ?? row.entityId;
+          if (documentIds.has(paymentId)) refused.add(paymentId);
         }
       }
     }

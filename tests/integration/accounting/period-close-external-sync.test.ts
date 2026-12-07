@@ -127,3 +127,55 @@ test("an invoice synced after an earlier refusal does not hold the close", async
     )
   ).toEqual({ failing: false, count: 0, postingSyncEnabled: true });
 });
+
+// A payment changed in the accounting provider after Carbon recorded it is
+// refused on the pull, under the provider's id: the ledgers disagree on it.
+test("a pulled payment refused under the provider's id holds the close", async ({
+  client,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await connectQuickBooks(db, company.companyId, company.invoiceId);
+  await syncInvoice(db, {
+    companyId: company.companyId,
+    invoiceId: company.invoiceId,
+    statuses: ["Completed"]
+  });
+  const paymentId = await company.payment({ status: "Posted" });
+  await seed({ db }, async (trx) => {
+    await trx
+      .insertInto("externalIntegrationMapping")
+      .values({
+        companyId: company.companyId,
+        integration: "quickbooks",
+        entityType: "payment",
+        entityId: paymentId,
+        externalId: "inv-9:pay-9"
+      })
+      .execute();
+    await trx
+      .insertInto("accountingSyncOperation")
+      .values({
+        companyId: company.companyId,
+        integration: "quickbooks",
+        entityType: "payment",
+        entityId: "inv-9:pay-9",
+        direction: "pull-from-accounting",
+        trigger: "reconcile",
+        status: "Warning",
+        errorCode: "PROVIDER_CHANGED",
+        idempotencyKey: `${paymentId}-pull`,
+        createdBy: "system"
+      })
+      .execute();
+  });
+
+  expect(
+    await getPeriodExternalGlSyncReadiness(
+      client,
+      company.companyId,
+      "2026-09-01",
+      "2026-09-30"
+    )
+  ).toEqual({ failing: true, count: 1, postingSyncEnabled: true });
+});
