@@ -5,7 +5,7 @@
 import { ValidatedForm } from "@carbon/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { z } from "zod";
 import {
   Boolean,
@@ -47,6 +47,16 @@ const PersonJob = ({ initialValues, usesProjectTime }: PersonJobProps) => {
   const [location, setLocation] = useState<string | null>(
     initialValues.locationId ?? null
   );
+  const hiddenFields = useMemo(
+    () =>
+      Object.entries(
+        employeeJobHiddenFields(initialValues, {
+          projectTime: usesProjectTime,
+          dcaa: isDcaa
+        })
+      ),
+    [initialValues, usesProjectTime, isDcaa]
+  );
   return (
     <ValidatedForm
       validator={employeeJobValidator}
@@ -54,12 +64,7 @@ const PersonJob = ({ initialValues, usesProjectTime }: PersonJobProps) => {
       defaultValues={initialValues}
     >
       <Hidden name="intent" value="job" />
-      {Object.entries(
-        employeeJobHiddenFields(initialValues, {
-          projectTime: usesProjectTime,
-          dcaa: isDcaa
-        })
-      ).map(([name, value]) => (
+      {hiddenFields.map(([name, value]) => (
         <Hidden key={name} name={name} value={value} />
       ))}
       <Card>
