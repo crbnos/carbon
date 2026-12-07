@@ -65,6 +65,8 @@ export namespace Qbo {
     PrimaryPhone: TelephoneNumberSchema.optional(),
     BillAddr: PhysicalAddressSchema.optional(),
     Active: z.boolean().optional(),
+    // Fixed when the customer is created; only with multicurrency on.
+    CurrencyRef: RefSchema.optional(),
     MetaData: MetaDataSchema.optional()
   });
 
@@ -79,6 +81,8 @@ export namespace Qbo {
     PrimaryPhone: TelephoneNumberSchema.optional(),
     BillAddr: PhysicalAddressSchema.optional(),
     Active: z.boolean().optional(),
+    // Fixed when the vendor is created; only with multicurrency on.
+    CurrencyRef: RefSchema.optional(),
     MetaData: MetaDataSchema.optional()
   });
 

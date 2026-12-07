@@ -43,6 +43,7 @@ import {
 } from "./invoice-tax";
 import type { QboItemSyncer } from "./item";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboDocNumberSource,
@@ -424,6 +425,10 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: Accounting.SalesInvoice
   ): Promise<Omit<Qbo.Invoice, QboWriteOmit>> {
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: local.currencyCode,
+      subject: `invoice ${local.invoiceId}`
+    });
     const document = buildSalesDocumentComponents(local);
     const catalog = await this.taxContext.catalog(local.id);
     // A component with a Carbon tax code goes out with its mapped QuickBooks

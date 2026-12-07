@@ -13,6 +13,7 @@ import {
   mapContactToQboContact,
   mapQboContactToLocal,
   QboEntitySyncer,
+  qboPartyCurrencyRef,
   type QboWriteOmit,
   toQboNameExistsError,
   updateWithSyncTokenRetry
@@ -219,7 +220,12 @@ export class QboVendorSyncer extends QboEntitySyncer<
   protected async mapToRemote(
     local: Accounting.Contact
   ): Promise<Omit<Qbo.Vendor, QboWriteOmit>> {
-    return mapContactToQboContact(local, "vendor");
+    const payload = mapContactToQboContact(local, "vendor");
+    const currencyRef = qboPartyCurrencyRef(
+      await this.qboProvider.getLedgerProfile(),
+      local.currencyCode
+    );
+    return currencyRef ? { ...payload, CurrencyRef: currencyRef } : payload;
   }
 
   // =================================================================
@@ -390,13 +396,15 @@ export class QboVendorSyncer extends QboEntitySyncer<
       }
 
       const remoteId = existingRemoteId;
+      // QuickBooks fixes a party's currency at create: an update leaves it out.
+      const { CurrencyRef: _fixedAtCreate, ...updatable } = data;
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "vendor",
         remoteId,
         fetchCurrent: () => this.qboProvider.getVendor(remoteId),
         update: (syncToken) =>
           this.qboProvider.updateVendor({
-            ...data,
+            ...updatable,
             Id: remoteId,
             SyncToken: syncToken
           })

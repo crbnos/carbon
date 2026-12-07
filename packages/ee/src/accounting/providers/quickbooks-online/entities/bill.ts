@@ -30,6 +30,7 @@ import {
   QboTaxContext
 } from "./invoice-tax";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboWriteOmit,
@@ -446,6 +447,10 @@ export class QboBillSyncer extends BaseEntitySyncer<
     const costing = await loadBillCostingLines(this.database, {
       companyId: this.companyId,
       billId: local.id
+    });
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: costing.currencyCode,
+      subject: `bill ${local.invoiceId}`
     });
     // Lines and tax resolve before the vendor is pushed, so a refused bill
     // writes nothing to QuickBooks.

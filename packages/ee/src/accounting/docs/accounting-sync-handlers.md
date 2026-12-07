@@ -75,7 +75,7 @@ QuickBooks Online:
 - Closed books refuse a create with fault 6200 and an update with 6210; the provider's write turns both into a PERIOD_LOCKED Warning (`toQboPeriodLockedError`).
 - A retried create whose first attempt landed is updated with the SyncToken read back, not the replayed one: QuickBooks changes a record right after a create when Automated Sales Tax recalculates it.
 - It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
-- With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency. Nothing refuses such a document yet.
+- With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency, so a foreign-currency invoice, bill, credit, card charge or reimbursement parks PROVIDER_SETTING (`qboCurrencyRefusal`).
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).
 
 Dimensions:

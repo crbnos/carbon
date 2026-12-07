@@ -42,6 +42,7 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   QBO_NAME_MAX_LENGTH,
@@ -620,6 +621,10 @@ export class QboCreditMemoSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.CreditMemo>> {
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: local.currencyCode,
+      subject: `credit memo ${local.memoId}`
+    });
     if (!local.customerId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no customer linked to this credit memo`

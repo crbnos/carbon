@@ -686,7 +686,11 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // `POST /reimbursements/{id}/payments`, which the Rillet payment syncer now
   // calls, so nothing records this code any more. It stays in the union only
   // so historical operation rows that carry it still render.
-  "UNSUPPORTED_REIMBURSEMENT_PAYMENT"
+  "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
+  // A setting in the provider stops it keeping the document faithfully (a
+  // foreign-currency document while the ledger's multicurrency is off). Fixed
+  // in the provider; the message names the setting.
+  "PROVIDER_SETTING"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

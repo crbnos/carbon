@@ -6,7 +6,12 @@ import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
 import { getAccountMappings } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
-import { JournalEntrySyncError, roundCurrency } from "../../../core/posting";
+import type { LedgerProfile } from "../../../core/models";
+import {
+  JournalEntrySyncError,
+  type JournalEntrySyncFailure,
+  roundCurrency
+} from "../../../core/posting";
 import {
   type Accounting,
   BaseEntitySyncer,
@@ -85,6 +90,55 @@ export function buildQboDocNumberFields(
     PrivateNote: extraNote ? `${carrier} | ${extraNote}` : carrier,
     source: "privateNote"
   };
+}
+
+/**
+ * The refusal for a document QuickBooks would misstate: with multicurrency
+ * off it ignores the currency and books every amount as home currency, so a
+ * EUR invoice of 921.50 becomes 921.50 dollars. Null when the document can go,
+ * or when the company's profile is unknown.
+ */
+export function qboCurrencyRefusal(
+  profile: LedgerProfile | null,
+  args: { currencyCode: string | null | undefined; subject: string }
+): JournalEntrySyncFailure | null {
+  const home = profile?.homeCurrency;
+  if (!home || profile.multiCurrency !== false) return null;
+  const currency = args.currencyCode?.toUpperCase();
+  if (!currency || currency === home.toUpperCase()) return null;
+  return {
+    errorCode: "PROVIDER_SETTING",
+    warning: true,
+    message: `Cannot sync ${args.subject} in ${currency}: multicurrency is off in QuickBooks Online, so it would book the ${currency} amounts as ${home}. Turn on multicurrency in QuickBooks Online (Settings, Advanced, Currency), then retry.`,
+    metadata: { currencyCode: currency, homeCurrency: home }
+  };
+}
+
+/**
+ * The currency a new QuickBooks customer or vendor is created in. QuickBooks
+ * fixes a party's currency when it is created and refuses a document in any
+ * other ("You can only use one foreign currency per transaction"), so with
+ * multicurrency on a foreign party is created in its own currency. Undefined
+ * for a home-currency party, while multicurrency is off, or when the
+ * company's profile is unknown.
+ */
+export function qboPartyCurrencyRef(
+  profile: LedgerProfile | null,
+  currencyCode: string | null | undefined
+): Qbo.Ref | undefined {
+  const home = profile?.homeCurrency;
+  if (!home || profile.multiCurrency !== true || !currencyCode) return;
+  const currency = currencyCode.toUpperCase();
+  return currency === home.toUpperCase() ? undefined : { value: currency };
+}
+
+/** Refuse a document QuickBooks would misstate, before any dependency is written. */
+export async function assertQboKeepsCurrency(
+  provider: QboProvider,
+  args: { currencyCode: string | null | undefined; subject: string }
+): Promise<void> {
+  const refusal = qboCurrencyRefusal(await provider.getLedgerProfile(), args);
+  if (refusal) throw new JournalEntrySyncError(refusal);
 }
 
 /**

@@ -51,6 +51,7 @@ import {
   qboMemoNetAmount
 } from "./memo-source";
 import {
+  assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboWriteOmit
@@ -453,6 +454,10 @@ export class QboVendorCreditSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: QboMemoSource
   ): Promise<QboCreatePayload<Qbo.VendorCredit>> {
+    await assertQboKeepsCurrency(this.qboProvider, {
+      currencyCode: local.currencyCode,
+      subject: `supplier credit ${local.memoId}`
+    });
     if (!local.supplierId) {
       throw new Error(
         `Cannot sync memo ${local.memoId}: no supplier linked to this vendor credit`
