@@ -126,3 +126,37 @@ describe("resolveSyncConfig memo families", () => {
     expect(config.entities.supplierCredit.enabled).toBe(false);
   });
 });
+
+describe("resolveSyncConfig receivables and payables families", () => {
+  const withFamilies = (ar: string, ap: string) =>
+    resolveSyncConfig({
+      settings: {
+        postingSync: {
+          families: { ar, ap, creditMemo: "none", supplierCredit: "none" }
+        }
+      }
+    });
+
+  // Live: with Receivables "Off — handled outside the sync", an invoice was
+  // still created in QuickBooks; a company whose receivables another system
+  // keeps would get it twice.
+  it("stops invoice and bill documents when their family is off", () => {
+    const config = withFamilies("none", "none");
+    expect(config.entities.invoice.enabled).toBe(false);
+    expect(config.entities.bill.enabled).toBe(false);
+  });
+
+  it("sends journals, not documents, in journals mode", () => {
+    const config = withFamilies("journals", "documents");
+    expect(config.entities.invoice.enabled).toBe(false);
+    expect(config.entities.bill.enabled).toBe(true);
+  });
+
+  it("keeps a document switch someone turned off, off", () => {
+    const config = resolveSyncConfig({
+      syncConfig: { entities: { invoice: { enabled: false } } }
+    });
+    expect(config.entities.invoice.enabled).toBe(false);
+    expect(config.entities.bill.enabled).toBe(true);
+  });
+});
