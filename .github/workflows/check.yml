@@ -160,11 +160,6 @@ jobs:
       - *setup
       - *install
       - run: pnpm test ${{ github.event_name == 'pull_request' && '--affected' || '' }}
-      # The conformance gate scans the whole repo, so it runs on its own, not
-      # in `pnpm test` beside the app builds. On a pull request Lint runs it.
-      - name: Conformance checks
-        if: github.event_name == 'push'
-        run: pnpm --filter @carbon/checks gate
 
   edge-functions:
     name: Edge Functions
