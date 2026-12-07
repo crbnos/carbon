@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { getCompanyTimeZone } from "@carbon/database";
+import { datetime } from "@carbon/utils/datetime";
 import {
   buildDimensionValueMappingEntityId,
   loadJournalLineDimensions
@@ -490,7 +492,10 @@ export class RilletJournalEntrySyncer extends RilletTransactionSyncer<
       controlAccountIds,
       lockDate,
       settings,
-      dimensionValueMappings: fieldValueIdsByValue
+      dimensionValueMappings: fieldValueIdsByValue,
+      today: datetime
+        .today(await getCompanyTimeZone(this.database, this.companyId))
+        .toString()
     });
 
     if (preflight.failure) {

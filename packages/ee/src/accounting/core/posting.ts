@@ -905,20 +905,30 @@ export function addDaysToIsoDate(isoDate: string, days: number): string {
 
 export type PeriodLockEvaluation =
   | { locked: false }
-  | { locked: true; policy: "park"; lockDate: string }
+  | {
+      locked: true;
+      policy: "park";
+      lockDate: string;
+      /** Set when re-dating was asked for but would land after today. */
+      redateAfterToday?: string;
+    }
   | { locked: true; policy: "redate"; lockDate: string; pushDate: string };
 
 /**
  * Evaluate the period-lock rule: a journal dated on or before the provider
  * lock date is locked. Under `park` (default) the push is blocked
  * (PERIOD_LOCKED Warning); under `redate` it pushes at lock date + 1 with
- * the original date preserved in the narration. Dates are YYYY-MM-DD
- * strings (lexicographic comparison is date order).
+ * the original date preserved in the narration, unless that day is after
+ * `today`: a journal dated in the future would sit before its own reversal
+ * and outside every report up to today, so it parks instead. Dates are
+ * YYYY-MM-DD strings (lexicographic comparison is date order).
  */
 export function evaluatePeriodLock(args: {
   postingDate: string;
   lockDate: string | null;
   policy: PostingSyncSettings["periodLockPolicy"];
+  /** The company's business date; omitted, a re-date is never refused. */
+  today?: string;
 }): PeriodLockEvaluation {
   if (!args.lockDate) return { locked: false };
 
@@ -927,12 +937,16 @@ export function evaluatePeriodLock(args: {
   if (postingDay > lockDay) return { locked: false };
 
   if (args.policy === "redate") {
-    return {
-      locked: true,
-      policy: "redate",
-      lockDate: lockDay,
-      pushDate: addDaysToIsoDate(lockDay, 1)
-    };
+    const pushDate = addDaysToIsoDate(lockDay, 1);
+    if (args.today && pushDate > args.today.slice(0, 10)) {
+      return {
+        locked: true,
+        policy: "park",
+        lockDate: lockDay,
+        redateAfterToday: pushDate
+      };
+    }
+    return { locked: true, policy: "redate", lockDate: lockDay, pushDate };
   }
 
   return { locked: true, policy: "park", lockDate: lockDay };
@@ -1220,6 +1234,8 @@ export function runJournalEntryPreflight(args: {
   lockDate: string | null;
   settings: PostingSyncSettings;
   dimensionValueMappings?: ReadonlyMap<string, string>;
+  /** The company's business date, so a re-date never lands after it. */
+  today?: string;
 }): JournalEntryPreflightResult {
   const { journal } = args;
 
@@ -1307,14 +1323,17 @@ export function runJournalEntryPreflight(args: {
   const lock = evaluatePeriodLock({
     postingDate: journal.postingDate,
     lockDate: args.lockDate,
-    policy: args.settings.periodLockPolicy
+    policy: args.settings.periodLockPolicy,
+    today: args.today
   });
 
   if (lock.locked && lock.policy === "park") {
     return {
       failure: {
         errorCode: "PERIOD_LOCKED",
-        message: `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the provider lock date ${lock.lockDate}. Unlock the period in the provider (or switch the period-lock policy to re-date), then retry.`,
+        message: lock.redateAfterToday
+          ? `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the lock date ${lock.lockDate}. Re-dating it would date it ${lock.redateAfterToday}, after today: move the lock date back, or retry on ${lock.redateAfterToday}.`
+          : `Journal ${journal.journalEntryId} is dated ${journal.postingDate}, on or before the provider lock date ${lock.lockDate}. Unlock the period in the provider (or switch the period-lock policy to re-date), then retry.`,
         warning: true,
         metadata: {
           postingDate: journal.postingDate,

@@ -1124,6 +1124,40 @@ describe("period-lock date helpers", () => {
     ).toEqual({ locked: false });
   });
 
+  // Lock date 2026-12-07, today 2026-12-07: re-dating to 2026-12-08 would
+  // date the journal tomorrow, after its own later reversal.
+  it.each([
+    [
+      "re-dates to the day after the lock",
+      "2026-12-08",
+      {
+        locked: true,
+        policy: "redate",
+        lockDate: "2026-12-07",
+        pushDate: "2026-12-08"
+      }
+    ],
+    [
+      "parks a re-date that would land after today",
+      "2026-12-07",
+      {
+        locked: true,
+        policy: "park",
+        lockDate: "2026-12-07",
+        redateAfterToday: "2026-12-08"
+      }
+    ]
+  ] as const)("%s", (_, today, expected) => {
+    expect(
+      evaluatePeriodLock({
+        postingDate: "2026-12-01",
+        lockDate: "2026-12-07",
+        policy: "redate",
+        today
+      })
+    ).toEqual(expected);
+  });
+
   it("rolls month and year boundaries when adding a day", () => {
     expect(addDaysToIsoDate("2026-06-30", 1)).toBe("2026-07-01");
     expect(addDaysToIsoDate("2026-12-31", 1)).toBe("2027-01-01");

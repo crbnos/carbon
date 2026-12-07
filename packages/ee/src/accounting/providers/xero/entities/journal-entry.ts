@@ -2,8 +2,10 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { getCompanyTimeZone } from "@carbon/database";
 import type { KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { getAccountMappings } from "../../../core/account-mapping";
 import type { RemoteCreateKey } from "../../../core/create-key";
 import {
@@ -676,7 +678,10 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
       controlAccountIds,
       lockDate,
       settings,
-      dimensionValueMappings
+      dimensionValueMappings,
+      today: datetime
+        .today(await getCompanyTimeZone(this.database, this.companyId))
+        .toString()
     });
 
     if (preflight.failure) {
