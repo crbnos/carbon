@@ -71,6 +71,8 @@ type PendingPost = {
   paymentRowId: string;
   postAction: "post" | "void" | "none";
   actorId: string;
+  /** A payment Carbon made, linked again: the link carries origin "carbon". */
+  relinked?: boolean;
 };
 
 export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
@@ -141,10 +143,11 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
     this.pendingPosts.set(remoteId, {
       paymentRowId: result.paymentRowId,
       postAction: result.postAction,
-      actorId
+      actorId,
+      ...(result.relinkKey ? { relinked: true } : {})
     });
 
-    return result.paymentRowId;
+    return result.relinkKey ?? result.paymentRowId;
   }
 
   // =================================================================
@@ -183,6 +186,14 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         remoteUpdatedAt,
         lastSyncedAt
       );
+      return;
+    }
+    // Carbon made it: the link keeps origin "carbon", so a later void in
+    // Carbon still reaches the provider.
+    if (this.pendingPosts.get(remoteId)?.relinked) {
+      await txMapping.link("payment", localId, this.provider.id, remoteId, {
+        metadata: { origin: "carbon" }
+      });
       return;
     }
     await super.linkEntities(

@@ -988,3 +988,34 @@ describe("go-live date", () => {
     ]);
   });
 });
+
+// "Start fresh" clears the links but keeps the operation history: a payment
+// whose Completed push has no link left was never pushed again, and a later
+// pull of the provider's copy recorded the cash a second time.
+describe("payment whose push link is gone", () => {
+  const payment = (overrides: Partial<ReconcileEntityInput>) =>
+    computeReconcileDecision(
+      input({
+        entityType: "payment",
+        snapshot: { status: "Posted" },
+        latestOperation: {
+          id: "op_1",
+          status: "Completed",
+          errorCode: null,
+          attemptCount: 1,
+          createdAt: "2026-12-07T08:00:00Z"
+        },
+        ...overrides
+      })
+    ).actions.map((action) => action.kind);
+
+  it("pushes again when the Completed push left no link", () => {
+    expect(payment({})).toEqual(["enqueue"]);
+  });
+
+  it("leaves a payment whose push is linked", () => {
+    expect(
+      payment({ hasMappingWithExternalId: true, hasUnvoidedPushMapping: true })
+    ).toEqual(["nothing"]);
+  });
+});

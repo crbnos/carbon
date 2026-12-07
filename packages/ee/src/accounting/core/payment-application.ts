@@ -62,6 +62,12 @@ export type NormalizedPayment = {
    * used as the single linked document.
    */
   linkedDocuments?: { remoteId: string; amount: number }[];
+  /**
+   * The Carbon payment the provider payment was made from, when the provider
+   * carries it (a note Carbon wrote). A pull of it links instead of recording
+   * the cash a second time.
+   */
+  carbonPaymentId?: string | null;
 };
 
 /**
@@ -100,6 +106,13 @@ export interface UpsertPaymentDraftResult {
   paymentRowId: string;
   family: "ar" | "ap";
   postAction: PaymentPostAction;
+  /**
+   * Set when the provider payment is one Carbon made (its note names the
+   * Carbon payment) but its link was lost: the mapping key to link it under,
+   * the payment's id, or `<paymentId>:<documentId>` for one settlement of
+   * several.
+   */
+  relinkKey?: string;
 }
 
 /** A provider document's mapping row for the payment's company and provider. */
@@ -491,6 +504,38 @@ export async function upsertLocalPaymentDraft(
   // the prefix is always the row id. Without this, pulling back a payment
   // Carbon pushed with several settlements missed the row, re-inserted it, and
   // died on the mapping's unique-externalId constraint.
+  // A provider payment Carbon made whose link was lost (cleared by "Start
+  // fresh", say): link it to that payment rather than record the cash twice.
+  if (!existingMapping && normalized.carbonPaymentId) {
+    const own = await tx
+      .selectFrom("payment")
+      .select("id")
+      .where("id", "=", normalized.carbonPaymentId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (own) {
+      const settlements = await tx
+        .selectFrom("invoiceSettlement")
+        .select(["targetSalesInvoiceId", "targetPurchaseInvoiceId"])
+        .where("paymentId", "=", own.id)
+        .where("companyId", "=", companyId)
+        .execute();
+      const settledHere = new Set(mappings.map((row) => row.entityId));
+      const target = settlements
+        .map((row) => row.targetSalesInvoiceId ?? row.targetPurchaseInvoiceId)
+        .find((id) => id !== null && settledHere.has(id));
+      return {
+        paymentRowId: own.id,
+        family,
+        postAction: "none",
+        relinkKey:
+          settlements.length > 1 && target
+            ? `${own.id}${SETTLEMENT_KEY_SEPARATOR}${target}`
+            : own.id
+      };
+    }
+  }
+
   const existingPaymentId =
     existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[0] ?? null;
   const existingPayment = existingPaymentId

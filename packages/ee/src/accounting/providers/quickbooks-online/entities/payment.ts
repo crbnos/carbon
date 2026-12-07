@@ -185,6 +185,9 @@ export function normalizeQboPayment(
     reference: paymentRemoteId,
     // No status enum on QBO payments; a void zeroes TotalAmt.
     status: totalAmt === 0 ? "void" : "settled",
+    ...(carbonPaymentIdFromNote(remote.PrivateNote)
+      ? { carbonPaymentId: carbonPaymentIdFromNote(remote.PrivateNote) }
+      : {}),
     ...(linkedDocuments.length > 0 ? { linkedDocuments } : {})
   };
 }
@@ -621,7 +624,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
             TxnDate: context.paidDate,
             PayType: "Check",
             CheckPayment: { BankAccountRef: bankRef },
-            Line: lines
+            Line: lines,
+            PrivateNote: carbonPaymentNote(context.carbonPaymentId)
           },
           key,
           retry
@@ -644,7 +648,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
           TotalAmt: context.amount,
           TxnDate: context.paidDate,
           DepositToAccountRef: bankRef,
-          Line: lines
+          Line: lines,
+          PrivateNote: carbonPaymentNote(context.carbonPaymentId)
         },
         key,
         retry
@@ -889,4 +894,18 @@ export function goLiveHoldDate(args: {
 /** A DATE column: node-postgres decodes it as a YYYY-MM-DD string. */
 function toDateString(value: unknown): string | null {
   return typeof value === "string" ? value.slice(0, 10) : null;
+}
+
+const CARBON_PAYMENT_NOTE = /^Carbon payment (\S+)/;
+
+/** The note a QuickBooks payment Carbon makes carries. */
+export function carbonPaymentNote(carbonPaymentId: string): string {
+  return `Carbon payment ${carbonPaymentId}`;
+}
+
+/** The Carbon payment a QuickBooks payment was made from, by its note. */
+export function carbonPaymentIdFromNote(
+  note: string | undefined
+): string | null {
+  return note?.match(CARBON_PAYMENT_NOTE)?.[1] ?? null;
 }

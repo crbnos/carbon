@@ -2046,6 +2046,8 @@ export type QboPaymentCreatePayload = {
   TxnDate: string;
   DepositToAccountRef: Qbo.Ref;
   Line: Qbo.PaymentLine[];
+  /** "Carbon payment <id>": how a pull recognises a payment Carbon made. */
+  PrivateNote?: string;
 };
 
 /**
@@ -2062,6 +2064,7 @@ export type QboBillPaymentCreatePayload = {
   PayType: "Check";
   CheckPayment: { BankAccountRef: Qbo.Ref };
   Line: Qbo.PaymentLine[];
+  PrivateNote?: string;
 };
 
 /**

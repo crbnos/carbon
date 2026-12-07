@@ -224,7 +224,8 @@ const qboBillPayment = (vendor: string) => [
         Amount: 100,
         LinkedTxn: [{ TxnId: "remote-doc", TxnType: "Bill" }]
       }
-    ]
+    ],
+    PrivateNote: "Carbon payment pay_1"
   }
 ];
 
@@ -268,7 +269,8 @@ describe("pushing a Carbon payment", () => {
               Amount: 100,
               LinkedTxn: [{ TxnId: "remote-doc", TxnType: "Invoice" }]
             }
-          ]
+          ],
+          PrivateNote: "Carbon payment pay_1"
         }
       ],
       "remote-doc:remote-pay"

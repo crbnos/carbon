@@ -8,6 +8,8 @@ import {
   buildQboPaymentSyncChange,
   getQboBillPaymentSyncEntityId,
   getQboPaymentLinkedDocuments,
+  carbonPaymentIdFromNote,
+  carbonPaymentNote,
   getQboPaymentSyncEntityId,
   goLiveHoldDate,
   normalizeQboPayment,
@@ -412,5 +414,20 @@ describe("goLiveHoldDate", () => {
     expect(
       goLiveHoldDate({ goLiveDate: null, postingDate: "2026-10-31" })
     ).toBeNull();
+  });
+});
+
+describe("Carbon payment note", () => {
+  // A pull of a payment Carbon made, after its link was cleared, recorded
+  // the cash again: the note lets the pull link it instead.
+  it("names the Carbon payment and reads back from QuickBooks", () => {
+    expect(
+      carbonPaymentIdFromNote(carbonPaymentNote("dcb7kaci60h0l5nb3pr0"))
+    ).toBe("dcb7kaci60h0l5nb3pr0");
+  });
+
+  it("reads nothing from a note someone wrote in QuickBooks", () => {
+    expect(carbonPaymentIdFromNote("Paid by check 1042")).toBeNull();
+    expect(carbonPaymentIdFromNote(undefined)).toBeNull();
   });
 });

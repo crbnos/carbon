@@ -534,7 +534,18 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
     return { actions: [{ kind: "re-drive", operationId: latest.id }] };
   }
 
-  if (input.hasLiveOperation || input.latestOperation !== null) {
+  if (input.hasLiveOperation) {
+    return nothing("payment already has a recorded push operation");
+  }
+  // A Completed push with no link left (cleared by "Start fresh", or a
+  // phantom success) is unfinished: push again, and the provider's replay of
+  // the same request links it.
+  const phantom =
+    snapshot.status === "Posted" &&
+    latest?.status === "Completed" &&
+    !input.hasMappingWithExternalId &&
+    input.hasUnvoidedPushMapping !== true;
+  if (latest !== null && !phantom) {
     return nothing("payment already has a recorded push operation");
   }
 
