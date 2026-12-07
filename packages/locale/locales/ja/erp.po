@@ -5698,6 +5698,9 @@ msgstr "ビジネスプランで利用可能"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "利用可能または保留中のシリアル番号とバッチ。利用可能なものは、検査の処分が決まるまで保留中になります。"
 
+msgid "Available to promise"
+msgstr "約束可能数（ATP）"
+
 msgid "Avatar style"
 msgstr "アバターのスタイル"
 
@@ -14657,6 +14660,9 @@ msgstr "四眼チェック制御を有効化"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} までの空き在庫は {free} のみです。"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "実際の受注と製造指図のみを集計した、週ごとの新規受注に引き当て可能な利用可能在庫 — 破線のステップ線。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "古いシステムをフリーズし、新しいトランザクションを禁止"
@@ -31106,8 +31112,8 @@ msgstr "供給 / 所要量"
 msgid "Supply & Demand"
 msgstr "供給と所要量"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "需給グラフ（{weeks} 週間）: 予測在庫は {start} から始まり {end} で終わります。最低値は {lowest} です。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} 週間の供給と所要量のチャート：手持在庫の予測は {start} で始まり、{end} で終わり、最低は {lowest} です。今週の約束可能数は {free} です。"
 
 msgid "Supply and demand chart: no data."
 msgstr "需給グラフ: データがありません。"
@@ -32745,6 +32751,9 @@ msgstr "計画提案が割り当てられる個人：その拠点での品目の
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "契約の計画請求書。契約の明細から請求頻度、調整、タイミングに基づいて作成されます。契約が下書きの間、各明細が全額を請求する限り、請求書を変更、追加、削除できます。"
+
+msgid "The planning data could not be loaded"
+msgstr "計画データを読み込めませんでした"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "計画グループにはこの品目のオープンな発注書または製造指図がありません。"

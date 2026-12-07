@@ -5698,6 +5698,9 @@ msgstr "Available on the Business plan"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 
+msgid "Available to promise"
+msgstr "Available to promise"
+
 msgid "Avatar style"
 msgstr "Avatar style"
 
@@ -14657,6 +14660,9 @@ msgstr "Four-eyes enforcement enabled"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Free stock by {promised} is only {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Freeze the old system, no new transactions"
@@ -31106,8 +31112,8 @@ msgstr "Supply / demand"
 msgid "Supply & Demand"
 msgstr "Supply & Demand"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
 
 msgid "Supply and demand chart: no data."
 msgstr "Supply and demand chart: no data."
@@ -32745,6 +32751,9 @@ msgstr "The person a planning action is assigned to: the item's owner at that lo
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
+
+msgid "The planning data could not be loaded"
+msgstr "The planning data could not be loaded"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "The planning group has no open purchase order or job for this item."

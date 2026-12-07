@@ -5698,6 +5698,9 @@ msgstr "बिज़नेस प्लान पर उपलब्ध"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "उपलब्ध या होल्ड पर सीरियल और बैच। उपलब्ध वाले निरीक्षण का निपटारा होने तक होल्ड पर चले जाते हैं।"
 
+msgid "Available to promise"
+msgstr "वादे हेतु उपलब्ध"
+
 msgid "Avatar style"
 msgstr "अवतार शैली"
 
@@ -14657,6 +14660,9 @@ msgstr "चार-आंखें प्रवर्तन सक्षम क�
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "हर सप्ताह का वह उपलब्ध स्टॉक जिसे किसी नए विक्रय आदेश के लिए देने का वादा किया जा सकता है, जिसमें केवल असली ऑर्डर और जॉब गिने जाते हैं — डैश वाली स्टेप लाइन।"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"
@@ -31106,8 +31112,8 @@ msgstr "आपूर्ति / मांग"
 msgid "Supply & Demand"
 msgstr "आपूर्ति और मांग"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} सप्ताहों पर आपूर्ति और मांग चार्ट: अनुमानित हाथ में स्टॉक {start} से शुरू होकर {end} पर समाप्त, न्यूनतम {lowest}।"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} सप्ताह का आपूर्ति और मांग चार्ट: हाथ में अनुमानित स्टॉक {start} से शुरू होकर {end} पर समाप्त होता है, सबसे कम {lowest}; इस सप्ताह {free} वादे हेतु उपलब्ध।"
 
 msgid "Supply and demand chart: no data."
 msgstr "आपूर्ति और मांग चार्ट: कोई डेटा नहीं।"
@@ -32745,6 +32751,9 @@ msgstr "वह व्यक्ति जिसे योजना कार्�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "अनुबंध के योजनाबद्ध चालान, बिलिंग आवृत्ति, संरेखण और समय द्वारा इसकी पंक्तियों से काटे गए; जबकि अनुबंध एक ड्राफ्ट है, आप चालान बदल सकते हैं, जोड़ सकते हैं और हटा सकते हैं, जब तक प्रत्येक पंक्ति अभी भी अपनी पूर्ण राशि को बिल करती है।"
+
+msgid "The planning data could not be loaded"
+msgstr "योजना का डेटा लोड नहीं हो सका"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "योजना समूह के पास इस आइटम के लिए कोई खुला क्रय आदेश या जॉब नहीं है।"

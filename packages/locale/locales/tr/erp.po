@@ -5698,6 +5698,9 @@ msgstr "Business planında kullanılabilir"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Kullanılabilir veya askıdaki seri numaraları ve partiler. Kullanılabilir olanlar, muayene karara bağlanana kadar askıya alınır."
 
+msgid "Available to promise"
+msgstr "Taahhüt edilebilir kullanılabilir"
+
 msgid "Avatar style"
 msgstr "Avatar stili"
 
@@ -14657,6 +14660,9 @@ msgstr "İki imzalı onay etkinleştirildi"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} tarihine kadar serbest stok yalnızca {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Yeni bir satış siparişine taahhüt edilebilecek her haftanın serbest stoku; yalnızca gerçek siparişler ve iş emirleri sayılır — kesikli adım çizgisi."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Eski sistemi dondur, yeni işlem yok"
@@ -31106,8 +31112,8 @@ msgstr "Arz / Talep"
 msgid "Supply & Demand"
 msgstr "Arzû ve Talep"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlıyor, {end} ile bitiyor, en düşük {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlar, {end} ile biter, en düşük {lowest}; bu hafta {free} taahhüt edilebilir kullanılabilir."
 
 msgid "Supply and demand chart: no data."
 msgstr "Arz ve talep grafiği: veri yok."
@@ -32745,6 +32751,9 @@ msgstr "Planlama aksiyonunun atandığı kişi: o lokasyondaki stok kartının s
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Bir sözleşmenin planlanan faturaları, satırlarından faturalandırma sıklığı, hizalama ve zamanlama ile kesilen; sözleşme taslak iken faturaları değiştirebilir, ekleyebilir ve silebilirsiniz, her satır yine de tam tutarını faturalandırması koşuluyla."
+
+msgid "The planning data could not be loaded"
+msgstr "Planlama verileri yüklenemedi"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Planlama grubu bu stok kartı için açık bir satın alma siparişi veya iş emri yok."

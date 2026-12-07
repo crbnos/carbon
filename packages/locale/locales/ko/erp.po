@@ -5698,6 +5698,9 @@ msgstr "Business 플랜에서 사용 가능"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "가용 또는 보류 상태의 시리얼 및 배치입니다. 가용 상태의 항목은 검사 처리가 끝날 때까지 보류 상태가 됩니다."
 
+msgid "Available to promise"
+msgstr "가용 약속량"
+
 msgid "Avatar style"
 msgstr "아바타 스타일"
 
@@ -14657,6 +14660,9 @@ msgstr "이중 승인 강제 활성화"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised}까지의 가용 재고는 {free}뿐입니다."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "신규 수주에 약속할 수 있는 주별 가용 재고 — 실제 수주와 작업 지시만 집계한 점선 계단형 선."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"
@@ -31106,8 +31112,8 @@ msgstr "공급 / 소요량"
 msgid "Supply & Demand"
 msgstr "공급 & 소요량"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "공급 및 소요량 차트({weeks}주): 예상 재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks}주 공급·소요량 차트: 예상 현재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다. 이번 주 가용 약속량은 {free}입니다."
 
 msgid "Supply and demand chart: no data."
 msgstr "공급 및 소요량 차트: 데이터가 없습니다."
@@ -32745,6 +32751,9 @@ msgstr "계획 조치가 할당되는 사람입니다: 해당 사업장의 품�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "계약의 계획된 송장으로, 청구 빈도, 정렬 및 타이밍에 따라 라인에서 분할됩니다. 계약이 초안인 동안 각 라인이 전체 금액을 청구하는 한, 송장을 변경, 추가, 삭제할 수 있습니다."
+
+msgid "The planning data could not be loaded"
+msgstr "계획 데이터를 불러올 수 없습니다."
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "계획 그룹에는 이 품목에 대한 미결 발주서 또는 작업 지시가 없습니다."

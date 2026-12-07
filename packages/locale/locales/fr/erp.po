@@ -5698,6 +5698,9 @@ msgstr "Disponible sur le plan Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Numéros de série et lots de production disponibles ou suspendus. Les éléments disponibles passent à l'état Suspendu jusqu'à la décision sur le contrôle."
 
+msgid "Available to promise"
+msgstr "Disponible à la promesse"
+
 msgid "Avatar style"
 msgstr "Style d’avatar"
 
@@ -14657,6 +14660,9 @@ msgstr "Contrôle par quatre yeux activé"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Le stock disponible au {promised} n'est que de {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Stock libre chaque semaine pouvant être promis à une nouvelle commande client, en ne comptant que les commandes réelles et les ordres de fabrication — la ligne en escalier pointillée."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Geler l'ancien système, aucune nouvelle transaction"
@@ -31106,8 +31112,8 @@ msgstr "Approvisionnement / Besoins"
 msgid "Supply & Demand"
 msgstr "Approvisionnement et Besoins"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Graphique approvisionnement et besoins sur {weeks} semaines : stock disponible prévu de {start} au départ, {end} à la fin, minimum de {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Graphique approvisionnement et besoins sur {weeks} semaines : stock prévisionnel part de {start}, finit à {end}, minimum {lowest} ; {free} disponible à la promesse cette semaine."
 
 msgid "Supply and demand chart: no data."
 msgstr "Graphique approvisionnement et besoins : aucune donnée."
@@ -32745,6 +32751,9 @@ msgstr "La personne à qui l'action de planification est attribuée : le propri�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Les factures prévues d'un contrat, découpées à partir de ses lignes par la fréquence, l'alignement et le calendrier de facturation ; tant que le contrat est un brouillon, vous pouvez modifier, ajouter et supprimer les factures, tant que chaque ligne facture toujours son montant intégral."
+
+msgid "The planning data could not be loaded"
+msgstr "Impossible de charger les données de planification"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Le groupe de planification n'a pas de bon de commande ouvert ou d'ordre de fabrication pour cet article."

@@ -5698,6 +5698,9 @@ msgstr "Dostępne w planie Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Dostępne lub wstrzymane numery seryjne i partie produkcyjne. Dostępne zostaną wstrzymane do czasu rozstrzygnięcia kontroli."
 
+msgid "Available to promise"
+msgstr "Dostępny do realizacji"
+
 msgid "Avatar style"
 msgstr "Styl awatara"
 
@@ -14657,6 +14660,9 @@ msgstr "Zasada czterech oczu włączona"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Wolny zapas na {promised} to tylko {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Wolny zapas w każdym tygodniu, w którym można obiecać nowe zamówienie sprzedaży, liczony wyłącznie z rzeczywistych zamówień i zleceń produkcyjnych — przerywana linia schodkowa."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
@@ -31106,8 +31112,8 @@ msgstr "Pokrycie / Zapotrzebowanie"
 msgid "Supply & Demand"
 msgstr "Pokrycie i zapotrzebowanie"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany stan na magazynie zaczyna się od {start}, kończy na {end}, najniższy {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany zapas na stanie zaczyna się od {start}, kończy na {end}, najniżej {lowest}; {free} dostępne do realizacji w tym tygodniu."
 
 msgid "Supply and demand chart: no data."
 msgstr "Wykres pokrycia i zapotrzebowania: brak danych."
@@ -32745,6 +32751,9 @@ msgstr "Osoba, do której przypisana jest akcja planowania: właściciel artyku�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Zaplanowane faktury umowy, podzielone na jej pozycje według częstotliwości rozliczeń, wyrównania i harmonogramu; dopóki umowa jest wersją roboczą, możesz zmieniać, dodawać i usuwać faktury, o ile każda pozycja nadal rozlicza swoją pełną kwotę."
+
+msgid "The planning data could not be loaded"
+msgstr "Nie udało się wczytać danych planowania"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Grupa planowania nie ma otwartego zamówienia zakupu ani zlecenia produkcyjnego dla tego artykułu."
