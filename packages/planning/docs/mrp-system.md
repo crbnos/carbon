@@ -26,9 +26,7 @@ cd tests && pnpm exec vitest list integration/planning
 
 ## Rules no test proves yet
 
-- "Buy and Make" is planned as Buy and never exploded (`effectiveReplenishment`).
 - Plan-line demand nets its consumed PO line (`openProjectMaterialLines`).
-- A source line with no location is skipped (`planCompany`).
 - A run throws when the consumption window cannot be read (`runMrp`).
 - The cron throws when `mrpRunTime` or `company` cannot be read (`mrpFunction`).
 - A failed re-plan never fails the change (`replanAfterChange`).

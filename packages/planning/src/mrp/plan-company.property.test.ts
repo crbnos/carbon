@@ -181,18 +181,45 @@ describe("for any company, MRP", () => {
     });
   });
 
+  // Only these sources can hold a row with no location: the schema gives
+  // every other one a location.
   it("ignores demand and supply with no location", () => {
-    holds(companyShape, (shape) => {
+    holds(fc.tuple(companyShape, itemIndex), ([shape, item]) => {
       const inputs = company(shape);
-      const nowhere = <T extends object>(rows: T[]) => [
-        ...rows,
-        ...rows.map((row) => ({ ...row, locationId: null }))
-      ];
+      const itemId = `item${item}`;
+      const nowhere = { locationId: null, planningSegmentId: "" };
       expect(
         planOf({
           ...inputs,
-          salesOrderLines: nowhere(inputs.salesOrderLines),
-          productionLines: nowhere(inputs.productionLines)
+          salesOrderLines: [
+            ...inputs.salesOrderLines,
+            ...inputs.salesOrderLines.map((row) => ({ ...row, ...nowhere }))
+          ],
+          purchaseOrderLines: [
+            {
+              ...nowhere,
+              id: "po-line-nowhere",
+              itemId,
+              quantityToReceive: 5,
+              dueDate: TODAY,
+              promisedDate: null,
+              orderDate: null,
+              leadTime: 7
+            }
+          ],
+          projectMaterialLines: [
+            {
+              ...nowhere,
+              id: "plan-line-nowhere",
+              itemId,
+              quantity: 5,
+              requiredDate: TODAY
+            }
+          ],
+          onHand: [
+            ...inputs.onHand,
+            { itemId, locationId: null, quantityOnHand: 50 }
+          ]
         })
       ).toEqual(planOf(inputs));
     });

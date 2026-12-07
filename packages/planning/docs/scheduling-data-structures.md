@@ -50,6 +50,7 @@ cd tests && pnpm exec vitest list integration/planning/persist-location integrat
 - Floater — a qualified person with no manning board assignment in the horizon. Only a floater fills in at a station with no one assigned. With `location.requiresStaffing` on, nobody fills in, and only lights-out stations run unmanned.
 - Priority — `jobOperation.priority` is the dispatch number per work center, from the placed start. `job.priority` is a separate rank set at job creation (`calculateJobPriority`).
 - `order` and `operationOrder` — `order` is the position in the routing; `operationOrder` is After Previous or With Previous. The board read returns them as `operationOrder` and `operationOrderType`.
+- Roster day — a person's shift belongs to the day it starts, its hours past midnight too. That day's manning board station, overtime and absence cover the whole shift; a holiday closes the calendar day (`splitWindowByRosterDays`).
 - Released batch — one reservation for the whole batch, tagged `jobOperationBatchId`; its members get none. A Planned batch's members are placed one by one.
 
 ## Never
