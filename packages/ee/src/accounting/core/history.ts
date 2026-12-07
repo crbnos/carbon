@@ -141,6 +141,9 @@ export async function collectHistoryCandidates(
       query.eq("status", "Posted").gte("postingDate", fromDate)
     );
     for (const row of dated) payment.add(row.id);
+    // invoiceSettlement has four foreign keys to payment, so the payment's
+    // status is read apart instead of embedded.
+    const settling = new Set<string>();
     for (const [column, ids] of [
       ["targetSalesInvoiceId", invoice],
       ["targetPurchaseInvoiceId", bill]
@@ -148,17 +151,29 @@ export async function collectHistoryCandidates(
       for (let i = 0; i < ids.length; i += SETTLEMENT_CHUNK) {
         const settlements = await client
           .from("invoiceSettlement")
-          .select("paymentId, payment!inner(status)")
+          .select("paymentId")
           .eq("companyId", companyId)
-          .eq("payment.status", "Posted")
           .in(column, ids.slice(i, i + SETTLEMENT_CHUNK));
         if (settlements.error) {
           throw new Error("Failed to read settlements for the history send");
         }
         for (const row of settlements.data ?? []) {
-          if (row.paymentId) payment.add(row.paymentId);
+          if (row.paymentId) settling.add(row.paymentId);
         }
       }
+    }
+    const settlingIds = [...settling];
+    for (let i = 0; i < settlingIds.length; i += SETTLEMENT_CHUNK) {
+      const posted = await client
+        .from("payment")
+        .select("id")
+        .eq("companyId", companyId)
+        .eq("status", "Posted")
+        .in("id", settlingIds.slice(i, i + SETTLEMENT_CHUNK));
+      if (posted.error) {
+        throw new Error("Failed to read payments for the history send");
+      }
+      for (const row of posted.data ?? []) payment.add(row.id);
     }
   }
 
