@@ -21,13 +21,11 @@ export {
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "./mrp/supply-date.ts";
-// Free stock per week (available to promise): what the delivery date check
-// promises against, charted on the item planning tab.
+// Free stock per week (available to promise): the flows and the rule the
+// delivery date check promises with, charted on the item planning tab.
 export {
-  type DatedQuantity,
   freeStockByWeek,
   loadSupplyAndDemand,
-  type SupplyAndDemand,
   supplyAndDemandKey
 } from "./promising/available-to-promise.ts";
 // How many of an item can be made now, through every BOM level, and what limits it.

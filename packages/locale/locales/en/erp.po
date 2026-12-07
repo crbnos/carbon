@@ -14621,8 +14621,8 @@ msgstr "Four-eyes enforcement enabled"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Free stock by {promised} is only {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Free stock each week that a new sales order could be promised — the dashed step line."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Freeze the old system, no new transactions"

@@ -14621,8 +14621,8 @@ msgstr "Контроль четырех глаз включен"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Свободный запас по неделям, который можно пообещать новому заказу покупателя — пунктирная ступенчатая линия."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Свободный запас по неделям, который можно обещать новому заказу покупателя, с учётом только фактических заказов и производственных заказов — пунктирная ступенчатая линия."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"

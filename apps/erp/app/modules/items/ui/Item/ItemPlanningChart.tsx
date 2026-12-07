@@ -489,7 +489,7 @@ export const ItemPlanningChart = ({
     }
   };
 
-  // Always render all 6 labels below the chart. The safety-stock line/band only
+  // Always render every series label below the chart. The safety-stock line/band only
   // draws when a value is set, but the legend entry stays for a consistent key.
   const legendPayload = [
     {
@@ -1043,7 +1043,7 @@ function ChartHelpContent() {
     {
       color: chartColors.availableToPromise,
       label: t`Available to promise`,
-      description: t`Free stock each week that a new sales order could be promised — the dashed step line.`,
+      description: t`Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line.`,
       line: true
     }
   ];
@@ -1222,7 +1222,7 @@ function PlanningChartTooltip({
   if (!active || !payload?.length) return null;
 
   const d = payload[0].payload;
-  // Mirror the four series the chart draws — keep Demand Forecast distinct from
+  // Mirror the series the chart draws — keep Demand Forecast distinct from
   // actual Demand, and Planned distinct from confirmed Supply.
   const supply = d["Purchase Order"] + d["Production Order"];
   const planned = d.Planned;

@@ -14621,8 +14621,8 @@ msgstr "이중 승인 강제 활성화"
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised}까지의 가용 재고는 {free}뿐입니다."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "새 수주를 약속할 수 있는 주별 가용 재고 — 점선 계단선."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "신규 수주에 약속할 수 있는 주별 가용 재고 — 실제 수주와 작업 지시만 집계한 점선 계단형 선."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"

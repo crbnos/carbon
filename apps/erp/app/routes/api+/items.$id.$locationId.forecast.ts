@@ -219,9 +219,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       periods: periods.map((p) => p.id ?? ""),
       companyId
     }),
-    // The flows the delivery date check promises against. Read as the
-    // service role: every stock stripe and project must count, as there, and
-    // the route has already authorized the item.
+    // The flows the delivery date check promises against (real orders and
+    // jobs only; a planned or suggested order is not a commitment). Read as
+    // the service role, as `checkDeliveryDates` reads them: every stock stripe
+    // and project must count, and the route has already authorized the item.
     loadSupplyAndDemand({
       client: getCarbonServiceRole(),
       companyId,
@@ -229,10 +230,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       todayByLocation: new Map([[locationId, todayIso]]),
       excludeSalesOrderLineIds: []
     }).then(
-      (flows) => ({
-        data: flows.get(supplyAndDemandKey(itemId, locationId)) ?? null,
-        error: null as unknown
-      }),
+      (flows) => {
+        const data = flows.get(supplyAndDemandKey(itemId, locationId));
+        // every requested key is seeded, so a missing one is a read gone wrong
+        return data
+          ? { data, error: null as unknown }
+          : { data: null, error: new Error("No free stock entry was read") };
+      },
       (error: unknown) => ({ data: null, error })
     )
   ]);
@@ -286,7 +290,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
   // A failed read must not chart as "nothing free to promise".
-  if (freeStock.error) {
+  if (freeStock.error || !freeStock.data) {
     return data(
       defaultResponse,
       await flash(request, error(freeStock.error, "Failed to load free stock"))
@@ -346,11 +350,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Available to promise per chart week: the smallest projected balance from
   // that week on, never below 0, so a later order's stock is never promised
-  // twice. The weeks start on Sunday, as `getOrCreatePeriods` makes them.
+  // twice. The look-ahead runs over every charted week, where the delivery
+  // date check looks only to the item's lead time, so the chart can show
+  // less free stock than the check would still promise: a shortage far out
+  // reserves stock here that the check does not see. The weeks start on
+  // Sunday, as `getOrCreatePeriods` makes them.
   const weeks = periods.map((p) => p.startDate ?? "");
-  const free = freeStock.data
-    ? freeStockByWeek({ ...freeStock.data, weeks, todayIso })
-    : weeks.map(() => 0);
+  const free = freeStockByWeek({ ...freeStock.data, weeks, todayIso });
   const availableToPromise = periods.map((p, index) => ({
     periodId: p.id ?? "",
     quantity: free[index] ?? 0

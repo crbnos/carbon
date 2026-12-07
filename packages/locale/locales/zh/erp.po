@@ -14621,8 +14621,8 @@ msgstr "四眼原则强制执行已启用"
 msgid "Free stock by {promised} is only {free}."
 msgstr "截至 {promised} 的可用库存仅为 {free}。"
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "每周可用于承诺新销售订单的可用库存，即虚线阶梯线。"
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "每周可用于承诺给新销售订单的可用库存，仅计入实际订单和工单——即虚线阶梯线。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"

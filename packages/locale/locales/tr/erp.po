@@ -14621,8 +14621,8 @@ msgstr "İki imzalı onay etkinleştirildi"
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} tarihine kadar serbest stok yalnızca {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Her hafta, yeni bir satış siparişine söz verilebilecek kullanılabilir stok — kesikli basamak çizgisi."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Yeni bir satış siparişine taahhüt edilebilecek her haftanın serbest stoku; yalnızca gerçek siparişler ve iş emirleri sayılır — kesikli adım çizgisi."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Eski sistemi dondur, yeni işlem yok"

@@ -14621,8 +14621,8 @@ msgstr "Controllo a quattro occhi abilitato"
 msgid "Free stock by {promised} is only {free}."
 msgstr "La giacenza libera al {promised} è solo {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Giacenza libera per ogni settimana in cui si potrebbe promettere un nuovo ordine di vendita — la linea a gradini tratteggiata."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Giacenza libera per ogni settimana in cui potrebbe essere promessa a un nuovo ordine di vendita, conteggiando solo ordini effettivi e ordini di produzione — la linea tratteggiata a gradini."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Congela il vecchio sistema, nessuna nuova transazione"

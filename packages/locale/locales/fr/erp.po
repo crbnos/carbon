@@ -14621,8 +14621,8 @@ msgstr "Contrôle par quatre yeux activé"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Le stock disponible au {promised} n'est que de {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Stock libre chaque semaine pouvant être promis à une nouvelle commande client — la ligne en escalier pointillée."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Stock libre chaque semaine pouvant être promis à une nouvelle commande client, en ne comptant que les commandes réelles et les ordres de fabrication — la ligne en escalier pointillée."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Geler l'ancien système, aucune nouvelle transaction"

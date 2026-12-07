@@ -14621,8 +14621,8 @@ msgstr "चार-आंखें प्रवर्तन सक्षम क�
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "हर सप्ताह का वह मुक्त स्टॉक जो किसी नए विक्रय आदेश को देने योग्य हो — बिंदीदार चरण रेखा।"
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "हर सप्ताह का वह उपलब्ध स्टॉक जिसे किसी नए विक्रय आदेश के लिए देने का वादा किया जा सकता है, जिसमें केवल असली ऑर्डर और जॉब गिने जाते हैं — डैश वाली स्टेप लाइन।"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"

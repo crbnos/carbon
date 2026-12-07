@@ -14621,8 +14621,8 @@ msgstr "Verificación de cuatro ojos habilitada"
 msgid "Free stock by {promised} is only {free}."
 msgstr "El stock libre a {promised} es solo {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Existencias libres cada semana que podrían prometerse a un nuevo pedido de venta: la línea discontinua escalonada."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Existencias libres cada semana en las que se podría prometer un nuevo pedido de venta, contando solo pedidos reales y órdenes de trabajo: la línea discontinua escalonada."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Congelar el sistema antiguo, sin nuevas transacciones"

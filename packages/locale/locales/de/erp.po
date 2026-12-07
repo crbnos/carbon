@@ -14621,8 +14621,8 @@ msgstr "Vier-Augen-Prinzip aktiviert"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Freier Bestand bis {promised}: nur {free}."
 
-msgid "Free stock each week that a new sales order could be promised — the dashed step line."
-msgstr "Verfügbarer Bestand je Woche, der einem neuen Kundenauftrag zugesagt werden könnte – die gestrichelte Stufenlinie."
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Freier Bestand je Woche, der einem neuen Kundenauftrag zugesagt werden könnte, wobei nur echte Kundenaufträge und Fertigungsaufträge berücksichtigt werden – die gestrichelte Schrittlinie."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Altes System einfrieren, keine neuen Transaktionen"
