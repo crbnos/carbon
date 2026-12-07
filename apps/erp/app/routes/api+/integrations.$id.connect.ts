@@ -11,6 +11,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import {
   buildIntegrationOAuthUrl,
   type IntegrationRole,
+  integrationPlanRefusal,
   planIntegrationConnect,
   takesRoleSlot,
   isIntegrationInstallWithheld
@@ -52,6 +53,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!oauth) {
     return redirectExternal(
       `${getAppUrl()}${path.to.integrations}?error=not-oauth&integration=${integrationId}`
+    );
+  }
+
+  if (await integrationPlanRefusal(client, { companyId, integrationId })) {
+    return redirectExternal(
+      `${getAppUrl()}${path.to.integrations}?error=plan-required&integration=${integrationId}`
     );
   }
 

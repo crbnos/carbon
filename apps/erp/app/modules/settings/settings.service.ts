@@ -913,16 +913,28 @@ export async function pieceConnectRefusal(
     (i) => i.id === args.integrationId
   );
   if (!integration?.active) return "unavailable";
-  if (
-    !isIntegrationWhitelisted(args.integrationId) &&
-    !(await companyHasFeature(client, args.companyId, {
-      feature: "INTEGRATIONS"
-    }))
-  ) {
-    return "plan-required";
-  }
+  const planRefusal = await integrationPlanRefusal(client, args);
+  if (planRefusal) return planRefusal;
   if (await isIntegrationInstallWithheld(client, args)) return "coming-soon";
   return null;
+}
+
+/**
+ * "plan-required" when the company's plan has no integrations and this one is
+ * not always available. The install action checks it; a connect route or an
+ * OAuth callback that installs on its own must too, or a direct link installs
+ * past the plan.
+ */
+export async function integrationPlanRefusal(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; integrationId: string }
+): Promise<"plan-required" | null> {
+  if (isIntegrationWhitelisted(args.integrationId)) return null;
+  return (await companyHasFeature(client, args.companyId, {
+    feature: "INTEGRATIONS"
+  }))
+    ? null
+    : "plan-required";
 }
 
 /**

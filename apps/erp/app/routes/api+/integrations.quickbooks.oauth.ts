@@ -22,7 +22,10 @@ import { getLogger } from "@carbon/logger";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertCompanyIntegration } from "~/modules/settings/settings.service";
+import {
+  integrationPlanRefusal,
+  upsertCompanyIntegration
+} from "~/modules/settings/settings.service";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
@@ -68,6 +71,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   if (!QUICKBOOKS_CLIENT_ID || !QUICKBOOKS_CLIENT_SECRET) {
     return data({ error: "QuickBooks OAuth not configured" }, { status: 500 });
+  }
+
+  // The connect route checks the plan too; a callback reached directly must
+  // not install past it.
+  if (
+    await integrationPlanRefusal(client, {
+      companyId,
+      integrationId: QuickBooks.id
+    })
+  ) {
+    return redirectExternal(
+      `${getAppUrl()}${path.to.integrations}?error=plan-required&integration=${QuickBooks.id}`,
+      { headers: { "Set-Cookie": consumedState.cookie } }
+    );
   }
 
   // Intuit sends the company (realm) id alongside the auth code — no
