@@ -313,8 +313,14 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         ).map((doc) => doc.remoteId)
       : [];
     const candidates = [...new Set([documentRemoteId, ...settled])];
-    let localDocId: string | null = null;
-    for (const remoteId of candidates) {
+    // A payment Carbon has recorded is Carbon's whatever its first line: a
+    // deletion stub carries no lines to look at.
+    let localDocId: string | null = await this.mappingService.getEntityId(
+      this.provider.id,
+      context.entityId,
+      "payment"
+    );
+    for (const remoteId of localDocId ? [] : candidates) {
       localDocId = await this.mappingService.getEntityId(
         this.provider.id,
         remoteId,

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
 import type { Qbo } from "../../models";
 import {
   buildQboPaymentSyncChange,
@@ -429,5 +430,86 @@ describe("Carbon payment note", () => {
   it("reads nothing from a note someone wrote in QuickBooks", () => {
     expect(carbonPaymentIdFromNote("Paid by check 1042")).toBeNull();
     expect(carbonPaymentIdFromNote(undefined)).toBeNull();
+  });
+});
+
+describe("QboPaymentSyncer pull ownership", () => {
+  const shouldSync = (
+    mappings: Array<{
+      entityType: string;
+      entityId: string;
+      externalId: string;
+    }>,
+    remote: QboPayment
+  ) =>
+    (
+      new QboPaymentSyncer({
+        database: fakeDatabase({
+          companyIntegration: [
+            { id: "quickbooks", companyId: "company-1", metadata: {} }
+          ],
+          externalIntegrationMapping: mappings.map((row) => ({
+            ...row,
+            integration: "quickbooks",
+            companyId: "company-1"
+          }))
+        }).database,
+        companyId: "company-1",
+        provider: { id: "quickbooks" } as never,
+        config: { enabled: true, direction: "two-way", owner: "carbon" },
+        entityType: "payment"
+      }) as unknown as {
+        shouldSync(context: {
+          direction: "pull";
+          entityId: string;
+          isFirstSync: boolean;
+          remoteEntity: QboPayment;
+        }): Promise<boolean | string>;
+      }
+    ).shouldSync({
+      direction: "pull",
+      entityId: "272:273",
+      isFirstSync: false,
+      remoteEntity: remote
+    });
+
+  // Live: a QuickBooks payment whose first line settled a QuickBooks-only
+  // invoice was deleted there; its stub has no lines, and the Carbon payment
+  // stayed Posted.
+  it("takes a payment Carbon recorded, whatever its first line", async () => {
+    expect(
+      await shouldSync(
+        [{ entityType: "payment", entityId: "pay_1", externalId: "272:273" }],
+        { Id: "273" } as QboPayment
+      )
+    ).toBe(true);
+  });
+
+  it("takes a payment whose second line settles a Carbon invoice", async () => {
+    expect(
+      await shouldSync(
+        [{ entityType: "invoice", entityId: "inv_1", externalId: "269" }],
+        {
+          Id: "273",
+          TotalAmt: 335,
+          Line: [
+            { Amount: 60, LinkedTxn: [{ TxnId: "272", TxnType: "Invoice" }] },
+            { Amount: 275, LinkedTxn: [{ TxnId: "269", TxnType: "Invoice" }] }
+          ]
+        } as QboPayment
+      )
+    ).toBe(true);
+  });
+
+  it("skips a payment that settles no Carbon document", async () => {
+    expect(
+      await shouldSync([], {
+        Id: "273",
+        TotalAmt: 60,
+        Line: [
+          { Amount: 60, LinkedTxn: [{ TxnId: "272", TxnType: "Invoice" }] }
+        ]
+      } as QboPayment)
+    ).toMatch(/has no Carbon mapping/);
   });
 });
