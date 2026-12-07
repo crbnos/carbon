@@ -479,9 +479,13 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 6. TRANSFORMATION (Carbon -> QBO)
   // =================================================================
 
+  /** Each pushed bill's Carbon total, for matching one QuickBooks has. */
+  private readonly localTotals = new Map<string, number>();
+
   protected async mapToRemote(
     local: Accounting.Bill
   ): Promise<Omit<Qbo.Bill, QboWriteOmit>> {
+    this.localTotals.set(local.id, Number(local.totalAmount));
     // Account-costed replay of the bill's posted Purchase Invoice journal —
     // the item is a label only, so NO item dependency sync is needed here (the
     // PO keeps item lines via buildQboExpenseLines; the bill does not).
@@ -855,7 +859,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   ): Promise<string> {
     const existingRemoteId =
       (await this.getRemoteId(localId)) ??
-      (await this.findExistingDocument(data));
+      (await this.findExistingDocument(data, localId));
 
     if (!existingRemoteId) {
       const created = await this.qboProvider.createBill(
@@ -888,14 +892,18 @@ export class QboBillSyncer extends BaseEntitySyncer<
    * @throws DOCUMENT_NUMBER_CONFLICT when the number is taken otherwise
    */
   private async findExistingDocument(
-    data: Omit<Qbo.Bill, QboWriteOmit>
+    data: Omit<Qbo.Bill, QboWriteOmit>,
+    localId: string
   ): Promise<string | null> {
+    const total = this.localTotals.get(localId);
+    if (total === undefined || !Number.isFinite(total)) return null;
     const partyRemoteId = data.VendorRef?.value;
     if (!data.DocNumber || !partyRemoteId) return null;
     const pick = pickDocumentCounterpart({
       label: "bill",
       docNumber: data.DocNumber,
       partyRemoteId,
+      total,
       candidates: await this.qboProvider.findTransactionsByDocNumber(
         "Bill",
         data.DocNumber

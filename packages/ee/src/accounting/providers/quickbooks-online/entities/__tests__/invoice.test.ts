@@ -467,34 +467,50 @@ function lineArguments(
 
 describe("pickDocumentCounterpart", () => {
   const pick = (
-    candidates: Array<{ Id: string; CustomerRef?: { value: string } }>
+    candidates: Array<{
+      Id: string;
+      TotalAmt?: number;
+      CustomerRef?: { value: string };
+    }>
   ) =>
     pickDocumentCounterpart({
       label: "invoice",
-      docNumber: "AR000002",
+      docNumber: "AR000026",
       partyRemoteId: "61",
+      total: 353.98,
       candidates
     });
 
-  it("creates when QuickBooks has no document with the number", () => {
-    expect(pick([])).toBeNull();
-  });
-
   // Booked by hand before go-live, or made by a push whose response was
   // lost: one more create would book it twice.
-  it("writes to the one QuickBooks already has for this customer", () => {
-    expect(pick([{ Id: "203", CustomerRef: { value: "61" } }])).toEqual({
-      link: "203"
-    });
+  it("writes to the one QuickBooks has for this customer and total", () => {
+    expect(
+      pick([{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } }])
+    ).toEqual({ link: "203" });
+  });
+
+  // Live: an older company's invoices in the same QuickBooks company used
+  // the same numbers; refusing them blocked every new invoice.
+  it.each([
+    ["has no document with the number", []],
+    [
+      "has the number only for another customer",
+      [{ Id: "203", TotalAmt: 353.98, CustomerRef: { value: "59" } }]
+    ]
+  ])("creates when QuickBooks %s", (_, candidates) => {
+    expect(pick(candidates)).toBeNull();
   });
 
   it.each([
-    ["for another customer", [{ Id: "203", CustomerRef: { value: "59" } }]],
     [
-      "twice",
+      "for this customer at another total",
+      [{ Id: "203", TotalAmt: 900, CustomerRef: { value: "61" } }]
+    ],
+    [
+      "twice for this customer",
       [
-        { Id: "203", CustomerRef: { value: "61" } },
-        { Id: "204", CustomerRef: { value: "61" } }
+        { Id: "203", TotalAmt: 353.98, CustomerRef: { value: "61" } },
+        { Id: "204", TotalAmt: 353.98, CustomerRef: { value: "61" } }
       ]
     ]
   ])("refuses a number QuickBooks already has %s", (_, candidates) => {

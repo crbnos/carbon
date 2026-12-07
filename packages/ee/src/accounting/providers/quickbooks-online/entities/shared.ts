@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { sql } from "kysely";
 import { getAccountMappings } from "../../../core/account-mapping";
@@ -752,42 +753,51 @@ export async function findUnlinkedPartiesByName(
 }
 
 /**
- * The QuickBooks document Carbon should write to under the number it sends:
- * the one for the same party (booked by hand before go-live, or made by an
- * earlier push whose response was lost), which Carbon then updates as its
- * own. A number taken by another party, or by several documents, refuses:
- * creating one more would duplicate it. Null: create.
+ * The QuickBooks document Carbon should write to under the number it sends.
+ * One for the same party and total is the same document (booked by hand
+ * before go-live, or made by a push whose response was lost): Carbon links
+ * and updates it. The same party at another total, or several matches, is
+ * ambiguous and refuses: linking could overwrite an unrelated document and
+ * creating could book it twice. The number used only by other parties is
+ * normal overlap between two numbering schemes: create. Totals compare to
+ * the cent.
  */
 export function pickDocumentCounterpart(args: {
   label: "invoice" | "bill";
   docNumber: string;
   partyRemoteId: string;
+  total: number;
   candidates: Array<{
     Id: string;
+    TotalAmt?: number;
     CustomerRef?: { value: string };
     VendorRef?: { value: string };
   }>;
 }): { link: string } | { conflict: JournalEntrySyncError } | null {
-  if (args.candidates.length === 0) return null;
   const sameParty = args.candidates.filter(
     (candidate) =>
       (candidate.CustomerRef ?? candidate.VendorRef)?.value ===
       args.partyRemoteId
   );
-  if (sameParty.length === 1 && args.candidates.length === 1) {
-    return { link: sameParty[0]!.Id };
+  if (sameParty.length === 0) return null;
+  const sameTotal = sameParty.filter(
+    (candidate) =>
+      round(candidate.TotalAmt ?? Number.NaN, 2) === round(args.total, 2)
+  );
+  if (sameParty.length === 1 && sameTotal.length === 1) {
+    return { link: sameTotal[0]!.Id };
   }
   return {
     conflict: new JournalEntrySyncError({
       errorCode: "DOCUMENT_NUMBER_CONFLICT",
       warning: true,
       message:
-        sameParty.length > 0
-          ? `QuickBooks Online has ${args.candidates.length} ${args.label}s numbered ${args.docNumber}: remove the extra ones there, then retry`
-          : `QuickBooks Online already has ${args.label} ${args.docNumber} for another party: renumber or remove it there, then retry`,
+        sameParty.length > 1
+          ? `QuickBooks Online has ${sameParty.length} ${args.label}s numbered ${args.docNumber} for this party: remove the extra ones there, then retry`
+          : `QuickBooks Online already has ${args.label} ${args.docNumber} for this party at ${sameParty[0]!.TotalAmt}, not ${args.total}: if it is this ${args.label}, correct it there; if not, renumber one of them; then retry`,
       metadata: {
         docNumber: args.docNumber,
-        remoteIds: args.candidates.map((candidate) => candidate.Id)
+        remoteIds: sameParty.map((candidate) => candidate.Id)
       }
     })
   };

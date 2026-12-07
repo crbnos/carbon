@@ -459,9 +459,13 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   // 5. TRANSFORMATION (Carbon -> QBO)
   // =================================================================
 
+  /** Each pushed invoice's Carbon total, for matching one QuickBooks has. */
+  private readonly localTotals = new Map<string, number>();
+
   protected async mapToRemote(
     local: Accounting.SalesInvoice
   ): Promise<Omit<Qbo.Invoice, QboWriteOmit>> {
+    this.localTotals.set(local.id, Number(local.totalAmount));
     await assertQboKeepsCurrency(this.qboProvider, {
       currencyCode: local.currencyCode,
       subject: `invoice ${local.invoiceId}`
@@ -620,7 +624,7 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
   ): Promise<string> {
     const existingRemoteId =
       (await this.getRemoteId(localId)) ??
-      (await this.findExistingDocument(data));
+      (await this.findExistingDocument(data, localId));
 
     if (!existingRemoteId) {
       const created = await this.qboProvider.createInvoice(
@@ -653,14 +657,18 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
    * @throws DOCUMENT_NUMBER_CONFLICT when the number is taken otherwise
    */
   private async findExistingDocument(
-    data: Omit<Qbo.Invoice, QboWriteOmit>
+    data: Omit<Qbo.Invoice, QboWriteOmit>,
+    localId: string
   ): Promise<string | null> {
+    const total = this.localTotals.get(localId);
+    if (total === undefined || !Number.isFinite(total)) return null;
     const partyRemoteId = data.CustomerRef?.value;
     if (!data.DocNumber || !partyRemoteId) return null;
     const pick = pickDocumentCounterpart({
       label: "invoice",
       docNumber: data.DocNumber,
       partyRemoteId,
+      total,
       candidates: await this.qboProvider.findTransactionsByDocNumber(
         "Invoice",
         data.DocNumber
