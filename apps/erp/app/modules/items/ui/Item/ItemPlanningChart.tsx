@@ -536,6 +536,25 @@ export const ItemPlanningChart = ({
     }
   ];
 
+  // A failed read is not "no planning data": the loader answered 500 and the
+  // query gave up retrying.
+  if (forecastFetcher.isError) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Projections</Trans>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="min-h-[360px] flex items-center justify-center">
+          <Empty>
+            <Trans>The planning data could not be loaded</Trans>
+          </Empty>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (
     (forecastFetcher.data?.periods?.length ?? 0) === 0 ||
     (forecastFetcher.data?.demand.length === 0 &&

@@ -32632,6 +32632,9 @@ msgstr "计划行动被分配给的个人：该地点的物料负责人，否则
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "合同的计划发票，从其行按计费频率、对齐和时间切割；当合同处于草稿状态时，您可以更改、添加和删除发票，只要每行仍然计费其全额。"
 
+msgid "The planning data could not be loaded"
+msgstr ""
+
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "计划组对此物料没有未结采购订单或工单。"
 

@@ -261,40 +261,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     periods.map((p) => p.id ?? "")
   );
 
+  // A failed read answers 500: a 200 with empty data would chart as "nothing
+  // planned" and the query would cache it as an answer.
+  const failed = async (cause: unknown, message: string) =>
+    data(defaultResponse, {
+      status: 500,
+      ...(await flash(request, error(cause, message)))
+    });
   // An item with no demand yet is not a failure: it still has stock and
   // supply to chart.
-  if (demand.error) {
-    return data(
-      defaultResponse,
-      await flash(request, error(demand.error, "Failed to load demand"))
-    );
-  }
+  if (demand.error) return failed(demand.error, "Failed to load demand");
   // A failed stock read must not chart quarantined stock as supply.
-  if (stock.error) {
-    return data(
-      defaultResponse,
-      await flash(request, error(stock.error, "Failed to load stock"))
-    );
-  }
+  if (stock.error) return failed(stock.error, "Failed to load stock");
   // A failed supply read must not chart as "no supply".
   if (openPurchaseOrderLines.error || openProductionOrders.error) {
-    return data(
-      defaultResponse,
-      await flash(
-        request,
-        error(
-          openPurchaseOrderLines.error ?? openProductionOrders.error,
-          "Failed to load supply"
-        )
-      )
+    return failed(
+      openPurchaseOrderLines.error ?? openProductionOrders.error,
+      "Failed to load supply"
     );
   }
   // A failed read must not chart as "nothing free to promise".
   if (freeStock.error || !freeStock.data) {
-    return data(
-      defaultResponse,
-      await flash(request, error(freeStock.error, "Failed to load free stock"))
-    );
+    return failed(freeStock.error, "Failed to load free stock");
   }
 
   // The card shows physical on-hand; the projection starts from nettable

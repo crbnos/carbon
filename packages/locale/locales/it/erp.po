@@ -32632,6 +32632,9 @@ msgstr "La persona a cui è assegnata una proposta di pianificazione: il respons
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Le fatture pianificate di un contratto, ricavate dalle sue righe in base alla frequenza di fatturazione, all'allineamento e ai tempi; mentre il contratto è in bozza puoi modificare, aggiungere ed eliminare fatture, purché ogni riga continui a fatturare l'importo totale."
 
+msgid "The planning data could not be loaded"
+msgstr ""
+
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Il gruppo di pianificazione non ha nessun ordine di acquisto aperto o ordine di produzione per questo articolo."
 

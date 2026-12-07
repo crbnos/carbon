@@ -32632,6 +32632,9 @@ msgstr "The person a planning action is assigned to: the item's owner at that lo
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 
+msgid "The planning data could not be loaded"
+msgstr "The planning data could not be loaded"
+
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "The planning group has no open purchase order or job for this item."
 

@@ -32632,6 +32632,9 @@ msgstr "La personne à qui l'action de planification est attribuée : le propri�
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Les factures prévues d'un contrat, découpées à partir de ses lignes par la fréquence, l'alignement et le calendrier de facturation ; tant que le contrat est un brouillon, vous pouvez modifier, ajouter et supprimer les factures, tant que chaque ligne facture toujours son montant intégral."
 
+msgid "The planning data could not be loaded"
+msgstr ""
+
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Le groupe de planification n'a pas de bon de commande ouvert ou d'ordre de fabrication pour cet article."
 
