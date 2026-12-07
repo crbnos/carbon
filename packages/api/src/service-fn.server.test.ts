@@ -6,8 +6,9 @@ import {
   Result as QueryResult,
   toDatabaseError
 } from "@carbon/database/postgrest";
+import { getLogger } from "@carbon/logger";
 import { createClient } from "@supabase/supabase-js";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { anyOfRule, rowRule } from "./permissions";
 import {
@@ -661,6 +662,22 @@ describe("a body whose Kysely query throws", () => {
       }
     });
     expect(thrown.error?.cause).toBe(raise);
+  });
+
+  it("answers a deadlock 409 and logs it as an error, not a warning", async () => {
+    const logger = getLogger("api", "service-fn");
+    const error = vi.spyOn(logger, "error");
+    const warning = vi.spyOn(logger, "warning");
+    const deadlock = pgError("deadlock detected", { code: "40P01" });
+    const result = await throwing(toDatabaseError(deadlock, { from: "pg" }))(
+      ctx,
+      {}
+    );
+    expect(result.error?.status).toBe(409);
+    expect(error).toHaveBeenCalledOnce();
+    expect(warning).not.toHaveBeenCalled();
+    error.mockRestore();
+    warning.mockRestore();
   });
 });
 

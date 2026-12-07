@@ -608,9 +608,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
           out.cause,
           parsed.data
         );
-        // A refusal the caller caused is expected traffic; a 5xx (the
-        // database unavailable) is still an error.
-        logger[refused && refused.status < 500 ? "warning" : "error"](
+        logger[logLevel(refused, out.cause)](
           "Service function failed: {message}: {error}",
           {
             message: out.message,
@@ -635,15 +633,12 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
         err,
         parsed.data
       );
-      logger[refused && refused.status < 500 ? "warning" : "error"](
-        "Service function threw: {error}",
-        {
-          companyId: ctx.company.id,
-          inputKeys: keysOf(input),
-          kind: classify(err)?.kind,
-          error: err
-        }
-      );
+      logger[logLevel(refused, err)]("Service function threw: {error}", {
+        companyId: ctx.company.id,
+        inputKeys: keysOf(input),
+        kind: classify(err)?.kind,
+        error: err
+      });
       return failed(
         refused ?? new CarbonError("internal", INTERNAL_MESSAGE, err)
       );
@@ -657,6 +652,20 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 }
 
 const INTERNAL_MESSAGE = "Something went wrong";
+
+/**
+ * A refusal the caller caused is expected traffic: a warning. A 5xx (the
+ * database unavailable) is an error, and so is contention (a deadlock, a
+ * serialization failure, a lock timeout): it answers 409, but its rate is the
+ * server's to watch.
+ */
+function logLevel(
+  refused: { status: number } | null,
+  cause: unknown
+): "warning" | "error" {
+  if (!refused || refused.status >= 500) return "error";
+  return classify(cause)?.kind === "contention" ? "error" : "warning";
+}
 
 /**
  * A message ending in its cause's own text (Postgres' words, which never leave
