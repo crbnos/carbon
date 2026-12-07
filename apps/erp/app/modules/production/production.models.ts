@@ -99,7 +99,7 @@ export const planningActionType = [
   "Increase",
   "Decrease",
   // an overdue open order that is still required: reviewed on the order
-  "Past Due",
+  "Overdue",
   "Release",
   // Projects Phase 2b: move stock between owners (common and project stock).
   "Transfer",

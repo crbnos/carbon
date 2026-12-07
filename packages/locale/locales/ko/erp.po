@@ -2594,8 +2594,8 @@ msgstr "작업장 또는 작업자의 한 공정의 배치 시간 범위에 대�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "부분 CLIN: 동일한 계약의 상위 CLIN의 4자리 숫자에 2개의 문자 또는 숫자(예: 0001AA)를 더한 것입니다."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRP가 실행할 때마다 작성하는 제안: 신규 공급을 위한 주문 또는 사내 생산; 미결 발주서 라인, 작업 지시 또는 계획된 주문의 기간 단축, 연기, 증량, 감량 또는 취소; 필요한 상태로 남아 있는 주문의 기한 초과; 계획된 문서 릴리스; 책임자 간 재고 이송 또는 차용. 계획 페이지에서 적용하거나 무시하거나 할당할 수 있습니다."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP가 실행할 때마다 작성하는 제안입니다: 신규 공급을 발주 또는 사내 생산; 미결 발주서 라인, 작업 지시 또는 계획된 주문을 앞당김, 연기, 수량 증가, 수량 감소 또는 취소; 지연되었지만 여전히 필요한 미결 주문은 기한 초과; 계획됨 문서를 릴리스; 책임자 간 재고 이송 또는 차용. 계획 페이지에서 적용하거나, 무시하거나, 할당할 수 있습니다."
 
 msgid "A supplier contact and location are optional"
 msgstr "공급업체 담당자 및 사업장은 선택사항입니다"
@@ -23180,9 +23180,6 @@ msgid "Passkeys are disabled"
 msgstr "패스키가 비활성화되었습니다"
 
 msgid "Past due"
-msgstr "기한 초과"
-
-msgid "Past Due"
 msgstr "기한 초과"
 
 msgid "Past end date"

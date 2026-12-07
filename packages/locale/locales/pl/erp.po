@@ -2594,8 +2594,8 @@ msgstr "Zapisana rezerwacja stanowiska roboczego lub operatora dla przedziału c
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 cyfry jego macierzystego CLIN na tej samej umowie, plus 2 litery lub cyfry, takie jak 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Propozycja zapisywana przez MRP po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia; Przyspiesz, Odrocz, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne albo zaplanowane zamówienie; Po terminie dla zaległego zamówienia, które nadal jest potrzebne; Zwolnij zaplanowany dokument; Przesuń lub Pożycz zapas między właścicielami. Zastosuj ją na stronie planowania, odrzuć ją albo przypisz."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Propozycja, którą MRP tworzy po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia; Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne albo zaplanowane zamówienie; Po terminie dla otwartego zamówienia, które się spóźnia i nadal jest potrzebne; Zwolnij zaplanowany dokument; Przesunięcie lub pożyczenie zapasu między właścicielami. Zastosuj ją ze strony planowania, odrzuć ją lub przypisz ją."
 
 msgid "A supplier contact and location are optional"
 msgstr "Kontakt dostawcy i lokalizacja są opcjonalne"
@@ -23181,9 +23181,6 @@ msgstr "Klucze dostępu są wyłączone"
 
 msgid "Past due"
 msgstr "Zaległy"
-
-msgid "Past Due"
-msgstr "Po terminie"
 
 msgid "Past end date"
 msgstr "Po dacie końcowej"

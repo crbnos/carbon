@@ -2594,8 +2594,8 @@ msgstr "Une réservation stockée d'un poste de travail ou d'un opérateur pour 
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Un sous-CLIN : les 4 chiffres de son CLIN parent sur le même contrat, plus 2 lettres ou chiffres, comme 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Une suggestion que MRP génère après chaque exécution : Commande ou Fabrication d'un nouvel approvisionnement ; Avancer, Reporter, Augmenter, Diminuer ou Annuler une ligne de bon de commande ouverte, un ordre de fabrication ou un ordre planifié ; En retard pour une commande en retard encore nécessaire ; Lancer un document planifié ; Faire un transfert ou un emprunt de stock entre propriétaires. Appliquez-la depuis la page de planification, ignorez-la ou attribuez-la."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Une suggestion générée par le MRP après chaque exécution : Commander ou Fabriquer un nouvel approvisionnement ; Avancer, Reporter, Augmenter, Diminuer ou Annuler une ligne de bon de commande ouverte, un ordre de fabrication ou un ordre planifié ; En retard pour une commande ouverte qui a dépassé son échéance et reste nécessaire ; Lancer un document planifié ; Transférer ou Emprunter du stock entre propriétaires. Appliquez-la depuis la page de planification, ignorez-la ou attribuez-la."
 
 msgid "A supplier contact and location are optional"
 msgstr "Un contact fournisseur et un site sont facultatifs"
@@ -23181,9 +23181,6 @@ msgstr "Les clés d'accès sont désactivées"
 
 msgid "Past due"
 msgstr "Dépassé"
-
-msgid "Past Due"
-msgstr "En retard"
 
 msgid "Past end date"
 msgstr "Après la date de fin"

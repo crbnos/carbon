@@ -308,7 +308,7 @@ export function firstNeedPeriodByOrder(
  *                                          the due date and needed the first
  *                                          need's week start, each no earlier
  *                                          than today
- *   overdue, still required, no action above → Past Due: the planner chases
+ *   overdue, still required, no action above → Overdue: the planner chases
  *                                          it on the order; never applied. An
  *                                          unreleased document keeps its
  *                                          Release instead
@@ -425,7 +425,7 @@ export function deriveChangeActions(
       const period = periodFor(order.dueDate);
       actions.push({
         ...target,
-        type: "Past Due",
+        type: "Overdue",
         periodId: period.id,
         suggestedQuantity: order.quantity,
         suggestedDate: order.dueDate,

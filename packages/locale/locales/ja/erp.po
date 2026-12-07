@@ -2594,8 +2594,8 @@ msgstr "作業区または作業者の予約で、1つの工程の配置され�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN：同じ契約上の親CLINの4桁に2文字または数字を加えたもの（例：0001AA）。"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "各実行後にMRPが書き込む提案です: 新しい供給を発注または内製；オープンの発注書明細、製造指図、計画オーダーを前倒し、延期、増量、減量、またはキャンセル；必要なまま期限を過ぎた注文を「期限超過」とする；計画済の文書をリリース；所有者間で在庫を転送または借用。計画ページから適用、却下、または割り当てできます。"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRPが各実行後に書き込む提案：新規の供給を発注または内製する。オープンな発注書明細、製造指図、計画オーダーを前倒し、繰り延べ、増量、減量、またはキャンセルする。必要とされているのに遅延しているオープンなオーダーを期限超過とする。計画済の文書をリリースする。責任者間で在庫を転送または借用する。計画画面から適用するか、却下するか、割り当てます。"
 
 msgid "A supplier contact and location are optional"
 msgstr "仕入先の担当者と拠点は任意です"
@@ -23181,9 +23181,6 @@ msgstr "パスキーは無効です"
 
 msgid "Past due"
 msgstr "期限切れ"
-
-msgid "Past Due"
-msgstr "期限超過"
 
 msgid "Past end date"
 msgstr "終了日を超過"

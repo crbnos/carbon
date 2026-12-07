@@ -68,13 +68,13 @@ export function isNewSupplyAction(action: PlanningAction) {
 
 /** One-click Apply: an Open change action whose target is still uncommitted
  *  — read from the order's live status, not MRP's stamp (see planning-review).
- *  A Release and a Past Due are handled on the order itself, never applied
+ *  A Release and an Overdue are handled on the order itself, never applied
  *  from here. */
 export function isApplyablePlanningAction(action: PlanningAction) {
   return (
     action.status === "Open" &&
     action.type !== "Release" &&
-    action.type !== "Past Due" &&
+    action.type !== "Overdue" &&
     !planningActionNeedsReview(action) &&
     !isNewSupplyAction(action)
   );
@@ -101,14 +101,14 @@ const TYPE_ICONS: Record<PlanningActionType, ReactNode> = {
   Increase: <LuPlus />,
   Decrease: <LuMinus />,
   Cancel: <LuBan />,
-  "Past Due": <LuCalendarX />,
+  Overdue: <LuCalendarX />,
   Release: <LuSend />,
   Transfer: <LuArrowLeftRight />,
   Borrow: <LuHandCoins />
 };
 
 const TYPE_ORDER: PlanningActionType[] = [
-  "Past Due",
+  "Overdue",
   "Expedite",
   "Cancel",
   "Decrease",
@@ -135,7 +135,7 @@ export function usePlanningActionTypeLabels(): Record<
       Increase: t`Increase`,
       Decrease: t`Decrease`,
       Cancel: t`Cancel`,
-      "Past Due": t`Past Due`,
+      Overdue: t`Overdue`,
       Release: t`Release`,
       Transfer: t`Transfer`,
       Borrow: t`Borrow`
@@ -407,7 +407,7 @@ export function PlanningActionRowActions({
             </Button>
           )
         )
-      ) : action.type === "Past Due" ? (
+      ) : action.type === "Overdue" ? (
         // overdue and still needed: chased on the order, never applied
         reviewPathFor(action) && (
           <Button asChild size="sm" variant="secondary">
@@ -681,7 +681,7 @@ function PlanningActionSentence({
         <Trans>Cancel purchase order {target}</Trans>
       );
       break;
-    case "Past Due":
+    case "Overdue":
       sentence = isJob ? (
         <Trans>
           Job {target} was due {date} and is still needed

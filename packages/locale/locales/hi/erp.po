@@ -2594,8 +2594,8 @@ msgstr "एक वर्क सेंटर या ऑपरेटर की ए
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "एक SubCLIN: एक ही अनुबंध पर इसके मूल CLIN के 4 अंक, प्लस 2 अक्षर या अंक, जैसे 0001AA।"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "हर रन के बाद MRP एक सुझाव लिखता है: नई आपूर्ति का ऑर्डर करें या निर्माण करें; खुली क्रय आदेश पंक्ति, जॉब या योजनाबद्ध ऑर्डर को जल्दी करें, टालें, बढ़ाएँ, घटाएँ या रद्द करें; ज़रूरत बनी रहने वाले अतिदेय ऑर्डर के लिए अतिदेय; योजनाबद्ध दस्तावेज़ जारी करें; स्वामियों के बीच स्टॉक का स्थानांतरण करें या उधार लें। इसे योजना पृष्ठ से लागू करें, खारिज करें, या असाइन करें।"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP हर रन के बाद यह सुझाव लिखता है: नई आपूर्ति का ऑर्डर करें या निर्माण करें; खुली क्रय आदेश पंक्ति, खुले जॉब या योजनाबद्ध ऑर्डर को तेज़ करें, टालें, बढ़ाएँ, घटाएँ या रद्द करें; देर से चल रहे और अब भी ज़रूरत वाले खुले ऑर्डर पर अतिदेय; योजनाबद्ध दस्तावेज़ जारी करें; मालिकों के बीच स्टॉक का स्थानांतरण या उधार लें। इसे योजना पृष्ठ से लागू करें, खारिज करें या असाइन करें।"
 
 msgid "A supplier contact and location are optional"
 msgstr "आपूर्तिकर्ता संपर्क और स्थान वैकल्पिक हैं"
@@ -23180,9 +23180,6 @@ msgid "Passkeys are disabled"
 msgstr "पासकीज़ अक्षम हैं"
 
 msgid "Past due"
-msgstr "अतिदेय"
-
-msgid "Past Due"
 msgstr "अतिदेय"
 
 msgid "Past end date"

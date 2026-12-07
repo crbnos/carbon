@@ -2594,8 +2594,8 @@ msgstr "Eine gespeicherte Buchung eines Arbeitsplatzes oder Werkers für den zei
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Ein SubCLIN: die 4 Ziffern seiner übergeordneten CLIN auf demselben Vertrag, plus 2 Buchstaben oder Ziffern, wie z. B. 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Ein Vorschlag, den MRP nach jedem Lauf erstellt: Bestellung oder Eigenfertigung neuer Deckung; Vorziehen, Verschieben, Erhöhen, Verringern oder Abbrechen einer offenen Bestellposition, eines Fertigungsauftrags oder eines geplanten Auftrags; Überfällig für einen überfälligen Auftrag, der noch benötigt wird; Freigeben eines geplanten Dokuments; Umlagerung oder Leihe von Bestand zwischen Verantwortlichen. Wenden Sie ihn auf der Planungsseite an, verwerfen Sie ihn oder weisen Sie ihn zu."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Ein Vorschlag, den MRP nach jedem Lauf schreibt: neue Deckung per Bestellung oder Eigenfertigung anlegen; eine offene Bestellposition, einen Fertigungsauftrag oder einen geplanten Auftrag vorziehen, verschieben, erhöhen, verringern oder abbrechen; als Überfällig kennzeichnen, wenn ein offener Auftrag verspätet und weiterhin benötigt wird; ein geplantes Dokument freigeben; Bestand zwischen Eigentümern umlagern oder ausleihen. Ihn auf der Planungsseite anwenden, verwerfen oder zuweisen."
 
 msgid "A supplier contact and location are optional"
 msgstr "Ein Lieferantenkontakt und ein Standort sind optional"
@@ -23180,9 +23180,6 @@ msgid "Passkeys are disabled"
 msgstr "Passkeys sind deaktiviert"
 
 msgid "Past due"
-msgstr "Überfällig"
-
-msgid "Past Due"
 msgstr "Überfällig"
 
 msgid "Past end date"

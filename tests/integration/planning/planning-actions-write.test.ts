@@ -212,12 +212,12 @@ describe("writePlanningActions", () => {
     expect(await actionsOf(other.companyId)).toEqual([]);
   });
 
-  test("writes a Past Due on a purchase order line with its flags", async () => {
+  test("writes an Overdue on a purchase order line with its flags", async () => {
     const purchaseOrderLineId = await purchaseOrderLine(f, "overdue");
     await write([
       candidate({
         purchaseOrderLineId,
-        type: "Past Due",
+        type: "Overdue",
         isASAP: true,
         requiresManualAction: true
       })
@@ -230,13 +230,13 @@ describe("writePlanningActions", () => {
       .where("purchaseOrderLineId", "=", purchaseOrderLineId)
       .execute();
     expect(stored).toEqual([
-      { type: "Past Due", isASAP: true, requiresManualAction: true }
+      { type: "Overdue", isASAP: true, requiresManualAction: true }
     ]);
   });
 
   // A change action names exactly one order (planningAction_change_target_chk).
-  test("refuses a Past Due that names no order", async () => {
-    await expect(write([candidate({ type: "Past Due" })])).rejects.toThrow();
+  test("refuses an Overdue that names no order", async () => {
+    await expect(write([candidate({ type: "Overdue" })])).rejects.toThrow();
     expect(await actionsOf(f.companyId)).toEqual([]);
   });
 

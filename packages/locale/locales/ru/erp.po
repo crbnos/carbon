@@ -2594,8 +2594,8 @@ msgstr "Сохраненное бронирование рабочего цен�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 цифры его родительского CLIN по одному и тому же контракту, плюс 2 буквы или цифры, такие как 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Предложение, которое MRP формирует после каждого запуска: Заказать или Произвести новое обеспечение; Ускорить, Отложить, Увеличить, Уменьшить или Отменить незакрытую строку заказа поставщику, производственный заказ или запланированный заказ; Просрочено для заказа с истёкшим сроком, который всё ещё нужен; Запустить в работу запланированный документ; Переместить или Заимствовать запас между владельцами. Примените её на странице планирования, отклоните или назначьте."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Предложение, которое MRP формирует после каждого запуска: Заказ поставщику или Производство нового обеспечения; Ускорить, отложить, увеличить, уменьшить или выполнить отмену открытой строки заказа поставщику, производственного заказа или заказа в статусе «Запланировано»; Просрочено по открытому заказу, который опаздывает и всё ещё нужен; Запустить в работу документ в статусе «Запланировано»; Перемещение или заимствование запаса между владельцами. Применить его на странице планирования, отклонить или назначить."
 
 msgid "A supplier contact and location are optional"
 msgstr "Контактное лицо и площадка поставщика опциональны"
@@ -23180,9 +23180,6 @@ msgid "Passkeys are disabled"
 msgstr "Ключи доступа отключены"
 
 msgid "Past due"
-msgstr "Просрочено"
-
-msgid "Past Due"
 msgstr "Просрочено"
 
 msgid "Past end date"

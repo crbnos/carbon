@@ -78,7 +78,7 @@ const URGENCY_TYPES: ReadonlySet<string> = new Set([
 
 /** Late: an urgent type whose date has passed, or that MRP flagged ASAP.
  *  A Release is late once its release day has passed — on the day itself it
- *  is due, not late. A Past Due is late by definition: its order's date has
+ *  is due, not late. An Overdue is late by definition: its order's date has
  *  passed and the order is still needed. */
 export function isPlanningActionLate(
   action: {
@@ -90,7 +90,7 @@ export function isPlanningActionLate(
   todayIso: string
 ): boolean {
   if (action.status !== "Open") return false;
-  if (action.type === "Past Due") return true;
+  if (action.type === "Overdue") return true;
   if (action.type === "Release") return action.suggestedDate < todayIso;
   if (!URGENCY_TYPES.has(action.type)) return false;
   return action.isASAP || action.suggestedDate < todayIso;
@@ -101,7 +101,7 @@ export function isPlanningActionLate(
  *  Increase on an existing order counts even with nothing new to order: red
  *  when one is ASAP, green otherwise. A Release lights it red once its day
  *  has come (MRP flags it ASAP then) and not before — every planned order
- *  has one, so a green dot for each would say nothing. A Past Due lights it
+ *  has one, so a green dot for each would say nothing. An Overdue lights it
  *  red: supply the row counts on is late. A Decrease, Defer or Cancel never
  *  lights it; they stay in the Actions column and the expanded row. Null
  *  when nothing does. */
@@ -110,7 +110,7 @@ export function planningActionDot(
 ): "red" | "green" | null {
   const open = actions.filter((a) => a.status === "Open");
   if (open.some((a) => a.type === "Release" && a.isASAP)) return "red";
-  if (open.some((a) => a.type === "Past Due")) return "red";
+  if (open.some((a) => a.type === "Overdue")) return "red";
   const supply = open.filter((a) => URGENCY_TYPES.has(a.type));
   if (supply.length === 0) return null;
   return supply.some((a) => a.isASAP) ? "red" : "green";

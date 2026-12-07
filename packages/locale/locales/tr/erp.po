@@ -2594,8 +2594,8 @@ msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi vey
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Bir AltCLIN: aynı sözleşmede ana CLIN'inin 4 hanesi, artı 0001AA gibi 2 harf veya hane."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Past Due for an overdue order that is still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRP her çalıştırmadan sonra bir öneri yazar: yeni arz için Sipariş ver veya Üret; açık satın alma siparişi satırını, iş emrini ya da planlanmış siparişi Öne al, Ertele, Artır, Azalt veya İptal et; hâlâ ihtiyaç duyulan gecikmiş bir sipariş için Gecikmiş; planlanmış bir belgeyi Serbest bırak; sahipler arasında stok Transfer et veya Ödünç al. Öneriyi planlama sayfasından uygula, yoksay veya ata."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP her çalıştırmadan sonra bir öneri yazar: yeni arz için Sipariş ver veya Üretim yap; açık bir satın alma siparişi satırını, iş emrini ya da Planlandı durumundaki siparişi Öne al, Ertele, Artır, Azalt veya İptal et; açık ama gecikmiş ve hâlâ ihtiyaç duyulan bir sipariş için Gecikmiş olarak işaretle; Planlandı durumundaki bir belgeyi Serbest bırak; sahipler arasında stok Transfer et veya Ödünç al. Öneriyi planlama sayfasından uygula, kapat ya da ata."
 
 msgid "A supplier contact and location are optional"
 msgstr "Bir tedarikçi ilgili kişisi ve lokasyonu isteğe bağlıdır"
@@ -23181,9 +23181,6 @@ msgstr "Geçiş Anahtarları Devre Dışı Bırakılmış"
 
 msgid "Past due"
 msgstr "Vadesi geçmiş"
-
-msgid "Past Due"
-msgstr "Gecikmiş"
 
 msgid "Past end date"
 msgstr "Bitiş Tarihinden Sonra"

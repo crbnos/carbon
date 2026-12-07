@@ -116729,7 +116729,7 @@ export type Database = {
         | "Release"
         | "Transfer"
         | "Borrow"
-        | "Past Due";
+        | "Overdue";
       planningGroupExcessRule: "Common Stock" | "Exception Project";
       planningGroupPriorityRule: "Earliest Need" | "Project Priority";
       pricingRuleAmountType: "Percentage" | "Fixed";

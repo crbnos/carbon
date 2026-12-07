@@ -516,7 +516,7 @@ describe("deriveChangeActions", () => {
   // An overdue order arrives today at the earliest. Measured from its old due
   // date it read as early and was offered a Defer to a date already past. It
   // is frozen, so no Expedite can pull it in: the planner chases it instead.
-  it("raises Past Due for an overdue order that is needed now", () => {
+  it("raises Overdue for an overdue order that is needed now", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -531,7 +531,7 @@ describe("deriveChangeActions", () => {
     });
     expect(actions).toEqual([
       {
-        type: "Past Due",
+        type: "Overdue",
         periodId: "p1",
         purchaseOrderLineId: "pol-1",
         jobId: null,
@@ -551,8 +551,8 @@ describe("deriveChangeActions", () => {
   });
 
   // The order is partly surplus, but a frozen order cannot be cut back
-  // either: Past Due is its one action.
-  it("raises Past Due, not a Decrease, for an overdue order only partly needed", () => {
+  // either: Overdue is its one action.
+  it("raises Overdue, not a Decrease, for an overdue order only partly needed", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -560,7 +560,7 @@ describe("deriveChangeActions", () => {
       demandPeriods: [{ periodId: "p1", startDate: "2026-10-05", quantity: 4 }],
       openOrders: [poLine("pol-1", 10, "2026-09-23")]
     });
-    expect(actions.map((a) => a.type)).toEqual(["Past Due"]);
+    expect(actions.map((a) => a.type)).toEqual(["Overdue"]);
   });
 
   // Frozen by its lead time but not yet overdue: no Expedite can pull it in
@@ -582,8 +582,8 @@ describe("deriveChangeActions", () => {
   });
 
   // An unreleased document is not being made or shipped: its ASAP Release
-  // is the action, and a Past Due beside it would hide it in the drawer.
-  it("keeps the Release of an overdue Planned document instead of a Past Due", () => {
+  // is the action, and an Overdue beside it would hide it in the drawer.
+  it("keeps the Release of an overdue Planned document instead of an Overdue", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -601,7 +601,7 @@ describe("deriveChangeActions", () => {
     expect(actions).toEqual([]);
   });
 
-  it("raises Past Due for an overdue order needed within the tolerance", () => {
+  it("raises Overdue for an overdue order needed within the tolerance", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -611,10 +611,10 @@ describe("deriveChangeActions", () => {
       ],
       openOrders: [poLine("pol-1", 10, "2026-09-23")]
     });
-    expect(actions.map((a) => a.type)).toEqual(["Past Due"]);
+    expect(actions.map((a) => a.type)).toEqual(["Overdue"]);
   });
 
-  it("raises Past Due for an overdue job that holds the policy floor", () => {
+  it("raises Overdue for an overdue job that holds the policy floor", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -625,7 +625,7 @@ describe("deriveChangeActions", () => {
     });
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
-      type: "Past Due",
+      type: "Overdue",
       jobId: "job-1",
       reason: "Overdue and still required"
     });
@@ -645,7 +645,7 @@ describe("deriveChangeActions", () => {
   });
 
   // MRP owns a planned order's date, and a planned order is never frozen.
-  it("never raises Past Due on an overdue planned order", () => {
+  it("never raises Overdue on an overdue planned order", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -663,10 +663,10 @@ describe("deriveChangeActions", () => {
         }
       ]
     });
-    expect(actions.map((a) => a.type)).not.toContain("Past Due");
+    expect(actions.map((a) => a.type)).not.toContain("Overdue");
   });
 
-  it("keeps a Past Due on a committed order as manual action", () => {
+  it("keeps an Overdue on a committed order as manual action", () => {
     const actions = deriveChangeActions({
       ...coverage,
       todayDate: "2026-10-07",
@@ -684,7 +684,7 @@ describe("deriveChangeActions", () => {
       ]
     });
     expect(actions[0]).toMatchObject({
-      type: "Past Due",
+      type: "Overdue",
       requiresManualAction: true
     });
   });
@@ -864,9 +864,9 @@ describe("deriveChangeActions", () => {
       });
 
     // No Expedite comes back for the moved line; it is 4 days late by now
-    // and still needed, which is a Past Due to chase, not a date to move.
+    // and still needed, which is an Overdue to chase, not a date to move.
     it("raises no Expedite for a line already moved to this week's start", () => {
-      expect(expedite("2026-10-04").map((a) => a.type)).toEqual(["Past Due"]);
+      expect(expedite("2026-10-04").map((a) => a.type)).toEqual(["Overdue"]);
     });
 
     it("raises nothing for a line already due today", () => {
