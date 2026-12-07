@@ -516,6 +516,67 @@ export async function claimPendingOperations(
 }
 
 /**
+ * The claim stamp that makes an In Flight operation claimable again after
+ * `retryAfterSeconds` instead of the full stale window. The wait is clamped
+ * to between one second and that window.
+ */
+export function deferredClaimStamp(
+  nowMs: number,
+  retryAfterSeconds: number
+): string {
+  const waitMs = Number.isFinite(retryAfterSeconds)
+    ? Math.min(
+        Math.max(1_000, retryAfterSeconds * 1_000),
+        SYNC_OPERATION_STALE_IN_FLIGHT_MS
+      )
+    : SYNC_OPERATION_STALE_IN_FLIGHT_MS;
+  return new Date(
+    nowMs - SYNC_OPERATION_STALE_IN_FLIGHT_MS + waitMs
+  ).toISOString();
+}
+
+/**
+ * Hand back operations a drain claimed but could not finish because the
+ * provider throttled it: they stay In Flight and become claimable once the
+ * provider's wait has passed. A row closed or claimed again since keeps its
+ * state: only rows still holding this claim's stamp move.
+ *
+ * @returns the error, if the write failed.
+ */
+export async function deferClaimedOperations(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    operations: Array<Pick<SyncOperation, "id" | "lastAttemptAt">>;
+    retryAfterSeconds: number;
+  }
+): Promise<{ deferred: number; error: string | null }> {
+  const byClaim = new Map<string, string[]>();
+  for (const operation of args.operations) {
+    if (!operation.lastAttemptAt) continue;
+    const ids = byClaim.get(operation.lastAttemptAt) ?? [];
+    ids.push(operation.id);
+    byClaim.set(operation.lastAttemptAt, ids);
+  }
+  const stamp = deferredClaimStamp(Date.now(), args.retryAfterSeconds);
+  let deferred = 0;
+  for (const [claimedAt, ids] of byClaim) {
+    const { data, error } = await syncOperationTable(client)
+      .update({ lastAttemptAt: stamp, updatedAt: new Date().toISOString() })
+      .eq("companyId", args.companyId)
+      .eq("status", "In Flight")
+      .eq("lastAttemptAt", claimedAt)
+      .in("id", ids)
+      .select("id");
+    if (error) {
+      return { deferred, error: (error as { message: string }).message };
+    }
+    deferred += (data ?? []).length;
+  }
+  return { deferred, error: null };
+}
+
+/**
  * Fetch operations by id, companyId-scoped. Claim state lives in the
  * ledger, not in caller memory, so stateless callers can re-load the
  * operations they hold by id.

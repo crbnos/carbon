@@ -40,6 +40,7 @@ import {
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
+  deferClaimedOperations,
   enqueueSyncOperation,
   failOperation,
   getAttemptedEntityIds,
@@ -74,6 +75,7 @@ import { getLogger } from "@carbon/logger";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { RetryAfterError } from "inngest";
 
 const logger = getLogger("jobs", "accounting-sync-operations");
 
@@ -942,8 +944,9 @@ export function getSyncOperationCloseDecision(
  * per posting date. Individual-mode journal operations drain normally
  * through the JournalEntrySyncer.
  *
- * A RatelimitError propagates so the caller's retry machinery applies;
- * claimed rows stay In Flight and become re-claimable once stale. An
+ * A provider rate limit becomes a RetryAfterError for the provider's wait:
+ * the rows this claim still holds stay In Flight, claimable once that wait
+ * has passed, and the caller's step comes back for them then. An
  * AccountingAuthError propagates the same way — a dead grant fails every
  * group identically, and the cron's per-tenant handler must see it to count
  * it toward auto-disable. Any other group-level error marks that group's
@@ -1166,10 +1169,24 @@ export async function drainSyncOperations(args: {
         }
         if (error instanceof RatelimitError) {
           const { retryAfterSeconds } = error.rateLimitInfo;
-          logger.warning("Drain hit the rate limit; will retry", {
+          // Everything this claim still holds waits out the provider's
+          // throttle, not the ten-minute stale window, and the step comes
+          // back for it then.
+          const deferred = await deferClaimedOperations(args.client, {
+            companyId: args.companyId,
+            operations: workable,
             retryAfterSeconds
           });
-          throw error;
+          logger.warning("Drain hit the rate limit; will retry", {
+            retryAfterSeconds,
+            deferred: deferred.deferred,
+            ...(deferred.error ? { deferError: deferred.error } : {})
+          });
+          throw new RetryAfterError(
+            `${args.integration} rate limit: retrying after ${retryAfterSeconds}s`,
+            Math.max(1, retryAfterSeconds) * 1_000,
+            { cause: error }
+          );
         }
 
         const errorMessage =

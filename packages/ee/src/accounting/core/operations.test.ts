@@ -9,6 +9,8 @@ import {
   SyncOperationStatusSchema
 } from "./models";
 import {
+  deferClaimedOperations,
+  deferredClaimStamp,
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
   getSyncOperationsByIds,
@@ -362,5 +364,77 @@ describe("updateOperationMetadata", () => {
       metadata: { qbdPhase: "query" },
       updatedAt: null
     });
+  });
+});
+
+// A drain the provider throttled hands its rows back for the provider's wait,
+// not the ten-minute stale window: a burst of documents otherwise sat In
+// Flight until a sweep found them stale.
+describe("deferredClaimStamp", () => {
+  // 1_796_378_400_000 ms is 2026-12-04 10:00 UTC; a row is claimable once its
+  // stamp is more than ten minutes old.
+  it.each([
+    [60, "2026-12-04T09:51:00.000Z"],
+    [0, "2026-12-04T09:50:01.000Z"],
+    [3_600, "2026-12-04T10:00:00.000Z"],
+    [Number.NaN, "2026-12-04T10:00:00.000Z"]
+  ])("a wait of %s s stamps the claim %s", (retryAfterSeconds, stamp) => {
+    expect(deferredClaimStamp(1_796_378_400_000, retryAfterSeconds)).toBe(
+      stamp
+    );
+  });
+});
+
+describe("deferClaimedOperations", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves only the rows that still hold this claim", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_796_378_400_000 });
+    const claim = "2026-12-04T09:59:30.000+00:00";
+    const rows = [
+      {
+        id: "held",
+        companyId: "company-1",
+        status: "In Flight",
+        lastAttemptAt: claim
+      },
+      {
+        id: "closed",
+        companyId: "company-1",
+        status: "Completed",
+        lastAttemptAt: claim
+      },
+      {
+        id: "claimed-again",
+        companyId: "company-1",
+        status: "In Flight",
+        lastAttemptAt: "2026-12-04T09:59:50.000+00:00"
+      },
+      {
+        id: "held",
+        companyId: "company-2",
+        status: "In Flight",
+        lastAttemptAt: claim
+      }
+    ];
+
+    const result = await deferClaimedOperations(makeOperationTableStub(rows), {
+      companyId: "company-1",
+      operations: ["held", "closed", "claimed-again"].map((id) => ({
+        id,
+        lastAttemptAt: claim
+      })),
+      retryAfterSeconds: 60
+    });
+
+    expect(result).toEqual({ deferred: 1, error: null });
+    expect(rows.map((row) => row.lastAttemptAt)).toEqual([
+      "2026-12-04T09:51:00.000Z",
+      claim,
+      "2026-12-04T09:59:50.000+00:00",
+      claim
+    ]);
   });
 });

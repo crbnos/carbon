@@ -307,9 +307,9 @@ export const accountingMasterSyncFunction = inngest.createFunction(
  *
  * A drain failure lands Failed ledger rows — visible and retryable in Sync
  * Activity — rather than throwing, so one unmappable record cannot abandon the
- * rest of the run. A `RatelimitError` is the exception: it propagates out of
- * the step so Inngest retries with backoff, and the idempotency keys absorb the
- * re-enqueue.
+ * rest of the run. A rate limit is the exception: the drain throws a
+ * `RetryAfterError` for the provider's wait, Inngest re-runs the step then, and
+ * the idempotency keys absorb the re-enqueue.
  *
  * The job this push path came from wrapped its drain in a `withRateLimitRetry`
  * helper that awaited `step.sleep` from INSIDE a `step.run` — a nested-step
