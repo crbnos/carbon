@@ -209,8 +209,9 @@ const PASSED_ON = [
   "DOCKER_CONTEXT",
   // The cores Docker gives the stack (`test` reads them), for the workers.
   "CARBON_DOCKER_CPUS",
-  // A worker count a person sets, which the runner keeps (@carbon/config/machine).
+  // Worker counts a person sets, which the runners keep (@carbon/config/machine).
   "CARBON_E2E_WORKERS",
+  "CARBON_INTEGRATION_WORKERS",
   // What Vitest's own GitHub reporter reads: with them a run in Actions
   // marks each failure at its line and writes the run's summary page.
   "GITHUB_ACTIONS",
