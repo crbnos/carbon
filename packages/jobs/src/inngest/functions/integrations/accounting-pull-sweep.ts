@@ -262,6 +262,7 @@ async function sweepCompanyProvider(args: {
   const updatedAts: Array<string | null> = listed.changes.map(
     (change) => change.updatedAt
   );
+  const heldUpdatedAts: Array<string | null> = [];
 
   // Enqueue one pull-from-accounting ledger operation, folding the result into
   // the summary. Shared by the normal change path and the deleted-payment
@@ -300,6 +301,7 @@ async function sweepCompanyProvider(args: {
       summary.enqueued++;
     } else {
       summary.cooldownSkipped++;
+      heldUpdatedAts.push(updatedAt);
     }
   };
 
@@ -384,7 +386,8 @@ async function sweepCompanyProvider(args: {
 
   const nextCursor = getAdvancedPullCursor({
     changedSince: cursorDecision.changedSince,
-    lastUpdatedTimes: updatedAts
+    lastUpdatedTimes: updatedAts,
+    heldUpdatedTimes: heldUpdatedAts
   });
 
   // Skip the no-op write when an unclamped stored cursor saw no newer

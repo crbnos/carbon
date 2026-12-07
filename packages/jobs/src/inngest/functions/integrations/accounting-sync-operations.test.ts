@@ -844,6 +844,44 @@ describe("getAdvancedPullCursor", () => {
   });
 });
 
+describe("getAdvancedPullCursor with changes the cooldown held", () => {
+  // Live: a payment pulled at 06:04:37 and deleted in QuickBooks 30 s later.
+  // The delete arrived inside the cooldown, was absorbed, and the cursor
+  // moved past it: Carbon kept the deleted payment Posted for good.
+  it("stays a second before the earliest held change so the next run fetches it again", () => {
+    expect(
+      getAdvancedPullCursor({
+        changedSince: "2026-12-07T06:00:00.000Z",
+        lastUpdatedTimes: [
+          "2026-12-07T06:05:07.000Z",
+          "2026-12-07T06:09:00.000Z"
+        ],
+        heldUpdatedTimes: ["2026-12-07T06:05:07.000Z"]
+      })
+    ).toBe("2026-12-07T06:05:06.000Z");
+  });
+
+  it("never goes back behind the window the run started from", () => {
+    expect(
+      getAdvancedPullCursor({
+        changedSince: "2026-12-07T06:05:06.500Z",
+        lastUpdatedTimes: ["2026-12-07T06:05:07.000Z"],
+        heldUpdatedTimes: ["2026-12-07T06:05:07.000Z"]
+      })
+    ).toBe("2026-12-07T06:05:06.500Z");
+  });
+
+  it("advances as before when nothing was held", () => {
+    expect(
+      getAdvancedPullCursor({
+        changedSince: "2026-12-07T06:00:00.000Z",
+        lastUpdatedTimes: ["2026-12-07T06:09:00.000Z"],
+        heldUpdatedTimes: [null]
+      })
+    ).toBe("2026-12-07T06:09:00.000Z");
+  });
+});
+
 describe("getPullIdempotencyScope", () => {
   it("scopes by the change's updatedAt — stable across cron retries", () => {
     expect(
