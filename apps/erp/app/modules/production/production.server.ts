@@ -19,6 +19,10 @@ import { fetchAllByIds, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
+import {
+  loadProductionRecord,
+  productionRecordChanged
+} from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import * as timer from "@carbon/lib/production/timer";
@@ -1772,8 +1776,9 @@ const jobIdsInput = z.array(z.string()).min(1);
  * @remarks
  * Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
  * skips the rest. The status is part of the DELETE, so a job released since
- * it was selected stays. Refused when none of the jobs could be deleted. The
- * jobs' methods, materials and operations go with them.
+ * it was selected stays. A job with a production record is skipped too: the
+ * record keeps it. Refused when none of the jobs could be deleted. The jobs'
+ * methods, materials and operations go with them.
  *
  * @returns `ids`, the jobs deleted, and `skipped`, how many were not.
  *
@@ -1786,12 +1791,22 @@ export const deleteJobs = defineServiceFn({
   async run(ctx, { ids }) {
     const unique = [...new Set(ids)];
     const deleted: string[] = [];
+    let recorded = 0;
     // An `in` filter rides in the request URL, so ids go in groups.
     for (const chunk of chunkArray(unique, 100)) {
+      // Left in, one such job's foreign key would fail the whole DELETE.
+      const withRecord = await service.getJobIdsWithProductionRecord(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        chunk
+      );
+      recorded += withRecord.size;
+      const deletable = chunk.filter((id) => !withRecord.has(id));
+      if (deletable.length === 0) continue;
       const result = await ctx.asCaller.supabase
         .from("job")
         .delete()
-        .in("id", chunk)
+        .in("id", deletable)
         .eq("companyId", ctx.company.id)
         .in("status", [...JOB_DELETABLE_STATUSES])
         .select("id");
@@ -1805,7 +1820,10 @@ export const deleteJobs = defineServiceFn({
     }
     if (deleted.length === 0) {
       return new RuleRefusal({
-        message: "Only Draft and Planned jobs can be deleted"
+        message:
+          recorded === unique.length
+            ? "A job with a production record cannot be deleted"
+            : "Only Draft and Planned jobs can be deleted"
       });
     }
     return { ids: deleted, skipped: unique.length - deleted.length };
@@ -8495,6 +8513,173 @@ export const getJobReceiptSnapshot = defineServiceFn({
       input.jobId as never,
       ctx.company.id
     );
+  }
+});
+
+/**
+ * Get the Production Record of a job
+ *
+ * @remarks
+ * Returns the record to show: a saved version's snapshot, or the record built live from the job's data. It also returns `purchaseLinks`, the ids of the receipts and purchase orders the record names, by their readable ids; every saved version with its `snapshotHash` and `factsHash`, the selected version (`selected`, null for the live record), the job's readable id and status, `supersededBy` and `changedSinceConfirmed`. `supersededBy` is the version that replaced a selected Superseded version, with the time it was confirmed; it is null for any other version. `changedSinceConfirmed` is true when no version is Reviewed and something the Job owns changed since the Confirmed version (a quantity, a person or work center on an event, a material, a lot, a scrap, an output, a custom field value): its `factsHash` differs from the live one. A rename elsewhere (a person, an item, a work center, the company's address) or a new company time zone does not count. It is computed only when the live record or the Confirmed version is shown, and is false otherwise. The live record is built only for those two cases.
+ *
+ * It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - `version` names no saved version: "This version of the production record does not exist."
+ *
+ * @param version - A saved version number (a number or its digits as text), or `"live"` for the live record. With none, the Reviewed version when one exists, else the live record.
+ *
+ * @mcp
+ */
+export const getProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    version: z
+      .union([z.literal("live"), z.coerce.number().int().positive()])
+      .optional()
+  }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, { jobId, version }) {
+    const db = ctx.asSystem.pg;
+    const companyId = ctx.company.id;
+    const [job, versions, timeZone] = await Promise.all([
+      service.getProductionRecordJob(db, companyId, jobId),
+      service.getProductionRecordVersions(db, companyId, jobId),
+      getCompanyTimeZone(db, companyId)
+    ]);
+    if (!job)
+      return new NotFoundRefusal({ message: "The job could not be found." });
+    const reviewed = versions.find((v) => v.status === "Reviewed") ?? null;
+    const confirmed = versions.find((v) => v.status === "Confirmed") ?? null;
+    const selected =
+      version === "live"
+        ? null
+        : version === undefined
+          ? reviewed
+          : (versions.find((v) => v.version === version) ?? undefined);
+    if (selected === undefined) {
+      return new NotFoundRefusal({
+        message: "This version of the production record does not exist."
+      });
+    }
+
+    // The banner compares the Confirmed version with the live data, so the
+    // live record is built only when it is shown or that version is.
+    const comparesConfirmed =
+      !reviewed && confirmed && (!selected || selected.id === confirmed.id)
+        ? confirmed
+        : null;
+    let live: Awaited<ReturnType<typeof loadProductionRecord>> = null;
+    if (!selected || comparesConfirmed) {
+      live = await loadProductionRecord(db, companyId, jobId, { timeZone });
+      if (!live)
+        return new NotFoundRefusal({ message: "The job could not be found." });
+    }
+    const record = selected
+      ? await service.getProductionRecordSnapshot(db, companyId, selected.id)
+      : (live?.record ?? null);
+    if (!record) {
+      return new NotFoundRefusal({
+        message: "This version of the production record does not exist."
+      });
+    }
+    return {
+      record,
+      purchaseLinks: await service.getProductionRecordPurchaseLinks(
+        db,
+        companyId,
+        record
+      ),
+      versions,
+      selected,
+      jobReadableId: job.jobId,
+      jobStatus: job.status,
+      supersededBy: service.supersedingVersion(versions, selected),
+      changedSinceConfirmed:
+        !!comparesConfirmed &&
+        !!live &&
+        productionRecordChanged(comparesConfirmed, live)
+    };
+  }
+});
+
+/**
+ * Review the Production Record of a completed job
+ *
+ * @remarks
+ * Opens only when the job is Completed or Closed. It builds the record from the job's data, stores it as a snapshot and sets the version to Reviewed. When a Confirmed version exists, it makes the next version and needs a correction reason. On a version that is already Reviewed, it replaces the snapshot with the current data and resets the reviewer.
+ *
+ * It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - The job is not Completed or Closed: "Review opens when the Job is completed."
+ * - A Confirmed version exists, none is Reviewed, and `correctionReason` is empty: "A correction needs a reason."
+ * - The Reviewed version changed between the read and the write: "The production record changed. Reload the page."
+ *
+ * @param correctionReason - Why the Confirmed version is corrected. Needed when a Confirmed version exists and none is Reviewed.
+ *
+ * @mcp
+ */
+export const reviewProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    correctionReason: z.string().trim().max(2000).optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+  async run(ctx, { jobId, correctionReason }) {
+    const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
+    const result = await ctx.transaction((tx) =>
+      service.reviewProductionRecordVersion(tx, {
+        jobId,
+        correctionReason: correctionReason || null,
+        timeZone,
+        now: datetime.timestamp()
+      })
+    );
+    if (result.isErr()) return result.error;
+    return result.value;
+  }
+});
+
+/**
+ * Confirm a reviewed Production Record
+ *
+ * @remarks
+ * Locks the job, then the record, and builds the record from the job's data once. The job lock stops a status change or a second confirm, not a shop-floor write: a write committed after this read lands after the confirm, and the page then shows the Job changed since that version. It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - The job is no longer Completed or Closed (it was reopened since the review): "Confirm opens when the Job is completed."
+ * - The record is not one of this job's versions: "The production record could not be found."
+ * - The record is not Reviewed: "Only a reviewed production record can be confirmed."
+ * - The record no longer has the `snapshotHash` the caller saw, because someone reviewed it again: "The production record changed since you opened it. Reload the page."
+ * - The Job's facts, read again under the locks, have another `factsHash` than the reviewed version: "The Job changed since the review. Review it again."
+ * - The record changed between the checks and the write: "The production record changed. Reload the page."
+ *
+ * Otherwise it sets the version to Confirmed and the previous Confirmed version to Superseded, in one transaction.
+ *
+ * @param jobId - The job the record belongs to.
+ * @param recordId - The id of the Reviewed version to confirm.
+ * @param snapshotHash - The `snapshotHash` of that version as `getProductionRecord` returned it.
+ *
+ * @mcp
+ */
+export const confirmProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    recordId: z.string().min(1),
+    snapshotHash: z.string().min(1)
+  }),
+  permission: { "production.jobs": "Full" },
+  async run(ctx, { jobId, recordId, snapshotHash }) {
+    const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
+    const result = await ctx.transaction((tx) =>
+      service.confirmProductionRecordVersion(tx, {
+        jobId,
+        recordId,
+        expectedHash: snapshotHash,
+        timeZone,
+        now: datetime.timestamp()
+      })
+    );
+    if (result.isErr()) return result.error;
+    return result.value;
   }
 });
 

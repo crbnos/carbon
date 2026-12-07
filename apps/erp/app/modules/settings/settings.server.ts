@@ -2301,8 +2301,9 @@ export const saveDocumentTemplate = defineServiceFn({
   }),
   permission: { "settings.documentTemplates": "Edit" },
   async run(ctx, template) {
-    // Changed values belong to one document, never to a company template.
+    // Changed values and header parts belong to one document, never to a company template.
     template.settings.valueEdits = undefined;
+    template.settings.headerOptions = undefined;
     template.blocks = withoutDocumentValues(template.blocks as DocumentBlock[]);
     const { headerConfig, headerSectionId } = template;
 

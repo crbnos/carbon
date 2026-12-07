@@ -17,6 +17,7 @@ import {
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { stageOrResumeRampCharge } from "./ramp-sync-card-stage";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
@@ -41,7 +42,6 @@ import {
   recordRampSyncFailures,
   resolveRampSyncOperations,
   type SyncItem,
-  stripSpecialCharacters,
   verifyCostCenters,
   verifyProjects
 } from "./ramp-sync-shared";

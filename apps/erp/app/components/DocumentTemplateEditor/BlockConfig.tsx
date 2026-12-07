@@ -54,9 +54,11 @@ import {
 } from "./contentConfigs";
 import {
   FOOTER_BLOCK_ID,
+  isAddedBlock,
   useDocumentTemplate,
   useEditorStore,
-  useTextErrors
+  useTextErrors,
+  withHeaderPart
 } from "./context";
 import {
   FieldConfig,
@@ -76,6 +78,9 @@ export function BlockConfig() {
   const { blocks, sections, selectedId, documentType } = useDocumentTemplate();
   // One record's document: only its words and printed content, never the layout.
   const isDocument = useEditorStore((s) => s.document !== null);
+  const isAdded = useEditorStore(
+    (s) => s.selectedId !== null && isAddedBlock(s.document, s.selectedId)
+  );
 
   if (selectedId === HEADER_LOGO_ID) {
     return (
@@ -172,7 +177,7 @@ export function BlockConfig() {
         )}
       </div>
 
-      {isDocument && ownEditFields(block.type).length > 0 && (
+      {isDocument && (ownEditFields(block.type).length > 0 || isAdded) && (
         <RememberedSection
           id={`document:${block.type}`}
           title={
@@ -204,6 +209,7 @@ export function BlockConfig() {
           </div>
         </RememberedSection>
       )}
+      {isDocument && block.type === "header" && <HeaderPartsConfig />}
       {block.type === "header" && (
         <DocumentTextConfig only={HEADER_TEXT_KEYS} />
       )}
@@ -257,6 +263,44 @@ function ReadOnlyWhenLocked({ children }: { children: ReactNode }) {
     >
       {children}
     </div>
+  );
+}
+
+/** The header parts this document prints: the company's header, with its own switches on top. */
+function HeaderPartsConfig() {
+  const { t } = useLingui();
+  const company = useEditorStore((s) => s.headerConfig);
+  const parts = useEditorStore((s) => s.settings.headerOptions);
+  const setSetting = useEditorStore((s) => s.setSetting);
+  const rows = [
+    { key: "showLogo", label: t`Logo` },
+    { key: "showCompanyDetails", label: t`Company details` },
+    { key: "showDocumentTitle", label: t`Title` }
+  ] as const;
+  return (
+    <RememberedSection
+      id="document:header-parts"
+      title={t`Show on this document`}
+      className="-mx-3 border-t"
+    >
+      <ReadOnlyWhenLocked>
+        <div className="flex flex-col gap-3">
+          {rows.map(({ key, label }) => (
+            <ToggleRow
+              key={key}
+              label={label}
+              checked={parts?.[key] ?? company[key]}
+              onChange={(value) =>
+                setSetting(
+                  "headerOptions",
+                  withHeaderPart(parts, company, key, value)
+                )
+              }
+            />
+          ))}
+        </div>
+      </ReadOnlyWhenLocked>
+    </RememberedSection>
   );
 }
 

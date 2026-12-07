@@ -27,6 +27,7 @@ import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kys
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
 import { statusWriteGuarded } from "./conformance/data-access/status-write-guarded";
 import { statusWriteThroughMachine } from "./conformance/data-access/status-write-through-machine";
+import { storageKeyFileName } from "./conformance/data-access/storage-key-file-name";
 import { transactionResultUsed } from "./conformance/data-access/transaction-result-used";
 import { deploymentsSetRequiredEnv } from "./conformance/drift/deployments-set-required-env";
 import { documentSequenceSynced } from "./conformance/drift/document-sequence-synced";
@@ -112,6 +113,7 @@ export const CHECKS: Check[] = [
   noDbClientInService,
   noUnscopedKyselyWrite,
   noMissingAuditColumn,
+  storageKeyFileName,
   stampMatchesColumns,
   noDiscardedQueryError,
   mesUnitWriteResolvesUnit,
