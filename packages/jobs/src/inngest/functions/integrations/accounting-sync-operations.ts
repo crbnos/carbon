@@ -32,6 +32,7 @@
  */
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import {
+  DAILY_SUMMARY_PROVIDERS,
   AccountingAuthError,
   type AccountingEntityType,
   type BatchSyncResult,
@@ -999,8 +1000,11 @@ export async function drainSyncOperations(args: {
   //   entity type — covers legacy Pending rows with no granularity stamp;
   // - v3: otherwise hold only journal ops stamped granularity
   //   "daily-summary"; individual ones drain right here in the event path.
+  // A provider without the consolidation cron holds nothing for it: what it
+  // held, it held for ever.
+  const consolidates = DAILY_SUMMARY_PROVIDERS.has(args.integration);
   const excludeEntityTypes: AccountingEntityType[] | undefined =
-    postingSyncSettings.consolidation === "daily"
+    consolidates && postingSyncSettings.consolidation === "daily"
       ? ["journalEntry"]
       : undefined;
 
@@ -1015,7 +1019,7 @@ export async function drainSyncOperations(args: {
           }
         : excludeEntityTypes
           ? { excludeEntityTypes }
-          : { holdDailySummaryJournalEntries: true })
+          : { holdDailySummaryJournalEntries: consolidates })
     });
 
     if (claimed.error) {

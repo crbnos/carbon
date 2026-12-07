@@ -24025,6 +24025,9 @@ msgstr "Publié par"
 msgid "Posted hours"
 msgstr "Heures comptabilisées"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "Les écritures comptabilisées avec ces types de source se synchronisent toujours. La synthèse quotidienne regroupe les écritures d'une journée en une entrée de fournisseur par compte."
 

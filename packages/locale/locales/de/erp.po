@@ -24025,6 +24025,9 @@ msgstr "Gepostet von"
 msgid "Posted hours"
 msgstr "Gebuchte Stunden"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "Gebuchte Buchungssätze mit diesen Quellentypen werden immer synchronisiert. Die tägliche Zusammenfassung gruppiert die Buchungssätze eines Tages in einen Provider-Eintrag pro Konto."
 

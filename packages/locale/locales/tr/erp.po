@@ -24025,6 +24025,9 @@ msgstr "Gönderen"
 msgid "Posted hours"
 msgstr "Muhasebeleştirilmiş saatler"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "Bu kaynak türlerine sahip Muhasebeleştirildi Muhasebe fişleri her zaman senkronize olur. Günlük özet, bir günün Muhasebe fişlerini hesap başına bir sağlayıcı giriş halinde gruplandırır."
 

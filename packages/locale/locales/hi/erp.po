@@ -24025,6 +24025,9 @@ msgstr "द्वारा पोस्ट किया गया"
 msgid "Posted hours"
 msgstr "पोस्ट किए गए घंटे"
 
+msgid "Posted journals with these source types always sync, one provider entry each."
+msgstr ""
+
 msgid "Posted journals with these source types always sync. Daily summary groups a day's journals into one provider entry per account."
 msgstr "पोस्ट किए गए जर्नल इन स्रोत प्रकारों के साथ हमेशा सिंक करते हैं। दैनिक सारांश एक दिन के जर्नल को प्रति खाते में एक प्रदाता प्रविष्टि में समूहित करता है।"
 

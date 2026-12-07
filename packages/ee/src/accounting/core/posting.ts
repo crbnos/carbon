@@ -903,6 +903,12 @@ export function addDaysToIsoDate(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Providers whose journals can go as a daily summary. Only Xero has the
+ * consolidation cron; elsewhere a journal held for it waited for ever.
+ */
+export const DAILY_SUMMARY_PROVIDERS: ReadonlySet<string> = new Set(["xero"]);
+
 export type PeriodLockEvaluation =
   | { locked: false }
   | {

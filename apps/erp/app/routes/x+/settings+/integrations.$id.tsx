@@ -23,6 +23,7 @@ import {
   resolveIntegrationTopology
 } from "@carbon/ee";
 import {
+  DAILY_SUMMARY_PROVIDERS,
   buildDimensionValueMappingEntityId,
   buildTaxCodeMappingEntityId,
   computeUnmappedTaxCodes,
@@ -1940,6 +1941,7 @@ export default function IntegrationRoute() {
           policy={postingSync.policy}
           mappingReadiness={postingSync.mappingReadiness}
           delegatedFamilies={postingSync.delegatedFamilies}
+          dailySummary={DAILY_SUMMARY_PROVIDERS.has(integrationId ?? "")}
         />
       )
     });
