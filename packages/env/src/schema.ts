@@ -453,7 +453,8 @@ export const schema = define({
   },
   QUICKBOOKS_WEBHOOK_SECRET: {
     group: "quickbooks",
-    description: "Unused; the webhook reads QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN",
+    description:
+      "Intuit webhook verifier token: checks the signature of inbound QuickBooks webhooks",
     secret: true
   },
 
