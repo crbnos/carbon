@@ -40,6 +40,9 @@ msgstr ", in esecuzione"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "«{0}» richiede una correzione su questa unità."
 
+msgid "\"{column}\" is required."
+msgstr "\"{column}\" è obbligatorio."
+
 msgid "(Inactive)"
 msgstr "(Inattivo)"
 
@@ -157,6 +160,12 @@ msgstr "{0} Scartati"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, campione {sample}"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} non corrisponde a un \"{target}\" esistente."
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} non corrisponde a un record esistente."
 
 msgid "{companyName} logo"
 msgstr "Logo di {companyName}"
@@ -278,6 +287,21 @@ msgstr "Un colore imposta l'accento. I temi sfumati e in tinta unita colorano an
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Un completamento precedente non è terminato. Riprovare riprende i passaggi rimanenti — le quantità non vengono conteggiate due volte."
+
+msgid "A record with these values already exists."
+msgstr "Un record con questi valori già esiste."
+
+msgid "A record with this {columns} already exists."
+msgstr "Un record con questo {columns} già esiste."
+
+msgid "A referenced record does not exist."
+msgstr "Un record di riferimento non esiste."
+
+msgid "A required field was missing."
+msgstr "Mancava un campo obbligatorio."
+
+msgid "A value is not valid."
+msgstr "Un valore non è valido."
 
 msgid "About"
 msgstr "Informazioni"
@@ -434,6 +458,9 @@ msgstr "Assegna unità"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Un’altra app sta usando la fotocamera. Chiudila e riprova, oppure scegli invece un file."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Any part"
 msgstr "Qualsiasi componente"
@@ -1554,6 +1581,12 @@ msgstr "Scaricamento in corso"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Scaricamento in corso. Altri {waiting} scansionati."
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "È ancora utilizzato da un record \"{table}\"; rimuovi prima quello."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "Italic"
 msgstr "Corsivo"
 
@@ -2031,6 +2064,9 @@ msgstr "Nessuna corrispondenza"
 
 msgid "No matches. Type to create one."
 msgstr "Nessuna corrispondenza. Digita per crearne una."
+
+msgid "No matching record was found."
+msgstr "Nessun record corrispondente è stato trovato."
 
 msgid "No matching time"
 msgstr "Nessun orario corrispondente"
@@ -3508,6 +3544,9 @@ msgstr "Il cambiamento e il suo motivo vengono conservati nella cronologia del f
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "La quantità completata per questa operazione è inferiore alla quantità richiesta di {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "La data è precedente alla finestra di voce. Il motivo viene conservato con la voce."
 
@@ -3552,6 +3591,12 @@ msgstr "Il lotto sarà comunque disposizionato, ma non è possibile creare un NC
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Il timer e il completamento sono condivisi da tutti gli {0} ordini di produzione. I passi, i materiali e i file qui sono di questo ordine di produzione."
+
+msgid "The values break a rule on this record."
+msgstr "I valori violano una regola su questo record."
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "I valori violano la regola «{constraint}»."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Le loro viste sono state rimosse da questo passo. Restano associate al record."
@@ -3995,6 +4040,12 @@ msgstr "Puoi ancora iniziare questa operazione."
 msgid "You can't work on this operation"
 msgstr "Non puoi lavorare su questa operazione"
 
+msgid "You do not have permission to do this"
+msgstr "Non hai l'autorizzazione per farlo"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "Non hai l'autorizzazione per modificare questo record, o non esiste più."
+
 msgid "You don't have the {processName} ability"
 msgstr "Non hai la competenza {processName}"
 
@@ -4015,6 +4066,9 @@ msgstr "La tua foto"
 
 msgid "Your profile could not be loaded."
 msgstr "Il tuo profilo non ha potuto essere caricato."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "La tua sessione è stata bloccata a causa dell'inattività."

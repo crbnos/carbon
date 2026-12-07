@@ -282,6 +282,9 @@ class Context implements ServiceContext {
   ): Promise<Settled<R>> {
     const pg = this.handles.pg();
     if (pg.isTransaction) {
+      // A throw is not caught here: a failed statement has aborted the outer
+      // transaction, and a caller that read it as an Err and went on would
+      // commit nothing while its operation reported success.
       const joined = this.inTransaction
         ? this
         : new Context(this.handles, this.nested, true);
@@ -509,9 +512,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 
     const error = await withDetail(ctx, refusal(outcome.error), parsed.data);
     if (error.category === "internal" || databaseRefusal(error.cause)) {
-      // A refusal the caller caused is expected traffic; a 5xx (the
-      // database unavailable) is still an error.
-      logger[error.status < 500 ? "warning" : "error"](
+      logger[logLevel(error, error.cause)](
         "Service function failed: {message}: {error}",
         {
           message: error.message,
@@ -529,6 +530,20 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
     input: definition.input,
     permission
   });
+}
+
+/**
+ * A refusal the caller caused is expected traffic: a warning. A 5xx (the
+ * database unavailable) is an error, and so is contention (a deadlock, a
+ * serialization failure, a lock timeout): it answers 409, but its rate is the
+ * server's to watch.
+ */
+function logLevel(
+  refused: { status: number } | null,
+  cause: unknown
+): "warning" | "error" {
+  if (!refused || refused.status >= 500) return "error";
+  return classify(cause)?.kind === "contention" ? "error" : "warning";
 }
 
 /**

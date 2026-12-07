@@ -38,6 +38,9 @@ msgstr ", 반올림됨. 정확한 금액 표시"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\"는(은) 선택한 표면에서 가용하지 않습니다. 다른 필드를 선택하세요."
 
+msgid "\"{column}\" is required."
+msgstr "「{column}」은(는) 필수입니다."
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\"에는 {childCount}개의 직접 중첩 보관 단위가 있습니다. 이를 삭제하면 해당 단위 및 그 아래의 모든 항목도 삭제됩니다. 이 작업은 실행 취소할 수 없습니다."
 
@@ -944,6 +947,12 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "{columnLabel} 정렬 옵션"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns}는 기존 「{target}」과(와) 일치하지 않습니다."
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns}는 기존 레코드와 일치하지 않습니다"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}개/{quantity}개"
@@ -2384,8 +2393,17 @@ msgstr "입고의 상태가 변경되었습니다"
 msgid "A receipt's supplier changes"
 msgstr "입고의 공급업체가 변경됩니다."
 
+msgid "A record with these values already exists."
+msgstr "이 값을 가진 레코드가 이미 존재합니다."
+
+msgid "A record with this {columns} already exists."
+msgstr "이 {columns}을(를) 가진 레코드가 이미 존재합니다."
+
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "반복 라인은 매 기간마다 요금으로 청구되고, 일회성 라인은 한 번만 청구됩니다."
+
+msgid "A referenced record does not exist."
+msgstr "참조된 레코드가 존재하지 않습니다."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "임차 계약을 활성화하려면 회사의 기본 통화여야 합니다. 먼저 계약 통화를 변경하세요."
@@ -2395,6 +2413,9 @@ msgstr "5개의 ASC 842 리스 테스트 중 하나라도 충족하는 임차로
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "반품의 교체 주문에 무료 교체 제품이 추가됩니다. 배송할 때 그 원가는 보증 비용으로 전기됩니다. 이후 기존 부품을 스크랩하세요."
+
+msgid "A required field was missing."
+msgstr "필수 필드가 누락되었습니다."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "반품 수권(RMA)은 고객이 교환, 교체 또는 수리를 위해 상품을 반품할 수 있도록 허가합니다."
@@ -2650,6 +2671,9 @@ msgstr "사용자가 맞출 수 없는 수주 날짜를 유지합니다"
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "사용자는 상품을 수령할 때 각 배치 또는 시리얼의 유통기한을 기록합니다. 공급업체가 다른 유통기한을 가진 로트로 배송할 때 사용합니다."
+
+msgid "A value is not valid."
+msgstr "값이 유효하지 않습니다."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "변동 요금(마일리지 초과, 손상, 배송, 청소)은 계약의 다음 송장에 청구됩니다."
@@ -4355,6 +4379,9 @@ msgstr "렌트가 할인되는 연간 요율"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "연간. 회사의 증분 차입 이율부터 시작합니다."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "그룹 내 다른 회사에 거래 내역이 있습니다"
@@ -16843,6 +16870,12 @@ msgstr "승인되었지만 적용할 수 없습니다. 다시 열어 이 행을 
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "곧 제공될 예정입니다. 회사에 설정하려면 Carbon에 문의하세요."
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "「{table}」 레코드에서 아직 사용 중입니다. 먼저 제거하세요."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "공급업체 쪽 장부는 전혀 건드리지 않습니다. 먼저 이 발주의 출하와 선급금을 무효 처리하고, 매입 송장에서 이 발주의 라인을 제거하세요. 그렇게 하기 전까지는 거부됩니다."
 
@@ -20798,6 +20831,9 @@ msgstr "일치하는 항목이 없습니다. 입력하여 하나를 생성하세
 
 msgid "No matching operations"
 msgstr "일치하는 공정이 없습니다"
+
+msgid "No matching record was found."
+msgstr "일치하는 레코드를 찾을 수 없습니다."
 
 msgid "No matching time"
 msgstr "일치하는 시간 없음"
@@ -31945,6 +31981,9 @@ msgstr "매일 실행은 판매로 처리된 개만 청구합니다. 나머지 �
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "재고가 이 아래로 내려가지 않기를 원하는 점선 임계값입니다."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "작업 지시의 수량이 필요한 날짜 — 지연이 측정되는 척도이며(마감일 유형 포함) 작업 지시가 용량을 요청하는 순서입니다. 배치 앵커가 아닙니다. 마감일이 없는 작업 지시도 일정이 잡힙니다."
 
@@ -33086,6 +33125,12 @@ msgstr "이 그룹에 속한 사용자입니다. 그룹 범위의 권한과 알�
 
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "전환일 이전 날짜의 원가 계층 가치: <0/>"
+
+msgid "The values break a rule on this record."
+msgstr "값이 이 기록의 규칙을 위반합니다."
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "값이 규칙 «{constraint}»를 위반합니다."
 
 msgid "The version of the new document"
 msgstr "새 문서의 버전"
@@ -36927,11 +36972,17 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "주문 수량 {jobQuantity}개보다 여분 {leftoverQuantity}개의 {0}을(를) 더 완료했습니다. 이 여분의 {0}을(를) 어떻게 하시겠습니까?"
 
+msgid "You do not have permission to do this"
+msgstr "이를 수행할 권한이 없습니다"
+
 msgid "You do not have permission to do this on every matching row."
 msgstr "일치하는 모든 행에서 이를 수행할 권한이 없습니다."
 
 msgid "You do not have permission to edit workflows"
 msgstr "워크플로우를 편집할 권한이 없습니다."
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "이 기록을 변경할 권한이 없거나 더 이상 존재하지 않습니다."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "이 자재 명세서를 편집할 권한이 없습니다."
@@ -37089,6 +37140,9 @@ msgstr "실제 데이터가 로드되었고 샘플을 확인하여 승인했습�
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "사유와 결정 내용은 감사 로그에 기록됩니다."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "세션이 비활성으로 인해 잠겼습니다."

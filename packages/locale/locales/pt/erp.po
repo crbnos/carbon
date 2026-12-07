@@ -38,6 +38,9 @@ msgstr ", arredondado. Mostrar o valor exato"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" não está disponível na(s) superfície(s) selecionada(s). Escolha outro campo."
 
+msgid "\"{column}\" is required."
+msgstr "«{column}» é obrigatório."
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" tem {childCount} unidades de armazenamento aninhadas diretas. Deletá-la também excluirá essas unidades e tudo que está abaixo delas. Isso não pode ser desfeito."
 
@@ -944,6 +947,12 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "Opções de ordenação de {columnLabel}"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} não corresponde a um «{target}» existente."
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} não corresponde a um registro existente."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} de {quantity}"
@@ -2384,8 +2393,17 @@ msgstr "O status de um recebimento muda"
 msgid "A receipt's supplier changes"
 msgstr "O fornecedor de um recebimento muda"
 
+msgid "A record with these values already exists."
+msgstr "Um registro com esses valores já existe."
+
+msgid "A record with this {columns} already exists."
+msgstr "Um registro com este {columns} já existe."
+
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Uma linha recorrente cobra a cada período em sua taxa; uma linha única cobra uma vez."
+
+msgid "A referenced record does not exist."
+msgstr "Um registro referenciado não existe."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Um contrato de aluguel deve estar na moeda base da empresa para ser ativado. Altere primeiro a moeda do contrato."
@@ -2395,6 +2413,9 @@ msgstr "Um aluguel que atende a qualquer um dos cinco testes de aluguel ASC 842,
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Uma substituição sem custo é adicionada à ordem de substituição da devolução. Seu custo vai para despesa de garantia quando é enviada. Refugue a unidade antiga depois."
+
+msgid "A required field was missing."
+msgstr "Um campo obrigatório estava ausente."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "Uma autorização de devoluções (RMA) autoriza um cliente a devolver produtos para crédito, reposição ou reparo."
@@ -2650,6 +2671,9 @@ msgstr "Um usuário mantém uma data de pedido de venda que não pode ser cumpri
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Um usuário registra a validade em cada lote de produção ou serial quando as mercadorias são recebidas. Use quando fornecedores enviam lotes com datas de validade diferentes."
+
+msgid "A value is not valid."
+msgstr "Um valor não é válido."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Uma cobrança variável — excesso de quilometragem, dano, entrega, limpeza — é faturada na próxima fatura do contrato."
@@ -4355,6 +4379,9 @@ msgstr "Taxa anual com a qual o aluguel é descontado"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Anual. Começa a partir da taxa de empréstimo incremental da empresa."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "Outra empresa do grupo tem transações"
@@ -16843,6 +16870,12 @@ msgstr "Está aprovado mas não pode aplicar. Reabra-o, verifique estas linhas, 
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Ela estará disponível em breve. Entre em contato com a Carbon para configurá-la para sua empresa."
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "Ainda é usado por um registro «{table}»; remova esse primeiro."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nunca mexe no lado do fornecedor nos livros contábeis. Anule primeiro as remessas e os adiantamentos do pedido e remova suas linhas das faturas de compra. A operação é recusada até que você faça isso."
 
@@ -20798,6 +20831,9 @@ msgstr "Nenhuma correspondência. Digite para criar uma."
 
 msgid "No matching operations"
 msgstr "Nenhuma operação correspondente"
+
+msgid "No matching record was found."
+msgstr "Nenhum registro correspondente foi encontrado."
 
 msgid "No matching time"
 msgstr "Nenhum horário correspondente"
@@ -31945,6 +31981,9 @@ msgstr "A execução diária fatura apenas as unidades tratadas como venda. Use 
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "O limite tracejado abaixo do qual você não deseja que o inventário caia."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "A data em que a quantidade de uma ordem de produção é necessária — a medida contra a qual a latência é medida e (com Tipo de Prazo) a ordem em que as ordens de produção reivindicam capacidade. Não é uma âncora de colocação; uma ordem de produção sem data de vencimento ainda é programada."
 
@@ -33086,6 +33125,12 @@ msgstr "Os usuários neste grupo; permissões e notificações com escopo de gru
 
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "O valor das camadas de custo com data anterior à virada: <0/>"
+
+msgid "The values break a rule on this record."
+msgstr "Os valores violam uma regra neste registro."
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "Os valores violam a regra „{constraint}\"."
 
 msgid "The version of the new document"
 msgstr "A versão do novo documento"
@@ -36927,11 +36972,17 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "Você concluiu {leftoverQuantity} {0} a mais do que a quantidade solicitada de {jobQuantity}. O que você gostaria de fazer com as peças extras?"
 
+msgid "You do not have permission to do this"
+msgstr "Você não tem permissão para fazer isso"
+
 msgid "You do not have permission to do this on every matching row."
 msgstr "Você não tem permissão para fazer isso em cada linha correspondente."
 
 msgid "You do not have permission to edit workflows"
 msgstr "Você não tem permissão para editar fluxos de trabalho"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "Você não tem permissão para alterar este registro, ou ele não existe mais."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "Você não tem permissão para editar esta lista de materiais."
@@ -37089,6 +37140,9 @@ msgstr "Os seus dados reais foram carregados e você verificou uma amostra e apr
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "Seu motivo e a decisão são mantidos no log de auditoria."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "A sua sessão foi bloqueada após inatividade."

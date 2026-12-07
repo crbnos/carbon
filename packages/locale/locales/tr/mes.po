@@ -40,6 +40,9 @@ msgstr ", çalışıyor"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "Bu adet için “{0}” düzeltme gerektiriyor."
 
+msgid "\"{column}\" is required."
+msgstr "\"{column}\" gereklidir."
+
 msgid "(Inactive)"
 msgstr "(Pasif)"
 
@@ -157,6 +160,12 @@ msgstr "{0} Hurdaya Çıkarılmış"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, örnek {sample}"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} mevcut bir \"{target}\" ile eşleşmiyor."
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} mevcut bir kayıt ile eşleşmiyor."
 
 msgid "{companyName} logo"
 msgstr "{companyName} logosu"
@@ -278,6 +287,21 @@ msgstr "Renk vurguyu belirler. Gradyan ve düz temalar gezinmeyi, kenar çubuğu
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "Önceki bir tamamlanma işlemi bitmedi. Yeniden deneme kalan adımları devam ettirir — miktarlar çifte sayılmaz."
+
+msgid "A record with these values already exists."
+msgstr "Bu değerlere sahip bir kayıt zaten mevcut."
+
+msgid "A record with this {columns} already exists."
+msgstr "Bu {columns} ile bir kayıt zaten mevcut."
+
+msgid "A referenced record does not exist."
+msgstr "Referans verilen bir kayıt mevcut değil."
+
+msgid "A required field was missing."
+msgstr "Gerekli bir alan eksik."
+
+msgid "A value is not valid."
+msgstr "Bir değer geçerli değil."
 
 msgid "About"
 msgstr "Hakkında"
@@ -434,6 +458,9 @@ msgstr "Birimleri tahsis et"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Any part"
 msgstr "Herhangi bir parça"
@@ -1554,6 +1581,12 @@ msgstr "Çıkış yapılıyor"
 msgid "Issuing. {waiting} more scanned."
 msgstr "Çıkış yapılıyor. {waiting} adet daha tarandı."
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "Hala bir \"{table}\" kaydı tarafından kullanılıyor; önce bunu kaldırın."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "Italic"
 msgstr "İtalik"
 
@@ -2031,6 +2064,9 @@ msgstr "Eşleşme yok"
 
 msgid "No matches. Type to create one."
 msgstr "Eşleşme yok. Bir tane oluşturmak için yazın."
+
+msgid "No matching record was found."
+msgstr "Eşleşen bir kayıt bulunamadı."
 
 msgid "No matching time"
 msgstr "Eşleşen saat yok"
@@ -3508,6 +3544,9 @@ msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Bu işlem için tamamlanan miktar, gerekli miktar olan {targetQuantity}'dan azdır."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Tarih giriş penceresinden önce. Neden giriş ile tutulur."
 
@@ -3552,6 +3591,12 @@ msgstr "Lot yine de işleme tabi tutulacak, ancak en az bir Sorun Türü yapıla
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Zamanlayıcı ve tamamlama tüm {0} iş emirleri tarafından paylaşılır. Buradaki adımlar, malzemeler ve dosyalar bu iş emrinin kendisinindir."
+
+msgid "The values break a rule on this record."
+msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Bu fotoğrafların görünümleri bu adımdan kaldırıldı. Kayıtta kalmaya devam ederler."
@@ -3995,6 +4040,12 @@ msgstr "Bu operasyonu yine de başlatabilirsiniz."
 msgid "You can't work on this operation"
 msgstr "Bu operasyonda çalışamazsınız"
 
+msgid "You do not have permission to do this"
+msgstr "Bunu yapmak için izniniz yok"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "Bu kaydı değiştirmek için izniniz yok veya artık mevcut değil."
+
 msgid "You don't have the {processName} ability"
 msgstr "{processName} yetkinliğiniz yok"
 
@@ -4015,6 +4066,9 @@ msgstr "Fotoğrafınız"
 
 msgid "Your profile could not be loaded."
 msgstr "Profiliniz yüklenemedi."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Oturumunuz hareketsizlik nedeniyle kilitlendi."
