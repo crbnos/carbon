@@ -52,6 +52,7 @@ import {
   netJournalLinesPerAccount,
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
+  RATE_LIMITED_ERROR_CODE,
   RatelimitError,
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
@@ -94,6 +95,20 @@ const MAX_DRAIN_ITERATIONS = 25;
  * resets the loop deliberately.
  */
 export const MAX_SYNC_OPERATION_ATTEMPTS = 10;
+
+/**
+ * The claims an operation may take before it parks ATTEMPTS_EXHAUSTED. A
+ * claim the provider throttled was spent waiting, not failing: a large
+ * burst re-claims each row several times. A throttled row keeps a ceiling,
+ * so a crash loop after a throttle still stops.
+ */
+export function attemptCap(
+  operation: Pick<SyncOperation, "errorCode">
+): number {
+  return operation.errorCode === RATE_LIMITED_ERROR_CODE
+    ? MAX_SYNC_OPERATION_ATTEMPTS * 3
+    : MAX_SYNC_OPERATION_ATTEMPTS;
+}
 
 /**
  * The sync jobs run with a service-role client, but ledger rows need a
@@ -1039,7 +1054,7 @@ export async function drainSyncOperations(args: {
     // provider call every drain.
     const workable: SyncOperation[] = [];
     for (const operation of claimed.data) {
-      if (operation.attemptCount > MAX_SYNC_OPERATION_ATTEMPTS) {
+      if (operation.attemptCount > attemptCap(operation)) {
         summary.failed++;
         await failOperation(args.client, {
           id: operation.id,

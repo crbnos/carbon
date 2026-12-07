@@ -515,6 +515,9 @@ export async function claimPendingOperations(
   return { data: claimed, error: null };
 }
 
+/** The code a throttled claim leaves on the rows it hands back. */
+export const RATE_LIMITED_ERROR_CODE = "RATE_LIMITED";
+
 /**
  * The claim stamp that makes an In Flight operation claimable again after
  * `retryAfterSeconds` instead of the full stale window. The wait is clamped
@@ -537,9 +540,10 @@ export function deferredClaimStamp(
 
 /**
  * Hand back operations a drain claimed but could not finish because the
- * provider throttled it: they stay In Flight and become claimable once the
- * provider's wait has passed. A row closed or claimed again since keeps its
- * state: only rows still holding this claim's stamp move.
+ * provider throttled it: they stay In Flight, marked RATE_LIMITED, and
+ * become claimable once the provider's wait has passed. A row closed or
+ * claimed again since keeps its state: only rows still holding this claim's
+ * stamp move.
  *
  * @returns the error, if the write failed.
  */
@@ -562,7 +566,12 @@ export async function deferClaimedOperations(
   let deferred = 0;
   for (const [claimedAt, ids] of byClaim) {
     const { data, error } = await syncOperationTable(client)
-      .update({ lastAttemptAt: stamp, updatedAt: new Date().toISOString() })
+      .update({
+        lastAttemptAt: stamp,
+        errorCode: RATE_LIMITED_ERROR_CODE,
+        errorMessage: `Rate limited by the accounting provider; retrying after ${args.retryAfterSeconds} s`,
+        updatedAt: new Date().toISOString()
+      })
       .eq("companyId", args.companyId)
       .eq("status", "In Flight")
       .eq("lastAttemptAt", claimedAt)

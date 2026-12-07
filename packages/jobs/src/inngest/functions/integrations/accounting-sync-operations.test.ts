@@ -20,6 +20,7 @@ import {
   getPullIdempotencyScope,
   getSweepFloorDate,
   getSyncOperationCloseDecision,
+  attemptCap,
   getSyncOperationFailureRecord,
   getSyncOperationIdempotencyKey,
   getUtcDateString,
@@ -1321,5 +1322,17 @@ describe("shouldEnqueueMissingDocument", () => {
         `latest ${status} must not re-enqueue`
       ).toBe(false);
     }
+  });
+});
+
+// Live: in a burst of 120 invoices one row took the full ten claims, all
+// but one of them throttled; a larger burst would have parked rows Failed.
+describe("attemptCap", () => {
+  it.each([
+    [null, 10],
+    ["DOCUMENT_NUMBER_CONFLICT", 10],
+    ["RATE_LIMITED", 30]
+  ])("a row last marked %s may take %i claims", (errorCode, cap) => {
+    expect(attemptCap({ errorCode })).toBe(cap);
   });
 });

@@ -436,5 +436,10 @@ describe("deferClaimedOperations", () => {
       "2026-12-04T09:59:50.000+00:00",
       claim
     ]);
+    expect(rows[0]).toMatchObject({
+      errorCode: "RATE_LIMITED",
+      errorMessage:
+        "Rate limited by the accounting provider; retrying after 60 s"
+    });
   });
 });
