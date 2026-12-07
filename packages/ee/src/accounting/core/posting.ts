@@ -711,7 +711,11 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // The provider already has a document with this number for another party
   // or amount: creating one more would duplicate the number. A person links
   // or renumbers it.
-  "DOCUMENT_NUMBER_CONFLICT"
+  "DOCUMENT_NUMBER_CONFLICT",
+  // The provider changed a record after Carbon recorded it (a payment's
+  // amount edited there). Carbon does not rewrite a posted record: a person
+  // voids and records it again, or undoes the change in the provider.
+  "PROVIDER_CHANGED"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

@@ -13,6 +13,7 @@ import { paymentStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { now as currentTime } from "@internationalized/date";
 import { createMappingService } from "./external-mapping";
+import { JournalEntrySyncError, type JournalEntrySyncFailure } from "./posting";
 
 /**
  * Family-agnostic payment-application core. Providers normalize their native
@@ -375,6 +376,35 @@ export function planPaymentDraft(
  * Unmapped linked documents are silently dropped (ownership skip); if NONE map,
  * throws — shouldSync should have skipped the change before reaching here.
  */
+/** Providers whose pulled payments are checked against what Carbon recorded. */
+export const PAYMENT_CHANGE_CHECK_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
+ * The Warning for a provider payment whose amount no longer matches what
+ * Carbon recorded from it, or null when it still does. Amounts compare to
+ * the cent.
+ */
+export function providerPaymentChange(args: {
+  providerId: string;
+  paymentRemoteId: string;
+  recorded: number;
+  remoteTotal: number;
+}): JournalEntrySyncFailure | null {
+  if (round(args.recorded, 2) === round(args.remoteTotal, 2)) return null;
+  return {
+    errorCode: "PROVIDER_CHANGED",
+    warning: true,
+    message: `Payment ${args.paymentRemoteId} now totals ${args.remoteTotal} in the accounting provider, but Carbon recorded ${args.recorded}: void the Carbon payment and record it again, or undo the change there`,
+    metadata: {
+      providerId: args.providerId,
+      recorded: args.recorded,
+      remoteTotal: args.remoteTotal
+    }
+  };
+}
+
 export async function upsertLocalPaymentDraft(
   tx: KyselyTx,
   args: UpsertPaymentDraftArgs
@@ -466,11 +496,47 @@ export async function upsertLocalPaymentDraft(
   const existingPayment = existingPaymentId
     ? await tx
         .selectFrom("payment")
-        .select(["id", "status"])
+        .select(["id", "status", "totalAmount"])
         .where("id", "=", existingPaymentId)
         .where("companyId", "=", companyId)
         .executeTakeFirst()
     : null;
+
+  // A posted payment is never re-drafted, so an amount edited in the
+  // provider afterwards was dropped while the row read Completed.
+  if (
+    existingPayment?.status === "Posted" &&
+    normalized.status === "settled" &&
+    PAYMENT_CHANGE_CHECK_PROVIDERS.has(providerId)
+  ) {
+    const fanOutTarget =
+      existingMapping?.entityId?.split(SETTLEMENT_KEY_SEPARATOR)[1] ?? null;
+    let recorded = Number(existingPayment.totalAmount);
+    if (fanOutTarget) {
+      const settlement = await tx
+        .selectFrom("invoiceSettlement")
+        .select("sourceAmount")
+        .where("paymentId", "=", existingPayment.id)
+        .where("companyId", "=", companyId)
+        .where((eb) =>
+          eb.or([
+            eb("targetSalesInvoiceId", "=", fanOutTarget),
+            eb("targetPurchaseInvoiceId", "=", fanOutTarget)
+          ])
+        )
+        .executeTakeFirst();
+      if (settlement?.sourceAmount != null) {
+        recorded = Number(settlement.sourceAmount);
+      }
+    }
+    const changed = providerPaymentChange({
+      providerId,
+      paymentRemoteId: normalized.paymentRemoteId,
+      recorded,
+      remoteTotal: normalized.amount
+    });
+    if (changed) throw new JournalEntrySyncError(changed);
+  }
 
   const currencyCodes = [
     normalized.currencyCode,

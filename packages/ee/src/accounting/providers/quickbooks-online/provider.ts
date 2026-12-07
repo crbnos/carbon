@@ -46,7 +46,10 @@ import {
   qboTaxDirections,
   qboTaxOptions
 } from "./entities/invoice-tax";
-import { buildQboPaymentSyncChange } from "./entities/payment";
+import {
+  buildQboPaymentSyncChange,
+  getQboPaymentLinkedDocuments
+} from "./entities/payment";
 import {
   parseQboDate,
   Qbo,
@@ -1987,6 +1990,12 @@ export class QboProvider extends BaseProvider {
       return null;
     }
 
+    const alsoRemoteIds = getQboPaymentLinkedDocuments(
+      remote,
+      family === "ap" ? "Bill" : "Invoice"
+    )
+      .map((doc) => doc.remoteId)
+      .filter((id) => id !== built.documentRemoteId);
     return {
       entityType: "payment",
       remoteId: built.entityId,
@@ -1995,7 +2004,8 @@ export class QboProvider extends BaseProvider {
         entry.lastUpdatedTime,
       dependsOnMapping: {
         entityType: family === "ap" ? "bill" : "invoice",
-        remoteId: built.documentRemoteId
+        remoteId: built.documentRemoteId,
+        ...(alsoRemoteIds.length > 0 ? { alsoRemoteIds } : {})
       }
     };
   }

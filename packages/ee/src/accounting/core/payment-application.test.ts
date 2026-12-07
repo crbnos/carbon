@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   type NormalizedPayment,
   type PaymentDraftFacts,
-  planPaymentDraft
+  planPaymentDraft,
+  providerPaymentChange
 } from "./payment-application";
 
 // The reads and writes around the plan (tenant and provider scope, the
@@ -330,5 +331,31 @@ describe("planPaymentDraft", () => {
 
   it("refuses to void a payment Carbon never recorded", () => {
     expect(() => plan({ status: "void" })).toThrow("nothing to void");
+  });
+});
+
+describe("providerPaymentChange", () => {
+  // Live: a payment edited from 100 to 80 in QuickBooks left Carbon at 100
+  // with the pull row reading Completed.
+  it("warns when the provider's payment no longer totals what Carbon recorded", () => {
+    expect(
+      providerPaymentChange({
+        providerId: "quickbooks",
+        paymentRemoteId: "204",
+        recorded: 100,
+        remoteTotal: 80
+      })
+    ).toMatchObject({ errorCode: "PROVIDER_CHANGED", warning: true });
+  });
+
+  it("is quiet while the totals match to the cent", () => {
+    expect(
+      providerPaymentChange({
+        providerId: "quickbooks",
+        paymentRemoteId: "204",
+        recorded: 100,
+        remoteTotal: 100.001
+      })
+    ).toBeNull();
   });
 });

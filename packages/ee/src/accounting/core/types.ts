@@ -161,7 +161,16 @@ export interface ProviderChange {
    * ownership filter for providers whose org is shared by several Carbon
    * instances (e.g. Rillet payments on another subsidiary's invoices).
    */
-  dependsOnMapping?: { entityType: AccountingEntityType; remoteId: string };
+  dependsOnMapping?: {
+    entityType: AccountingEntityType;
+    remoteId: string;
+    /**
+     * Other documents the change also settles: it is kept when any one of
+     * them is mapped. A payment whose first line is a provider-only invoice
+     * still settles the Carbon invoice on its second.
+     */
+    alsoRemoteIds?: string[];
+  };
 }
 
 export interface ListChangesResult {

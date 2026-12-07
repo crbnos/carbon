@@ -301,11 +301,24 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     // local mapping means the bill/invoice belongs to another Carbon instance
     // or was created directly in QBO — a benign skip, not a failure.
     const docType = family === "ap" ? "bill" : "invoice";
-    const localDocId = await this.mappingService.getEntityId(
-      this.provider.id,
-      documentRemoteId,
-      docType
-    );
+    // Any settled document Carbon owns makes the payment Carbon's: its other
+    // lines settle provider-only documents and stay unapplied cash here.
+    const settled = context.remoteEntity
+      ? getQboPaymentLinkedDocuments(
+          context.remoteEntity,
+          family === "ap" ? "Bill" : "Invoice"
+        ).map((doc) => doc.remoteId)
+      : [];
+    const candidates = [...new Set([documentRemoteId, ...settled])];
+    let localDocId: string | null = null;
+    for (const remoteId of candidates) {
+      localDocId = await this.mappingService.getEntityId(
+        this.provider.id,
+        remoteId,
+        docType
+      );
+      if (localDocId) break;
+    }
     if (!localDocId) {
       return `QuickBooks Online ${docType} ${documentRemoteId} has no Carbon mapping — the payment belongs to another Carbon instance or to a ${docType} created directly in QuickBooks Online`;
     }

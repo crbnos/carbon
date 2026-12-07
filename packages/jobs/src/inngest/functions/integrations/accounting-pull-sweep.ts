@@ -113,6 +113,13 @@ const emptySummary = (): SweepSummary => ({
   cursorAdvancedTo: null
 });
 
+/** Every document a change depends on; any one mapped keeps it. */
+export function dependencyRemoteIds(
+  dependency: NonNullable<ProviderChange["dependsOnMapping"]>
+): string[] {
+  return [dependency.remoteId, ...(dependency.alsoRemoteIds ?? [])];
+}
+
 /**
  * Drop changes whose dependsOnMapping is absent from
  * externalIntegrationMapping. Batched per dependency entity type; a
@@ -130,14 +137,12 @@ export async function filterChangesByDependencyMapping(
   const dependentsByType = new Map<AccountingEntityType, Set<string>>();
   for (const change of args.changes) {
     if (!change.dependsOnMapping) continue;
+    const ids = dependencyRemoteIds(change.dependsOnMapping);
     const existing = dependentsByType.get(change.dependsOnMapping.entityType);
     if (existing) {
-      existing.add(change.dependsOnMapping.remoteId);
+      for (const id of ids) existing.add(id);
     } else {
-      dependentsByType.set(
-        change.dependsOnMapping.entityType,
-        new Set([change.dependsOnMapping.remoteId])
-      );
+      dependentsByType.set(change.dependsOnMapping.entityType, new Set(ids));
     }
   }
 
@@ -190,11 +195,14 @@ export async function filterChangesByDependencyMapping(
   const kept: ProviderChange[] = [];
   let dependencySkipped = 0;
   for (const change of args.changes) {
+    const mapped = change.dependsOnMapping
+      ? mappedByType.get(change.dependsOnMapping.entityType)
+      : undefined;
     if (
       change.dependsOnMapping &&
-      !mappedByType
-        .get(change.dependsOnMapping.entityType)
-        ?.has(change.dependsOnMapping.remoteId)
+      !dependencyRemoteIds(change.dependsOnMapping).some((id) =>
+        mapped?.has(id)
+      )
     ) {
       dependencySkipped++;
       continue;
