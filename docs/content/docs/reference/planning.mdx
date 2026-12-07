@@ -125,7 +125,7 @@ MRP suggests **Expedite** or **Defer** only when an open order lands more than t
 
 Two kinds of open order never get a change suggestion. An order due after the planning window (48 weeks) is outside what the check can judge, so it is left alone rather than offered for Cancel. An order that holds the item's safety stock or reorder point is never Cancelled, Decreased or Deferred; it can still be Expedited when demand needs it earlier.
 
-An order that is already overdue cannot be pulled in, so it is never Expedited. If it is still needed, it gets **Past Due** instead: it is always flagged ASAP and is chased on the order, never applied from planning. An overdue order that is not needed for a while still gets a Defer.
+An order that is already overdue cannot be pulled in, so it is never Expedited. If it is still needed, it gets **Past Due** instead: it is always flagged ASAP and is chased on the order, never applied from planning. The reschedule tolerance does not apply: one day late is past due. An overdue order that is not needed for a while still gets a Defer, and an overdue order that is still **"Planned"** keeps its **Release** instead. An order that is not overdue yet but is due sooner than its lead time away gets no suggestion when it lands late: it cannot be pulled in, so the shortfall becomes a new **Order** or **Make** instead.
 
 ## Planning ownership
 

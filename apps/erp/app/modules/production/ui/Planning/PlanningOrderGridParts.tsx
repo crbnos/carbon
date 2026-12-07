@@ -174,7 +174,6 @@ const QUANTITY_ACTION_TYPES: ReadonlySet<string> = new Set([
 const DATE_ACTION_TYPES: ReadonlySet<string> = new Set([
   "Expedite",
   "Defer",
-  "Past Due",
   "Release"
 ]);
 

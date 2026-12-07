@@ -212,9 +212,7 @@ describe("writePlanningActions", () => {
     expect(await actionsOf(other.companyId)).toEqual([]);
   });
 
-  // The natural key includes the type, so an overdue Planned order carries
-  // both the Past Due to chase and the Release of its document.
-  test("writes a Past Due beside the Release of the same order", async () => {
+  test("writes a Past Due on a purchase order line with its flags", async () => {
     const purchaseOrderLineId = await purchaseOrderLine(f, "overdue");
     await write([
       candidate({
@@ -222,8 +220,7 @@ describe("writePlanningActions", () => {
         type: "Past Due",
         isASAP: true,
         requiresManualAction: true
-      }),
-      candidate({ purchaseOrderLineId, type: "Release" })
+      })
     ]);
 
     const stored = await f.db
@@ -232,11 +229,8 @@ describe("writePlanningActions", () => {
       .where("companyId", "=", f.companyId)
       .where("purchaseOrderLineId", "=", purchaseOrderLineId)
       .execute();
-    // sorted here: Postgres orders an enum column by declaration, not by name
-    stored.sort((a, b) => a.type.localeCompare(b.type));
     expect(stored).toEqual([
-      { type: "Past Due", isASAP: true, requiresManualAction: true },
-      { type: "Release", isASAP: false, requiresManualAction: false }
+      { type: "Past Due", isASAP: true, requiresManualAction: true }
     ]);
   });
 

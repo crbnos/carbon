@@ -545,9 +545,60 @@ describe("deriveChangeActions", () => {
         supplierId: null,
         policyName: null,
         triggerValues: null,
-        reason: "Due 14 days ago and still required"
+        reason: "Overdue and still required"
       }
     ]);
+  });
+
+  // The order is partly surplus, but a frozen order cannot be cut back
+  // either: Past Due is its one action.
+  it("raises Past Due, not a Decrease, for an overdue order only partly needed", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [{ periodId: "p1", startDate: "2026-10-05", quantity: 4 }],
+      openOrders: [poLine("pol-1", 10, "2026-09-23")]
+    });
+    expect(actions.map((a) => a.type)).toEqual(["Past Due"]);
+  });
+
+  // Frozen by its lead time but not yet overdue: no Expedite can pull it in
+  // and it is not late, so it gets nothing, and the need it misses becomes
+  // new supply (`firstNeedPeriodByOrder`).
+  it("raises nothing for a frozen order that is late but not yet overdue", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      leadTimeDays: 14,
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      // due in 3 days, 11 days inside its lead time
+      openOrders: [poLine("pol-1", 10, "2026-10-10")]
+    });
+    expect(actions).toEqual([]);
+  });
+
+  // An unreleased document is not being made or shipped: its ASAP Release
+  // is the action, and a Past Due beside it would hide it in the drawer.
+  it("keeps the Release of an overdue Planned document instead of a Past Due", () => {
+    const actions = deriveChangeActions({
+      ...coverage,
+      todayDate: "2026-10-07",
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      openOrders: [
+        {
+          ...poLine("pol-1", 10, "2026-09-23"),
+          release: { date: "2026-09-16", dueDate: "2026-09-23", leadTime: 7 }
+        }
+      ]
+    });
+    expect(actions).toEqual([]);
   });
 
   it("raises Past Due for an overdue order needed within the tolerance", () => {
@@ -576,7 +627,7 @@ describe("deriveChangeActions", () => {
     expect(actions[0]).toMatchObject({
       type: "Past Due",
       jobId: "job-1",
-      reason: "Due 6 days ago and still required"
+      reason: "Overdue and still required"
     });
   });
 
