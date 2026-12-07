@@ -259,6 +259,36 @@ describe("QboProvider retried creates", () => {
     ]);
   });
 
+  // Live: two invoices for one new customer a second apart; the second
+  // create of the customer was answered 425 and the invoice stayed Failed.
+  it("waits and replays a create whose requestid is still in flight", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({}, 425))
+        .mockResolvedValueOnce(
+          jsonResponse({
+            Customer: { Id: "59", SyncToken: "0", DisplayName: "NovaSat" }
+          })
+        );
+      const { provider } = makeProvider();
+
+      const created = provider.createCustomer(
+        { DisplayName: "NovaSat" } as never,
+        stable
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+
+      await expect(created).resolves.toMatchObject({ Id: "59" });
+      expect(requestIds()).toEqual([
+        toQboRequestId(stable),
+        toQboRequestId(stable)
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // QuickBooks answers a create in closed books with 6200 and an update with
   // 6210. Either is a person's fix (reopen the period), so it parks instead
   // of failing with Intuit's text, and no second key is tried.

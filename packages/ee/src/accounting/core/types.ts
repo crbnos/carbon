@@ -50,7 +50,7 @@ import type {
   SyncOperationTriggerSchema,
   SyncProviderID
 } from "./models";
-import { JournalEntrySyncError } from "./posting";
+import { JournalEntrySyncError, type JournalEntrySyncFailure } from "./posting";
 import {
   AccountingApiError,
   AccountingAuthError,
@@ -256,6 +256,42 @@ export interface SyncProvider {
     entity: T
   ): GlobalSyncConfig["entities"][T];
   validate(auth: ProviderCredentials): Promise<boolean>;
+}
+
+/**
+ * The Warning a document parks with when a customer, vendor or other record
+ * it references did not sync. It names the record and passes the record's own
+ * reason through, instead of the "[object Object]" a flattened structured
+ * failure printed.
+ */
+export function dependencyFailure(args: {
+  type: string;
+  localId: string;
+  skipped: boolean;
+  cause: unknown;
+}): JournalEntrySyncFailure {
+  const reason =
+    args.cause && typeof args.cause === "object" && "message" in args.cause
+      ? String((args.cause as { message: unknown }).message)
+      : typeof args.cause === "string"
+        ? args.cause
+        : args.skipped
+          ? "its sync is turned off"
+          : "no remote id was returned";
+  const causeCode =
+    args.cause && typeof args.cause === "object" && "errorCode" in args.cause
+      ? String((args.cause as { errorCode: unknown }).errorCode)
+      : null;
+  return {
+    errorCode: "DEPENDENCY_FAILED",
+    warning: true,
+    message: `Cannot sync until ${args.type} ${args.localId} syncs: ${reason}`,
+    metadata: {
+      dependencyType: args.type,
+      dependencyId: args.localId,
+      ...(causeCode ? { causeErrorCode: causeCode } : {})
+    }
+  };
 }
 
 export abstract class BaseProvider {
@@ -1336,19 +1372,18 @@ export abstract class BaseEntitySyncer<
     // 3. Force a Push
     const result = await syncer.pushToAccounting(localId);
 
-    if (result.status === "skipped") {
-      throw new Error(
-        `Dependency sync skipped for ${type} ${localId}: ${
-          result.error ?? "Sync disabled in config"
-        }`
-      );
-    }
-
-    if (result.status === "error" || !result.remoteId) {
-      throw new Error(
-        `Dependency failed: Could not sync ${type} ${localId}. Error: ${
-          result.error ?? "No remote ID returned"
-        }`
+    if (
+      result.status === "skipped" ||
+      result.status === "error" ||
+      !result.remoteId
+    ) {
+      throw new JournalEntrySyncError(
+        dependencyFailure({
+          type,
+          localId,
+          skipped: result.status === "skipped",
+          cause: result.error
+        })
       );
     }
 

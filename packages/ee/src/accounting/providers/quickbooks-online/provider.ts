@@ -289,6 +289,16 @@ export function isQboValidationFault(error: unknown): boolean {
   );
 }
 
+/** How long a create waits before each replay of a requestid still in flight. */
+const QBO_IN_FLIGHT_RETRY_DELAYS_MS = [1000, 3000];
+
+/** True when QuickBooks answers 425: a create with this requestid is still in flight. */
+export function isQboRequestInFlight(error: unknown): boolean {
+  return (
+    error instanceof AccountingApiError && error.details.statusCode === 425
+  );
+}
+
 /** True for QBO's Duplicate Name Exists fault (Intuit code 6240). */
 export function isQboDuplicateNameError(error: unknown): boolean {
   return getQboFaultCode(error) === QBO_FAULT_CODES.DUPLICATE_NAME_EXISTS;
@@ -872,13 +882,25 @@ export class QboProvider extends BaseProvider {
     key: RemoteCreateKey,
     retry?: QboCreateRetry
   ): Promise<T> {
-    const create = (createKey: RemoteCreateKey) =>
-      this.writeEntity<T>(
-        `${resource}?requestid=${encodeURIComponent(toQboRequestId(createKey))}`,
-        envelopeKey,
-        operation,
-        payload
-      );
+    const create = async (createKey: RemoteCreateKey): Promise<T> => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await this.writeEntity<T>(
+            `${resource}?requestid=${encodeURIComponent(toQboRequestId(createKey))}`,
+            envelopeKey,
+            operation,
+            payload
+          );
+        } catch (error) {
+          // 425: the same requestid is still in flight (two documents
+          // creating one new customer at once). Waiting replays the first
+          // create's answer instead of failing the second document.
+          const delay = QBO_IN_FLIGHT_RETRY_DELAYS_MS[attempt];
+          if (delay === undefined || !isQboRequestInFlight(error)) throw error;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
+    };
     if (!retry) return create(key);
 
     let created: T;

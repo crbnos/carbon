@@ -693,7 +693,11 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   "PROVIDER_SETTING",
   // The provider refused to void or delete a document Carbon voided (a
   // payment is applied to it there). Fixed in the provider, then retried.
-  "REMOTE_VOID_REFUSED"
+  "REMOTE_VOID_REFUSED",
+  // A customer, vendor or other record the document references did not
+  // sync; the message names it and carries its reason. Fix that record, then
+  // retry the document.
+  "DEPENDENCY_FAILED"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

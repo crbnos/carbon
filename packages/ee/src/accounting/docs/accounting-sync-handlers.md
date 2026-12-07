@@ -25,7 +25,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
-- Voiding a synced invoice or bill voids the provider's copy on Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`: an invoice is voided, a bill deleted). A voided credit memo or supplier credit is removed on Rillet and QuickBooks; Xero has no memo void yet (`MEMO_NATIVE_VOID_PROVIDERS`). A voided Carbon payment that pushed is voided on Rillet and QuickBooks (`voidRemotePayment`). A void the provider refuses parks REMOTE_VOID_REFUSED.
+- A void reaches Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`, `voidRemotePayment`); Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). A refused void parks REMOTE_VOID_REFUSED.
 
 ## Where to start reading
 
@@ -42,6 +42,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Events are hints — `events/sync.ts` and the outbound sweep pass refs to the same `reconcileEntities`, which decides from current state, never from the event's change. Webhooks are latency; the pull sweep is inbound correctness; the outbound sweep (`SWEEP_LOOKBACK_DAYS`) is outbound correctness; the journal backfill covers older journals.
 - Operation ledger — `accountingSyncOperation`: every sync is enqueued, then drained. Pending, In Flight, then Completed, Failed, Warning, Skipped or Excluded. A no-op is never Completed; a push success with no external id fails.
 - Create key — every document create takes a `RemoteCreateKey` (`core/create-key.ts`), so a retry finds the first document instead of making a second. `SyncContext.attempted` names the entities an earlier attempt may have created.
+- Dependency — a record a document needs, pushed first (`ensureDependencySynced`); one that fails parks the document DEPENDENCY_FAILED (`dependencyFailure`).
 - Fenced write — an operation's outcome is written only while its `attemptCount` still matches the claim (`completeOperation`, `failOperation`). Pass the row the claim returned.
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
 - Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
@@ -72,8 +73,7 @@ QuickBooks Online:
 
 - A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
-- Closed books refuse a create with fault 6200 and an update with 6210; the provider's write turns both into a PERIOD_LOCKED Warning (`toQboPeriodLockedError`).
-- A retried create whose first attempt landed is updated with the SyncToken read back, not the replayed one: QuickBooks changes a record right after a create when Automated Sales Tax recalculates it.
+- Closed books answer 6200 (create) or 6210 (update): PERIOD_LOCKED (`toQboPeriodLockedError`).
 - It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
 - With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency, so a foreign-currency invoice, bill, credit, card charge or reimbursement parks PROVIDER_SETTING (`qboCurrencyRefusal`).
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).

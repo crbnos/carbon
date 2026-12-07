@@ -328,6 +328,38 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
    * AR → POST /payment; each links its `Amount` to the Bill/Invoice via
    * LinkedTxn. Returns the created id + the composite mapping id.
    */
+  /**
+   * Push the settled document first when it never reached QuickBooks: one
+   * posted before sync was turned on, or one that failed. Without this its
+   * payment waited for ever. A document that cannot push parks the payment
+   * UNSYNCED_DOCUMENT with the reason, and the reconciler re-drives it once
+   * the document maps.
+   */
+  private async pushSettledDocument(
+    context: PaymentPushContext
+  ): Promise<string> {
+    const label = PAYMENT_TARGET_LABELS[context.targetEntityType];
+    try {
+      return await this.ensureDependencySynced(
+        context.targetEntityType,
+        context.targetDocumentId
+      );
+    } catch (error) {
+      const reason =
+        error instanceof JournalEntrySyncError
+          ? error.failure.message
+          : error instanceof Error
+            ? error.message
+            : String(error);
+      throw new JournalEntrySyncError({
+        errorCode: "UNSYNCED_DOCUMENT",
+        message: `The settled ${label} has not synced to QuickBooks Online and could not be sent now: ${reason}`,
+        warning: true,
+        metadata: { targetDocumentId: context.targetDocumentId }
+      });
+    }
+  }
+
   protected override async pushRemotePayment(
     context: PaymentPushContext
   ): Promise<{ remoteId: string; compositeEntityId: string }> {
@@ -335,21 +367,12 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     // so a BillPayment with `LinkedTxn.TxnType: "Bill"` settles it unchanged —
     // only the MAPPING entityType differs, because its remote id is stored
     // under `reimbursement`.
-    const documentRemoteId = await this.mappingService.getExternalId(
-      context.targetEntityType,
-      context.targetDocumentId,
-      this.provider.id
-    );
-    if (!documentRemoteId) {
-      throw new JournalEntrySyncError({
-        errorCode: "UNSYNCED_DOCUMENT",
-        message: `The settled ${
-          PAYMENT_TARGET_LABELS[context.targetEntityType]
-        } has not synced to QuickBooks Online yet — sync it, then retry the payment`,
-        warning: true,
-        metadata: { targetDocumentId: context.targetDocumentId }
-      });
-    }
+    const documentRemoteId =
+      (await this.mappingService.getExternalId(
+        context.targetEntityType,
+        context.targetDocumentId,
+        this.provider.id
+      )) ?? (await this.pushSettledDocument(context));
 
     const bankRef = (await this.getAccountRefsById()).get(
       context.bankAccountId
