@@ -28,6 +28,7 @@ cd packages/dev && pnpm exec vitest list
 - Commands and their flags: `src/main.ts`, then `src/commands/`.
 - What a worktree's stack is (root, slug, mode, slot, ports): `currentStack`.
 - Stack boot: `src/commands/up.ts`.
+- Starting Docker when it is down: `ensureDockerRunning` (`src/services/compose.ts`), then `startLocalDocker` (`src/services/docker-runtime.ts`).
 - The one database pipeline: `databaseTasks`.
 - The one teardown: `teardown`.
 - Idle sleep and wake: `superviseIdle`, with the files named in `stack-state.js`.
