@@ -704,7 +704,10 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   "AUTH_REVOKED",
   // The provider refused this request (403): the connected user's role, the
   // company it points at, or the environment.
-  "AUTH_FORBIDDEN"
+  "AUTH_FORBIDDEN",
+  // The record is inactive in the provider and active in Carbon: a push would
+  // reactivate it unasked. Reactivate it there, or mark it inactive here.
+  "REMOTE_INACTIVE"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

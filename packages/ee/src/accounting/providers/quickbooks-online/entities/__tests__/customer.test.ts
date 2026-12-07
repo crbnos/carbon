@@ -13,6 +13,7 @@ import { AccountingApiError } from "../../../../core/utils";
 import type { Qbo } from "../../models";
 import { extractQboErrorDetails, QBO_FAULT_CODES } from "../../provider";
 import {
+  assertQboKeepsInactive,
   mapContactToQboContact,
   mapQboContactToLocal,
   QBO_NAME_MAX_LENGTH,
@@ -460,5 +461,39 @@ describe("QboEntitySyncer push workflow (structured failures survive)", () => {
 
     expect(batch.errorCount).toBe(1);
     expect(isJournalEntrySyncFailure(batch.results[0]?.error)).toBe(true);
+  });
+});
+
+describe("active state", () => {
+  // An inactive Carbon customer stayed active in QuickBooks.
+  it("sends a record inactive in Carbon as inactive", () => {
+    expect(
+      mapContactToQboContact(makeContact({ active: false }), "customer").Active
+    ).toBe(false);
+  });
+
+  // A push reactivated a customer inactivated in QuickBooks and replaced its
+  // "(deleted)" name with Carbon's.
+  it("refuses to reactivate a record inactive in QuickBooks", () => {
+    expect(() =>
+      assertQboKeepsInactive({
+        entityLabel: "customer",
+        current: { Active: false, DisplayName: "Acme (deleted)" },
+        payload: { Active: true }
+      })
+    ).toThrow(
+      expect.objectContaining({
+        failure: expect.objectContaining({ errorCode: "REMOTE_INACTIVE" })
+      })
+    );
+  });
+
+  it.each([
+    ["active in QuickBooks", { Active: true }, { Active: true }],
+    ["inactive in both", { Active: false }, { Active: false }]
+  ])("updates a record %s", (_, current, payload) => {
+    expect(() =>
+      assertQboKeepsInactive({ entityLabel: "customer", current, payload })
+    ).not.toThrow();
   });
 });

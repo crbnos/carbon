@@ -9,6 +9,7 @@ import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
 import {
+  assertQboKeepsInactive,
   escapeQboQueryValue,
   mapContactToQboContact,
   mapQboContactToLocal,
@@ -55,6 +56,7 @@ type CustomerRow = {
   addressLine2: string | null;
   city: string | null;
   postalCode: string | null;
+  statusName: string | null;
   stateProvince: string | null;
   countryCode: string | null;
   contactFirstName: string | null;
@@ -97,6 +99,11 @@ export class QboCustomerSyncer extends QboEntitySyncer<
       .selectFrom("customer")
       .leftJoin("customerTax", "customerTax.customerId", "customer.id")
       .leftJoin(
+        "customerStatus",
+        "customerStatus.id",
+        "customer.customerStatusId"
+      )
+      .leftJoin(
         "customerLocation",
         "customerLocation.customerId",
         "customer.id"
@@ -114,6 +121,7 @@ export class QboCustomerSyncer extends QboEntitySyncer<
         "customer.website",
         "customer.currencyCode",
         "customer.updatedAt",
+        "customerStatus.name as statusName",
         "customerLocation.name as locationName",
         "address.addressLine1",
         "address.addressLine2",
@@ -185,6 +193,7 @@ export class QboCustomerSyncer extends QboEntitySyncer<
         mobilePhone: first.contactMobilePhone ?? null,
         fax: first.fax ?? null,
         homePhone: first.contactHomePhone ?? null,
+        active: first.statusName?.trim().toLowerCase() !== "inactive",
         isVendor: false,
         isCustomer: true,
         addresses,
@@ -416,7 +425,15 @@ export class QboCustomerSyncer extends QboEntitySyncer<
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "customer",
         remoteId,
-        fetchCurrent: () => this.qboProvider.getCustomer(remoteId),
+        fetchCurrent: async () => {
+          const current = await this.qboProvider.getCustomer(remoteId);
+          assertQboKeepsInactive({
+            entityLabel: "customer",
+            current,
+            payload: updatable
+          });
+          return current;
+        },
         update: (syncToken) =>
           this.qboProvider.updateCustomer({
             ...updatable,

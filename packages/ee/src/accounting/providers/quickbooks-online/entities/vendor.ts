@@ -9,6 +9,7 @@ import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
 import {
+  assertQboKeepsInactive,
   escapeQboQueryValue,
   mapContactToQboContact,
   mapQboContactToLocal,
@@ -47,6 +48,7 @@ type SupplierRow = {
   addressLine2: string | null;
   city: string | null;
   postalCode: string | null;
+  supplierStatus: string | null;
   stateProvince: string | null;
   countryCode: string | null;
   contactFirstName: string | null;
@@ -100,6 +102,7 @@ export class QboVendorSyncer extends QboEntitySyncer<
         "supplier.id",
         "supplier.name",
         "supplier.companyId",
+        "supplier.supplierStatus",
         "supplierTax.taxId as taxId",
         "supplier.phone",
         "supplier.fax",
@@ -177,6 +180,7 @@ export class QboVendorSyncer extends QboEntitySyncer<
         mobilePhone: first.contactMobilePhone ?? null,
         fax: first.fax ?? null,
         homePhone: first.contactHomePhone ?? null,
+        active: first.supplierStatus !== "Inactive",
         isVendor: true,
         isCustomer: false,
         addresses,
@@ -405,7 +409,15 @@ export class QboVendorSyncer extends QboEntitySyncer<
       const updated = await updateWithSyncTokenRetry({
         entityLabel: "vendor",
         remoteId,
-        fetchCurrent: () => this.qboProvider.getVendor(remoteId),
+        fetchCurrent: async () => {
+          const current = await this.qboProvider.getVendor(remoteId);
+          assertQboKeepsInactive({
+            entityLabel: "vendor",
+            current,
+            payload: updatable
+          });
+          return current;
+        },
         update: (syncToken) =>
           this.qboProvider.updateVendor({
             ...updatable,

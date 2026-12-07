@@ -376,8 +376,28 @@ export function mapContactToQboContact(
           PostalCode: address.postalCode ?? undefined
         }
       : undefined,
-    Active: true
+    Active: local.active ?? true
   };
+}
+
+/**
+ * Refuse an update that would reactivate a QuickBooks record someone
+ * inactivated there (QuickBooks names it "… (deleted)"): the push sent
+ * Active true and Carbon's name, undoing the inactivation unasked.
+ * @throws the REMOTE_INACTIVE Warning
+ */
+export function assertQboKeepsInactive(args: {
+  entityLabel: "customer" | "vendor";
+  current: { Active?: boolean; DisplayName?: string } | null;
+  payload: { Active?: boolean };
+}): void {
+  if (args.current?.Active !== false || args.payload.Active === false) return;
+  throw new JournalEntrySyncError({
+    errorCode: "REMOTE_INACTIVE",
+    warning: true,
+    message: `The ${args.entityLabel} "${args.current.DisplayName ?? ""}" is inactive in QuickBooks Online: reactivate it there, or mark it inactive in Carbon, then retry`,
+    metadata: { displayName: args.current.DisplayName ?? null }
+  });
 }
 
 /**

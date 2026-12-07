@@ -1412,6 +1412,8 @@ export const ContactSchema = z.object({
   mobilePhone: withNullable(z.string()),
   fax: withNullable(z.string()),
   homePhone: withNullable(z.string()),
+  /** False when the record is inactive in Carbon; the provider record follows. */
+  active: z.boolean().optional(),
   isVendor: z.boolean(),
   isCustomer: z.boolean(),
   addresses: z.array(
