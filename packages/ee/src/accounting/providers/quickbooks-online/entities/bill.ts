@@ -463,6 +463,11 @@ export class QboBillSyncer extends BaseEntitySyncer<
       if (!SYNCABLE_STATUSES.includes(context.localEntity.status)) {
         return `Bill must be posted before syncing (current status: ${context.localEntity.status})`;
       }
+      // Without lines the bill books nothing; before, it parked as an
+      // unmapped account and sent the user to the account mapping.
+      if (context.localEntity.lines.length === 0) {
+        return `EMPTY_DOCUMENT: bill ${context.localEntity.invoiceId} has no lines, so there is nothing to send`;
+      }
     }
 
     return true;

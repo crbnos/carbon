@@ -668,6 +668,9 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
       if (!SYNCABLE_STATUSES.includes(context.localEntity.status)) {
         return `Invoice must be posted before syncing (current status: ${context.localEntity.status})`;
       }
+      if (context.localEntity.lines.length === 0) {
+        return `EMPTY_DOCUMENT: invoice ${context.localEntity.invoiceId} has no lines, so there is nothing to send`;
+      }
     }
 
     return true;
