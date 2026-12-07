@@ -50,3 +50,24 @@ export function shouldDismissSheet({
     (velocity > FLICK_VELOCITY && offset >= FLICK_MIN_DISTANCE_PX)
   );
 }
+
+/** The pointer a sheet drag follows, and whether it has moved the sheet yet. */
+export type SheetDragPointer = { pointerId: number; moved: boolean };
+
+/**
+ * Whether a press may start a drag. A sheet that already moves under one
+ * finger keeps it, so a second finger neither takes the drag over nor ends it.
+ * A press that never moved holds no pointer capture and may never report its
+ * release, so a new press replaces it.
+ */
+export function mayStartSheetDrag(active: SheetDragPointer | null): boolean {
+  return !active?.moved;
+}
+
+/** Whether a move or a release comes from the pointer the drag follows. */
+export function isSheetDragPointer(
+  active: SheetDragPointer | null,
+  pointerId: number
+): boolean {
+  return active?.pointerId === pointerId;
+}

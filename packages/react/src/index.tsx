@@ -424,6 +424,7 @@ import {
   optionLabelText,
   reactNodeToString
 } from "./utils/react";
+import { openedByShortcut } from "./utils/shortcutOpen";
 import { useViewport, ViewportProvider } from "./Viewport";
 import { VStack } from "./VStack";
 
@@ -711,6 +712,7 @@ export {
   NumberInputStepper,
   navRailItemClasses,
   OperatingSystemContextProvider,
+  openedByShortcut,
   optionLabelText,
   Paragraph,
   Popover,

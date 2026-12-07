@@ -96,7 +96,25 @@ describe("income statement ledger drawer", () => {
     ["no dates", "", "2026-06-01", "2026-11-23"],
     ["an end date only", "?endDate=2026-03-31", "2025-10-01", "2026-03-31"],
     ["a start date only", "?startDate=2026-01-01", "2026-01-01", "2026-11-23"],
-    ["a malformed end date", "?endDate=last-month", "2026-06-01", "2026-11-23"]
+    ["a malformed end date", "?endDate=last-month", "2026-06-01", "2026-11-23"],
+    [
+      "an impossible end date",
+      "?endDate=2026-02-30",
+      "2026-06-01",
+      "2026-11-23"
+    ],
+    [
+      "an impossible start date",
+      "?startDate=2026-13-01&endDate=2026-03-31",
+      "2025-10-01",
+      "2026-03-31"
+    ],
+    [
+      "a malformed start date",
+      "?startDate=last-month&endDate=2026-03-31",
+      "2025-10-01",
+      "2026-03-31"
+    ]
   ])(
     "reads the report's window when the URL has %s",
     async (_case, search, from, to) => {
@@ -112,7 +130,8 @@ describe("income statement ledger drawer", () => {
 describe("balance sheet ledger drawer", () => {
   it.each([
     ["no end date", ""],
-    ["a malformed end date", "?endDate=last-month"]
+    ["a malformed end date", "?endDate=last-month"],
+    ["an impossible end date", "?endDate=2026-02-30"]
   ])(
     "reads through the company's today when the URL has %s",
     async (_case, search) => {

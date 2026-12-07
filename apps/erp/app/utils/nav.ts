@@ -52,30 +52,28 @@ export function gateOfRoute(route: NavRoute): Gate {
 
 type ActiveRoute = Pick<Route, "to">;
 
-const ownsPage = (route: ActiveRoute, pathname: string) => {
-  const page = pageOfUrl(route.to);
-  return page ? pageOfUrl(pathname) === page : pathname.includes(route.to);
-};
-
 /**
- * Whether a sidebar entry is the one for the URL: its page is the page the
- * URL belongs to (the longest registry path wins), or for an entry with no
- * page, the URL contains its `to`. When several `siblings` qualify, the one
- * whose `to` the URL starts with, longest first, wins.
+ * The sidebar entries that are the one for the URL: of the entries whose
+ * page is the page the URL belongs to (the longest registry path wins), or
+ * for an entry with no page, whose `to` the URL contains, the one whose `to`
+ * the URL starts with, longest first. More than one only on a tie.
+ *
+ * Decided once for the whole sidebar: each entry asking on its own looks up
+ * every sibling's page, which on every render is the entries squared.
  */
-export function routeOwnsUrl(
-  route: ActiveRoute,
-  pathname: string,
-  siblings: readonly ActiveRoute[] = []
-): boolean {
-  if (!ownsPage(route, pathname)) return false;
+export function urlOwners<R extends ActiveRoute>(
+  routes: readonly R[],
+  pathname: string
+): ReadonlySet<R> {
+  const page = pageOfUrl(pathname);
+  const owning = routes.filter((route) => {
+    const own = pageOfUrl(route.to);
+    return own ? own === page : pathname.includes(route.to);
+  });
   const url = urlSegments(pathname);
-  const best = Math.max(
-    ...[route, ...siblings]
-      .filter((sibling) => ownsPage(sibling, pathname))
-      .map((sibling) => urlCoverage(sibling.to, url))
-  );
-  return urlCoverage(route.to, url) === best;
+  const coverage = owning.map((route) => urlCoverage(route.to, url));
+  const best = Math.max(...coverage);
+  return new Set(owning.filter((_, i) => coverage[i] === best));
 }
 
 export function visibleRoutes<R extends NavRoute>(

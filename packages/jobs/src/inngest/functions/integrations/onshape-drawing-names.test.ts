@@ -2,13 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { describe, expect, it } from "vitest";
 import {
   assignDrawingFileNames,
   type DrawingFileClaim,
   drawingFileStem
 } from "./onshape-drawing-names";
-import { stripSpecialCharacters } from "./onshape-source-keys";
 
 describe("drawingFileStem", () => {
   it.each([

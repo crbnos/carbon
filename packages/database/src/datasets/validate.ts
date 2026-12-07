@@ -71,6 +71,7 @@ import type {
   ProjectElementLinkSpec,
   ProjectPegSpec,
   ProjectSpec,
+  ReceiptSpec,
   ReturnCreditSpec,
   RuleConditionValue,
   RuleOperator,
@@ -1039,6 +1040,18 @@ export function onHandLedger(
       }
     }
   }
+  // A lot bought on a receipt is consumed off its receipt shelf.
+  for (const input of [
+    ...dataset.production.genealogyInputs,
+    ...dataset.production.productionRecordInputs
+  ]) {
+    if (input.receipt === undefined) continue;
+    const found = receiptLineMinting(dataset, input);
+    if (typeof found === "string") continue;
+    if (found.toShelf !== undefined && shelves.has(found.toShelf)) {
+      add(input.item, found.toShelf, -input.quantity);
+    }
+  }
 
   for (const list of dataset.production.pickingLists) {
     if (!jobByKey.has(list.job) || list.status !== "Completed") continue;
@@ -1086,6 +1099,56 @@ export type LotRegistry = {
 export const receiptLineKey = (poIndex: number, lineIndex: number) =>
   `${poIndex}:${lineIndex}`;
 
+type ReceiptLineSpec = ReceiptSpec["lines"][number];
+
+/** The readableIds a Posted receipt line mints, or null when tier 05 would refuse it. */
+function mintedIds(
+  line: ReceiptLineSpec,
+  tracking: string | undefined
+): string[] | null {
+  if (line.units !== undefined) {
+    if (line.lotNumber !== undefined || line.units.length === 0) return null;
+    if (tracking === "Serial" && !line.requiresSerialTracking) return null;
+    if (tracking === "Batch" && !line.requiresBatchTracking) return null;
+    if (tracking !== "Serial" && tracking !== "Batch") return null;
+    return line.units.map((unit) => unit.readableId);
+  }
+  if (
+    tracking !== "Batch" ||
+    !line.requiresBatchTracking ||
+    line.lotNumber === undefined
+  ) {
+    return null;
+  }
+  return [line.lotNumber];
+}
+
+/**
+ * The Posted receipt line that mints a consumed lot or serial and the quantity
+ * it mints for it, or why there is none.
+ */
+function receiptLineMinting(
+  dataset: Dataset,
+  input: { item: string; readableId: string; receipt?: string }
+): { toShelf: string | undefined; quantity: number } | string {
+  const receipt = dataset.purchasing.purchaseOrders
+    .map((po) => (po.source === "direct" ? po.receipt : undefined))
+    .find((r) => r !== undefined && r.ref === input.receipt);
+  if (!receipt) return `unknown purchasing receipt ref "${input.receipt}"`;
+  if (receipt.status !== "Posted") {
+    return `receipt "${input.receipt}" is ${receipt.status}, not Posted`;
+  }
+  for (const line of receipt.lines) {
+    if (line.item !== input.item || !(line.receivedQuantity > 0)) continue;
+    const unit = line.units?.find((u) => u.readableId === input.readableId);
+    if (unit) return { toShelf: line.toShelf, quantity: unit.quantity };
+    if (line.lotNumber === input.readableId) {
+      return { toShelf: line.toShelf, quantity: line.receivedQuantity };
+    }
+  }
+  return `receipt "${input.receipt}" has no "${input.item}" line that mints "${input.readableId}"`;
+}
+
 export function lotRegistry(
   dataset: Dataset,
   trackingByItem: ReadonlyMap<string, string>
@@ -1099,17 +1162,17 @@ export function lotRegistry(
   for (const [poIndex, po] of dataset.purchasing.purchaseOrders.entries()) {
     if (po.source !== "direct" || po.receipt?.status !== "Posted") continue;
     for (const [lineIndex, line] of po.receipt.lines.entries()) {
+      if (!(line.receivedQuantity > 0)) continue;
+      const tracking = trackingByItem.get(line.item);
+      const ids = mintedIds(line, tracking);
       if (
-        !(line.receivedQuantity > 0) ||
-        trackingByItem.get(line.item) !== "Batch" ||
-        !line.requiresBatchTracking ||
-        line.lotNumber === undefined ||
-        onHandIds.has(line.lotNumber) ||
-        receiptLotIds.has(line.lotNumber)
+        ids === null ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => onHandIds.has(id) || receiptLotIds.has(id))
       ) {
         continue;
       }
-      receiptLotIds.add(line.lotNumber);
+      for (const id of ids) receiptLotIds.add(id);
       mintedReceiptLines.add(receiptLineKey(poIndex, lineIndex));
     }
   }
@@ -1389,6 +1452,10 @@ export function foundation(ctx: ValidationCtx): void {
     ["purchasing.purchaseOrders", dataset.purchasing.purchaseOrders],
     ["production.jobs", dataset.production.jobs],
     ["production.genealogyInputs", dataset.production.genealogyInputs],
+    [
+      "production.productionRecordInputs",
+      dataset.production.productionRecordInputs
+    ],
     ["production.pickingLists", dataset.production.pickingLists],
     ["production.materialRequests", dataset.production.materialRequests],
     ["quality.workflows", dataset.quality.workflows],
@@ -4165,28 +4232,85 @@ export function purchasing(ctx: ValidationCtx): void {
             `${where} receipt: lotNumber on "${line.item}", which is not Batch-tracked`
           );
         }
+        if (line.requiresSerialTracking && tracking !== "Serial") {
+          fail(
+            `${where} receipt: requiresSerialTracking on "${line.item}", which is not Serial-tracked`
+          );
+        }
+        if (line.units !== undefined) {
+          if (!posted || !(line.receivedQuantity > 0)) {
+            fail(
+              `${where} receipt: units on "${line.item}", which is not a Posted line with a receivedQuantity`
+            );
+          }
+          if (line.lotNumber !== undefined) {
+            fail(
+              `${where} receipt: "${line.item}" has both a lotNumber and units`
+            );
+          }
+          if (line.units.length === 0) {
+            fail(`${where} receipt: "${line.item}" has an empty units list`);
+          }
+          for (const unit of line.units) {
+            if (!(unit.quantity > 0)) {
+              fail(
+                `${where} receipt: unit "${unit.readableId}" quantity must be positive`
+              );
+            }
+            if (tracking === "Serial" && unit.quantity !== 1) {
+              fail(
+                `${where} receipt: serial unit "${unit.readableId}" has quantity ${unit.quantity}, not 1`
+              );
+            }
+          }
+          const unitSum = round(
+            line.units.reduce((sum, unit) => sum + unit.quantity, 0)
+          );
+          if (unitSum !== round(line.receivedQuantity)) {
+            fail(
+              `${where} receipt: units of "${line.item}" sum to ${unitSum}, not the receivedQuantity ${line.receivedQuantity}`
+            );
+          }
+        }
         if (posted && line.receivedQuantity > 0) {
           if (line.toShelf === undefined) {
             fail(
               `${where} receipt: Posted line "${line.item}" needs a toShelf`
             );
           }
+          const minted = ix.lots.mintedReceiptLines.has(
+            receiptLineKey(index, lineIndex)
+          );
+          const ids =
+            line.units?.map((unit) => unit.readableId).join(", ") ??
+            line.lotNumber;
           if (tracking === "Serial") {
-            fail(
-              `${where} receipt: serial item "${line.item}" needs per-unit receiving the seed does not model`
-            );
-          } else if (tracking === "Batch") {
-            if (!line.requiresBatchTracking || line.lotNumber === undefined) {
+            if (!line.requiresSerialTracking || line.units === undefined) {
               fail(
-                `${where} receipt: Posted batch line "${line.item}" needs requiresBatchTracking and a lotNumber`
+                `${where} receipt: Posted serial line "${line.item}" needs requiresSerialTracking and units`
               );
-            } else if (
-              !ix.lots.mintedReceiptLines.has(receiptLineKey(index, lineIndex))
-            ) {
+            } else if (!minted) {
               fail(
-                `${where} receipt: lotNumber "${line.lotNumber}" collides with another tracked entity readableId`
+                `${where} receipt: units "${ids}" collide with each other or another tracked entity readableId`
               );
             }
+          } else if (tracking === "Batch") {
+            if (
+              !line.requiresBatchTracking ||
+              (line.lotNumber === undefined && line.units === undefined)
+            ) {
+              fail(
+                `${where} receipt: Posted batch line "${line.item}" needs requiresBatchTracking and a lotNumber or units`
+              );
+            } else if (!minted) {
+              fail(
+                `${where} receipt: lot "${ids}" collides with another tracked entity readableId`
+              );
+            }
+          } else if (line.units !== undefined) {
+            fail(
+              `${where} receipt: units on "${line.item}", which is not Batch- or Serial-tracked`
+            );
           }
         }
       }
@@ -4538,6 +4662,21 @@ export function jobs(ctx: ValidationCtx): void {
       `production.genealogyJobKey "${dataset.production.genealogyJobKey}" is not a job key`
     );
   }
+  const recordKey = dataset.production.productionRecordJobKey;
+  if (recordKey !== null) {
+    const recordJob = dataset.production.jobs.find(
+      (job) => job.key === recordKey
+    );
+    if (
+      !recordJob ||
+      recordJob.status !== "Completed" ||
+      recordJob.completedDateOffset === undefined
+    ) {
+      fail(
+        `production.productionRecordJobKey "${recordKey}" is not a Completed job with a completed date`
+      );
+    }
+  }
 }
 
 export function eventsJobAndPicking(ctx: ValidationCtx): void {
@@ -4682,9 +4821,42 @@ export function eventsJobAndPicking(ctx: ValidationCtx): void {
 export function genealogy(ctx: ValidationCtx): void {
   const { dataset, ix, fail, need } = ctx;
   const { lots } = ix;
-  // Genealogy inputs are historical lots/serials that tier 06 CREATES as
-  // consumed entities — they must not collide with an on-hand entity's
-  // readableId, or the UI shows two entities under one id.
+  // What each receipt lot mints and what the genealogy and the production
+  // record job draw from it: together they cannot take more than it holds.
+  const draws = new Map<string, { minted: number; drawn: number }>();
+  const drawFromReceipt = (
+    where: string,
+    input: {
+      item: string;
+      readableId: string;
+      quantity: number;
+      receipt: string;
+    }
+  ): number | undefined => {
+    const found = receiptLineMinting(dataset, input);
+    if (typeof found === "string") {
+      fail(`${where}: ${found}`);
+      return undefined;
+    }
+    if (!lots.receiptLotIds.has(input.readableId)) {
+      fail(
+        `${where}: receipt "${input.receipt}" does not mint "${input.readableId}" (its line is rejected)`
+      );
+      return undefined;
+    }
+    const lot = draws.get(input.readableId) ?? {
+      minted: found.quantity,
+      drawn: 0
+    };
+    lot.drawn += input.quantity;
+    draws.set(input.readableId, lot);
+    return found.quantity;
+  };
+
+  // A genealogy input without a receipt is a historical lot/serial that tier
+  // 06 CREATES as a consumed entity — it must not collide with an on-hand or
+  // received entity's readableId, or the UI shows two entities under one id.
+  // One with a receipt consumes the whole entity that receipt's line minted.
   const genealogyIds = new Set<string>();
   for (const input of dataset.production.genealogyInputs) {
     const where = `production.genealogyInputs "${input.readableId}"`;
@@ -4694,7 +4866,17 @@ export function genealogy(ctx: ValidationCtx): void {
         `${where}: readableId collides with an inventory.onHandTracked entity`
       );
     }
-    if (lots.receiptLotIds.has(input.readableId)) {
+    if (input.receipt !== undefined) {
+      const minted = drawFromReceipt(where, {
+        ...input,
+        receipt: input.receipt
+      });
+      if (minted !== undefined && round(minted) !== round(input.quantity)) {
+        fail(
+          `${where}: quantity ${input.quantity} is not the ${minted} receipt "${input.receipt}" minted`
+        );
+      }
+    } else if (lots.receiptLotIds.has(input.readableId)) {
       fail(`${where}: readableId collides with a purchasing receipt lotNumber`);
     }
     if (genealogyIds.has(input.readableId)) {
@@ -4702,6 +4884,36 @@ export function genealogy(ctx: ValidationCtx): void {
     }
     genealogyIds.add(input.readableId);
   }
+
+  // Tier 06 issues each against the record job's jobMaterial of its item.
+  const recordKey = dataset.production.productionRecordJobKey;
+  const recordJob = ix.jobByKey.get(recordKey ?? "");
+  const recordComponents = recordJob
+    ? ix.bom.componentsOf(recordJob.item)
+    : new Set<string>();
+  for (const input of dataset.production.productionRecordInputs) {
+    const where = `production.productionRecordInputs "${input.readableId}"`;
+    need("item", where, input.item);
+    if (!recordJob) {
+      fail(`${where}: no production.productionRecordJobKey job consumes it`);
+    } else if (!recordComponents.has(input.item)) {
+      fail(
+        `${where}: "${input.item}" is not on the BOM of "${recordJob.item}", the record job's item`
+      );
+    }
+    if (!(input.quantity > 0)) {
+      fail(`${where}: quantity ${input.quantity} must be above 0`);
+    }
+    drawFromReceipt(where, input);
+  }
+  for (const [readableId, lot] of draws) {
+    if (round(lot.drawn) > round(lot.minted)) {
+      fail(
+        `receipt lot "${readableId}": genealogy and production record inputs draw ${round(lot.drawn)}, more than the ${lot.minted} its receipt minted`
+      );
+    }
+  }
+
   const genealogyAssembly = dataset.production.genealogyAssembly;
   if (!genealogyAssembly) return;
   need("item", "production.genealogyAssembly", genealogyAssembly.item);
@@ -8297,6 +8509,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["purchasing.rfqHeader", dataset.purchasing.rfqHeader],
     ["production.genealogyAssembly", production.genealogyAssembly],
     ["production.eventsJobKey", production.eventsJobKey],
+    ["production.productionRecordJobKey", production.productionRecordJobKey],
     ["production.genealogyJobKey", production.genealogyJobKey],
     ["production.openEvent", production.openEvent],
     ["production.batch", production.batch],
@@ -8346,6 +8559,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["production.jobs", production.jobs],
     ["production.shifts", production.shifts],
     ["production.genealogyInputs", production.genealogyInputs],
+    ["production.productionRecordInputs", production.productionRecordInputs],
     ["production.pickingLists", production.pickingLists],
     ["production.materialRequests", production.materialRequests],
     ["quality.workflows", quality.workflows],

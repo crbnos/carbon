@@ -134,11 +134,12 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         }
       },
       {
-        accessorKey: "gaugeCalibrationStatus",
+        // The view's status turns Out-of-Calibration once the due date passes.
+        accessorKey: "gaugeCalibrationStatusWithDueDate",
         header: t`Calibration Status`,
         cell: ({ row }) => (
           <GaugeCalibrationStatus
-            status={row.original.gaugeCalibrationStatus}
+            status={row.original.gaugeCalibrationStatusWithDueDate}
           />
         ),
         meta: {

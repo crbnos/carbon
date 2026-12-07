@@ -1,0 +1,22 @@
+diff --git a/lib/coreBundle.js b/lib/coreBundle.js
+index c09d4f45f03b4cb41bbec4c42c30ed092272b6a9..70da41f87402bb2eccd760ebacf25ad04091ec74 100644
+--- a/lib/coreBundle.js
++++ b/lib/coreBundle.js
+@@ -21577,7 +21577,7 @@ var init_dom = __esm({
+       }
+       async _retryAction(progress2, actionName, action, options) {
+         let retry2 = 0;
+-        const waitTime = [0, 20, 100, 100, 500];
++        const waitTime = [0, 20, 50, 100];
+         while (true) {
+           if (retry2) {
+             progress2.log(`retrying ${actionName} action${options.trial ? " (trial run)" : ""}`);
+@@ -25620,7 +25620,7 @@ var init_frames = __esm({
+         return result2;
+       }
+       async retryWithProgressAndBackoff(progress2, action) {
+-        const backoffScale = [20, 50, 100, 100, 500];
++        const backoffScale = [20, 50, 100];
+         if (progress2.timeout) {
+           while (backoffScale.length && backoffScale[backoffScale.length - 1] > progress2.timeout / 5)
+             backoffScale.pop();

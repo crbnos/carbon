@@ -15,11 +15,39 @@ import { join, resolve } from "pathe";
 import { describe, expect, it } from "vitest";
 import {
   appEnv,
+  isPortTaken,
   SNAPSHOT_INPUTS,
   snapshotKey,
   snapshotsToRemove,
+  stackProject,
   suiteEnv
 } from "./test-stack.js";
+
+describe("isPortTaken", () => {
+  it("knows Docker's answer for a host port another process holds, and nothing else", () => {
+    const taken = new Error(
+      "(HTTP code 500) server error - failed to set up container networking: driver failed programming external connectivity on endpoint crbn-test-e2e-73462-inngest (afc5): failed to bind host port 0.0.0.0:53486/tcp: address already in use"
+    );
+    expect(isPortTaken(taken)).toBe(true);
+    expect(
+      isPortTaken(
+        new Error("Bind for 0.0.0.0:5432 failed: port is already allocated")
+      )
+    ).toBe(true);
+    expect(isPortTaken(new Error("GoTrue did not add the test user"))).toBe(
+      false
+    );
+  });
+});
+
+describe("stackProject", () => {
+  it("names a run's containers by its suite and process, apart from another run's", () => {
+    expect(stackProject("e2e", 26273)).toBe("crbn-test-e2e-26273");
+    expect(stackProject("integration", 57982)).toBe(
+      "crbn-test-integration-57982"
+    );
+  });
+});
 
 const jwt = { secret: "s", anonKey: "a", serviceKey: "k" };
 const stack = {
@@ -170,6 +198,15 @@ describe("appEnv", () => {
       SMTP_PORT: "5005",
       RESEND_API_KEY: ""
     });
+  });
+
+  it("lets every worker of a machine sign in, though they share its IP", () => {
+    // At the default of 10 sign-ins per IP in 5 minutes, eight workers signing
+    // up together were refused.
+    const limit = Number(
+      appEnv(stack, jwt, { erp: 6001, mes: 6002 }).RATE_LIMIT
+    );
+    expect(limit).toBeGreaterThanOrEqual(1000);
   });
 });
 

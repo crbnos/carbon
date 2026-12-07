@@ -271,6 +271,7 @@ import {
 import { datetime } from "@carbon/utils/datetime";
 import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import { requireAffected } from "@carbon/utils/require-affected";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import { searchFilter } from "@carbon/utils/supabase";
 import { toSafeHref } from "@carbon/utils/url";
 import { parseAbsolute, parseDate } from "@internationalized/date";
@@ -2219,7 +2220,13 @@ export async function unpackBackupArchive(
           }
           const up = await client.storage
             .from(companyId)
-            .upload(`${dir}/${rel}`, Buffer.concat(chunks), { upsert: true });
+            .upload(
+              `${dir}/${stripSpecialCharacters(rel)}`,
+              Buffer.concat(chunks),
+              {
+                upsert: true
+              }
+            );
           if (up.error) {
             if (rel.startsWith("assets/")) assetErrors++;
             else criticalErrors++;

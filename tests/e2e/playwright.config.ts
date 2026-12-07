@@ -6,9 +6,9 @@ import { execFile } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { glob, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { parseEnv, promisify } from "node:util";
+import { getWorkerConcurrency } from "@carbon/config/machine";
 import { reachedTests } from "@carbon/testing/areas";
 import { defineConfig } from "@playwright/test";
 
@@ -85,18 +85,33 @@ export default defineConfig({
     // The browser's language and region, as the tests read dates ("Dec 15,
     // 2026") and money ("$1,500.00"); else the machine's own decides.
     locale: "en-US",
+    // The browser's clock in UTC, as in CI's container: a date the tests read
+    // is the same day on every machine.
+    timezoneId: "UTC",
     // Asks the apps for less motion: an animation a test does not look at
     // only slows a machine with no GPU (onboarding's background, on CI).
     reducedMotion: "reduce",
     // Every action and page load has 30 s, as the suite's tests were written for.
     actionTimeout: 30_000,
     navigationTimeout: 30_000,
-    trace: "retain-on-failure",
+    // Actions and screenshots, kept when a test fails. Without each action's
+    // DOM snapshot, which took most of tracing's time: the same 22 tests
+    // summed 284 s against 390 s with them. Playwright then records no
+    // network either: a failed test's requests are its "network" attachment
+    // (`network` in @carbon/testing).
+    trace: { mode: "retain-on-failure", snapshots: false },
     launchOptions: {
       args: [
-        // No GPU to use (the runner's container, CI): drawing in Chromium's
-        // own process skips its software GPU process, a fifth of the run.
-        "--disable-gpu",
+        // No GPU to use in the runner's container (Linux: CI, and `crbn test`
+        // off macOS): drawing in Chromium's own process skips its software
+        // GPU process, a fifth of the run. Mesa's llvmpipe in its place
+        // (--use-angle=gl --ignore-gpu-blocklist under Xvfb), faster for
+        // WebGL, drew these 2D pages slower: 25 tests summed 597-866 s against
+        // 502-631 s; the whole suite on Blacksmith's 4 machines, 1,067 s of
+        // test steps against 969 s. On a Mac the browser runs outside
+        // Docker and draws with the GPU; turned off there, 25 tests took
+        // 443-519 s summed against 381-396 s, and one timed out.
+        ...(process.platform === "linux" ? ["--disable-gpu"] : []),
         // Apps on this machine reach nothing else: a page's calls out (Loom's
         // video in each introduction, which page loads waited for; Sentry;
         // favicons) fail at once. The stack and the apps are on 127.0.0.1,
@@ -155,11 +170,21 @@ export default defineConfig({
   ],
   // Every test makes its own records, so those of one file can run together.
   fullyParallel: true,
-  // The machine's cores also serve the ERP, the MES and the database, so the
-  // tests take half of them, and no more than 4. Measured: on CI's 4 cores,
-  // 2 workers took 10m 39s, 3 took 15m 37s and 4 took 12m 46s, with more
-  // tests timing out at each step; on 14 cores, 7 was slower than 4.
-  workers: Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2))),
+  // A worker's browser, in Docker, took 2 cores and 1.4 GB (4 workers: 665% CPU
+  // while busy, 5.7 GB at most), and the ERP, the MES and the database share
+  // the rest. Measured: on CI's 4 cores 2 workers beat 3 and 4; on 16, 8 ran
+  // each test as fast as 2 did on 4. More than 8 is not measured yet. A
+  // machine busy with other work gets fewer: a test times out on a machine
+  // too loaded to answer it.
+  // The stack's containers took 2.1 cores for 5 workers, with peaks well
+  // above: with Docker held to 1 core 149 tests took 13 min 24 s, with 8
+  // they took 9 min 29 s.
+  workers: getWorkerConcurrency("e2e", {
+    cores: 2,
+    memoryGB: 1.5,
+    dockerCores: 0.5,
+    max: 8
+  }),
   // The longest test (a picking list: a supplier, three parts, an invoice, a
   // job and its release) takes 68 s on a laptop and ran out of 120 s on CI's
   // machine, which is about twice as slow, with every step passing.
