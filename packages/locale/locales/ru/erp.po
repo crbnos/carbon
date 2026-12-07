@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# день страхового запаса} few {# д
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# день недостатка} few {# дня недостатка} many {# дней недостатка} other {# дней недостатка}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# день} few {# дня} many {# дней} other {# дня}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# день} other {# дней}} просрочено {due}"
@@ -5697,6 +5701,9 @@ msgstr "Доступно в плане Business"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Доступные или приостановленные серийные номера и серии. Доступные переходят в статус «Приостановлено» до вынесения решения по контролю."
 
+msgid "Available to promise"
+msgstr "Доступно для обещания"
+
 msgid "Avatar style"
 msgstr "Стиль аватара"
 
@@ -5916,6 +5923,9 @@ msgstr "Номера серий вводятся вручную"
 
 msgid "Batch numbers are generated"
 msgstr "Номера серий генерируются"
+
+msgid "Batch or Serial"
+msgstr "Серия или серийный номер"
 
 msgid "Batch or Serial Number"
 msgstr "Номер партии или серийный номер"
@@ -7875,6 +7885,9 @@ msgstr "Значение по умолчанию организации ({compan
 msgid "Company default updated"
 msgstr "По умолчанию организации обновлено"
 
+msgid "Company details"
+msgstr "Сведения об организации"
+
 msgid "Company Email"
 msgstr "Электронная почта организации"
 
@@ -8217,6 +8230,9 @@ msgstr "Подтвердить удаление"
 msgid "Confirm disconnect"
 msgstr "Подтвердить отключение"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "Подтверждение фиксирует эту версию. После этого никто не сможет ее изменить или удалить."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "Подтвердить, как работает ваша организация, и зафиксировать объем."
 
@@ -8234,6 +8250,18 @@ msgstr "Подтвердить сопоставление"
 
 msgid "Confirm Skip"
 msgstr "Подтвердить пропуск"
+
+msgid "Confirm version {version}"
+msgstr "Подтвердить версию {version}"
+
+msgid "Confirmation Date"
+msgstr "Дата подтверждения"
+
+msgid "Confirmed"
+msgstr "Подтверждено"
+
+msgid "Confirmed By"
+msgstr "Подтвердил"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "Подтвержденный входящий запас — заказы на покупку и производство (столбцы выше нуля)."
@@ -8896,6 +8924,9 @@ msgstr "Исправление"
 
 msgid "Correction {correctionNumber}"
 msgstr "Исправление {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "Причина исправления"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9681,6 +9712,9 @@ msgstr "Область обрезки: {0}% слева, {1}% сверху. Ст�
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "Размер обрезки: {0}% в ширину, {1}% в высоту. Стрелки изменяют её размер."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "Столбец CSV"
@@ -13036,6 +13070,9 @@ msgstr "Экологический"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "Оборудование"
+
 msgid "Equity"
 msgstr "Собственный Капитал"
 
@@ -14365,6 +14402,9 @@ msgstr "Зафиксировать"
 msgid "First {count}"
 msgstr "Первые {count}"
 
+msgid "First Date"
+msgstr "Первая дата"
+
 msgid "First invoice"
 msgstr "Первый счет-фактура"
 
@@ -14623,6 +14663,9 @@ msgstr "Контроль четырех глаз включен"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Свободный запас по неделям, который можно обещать новому заказу покупателя, с учётом только фактических заказов и производственных заказов — пунктирная ступенчатая линия."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
@@ -17163,6 +17206,9 @@ msgstr "Операции"
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "Операции, датированные в эту дату или ранее, считаются заблокированными. Объединены с датой блокировки, указанной поставщиком, если обе существуют."
 
+msgid "JSON"
+msgstr "JSON"
+
 msgid "Just one"
 msgstr "Только один"
 
@@ -18064,8 +18110,14 @@ msgstr "Представление списка"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "Списки привязаны к обоим {0} и {1}, поэтому этот шаг не может определить, какой из них повторить. Оставьте список только в одном из них."
 
+msgid "Live"
+msgstr "Действующая"
+
 msgid "Live on Carbon"
 msgstr "Работает на Carbon"
+
+msgid "Live record"
+msgstr "Действующая запись"
 
 msgid "Live reloading"
 msgstr "Живая перезагрузка"
@@ -18838,6 +18890,9 @@ msgstr "Предварительный выбор материала включ�
 
 msgid "Material Properties"
 msgstr "Свойства материалов"
+
+msgid "Material Purchases"
+msgstr "Закупки материалов"
 
 msgid "Material Quantity"
 msgstr "Количество материала"
@@ -21697,6 +21752,9 @@ msgstr "Ничему не нужен запас"
 msgid "Nothing owed"
 msgstr "Нечего платить"
 
+msgid "Nothing recorded."
+msgstr "Ничего не записано."
+
 msgid "Nothing scheduled — add a station below."
 msgstr "Ничего не запланировано — добавьте рабочее место ниже."
 
@@ -24450,6 +24508,9 @@ msgstr "Производственное количество"
 msgid "Production Quantity"
 msgstr "Производственное количество"
 
+msgid "Production Record"
+msgstr "Производственная запись"
+
 msgid "Production settings updated"
 msgstr "Параметры производства обновлены"
 
@@ -25777,6 +25838,9 @@ msgstr "Зафиксировано, что средство измерения �
 msgid "Recorded the customer's answer"
 msgstr "Ответ покупателя записан"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Записанные значения печатаются так, как были зарегистрированы, и не могут быть изменены."
+
 msgid "Records"
 msgstr "Записи"
 
@@ -26517,6 +26581,9 @@ msgstr "Заказ на замену"
 msgid "replacement parts"
 msgstr "запасные части"
 
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "Заменяет проверенный снимок текущими данными производственного заказа."
+
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Замена PDF удаляет все размещения выносок на этом документе. Строки характеристик и их значения остаются; вы можете разместить выноски снова на новом чертеже."
 
@@ -27250,8 +27317,23 @@ msgstr "Рассмотрение"
 msgid "Review & create"
 msgstr "Просмотр и создание"
 
+msgid "Review a correction"
+msgstr "Проверить исправление"
+
+msgid "Review again"
+msgstr "Проверить снова"
+
+msgid "Review Date"
+msgstr "Дата проверки"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Рассмотреть изменения каждой номенклатуры, затем подтвердить — выпуск нельзя отменить."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "Рассмотрение снова открывается, когда производственный заказ завершён, чтобы внести исправление в следующей версии."
+
+msgid "Review opens when the Job is completed."
+msgstr "Проверка открывается, когда производственный заказ завершён."
 
 msgid "Review Status"
 msgstr "Статус рассмотрения"
@@ -27262,11 +27344,20 @@ msgstr "Сначала проверьте изменения в вашей та�
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Рассмотреть бухгалтерский баланс и отчет о прибылях и убытках периода и подтвердить, что цифры выглядят правильно. Это ручное утверждение — отметьте как готово как только вы их рассмотрели."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "Проверьте запись, чтобы внести исправление как следующую версию."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "Рассмотреть предложенные совпадения перед применением. Это лучшее предположение — подтвердите каждое правильно."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "Рассмотреть предупреждения ниже, затем провести подсчет чтобы применить корректировки."
+
+msgid "Reviewed"
+msgstr "Проверено"
+
+msgid "Reviewed By"
+msgstr "Проверил"
 
 msgid "Reviewer"
 msgstr "Проверяющий"
@@ -27902,6 +27993,9 @@ msgstr "Сохраненные представления"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Сохранено. Оставьте поле пустым, чтобы не менять."
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "Сохраняет запись как версию, ожидающую подтверждения."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29552,6 +29646,9 @@ msgstr "Показать месячную выручку"
 msgid "Show more"
 msgstr "Показать ещё"
 
+msgid "Show on this document"
+msgstr "Показывать в этом документе"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Показать один номер инвентаря, которому доверяют и цех, и офис"
 
@@ -29668,6 +29765,9 @@ msgstr "Код входа"
 
 msgid "Sign-in failed. Try again."
 msgstr "Вход не удался. Попробуйте еще раз."
+
+msgid "Sign-off"
+msgstr "Утверждение"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "Подтверждение рассмотрения перед переходом к следующему шагу"
@@ -30712,8 +30812,15 @@ msgstr "Сводка"
 msgid "Sunday"
 msgstr "Воскресенье"
 
+msgid "Superseded"
+msgstr "Заменено"
+
 msgid "Superseded By"
 msgstr "Заменено на"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "Заменено версией {0} от {supersededOn}"
 
 msgid "Supersedes"
 msgstr "Заменяет"
@@ -31011,8 +31118,8 @@ msgstr "Обеспечение / потребность"
 msgid "Supply & Demand"
 msgstr "Обеспечение и потребность"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый остаток начинается с {start}, заканчивается на {end}, минимум {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый запас на начало — {start}, на конец — {end}, минимум — {lowest}; {free} доступно для обещания на этой неделе."
 
 msgid "Supply and demand chart: no data."
 msgstr "График обеспечения и потребности: нет данных."
@@ -31905,6 +32012,9 @@ msgstr "Ожидаемая еженедельная доступность по�
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "Исправленная дата истечения для этой партии/серийного номера; существующие запасы переоцениваются в соответствии с политикой полезной жизни после изменения."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "Исправление станет следующей версией. Подтверждённая версия останется без изменений."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Класс себестоимости часа проекта, такой как Инженер II, с действующей ставкой себестоимости за час, которая определяет цену времени при проведении."
 
@@ -32290,6 +32400,10 @@ msgstr "Номенклатура в этом списке не имеет пол
 msgid "The items in that list have no reading as text."
 msgstr "Элементы этого списка нельзя прочитать как текст."
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "Производственный заказ изменился после подтверждения версии {0}"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "Производственный заказ закрывается без работ. Производственный заказ с записями времени или выданными деталями не может быть отменен."
 
@@ -32646,6 +32760,9 @@ msgstr "Лицо, которому назначено действие план�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Запланированные счета-фактуры контракта, вырезанные из его строк по частоте выставления счетов, выравниванию и времени; пока контракт является черновиком, вы можете изменять, добавлять и удалять счета-фактуры, если каждая строка по-прежнему выставляет счет на полную сумму."
+
+msgid "The planning data could not be loaded"
+msgstr "Не удалось загрузить данные планирования"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Группа планирования не имеет открытого заказа поставщику или производственного заказа для этой номенклатуры."
@@ -33389,6 +33506,9 @@ msgstr "Этот отдел не имеет рабочих центров на {
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Этот отдел не имеет рабочих центров на этой площадке. Выберите другой отдел или площадку."
 
+msgid "This document cannot print this layout."
+msgstr "Этот документ не может напечатать этот макет."
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "Истек срок действия ссылки для скачивания. Запросите новую."
 
@@ -33729,6 +33849,9 @@ msgstr "Эта версия не может быть открыта"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Эта версия является Черновиком. Публикация делает её Активной и архивирует Активную версию."
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "Эта версия сохранена в истории. Это не действующая запись."
 
 msgid "This version is published"
 msgstr "Эта версия опубликована"
@@ -35588,6 +35711,9 @@ msgstr "Версия {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Версия {0} опубликована сейчас и будет заменена."
+
+msgid "Version {version} confirmed"
+msgstr "Версия {version} подтверждена"
 
 msgid "Version published"
 msgstr "Версия опубликована"

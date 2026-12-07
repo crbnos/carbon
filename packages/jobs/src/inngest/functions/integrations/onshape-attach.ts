@@ -11,12 +11,10 @@ import {
   TEMP_STAGING_BUCKET
 } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveModelSourceBucket } from "../tasks/assembler-client";
-import {
-  itemDocumentPath,
-  stripSpecialCharacters
-} from "./onshape-source-keys";
+import { itemDocumentPath } from "./onshape-source-keys";
 
 const logger = getLogger("jobs", "onshape-attach");
 

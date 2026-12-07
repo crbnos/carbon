@@ -2,8 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_HEADER_OPTIONS } from "@carbon/documents/template";
 import { describe, expect, it } from "vitest";
-import { changedNotes, changedPartNumberDisplay } from "./context";
+import {
+  changedNotes,
+  changedPartNumberDisplay,
+  isAddedBlock,
+  withHeaderPart
+} from "./context";
 
 const notes = (text: string) => ({
   type: "doc",
@@ -83,5 +89,50 @@ describe("changedPartNumberDisplay", () => {
 
   it("sends nothing for mixed lines the user did not touch", () => {
     expect(changedPartNumberDisplay(display("mixed", "mixed"))).toBeUndefined();
+  });
+});
+
+describe("isAddedBlock", () => {
+  const document = {
+    template: {
+      blocks: [{ id: "notes", type: "notes", visible: true }],
+      settings: {}
+    }
+  } as unknown as Parameters<typeof isAddedBlock>[0];
+
+  it("is true only for a block the template does not have", () => {
+    expect(isAddedBlock(document, "added")).toBe(true);
+    expect(isAddedBlock(document, "notes")).toBe(false);
+  });
+
+  it("is false outside document mode", () => {
+    expect(isAddedBlock(null, "added")).toBe(false);
+  });
+});
+
+describe("withHeaderPart", () => {
+  const company = { ...DEFAULT_HEADER_OPTIONS, showLogo: false };
+
+  it("keeps a part that differs from the company's header", () => {
+    expect(withHeaderPart(undefined, company, "showLogo", true)).toEqual({
+      showLogo: true
+    });
+  });
+
+  it("drops a part switched back to the company's", () => {
+    expect(
+      withHeaderPart(
+        { showLogo: true, showDocumentTitle: false },
+        company,
+        "showLogo",
+        false
+      )
+    ).toEqual({ showDocumentTitle: false });
+  });
+
+  it("leaves nothing when no part differs", () => {
+    expect(
+      withHeaderPart({ showLogo: true }, company, "showLogo", false)
+    ).toBeUndefined();
   });
 });

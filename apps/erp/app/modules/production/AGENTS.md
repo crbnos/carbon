@@ -38,6 +38,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms
 
@@ -51,6 +52,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Serial number timing — when a produced unit draws its number: `jobCreation`, `jobRelease` or `production` (`serialNumberTimings`). An item's serial sequence overrides the company's setting.
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.
 - Loaded operation — the operation a work center runs now: its open `workCenterLoad` row. Machine time from a device goes to it.
+- Production Record — a job's frozen, numbered history (`productionRecord`): Reviewed → Confirmed → Superseded. A Confirmed or Superseded version never changes (`check_production_record_lock`); "the Job changed" compares `factsHash`, which holds only what the job owns, by id.
 
 ## Never
 

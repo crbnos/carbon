@@ -32296,6 +32296,8 @@ async function scrapConsumedEntity(
       attributes: {
         Job: operation.jobId,
         "Job Material": args.materialId,
+        // The Production Record links each jobMaterialScrap row to its activity by this.
+        "Job Material Scrap": args.scrapId,
         "Scrap Reason": args.scrapReasonId,
         Employee: userId
       },
