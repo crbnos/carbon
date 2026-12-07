@@ -486,7 +486,8 @@ export function createOAuthClient({
       return newCreds;
     },
     async refresh() {
-      logger.info("Refreshing OAuth tokens", { creds });
+      // Never the credentials: the dev log format prints fields unredacted.
+      logger.info("Refreshing OAuth tokens", { expiresAt: creds?.expiresAt });
       if (!creds?.refreshToken) {
         throw new Error("No refresh token available");
       }
