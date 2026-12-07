@@ -2,7 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { fromAbsolute, parseAbsolute } from "@internationalized/date";
+import {
+  CalendarDateTime,
+  fromAbsolute,
+  parseAbsolute
+} from "@internationalized/date";
 import { assert, expect, it } from "vitest";
 import {
   expandCalendar,
@@ -12,6 +16,8 @@ import {
 } from "./calendar-utils.ts";
 
 const utc = (iso: string) => parseAbsolute(iso, "UTC").toDate().getTime();
+const parse = (date: string) =>
+  date.split("-").map(Number) as [number, number, number];
 const iso = (ms: number) => fromAbsolute(ms, "UTC").toAbsoluteString();
 
 // 2026-01-05 is a Monday
@@ -109,6 +115,31 @@ it("expandCalendar: timezone shifts resolve to correct UTC across DST", () => {
   assert(thu && tue);
   expect(thu.start).toEqual(utc("2026-03-05T13:00:00.000Z")); // UTC-5
   expect(tue.start).toEqual(utc("2026-03-10T12:00:00.000Z")); // UTC-4
+});
+
+it("expandCalendar: a shift ending at 24:00 ends when the next day begins, clock change or not", () => {
+  const timeZone = "America/New_York";
+  // Saturday 7 March 2026 is a normal day; the clocks go forward on Sunday 8 March.
+  const local = (date: string, hour: number) =>
+    new CalendarDateTime(...parse(date), hour).toDate(timeZone).getTime();
+  const expand = (dayOfWeek: number, startTime: string) =>
+    expandCalendar(
+      [{ dayOfWeek, startTime, endTime: "24:00" }],
+      utc("2026-03-07T00:00:00Z"),
+      utc("2026-03-10T00:00:00Z"),
+      timeZone
+    );
+
+  expect(expand(6, "00:00")).toEqual([
+    { start: local("2026-03-07", 0), end: local("2026-03-08", 0) }
+  ]);
+  expect(expand(6, "22:00")).toEqual([
+    { start: local("2026-03-07", 22), end: local("2026-03-08", 0) }
+  ]);
+  // the 23-hour day
+  expect(expand(0, "00:00")).toEqual([
+    { start: local("2026-03-08", 0), end: local("2026-03-09", 0) }
+  ]);
 });
 
 it("unionWindows: merges member availability into disjoint windows", () => {

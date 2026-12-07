@@ -6,7 +6,6 @@
 // so a run repeats; raise RUNS to search further.
 
 import { round } from "@carbon/database/precision";
-import { orderSizingRules } from "@carbon/utils/planning-sizing";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { ChangeCandidate, OpenSupplyOrder } from "./planning-action-types";
@@ -45,6 +44,29 @@ const policy: fc.Arbitrary<PlanningPolicyRow> = fc
   })
   // the item form refuses a maximum at or under the reorder point
   .map((row) => ({ ...row, maximumInventoryQuantity: row.reorderPoint + 20 }));
+
+/**
+ * What one order may hold under each policy, from the policy's own rule. The
+ * generated order multiple (5) divides every generated limit, so no limit is
+ * rounded down to a multiple. 0 is no limit.
+ */
+function mostOneOrderHolds(policy: PlanningPolicyRow): number {
+  switch (policy.reorderingPolicy) {
+    case "Demand-Based Reorder": {
+      // a batch, and the maximum order quantity, each cap one order
+      const limits = [policy.lotSize, policy.maximumOrderQuantity].filter(
+        (limit) => limit > 0
+      );
+      return limits.length > 0 ? Math.min(...limits) : 0;
+    }
+    case "Fixed Reorder Quantity":
+      return policy.reorderQuantity;
+    case "Maximum Quantity":
+      return policy.maximumOrderQuantity;
+    default:
+      return 0;
+  }
+}
 
 const item = fc.record({
   kind: fc.constantFrom("Order" as const, "Make" as const),
@@ -225,10 +247,7 @@ describe("for any item, the planning suggestions", () => {
 
   it("order a real quantity, never more than one order may hold", () => {
     holds((row, openOrders) => {
-      const { maximum } = orderSizingRules(
-        row.policy.reorderingPolicy,
-        row.policy
-      );
+      const maximum = mostOneOrderHolds(row.policy);
       for (const action of suggestionsFor(row, openOrders)) {
         if (!["Order", "Make", "Increase"].includes(action.type)) continue;
         expect(action.suggestedQuantity).toBeGreaterThan(0);

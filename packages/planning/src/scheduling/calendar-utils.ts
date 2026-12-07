@@ -78,19 +78,25 @@ export function shiftTimeToDate(
     .getTime();
 }
 
-/** `shiftTimeToDate`, without the conversion on a day no clock change touches. */
-function shiftTimeOn(day: LocalDay, time: string, timezone: string): number {
+/**
+ * A shift time on a local day, without the time zone conversion on a day no
+ * clock change touches. An end of "24:00" is when the next day begins: the
+ * conversion would read hour 24 by the host's time zone, not the shift's.
+ */
+function shiftTimeOn(
+  day: LocalDay,
+  nextDay: LocalDay,
+  time: string,
+  timezone: string
+): number {
+  const [h = 0, m = 0, s = 0] = time.split(":").map((v) => Number(v));
+  if (h >= 24) {
+    return shiftTimeOn(nextDay, nextDay, `${h - 24}:${m}:${s}`, timezone);
+  }
   if (day.end - day.start !== DAY_MS) {
     return shiftTimeToDate(parseDate(day.dateKey), time, timezone);
   }
-  const [h, m, s] = time.split(":").map((v) => Number(v));
-  // "24:00" is midnight, as the conversion reads it.
-  return (
-    day.start +
-    ((h ?? 0) % 24) * HOUR_MS +
-    (m ?? 0) * MINUTE_MS +
-    (s ?? 0) * SECOND_MS
-  );
+  return day.start + h * HOUR_MS + m * MINUTE_MS + s * SECOND_MS;
 }
 
 /** Clip an interval to [rangeStart, rangeEnd); null if empty. */
@@ -153,11 +159,12 @@ export function expandCalendar(
     const nextDay = localDayOf(day.end, timezone);
     for (const shift of shifts) {
       if (shift.dayOfWeek !== day.weekday) continue;
-      const start = shiftTimeOn(day, shift.startTime, timezone);
-      let end = shiftTimeOn(day, shift.endTime, timezone);
+      const start = shiftTimeOn(day, nextDay, shift.startTime, timezone);
+      let end = shiftTimeOn(day, nextDay, shift.endTime, timezone);
       if (end <= start) {
         // overnight shift: ends the next local day
-        end = shiftTimeOn(nextDay, shift.endTime, timezone);
+        const dayAfter = localDayOf(nextDay.end, timezone);
+        end = shiftTimeOn(nextDay, dayAfter, shift.endTime, timezone);
       }
       const clipped = clip(start, end, rangeStart, rangeEnd);
       if (clipped) {
