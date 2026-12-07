@@ -441,6 +441,17 @@
 }
 
 /*
+ * A Radix part that animates closed (dialog, drawer, menu, popover) stays on
+ * the page until React removes it, after its exit animation ends. Radix holds
+ * the last frame only until a zero-delay timer, so on a busy page the part
+ * would show at full opacity for a few frames before it leaves. Holding the
+ * last frame here has no race. Unlayered, so it outranks the utilities.
+ */
+[data-state="closed"] {
+  animation-fill-mode: forwards;
+}
+
+/*
  * Stacked dialogs. Every dialog backdrop carries `data-backdrop`, and only the
  * top-most OPEN one paints: a modal opened over a modal or a drawer dims and
  * blurs the page and the dialog beneath it once, instead of once per layer.

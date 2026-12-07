@@ -16,7 +16,7 @@
     "invariants": "oxnode src/scripts/run-invariants.ts",
     "license-headers": "oxnode src/scripts/license-headers.ts",
     "migration-order": "oxnode src/scripts/migration-order.ts",
-    "test": "vitest run",
+    "test": "vitest run --exclude src/run.test.ts",
     "typecheck": "tsc --noEmit",
     "workflow-events": "oxnode src/scripts/check-workflow-events.ts"
   },

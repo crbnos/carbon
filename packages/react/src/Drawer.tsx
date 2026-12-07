@@ -22,7 +22,11 @@ import {
   sheetTitleClassName
 } from "./BottomSheet";
 import { ClientOnly } from "./ClientOnly";
-import { DialogRoot, useDialogDismissable } from "./DialogRoot";
+import {
+  DialogRoot,
+  useDialogDismissable,
+  useDialogInstant
+} from "./DialogRoot";
 import { compactFooterClassName, DialogSheetContent } from "./Modal";
 import { ReportDialogExit } from "./RouteDialogScope";
 import { cn } from "./utils/cn";
@@ -78,8 +82,11 @@ const DrawerOverlay = forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Overlay
     data-backdrop=""
+    data-instant={useDialogInstant() ? "" : undefined}
     className={cn(
       "fixed inset-0 z-50 bg-black/20 data-[state=closed]:!pointer-events-none data-[state=open]:duration-300 data-[state=closed]:duration-200 ease-drawer data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      // Opened by a keyboard shortcut: no fade, as its panel has no slide.
+      "md:data-instant:!animate-none",
       className
     )}
     {...props}
@@ -108,7 +115,8 @@ DrawerBody.displayName = "DrawerBody";
 // Phones show every drawer as a bottom sheet, so it also slides up from the
 // bottom whatever its desktop side.
 const sheetVariants = cva(
-  "data-[state=closed]:!pointer-events-none flex flex-col z-50 scale-100 bg-accent dark:bg-card opacity-100 shadow-button-base dark:shadow-[inset_0_0.5px_0_rgb(255_255_255_/_0.08),_inset_0_0_1px_rgb(255_255_255_/_0.24),_0_0_0_0.5px_rgb(0,0,0,1),0px_0px_4px_rgba(0,_0,_0,_0.08)] border border-border transition-[background-color,box-shadow,border-color] duration-100 focus-visible:outline-none focus-visible:ring-0 rounded-xl",
+  // Opened by a keyboard shortcut (`data-instant`): no slide, in or out.
+  "md:data-instant:!animate-none data-[state=closed]:!pointer-events-none flex flex-col z-50 scale-100 bg-accent dark:bg-card opacity-100 shadow-button-base dark:shadow-[inset_0_0.5px_0_rgb(255_255_255_/_0.08),_inset_0_0_1px_rgb(255_255_255_/_0.24),_0_0_0_0.5px_rgb(0,0,0,1),0px_0px_4px_rgba(0,_0,_0,_0.08)] border border-border transition-[background-color,box-shadow,border-color] duration-100 focus-visible:outline-none focus-visible:ring-0 rounded-xl",
   {
     variants: {
       position: {
@@ -226,6 +234,7 @@ const DrawerContent = forwardRef<
   ) => {
     useEffect(trackPageFocus, []);
     const dismissable = useDialogDismissable();
+    const instant = useDialogInstant();
     const { isPhone } = useViewport();
 
     // Phones: a bottom sheet, dragged down to close. A side drawer slides up
@@ -256,6 +265,7 @@ const DrawerContent = forwardRef<
             {overlay && <DrawerOverlay />}
             <DialogPrimitive.Content
               ref={ref}
+              data-instant={instant ? "" : undefined}
               className={cn(sheetVariants({ position, size }), className)}
               {...props}
               onInteractOutside={keepOpenOnToast(onInteractOutside)}
