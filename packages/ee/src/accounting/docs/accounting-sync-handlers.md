@@ -45,6 +45,8 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Fenced write — an operation's outcome is written only while its `attemptCount` still matches the claim (`completeOperation`, `failOperation`). Pass the row the claim returned.
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
 - Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
+- Linked organization — the ledger organization the integration's links were made in (`settings.linkedOrganizationId`, `linkedOrganizationId`). A connect to another one keeps it (`metadataOnConnect`), so `pendingOrganizationChange` locks the sync switch, Import and Push until `resetIntegrationLinks` clears the links, the open operations and the tie-out (`clearOrganizationLinks`). Ledgers reuse record ids across organizations, so an old link writes over an unrelated record.
+- Ledger profile — the provider's home currency, multicurrency switch and sales-tax mode (`getLedgerProfile`, stored as `settings.ledgerProfile` at connect and when sync is turned on). A home currency other than the company's base currency blocks the switch (`syncSwitchBlockers`).
 - Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual` and `Opening Balance` journals never sync (`syncable: false`). Source types with `defaultEnabled: false` in `POSTING_POLICY` push only when the company turns them on.
 - The accounting cutover — a Provisional or Superseded journal never syncs. Documents sync by their own status: a bill, a charge or an invoice's revenue read needs a Posted journal and parks `UNMAPPED_ACCOUNTS` without one; payments, memos and reimbursements read no journal. Journals the enable rebuilds are recorded Excluded (`keepOutOfProviderSync`).
 - Account-costed replay — a bill, a charge and an invoice's revenue account are replayed from the posted journal, never from today's defaults or the item. Provider items are non-tracked.
@@ -70,6 +72,8 @@ QuickBooks Online:
 
 - A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
+- Closed books refuse a create with fault 6200 and an update with 6210; the provider's write turns both into a PERIOD_LOCKED Warning (`toQboPeriodLockedError`).
+- A retried create whose first attempt landed is updated with the SyncToken read back, not the replayed one: QuickBooks changes a record right after a create when Automated Sales Tax recalculates it.
 - It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
 - With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency. Nothing refuses such a document yet.
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).

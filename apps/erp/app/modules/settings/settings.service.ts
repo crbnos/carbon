@@ -132,6 +132,7 @@ import {
   getAccountingIntegration,
   getProviderIntegration,
   isAccountingSyncEnabled,
+  type LedgerProfile,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
@@ -9924,6 +9925,50 @@ export function panelResponse(
         { status: result.error.status, headers }
       )
     : data(result.data.body, { status: result.data.status, headers });
+}
+
+/**
+ * The connected ledger's profile, read now (home currency, multicurrency,
+ * sales-tax mode), or null when the provider reports none or the read
+ * fails: a failed read checks nothing rather than blocking sync.
+ */
+export async function readLedgerProfile(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrationId: string
+): Promise<LedgerProfile | null> {
+  if (!TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) return null;
+  try {
+    const provider = await getTaxMappingProvider(
+      client,
+      companyId,
+      integrationId
+    );
+    const ledger = provider.client;
+    return "getLedgerProfile" in ledger
+      ? ((await ledger.getLedgerProfile()) ?? null)
+      : null;
+  } catch (error) {
+    getLogger("erp", "settings", "integrations").warning(
+      "Failed to read the ledger profile",
+      { companyId, integrationId, error }
+    );
+    return null;
+  }
+}
+
+/** The company's base currency code. */
+export async function getCompanyBaseCurrencyCode(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{ data: string | null; error: unknown }> {
+  const { data, error } = await client
+    .from("company")
+    .select("baseCurrencyCode")
+    .eq("id", companyId)
+    .single();
+  if (error) return { data: null, error };
+  return { data: data?.baseCurrencyCode ?? null, error: null };
 }
 
 /** The providers that map Carbon tax codes to their own tax rates. */

@@ -18,6 +18,7 @@ import {
   QBO_FAULT_CODES,
   type QboEnvironment,
   QboProvider,
+  qboLedgerProfile,
   toQboRequestId
 } from "../provider";
 
@@ -407,6 +408,70 @@ describe("QboProvider retried creates", () => {
     await provider.createCustomer({ DisplayName: "Before" } as never, stable);
 
     expect(requestIds()).toEqual([toQboRequestId(stable)]);
+  });
+});
+
+describe("QuickBooks ledger profile", () => {
+  const checkedAt = "2026-12-07T08:00:00.000Z";
+
+  // The three sandbox shapes seen live: classic US, US with Automated Sales
+  // Tax and multicurrency on, UK with VAT.
+  it.each([
+    {
+      ledger: "a US company on classic sales tax",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: false,
+          HomeCurrency: { value: "USD" }
+        },
+        TaxPrefs: { UsingSalesTax: true, TaxGroupCodeRef: { value: "2" } }
+      },
+      profile: {
+        homeCurrency: "USD",
+        multiCurrency: false,
+        salesTax: "classic"
+      }
+    },
+    {
+      ledger: "a US company on Automated Sales Tax with multicurrency on",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: true,
+          HomeCurrency: { value: "USD" }
+        },
+        TaxPrefs: { UsingSalesTax: true, PartnerTaxEnabled: true }
+      },
+      profile: {
+        homeCurrency: "USD",
+        multiCurrency: true,
+        salesTax: "automated"
+      }
+    },
+    {
+      ledger: "a UK company",
+      preferences: {
+        CurrencyPrefs: {
+          MultiCurrencyEnabled: true,
+          HomeCurrency: { value: "GBP" }
+        },
+        TaxPrefs: { UsingSalesTax: true }
+      },
+      profile: { homeCurrency: "GBP", multiCurrency: true, salesTax: "classic" }
+    }
+  ])("reads $ledger", ({ preferences, profile }) => {
+    expect(qboLedgerProfile(preferences as never, checkedAt)).toEqual({
+      ...profile,
+      checkedAt
+    });
+  });
+
+  it("reads Preferences once per provider, and reports an unreadable one as unknown", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ Fault: {} }, 500));
+    const { provider } = makeProvider();
+
+    expect(await provider.getLedgerProfile()).toBeNull();
+    expect(await provider.getLedgerProfile()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

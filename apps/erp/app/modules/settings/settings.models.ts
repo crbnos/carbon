@@ -850,6 +850,14 @@ export const postingSyncSettingsValidator = z.object({
 });
 
 /**
+ * Starts an accounting integration fresh with the ledger company it is now
+ * connected to (the banner in the integration drawer header).
+ */
+export const resetIntegrationLinksValidator = z.object({
+  intent: z.literal("reset-integration-links")
+});
+
+/**
  * Turns an accounting integration's sync on or off (the switch in the
  * integration drawer header). The action refuses "on" while any required
  * account is unmapped.

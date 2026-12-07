@@ -8,6 +8,7 @@ import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
 import { Xero } from "@carbon/ee";
 import {
   connectedOrganizationId,
+  hasIntegrationLinks,
   getProviderIntegration,
   metadataOnConnect,
   ProviderID,
@@ -227,21 +228,39 @@ export async function loader({ request }: LoaderFunctionArgs) {
       );
     }
 
+    // A failed read keeps the old organization's links attached: a wrong
+    // "no links" would let them write into the new organization.
+    const links = await hasIntegrationLinks(client, {
+      companyId,
+      integration: Xero.id
+    });
+    if (links.error) {
+      logger.error("Failed to check the Xero integration's links", {
+        companyId,
+        error: links.error
+      });
+    }
+
     // Sync starts off on a new connection so accounts can be mapped first; a
     // reconnect to the same organization keeps the switch and every setting.
     const createdXeroIntegration = await upsertCompanyIntegration(client, {
       id: Xero.id,
       active: true,
       // @ts-expect-error
-      metadata: metadataOnConnect(existing.data?.metadata, tenantId, {
-        ...auth,
-        // Provider-specific fields live under providerMetadata (new
-        // credential shape) — legacy rows are upgraded on read
-        providerMetadata: {
-          tenantId,
-          tenantName: tenantName ?? undefined
-        }
-      }),
+      metadata: metadataOnConnect(
+        existing.data?.metadata,
+        tenantId,
+        {
+          ...auth,
+          // Provider-specific fields live under providerMetadata (new
+          // credential shape) — legacy rows are upgraded on read
+          providerMetadata: {
+            tenantId,
+            tenantName: tenantName ?? undefined
+          }
+        },
+        { hasLinks: links.data ?? true }
+      ),
       updatedBy: userId,
       companyId: companyId
     });

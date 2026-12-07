@@ -6860,6 +6860,9 @@ msgstr "Carbon + 당신"
 msgid "Carbon account"
 msgstr "Carbon 계정"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbon 클라이언트를 사용할 수 없음"
 
@@ -8294,6 +8297,9 @@ msgstr "워크플로가 필요하기 전에 연결되었으므로 추가 권한�
 
 msgid "Connected to"
 msgstr "연결 대상"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "연결"
@@ -30088,6 +30094,12 @@ msgstr "공정 종료 시 유효기한 시작"
 msgid "Start expiration on process start"
 msgstr "공정 시작 시 유효기한 시작"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "복사본에서 시작"
 
@@ -32706,6 +32718,9 @@ msgstr "제공자가 차원 대상을 제공하지 않습니다. 먼저 제공�
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "제공자가 세금 율을 반환하지 않았습니다 — 연결을 확인하고 다시 로드하세요."
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."

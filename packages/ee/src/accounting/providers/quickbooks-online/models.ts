@@ -592,6 +592,25 @@ export namespace Qbo {
   });
 
   export type CompanyInfo = z.infer<typeof CompanyInfoSchema>;
+
+  /** The parts of GET /preferences the connect check and the pre-flights read. */
+  export const PreferencesSchema = z.object({
+    CurrencyPrefs: z
+      .object({
+        MultiCurrencyEnabled: z.boolean().optional(),
+        HomeCurrency: RefSchema.optional()
+      })
+      .optional(),
+    TaxPrefs: z
+      .object({
+        UsingSalesTax: z.boolean().optional(),
+        // Automated Sales Tax: QuickBooks computes US sales tax itself.
+        PartnerTaxEnabled: z.boolean().optional()
+      })
+      .optional()
+  });
+
+  export type Preferences = z.infer<typeof PreferencesSchema>;
 }
 
 /**

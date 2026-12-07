@@ -6860,6 +6860,9 @@ msgstr "Carbon + आप"
 msgid "Carbon account"
 msgstr "कार्बन खाता"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Carbon क्लाइंट उपलब्ध नहीं है"
 
@@ -8294,6 +8297,9 @@ msgstr "वर्कफ़्लो से पहले जुड़ने क�
 
 msgid "Connected to"
 msgstr "को जोड़ा गया"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "कनेक्शन"
@@ -30088,6 +30094,12 @@ msgstr "प्रक्रिया समाप्त होने पर स�
 msgid "Start expiration on process start"
 msgstr "प्रक्रिया शुरुआत पर समाप्ति शुरू करें"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "एक प्रति से शुरू करें"
 
@@ -32706,6 +32718,9 @@ msgstr "प्रदाता कोई आयाम लक्ष्य प्�
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "प्रदाता ने कोई कर दरें नहीं लौटाई — कनेक्शन की जांच करें और पुनः लोड करें।"
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."

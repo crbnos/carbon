@@ -1103,15 +1103,141 @@ export function syncEnabledOnConnect(
 }
 
 /**
+ * What a ledger's own settings say about how it can take Carbon's records:
+ * its home currency, whether it keeps foreign-currency documents, and how it
+ * computes sales tax. Read from the provider at connect and when sync is
+ * turned on, and stored at `metadata.settings.ledgerProfile`. A null field
+ * is one the provider does not report.
+ */
+export type LedgerProfile = {
+  homeCurrency: string | null;
+  multiCurrency: boolean | null;
+  /** `automated`: the ledger computes sales tax itself (QuickBooks AST). */
+  salesTax: "classic" | "automated" | null;
+  /** When the profile was read, as an ISO instant. */
+  checkedAt: string;
+};
+
+/** The ledger profile stored at the last connect or sync switch-on, if any. */
+export function storedLedgerProfile(metadata: unknown): LedgerProfile | null {
+  const settings = settingsOf(metadata);
+  const profile = settings?.ledgerProfile;
+  if (!profile || typeof profile !== "object") return null;
+  const value = profile as Record<string, unknown>;
+  return {
+    homeCurrency:
+      typeof value.homeCurrency === "string" ? value.homeCurrency : null,
+    multiCurrency:
+      typeof value.multiCurrency === "boolean" ? value.multiCurrency : null,
+    salesTax:
+      value.salesTax === "classic" || value.salesTax === "automated"
+        ? value.salesTax
+        : null,
+    checkedAt: typeof value.checkedAt === "string" ? value.checkedAt : ""
+  };
+}
+
+function settingsOf(metadata: unknown): Record<string, unknown> | undefined {
+  if (!metadata || typeof metadata !== "object") return;
+  const settings = (metadata as { settings?: unknown }).settings;
+  return settings && typeof settings === "object"
+    ? (settings as Record<string, unknown>)
+    : undefined;
+}
+
+/**
+ * The ledger organization the integration's links were made with: every
+ * record, account, tax and dimension mapping names an id in that one
+ * organization. Stored at `metadata.settings.linkedOrganizationId`; a row
+ * from before the field links to whatever it is connected to.
+ */
+export function linkedOrganizationId(metadata: unknown): string | undefined {
+  const linked = settingsOf(metadata)?.linkedOrganizationId;
+  return typeof linked === "string" && linked.length > 0
+    ? linked
+    : connectedOrganizationId(metadata);
+}
+
+/**
+ * The integration is connected to another organization than its links were
+ * made with. Ledgers reuse id sequences across organizations, so a link
+ * would write to an unrelated record in the new one: sync stays locked
+ * until the old links are cleared (`resetIntegrationLinks`).
+ */
+export function pendingOrganizationChange(
+  metadata: unknown
+): { linked: string; connected: string } | null {
+  const connected = connectedOrganizationId(metadata);
+  const linked = linkedOrganizationId(metadata);
+  return connected && linked && connected !== linked
+    ? { linked, connected }
+    : null;
+}
+
+/** Why the sync switch cannot be turned on, beyond unmapped accounts and tax codes. */
+export type SyncSwitchBlocker =
+  | { code: "ORGANIZATION_CHANGED"; linked: string; connected: string }
+  | {
+      code: "HOME_CURRENCY_MISMATCH";
+      ledgerCurrency: string;
+      companyCurrency: string;
+    };
+
+/**
+ * The connection problems that keep sync off: links made in another ledger
+ * organization, and a ledger whose home currency is not the company's base
+ * currency (every amount Carbon sends would be booked in the wrong currency).
+ */
+export function syncSwitchBlockers(args: {
+  metadata: unknown;
+  /** The company's base currency code. */
+  baseCurrency: string | null;
+}): SyncSwitchBlocker[] {
+  const blockers: SyncSwitchBlocker[] = [];
+  const change = pendingOrganizationChange(args.metadata);
+  if (change) blockers.push({ code: "ORGANIZATION_CHANGED", ...change });
+  const ledgerCurrency = storedLedgerProfile(args.metadata)?.homeCurrency;
+  if (
+    ledgerCurrency &&
+    args.baseCurrency &&
+    ledgerCurrency.toUpperCase() !== args.baseCurrency.toUpperCase()
+  ) {
+    blockers.push({
+      code: "HOME_CURRENCY_MISMATCH",
+      ledgerCurrency,
+      companyCurrency: args.baseCurrency
+    });
+  }
+  return blockers;
+}
+
+/** What a sync-switch blocker tells the person turning sync on. */
+export function syncSwitchBlockerMessage(blocker: SyncSwitchBlocker): string {
+  switch (blocker.code) {
+    case "ORGANIZATION_CHANGED":
+      return `This integration is connected to another ledger company (${blocker.connected}) than the one its links were made in (${blocker.linked}). Start fresh with the connected company before turning on sync.`;
+    case "HOME_CURRENCY_MISMATCH":
+      return `The ledger keeps its books in ${blocker.ledgerCurrency} and this company in ${blocker.companyCurrency}. Connect a ledger company whose home currency is ${blocker.companyCurrency}.`;
+  }
+}
+
+/**
  * The integration metadata an OAuth (re)connection saves. A reconnect to the
  * SAME organization keeps every stored setting (posting families, pull cursor,
  * dimension slots, sync config) and only swaps the credentials; a new
  * organization starts from the defaults with sync off.
+ *
+ * The links stay with the organization they were made in: connecting another
+ * one keeps `linkedOrganizationId` pointing at the old one, which locks sync
+ * until the links are cleared. A company with no links (`hasLinks: false`)
+ * is linked to whatever it connects. Callers that cannot tell pass nothing,
+ * which keeps the old organization.
  */
 export function metadataOnConnect(
   existingMetadata: unknown,
   organizationId: string,
-  credentials: Record<string, unknown>
+  credentials: Record<string, unknown>,
+  options: { hasLinks?: boolean; ledgerProfile?: LedgerProfile | null } = {}
 ): Record<string, unknown> {
   const sameOrganization =
     connectedOrganizationId(existingMetadata) === organizationId;
@@ -1123,12 +1249,19 @@ export function metadataOnConnect(
     previous.settings && typeof previous.settings === "object"
       ? (previous.settings as Record<string, unknown>)
       : {};
+  const previousLinked = linkedOrganizationId(existingMetadata);
+  const linked =
+    options.hasLinks === false || !previousLinked
+      ? organizationId
+      : previousLinked;
   return {
     ...previous,
     syncConfig: previous.syncConfig ?? DEFAULT_SYNC_CONFIG,
     settings: {
       ...previousSettings,
-      syncEnabled: syncEnabledOnConnect(existingMetadata, organizationId)
+      syncEnabled: syncEnabledOnConnect(existingMetadata, organizationId),
+      linkedOrganizationId: linked,
+      ...(options.ledgerProfile ? { ledgerProfile: options.ledgerProfile } : {})
     },
     credentials
   };

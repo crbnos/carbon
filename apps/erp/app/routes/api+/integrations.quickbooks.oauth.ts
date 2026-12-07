@@ -12,6 +12,7 @@ import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
 import { QuickBooks } from "@carbon/ee";
 import {
   getProviderIntegration,
+  hasIntegrationLinks,
   metadataOnConnect,
   ProviderID,
   type ProviderIntegrationMetadata
@@ -114,23 +115,63 @@ export async function loader({ request }: LoaderFunctionArgs) {
       );
     }
 
+    // A failed read keeps the old company's links attached: a wrong "no
+    // links" would let them write into the new company.
+    const links = await hasIntegrationLinks(client, {
+      companyId,
+      integration: QuickBooks.id
+    });
+    if (links.error) {
+      logger.error("Failed to check the QuickBooks integration's links", {
+        companyId,
+        error: links.error
+      });
+    }
+    const credentials = {
+      ...auth,
+      // Provider-specific fields live under providerMetadata (new
+      // credential shape) — legacy rows are upgraded on read
+      providerMetadata: { realmId }
+    };
+    const options = { hasLinks: links.data ?? true };
+
+    // The company now connected, read with its own tokens: its home currency
+    // and multicurrency switch gate the sync switch and the pre-flights.
+    let ledgerProfile = null;
+    try {
+      const connected = getProviderIntegration(
+        client,
+        companyId,
+        ProviderID.QUICKBOOKS,
+        metadataOnConnect(
+          existing.data?.metadata,
+          realmId,
+          credentials,
+          options
+        ) as ProviderIntegrationMetadata
+      );
+      ledgerProfile = (await connected.getLedgerProfile?.()) ?? null;
+    } catch (error) {
+      logger.warning("Failed to read the QuickBooks company's preferences", {
+        companyId,
+        error
+      });
+    }
+
     // Sync starts off on a new connection so accounts can be mapped first; a
     // reconnect to the same organization keeps the switch and every setting.
-
     const createdQuickBooksIntegration = await upsertCompanyIntegration(
       client,
       {
         id: QuickBooks.id,
         active: true,
         // @ts-expect-error
-        metadata: metadataOnConnect(existing.data?.metadata, realmId, {
-          ...auth,
-          // Provider-specific fields live under providerMetadata (new
-          // credential shape) — legacy rows are upgraded on read
-          providerMetadata: {
-            realmId
-          }
-        }),
+        metadata: metadataOnConnect(
+          existing.data?.metadata,
+          realmId,
+          credentials,
+          { ...options, ledgerProfile }
+        ),
         updatedBy: userId,
         companyId: companyId
       }

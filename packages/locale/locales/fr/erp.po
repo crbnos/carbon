@@ -6860,6 +6860,9 @@ msgstr "Carbon + vous"
 msgid "Carbon account"
 msgstr "Compte Carbon"
 
+msgid "Carbon clears its links to the previous company's customers, vendors, items, documents, accounts, tax codes and dimensions, skips that company's open sync operations and drops its tie-out. You then map accounts and tax codes again. This cannot be undone."
+msgstr ""
+
 msgid "Carbon client is not available"
 msgstr "Le client Carbon n'est pas disponible"
 
@@ -8294,6 +8297,9 @@ msgstr "Connecté avant que les workflows n'aient besoin de permissions supplém
 
 msgid "Connected to"
 msgstr "Connecté à"
+
+msgid "Connected to another company than the one Carbon's links belong to."
+msgstr ""
 
 msgid "Connection"
 msgstr "Connexion"
@@ -30088,6 +30094,12 @@ msgstr "Commencer l'expiration à la fin du processus"
 msgid "Start expiration on process start"
 msgstr "Commencer l'expiration au démarrage du processus"
 
+msgid "Start fresh"
+msgstr ""
+
+msgid "Start fresh with this company"
+msgstr ""
+
 msgid "Start from a copy"
 msgstr "Commencer par une copie"
 
@@ -32706,6 +32718,9 @@ msgstr "Le fournisseur n'offre pas de cibles de dimension. Activez d'abord la fo
 
 msgid "The provider returned no tax rates — check the connection and reload."
 msgstr "Le fournisseur n'a retourné aucun taux de taxe — vérifiez la connexion et rechargez."
+
+msgid "The provider's home currency is {ledgerCurrency}; this company's base currency is {companyCurrency}."
+msgstr ""
 
 #. placeholder {0}: formatter.format(invoicedOption)
 msgid "The purchase option is already invoiced at {0}. Exercise it at that price, or delete the invoice first."

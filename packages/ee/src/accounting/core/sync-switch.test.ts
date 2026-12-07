@@ -11,8 +11,11 @@ import {
 import {
   DEFAULT_SYNC_CONFIG,
   isAccountingSyncEnabled,
+  type LedgerProfile,
   metadataOnConnect,
-  syncEnabledOnConnect
+  pendingOrganizationChange,
+  syncEnabledOnConnect,
+  syncSwitchBlockers
 } from "./models";
 
 describe("isAccountingSyncEnabled", () => {
@@ -176,24 +179,149 @@ describe("metadataOnConnect", () => {
   it("keeps every setting and swaps only the credentials on a same-organization reconnect", () => {
     expect(metadataOnConnect(stored, "tenant-1", credentials)).toEqual({
       syncConfig: stored.syncConfig,
-      settings: { ...stored.settings, syncEnabled: true },
+      settings: {
+        ...stored.settings,
+        syncEnabled: true,
+        linkedOrganizationId: "tenant-1"
+      },
       credentials
     });
   });
 
-  it("starts a new organization from the defaults with sync off", () => {
-    expect(metadataOnConnect(stored, "tenant-2", credentials)).toEqual({
-      syncConfig: DEFAULT_SYNC_CONFIG,
-      settings: { syncEnabled: false },
-      credentials
+  // The old organization's links name ids that exist in the new one too
+  // (ledgers reuse id sequences), so they stay attached to the old one and
+  // the change waits for a person to clear them.
+  it("starts a new organization from the defaults with sync off, its links still the old organization's", () => {
+    const connected = metadataOnConnect(stored, "tenant-2", {
+      ...credentials,
+      providerMetadata: { tenantId: "tenant-2" }
     });
+    expect(connected).toEqual({
+      syncConfig: DEFAULT_SYNC_CONFIG,
+      settings: { syncEnabled: false, linkedOrganizationId: "tenant-1" },
+      credentials: {
+        ...credentials,
+        providerMetadata: { tenantId: "tenant-2" }
+      }
+    });
+    expect(pendingOrganizationChange(connected)).toEqual({
+      linked: "tenant-1",
+      connected: "tenant-2"
+    });
+  });
+
+  it("links a company with no links to the organization it connects", () => {
+    const connected = metadataOnConnect(
+      stored,
+      "tenant-2",
+      { ...credentials, providerMetadata: { tenantId: "tenant-2" } },
+      { hasLinks: false }
+    );
+    expect(pendingOrganizationChange(connected)).toBeNull();
+    expect(connected.settings).toEqual({
+      syncEnabled: false,
+      linkedOrganizationId: "tenant-2"
+    });
+  });
+
+  it("ends a pending change when the organization the links belong to is connected again", () => {
+    const switched = metadataOnConnect(stored, "tenant-2", {
+      ...credentials,
+      providerMetadata: { tenantId: "tenant-2" }
+    });
+    const back = metadataOnConnect(switched, "tenant-1", credentials);
+    expect(pendingOrganizationChange(back)).toBeNull();
   });
 
   it("starts a first connection from the defaults with sync off", () => {
     expect(metadataOnConnect(null, "tenant-1", credentials)).toEqual({
       syncConfig: DEFAULT_SYNC_CONFIG,
-      settings: { syncEnabled: false },
+      settings: { syncEnabled: false, linkedOrganizationId: "tenant-1" },
       credentials
     });
+  });
+
+  it("stores the ledger profile read at connect", () => {
+    const ledgerProfile: LedgerProfile = {
+      homeCurrency: "USD",
+      multiCurrency: false,
+      salesTax: "classic",
+      checkedAt: "2026-12-07T08:00:00.000Z"
+    };
+    expect(
+      metadataOnConnect(null, "tenant-1", credentials, { ledgerProfile })
+        .settings
+    ).toEqual({
+      syncEnabled: false,
+      linkedOrganizationId: "tenant-1",
+      ledgerProfile
+    });
+  });
+});
+
+describe("syncSwitchBlockers", () => {
+  const connectedTo = (
+    organizationId: string,
+    settings: Record<string, unknown> = {}
+  ) => ({
+    settings,
+    credentials: {
+      type: "oauth2",
+      providerMetadata: { realmId: organizationId }
+    }
+  });
+  const profile = (homeCurrency: string | null): LedgerProfile => ({
+    homeCurrency,
+    multiCurrency: false,
+    salesTax: "classic",
+    checkedAt: "2026-12-07T08:00:00.000Z"
+  });
+
+  it("blocks sync while the links belong to another organization", () => {
+    expect(
+      syncSwitchBlockers({
+        metadata: connectedTo("realm-b", { linkedOrganizationId: "realm-a" }),
+        baseCurrency: "USD"
+      })
+    ).toEqual([
+      { code: "ORGANIZATION_CHANGED", linked: "realm-a", connected: "realm-b" }
+    ]);
+  });
+
+  // A USD company on a GBP ledger: every amount would be booked as pounds.
+  it("blocks sync when the ledger's home currency is not the company's base currency", () => {
+    expect(
+      syncSwitchBlockers({
+        metadata: connectedTo("realm-c", { ledgerProfile: profile("GBP") }),
+        baseCurrency: "USD"
+      })
+    ).toEqual([
+      {
+        code: "HOME_CURRENCY_MISMATCH",
+        ledgerCurrency: "GBP",
+        companyCurrency: "USD"
+      }
+    ]);
+  });
+
+  it("has nothing to say about a matching currency, an unread profile or a row from before the links were stored", () => {
+    expect(
+      syncSwitchBlockers({
+        metadata: connectedTo("realm-a", { ledgerProfile: profile("usd") }),
+        baseCurrency: "USD"
+      })
+    ).toEqual([]);
+    expect(
+      syncSwitchBlockers({
+        metadata: connectedTo("realm-a", { ledgerProfile: profile(null) }),
+        baseCurrency: "USD"
+      })
+    ).toEqual([]);
+    expect(
+      syncSwitchBlockers({
+        metadata: connectedTo("realm-a"),
+        baseCurrency: "USD"
+      })
+    ).toEqual([]);
   });
 });

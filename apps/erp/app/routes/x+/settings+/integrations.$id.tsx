@@ -58,6 +58,7 @@ import {
   SyncOperationStatusSchema,
   selectRequiredMappingAccountIds,
   selectUnmappedRequiredAccounts,
+  syncSwitchBlockers,
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
@@ -127,6 +128,7 @@ import {
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
   postingSyncSettingsValidator,
+  resetIntegrationLinksValidator,
   syncEnabledValidator,
   syncOperationTransitionValidator,
   taxCodeMappingBulkUpsertValidator,
@@ -1218,14 +1220,32 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : null;
 
   // The header's sync switch: off on a new connection, and only switchable on
-  // once every required account and every used tax code is mapped.
+  // once every required account and every used tax code is mapped, and the
+  // connection itself is sound (same ledger company, same home currency).
+  const baseCurrency = accountMapping
+    ? await client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single()
+    : null;
+  if (baseCurrency?.error) {
+    logger.error("Failed to read the company's base currency", {
+      companyId,
+      error: baseCurrency.error
+    });
+  }
   const accountingSync = accountMapping
     ? {
         enabled: isAccountingSyncEnabled(metadata),
         unmappedRequiredCount: accountMapping.unmappedRequiredCount,
         unmappedTaxCodeCount: taxRates
           ? new Set(taxRates.unmapped.map((code) => code.taxCodeId)).size
-          : 0
+          : 0,
+        blockers: syncSwitchBlockers({
+          metadata,
+          baseCurrency: baseCurrency?.data?.baseCurrencyCode ?? null
+        })
       }
     : null;
 
@@ -1358,6 +1378,17 @@ export async function action(args: ActionFunctionArgs) {
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
         mappings: input.data.mappings
+      });
+    }
+    case "reset-integration-links": {
+      const input = await validator(resetIntegrationLinksValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      const { api } = await authorize(args.request);
+      return api.settings.resetIntegrationLinks({
+        integrationId: input.params.id
       });
     }
     case "update-sync-enabled": {
@@ -2014,6 +2045,7 @@ export default function IntegrationRoute() {
               enabled={accountingSync.enabled}
               unmappedRequiredCount={accountingSync.unmappedRequiredCount}
               unmappedTaxCodeCount={accountingSync.unmappedTaxCodeCount}
+              blockers={accountingSync.blockers}
             />
           </div>
         ) : undefined

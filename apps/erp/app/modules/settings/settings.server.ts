@@ -31,12 +31,16 @@ import {
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  clearOrganizationLinks,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   POSTING_POLICY,
+  pendingOrganizationChange,
   suggestAccountMatchesWithAI,
+  syncSwitchBlockerMessage,
+  syncSwitchBlockers,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
@@ -3274,7 +3278,40 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       return ctx.error("notFound", "Failed to load integration settings");
     }
 
+    let metadata = existing.metadata;
     if (syncEnabled) {
+      // Links made in another ledger company, or a ledger booking in another
+      // currency, would misstate every record: those come before mappings.
+      const ledgerProfile = await service.readLedgerProfile(
+        ctx.asSystem.supabase,
+        ctx.company.id,
+        integrationId
+      );
+      if (ledgerProfile) {
+        metadata = {
+          ...metadata,
+          settings: { ...existing.settings, ledgerProfile }
+        };
+      }
+      const baseCurrency = await service.getCompanyBaseCurrencyCode(
+        ctx.asCaller.supabase,
+        ctx.company.id
+      );
+      if (baseCurrency.error) {
+        return ctx.error(
+          "internal",
+          "Failed to read the company's base currency",
+          baseCurrency.error
+        );
+      }
+      const [blocker] = syncSwitchBlockers({
+        metadata,
+        baseCurrency: baseCurrency.data
+      });
+      if (blocker) {
+        return ctx.error("rule", syncSwitchBlockerMessage(blocker));
+      }
+
       const unmapped = await getUnmappedRequiredAccounts(ctx.asSystem.pg, {
         companyId: ctx.company.id,
         integration: integrationId
@@ -3342,12 +3379,79 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       integrationId,
       existing.active,
       {
-        ...existing.metadata,
-        settings: { ...existing.settings, syncEnabled }
+        ...metadata,
+        settings: {
+          ...(metadata.settings as Record<string, unknown> | undefined),
+          syncEnabled
+        }
       },
       "Failed to update sync"
     );
     return saved ?? { syncEnabled };
+  }
+});
+
+/**
+ * Start fresh with the ledger company an integration is now connected to.
+ *
+ * @remarks
+ * An integration connected to another ledger company than the one its links
+ * were made in keeps sync off: ledgers reuse record ids across companies, so
+ * an old link would write over an unrelated record. This clears every link
+ * (record, account, tax and dimension mappings), skips the old company's open
+ * sync operations, drops its tie-out, and links the integration to the
+ * connected company. Accounts and tax codes are then mapped again.
+ *
+ * @mcp destructive
+ */
+export const resetIntegrationLinks = defineServiceFn({
+  input: z.object({
+    integrationId: z.string().min(1)
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { integrationId }) {
+    const existing = await service.integrationSettings(ctx, integrationId);
+    if (!existing?.active) {
+      return ctx.error("notFound", "Failed to load integration settings");
+    }
+    const change = pendingOrganizationChange(existing.metadata);
+    if (!change) {
+      return ctx.error(
+        "rule",
+        "The integration's links already belong to the connected company"
+      );
+    }
+
+    let cleared: Awaited<ReturnType<typeof clearOrganizationLinks>>;
+    try {
+      cleared = await clearOrganizationLinks(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        userId: ctx.auditUserId
+      });
+    } catch (error) {
+      return ctx.error(
+        "internal",
+        "Failed to clear the integration's links",
+        error
+      );
+    }
+
+    const saved = await service.saveIntegrationMetadata(
+      ctx,
+      integrationId,
+      existing.active,
+      {
+        ...existing.metadata,
+        settings: {
+          ...existing.settings,
+          syncEnabled: false,
+          linkedOrganizationId: change.connected
+        }
+      },
+      "Failed to link the integration to the connected company"
+    );
+    return saved ?? cleared;
   }
 });
 

@@ -15,6 +15,7 @@ export * from "./core/external-mapping";
 export * from "./core/memo-party";
 export * from "./core/memo-void";
 export * from "./core/models";
+export * from "./core/organization-change";
 export * from "./core/operations";
 export * from "./core/payment-application";
 export * from "./core/payment-syncer";

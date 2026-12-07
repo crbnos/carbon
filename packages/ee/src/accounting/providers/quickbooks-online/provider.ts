@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import type {
   CounterpartSearchKeys,
@@ -14,7 +15,7 @@ import {
   remoteCreateKey,
   replacementCreateKey
 } from "../../core/create-key";
-import { ProviderID } from "../../core/models";
+import { type LedgerProfile, ProviderID } from "../../core/models";
 import { JournalEntrySyncError } from "../../core/posting";
 import type { TaxDirection, TaxRateOption } from "../../core/tax-mapping";
 import {
@@ -48,7 +49,7 @@ import {
 import { buildQboPaymentSyncChange } from "./entities/payment";
 import {
   parseQboDate,
-  type Qbo,
+  Qbo,
   type QboCreatePayload,
   type QboUpdatePayload
 } from "./models";
@@ -338,6 +339,28 @@ export function toQboPeriodLockedError(
       qboFaultCode: faultCode
     }
   });
+}
+
+/**
+ * The ledger profile a company's Preferences describe. Automated Sales Tax
+ * (`PartnerTaxEnabled`) means QuickBooks computes US sales tax itself.
+ */
+export function qboLedgerProfile(
+  preferences: Qbo.Preferences,
+  checkedAt: string
+): LedgerProfile {
+  const currency = preferences.CurrencyPrefs;
+  const tax = preferences.TaxPrefs;
+  return {
+    homeCurrency: currency?.HomeCurrency?.value ?? null,
+    multiCurrency: currency?.MultiCurrencyEnabled ?? null,
+    salesTax: tax?.PartnerTaxEnabled
+      ? "automated"
+      : tax?.UsingSalesTax
+        ? "classic"
+        : null,
+    checkedAt
+  };
 }
 
 /**
@@ -711,6 +734,34 @@ export class QboProvider extends BaseProvider {
    * Fetch the QBO company profile (GET /companyinfo/{realmId}).
    * Returns null when the request fails.
    */
+  private ledgerProfileRead?: Promise<LedgerProfile | null>;
+
+  /**
+   * The company's home currency, multicurrency switch and sales-tax mode
+   * from Preferences, read once per provider so a drain's pre-flights cost
+   * one request. Null when Preferences cannot be read: nothing is checked.
+   */
+  override getLedgerProfile(): Promise<LedgerProfile | null> {
+    this.ledgerProfileRead ??= this.readLedgerProfile();
+    return this.ledgerProfileRead;
+  }
+
+  private async readLedgerProfile(): Promise<LedgerProfile | null> {
+    const response = await this.request<{ Preferences?: unknown }>(
+      "GET",
+      "/preferences"
+    );
+    const parsed = Qbo.PreferencesSchema.safeParse(response.data?.Preferences);
+    if (response.error || !parsed.success) {
+      logger.warning("Failed to read QuickBooks Online preferences", {
+        companyId: this.config.companyId,
+        status: response.code
+      });
+      return null;
+    }
+    return qboLedgerProfile(parsed.data, datetime.timestamp());
+  }
+
   async getCompanyInfo(): Promise<Qbo.CompanyInfo | null> {
     const realmId = getQboRealmId(
       this.auth.getCredentials(),

@@ -25,6 +25,7 @@ import {
 } from "./external-mapping";
 import type {
   AccountingSyncSchema,
+  LedgerProfile,
   BillLineSchema,
   BillSchema,
   ContactSchema,
@@ -281,6 +282,13 @@ export abstract class BaseProvider {
    * no journal dimensions.
    */
   journalDimensionTargets?(): Promise<DimensionTarget[]>;
+
+  /**
+   * Optional: the ledger's home currency, multicurrency switch and sales-tax
+   * mode, for the connect-time check and the document pre-flights. Absent,
+   * or null, = the provider does not report them, and nothing is checked.
+   */
+  getLedgerProfile?(): Promise<LedgerProfile | null>;
 
   /**
    * Optional: remote records that might already BE this local record, for the
