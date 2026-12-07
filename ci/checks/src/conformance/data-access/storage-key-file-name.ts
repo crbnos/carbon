@@ -22,7 +22,8 @@ import { lineOf } from "../../sources/text";
 // The check follows the key a storage write is given (`upload`,
 // `uploadToSignedUrl`, `createSignedUploadUrl`, and the destination of `move`
 // and `copy`) through the file's own variables, path helpers, template
-// literals and `+` to a raw `x.name` or `x?.name`. Any call ends the trail:
+// literals and `+` to a raw `x.name` or `x?.name`, through `.trim()`, a case
+// change or `.normalize()`. Any other call ends the trail:
 // `${safeStorageFileName(file.name)}` passes, and so does an extension read
 // with `file.name.split(".")`. A name read from a storage listing is already a
 // valid key, but a write that reuses one is rare; it can say so with a
@@ -57,6 +58,15 @@ export const storageKeyFileName = defineCheck({
     const mentionsWrite =
       /\.(?:upload|uploadToSignedUrl|createSignedUploadUrl|move|copy)\(/;
     const maxHops = 4;
+    /** String methods whose result still holds the characters storage refuses. */
+    const keepsCharacters = new Set([
+      "trim",
+      "trimStart",
+      "trimEnd",
+      "toLowerCase",
+      "toUpperCase",
+      "normalize"
+    ]);
 
     return (file, contents) => {
       if (!mentionsWrite.test(contents) || !contents.includes(".name")) {
@@ -170,6 +180,12 @@ export const storageKeyFileName = defineCheck({
               rawNames(value, hops + 1, seen)
             );
           case "CallExpression":
+            if (
+              isNamedMember(node.callee) &&
+              keepsCharacters.has(node.callee.property.name)
+            ) {
+              return rawNames(node.callee.object, hops, seen);
+            }
             if (node.callee.type !== "Identifier") return [];
             return valuesOf(node.callee.name, node)
               .flatMap(returnsOf)

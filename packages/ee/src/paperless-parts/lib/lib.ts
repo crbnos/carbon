@@ -2244,7 +2244,7 @@ export async function createPartFromComponent(
       : undefined) ||
     component.description ||
     `Part ${component.id}`;
-  const name = stripSpecialCharacters(String(rawName).trim());
+  const name = String(rawName).trim();
 
   // Check if part already exists by partId (readableId)
   const existingItem = await carbon

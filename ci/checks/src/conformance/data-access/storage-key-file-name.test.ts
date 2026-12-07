@@ -36,7 +36,7 @@ describe("storage-key-file-name", () => {
     expect(snippets(ts)).toEqual(["file.name"]);
   });
 
-  it("flags a raw name written inline, joined with +, read with ?., or as the destination of a move or copy", () => {
+  it("flags a raw name written inline, joined with +, read with ?., trimmed or recased, or as the destination of a move or copy", () => {
     expect(
       snippets(
         [
@@ -45,7 +45,8 @@ describe("storage-key-file-name", () => {
           "await bucket.copy(from, isLine ? `${line}/${doc.name}` : `x`);",
           "await bucket.upload(`${companyId}/c/` + photo.name, photo);",
           "await bucket.upload(`${companyId}/d/${scan?.name}`, scan);",
-          "await bucket.upload(raw.name, raw);"
+          "await bucket.upload(raw.name, raw);",
+          "await bucket.upload(`${companyId}/e/${pdf.name.trim().toLowerCase()}`, pdf);"
         ].join("\n")
       )
     ).toEqual([
@@ -54,7 +55,8 @@ describe("storage-key-file-name", () => {
       "doc.name",
       "photo.name",
       "scan?.name",
-      "raw.name"
+      "raw.name",
+      "pdf.name"
     ]);
   });
 
