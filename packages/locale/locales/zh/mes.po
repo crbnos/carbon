@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "选择一个未完成的件以领料。该件中已有的零件仍可撤销消耗。"
 
 msgid "Pick List"
-msgstr ""
+msgstr "拣货单"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "选择工单。在您添加一些时间前，它显示零小时。"

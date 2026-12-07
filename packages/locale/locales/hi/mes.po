@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "पार्ट्स निर्गत करने के लिए एक खुली इकाई चुनें। इस इकाई में पहले से मौजूद पार्ट्स का उपभोग अब भी रद्द किया जा सकता है।"
 
 msgid "Pick List"
-msgstr ""
+msgstr "पिक लिस्ट"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "जॉब चुनें। यह घंटों के बिना दिखाई देता है जब तक आप कुछ न जोड़ दें।"

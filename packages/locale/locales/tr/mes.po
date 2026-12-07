@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "Parça malzeme çıkışı yapmak için açık bir adet seçin. Bu adetteki parçalar için tüketim hâlâ geri alınabilir."
 
 msgid "Pick List"
-msgstr ""
+msgstr "Seçim Listesi"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "İş emrini seçin. Saat ekleyene kadar saatsiz görünecektir."

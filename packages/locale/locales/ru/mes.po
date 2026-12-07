@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "Выберите открытую единицу, чтобы списать детали в производство. Детали, уже находящиеся в этой единице, еще можно вернуть из расхода."
 
 msgid "Pick List"
-msgstr ""
+msgstr "Список подбора"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Выберите производственный заказ. Он отображается без часов, пока вы не добавите некоторые."

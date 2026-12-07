@@ -320,6 +320,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: workCenterRead.error
     });
   }
+  if (pickingLists.error) {
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
+    });
+  }
   const workCenterRow = workCenterRead?.data;
   const workCenter =
     workCenterRow?.id && workCenterRow.name

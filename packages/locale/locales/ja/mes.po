@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "部品を出庫するには、オープンの個を選択してください。この個にすでにある部品は、まだ消費を取り消せます。"
 
 msgid "Pick List"
-msgstr ""
+msgstr "ピッキングリスト"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "製造指図を選択してください。時間を追加するまでは表示されません。"

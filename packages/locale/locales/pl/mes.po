@@ -2529,7 +2529,7 @@ msgid "Pick an open unit to issue parts. Parts already in this unit can still be
 msgstr "Wybierz otwartą sztukę, aby wydać części. Części już wydane do tej sztuki można nadal cofnąć."
 
 msgid "Pick List"
-msgstr ""
+msgstr "Lista pobrania"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Wybierz zlecenie. Zostaje ono wyświetlone bez godzin, dopóki nie dodasz ich."

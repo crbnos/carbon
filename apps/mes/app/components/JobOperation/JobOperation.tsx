@@ -223,7 +223,7 @@ type JobOperationProps = {
   autoSelectMaterialWithoutPickingList?: boolean;
   files: Promise<StorageItem[]>;
   kanban: Kanban | null;
-  /** The job's open picking lists, for the actions menu. */
+  /** The job's picking lists that are not cancelled, for the actions menu. */
   pickingLists?: { id: string; pickingListId: string }[];
   materials: Promise<{
     materials: JobMaterial[];

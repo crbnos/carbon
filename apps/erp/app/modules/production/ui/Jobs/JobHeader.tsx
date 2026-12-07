@@ -60,8 +60,8 @@ import {
   LuClock,
   LuFolderKanban,
   LuList,
-  LuLoaderCircle,
   LuListChecks,
+  LuLoaderCircle,
   LuQrCode,
   LuSettings,
   LuShoppingCart,
@@ -464,14 +464,15 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
-                  {routeData?.pickingLists?.map((list) => (
-                    <DropdownMenuItem asChild key={list.id}>
-                      <Link to={path.to.pickingList(list.id)}>
-                        <DropdownMenuIcon icon={<LuListChecks />} />
-                        <Trans>Pick List</Trans> {list.pickingListId}
-                      </Link>
-                    </DropdownMenuItem>
-                  ))}
+                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                    routeData?.pickingLists?.map((list) => (
+                      <DropdownMenuItem asChild key={list.id}>
+                        <Link to={path.to.pickingList(list.id)}>
+                          <DropdownMenuIcon icon={<LuListChecks />} />
+                          <Trans>Pick List</Trans> {list.pickingListId}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
                   {documentEdit.canEdit && (
                     <EditDocumentMenuItem onSelect={documentEdit.openEditor} />
                   )}
