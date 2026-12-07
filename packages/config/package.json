@@ -6,6 +6,7 @@
     "./environment": "./environment.ts",
     "./machine": "./machine.ts",
     "./vitest": "./vitest.mts",
+    "./vitest-shared": "./vitest-shared.mts",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/react-library.json": "./tsconfig/react-library.json",
     "./tsconfig/app.json": "./tsconfig/app.json",

@@ -378,7 +378,7 @@ export default function Invite() {
         <motion.img
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+          transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
           src="/carbon-mark-light.svg"
           alt="Carbon Logo"
           className="w-24 dark:hidden"
@@ -386,7 +386,7 @@ export default function Invite() {
         <motion.img
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+          transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
           src="/carbon-mark-dark.svg"
           alt="Carbon Logo"
           className="w-24 hidden dark:block"

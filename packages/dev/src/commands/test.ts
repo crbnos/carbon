@@ -27,7 +27,7 @@ import { execa } from "execa";
 import { join } from "pathe";
 import pc from "picocolors";
 import { getWorktreeRoot } from "../git.js";
-import { ensureDockerRunning } from "../services/compose.js";
+import { dockerCpuCount, ensureDockerRunning } from "../services/compose.js";
 import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
@@ -153,6 +153,12 @@ export async function test(options: TestOptions): Promise<void> {
     }
     if (suites.integration || suites.e2e || options.snapshot) {
       await ensureDockerRunning();
+      // The suites size their workers by the cores the stack's containers
+      // get too: an OrbStack or Docker Desktop VM can have fewer than this
+      // machine, and workers past what it carries time out.
+      const dockerCpus = await dockerCpuCount();
+      if (dockerCpus !== null)
+        process.env.CARBON_DOCKER_CPUS = String(dockerCpus);
     }
     if (options.snapshot) {
       await suite("snapshot", async () => {
@@ -201,6 +207,11 @@ const PASSED_ON = [
   "CI",
   "DOCKER_HOST",
   "DOCKER_CONTEXT",
+  // The cores Docker gives the stack (`test` reads them), for the workers.
+  "CARBON_DOCKER_CPUS",
+  // Worker counts a person sets, which the runners keep (@carbon/config/machine).
+  "CARBON_E2E_WORKERS",
+  "CARBON_INTEGRATION_WORKERS",
   // What Vitest's own GitHub reporter reads: with them a run in Actions
   // marks each failure at its line and writes the run's summary page.
   "GITHUB_ACTIONS",

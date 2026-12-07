@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
   Count,
@@ -325,7 +326,9 @@ function SalesOrderLineBody({
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
         <VStack spacing={0} className="min-w-0">
-          <span className="font-semibold line-clamp-1">{readableId}</span>
+          <span className="font-semibold line-clamp-1">
+            {getSalesOrderLinePartNumber(line)}
+          </span>
           {description && (
             <span className="text-muted-foreground text-xs truncate line-clamp-1">
               {description}
@@ -458,7 +461,7 @@ function SalesOrderLineItem({
                 <span className="font-semibold line-clamp-1">
                   {line.salesOrderLineType === "Fixed Asset"
                     ? (line as any).assetReadableId || "Fixed Asset"
-                    : getItemReadableId(items, line.itemId)}
+                    : getSalesOrderLinePartNumber(line)}
                 </span>
                 <DeliveryDateFlag line={line} />
               </HStack>

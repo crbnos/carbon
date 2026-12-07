@@ -44,8 +44,8 @@ export function startModeTransition(
       { clipPath: ["inset(0 0 100% 0)", "inset(0)"] },
       {
         pseudoElement: "::view-transition-new(root)",
-        duration: 600,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)"
+        duration: 300,
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)"
       }
     );
   });

@@ -104,7 +104,7 @@ function SortableLineRow<T extends ReorderableLine>({
       style={style}
       className={cn(
         "w-full border-b border-border/60 bg-card",
-        "transition-[opacity,background-color] duration-150 ease",
+        "transition-[opacity,background-color] duration-150 ease-out",
         isDragging && "opacity-40 bg-muted/30"
       )}
     >
