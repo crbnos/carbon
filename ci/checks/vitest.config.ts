@@ -16,7 +16,7 @@ for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) {
 //
 // `isolate: false` reuses a worker across test files instead of spawning one
 // per file: inside CI's `pnpm test` each spawn costs ~750ms, about 27s over
-// the suite, and the time comes out of the conformance gate's budget. The
+// the suite. The
 // tests mock no modules and stub no globals (a `vi.mock` here is fixture
 // text), so no file can leak state into the next.
 export default mergeConfig(
