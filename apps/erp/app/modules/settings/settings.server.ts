@@ -9,6 +9,7 @@ import { logOwnershipTransfer } from "@carbon/auth/auth-events.server";
 import { hashApiKey } from "@carbon/auth/auth.server";
 import { isCompanyOwner } from "@carbon/auth/company.server";
 import { anyOf, ownershipTransferRefusal } from "@carbon/database/access";
+import { chargedTaxPercent } from "@carbon/database/tax-components";
 import {
   blockSchema,
   COMPANY_MERGE_FIELDS,
@@ -124,6 +125,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import * as accountingPostings from "../accounting/accounting.service";
+import { toTaxCodeInput } from "../accounting/accounting.utils";
 import { fromServerFn, getCustomFieldsSchemas } from "../shared/shared.service";
 import { grantsSchema } from "../users/users.models";
 import {
@@ -3213,9 +3215,7 @@ export const saveTaxCodeMappings = defineServiceFn({
     }
     const reverseCharge = await loadReverseChargeCodeIds(ctx.asSystem.pg, {
       companyId: ctx.company.id,
-      taxCodeIds: mappings
-        .filter((m) => m.direction === "sales")
-        .map((m) => m.taxCodeId)
+      taxCodeIds: mappings.map((m) => m.taxCodeId)
     });
     if (
       resolved.some(
@@ -3230,6 +3230,35 @@ export const saveTaxCodeMappings = defineServiceFn({
         "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
       );
     }
+    // A rate that charges another percentage parks every document that uses
+    // the code: refuse it here, where the person can still pick another.
+    const [codes, timeZone] = await Promise.all([
+      accountingPostings.getTaxCodesList(ctx.asCaller.supabase, ctx.company.id),
+      getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id)
+    ]);
+    if (codes.error) {
+      return ctx.error("internal", "Failed to load the tax codes", codes.error);
+    }
+    const today = datetime.today(timeZone).toString();
+    const mismatch = service.taxMappingRateMismatch(
+      resolved.flatMap(({ mapping, option }) => {
+        const code = (codes.data ?? []).find(
+          (candidate) => candidate.id === mapping.taxCodeId
+        );
+        if (!code || !option || reverseCharge.has(mapping.taxCodeId)) {
+          return [];
+        }
+        return [
+          {
+            codeName: code.name,
+            charged: chargedTaxPercent(toTaxCodeInput(code), today),
+            direction: mapping.direction,
+            option
+          }
+        ];
+      })
+    );
+    if (mismatch) return ctx.error("rule", mismatch);
     const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       integration: integrationId,

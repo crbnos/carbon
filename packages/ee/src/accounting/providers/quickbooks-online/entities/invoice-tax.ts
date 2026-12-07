@@ -232,7 +232,10 @@ export function qboTaxOptions(
   const rates = new Map(catalog.taxRates.map((rate) => [rate.Id, rate]));
   return catalog.taxCodes.flatMap((code) => {
     const details = directionRates(code, direction);
-    if (code.TaxGroup || details.length !== 1) return [];
+    // QuickBooks marks every code outside the US as a tax group too, one-rate
+    // codes included (a UK "20.0% S"): one rate in the direction's list is
+    // what makes a code single-rate, not that flag.
+    if (details.length !== 1) return [];
     const rate = rates.get(details[0]!.TaxRateRef.value);
     if (!rate) return [];
     return [
@@ -246,17 +249,17 @@ export function qboTaxOptions(
   });
 }
 
-/** An active single-rate code and its one rate in the direction's list. */
+/**
+ * An active single-rate code and its one rate in the direction's list. The
+ * `TaxGroup` flag says nothing here: QuickBooks sets it on every UK code.
+ */
 export function qboCodeRate(
   catalog: Pick<QboInvoiceTaxCatalog, "taxCodes" | "taxRates">,
   codeId: string,
   direction: TaxDirection
 ): { code: Qbo.TaxCode; rate: Qbo.TaxRate } | null {
   const code = catalog.taxCodes.find(
-    (candidate) =>
-      candidate.Id === codeId &&
-      candidate.Active !== false &&
-      !candidate.TaxGroup
+    (candidate) => candidate.Id === codeId && candidate.Active !== false
   );
   if (!code) return null;
   const details = directionRates(code, direction);
@@ -286,9 +289,7 @@ export function findQboNonTaxableCodes(
   catalog: Pick<QboInvoiceTaxCatalog, "taxCodes" | "taxRates">,
   direction: TaxDirection
 ): Qbo.TaxCode[] {
-  const codes = catalog.taxCodes.filter(
-    (code) => code.Active !== false && !code.TaxGroup
-  );
+  const codes = catalog.taxCodes.filter((code) => code.Active !== false);
   const rateless = codes.filter(
     (code) =>
       code.Taxable === false && directionRates(code, direction).length === 0

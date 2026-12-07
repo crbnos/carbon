@@ -36,6 +36,7 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { equals, round } from "@carbon/database/precision";
 import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
@@ -9969,6 +9970,34 @@ export async function getCompanyBaseCurrencyCode(
     .single();
   if (error) return { data: null, error };
   return { data: data?.baseCurrencyCode ?? null, error: null };
+}
+
+/** A tax rate fraction as the percent the Tax Rates tab shows (0.0825 → "8.25%"). */
+function formatTaxRate(rate: number): string {
+  return `${round(rate * 100, 4)}%`;
+}
+
+/**
+ * The refusal for the first mapping whose provider rate charges another
+ * percentage than its Carbon code does today, or null. Such a mapping parks
+ * every document that uses the code. Reverse Charge codes are left out by the
+ * caller: they charge no tax and have their own rule.
+ */
+export function taxMappingRateMismatch(
+  mappings: {
+    codeName: string;
+    /** The Carbon code's charged rate today, as a fraction. */
+    charged: number;
+    direction: TaxDirection;
+    option: Pick<TaxRateOption, "name" | "rate">;
+  }[]
+): string | null {
+  const mismatch = mappings.find(
+    ({ charged, option }) => !equals(charged, option.rate)
+  );
+  if (!mismatch) return null;
+  const { codeName, charged, direction, option } = mismatch;
+  return `${codeName} charges ${formatTaxRate(charged)} and ${option.name} charges ${formatTaxRate(option.rate)}. Map it to a ${direction} rate of ${formatTaxRate(charged)}.`;
 }
 
 /** The providers that map Carbon tax codes to their own tax rates. */
