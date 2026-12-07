@@ -112,13 +112,13 @@ describe("findOnWorkers", () => {
 });
 
 describe("conformance gate (real migrations vs baseline)", () => {
-  // Whole-repo filesystem scan (migrations + both apps' route trees): ~3s alone,
-  // but 20-38s inside CI's `pnpm test`, where it shares the runner's CPU with
-  // every other package's suite.
+  // Whole-repo scan (every check, oxlint over the apps): ~6s alone, but 40-110s
+  // inside CI's `pnpm test`, where it shares the runner's CPU with every other
+  // package's suite and with `erp:build`, and over 120s when the build is busy.
   it(
     "introduces no NEW deprecated patterns beyond the committed baseline",
     {
-      timeout: 120_000
+      timeout: 300_000
     },
     async () => {
       const fresh = await newViolations();
