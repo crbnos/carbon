@@ -414,7 +414,8 @@ describe("pushing a Carbon payment", () => {
     }
   );
 
-  it.each(["xero", "quickbooks"] as const)(
+  // QuickBooks and Rillet void what they pushed: payment-sync.ee.test.ts.
+  it.each(["xero"] as const)(
     "%s leaves a voided payment alone",
     async (provider) => {
       const { push } = setup(provider, "bill", {

@@ -363,6 +363,25 @@ export function qboLedgerProfile(
   };
 }
 
+/** The transactions Carbon removes from QuickBooks when it voids them. */
+export type QboRemovableTransaction =
+  | "invoice"
+  | "creditmemo"
+  | "vendorcredit"
+  | "payment"
+  | "billpayment";
+
+const QBO_REMOVAL: Record<
+  QboRemovableTransaction,
+  { envelopeKey: string; mode: "void" | "delete" }
+> = {
+  invoice: { envelopeKey: "Invoice", mode: "void" },
+  creditmemo: { envelopeKey: "CreditMemo", mode: "delete" },
+  vendorcredit: { envelopeKey: "VendorCredit", mode: "delete" },
+  payment: { envelopeKey: "Payment", mode: "void" },
+  billpayment: { envelopeKey: "BillPayment", mode: "void" }
+};
+
 /**
  * Envelope returned by GET /query. The page rows live under the entity
  * name (e.g. `QueryResponse.Customer`).
@@ -1392,6 +1411,48 @@ export class QboProvider extends BaseProvider {
   // =================================================================
 
   /** GET /payment/{id} — a QBO Payment (Accounts Receivable). */
+  /**
+   * Void or delete a transaction Carbon voided, with its current SyncToken.
+   * An invoice is voided (`operation=void`), a payment or bill payment voided
+   * as a sparse update (`operation=update&include=void`), and a credit memo or
+   * vendor credit deleted (QuickBooks cannot void them). A record already
+   * deleted in QuickBooks is done. Throws QuickBooks' fault when it refuses,
+   * for example while a payment is applied.
+   */
+  async removeTransaction(
+    resource: QboRemovableTransaction,
+    id: string
+  ): Promise<void> {
+    const { envelopeKey, mode } = QBO_REMOVAL[resource];
+    const current = await this.readCurrentVersion(resource, envelopeKey, id);
+    if (current.deleted) return;
+    if (current.syncToken === undefined) {
+      throw new Error(
+        `QuickBooks ${resource} ${id} returned no current SyncToken; it was not ${mode === "delete" ? "deleted" : "voided"}`
+      );
+    }
+    const query =
+      mode === "delete"
+        ? "operation=delete"
+        : resource === "invoice"
+          ? "operation=void"
+          : "operation=update&include=void";
+    const response = await this.request<unknown>(
+      "POST",
+      `/${resource}?${query}`,
+      {
+        body: JSON.stringify({
+          Id: id,
+          SyncToken: current.syncToken,
+          ...(mode === "void" && resource !== "invoice" ? { sparse: true } : {})
+        })
+      }
+    );
+    if (response.error) {
+      throwQboApiError(`${mode} ${resource}`, response);
+    }
+  }
+
   async getPayment(id: string): Promise<Qbo.Payment | null> {
     return this.readEntity<Qbo.Payment>("payment", "Payment", id);
   }

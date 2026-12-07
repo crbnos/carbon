@@ -104,10 +104,15 @@ const NATIVE_VOID_PROVIDERS_BY_ENTITY: Partial<
   supplierCredit: MEMO_NATIVE_VOID_PROVIDERS
 };
 
-/** Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`). */
+/**
+ * Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`),
+ * QuickBooks voids an invoice and deletes a bill
+ * (`quickbooks-online/entities/void.ts`).
+ */
 const DEFAULT_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
   "rillet",
-  "xero"
+  "xero",
+  "quickbooks"
 ]);
 
 /** Whether the provider can void this document type natively. */

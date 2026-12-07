@@ -22,7 +22,7 @@ describe("providerSupportsNativeVoid", () => {
     // Invoices and bills fall back to the default set: Rillet deletes, Xero voids.
     ["invoice", "xero", true],
     ["bill", "xero", true],
-    ["invoice", "quickbooks", false],
+    ["invoice", "quickbooks", true],
     ["invoice", "rillet", true]
   ] as const)("%s on %s: %s", (entityType, providerId, expected) => {
     expect(providerSupportsNativeVoid(entityType, providerId)).toBe(expected);

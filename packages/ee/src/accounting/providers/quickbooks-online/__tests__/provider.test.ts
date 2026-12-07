@@ -411,6 +411,85 @@ describe("QboProvider retried creates", () => {
   });
 });
 
+describe("QboProvider removes what Carbon voided", () => {
+  const read = (envelope: string, syncToken: string) =>
+    jsonResponse({ [envelope]: { Id: "160", SyncToken: syncToken } });
+
+  it.each([
+    {
+      resource: "invoice" as const,
+      envelope: "Invoice",
+      path: "/invoice?operation=void",
+      body: { Id: "160", SyncToken: "3" }
+    },
+    {
+      resource: "creditmemo" as const,
+      envelope: "CreditMemo",
+      path: "/creditmemo?operation=delete",
+      body: { Id: "160", SyncToken: "3" }
+    },
+    {
+      resource: "payment" as const,
+      envelope: "Payment",
+      path: "/payment?operation=update&include=void",
+      body: { Id: "160", SyncToken: "3", sparse: true }
+    }
+  ])(
+    "sends $resource's removal with the SyncToken it reads",
+    async ({ resource, envelope, path, body }) => {
+      fetchMock
+        .mockResolvedValueOnce(read(envelope, "3"))
+        .mockResolvedValueOnce(read(envelope, "4"));
+      const { provider } = makeProvider();
+
+      await provider.removeTransaction(resource, "160");
+
+      expect(requestUrl(1)).toContain(path);
+      expect(JSON.parse(String(requestInit(1)?.body))).toEqual(body);
+    }
+  );
+
+  it("is done when QuickBooks no longer has the record", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Fault: {
+            Error: [{ Message: "Object Not Found", code: "610" }],
+            type: "ValidationFault"
+          }
+        },
+        400
+      )
+    );
+    const { provider } = makeProvider();
+
+    await provider.removeTransaction("invoice", "160");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws QuickBooks' refusal so the void is never silent", async () => {
+    fetchMock.mockResolvedValueOnce(read("Invoice", "3")).mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Fault: {
+            Error: [
+              { Message: "Transaction has a linked payment", code: "6540" }
+            ],
+            type: "ValidationFault"
+          }
+        },
+        400
+      )
+    );
+    const { provider } = makeProvider();
+
+    await expect(provider.removeTransaction("invoice", "160")).rejects.toThrow(
+      AccountingApiError
+    );
+  });
+});
+
 describe("QuickBooks ledger profile", () => {
   const checkedAt = "2026-12-07T08:00:00.000Z";
 

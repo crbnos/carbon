@@ -19,7 +19,9 @@ import { getTaxCodeMappings } from "../../../core/tax-mapping";
 import {
   type Accounting,
   BaseEntitySyncer,
-  type ShouldSyncContext
+  type BatchSyncResult,
+  type ShouldSyncContext,
+  type SyncResult
 } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
@@ -36,6 +38,7 @@ import {
   type QboWriteOmit,
   updateWithSyncTokenRetry
 } from "./shared";
+import { mergeQboBatchResults, pushQboVoids } from "./void";
 
 /**
  * QboBillSyncer — Carbon purchase invoices ↔ QBO Bill objects (two-way,
@@ -191,6 +194,38 @@ export class QboBillSyncer extends BaseEntitySyncer<
 
   private get qboProvider(): QboProvider {
     return this.provider as QboProvider;
+  }
+
+  // A synced bill voided in Carbon is removed in QuickBooks, not pushed again.
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeQboBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    return pushQboVoids({
+      database: this.database,
+      companyId: this.companyId,
+      providerId: this.provider.id,
+      entityType: "bill",
+      entityIds,
+      removeRemote: (remoteId) => this.qboProvider.deleteBill(remoteId)
+    });
   }
 
   private rememberRemoteEntity(

@@ -690,7 +690,10 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // A setting in the provider stops it keeping the document faithfully (a
   // foreign-currency document while the ledger's multicurrency is off). Fixed
   // in the provider; the message names the setting.
-  "PROVIDER_SETTING"
+  "PROVIDER_SETTING",
+  // The provider refused to void or delete a document Carbon voided (a
+  // payment is applied to it there). Fixed in the provider, then retried.
+  "REMOTE_VOID_REFUSED"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

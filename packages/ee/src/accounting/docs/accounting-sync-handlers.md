@@ -25,7 +25,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
-- Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
+- Voiding a synced invoice or bill voids the provider's copy on Rillet, Xero (`pushXeroVoids`) and QuickBooks (`pushQboVoids`: an invoice is voided, a bill deleted). A voided credit memo or supplier credit is removed on Rillet and QuickBooks; Xero has no memo void yet (`MEMO_NATIVE_VOID_PROVIDERS`). A voided Carbon payment that pushed is voided on Rillet and QuickBooks (`voidRemotePayment`). A void the provider refuses parks REMOTE_VOID_REFUSED.
 
 ## Where to start reading
 

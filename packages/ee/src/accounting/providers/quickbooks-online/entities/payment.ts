@@ -191,6 +191,20 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   /** QBO accepts Carbon-born payments back out (Phase G). */
   protected override supportsPaymentPush = true;
 
+  /** A Carbon payment voided after it pushed is voided in QuickBooks. */
+  protected override supportsPaymentVoidPush = true;
+
+  protected override async voidRemotePayment(
+    compositeId: string
+  ): Promise<void> {
+    const { family, paymentRemoteId } =
+      parseQboPaymentSyncEntityId(compositeId);
+    await this.qboProvider.removeTransaction(
+      family === "ap" ? "billpayment" : "payment",
+      paymentRemoteId
+    );
+  }
+
   /** Carbon account.id → QBO AccountRef, read once per syncer instance. */
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
 
