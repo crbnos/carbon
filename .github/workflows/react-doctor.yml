@@ -24,3 +24,13 @@ jobs:
         with:
           fetch-depth: 0
       - uses: millionco/react-doctor@v2
+      # The action keeps its JSON report on the runner and logs nothing from
+      # the scan. When its comment says it couldn't compare against the base,
+      # this report says why (`baselineDegraded`, `skippedProjects`, `error`).
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: react-doctor-report
+          path: ${{ runner.temp }}/react-doctor-report-*.json
+          if-no-files-found: warn
+          retention-days: 7
