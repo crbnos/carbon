@@ -291,11 +291,12 @@ describe("QboProvider retried creates", () => {
 
   // QuickBooks answers a create in closed books with 6200 and an update with
   // 6210. Either is a person's fix (reopen the period), so it parks instead
-  // of failing with Intuit's text, and no second key is tried.
+  // of failing with Intuit's text. A retry asks again under its own key: the
+  // stable key may replay the refusal after the books reopen.
   it.each(["6200", "6210"])(
     "parks a write refused by closed books (fault %s) as PERIOD_LOCKED",
     async (code) => {
-      fetchMock.mockResolvedValue(
+      fetchMock.mockImplementation(async () =>
         jsonResponse(
           {
             Fault: {
@@ -321,7 +322,10 @@ describe("QboProvider retried creates", () => {
           metadata: { txnDate: "2026-12-06", qboFaultCode: code }
         }
       });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(requestIds()).toEqual([
+        toQboRequestId(buildQboRequestId("company-1", "invoice", "inv-1")),
+        toQboRequestId(attempt)
+      ]);
     }
   );
 

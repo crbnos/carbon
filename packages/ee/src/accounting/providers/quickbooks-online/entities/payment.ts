@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { round } from "@carbon/database/precision";
+import { getLogger } from "@carbon/logger";
 import type { NormalizedPayment } from "../../../core/payment-application";
 import {
   PAYMENT_TARGET_LABELS,
@@ -16,6 +17,7 @@ import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
 import { loadQboAccountRefsById } from "./shared";
 
+const logger = getLogger("ee", "accounting", "quickbooks");
 /**
  * QboPaymentSyncer — the first QBO payment syncer, on the shared
  * `PaymentSyncerBase`. QBO `BillPayment` objects settle Carbon purchase
@@ -356,12 +358,12 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         context.targetDocumentId
       );
     } catch (error) {
-      const reason =
-        error instanceof JournalEntrySyncError
-          ? error.failure.message
-          : error instanceof Error
-            ? error.message
-            : String(error);
+      // Only a document a person must fix parks the payment: a transient or
+      // connection failure stays itself, so it fails and is retried as such.
+      if (!(error instanceof JournalEntrySyncError) || !error.failure.warning) {
+        throw error;
+      }
+      const reason = error.failure.message;
       throw new JournalEntrySyncError({
         errorCode: "UNSYNCED_DOCUMENT",
         message: `The settled ${label} has not synced to QuickBooks Online and could not be sent now: ${reason}`,
@@ -542,18 +544,42 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       ? { [ADJUSTMENT_ENTRY_KEY]: adjustmentEntryId }
       : undefined;
 
-    if (context.family === "ap") {
-      // VERIFY (QBO sandbox): a bank-cleared BillPayment uses PayType "Check"
-      // with CheckPayment.BankAccountRef; confirm this is accepted for a plain
-      // bank disbursement (vs "CreditCard"/other) and that BankAccountRef takes
-      // the Account id value.
-      const remoteId = await this.qboProvider.createBillPayment(
+    const create = async () => {
+      if (context.family === "ap") {
+        // VERIFY (QBO sandbox): a bank-cleared BillPayment uses PayType "Check"
+        // with CheckPayment.BankAccountRef; confirm this is accepted for a plain
+        // bank disbursement (vs "CreditCard"/other) and that BankAccountRef takes
+        // the Account id value.
+        const remoteId = await this.qboProvider.createBillPayment(
+          {
+            VendorRef: counterpartyRef,
+            TotalAmt: context.amount,
+            TxnDate: context.paidDate,
+            PayType: "Check",
+            CheckPayment: { BankAccountRef: bankRef },
+            Line: lines
+          },
+          key,
+          retry
+        );
+        return {
+          remoteId,
+          compositeEntityId: getQboBillPaymentSyncEntityId(
+            documentRemoteId,
+            remoteId
+          ),
+          metadata
+        };
+      }
+
+      // VERIFY (QBO sandbox): a Payment deposits to DepositToAccountRef (the
+      // Account id value); confirm the receipt lands in the mapped bank account.
+      const remoteId = await this.qboProvider.createPayment(
         {
-          VendorRef: counterpartyRef,
+          CustomerRef: counterpartyRef,
           TotalAmt: context.amount,
           TxnDate: context.paidDate,
-          PayType: "Check",
-          CheckPayment: { BankAccountRef: bankRef },
+          DepositToAccountRef: bankRef,
           Line: lines
         },
         key,
@@ -561,32 +587,32 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       );
       return {
         remoteId,
-        compositeEntityId: getQboBillPaymentSyncEntityId(
+        compositeEntityId: getQboPaymentSyncEntityId(
           documentRemoteId,
           remoteId
         ),
         metadata
       };
-    }
-
-    // VERIFY (QBO sandbox): a Payment deposits to DepositToAccountRef (the
-    // Account id value); confirm the receipt lands in the mapped bank account.
-    const remoteId = await this.qboProvider.createPayment(
-      {
-        CustomerRef: counterpartyRef,
-        TotalAmt: context.amount,
-        TxnDate: context.paidDate,
-        DepositToAccountRef: bankRef,
-        Line: lines
-      },
-      key,
-      retry
-    );
-    return {
-      remoteId,
-      compositeEntityId: getQboPaymentSyncEntityId(documentRemoteId, remoteId),
-      metadata
     };
+
+    try {
+      return await create();
+    } catch (error) {
+      // Applied by nothing, the entry would be an open credit on the customer
+      // or vendor. QuickBooks refuses to delete one a landed payment applies.
+      if (adjustmentEntryId) {
+        await this.qboProvider
+          .removeTransaction("journalentry", adjustmentEntryId)
+          .catch((removeError) =>
+            logger.warning("Failed to remove an unapplied adjustment entry", {
+              companyId: this.companyId,
+              adjustmentEntryId,
+              error: removeError
+            })
+          );
+      }
+      throw error;
+    }
   }
 
   /**

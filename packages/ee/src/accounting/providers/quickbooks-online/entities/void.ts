@@ -5,8 +5,13 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { Kysely } from "kysely";
 import { createMappingService } from "../../../core/external-mapping";
+import {
+  type JournalEntrySyncFailure,
+  providerAuthFailure
+} from "../../../core/posting";
 import type { BatchSyncResult, SyncResult } from "../../../core/types";
-import { AccountingApiError, withTriggersDisabled } from "../../../core/utils";
+import { withTriggersDisabled } from "../../../core/utils";
+import { isQboValidationFault } from "../provider";
 
 /** The documents Carbon voids in QuickBooks, and where each is read. */
 const VOIDABLE = {
@@ -85,18 +90,18 @@ export async function pushQboVoids(args: {
     try {
       await args.removeRemote(mapping.externalId);
     } catch (error) {
-      if (!(error instanceof AccountingApiError)) throw error;
+      const failure = qboVoidFailure(error, {
+        label,
+        number,
+        remoteId: mapping.externalId
+      });
+      if (!failure) throw error;
       results.push({
         status: "error",
         action: "none",
         localId: entityId,
         remoteId: mapping.externalId,
-        error: {
-          errorCode: "REMOTE_VOID_REFUSED",
-          warning: true,
-          message: `QuickBooks Online refused to void ${label} ${number}: ${error.details.providerMessage ?? error.message}. If a payment or credit is applied to it in QuickBooks Online, remove it there, then retry.`,
-          metadata: { remoteId: mapping.externalId }
-        }
+        error: failure
       });
       continue;
     }
@@ -136,5 +141,26 @@ export function mergeQboBatchResults(
     successCount: results.filter((r) => r.status === "success").length,
     errorCount: results.filter((r) => r.status === "error").length,
     skippedCount: results.filter((r) => r.status === "skipped").length
+  };
+}
+
+/**
+ * How a void QuickBooks refused is recorded: a refused connection as itself,
+ * QuickBooks' own refusal (400) as REMOTE_VOID_REFUSED, which a person fixes
+ * there. Null for a server error or a dropped connection: the void fails and
+ * is retried.
+ */
+export function qboVoidFailure(
+  error: unknown,
+  args: { label: string; number: string; remoteId: string }
+): JournalEntrySyncFailure | null {
+  const auth = providerAuthFailure(error);
+  if (auth) return auth;
+  if (!isQboValidationFault(error)) return null;
+  return {
+    errorCode: "REMOTE_VOID_REFUSED",
+    warning: true,
+    message: `QuickBooks Online refused to void ${args.label} ${args.number}: ${error.details.providerMessage ?? error.message}. If a payment or credit is applied to it in QuickBooks Online, remove it there, then retry.`,
+    metadata: { remoteId: args.remoteId }
   };
 }

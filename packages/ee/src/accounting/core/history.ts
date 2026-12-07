@@ -67,8 +67,9 @@ export function historyScope(
  * bills posted from that date, those posted before it that are still open,
  * every posted payment settling one of them or dated from that date, credit
  * memos and supplier credits from that date, and journals from that date.
- * An open document is sent with its earlier payments, so the ledger's balance
- * matches Carbon's.
+ * An open document goes with its earlier cash payments. A credit applied to
+ * it is not sent (credit-funded payments park Skipped), so until it is booked
+ * there its open balance in the ledger is higher than Carbon's.
  *
  * @throws when a read fails: a partial list would send part of the history
  * and report it as the whole.
@@ -220,5 +221,5 @@ export function describeHistoryCandidates(
   if (listed.length === 0) {
     return `Nothing posted from ${fromDate}, and no open document before it, is left to send.`;
   }
-  return `Sends ${listed.join(", ")}: posted from ${fromDate}, or posted before it and still open, with their payments. Records already in the ledger are not sent again.`;
+  return `Sends ${listed.join(", ")}: posted from ${fromDate}, or posted before it and still open, with their cash payments. Records already in the ledger are not sent again.`;
 }

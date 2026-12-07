@@ -283,7 +283,9 @@ export function getQboFaultCode(error: unknown): string | null {
  * True for a fault QuickBooks answers a write with when it refuses it (HTTP
  * 400): the write made nothing. A timeout, 5xx or auth failure is not one.
  */
-export function isQboValidationFault(error: unknown): boolean {
+export function isQboValidationFault(
+  error: unknown
+): error is AccountingApiError {
   return (
     error instanceof AccountingApiError && error.details.statusCode === 400
   );
@@ -380,7 +382,8 @@ export type QboRemovableTransaction =
   | "vendorcredit"
   | "payment"
   | "billpayment"
-  | "journalentry";
+  | "journalentry"
+  | "bill";
 
 const QBO_REMOVAL: Record<
   QboRemovableTransaction,
@@ -391,7 +394,9 @@ const QBO_REMOVAL: Record<
   vendorcredit: { envelopeKey: "VendorCredit", mode: "delete" },
   payment: { envelopeKey: "Payment", mode: "void" },
   billpayment: { envelopeKey: "BillPayment", mode: "void" },
-  journalentry: { envelopeKey: "JournalEntry", mode: "delete" }
+  journalentry: { envelopeKey: "JournalEntry", mode: "delete" },
+  // QuickBooks has no bill void; a deleted bill reads as Object Not Found.
+  bill: { envelopeKey: "Bill", mode: "delete" }
 };
 
 /**
@@ -922,7 +927,13 @@ export class QboProvider extends BaseProvider {
     try {
       created = await create(key);
     } catch (error) {
-      if (!isQboValidationFault(error)) throw error;
+      // A refusal QuickBooks may replay for the stable key: closed books
+      // reopened since, or a fixed validation fault. This attempt's own key
+      // asks again.
+      const closedBooks =
+        error instanceof JournalEntrySyncError &&
+        error.failure.errorCode === "PERIOD_LOCKED";
+      if (!isQboValidationFault(error) && !closedBooks) throw error;
       return create(retry.attemptKey);
     }
     const { Id } = created as { Id?: string };

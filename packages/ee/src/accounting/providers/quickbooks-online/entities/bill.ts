@@ -224,7 +224,8 @@ export class QboBillSyncer extends BaseEntitySyncer<
       providerId: this.provider.id,
       entityType: "bill",
       entityIds,
-      removeRemote: (remoteId) => this.qboProvider.deleteBill(remoteId)
+      removeRemote: (remoteId) =>
+        this.qboProvider.removeTransaction("bill", remoteId)
     });
   }
 

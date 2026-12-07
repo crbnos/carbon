@@ -720,7 +720,7 @@ export async function findUnlinkedPartiesByName(
     .select(["id", "name"])
     .where("companyId", "=", args.companyId)
     .where(
-      sql`lower(btrim(regexp_replace(name, '\s+', ' ', 'g')))`,
+      sql`lower(btrim(regexp_replace(name, '[[:space:]]+', ' ', 'g')))`,
       "=",
       normalizePartyName(args.name)
     )

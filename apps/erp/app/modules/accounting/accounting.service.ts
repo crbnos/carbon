@@ -4233,6 +4233,12 @@ async function getPeriodRefusedSyncDocuments(
           .lte("postingDate", args.endDate)
           .order("id", { ascending: true })
     );
+    if (documents.error) {
+      // Unread, the source's documents are unknown: one stand-in holds the
+      // close rather than none passing it.
+      refused.add(`unreadable:${source.table}`);
+      continue;
+    }
     const documentIds = new Set((documents.data ?? []).map((row) => row.id));
     if (documentIds.size === 0) continue;
     for (const integrationId of args.integrationIds) {
@@ -4247,7 +4253,7 @@ async function getPeriodRefusedSyncDocuments(
           .order("createdAt", { ascending: false })
           .order("id", { ascending: false })
       );
-      if (documents.error || operations.error) {
+      if (operations.error) {
         for (const id of documentIds) refused.add(id);
         continue;
       }

@@ -290,9 +290,15 @@ export function dependencyFailure(args: {
         : args.skipped
           ? "its sync is turned off"
           : "no remote id was returned";
+  // A person's fix (a duplicate name, an unmapped account) parks a Warning;
+  // anything else (a rate limit, a dropped connection) is a Failed retry.
+  const fixable =
+    !!args.cause &&
+    typeof args.cause === "object" &&
+    (args.cause as { warning?: unknown }).warning === true;
   return {
     errorCode: "DEPENDENCY_FAILED",
-    warning: true,
+    warning: args.skipped || fixable,
     message: `Cannot sync until ${args.type} ${args.localId} syncs: ${reason}`,
     metadata: {
       dependencyType: args.type,

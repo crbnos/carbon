@@ -248,6 +248,17 @@ describe("dependencyFailure", () => {
     });
   });
 
+  it("fails, rather than parks, on a dependency's transient failure", () => {
+    expect(
+      dependencyFailure({
+        type: "customer",
+        localId: "cust_1",
+        skipped: false,
+        cause: "[quickbooks] create customer failed: 503"
+      })
+    ).toMatchObject({ errorCode: "DEPENDENCY_FAILED", warning: false });
+  });
+
   it("says when the record's sync is turned off", () => {
     expect(
       dependencyFailure({
