@@ -582,6 +582,15 @@ describe("QuickBooks ledger profile", () => {
     expect(await provider.getLedgerProfile()).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  // A dropped connection on the Preferences read rejected the kept promise,
+  // so every push in the run that asked for the profile failed.
+  it("reports a Preferences read that throws as unknown", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    const { provider } = makeProvider();
+
+    await expect(provider.getLedgerProfile()).resolves.toBeNull();
+  });
 });
 
 describe("QboProvider refresh-on-401", () => {

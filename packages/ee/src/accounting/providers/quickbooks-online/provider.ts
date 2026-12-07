@@ -778,10 +778,23 @@ export class QboProvider extends BaseProvider {
   }
 
   private async readLedgerProfile(): Promise<LedgerProfile | null> {
-    const response = await this.request<{ Preferences?: unknown }>(
-      "GET",
-      "/preferences"
-    );
+    let response: Awaited<
+      ReturnType<typeof this.request<{ Preferences?: unknown }>>
+    >;
+    try {
+      response = await this.request<{ Preferences?: unknown }>(
+        "GET",
+        "/preferences"
+      );
+    } catch (error) {
+      // A thrown read failed every push that asked for the profile, for the
+      // whole run: the rejected promise was memoized.
+      logger.warning("Failed to read QuickBooks Online preferences", {
+        companyId: this.config.companyId,
+        error
+      });
+      return null;
+    }
     const parsed = Qbo.PreferencesSchema.safeParse(response.data?.Preferences);
     if (response.error || !parsed.success) {
       logger.warning("Failed to read QuickBooks Online preferences", {
