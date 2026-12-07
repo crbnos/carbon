@@ -4,6 +4,7 @@
 
 import {
   defineRecord,
+  expect,
   form,
   type TestFormInput
 } from "@carbon/testing/helpers";
@@ -87,6 +88,12 @@ export const job = defineRecord({
           await ui
             .properties()
             .sees(itemId, String(quantity), deadlineType, dueDate);
+        },
+        /** The Forecast, regenerated, has a bar for it. */
+        async isOnTheForecast() {
+          await app.goto("/x/scheduling/forecast");
+          await ui.press("Regenerate", { saves: true });
+          await expect(ui.named(job.readableId)).toBeVisible();
         },
         async hasStatus(status: string) {
           await app.goto(page);

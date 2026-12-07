@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - The database tests cover the writes, the planning lock and the races between a run and a person. One job guard is in `tests/integration/production/`.
-- The package has no browser test of its own. The planning screens' flows are with the ERP modules that render them, and are run by hand, not in CI.
+- The package has no browser test of its own. The browser tests of the screens it feeds are `tests/e2e/production/schedule.e2e.ts` (the Forecast) and `tests/e2e/purchasing/planning.e2e.ts` (Material Planning); the rest of their flows are run by hand.
 - `packages/planning/src/mrp/plan-company.test.ts` is the golden test of `planCompany`. Never edit its snapshot to make a change pass.
 
 ## Rules no test proves yet

@@ -22,7 +22,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- No browser test covers the planning screens.
+- One browser test recalculates Material Planning (`tests/e2e/purchasing/planning.e2e.ts`). None covers the drawers, Apply or Order.
 
 ## Rules no test proves yet
 

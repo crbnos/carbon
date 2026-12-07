@@ -91,6 +91,18 @@ export const part = defineRecord({
       await ui.save(planning, { deliveryDateControl: check });
     },
 
+    /** Reorders `quantity` of it whenever its stock is projected under `point`. */
+    async reorderAt(input: { point: number; quantity: number }) {
+      await app.goto(`/x/part/${part.id}/planning`);
+      await ui
+        .form("part.planning")
+        .choose("Reordering Policy", "Fixed Reorder");
+      await ui.save(planning, {
+        reorderPoint: input.point,
+        reorderQuantity: input.quantity
+      });
+    },
+
     /** Takes the only unit in stock out of it, to be rented out. */
     async capitalize({ serialNumber }: { serialNumber: string }) {
       await app.goto(`/x/part/${part.id}/inventory`);
@@ -109,6 +121,16 @@ export const part = defineRecord({
 
     /** What its pages must show. */
     assert: {
+      /** Material Planning, recalculated, suggests ordering `quantity` of it. */
+      async isSuggestedAnOrderOf(quantity: number) {
+        await app.goto("/x/purchasing/planning");
+        await ui.press("Recalculate", { saves: true });
+        // The grid writes the part ID and name in one element; the name has
+        // its own.
+        await ui
+          .in("row", { holding: part.entered.name ?? "" })
+          .sees(`Order ${quantity}`);
+      },
       /** Its pages show these, of what its forms hold. */
       async matches({
         name,

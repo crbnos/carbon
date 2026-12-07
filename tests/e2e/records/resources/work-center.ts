@@ -20,13 +20,23 @@ export const workCenter = defineRecord({
   name: "workCenter",
 
   /** A work center at the user's location that runs `process`, the
-   *  process's name as its picker lists it. */
+   *  process's name as its picker lists it. `lightsOut`: open around the
+   *  clock, whatever the shifts. */
   async create(
     { app, ui }: RecordContext,
-    { process, ...input }: WorkCenterInput & { process: string }
+    {
+      process,
+      lightsOut = false,
+      ...input
+    }: WorkCenterInput & { process: string; lightsOut?: boolean }
   ) {
     await app.goto("/x/resources/work-centers/new");
     await ui.form("workCenter").choose("Processes", process);
+    if (lightsOut) {
+      await ui
+        .form("workCenter")
+        .choose("Operating hours", "Lights Out (24×7)");
+    }
     const entered = await ui.save(newWorkCenter, {
       name: unique(faker.commerce.department()),
       description: faker.commerce.productDescription(),
