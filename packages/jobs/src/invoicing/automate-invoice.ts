@@ -37,6 +37,7 @@ import {
 import { datetime } from "@carbon/utils/datetime";
 import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { render } from "react-email";
@@ -432,7 +433,9 @@ export function invoiceEmailCc(args: {
 
 /** A storage-safe file name: no path separators or reserved characters. */
 function storageFileName(fileName: string) {
-  return fileName.replace(/[\\/:*?"<>|]/g, "").trim();
+  // A company name can hold `/` (a folder in the key), `:` or `*` (refused by
+  // Windows on download) or any character storage refuses ("Müller GmbH").
+  return stripSpecialCharacters(fileName.replace(/[\\/:*]/g, "")).trim();
 }
 
 /** The send error for an invoice that went out but whose sent stamp failed. */
@@ -492,6 +495,7 @@ async function readInvoiceOwnerEmail(
     .select("email")
     .eq("id", ownerId)
     .maybeSingle();
+  if (user.error) throw user.error;
   return user.data?.email || null;
 }
 
@@ -515,6 +519,7 @@ async function readInvoiceOwnerId(
       .eq("id", customerContractId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (contract.error) throw contract.error;
     source = contract.data;
   } else {
     const rentalAgreementId = await getInvoiceRentalAgreementId(
@@ -529,6 +534,7 @@ async function readInvoiceOwnerId(
       .eq("id", rentalAgreementId)
       .eq("companyId", companyId)
       .maybeSingle();
+    if (agreement.error) throw agreement.error;
     source = agreement.data;
   }
   const ownerId = source?.salesPersonId ?? source?.createdBy;
