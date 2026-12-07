@@ -11,6 +11,7 @@
     "baseline": "oxnode src/scripts/generate-baseline.ts",
     "clean": "rimraf .turbo node_modules dist",
     "clobbers": "oxnode src/scripts/check-clobbers.ts",
+    "gate": "vitest run src/run.test.ts",
     "guarded-code": "oxnode src/scripts/guarded-code.ts",
     "guide-report": "oxnode src/scripts/guide-report.ts",
     "invariants": "oxnode src/scripts/run-invariants.ts",

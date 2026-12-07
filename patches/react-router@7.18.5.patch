@@ -1,0 +1,560 @@
+diff --git a/dist/development/chunk-2ZBLYC7V.js b/dist/development/chunk-2ZBLYC7V.js
+index a4df0d56f7dee3b040f6894df39ca7627d65cd19..b15ceaa0e6c3693d47b91a6411dc3c60a5a5eb82 100644
+--- a/dist/development/chunk-2ZBLYC7V.js
++++ b/dist/development/chunk-2ZBLYC7V.js
+@@ -523,6 +523,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -532,9 +577,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = _nullishCoalesce(precomputedBranches, () => ( flattenAndRankRoutes(routes)));
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/development/chunk-6KYCQHYJ.mjs b/dist/development/chunk-6KYCQHYJ.mjs
+index e835fa4a0a38c152c06252675a79adbf99a464d9..4900f108172f9212e4bac3463a24f02959ec9531 100644
+--- a/dist/development/chunk-6KYCQHYJ.mjs
++++ b/dist/development/chunk-6KYCQHYJ.mjs
+@@ -523,6 +523,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -532,9 +577,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/development/index-react-server.js b/dist/development/index-react-server.js
+index eb0de5fb801e374345930b3ab429667fd8d7dc45..28c08de416e6ae82e28b0bb473999af8c28ff815 100644
+--- a/dist/development/index-react-server.js
++++ b/dist/development/index-react-server.js
+@@ -430,6 +430,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -439,9 +484,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/development/index-react-server.mjs b/dist/development/index-react-server.mjs
+index 87ff440d65fd3a3688d737df9253d9bfbf64c76d..d424508887f02ae806f870f6dfcc37a7a00c1f7c 100644
+--- a/dist/development/index-react-server.mjs
++++ b/dist/development/index-react-server.mjs
+@@ -409,6 +409,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -418,9 +463,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/production/chunk-7RTFRKQW.mjs b/dist/production/chunk-7RTFRKQW.mjs
+index b35b61cf93e1c94df0d14240f337eda65e933fb3..3487128da39255974f4fba8a27ea5e339963900a 100644
+--- a/dist/production/chunk-7RTFRKQW.mjs
++++ b/dist/production/chunk-7RTFRKQW.mjs
+@@ -523,6 +523,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -532,9 +577,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/production/chunk-HNBICOIU.js b/dist/production/chunk-HNBICOIU.js
+index c2670cdea85263ef9e74658e9314df7174241225..3d860be2671afaf6436fd651195a27a84b19c7cd 100644
+--- a/dist/production/chunk-HNBICOIU.js
++++ b/dist/production/chunk-HNBICOIU.js
+@@ -523,6 +523,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -532,9 +577,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = _nullishCoalesce(precomputedBranches, () => ( flattenAndRankRoutes(routes)));
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/production/index-react-server.js b/dist/production/index-react-server.js
+index eb0de5fb801e374345930b3ab429667fd8d7dc45..28c08de416e6ae82e28b0bb473999af8c28ff815 100644
+--- a/dist/production/index-react-server.js
++++ b/dist/production/index-react-server.js
+@@ -430,6 +430,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -439,9 +484,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );
+diff --git a/dist/production/index-react-server.mjs b/dist/production/index-react-server.mjs
+index 87ff440d65fd3a3688d737df9253d9bfbf64c76d..d424508887f02ae806f870f6dfcc37a7a00c1f7c 100644
+--- a/dist/production/index-react-server.mjs
++++ b/dist/production/index-react-server.mjs
+@@ -409,6 +409,51 @@ function mergeRouteUpdates(route, updates) {
+ function matchRoutes(routes, locationArg, basename = "/") {
+   return matchRoutesImpl(routes, locationArg, basename, false);
+ }
++// Patched (Carbon): a match tried every ranked route branch in turn until one
++// matched, about 1,900 in the ERP, and the server matches a pathname two or
++// three times a request and once for each path a page links to. Built once
++// for each branch list (a new list when the routes change): a tree of the
++// fixed segments each branch's path starts with. A fixed segment is printable
++// ASCII with no param, splat or optional mark, so it matches only itself,
++// ignoring ASCII case. A branch hangs on the node its fixed start reaches,
++// and a pathname can match only the branches on the nodes its own segments
++// reach. Those are tried in rank order, as before, so the first match is
++// the same.
++var carbonBranchTrees = /* @__PURE__ */ new WeakMap();
++var carbonFixedSegment = /^[!-~]+$/;
++function carbonBranchTree(branches) {
++  let tree = carbonBranchTrees.get(branches);
++  if (tree) return tree;
++  tree = { next: /* @__PURE__ */ new Map(), branches: [] };
++  branches.forEach((branch, index) => {
++    let node = tree;
++    for (let segment of branch.path.split("/")) {
++      if (segment === "") continue;
++      if (segment.startsWith(":") || segment.includes("*") || segment.includes("?") || !carbonFixedSegment.test(segment)) break;
++      let key = segment.toLowerCase();
++      let child = node.next.get(key);
++      if (!child) {
++        child = { next: /* @__PURE__ */ new Map(), branches: [] };
++        node.next.set(key, child);
++      }
++      node = child;
++    }
++    node.branches.push(index);
++  });
++  carbonBranchTrees.set(branches, tree);
++  return tree;
++}
++function carbonCandidateBranches(branches, decoded) {
++  let node = carbonBranchTree(branches);
++  let candidates = node.branches.slice();
++  for (let segment of decoded.split("/")) {
++    if (segment === "") continue;
++    node = node.next.get(segment.toLowerCase());
++    if (!node) break;
++    candidates.push(...node.branches);
++  }
++  return candidates.sort((a, b) => a - b);
++}
+ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precomputedBranches) {
+   let location = typeof locationArg === "string" ? parsePath(locationArg) : locationArg;
+   let pathname = stripBasename(location.pathname || "/", basename);
+@@ -418,9 +463,11 @@ function matchRoutesImpl(routes, locationArg, basename, allowPartial, precompute
+   let branches = precomputedBranches ?? flattenAndRankRoutes(routes);
+   let matches = null;
+   let decoded = decodePath(pathname);
+-  for (let i = 0; matches == null && i < branches.length; ++i) {
++  let order = precomputedBranches ? carbonCandidateBranches(precomputedBranches, decoded) : null;
++  let count = order ? order.length : branches.length;
++  for (let i = 0; matches == null && i < count; ++i) {
+     matches = matchRouteBranch(
+-      branches[i],
++      branches[order ? order[i] : i],
+       decoded,
+       allowPartial
+     );

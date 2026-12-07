@@ -32,6 +32,19 @@ describe("workersFor", () => {
     expect(result.reason).toMatch(/limited by its cap of 5$/);
   });
 
+  it("stops at the cores Docker gives the stack the workers share", () => {
+    const capped: Machine = { ...idle16, dockerCores: 1 };
+    const stack = { cores: 1, memoryGB: 0.7, dockerCores: 0.5, max: 5 };
+    expect(workersFor(capped, stack)).toEqual({
+      count: 2,
+      reason:
+        "16 cores, 15.7 idle, 60.0 GB free, Docker 1 cores: limited by Docker's cores (give it more in OrbStack or Docker Desktop)"
+    });
+    expect(workersFor({ ...idle16, dockerCores: 8 }, stack).count).toBe(5);
+    // A run that does not know Docker's cores sizes by the host's.
+    expect(workersFor(idle16, stack).count).toBe(5);
+  });
+
   it("starts one worker on a machine with nothing free", () => {
     const full: Machine = { cores: 4, idleCores: 0, memoryGB: 0.2 };
     expect(workersFor(full, browser).count).toBe(1);

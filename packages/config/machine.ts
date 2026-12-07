@@ -15,12 +15,19 @@ export interface Machine {
    *  pages, on Linux MemAvailable and the cgroup's limit
    *  (uv_get_available_memory). os.freemem() counts only free pages. */
   memoryGB: number;
+  /** The cores Docker gives the test stack's containers, when the run knows
+   *  them (`CARBON_DOCKER_CPUS`, from `crbn test`): an OrbStack or Docker
+   *  Desktop VM can have fewer than the host. */
+  dockerCores?: number;
 }
 
 /** What one worker takes, measured, and where more of them stopped helping. */
 export interface WorkerCost {
   cores: number;
   memoryGB: number;
+  /** The cores of the test stack's containers (the database, PostgREST, the
+   *  gateway) one worker keeps busy. */
+  dockerCores?: number;
   /** Past this, workers wait on something no machine adds: one database's
    *  locks, one app server. */
   max?: number;
@@ -41,10 +48,12 @@ export function readMachine({ sampleMs = 200 } = {}): Machine {
   const elapsed = after.total - before.total;
   const idleShare = elapsed > 0 ? (after.idle - before.idle) / elapsed : 1;
   const cores = availableParallelism();
+  const dockerCores = Number(process.env.CARBON_DOCKER_CPUS);
   return {
     cores,
     idleCores: cores * idleShare,
-    memoryGB: process.availableMemory() / GB
+    memoryGB: process.availableMemory() / GB,
+    ...(dockerCores > 0 ? { dockerCores } : {})
   };
 }
 
@@ -58,13 +67,23 @@ export function workersFor(machine: Machine, cost: WorkerCost) {
     count = byMemory;
     by = "memory";
   }
+  if (cost.dockerCores && machine.dockerCores) {
+    const byDocker = Math.floor(machine.dockerCores / cost.dockerCores);
+    if (byDocker < count) {
+      count = byDocker;
+      by = "Docker's cores (give it more in OrbStack or Docker Desktop)";
+    }
+  }
   if (cost.max !== undefined && cost.max < count) {
     count = cost.max;
     by = `its cap of ${cost.max}`;
   }
+  const docker = machine.dockerCores
+    ? `, Docker ${machine.dockerCores} cores`
+    : "";
   const reason =
     `${machine.cores} cores, ${machine.idleCores.toFixed(1)} idle, ` +
-    `${machine.memoryGB.toFixed(1)} GB free: limited by ${by}`;
+    `${machine.memoryGB.toFixed(1)} GB free${docker}: limited by ${by}`;
   return { count: Math.max(1, count), reason };
 }
 

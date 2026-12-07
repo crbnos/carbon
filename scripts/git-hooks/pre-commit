@@ -9,7 +9,7 @@ pnpm exec lint-staged
 # baseline. Set CARBON_SKIP_CONFORMANCE_CHECK=1 to skip.
 if [ -z "$CARBON_SKIP_CONFORMANCE_CHECK" ] && git diff --cached --name-only | grep -qE '^(apps|packages|ci/checks)/.*\.(ts|tsx|sql)$'; then
     echo "Running conformance checks..."
-    if ! pnpm --silent --filter @carbon/checks exec vitest run src/run.test.ts; then
+    if ! pnpm --silent --filter @carbon/checks gate; then
         echo ""
         echo "Commit blocked by a conformance check. The violation is printed above."
         echo "Skip it with: CARBON_SKIP_CONFORMANCE_CHECK=1 git commit ..."
