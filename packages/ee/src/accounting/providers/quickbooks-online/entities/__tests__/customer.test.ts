@@ -16,6 +16,7 @@ import {
   assertQboKeepsInactive,
   mapContactToQboContact,
   mapQboContactToLocal,
+  pickPartyByName,
   QBO_NAME_MAX_LENGTH,
   QboEntitySyncer,
   type QboWriteOmit,
@@ -495,5 +496,35 @@ describe("active state", () => {
     expect(() =>
       assertQboKeepsInactive({ entityLabel: "customer", current, payload })
     ).not.toThrow();
+  });
+});
+
+describe("pickPartyByName", () => {
+  // Import missed "barnett design" for QuickBooks' "Barnett Design" and
+  // created a second Carbon customer.
+  it("takes the one record whose name differs only by case or spacing", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett  design " }
+      ])
+    ).toBe("c1");
+  });
+
+  it("prefers the exact name when several differ only by case", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett design" },
+        { id: "c2", name: "Barnett Design" }
+      ])
+    ).toBe("c2");
+  });
+
+  it("takes none when the loose match is ambiguous", () => {
+    expect(
+      pickPartyByName("Barnett Design", [
+        { id: "c1", name: "barnett design" },
+        { id: "c2", name: "BARNETT DESIGN" }
+      ])
+    ).toBeNull();
   });
 });

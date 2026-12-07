@@ -4,6 +4,7 @@
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { sql } from "kysely";
 import { getAccountMappings } from "../../../core/account-mapping";
 import { createMappingService } from "../../../core/external-mapping";
 import type { LedgerProfile } from "../../../core/models";
@@ -676,4 +677,76 @@ export abstract class QboEntitySyncer<
       skippedCount: results.filter((r) => r.status === "skipped").length
     };
   }
+}
+
+/** A party name compared without case or repeated spaces. */
+export function normalizePartyName(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * The Carbon record a pulled QuickBooks customer or vendor stands for, by
+ * name, when no link exists yet: an exact name first, else the only record
+ * whose name differs by case or spacing. A record already linked to another
+ * QuickBooks record is never taken. Null when none, or when the match is
+ * ambiguous.
+ */
+export function pickPartyByName(
+  name: string,
+  candidates: { id: string; name: string }[]
+): string | null {
+  const exact = candidates.filter((candidate) => candidate.name === name);
+  if (exact.length === 1) return exact[0]!.id;
+  const wanted = normalizePartyName(name);
+  const loose = candidates.filter(
+    (candidate) => normalizePartyName(candidate.name) === wanted
+  );
+  return loose.length === 1 ? loose[0]!.id : null;
+}
+
+/** Unlinked Carbon customers or suppliers whose name matches, loosely. */
+export async function findUnlinkedPartiesByName(
+  tx: KyselyTx,
+  args: {
+    table: "customer" | "supplier";
+    entityType: "customer" | "vendor";
+    integration: string;
+    companyId: string;
+    name: string;
+  }
+): Promise<{ id: string; name: string }[]> {
+  return (await (tx as any)
+    .selectFrom(args.table)
+    .select(["id", "name"])
+    .where("companyId", "=", args.companyId)
+    .where(
+      sql`lower(btrim(regexp_replace(name, '\s+', ' ', 'g')))`,
+      "=",
+      normalizePartyName(args.name)
+    )
+    .where(({ not, exists, selectFrom }: any) =>
+      not(
+        exists(
+          selectFrom("externalIntegrationMapping")
+            .select("id")
+            .where("externalIntegrationMapping.companyId", "=", args.companyId)
+            .where(
+              "externalIntegrationMapping.integration",
+              "=",
+              args.integration
+            )
+            .where(
+              "externalIntegrationMapping.entityType",
+              "=",
+              args.entityType
+            )
+            .whereRef(
+              "externalIntegrationMapping.entityId",
+              "=",
+              `${args.table}.id` as any
+            )
+        )
+      )
+    )
+    .execute()) as { id: string; name: string }[];
 }

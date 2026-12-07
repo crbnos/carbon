@@ -11,8 +11,10 @@ import { qboCreateRetry } from "../provider";
 import {
   assertQboKeepsInactive,
   escapeQboQueryValue,
+  findUnlinkedPartiesByName,
   mapContactToQboContact,
   mapQboContactToLocal,
+  pickPartyByName,
   QboEntitySyncer,
   qboPartyCurrencyRef,
   type QboWriteOmit,
@@ -268,19 +270,23 @@ export class QboCustomerSyncer extends QboEntitySyncer<
     data: Partial<Accounting.Contact>,
     remoteId: string
   ): Promise<string> {
-    let existingLocalId = await this.getLocalId(remoteId);
+    const existingLocalId = await this.getLocalId(remoteId);
 
-    // Smart match: QBO DisplayNames and Carbon customer names are both
-    // unique per company — match by name during backfill to avoid
-    // duplicates when no mapping exists yet.
+    // No link yet (an import, or a record new in QuickBooks): a Carbon record
+    // of the same name is linked as it is. The import used to overwrite its
+    // phone, contact and email with QuickBooks' values.
     if (!existingLocalId && data.name) {
-      const match = await tx
-        .selectFrom("customer")
-        .select("id")
-        .where("name", "=", data.name)
-        .where("companyId", "=", this.companyId)
-        .executeTakeFirst();
-      existingLocalId = match?.id ?? null;
+      const matchedId = pickPartyByName(
+        data.name,
+        await findUnlinkedPartiesByName(tx, {
+          table: "customer",
+          entityType: "customer",
+          integration: this.provider.id,
+          companyId: this.companyId,
+          name: data.name
+        })
+      );
+      if (matchedId) return matchedId;
     }
 
     const customerId = await this.upsertCustomer(tx, data, existingLocalId);
