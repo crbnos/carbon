@@ -113,7 +113,7 @@ export function ColorPicker({
                 aria-pressed={selected === swatch}
                 onClick={() => onChange(swatch)}
                 className={cn(
-                  "size-5 rounded ring-1 ring-inset ring-black/10 transition-transform hover:scale-110",
+                  "size-5 rounded ring-1 ring-inset ring-black/10 transition-[scale,box-shadow] duration-150 ease-out hover:ring-black/30 active:scale-[0.96]",
                   selected === swatch && "ring-2 ring-primary"
                 )}
                 style={{ backgroundColor: swatch }}

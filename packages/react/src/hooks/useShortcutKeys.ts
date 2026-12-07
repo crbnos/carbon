@@ -8,6 +8,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useOperatingSystem } from "../OperatingSystem";
 import { hasOpenDialog } from "../utils/dialog";
 import { isEditableTarget } from "../utils/keyboard";
+import { markShortcutFired } from "../utils/shortcutOpen";
 
 const logger = getLogger("react", "shortcut-keys");
 
@@ -345,7 +346,10 @@ export function useShortcutKeyMap(
   const handler = useCallback(
     (event: KeyboardEvent, hotkey: MatchedHotkey) => {
       if (!guardsPass(event)) return;
-      byComboRef.current.get(canonicalMatchedHotkey(hotkey))?.action(event);
+      const entry = byComboRef.current.get(canonicalMatchedHotkey(hotkey));
+      if (!entry) return;
+      markShortcutFired();
+      entry.action(event);
     },
     [guardsPass]
   );
@@ -373,6 +377,7 @@ export function useShortcutKeys({
     keys,
     (event) => {
       if (guard && !guard(event)) return;
+      markShortcutFired();
       action(event);
     },
     {

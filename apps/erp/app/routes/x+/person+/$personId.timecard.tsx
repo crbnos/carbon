@@ -387,10 +387,14 @@ export default function PersonTimecardRoute() {
         </HStack>
         {openEntry && (
           <Badge variant="green" className="w-fit">
-            <Trans>
-              Clocked in since{" "}
-              <DateTime value={openEntry.clockIn} variant="time" />
-            </Trans>
+            {/* One inline run: in the badge's flex box, text beside an element
+                loses its trailing space ("since7:38 AM"). */}
+            <span>
+              <Trans>
+                Clocked in since{" "}
+                <DateTime value={openEntry.clockIn} variant="time" />
+              </Trans>
+            </span>
           </Badge>
         )}
       </CardHeader>

@@ -136,7 +136,7 @@ Commit through `/check-and-commit`. Write the PR body with the `pr` skill; the "
 
 ## Done when
 
-- [ ] `pnpm --filter @carbon/checks exec vitest run src/run.test.ts` prints `Tests  5 passed`
+- [ ] `pnpm --filter @carbon/checks exec vitest run src/run.test.ts` prints `Tests  1 passed`
 - [ ] The report has a "Before" and an "After" from `guide-report`
 - [ ] Every "stale text fixed" line names a `path:line` you opened
 - [ ] "Not checked" is filled in, even if with "nothing"

@@ -113,8 +113,8 @@ export const CollapsibleSidebarTrigger = forwardRef<
 
 CollapsibleSidebarTrigger.displayName = "CollapsibleSidebarTrigger";
 
-// ease-out-quart: feels snappy and responsive for sidebar expand/collapse
-const easeOutQuart = [0.165, 0.84, 0.44, 1] as const;
+// The theme's `ease-out` token, as a motion prop takes it.
+const easeOut = [0.23, 1, 0.32, 1] as const;
 
 /**
  * How a docked panel slides in and out: this module sidebar, and a record's
@@ -122,7 +122,7 @@ const easeOutQuart = [0.165, 0.84, 0.44, 1] as const;
  */
 export const dockedPanelTransition = {
   duration: 0.2,
-  ease: easeOutQuart,
+  ease: easeOut,
   opacity: { duration: 0.15 }
 } as const;
 

@@ -25,6 +25,9 @@ async function sign(page: Page, app: App, ui: Ui, seed: number) {
   await expect(change.or(add)).toBeVisible();
   await ((await change.isVisible()) ? change : add).click();
   const pad = page.getByLabel(/^Signature pad/);
+  // The editor slides in over 200 ms: strokes drawn where the pad was then
+  // miss it, and Save stays off. A trial hover waits for it to stand still.
+  await pad.hover({ trial: true });
   const box = await pad.boundingBox();
   if (!box) throw new Error("the signature pad is not on the page");
   await page.mouse.move(box.x + 30, box.y + box.height / 2);
@@ -78,7 +81,9 @@ test.describe("purchasing.approval-signature", () => {
     let ruleMade = false;
     try {
       if (!wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders");
+        await ui.press("Require a Signature to Approve Purchase Orders", {
+          saves: true
+        });
         await expect(required).toBeChecked();
       }
       await requirePurchaseOrderApproval({ app, ui }, APPROVAL_ABOVE);
@@ -125,7 +130,9 @@ test.describe("purchasing.approval-signature", () => {
       if (ruleMade) await deleteApprovalRule({ app, ui }, RULE);
       await app.goto("/x/settings/purchasing");
       if ((await required.isChecked()) !== wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders");
+        await ui.press("Require a Signature to Approve Purchase Orders", {
+          saves: true
+        });
         await expect(required).toBeChecked({ checked: wasRequired });
       }
     }

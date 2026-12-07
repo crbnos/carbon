@@ -118,7 +118,7 @@ describe("the manifest cache inputs", () => {
     expect(serverFiles.length).toBeGreaterThan(10);
   });
 
-  // Parses every module file while run.test.ts holds the other cores.
+  // Parses every module file while the other test files hold the other cores.
   it(
     "cover every file a models or server file imports",
     { timeout: 60_000 },
