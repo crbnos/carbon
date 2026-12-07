@@ -17,6 +17,7 @@ import { Await, useLoaderData, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout/Panels";
 import { ExplorerSkeleton } from "~/components/Skeletons";
 import { flattenTree } from "~/components/TreeView";
+import { getPickingListsForJob } from "~/modules/inventory/inventory.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import {
   type getJob,
@@ -112,10 +113,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
 
-  const [job, tags, projectCharge] = await Promise.all([
+  const [job, tags, projectCharge, pickingLists] = await Promise.all([
     api.production.getJob({ id: jobId }),
     api.shared.getTagsList({ table: "job" }),
-    getJobProjectCharge(client, jobId, companyId)
+    getJobProjectCharge(client, jobId, companyId),
+    getPickingListsForJob(client, jobId, companyId)
   ]);
 
   if (companyId !== job.data?.companyId) {
@@ -152,6 +154,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     job: job.data,
     projectCharge: projectCharge.data ?? null,
+    // A failed read only hides the Pick List menu items.
+    pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
+      id,
+      pickingListId
+    })),
     receiptHolds:
       job.data.status === "Completed" &&
       !job.data.fixedAssetId &&

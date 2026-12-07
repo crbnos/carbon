@@ -5340,6 +5340,25 @@ export async function getPickingList(
     .single();
 }
 
+/**
+ * The picking lists with a line for this job, newest first. One read: the inner
+ * join keeps a list once however many of the job's lines it holds, and the
+ * `pickingListLine_jobId_idx` index serves the filter.
+ */
+export async function getPickingListsForJob(
+  client: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+) {
+  return client
+    .from("pickingList")
+    .select("id, pickingListId, status, pickingListLine!inner(jobId)")
+    .eq("companyId", companyId)
+    .eq("pickingListLine.jobId", jobId)
+    .neq("status", "Cancelled")
+    .order("createdAt", { ascending: false });
+}
+
 export async function getPicksByJobMaterial(
   client: SupabaseClient<Database>,
   jobId: string,
