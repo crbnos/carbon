@@ -7,7 +7,13 @@
 // after the first commits: it must join the Reviewed version, not make another.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  USER,
+  unwrap
+} from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -68,9 +74,9 @@ test("two concurrent Reviews of a Completed job leave one Reviewed version", asy
   });
   const joined = await secondReview!;
 
-  expect(first.error).toBeNull();
-  expect(joined.error).toBeNull();
-  expect(joined.data).toEqual(first.data);
+  expect(first).toBeOk();
+  expect(joined).toBeOk();
+  expect(unwrap(joined)).toEqual(unwrap(first));
   const records = await f.db
     .selectFrom("productionRecord")
     .select(["id", "version", "status"])
@@ -78,6 +84,6 @@ test("two concurrent Reviews of a Completed job leave one Reviewed version", asy
     .where("companyId", "=", f.companyId)
     .execute();
   expect(records).toEqual([
-    { id: first.data!.recordId, version: 1, status: "Reviewed" }
+    { id: unwrap(first).recordId, version: 1, status: "Reviewed" }
   ]);
 });

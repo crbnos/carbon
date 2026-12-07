@@ -73,7 +73,7 @@ const reviewOn = (ctx: ServiceContext, jobId: string) =>
 
 /** Review, then Confirm, version 1 of the job's record. */
 async function confirmedVersion(f: Company, jobId: string) {
-  expect((await reviewOn(contextOn(f, f.db), jobId)).error).toBeNull();
+  expect(await reviewOn(contextOn(f, f.db), jobId)).toBeOk();
   const [v1] = await getProductionRecordVersions(f.db, f.companyId, jobId);
   const row = await f.db
     .selectFrom("productionRecord")
@@ -81,7 +81,7 @@ async function confirmedVersion(f: Company, jobId: string) {
     .where("id", "=", v1!.id)
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  const { error } = await contextOn(f, f.db).transaction((tx) =>
+  const settled = await contextOn(f, f.db).transaction((tx) =>
     confirmProductionRecordVersion(tx, {
       jobId,
       recordId: v1!.id,
@@ -90,7 +90,7 @@ async function confirmedVersion(f: Company, jobId: string) {
       now: NOW
     })
   );
-  expect(error).toBeNull();
+  expect(settled).toBeOk();
   return v1!.id;
 }
 
@@ -264,7 +264,7 @@ describe("saving a Production Record edit through the operation", () => {
         as.employee(JOBS),
         draft(jobId, blocks() as DocumentBlock[])
       );
-      expect(result.error?.category).toBe("validation");
+      expect(result).toBeRefused({ category: "validation" });
       expect(await editOf(f, jobId)).toBeUndefined();
     }
   );
@@ -281,7 +281,7 @@ describe("saving a Production Record edit through the operation", () => {
         valueEdits: { document: { "job.number": "JOB-9" } }
       })
     );
-    expect(result.error?.category).toBe("validation");
+    expect(result).toBeRefused({ category: "validation" });
     expect(await editOf(f, jobId)).toBeUndefined();
   });
 
@@ -291,7 +291,7 @@ describe("saving a Production Record edit through the operation", () => {
       as.employee({ "production.jobs": ["view"] }),
       draft(jobId, withBlock("recordScrap", { visible: false }))
     );
-    expect(result.error?.category).toBe("forbidden");
+    expect(result).toBeRefused({ category: "forbidden" });
     expect(await editOf(f, jobId)).toBeUndefined();
   });
 
@@ -308,7 +308,7 @@ describe("saving a Production Record edit through the operation", () => {
       as.employee(JOBS),
       draft(jobId, blocks)
     );
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await editOf(f, jobId)).toEqual({
       blocks: { recordMaterials: { text: { heading: "Parts used" } } },
       settings: { added: [words] }

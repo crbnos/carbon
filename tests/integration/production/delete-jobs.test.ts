@@ -38,7 +38,7 @@ async function draftJobWithRecord(f: Company, key: string) {
     { db: f.db, companyId: f.companyId, userId: USER },
     f.groupId
   );
-  const { error } = await ctx.transaction((tx) =>
+  const settled = await ctx.transaction((tx) =>
     reviewProductionRecordVersion(tx, {
       jobId,
       correctionReason: null,
@@ -46,7 +46,7 @@ async function draftJobWithRecord(f: Company, key: string) {
       now: "2026-11-02T08:00:00.000Z"
     })
   );
-  expect(error).toBeNull();
+  expect(settled).toBeOk();
   await setStatus(f, jobId, "Draft");
   return jobId;
 }
@@ -75,7 +75,7 @@ test("deletes the Draft jobs and skips one with a production record and one rele
     ids: [recorded, draft, released]
   });
 
-  expect(result).toEqual({ data: { ids: [draft], skipped: 2 }, error: null });
+  expect(result).toBeOk({ ids: [draft], skipped: 2 });
   expect(await jobsLeft(f, [recorded, draft, released])).toEqual(
     [recorded, released].sort()
   );
@@ -91,9 +91,8 @@ test("refuses when every job has a production record", async ({
     ids: [recorded]
   });
 
-  expect(result.data).toBeNull();
-  expect(result.error?.message).toBe(
-    "A job with a production record cannot be deleted"
-  );
+  expect(result).toBeRefused({
+    message: "A job with a production record cannot be deleted"
+  });
   expect(await jobsLeft(f, [recorded])).toEqual([recorded]);
 });
