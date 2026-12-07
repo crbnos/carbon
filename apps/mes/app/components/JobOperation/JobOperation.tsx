@@ -105,6 +105,7 @@ import {
   LuGitBranchPlus,
   LuGitPullRequest,
   LuLayers,
+  LuListChecks,
   LuPackageCheck,
   LuPackageSearch,
   LuPackageX,
@@ -222,6 +223,8 @@ type JobOperationProps = {
   autoSelectMaterialWithoutPickingList?: boolean;
   files: Promise<StorageItem[]>;
   kanban: Kanban | null;
+  /** The job's open picking lists, for the actions menu. */
+  pickingLists?: { id: string; pickingListId: string }[];
   materials: Promise<{
     materials: JobMaterial[];
     trackedInputs: TrackedInput[];
@@ -277,6 +280,7 @@ export const JobOperation = ({
   files,
   job,
   kanban,
+  pickingLists = [],
   materials,
   method,
   nonConformanceActions,
@@ -1010,6 +1014,15 @@ export const JobOperation = ({
             </Link>
           </DropdownMenuItem>
         )}
+        {scope === "job" &&
+          pickingLists.map((list) => (
+            <DropdownMenuItem asChild key={list.id}>
+              <Link to={path.to.pickingDetail(list.id)}>
+                <DropdownMenuIcon icon={<LuListChecks />} />
+                <Trans>Pick List</Trans> {list.pickingListId}
+              </Link>
+            </DropdownMenuItem>
+          ))}
         {scope === "batch" && batch && (
           <DropdownMenuItem asChild>
             <a

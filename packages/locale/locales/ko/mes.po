@@ -2528,6 +2528,9 @@ msgstr "부품을 불출할 미결 개를 선택하세요."
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "부품을 불출할 미결 개를 선택하세요. 이 개에 이미 있는 부품은 아직 소비 취소할 수 있습니다."
 
+msgid "Pick List"
+msgstr ""
+
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "작업 지시를 선택하세요. 시간을 추가할 때까지 시간이 표시되지 않습니다."
 

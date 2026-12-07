@@ -2528,6 +2528,9 @@ msgstr "Wählen Sie eine offene Einheit für die Materialentnahme aus."
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Wählen Sie eine offene Einheit für die Materialentnahme aus. Teile, die bereits in dieser Einheit verbucht sind, können noch zurückgenommen werden."
 
+msgid "Pick List"
+msgstr ""
+
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Wählen Sie den Fertigungsauftrag. Er wird ohne Stunden angezeigt, bis Sie einige hinzufügen."
 
