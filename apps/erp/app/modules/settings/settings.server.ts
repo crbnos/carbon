@@ -40,6 +40,7 @@ import {
   loadReverseChargeCodeIds,
   pendingOrganizationChange,
   POSTING_POLICY,
+  resolvePostingSyncSettings,
   suggestAccountMatchesWithAI,
   syncSwitchBlockerMessage,
   syncSwitchBlockers,
@@ -47,6 +48,7 @@ import {
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
   validateDimensionSlots,
+  withFamilyStartDates,
   withGoLiveDate
 } from "@carbon/ee/accounting";
 import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
@@ -3502,7 +3504,8 @@ export const resetIntegrationLinks = defineServiceFn({
  * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
  * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
  * default). Receivables, payables, credit memos and supplier credits each go
- * as documents, as journals or not at all. A posting into a locked provider
+ * as documents, as journals or not at all; a family that changes mode sends
+ * nothing dated before the day it changed. A posting into a locked provider
  * period is parked or redated, and `lockDate` is the provider's lock date.
  * Keys this form does not own (the weekly reconciliation's) are kept.
  *
@@ -3574,6 +3577,23 @@ export const updatePostingSync = defineServiceFn({
     } = (existing.settings.postingSync as
       | Record<string, unknown>
       | undefined) ?? {};
+    const families = {
+      ar: input.familyAr,
+      ap: input.familyAp,
+      creditMemo: input.familyCreditMemo,
+      supplierCredit: input.familySupplierCredit
+    };
+    const current = resolvePostingSyncSettings({
+      settings: existing.settings
+    });
+    const familyStartDates = withFamilyStartDates({
+      previous: current.families,
+      next: families,
+      starts: current.familyStartDates,
+      today: datetime
+        .today(await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id))
+        .toString()
+    });
 
     const saved = await service.saveIntegrationMetadata(
       ctx,
@@ -3585,12 +3605,8 @@ export const updatePostingSync = defineServiceFn({
           ...existing.settings,
           postingSync: {
             ...postingSync,
-            families: {
-              ar: input.familyAr,
-              ap: input.familyAp,
-              creditMemo: input.familyCreditMemo,
-              supplierCredit: input.familySupplierCredit
-            },
+            families,
+            familyStartDates,
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
             ...(input.lockDate ? { lockDate: input.lockDate } : {}),

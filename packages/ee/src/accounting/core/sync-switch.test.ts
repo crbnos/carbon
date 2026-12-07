@@ -16,6 +16,8 @@ import {
   pendingOrganizationChange,
   syncEnabledOnConnect,
   syncSwitchBlockers,
+  syncHoldDate,
+  withFamilyStartDates,
   withGoLiveDate
 } from "./models";
 
@@ -342,5 +344,71 @@ describe("withGoLiveDate", () => {
       postingSync: { syncFromDate: "2026-11-01", periodLockPolicy: "park" }
     };
     expect(withGoLiveDate(settings, "2026-12-07")).toEqual(settings);
+  });
+});
+
+// Live: a credit memo posted while its family was off, and booked by hand,
+// was sent to QuickBooks as soon as the family was turned on.
+describe("withFamilyStartDates", () => {
+  const off = {
+    ar: "documents",
+    ap: "documents",
+    creditMemo: "none",
+    supplierCredit: "none"
+  };
+
+  it("starts a family on the day it is turned on", () => {
+    expect(
+      withFamilyStartDates({
+        previous: off,
+        next: { ...off, creditMemo: "documents" },
+        starts: {},
+        today: "2026-12-07"
+      })
+    ).toEqual({ creditMemo: "2026-12-07" });
+  });
+
+  it("restarts a family switched between journals and documents", () => {
+    expect(
+      withFamilyStartDates({
+        previous: off,
+        next: { ...off, ar: "journals" },
+        starts: { ar: "2026-11-02" },
+        today: "2026-12-07"
+      })
+    ).toEqual({ ar: "2026-12-07" });
+  });
+
+  it("keeps the start of a family turned off or left as it was", () => {
+    expect(
+      withFamilyStartDates({
+        previous: { ...off, creditMemo: "documents" },
+        next: off,
+        starts: { creditMemo: "2026-11-02" },
+        today: "2026-12-07"
+      })
+    ).toEqual({ creditMemo: "2026-11-02" });
+  });
+});
+
+describe("syncHoldDate", () => {
+  it.each([
+    ["the later family start", "creditMemo", "2026-12-07"],
+    ["the go-live date for a family that never changed", "ap", "2026-11-01"],
+    ["the go-live date for a document of no family", null, "2026-11-01"]
+  ] as const)("holds by %s", (_, family, date) => {
+    expect(
+      syncHoldDate(
+        {
+          syncFromDate: "2026-11-01",
+          familyStartDates: { creditMemo: "2026-12-07", ar: "2026-10-01" }
+        },
+        family
+      )
+    ).toBe(date);
+  });
+
+  it("holds nothing when neither date is set", () => {
+    expect(syncHoldDate({}, "ar")).toBeNull();
   });
 });

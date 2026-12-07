@@ -896,6 +896,19 @@ const PostingSyncStoredSchema = z.object({
       creditMemo: "none",
       supplierCredit: "none"
     }),
+  /**
+   * The day each family last changed mode (`withFamilyStartDates`). Automatic
+   * sync creates no unlinked document of a family dated before it: what came
+   * before was booked by hand, or sent the old way.
+   */
+  familyStartDates: z
+    .object({
+      ar: z.string().optional(),
+      ap: z.string().optional(),
+      creditMemo: z.string().optional(),
+      supplierCredit: z.string().optional()
+    })
+    .default({}),
   /** Partial per-source-type overrides; missing entries fill from POSTING_POLICY. */
   sourceTypes: z
     .record(z.string(), PostingSyncSourceTypeConfigSchema)
@@ -1256,6 +1269,62 @@ export function withGoLiveDate(
     return settings;
   }
   return { ...settings, postingSync: { ...postingSync, syncFromDate: today } };
+}
+
+/** An AR/AP or memo family of posting sync. */
+export type PostingSyncFamily = "ar" | "ap" | "creditMemo" | "supplierCredit";
+
+/** The family each synced document type belongs to. */
+export const DOCUMENT_SYNC_FAMILY: Partial<
+  Record<AccountingEntityType, PostingSyncFamily>
+> = {
+  invoice: "ar",
+  bill: "ap",
+  creditMemo: "creditMemo",
+  supplierCredit: "supplierCredit"
+};
+
+/**
+ * Stamp `today` as the start of every family whose mode changes to one that
+ * sends something. A family turned on, or switched between documents and
+ * journals, after go-live sends nothing dated before that day: the ledger
+ * already holds it, booked by hand or the old way. Others keep their date.
+ */
+export function withFamilyStartDates(args: {
+  previous: Record<PostingSyncFamily, string>;
+  next: Record<PostingSyncFamily, string>;
+  starts: Partial<Record<PostingSyncFamily, string>>;
+  today: string;
+}): Partial<Record<PostingSyncFamily, string>> {
+  const starts = { ...args.starts };
+  for (const family of Object.keys(args.next) as PostingSyncFamily[]) {
+    if (
+      args.next[family] !== "none" &&
+      args.next[family] !== args.previous[family]
+    ) {
+      starts[family] = args.today;
+    }
+  }
+  return starts;
+}
+
+/**
+ * The date before which automatic sync holds back an unlinked document: the
+ * later of the go-live date and its family's start. Null when neither is set.
+ */
+export function syncHoldDate(
+  settings: {
+    syncFromDate?: string | null;
+    familyStartDates?: Partial<Record<PostingSyncFamily, string>>;
+  },
+  family: PostingSyncFamily | null | undefined
+): string | null {
+  const dates = [
+    settings.syncFromDate?.slice(0, 10),
+    family ? settings.familyStartDates?.[family]?.slice(0, 10) : undefined
+  ].filter((date): date is string => Boolean(date));
+  if (dates.length === 0) return null;
+  return dates.reduce((latest, date) => (date > latest ? date : latest));
 }
 
 export function metadataOnConnect(

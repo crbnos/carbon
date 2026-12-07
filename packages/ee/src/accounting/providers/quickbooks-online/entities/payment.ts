@@ -4,6 +4,7 @@
 
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
+import { DOCUMENT_SYNC_FAMILY, syncHoldDate } from "../../../core/models";
 import type { NormalizedPayment } from "../../../core/payment-application";
 import {
   PAYMENT_TARGET_LABELS,
@@ -381,7 +382,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     if (heldFor) {
       throw new JournalEntrySyncError({
         errorCode: "UNSYNCED_DOCUMENT",
-        message: `The settled ${label} is dated before the go-live date ${heldFor}, so it is not sent on its own. While it is still open, "Send history from go-live date" sends it and this payment follows; otherwise record this payment in QuickBooks Online`,
+        message: `The settled ${label} is dated before ${heldFor}, the day its sync began, so it is not sent on its own. While it is still open, "Send history from go-live date" sends it and this payment follows; otherwise record this payment in QuickBooks Online`,
         warning: true,
         metadata: {
           targetDocumentId: context.targetDocumentId,
@@ -442,8 +443,10 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         .executeTakeFirst()
     ]);
     return goLiveHoldDate({
-      goLiveDate:
-        resolvePostingSyncSettings(integration?.metadata).syncFromDate ?? null,
+      goLiveDate: syncHoldDate(
+        resolvePostingSyncSettings(integration?.metadata),
+        DOCUMENT_SYNC_FAMILY[context.targetEntityType]
+      ),
       postingDate: toDateString(document?.postingDate)
     });
   }

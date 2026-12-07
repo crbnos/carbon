@@ -18,6 +18,7 @@ import {
   CHARGE_CREDIT_PROVIDERS,
   CHARGE_NATIVE_VOID_PROVIDERS,
   type ChargePolicyInput,
+  DOCUMENT_SYNC_FAMILY,
   type GlobalSyncConfig,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
@@ -27,6 +28,7 @@ import {
   SpendProviderID,
   type SyncContext,
   type SyncEntityType,
+  syncHoldDate,
   type SyncProvider,
   transitionOperation
 } from "@carbon/ee/accounting";
@@ -539,7 +541,7 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
-          goLiveDate: settings.syncFromDate ?? null,
+          goLiveDate: syncHoldDate(settings, DOCUMENT_SYNC_FAMILY[entityType]),
           includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID

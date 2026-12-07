@@ -159,8 +159,9 @@ export type ReconcileContext = {
   /** Memo source types only: the backing memo's party (decides the family). */
   memoParty?: "customer" | "supplier" | null;
   /**
-   * The go-live date (`postingSync.syncFromDate`): automatic sync creates no
-   * document dated before it. Null when none is set.
+   * The hold date (`syncHoldDate`): the go-live date, or the document's
+   * family start when later. Automatic sync creates no unlinked document
+   * dated before it. Null when neither is set.
    */
   goLiveDate?: string | null;
   /** The history send, which sends what the go-live date holds back. */
