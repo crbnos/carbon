@@ -1,0 +1,124 @@
+diff --git a/dist/browser-module.mjs b/dist/browser-module.mjs
+index 4d0a389de8a3db767f1fef99ed186790431aa844..ad5900f828e24b27b40129ff8a727b70422196ec 100644
+--- a/dist/browser-module.mjs
++++ b/dist/browser-module.mjs
+@@ -12668,12 +12668,25 @@ class $4c1709dee528ea76$export$2e2bcd8739ae039 {
+    * @param {number[]} characters
+    * @return {Glyph}
+    */ getGlyph(glyph, characters = []) {
++        // Backport of fontkit 3.0.0: a glyph is cached by id with the characters
++        // it was first made for. A glyph a substitution made for other characters
++        // is not reused for these, so a PDF's text layer names the characters
++        // drawn (a document rendered earlier no longer turns ' into 9).
++        const known = this._glyphs[glyph];
++        if (known && known.codePoints.length === 0 && characters.length > 0) delete this._glyphs[glyph];
+         if (!this._glyphs[glyph]) {
+             if (this.directory.tables.sbix) this._glyphs[glyph] = new (0, $25d8f049c222084c$export$2e2bcd8739ae039)(glyph, characters, this);
+             else if (this.directory.tables.COLR && this.directory.tables.CPAL) this._glyphs[glyph] = new (0, $0d411f0165859681$export$2e2bcd8739ae039)(glyph, characters, this);
+             else this._getBaseGlyph(glyph, characters);
+         }
+-        return this._glyphs[glyph] || null;
++        const cached = this._glyphs[glyph] || null;
++        if (cached && characters.length > 0 && !(cached.codePoints.length === characters.length && cached.codePoints.every((c, i)=>c === characters[i]))) {
++            const byCharacters = this._glyphsByCharacters || (this._glyphsByCharacters = {});
++            const key = glyph + ':' + characters.join(',');
++            if (!byCharacters[key]) byCharacters[key] = new cached.constructor(glyph, characters, this);
++            return byCharacters[key];
++        }
++        return cached;
+     }
+     /**
+    * Returns a Subset for this font.
+diff --git a/dist/browser.cjs b/dist/browser.cjs
+index a5fa901b5608575f84390e3ef0474a7789e8269a..415dc24ca8fcf4ca1fa3e8413919a65c093feacb 100644
+--- a/dist/browser.cjs
++++ b/dist/browser.cjs
+@@ -12685,12 +12685,25 @@ class $0a8ef2660a6ce4b6$export$2e2bcd8739ae039 {
+    * @param {number[]} characters
+    * @return {Glyph}
+    */ getGlyph(glyph, characters = []) {
++        // Backport of fontkit 3.0.0: a glyph is cached by id with the characters
++        // it was first made for. A glyph a substitution made for other characters
++        // is not reused for these, so a PDF's text layer names the characters
++        // drawn (a document rendered earlier no longer turns ' into 9).
++        const known = this._glyphs[glyph];
++        if (known && known.codePoints.length === 0 && characters.length > 0) delete this._glyphs[glyph];
+         if (!this._glyphs[glyph]) {
+             if (this.directory.tables.sbix) this._glyphs[glyph] = new (0, $55855d6d316b015e$export$2e2bcd8739ae039)(glyph, characters, this);
+             else if (this.directory.tables.COLR && this.directory.tables.CPAL) this._glyphs[glyph] = new (0, $42d9dbd2de9ee2d8$export$2e2bcd8739ae039)(glyph, characters, this);
+             else this._getBaseGlyph(glyph, characters);
+         }
+-        return this._glyphs[glyph] || null;
++        const cached = this._glyphs[glyph] || null;
++        if (cached && characters.length > 0 && !(cached.codePoints.length === characters.length && cached.codePoints.every((c, i)=>c === characters[i]))) {
++            const byCharacters = this._glyphsByCharacters || (this._glyphsByCharacters = {});
++            const key = glyph + ':' + characters.join(',');
++            if (!byCharacters[key]) byCharacters[key] = new cached.constructor(glyph, characters, this);
++            return byCharacters[key];
++        }
++        return cached;
+     }
+     /**
+    * Returns a Subset for this font.
+diff --git a/dist/main.cjs b/dist/main.cjs
+index 851b2d2bbcae17e91f9f2468f61112ee2dc8fbd8..429ef91c205fd52ab906359bfb4b8cdc713341ed 100644
+--- a/dist/main.cjs
++++ b/dist/main.cjs
+@@ -12706,12 +12706,25 @@ class $0a8ef2660a6ce4b6$export$2e2bcd8739ae039 {
+    * @param {number[]} characters
+    * @return {Glyph}
+    */ getGlyph(glyph, characters = []) {
++        // Backport of fontkit 3.0.0: a glyph is cached by id with the characters
++        // it was first made for. A glyph a substitution made for other characters
++        // is not reused for these, so a PDF's text layer names the characters
++        // drawn (a document rendered earlier no longer turns ' into 9).
++        const known = this._glyphs[glyph];
++        if (known && known.codePoints.length === 0 && characters.length > 0) delete this._glyphs[glyph];
+         if (!this._glyphs[glyph]) {
+             if (this.directory.tables.sbix) this._glyphs[glyph] = new (0, $55855d6d316b015e$export$2e2bcd8739ae039)(glyph, characters, this);
+             else if (this.directory.tables.COLR && this.directory.tables.CPAL) this._glyphs[glyph] = new (0, $42d9dbd2de9ee2d8$export$2e2bcd8739ae039)(glyph, characters, this);
+             else this._getBaseGlyph(glyph, characters);
+         }
+-        return this._glyphs[glyph] || null;
++        const cached = this._glyphs[glyph] || null;
++        if (cached && characters.length > 0 && !(cached.codePoints.length === characters.length && cached.codePoints.every((c, i)=>c === characters[i]))) {
++            const byCharacters = this._glyphsByCharacters || (this._glyphsByCharacters = {});
++            const key = glyph + ':' + characters.join(',');
++            if (!byCharacters[key]) byCharacters[key] = new cached.constructor(glyph, characters, this);
++            return byCharacters[key];
++        }
++        return cached;
+     }
+     /**
+    * Returns a Subset for this font.
+diff --git a/dist/module.mjs b/dist/module.mjs
+index fde88fc3f23e6fff533da842186fee8402cbcde1..c573f0d35dc07e96778dac5804e845130c3b28ae 100644
+--- a/dist/module.mjs
++++ b/dist/module.mjs
+@@ -12689,12 +12689,25 @@ class $4c1709dee528ea76$export$2e2bcd8739ae039 {
+    * @param {number[]} characters
+    * @return {Glyph}
+    */ getGlyph(glyph, characters = []) {
++        // Backport of fontkit 3.0.0: a glyph is cached by id with the characters
++        // it was first made for. A glyph a substitution made for other characters
++        // is not reused for these, so a PDF's text layer names the characters
++        // drawn (a document rendered earlier no longer turns ' into 9).
++        const known = this._glyphs[glyph];
++        if (known && known.codePoints.length === 0 && characters.length > 0) delete this._glyphs[glyph];
+         if (!this._glyphs[glyph]) {
+             if (this.directory.tables.sbix) this._glyphs[glyph] = new (0, $25d8f049c222084c$export$2e2bcd8739ae039)(glyph, characters, this);
+             else if (this.directory.tables.COLR && this.directory.tables.CPAL) this._glyphs[glyph] = new (0, $0d411f0165859681$export$2e2bcd8739ae039)(glyph, characters, this);
+             else this._getBaseGlyph(glyph, characters);
+         }
+-        return this._glyphs[glyph] || null;
++        const cached = this._glyphs[glyph] || null;
++        if (cached && characters.length > 0 && !(cached.codePoints.length === characters.length && cached.codePoints.every((c, i)=>c === characters[i]))) {
++            const byCharacters = this._glyphsByCharacters || (this._glyphsByCharacters = {});
++            const key = glyph + ':' + characters.join(',');
++            if (!byCharacters[key]) byCharacters[key] = new cached.constructor(glyph, characters, this);
++            return byCharacters[key];
++        }
++        return cached;
+     }
+     /**
+    * Returns a Subset for this font.

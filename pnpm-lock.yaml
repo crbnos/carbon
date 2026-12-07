@@ -425,8 +425,10 @@ overrides:
   zod@4: 4.6.6
 
 patchedDependencies:
+  '@react-pdf/layout@3.13.0': 0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4
   '@react-router/dev@7.18.5': 26f651e284eca5bd3bc5389f089a09f3ae8d2dbb58b8b3bee0321aebb2960a03
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
+  fontkit@2.0.4: 8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93
   kysely@0.28.17: fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a
   linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
   playwright-core@1.65.1: 83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880
@@ -21817,7 +21819,7 @@ snapshots:
       '@babel/runtime': 7.29.10
       '@react-pdf/types': 2.10.0
       cross-fetch: 3.2.0(encoding@0.1.13)
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       is-url: 1.2.4
     transitivePeerDependencies:
       - encoding
@@ -21826,7 +21828,7 @@ snapshots:
     dependencies:
       '@react-pdf/pdfkit': 5.0.0
       '@react-pdf/types': 2.10.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       is-url: 1.2.4
 
   '@react-pdf/image@2.3.6(encoding@0.1.13)':
@@ -21838,7 +21840,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@react-pdf/layout@3.13.0(encoding@0.1.13)':
+  '@react-pdf/layout@3.13.0(patch_hash=0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4)(encoding@0.1.13)':
     dependencies:
       '@babel/runtime': 7.29.10
       '@react-pdf/fns': 2.2.1
@@ -21861,7 +21863,7 @@ snapshots:
       '@react-pdf/png-js': 2.3.1
       browserify-zlib: 0.2.0
       crypto-js: 4.2.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       jay-peg: 1.1.1
       vite-compatible-readable-stream: 3.6.1
 
@@ -21872,7 +21874,7 @@ snapshots:
       '@noble/hashes': 1.8.0
       '@react-pdf/png-js': 3.0.0
       browserify-zlib: 0.2.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       jay-peg: 1.1.1
       js-md5: 0.8.3
       linebreak: 1.1.0
@@ -21907,7 +21909,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.10
       '@react-pdf/font': 2.5.2(encoding@0.1.13)
-      '@react-pdf/layout': 3.13.0(encoding@0.1.13)
+      '@react-pdf/layout': 3.13.0(patch_hash=0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4)(encoding@0.1.13)
       '@react-pdf/pdfkit': 3.2.0
       '@react-pdf/primitives': 3.1.1
       '@react-pdf/render': 3.5.0
@@ -26233,7 +26235,7 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3
 
-  fontkit@2.0.4:
+  fontkit@2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93):
     dependencies:
       '@swc/helpers': 0.5.23
       brotli: 1.3.3

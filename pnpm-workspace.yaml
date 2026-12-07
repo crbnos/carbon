@@ -69,8 +69,10 @@ allowBuilds:
   yarn: false
 
 patchedDependencies:
+  '@react-pdf/layout@3.13.0': patches/@react-pdf__layout@3.13.0.patch
   "@react-router/dev@7.18.5": patches/@react-router__dev@7.18.5.patch
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
+  fontkit@2.0.4: patches/fontkit@2.0.4.patch
   kysely@0.28.17: patches/kysely@0.28.17.patch
   linguito@0.5.2: patches/linguito@0.5.2.patch
   playwright-core@1.65.1: patches/playwright-core@1.65.1.patch
