@@ -38,6 +38,9 @@ msgstr ", gerundet. Genauen Betrag anzeigen"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "„{0}\" ist auf der/den ausgewählten Oberfläche(n) nicht verfügbar. Wählen Sie ein anderes Feld."
 
+msgid "\"{column}\" is required."
+msgstr "„{column}\" ist erforderlich."
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "„{storageUnitName}\" hat {childCount} direkt verschachtelte Lagereinheiten. Wenn Sie diese löschen, werden auch diese und alles darunter gelöscht. Dies kann nicht rückgängig gemacht werden."
 
@@ -944,6 +947,12 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "Sortieroptionen für {columnLabel}"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} entspricht keinem vorhandenen „{target}\"."
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} entspricht keinem vorhandenen Datensatz."
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} von {quantity}"
@@ -2384,8 +2393,17 @@ msgstr "Der Status eines Wareneingangs ändert sich"
 msgid "A receipt's supplier changes"
 msgstr "Der Lieferant eines Wareneingangs ändert sich"
 
+msgid "A record with these values already exists."
+msgstr "Ein Datensatz mit diesen Werten existiert bereits."
+
+msgid "A record with this {columns} already exists."
+msgstr "Ein Datensatz mit diesem {columns} existiert bereits."
+
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "Eine wiederkehrende Position wird jede Periode zum Satz abgerechnet; eine einmalige Position wird einmal abgerechnet."
+
+msgid "A referenced record does not exist."
+msgstr "Ein referenzierter Datensatz existiert nicht."
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Eine Mietvereinbarung muss in der Basiswährung des Unternehmens aktiviert werden. Ändern Sie zuerst die Vereinbarungswährung."
@@ -2395,6 +2413,9 @@ msgstr "Eine Miete, die einen der fünf ASC-842-Miettests erfüllt, wird als Ver
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Ein kostenloses Ersatzteil wird zur Rückgabebestellung hinzugefügt. Seine Kosten gehen beim Versand in den Garantieaufwand. Verschrotten Sie die alte Einheit anschließend."
+
+msgid "A required field was missing."
+msgstr "Ein erforderliches Feld fehlte."
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "Eine Rückgenehmigung für Waren (RMA) berechtigt einen Kunden, Waren zur Gutschrift, zum Austausch oder zur Reparatur zurückzugeben."
@@ -2650,6 +2671,9 @@ msgstr "Ein Benutzer behält einen Auftragstermin bei, der nicht eingehalten wer
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "Ein Benutzer erfasst das Verfallsdatum für jede Charge oder Seriennummer, wenn die Waren eingehen. Verwenden Sie dies, wenn Lieferanten Chargen mit unterschiedlichen Verfallsdaten versenden."
+
+msgid "A value is not valid."
+msgstr "Ein Wert ist ungültig."
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "Eine variable Gebühr – Kilometerüberschuss, Schaden, Lieferung, Reinigung – wird auf der nächsten Rechnung des Vertrags abgerechnet."
@@ -4355,6 +4379,9 @@ msgstr "Jährlicher Satz, mit dem die Miete diskontiert wird"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Jährlich. Startet ab dem inkrementellen Kreditzins des Unternehmens"
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "Ein anderes Unternehmen in der Gruppe hat Transaktionen"
@@ -16843,6 +16870,12 @@ msgstr "Es ist genehmigt, kann aber nicht angewendet werden. Öffnen Sie es erne
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "Sie ist bald verfügbar. Wenden Sie sich an Carbon, um sie für Ihr Unternehmen einrichten zu lassen."
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie diesen zuerst."
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Die Lieferantenkonten werden nie berührt. Stornieren Sie zuerst die Lieferungen und Anzahlungen der Bestellung und entfernen Sie deren Positionen aus den Eingangsrechnungen. Bis dahin wird es abgelehnt."
 
@@ -20798,6 +20831,9 @@ msgstr "Keine Übereinstimmungen. Geben Sie ein, um eine zu erstellen."
 
 msgid "No matching operations"
 msgstr "Keine entsprechenden Arbeitsgänge"
+
+msgid "No matching record was found."
+msgstr "Es wurde kein entsprechender Datensatz gefunden."
 
 msgid "No matching time"
 msgstr "Keine passende Uhrzeit"
@@ -31945,6 +31981,9 @@ msgstr "Der tägliche Lauf fakturiert nur Einheiten, die als Verkauf behandelt w
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Der gestrichelte Schwellenwert, unter den Sie den Bestand nicht fallen lassen möchten."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Das Datum, bis zu dem die Menge eines Fertigungsauftrags benötigt wird - der Maßstab, an dem Verspätungen gemessen werden, und (mit Deadline Type) die Reihenfolge, in der Fertigungsaufträge Kapazität beanspruchen. Kein Platzierungsanker; ein Fertigungsauftrag ohne Fälligkeitsdatum wird trotzdem geplant."
 
@@ -33086,6 +33125,12 @@ msgstr "Die Benutzer in dieser Gruppe; Berechtigungen und Benachrichtigungen mit
 
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "Der Wert der Kostenschichten mit Datum vor der Umstellung: <0/>"
+
+msgid "The values break a rule on this record."
+msgstr "Die Werte verletzen eine Regel für diesen Datensatz."
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "Die Werte verletzen die Regel „{constraint}\"."
 
 msgid "The version of the new document"
 msgstr "Die Version des neuen Dokuments"
@@ -36927,11 +36972,17 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "Sie haben {leftoverQuantity} mehr {0} abgeschlossen als die bestellte Menge von {jobQuantity}. Was möchten Sie mit den überschüssigen Teilen tun?"
 
+msgid "You do not have permission to do this"
+msgstr "Sie haben keine Berechtigung, dies zu tun"
+
 msgid "You do not have permission to do this on every matching row."
 msgstr "Sie haben nicht die Berechtigung, dies für jede übereinstimmende Zeile zu tun."
 
 msgid "You do not have permission to edit workflows"
 msgstr "Sie haben keine Berechtigung, Workflows zu bearbeiten"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "Sie haben nicht die Berechtigung, diesen Datensatz zu ändern, oder er existiert nicht mehr."
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "Sie haben keine Berechtigung, diese Stückliste zu bearbeiten."
@@ -37089,6 +37140,9 @@ msgstr "Ihre echten Daten sind geladen und Sie haben eine Stichprobe überprüft
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "Ihre Begründung und die Entscheidung werden im Änderungsprotokoll gespeichert."
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "Ihre Sitzung wurde nach Inaktivität gesperrt."

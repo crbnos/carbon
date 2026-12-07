@@ -38,6 +38,9 @@ msgstr "、端数処理済み。正確な金額を表示"
 msgid "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgstr "\"{0}\" は選択したサーフェス上では利用できません。別のフィールドを選択してください。"
 
+msgid "\"{column}\" is required."
+msgstr "「{column}」は必須です。"
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" には {childCount} 個の直接ネストされた保管ユニットがあります。それを削除すると、それらとその下にあるすべてのものも削除されます。この操作は元に戻せません。"
 
@@ -944,6 +947,12 @@ msgstr "{columnLabel} {functionLabel}: {formattedValue}"
 
 msgid "{columnLabel} sort options"
 msgstr "{columnLabel} の並べ替えオプション"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} は既存の「{target}」と一致しません。"
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} は既存レコードと一致しません。"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}/{quantity}個"
@@ -2384,8 +2393,17 @@ msgstr "領収書のステータスが変更される"
 msgid "A receipt's supplier changes"
 msgstr "領収書の仕入先が変更される"
 
+msgid "A record with these values already exists."
+msgstr "これらの値を含むレコードがすでに存在します。"
+
+msgid "A record with this {columns} already exists."
+msgstr "このレコード {columns} はすでに存在します。"
+
 msgid "A recurring line bills every period at its rate; a one-time line bills once."
 msgstr "定期的な明細は毎期その料率で請求され、一度限りの明細は一度だけ請求されます。"
+
+msgid "A referenced record does not exist."
+msgstr "参照されたレコードは存在しません。"
 
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "レンタル契約を有効化するには、会社の基本通貨である必要があります。契約通貨を先に変更してください。"
@@ -2395,6 +2413,9 @@ msgstr "5つのASC 842リーステストのいずれかを満たし、その契�
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "無料の交換品が返品の交換受注に追加されます。出荷時にその原価は保証費用に計上されます。その後、古い個をスクラップにしてください。"
+
+msgid "A required field was missing."
+msgstr "必須フィールドが不足しています。"
 
 msgid "A return merchandise authorization (RMA) authorizes a customer to return goods for credit, replacement, or repair."
 msgstr "返品認可（RMA）は、得意先がクレジット、交換、または修理のために商品を返品することを認可します。"
@@ -2650,6 +2671,9 @@ msgstr "ユーザーが満たせない受注の納期を維持しました"
 
 msgid "A user records the expiry date on each batch or serial when the goods are received. Use when suppliers ship lots with different expiry dates."
 msgstr "ユーザーは商品受取時に各バッチまたはシリアルの使用期限を記録します。仕入先が異なる使用期限のロットを出荷する場合に使用します。"
+
+msgid "A value is not valid."
+msgstr "値が有効ではありません。"
 
 msgid "A variable charge — mileage overage, damage, delivery, cleaning — is billed on the agreement's next invoice."
 msgstr "変動料金（走行距離超過、損傷、配送、清掃など）は契約の次の請求書に計上されます。"
@@ -4355,6 +4379,9 @@ msgstr "レンタル料が割引される年間レート"
 
 msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "年間。会社の増分借入金利から開始します"
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Another company in the group has transactions"
 msgstr "グループ内の別の会社に取引があります"
@@ -16843,6 +16870,12 @@ msgstr "承認済ですが適用できません。再オープンしてこれら
 msgid "It is coming soon. Contact Carbon to have it set up for your company."
 msgstr "近日公開予定です。会社向けに設定するには Carbon にお問い合わせください。"
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "「{table}」レコードで引き続き使用されています。先にそれを除去。"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "仕入先側の帳簿には一切影響しません。先に注文の出荷と前払金を取消し、仕入先請求書から明細を除去してください。それまでは拒否されます。"
 
@@ -20798,6 +20831,9 @@ msgstr "一致するものがありません。作成するには入力してく
 
 msgid "No matching operations"
 msgstr "一致する工程がありません"
+
+msgid "No matching record was found."
+msgstr "一致するレコードが見つかりませんでした。"
 
 msgid "No matching time"
 msgstr "一致する時刻がありません"
@@ -31945,6 +31981,9 @@ msgstr "毎日の実行では、売上として扱われる個のみ請求され
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "在庫が下回らないようにしたいダッシュ付きの閾値。"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "製造指図の数量が必要な日付です — これは遅刻が測定される基準であり、（デッドラインタイプで）製造指図が容量を要求する順序です。配置アンカーではなく、期日がない製造指図もスケジュールされます。"
 
@@ -33086,6 +33125,12 @@ msgstr "このグループのユーザー。グループスコープの権限と
 
 msgid "The value of the cost layers dated before the cutover: <0/>"
 msgstr "切り替え日より前の原価レイヤーの金額: <0/>"
+
+msgid "The values break a rule on this record."
+msgstr "値がこのレコードのルールに違反しています。"
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "値がルール「{constraint}」に違反しています。"
 
 msgid "The version of the new document"
 msgstr "新しい文書のバージョン"
@@ -36927,11 +36972,17 @@ msgid "You completed {leftoverQuantity} more \n"
 "                        to do with the extra parts?"
 msgstr "指示数量 {jobQuantity} より {leftoverQuantity} 個多く {0} を完了しました。余った部品をどうしますか？"
 
+msgid "You do not have permission to do this"
+msgstr "これを実行する権限がありません"
+
 msgid "You do not have permission to do this on every matching row."
 msgstr "すべての一致する行でこれを実行する権限がありません。"
 
 msgid "You do not have permission to edit workflows"
 msgstr "ワークフローを編集する権限がありません"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "このレコードを変更する権限がないか、それが存在しなくなりました。"
 
 msgid "You don't have permission to edit this bill of material."
 msgstr "この部品表を編集する権限がありません。"
@@ -37089,6 +37140,9 @@ msgstr "あなたの実際のデータが読み込まれ、サンプルを確認
 
 msgid "Your reason and the decision are kept in the audit log."
 msgstr "理由と決定内容は監査ログに保存されます。"
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "非アクティブのためセッションがロック中になりました。"

@@ -40,6 +40,9 @@ msgstr ", चल रहा है"
 msgid "\"{0}\" calls for a correction on this unit."
 msgstr "इस इकाई पर “{0}” के लिए सुधार की आवश्यकता है।"
 
+msgid "\"{column}\" is required."
+msgstr "«{column}» आवश्यक है।"
+
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
@@ -157,6 +160,12 @@ msgstr "{0} स्क्रैप किया गया"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, नमूना {sample}"
+
+msgid "{columns} does not match an existing \"{target}\"."
+msgstr "{columns} एक मौजूदा «{target}» से मेल नहीं खाता है।"
+
+msgid "{columns} does not match an existing record."
+msgstr "{columns} एक मौजूदा रिकॉर्ड से मेल नहीं खाता है।"
 
 msgid "{companyName} logo"
 msgstr "{companyName} लोगो"
@@ -278,6 +287,21 @@ msgstr "एक रंग एक्सेंट तय करता है। ग
 
 msgid "A previous completion did not finish. Retrying resumes the remaining steps — quantities are not double-counted."
 msgstr "एक पिछला समापन पूरा नहीं हुआ। पुनः प्रयास करने से शेष चरण जारी रहते हैं — मात्राएँ दोगुनी नहीं गिनी जाती हैं।"
+
+msgid "A record with these values already exists."
+msgstr "इन मानों वाला एक रिकॉर्ड पहले से मौजूद है।"
+
+msgid "A record with this {columns} already exists."
+msgstr "इस {columns} वाला एक रिकॉर्ड पहले से मौजूद है।"
+
+msgid "A referenced record does not exist."
+msgstr "एक संदर्भित रिकॉर्ड मौजूद नहीं है।"
+
+msgid "A required field was missing."
+msgstr "एक आवश्यक फील्ड गायब था।"
+
+msgid "A value is not valid."
+msgstr "एक मान मान्य नहीं है।"
 
 msgid "About"
 msgstr "के बारे में"
@@ -434,6 +458,9 @@ msgstr "इकाइयों को आवंटित करें"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
+
+msgid "Another change was saved at the same time. Try again."
+msgstr ""
 
 msgid "Any part"
 msgstr "कोई भी पार्ट"
@@ -1554,6 +1581,12 @@ msgstr "निर्गम हो रहा है"
 msgid "Issuing. {waiting} more scanned."
 msgstr "निर्गम हो रहा है। {waiting} और स्कैन किए गए।"
 
+msgid "It is still used by a \"{table}\" record; remove that first."
+msgstr "यह अभी भी एक «{table}» रिकॉर्ड द्वारा उपयोग किया जा रहा है; पहले वह निकालें।"
+
+msgid "It is still used by another record; remove that first."
+msgstr ""
+
 msgid "Italic"
 msgstr "इटैलिक"
 
@@ -2031,6 +2064,9 @@ msgstr "कोई मिलान नहीं"
 
 msgid "No matches. Type to create one."
 msgstr "कोई मेल नहीं। एक बनाने के लिए टाइप करें।"
+
+msgid "No matching record was found."
+msgstr "कोई मिलान करने वाला रिकॉर्ड नहीं मिला।"
 
 msgid "No matching time"
 msgstr "कोई मेल खाता समय नहीं"
@@ -3508,6 +3544,9 @@ msgstr "परिवर्तन और इसका कारण टाइम�
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr ""
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "तारीख प्रविष्टि विंडो से पहले है। कारण प्रविष्टि के साथ रखा जाता है।"
 
@@ -3552,6 +3591,12 @@ msgstr "लॉट को अभी भी डिस्पोज़ किया 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "टाइमर और पूर्णता सभी {0} जॉब्स द्वारा साझा की जाती है। यहां चरण, सामग्री और फाइलें इस जॉब की अपनी हैं।"
+
+msgid "The values break a rule on this record."
+msgstr "मान इस रिकॉर्ड पर एक नियम को तोड़ते हैं।"
+
+msgid "The values break the rule \"{constraint}\"."
+msgstr "मान नियम «{constraint}» को तोड़ते हैं।"
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "इनके व्यू इस चरण से हटा दिए गए हैं। ये रिकॉर्ड के साथ बनी रहती हैं।"
@@ -3995,6 +4040,12 @@ msgstr "आप अभी भी इस ऑपरेशन को शुरू �
 msgid "You can't work on this operation"
 msgstr "आप इस ऑपरेशन पर काम नहीं कर सकते"
 
+msgid "You do not have permission to do this"
+msgstr "आपके पास यह करने की अनुमति नहीं है"
+
+msgid "You don't have permission to change this record, or it no longer exists."
+msgstr "आपके पास इस रिकॉर्ड को बदलने की अनुमति नहीं है, या यह अब मौजूद नहीं है।"
+
 msgid "You don't have the {processName} ability"
 msgstr "आपके पास {processName} कौशल नहीं है"
 
@@ -4015,6 +4066,9 @@ msgstr "आपकी फ़ोटो"
 
 msgid "Your profile could not be loaded."
 msgstr "आपकी प्रोफाइल को लोड नहीं किया जा सका।"
+
+msgid "Your session has ended. Sign in again."
+msgstr ""
 
 msgid "Your session was locked after inactivity."
 msgstr "आपका सत्र निष्क्रियता के बाद लॉक किया गया था।"
