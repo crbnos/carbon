@@ -9929,6 +9929,9 @@ msgstr "Ubicación del cliente"
 msgid "Customer Location"
 msgstr "Ubicación del Cliente"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Nombre del Cliente"
 
@@ -9949,6 +9952,9 @@ msgstr "Solo el número de pieza del cliente"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Número de pieza del cliente, y después el número de pieza de Carbon"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Revisión de Parte del Cliente"
@@ -16965,6 +16971,12 @@ msgstr "Nombre del artículo"
 
 msgid "Item pages"
 msgstr "Páginas de Artículos"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Alcance de Artículos"
@@ -30821,6 +30833,9 @@ msgstr "Ubicación del proveedor"
 msgid "Supplier Location"
 msgstr "Ubicación del Proveedor"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Nombre del Proveedor"
 
@@ -30874,6 +30889,9 @@ msgstr "Pagos Anticipados de Proveedores"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Los anticipos a proveedores deben conciliarse con el balance de prueba. <0>Ir al balance de prueba</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "proceso del proveedor"

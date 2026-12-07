@@ -9929,6 +9929,9 @@ msgstr "고객 위치"
 msgid "Customer Location"
 msgstr "고객 위치"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "고객 이름"
 
@@ -9949,6 +9952,9 @@ msgstr "고객 품번만"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "고객 품번, 다음에 Carbon 품번"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "고객 부품 리비전"
@@ -16965,6 +16971,12 @@ msgstr "품목명"
 
 msgid "Item pages"
 msgstr "품목 페이지"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "품목 범위"
@@ -30821,6 +30833,9 @@ msgstr "공급업체 위치"
 msgid "Supplier Location"
 msgstr "공급업체 위치"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "공급업체 이름"
 
@@ -30874,6 +30889,9 @@ msgstr "공급업체 선급금"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "공급업체 선급금은 시산표와 대사하여 일치해야 합니다. <0>시산표로 이동</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "공급업체 공법"

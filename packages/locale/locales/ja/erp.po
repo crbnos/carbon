@@ -9929,6 +9929,9 @@ msgstr "得意先拠点"
 msgid "Customer Location"
 msgstr "得意先拠点"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "得意先名"
 
@@ -9949,6 +9952,9 @@ msgstr "得意先の部品番号のみ"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "得意先の部品番号、次にCarbonの部品番号"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "得意先品番リビジョン"
@@ -16965,6 +16971,12 @@ msgstr "品目名"
 
 msgid "Item pages"
 msgstr "品目ページ"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "アイテムスコープ"
@@ -30821,6 +30833,9 @@ msgstr "仕入先所在地"
 msgid "Supplier Location"
 msgstr "仕入先の場所"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "仕入先名"
 
@@ -30874,6 +30889,9 @@ msgstr "仕入先前払金"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "仕入先への前払金は試算表と照合して一致させる必要があります。<0>試算表へ移動</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "仕入先工法"

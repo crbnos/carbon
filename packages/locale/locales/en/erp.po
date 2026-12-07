@@ -9929,6 +9929,9 @@ msgstr "Customer location"
 msgid "Customer Location"
 msgstr "Customer Location"
 
+msgid "Customer Locations"
+msgstr "Customer Locations"
+
 msgid "Customer Name"
 msgstr "Customer Name"
 
@@ -9949,6 +9952,9 @@ msgstr "Customer part number only"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Customer part number, then Carbon part number"
+
+msgid "Customer Part Numbers"
+msgstr "Customer Part Numbers"
 
 msgid "Customer Part Revision"
 msgstr "Customer Part Revision"
@@ -16965,6 +16971,12 @@ msgstr "Item Name"
 
 msgid "Item pages"
 msgstr "Item pages"
+
+msgid "Item Planning"
+msgstr "Item Planning"
+
+msgid "Item Sale Prices"
+msgstr "Item Sale Prices"
 
 msgid "Item Scope"
 msgstr "Item Scope"
@@ -30821,6 +30833,9 @@ msgstr "Supplier location"
 msgid "Supplier Location"
 msgstr "Supplier Location"
 
+msgid "Supplier Locations"
+msgstr "Supplier Locations"
+
 msgid "Supplier Name"
 msgstr "Supplier Name"
 
@@ -30874,6 +30889,9 @@ msgstr "Supplier Prepayments"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
+
+msgid "Supplier Price Breaks"
+msgstr "Supplier Price Breaks"
 
 msgid "supplier process"
 msgstr "supplier process"

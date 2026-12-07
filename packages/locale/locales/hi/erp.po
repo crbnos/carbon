@@ -9929,6 +9929,9 @@ msgstr "ग्राहक स्थान"
 msgid "Customer Location"
 msgstr "ग्राहक स्थान"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "ग्राहक का नाम"
 
@@ -9949,6 +9952,9 @@ msgstr "केवल ग्राहक पार्ट नंबर"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "ग्राहक पार्ट नंबर, फिर Carbon पार्ट नंबर"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "ग्राहक पार्ट रिवीजन"
@@ -16965,6 +16971,12 @@ msgstr "आइटम नाम"
 
 msgid "Item pages"
 msgstr "आइटम पृष्ठ"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "आइटम स्कोप"
@@ -30821,6 +30833,9 @@ msgstr "आपूर्तिकर्ता स्थान"
 msgid "Supplier Location"
 msgstr "आपूर्तिकर्ता स्थान"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "आपूर्तिकर्ता का नाम"
 
@@ -30874,6 +30889,9 @@ msgstr "आपूर्तिकर्ता अग्रिम भुगता�
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "आपूर्तिकर्ताओं को किए गए अग्रिम भुगतान का परीक्षण शेष से मिलान होना चाहिए। <0>परीक्षण शेष पर जाएँ</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "आपूर्तिकर्ता प्रक्रिया"

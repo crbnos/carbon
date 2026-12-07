@@ -9929,6 +9929,9 @@ msgstr "Lokalizacja klienta"
 msgid "Customer Location"
 msgstr "Lokalizacja klienta"
 
+msgid "Customer Locations"
+msgstr ""
+
 msgid "Customer Name"
 msgstr "Nazwa klienta"
 
@@ -9949,6 +9952,9 @@ msgstr "Tylko numer części klienta"
 
 msgid "Customer part number, then Carbon part number"
 msgstr "Numer części klienta, potem numer części Carbon"
+
+msgid "Customer Part Numbers"
+msgstr ""
 
 msgid "Customer Part Revision"
 msgstr "Rewizja artykułu klienta"
@@ -16965,6 +16971,12 @@ msgstr "Nazwa pozycji"
 
 msgid "Item pages"
 msgstr "Strony Artykułów"
+
+msgid "Item Planning"
+msgstr ""
+
+msgid "Item Sale Prices"
+msgstr ""
 
 msgid "Item Scope"
 msgstr "Zakres Pozycji"
@@ -30821,6 +30833,9 @@ msgstr "Lokalizacja dostawcy"
 msgid "Supplier Location"
 msgstr "Lokalizacja dostawcy"
 
+msgid "Supplier Locations"
+msgstr ""
+
 msgid "Supplier Name"
 msgstr "Nazwa dostawcy"
 
@@ -30874,6 +30889,9 @@ msgstr "Zaliczki dla dostawców"
 
 msgid "Supplier prepayments must reconcile with the trial balance. <0>Go to Trial Balance</0>"
 msgstr "Zaliczki dla dostawców muszą być uzgodnione z bilansem próbnym. <0>Przejdź do bilansu próbnego</0>"
+
+msgid "Supplier Price Breaks"
+msgstr ""
 
 msgid "supplier process"
 msgstr "Proces Dostawcy"
