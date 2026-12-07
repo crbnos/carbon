@@ -24,7 +24,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
-- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
+- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
 - Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
 
 ## Where to start reading
