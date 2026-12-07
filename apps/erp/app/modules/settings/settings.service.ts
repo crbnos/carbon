@@ -4209,8 +4209,13 @@ export async function saveCompanySettingsIn(
  * projections onto the new weeks. Each projection on a week of the old start
  * day moves to the new week that shares six of its seven days: a day later
  * for Monday, a day earlier for Sunday. Without the move the entered forecast
- * would sit on weeks the planning screens and MRP no longer read. Run it in a
- * transaction (`ctx.transaction`). False when the day did not change.
+ * would sit on weeks the planning screens and MRP no longer read. A
+ * projection already on its target week (a save that raced an earlier change)
+ * is kept, and the one that would move onto it is dropped. MRP's actual
+ * demand and supply on the old weeks are deleted: MRP rewrites them on the
+ * new weeks, and it never reads the old ones again, so they would stay
+ * counted beside the new ones. Run it in a transaction (`ctx.transaction`).
+ * False when the day did not change.
  */
 export async function setPlanningWeekStartDay(
   db: Kysely<KyselyDatabase>,
@@ -4225,14 +4230,30 @@ export async function setPlanningWeekStartDay(
     .executeTakeFirst();
   if (!current || current.planningWeekStartDay === startDay) return false;
 
-  await db
-    .updateTable("companySettings")
-    .set({ planningWeekStartDay: startDay })
-    .where("id", "=", companyId)
-    .execute();
+  if (
+    !(await saveCompanySettingsIn(db, companyId, {
+      planningWeekStartDay: startDay
+    }))
+  ) {
+    return false;
+  }
 
   const shift = startDay === "Monday" ? 1 : -1;
   const oldDay = planningWeekIsoDay(current.planningWeekStartDay);
+
+  for (const table of ["demandActual", "supplyActual"] as const) {
+    await db
+      .deleteFrom(table)
+      .where("companyId", "=", companyId)
+      .where("periodId", "in", (eb) =>
+        eb
+          .selectFrom("period")
+          .select("id")
+          .where("periodType", "=", "Week")
+          .where(sql<number>`EXTRACT(ISODOW FROM "startDate")`, "=", oldDay)
+      )
+      .execute();
+  }
 
   // `period` is shared by every company with no unique key on a week: missing
   // weeks are inserted under the lock every period writer takes.
@@ -4255,6 +4276,20 @@ export async function setPlanningWeekStartDay(
         WHERE t."periodType" = 'Week'
           AND t."startDate" = p."startDate" + ${shift}::int
       )
+  `.execute(db);
+  await sql`
+    DELETE FROM "demandProjection" dp
+    USING "period" p, "demandProjection" t, "period" tp
+    WHERE p."id" = dp."periodId"
+      AND dp."companyId" = ${companyId}
+      AND p."periodType" = 'Week'
+      AND EXTRACT(ISODOW FROM p."startDate") = ${oldDay}
+      AND t."companyId" = ${companyId}
+      AND t."itemId" = dp."itemId"
+      AND t."locationId" = dp."locationId"
+      AND tp."id" = t."periodId"
+      AND tp."periodType" = 'Week'
+      AND tp."startDate" = p."startDate" + ${shift}::int
   `.execute(db);
   await sql`
     UPDATE "demandProjection" dp

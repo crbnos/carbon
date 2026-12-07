@@ -11125,7 +11125,7 @@ msgid "Demand Forecasts"
 msgstr "Pronósticos de demanda"
 
 msgid "Demand forecasts move to the new week that shares six of their seven days."
-msgstr ""
+msgstr "Los pronósticos de demanda se mueven a la nueva semana que comparte seis de sus siete días."
 
 msgid "Demand projection"
 msgstr "Proyección de demanda"
@@ -23924,10 +23924,10 @@ msgid "Planning time fence days"
 msgstr "Horizonte de congelación de planificación (días)"
 
 msgid "Planning Week"
-msgstr ""
+msgstr "Semana de planificación"
 
 msgid "Planning week start updated"
-msgstr ""
+msgstr "Inicio de la semana de planificación actualizado"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Límite inferior de planificación en una cantidad de reabastecimiento sugerida; distinto del MOQ de un proveedor, que vive en el registro de piezas del proveedor."
@@ -32131,7 +32131,7 @@ msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "La fecha en que recibió esta solicitud de cotización (RFQ) del cliente. Por defecto es la fecha actual."
 
 msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
-msgstr ""
+msgstr "El día en que empiezan las semanas del MRP, la Planificación de materiales, la Planificación de la producción, los Pronósticos de demanda y las órdenes de compra de Planificación. Lunes con semanas naturales da semanas ISO 8601."
 
 msgid "The deadline to send your quote to the customer."
 msgstr "La fecha límite para enviar su presupuesto al cliente."
@@ -36227,7 +36227,7 @@ msgid "Weeks Open"
 msgstr "Semanas Abiertas"
 
 msgid "Weeks start on"
-msgstr ""
+msgstr "Las semanas empiezan el"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Las semanas empiezan el lunes. La semana 1 es la que contiene el primer jueves del año, así que ninguna semana se divide: el viernes 1 de enero de 2027 pertenece a la semana 53 de 2026."

@@ -31,12 +31,8 @@
 // compare each row's `horizonDate` with today + horizon days — so a planner can
 // widen the fence on screen without a run. Nothing here reads the horizon.
 
-import type { Database } from "@carbon/database";
-import {
-  getCompanyTimeZone,
-  getPlanningWeekStartDay,
-  planningWeekIsoDay
-} from "@carbon/database";
+import type { Database, WeekStartDay } from "@carbon/database";
+import { getCompanyTimeZone, otherPlanningWeekIsoDay } from "@carbon/database";
 import type { DB } from "@carbon/database/client";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { COMMON_SEGMENT, KEY_SEP } from "@carbon/database/mrp-engine";
@@ -395,6 +391,12 @@ export async function generatePlanningActions(
      */
     runStartedAt?: string;
     /**
+     * The planning week start day the run planned in. The worklist's weeks
+     * are the run's weeks, so it never reads the setting again: a change
+     * that committed since would key the actions to other weeks.
+     */
+    weekStartDay: WeekStartDay;
+    /**
      * What each project segment takes from common stock (`planCompany`'s
      * `commonSurplusDraws`). Each draw becomes a Transfer action.
      */
@@ -414,11 +416,10 @@ export async function generatePlanningActions(
     plannedOrders?: PlannedOrderWorklistInputs;
   }
 ): Promise<{ inserted: number; updated: number; deleted: number }> {
-  const { companyId, userId } = args;
+  const { companyId, userId, weekStartDay } = args;
 
   const timeZone = await getCompanyTimeZone(db, companyId);
   const todayDate = datetime.today(timeZone).toString();
-  const weekStartDay = await getPlanningWeekStartDay(db, companyId);
   const weekStart = startOfPlanningWeek(
     datetime.today(timeZone),
     weekStartDay
@@ -440,11 +441,11 @@ export async function generatePlanningActions(
       .select(["id", "startDate"])
       .where("periodType", "=", "Week")
       .where("startDate", ">=", weekStart)
-      // Other companies' weeks may start on the other day.
+      // not the other start day's grid
       .where(
         sql<number>`EXTRACT(ISODOW FROM "startDate")`,
-        "=",
-        planningWeekIsoDay(weekStartDay)
+        "<>",
+        otherPlanningWeekIsoDay(weekStartDay)
       )
       .orderBy("startDate", "asc")
       .limit(WEEKS_TO_PLAN)

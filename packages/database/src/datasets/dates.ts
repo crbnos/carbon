@@ -20,7 +20,7 @@ import {
   startOfWeek,
   toZoned
 } from "@internationalized/date";
-import type { WeekStartDay } from "../period.ts";
+import { startOfPlanningWeek, type WeekStartDay } from "../period.ts";
 import type { DayOffset } from "./types.ts";
 
 /** "YYYY-MM-DD" for a DATE column. */
@@ -114,7 +114,7 @@ export function weekRangesFrom(
   count: number,
   startDay: WeekStartDay
 ): { startDate: string; endDate: string }[] {
-  const first = startOfWeek(anchor, startDay === "Monday" ? "en-GB" : "en-US");
+  const first = startOfPlanningWeek(anchor, startDay);
   return Array.from({ length: count }, (_, week) => {
     const start = first.add({ weeks: week });
     return {

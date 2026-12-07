@@ -170,6 +170,7 @@ export async function runMrp(
       if (!written) return { skipped: true };
       const {
         runStartedAt,
+        weekStartDay,
         plannedOrderIdByKey,
         plannedOrderSnapshot,
         commonSurplusDraws,
@@ -204,6 +205,7 @@ export async function runMrp(
           companyId,
           userId,
           runStartedAt,
+          weekStartDay,
           commonSurplusDraws,
           plannedOrders: {
             newSupplyByRow,
@@ -285,13 +287,10 @@ async function loadPlanAndWrite(
   // Read after the start: a planning week start day changed before it is the
   // one this attempt plans in, and an attempt that started earlier never saves
   // over this one (`newestRunSaves`).
+  const weekStartDay = await getPlanningWeekStartDay(db, companyId);
   const periods = await getOrCreateDemandPeriods(
     db,
-    getStartAndEndDates(
-      today,
-      "Week",
-      await getPlanningWeekStartDay(db, companyId)
-    ),
+    getStartAndEndDates(today, "Week", weekStartDay),
     "Week"
   );
 
@@ -350,6 +349,7 @@ async function loadPlanAndWrite(
 
     return {
       runStartedAt,
+      weekStartDay,
       plannedOrderIdByKey: written.idByKey,
       plannedOrderSnapshot: written.committedSnapshot,
       commonSurplusDraws: plan.commonSurplusDraws,

@@ -56,6 +56,7 @@ cd tests && pnpm exec vitest list integration/planning
 - Project netting segments — `project_planning_segment` (SQL), `planningSegmentOf` (TS). Common keys net first; a segment nets its own stock, draws the common true surplus as a Transfer action, then gets new supply. `allowCommonSupplyForProjects` off blocks the draw. Forecast consumption, supersession and Consume First touch the common segment only.
 - Planning groups and pegging — a group's members net in one segment, the group id; `pegGroupSegment` pegs its supply. Postings: `apps/erp/app/modules/projects/docs/projects-system.md`.
 - Today — the location's (`locationToday`), never the browser's.
+- Planning week — starts on `companySettings.planningWeekStartDay` (Sunday or Monday; `startOfPlanningWeek`). `period` has no company, so it holds Sunday and Monday weeks side by side: every read of the weeks that hold a date leaves out the other start day's grid (`otherPlanningWeekIsoDay`). A change of the day moves `demandProjection` and deletes the actuals on the old weeks (`setPlanningWeekStartDay`).
 
 ## Never
 

@@ -11125,7 +11125,7 @@ msgid "Demand Forecasts"
 msgstr "Prévisions de Besoins"
 
 msgid "Demand forecasts move to the new week that shares six of their seven days."
-msgstr ""
+msgstr "Les prévisions de besoins sont déplacées vers la nouvelle semaine qui partage six de leurs sept jours."
 
 msgid "Demand projection"
 msgstr "Projection de besoins"
@@ -23924,10 +23924,10 @@ msgid "Planning time fence days"
 msgstr "Horizon de figement de la planification (jours)"
 
 msgid "Planning Week"
-msgstr ""
+msgstr "Semaine de planification"
 
 msgid "Planning week start updated"
-msgstr ""
+msgstr "Début de la semaine de planification mis à jour"
 
 msgid "Planning's lower bound on a suggested replenishment quantity; distinct from a supplier's MOQ, which lives on the supplier-part record."
 msgstr "Limite inférieure de la planification pour une quantité de réapprovisionnement suggérée; différente du MOQ d'un fournisseur, qui se trouve sur l'enregistrement pièce-fournisseur."
@@ -32131,7 +32131,7 @@ msgid "The date you received this RFQ from the customer. Defaults to today."
 msgstr "La date à laquelle vous avez reçu cette demande de devis (RFQ) du client. Par défaut, c'est aujourd'hui."
 
 msgid "The day the weeks of MRP, Material Planning, Production Planning, Demand Forecasts and planning purchase orders start on. Monday with calendar weeks gives ISO 8601 weeks."
-msgstr ""
+msgstr "Le jour où commencent les semaines du MRP, de la Planification des matériaux, de la Planification de la production, des Prévisions de besoins et des bons de commande de planification. Lundi avec les semaines calendaires donne des semaines ISO 8601."
 
 msgid "The deadline to send your quote to the customer."
 msgstr "Le délai pour envoyer votre devis au client."
@@ -36227,7 +36227,7 @@ msgid "Weeks Open"
 msgstr "Semaines ouvertes"
 
 msgid "Weeks start on"
-msgstr ""
+msgstr "Les semaines commencent le"
 
 msgid "Weeks start on Monday. Week 1 is the week with the year's first Thursday, so a week is never split: Friday 1 January 2027 is in week 53 of 2026."
 msgstr "Les semaines commencent le lundi. La semaine 1 est celle qui contient le premier jeudi de l'année, de sorte qu'une semaine n'est jamais coupée : le vendredi 1er janvier 2027 fait partie de la semaine 53 de 2026."

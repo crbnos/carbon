@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { WeekStartDay } from "@carbon/database";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -20,8 +21,6 @@ import {
   planningWeekStartDayValidator,
   weekStartDays
 } from "~/modules/settings/settings.models";
-
-type WeekStartDay = (typeof weekStartDays)[number];
 
 // One settings card = one saved concern (archetype F): the day planning weeks
 // start on, `companySettings.planningWeekStartDay`.

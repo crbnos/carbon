@@ -29,7 +29,7 @@ import {
   getCompanyTimeZone,
   getPlanningWeekStartDay,
   journalReference,
-  planningWeekIsoDay,
+  otherPlanningWeekIsoDay,
   type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
@@ -13393,23 +13393,29 @@ async function readConversionCalendar(
     return { weeks: [], today: null, earlierWeekIds: [] };
   }
   const asOf = args.asOf;
-  const isoDay = planningWeekIsoDay(
+  const otherDay = otherPlanningWeekIsoDay(
     await getPlanningWeekStartDay(db, args.companyId)
   );
   const rows = await db
     .selectFrom("period")
-    .select([
-      "id",
-      "startDate",
-      "endDate",
-      sql<boolean>`EXTRACT(ISODOW FROM "startDate") = ${isoDay}`.as("onGrid")
-    ])
+    .select(["id", "startDate", "endDate"])
     .where("periodType", "=", "Week")
     .where((eb) =>
       eb.or([
         eb("id", "in", args.periodIds),
+        // the company's week holding today, not the other grid's
         ...(asOf
-          ? [eb.and([eb("startDate", "<=", asOf), eb("endDate", ">=", asOf)])]
+          ? [
+              eb.and([
+                eb("startDate", "<=", asOf),
+                eb("endDate", ">=", asOf),
+                eb(
+                  sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+                  "<>",
+                  otherDay
+                )
+              ])
+            ]
           : [])
       ])
     )
@@ -13421,15 +13427,12 @@ async function readConversionCalendar(
     startDate: String(row.startDate),
     endDate: String(row.endDate)
   }));
-  const onGrid = new Set(rows.filter((row) => row.onGrid).map((row) => row.id));
   const holdsToday = (week: ConversionWeek) =>
     !!asOf && week.startDate <= asOf && week.endDate >= asOf;
   // one current week: a settled action's own if it holds today, else the
-  // company's own week (`period` holds other companies' Sunday or Monday
-  // weeks beside it)
+  // company's own week
   const current =
     all.find((week) => holdsToday(week) && args.periodIds.includes(week.id)) ??
-    all.find((week) => holdsToday(week) && onGrid.has(week.id)) ??
     all.find(holdsToday);
   if (!current) {
     return {
@@ -13616,11 +13619,14 @@ export class PlannedOrderOutsideHorizonError extends Error {
 }
 
 /**
- * The due dates no weekly `period` holds. A planned order belongs to the week
- * of its due date, so it cannot move to one of these.
+ * The due dates none of the company's weekly periods holds. A planned order
+ * belongs to the week of its due date, so it cannot move to one of these.
+ * Weeks starting on `otherDay` are the other start day's grid
+ * (`otherPlanningWeekIsoDay`) and do not count.
  */
 async function plannedOrderDueDatesWithoutWeek(
   db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  otherDay: 1 | 7,
   dueDates: string[]
 ): Promise<string[]> {
   const dates = [...new Set(dueDates)];
@@ -13631,6 +13637,7 @@ async function plannedOrderDueDatesWithoutWeek(
     WHERE NOT EXISTS (
       SELECT 1 FROM "period" p
       WHERE p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
         AND p."startDate" <= d
         AND p."endDate" >= d
     )
@@ -13662,7 +13669,7 @@ export async function updatePlannedOrders(
         sql`(${edit.id}::text, ${edit.quantity ?? null}::numeric, ${edit.dueDate ?? null}::date)`
     )
   );
-  const isoDay = planningWeekIsoDay(
+  const otherDay = otherPlanningWeekIsoDay(
     await getPlanningWeekStartDay(db, args.companyId)
   );
   const query = sql<{ id: string }>`
@@ -13679,12 +13686,10 @@ export async function updatePlannedOrders(
           ELSE (
             SELECT p."id" FROM "period" p
             WHERE p."periodType" = 'Week'
+              AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
               AND p."startDate" <= v."dueDate"
               AND p."endDate" >= v."dueDate"
-            -- the company's own week first: other companies' weeks may
-            -- start on the other day
-            ORDER BY EXTRACT(ISODOW FROM p."startDate") = ${isoDay} DESC,
-              p."startDate" DESC, p."id"
+            ORDER BY p."startDate" DESC, p."id"
             LIMIT 1
           )
         END,
@@ -13706,6 +13711,7 @@ export async function updatePlannedOrders(
     await lockCompanyPlanning(trx, args.companyId);
     const outside = await plannedOrderDueDatesWithoutWeek(
       trx,
+      otherDay,
       args.edits.flatMap((edit) => (edit.dueDate ? [edit.dueDate] : []))
     );
     if (outside.length > 0) throw new PlannedOrderOutsideHorizonError(outside);
@@ -13987,6 +13993,7 @@ async function applyPlannedOrderPlanningActions(
     const outside = new Set(
       await plannedOrderDueDatesWithoutWeek(
         trx,
+        otherPlanningWeekIsoDay(await getPlanningWeekStartDay(trx, companyId)),
         [...edits.values()].flatMap((edit) =>
           edit.dueDate ? [edit.dueDate] : []
         )

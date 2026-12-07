@@ -1560,8 +1560,13 @@ export function demandProjectionRows(
       first && getDayOfWeek(parseDate(first), "en-GB") === 0
         ? "Monday"
         : "Sunday";
+    // A form opened before the start day changed sends every week outside.
+    const named =
+      outside.length > 3
+        ? `${outside.slice(0, 3).join(", ")} and ${outside.length - 3} more are not`
+        : `${outside.join(", ")} ${outside.length === 1 ? "is not one" : "are not"}`;
     return {
-      refusal: `A week starts on a ${startDay} from ${first} to ${last}: ${outside.join(", ")} is not one`
+      refusal: `A week starts on a ${startDay} from ${first} to ${last}: ${named}`
     };
   }
   const repeated = Object.entries(

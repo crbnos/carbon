@@ -1182,18 +1182,42 @@ export const updatePlanningSettings = defineServiceFn({
       }
     }
 
-    const saved = await service.saveCompanySettings(
-      ctx,
-      {
-        ...settings,
-        mrpRunTime:
-          mrpRunTime === undefined
-            ? undefined
-            : mrpRunTime && parseTime(mrpRunTime).toString()
-      },
-      "Failed to update planning settings"
-    );
-    if (saved) return saved;
+    const fields = {
+      ...settings,
+      mrpRunTime:
+        mrpRunTime === undefined
+          ? undefined
+          : mrpRunTime && parseTime(mrpRunTime).toString()
+    };
+    let weekStartChanged = false;
+    if (planningWeekStartDay) {
+      // The week start moves rows; the other fields save with it or not at all.
+      const saved = await ctx.transaction(async (tx) => {
+        const changed = await service.setPlanningWeekStartDay(tx.asSystem.pg, {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          startDay: planningWeekStartDay
+        });
+        const written = await service.saveCompanySettingsIn(
+          tx.asSystem.pg,
+          ctx.company.id,
+          fields
+        );
+        if (!written) {
+          return tx.error("internal", "Failed to update planning settings");
+        }
+        return changed;
+      });
+      if (saved.error) return saved.error;
+      weekStartChanged = saved.data;
+    } else {
+      const saved = await service.saveCompanySettings(
+        ctx,
+        fields,
+        "Failed to update planning settings"
+      );
+      if (saved) return saved;
+    }
 
     if (location) {
       // Resources → Locations owns the row: the planning owner is written as
@@ -1241,22 +1265,13 @@ export const updatePlanningSettings = defineServiceFn({
     }
 
     let warning: string | null = null;
-    if (planningWeekStartDay) {
-      const changed = await ctx.transaction((tx) =>
-        service.setPlanningWeekStartDay(tx.asSystem.pg, {
-          companyId: ctx.company.id,
-          userId: ctx.auditUserId,
-          startDay: planningWeekStartDay
-        })
-      );
-      // The planning screens read MRP's rows on the new weeks.
-      if (
-        changed.data &&
-        !(await replanAfterChange(ctx, "planning week start day changed"))
-      ) {
-        warning =
-          "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
-      }
+    // The planning screens read MRP's rows on the new weeks.
+    if (
+      weekStartChanged &&
+      !(await replanAfterChange(ctx, "planning week start day changed"))
+    ) {
+      warning =
+        "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
     }
     return { ...input, warning };
   }
