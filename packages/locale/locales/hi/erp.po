@@ -31121,6 +31121,9 @@ msgstr "सिंक संचालन"
 msgid "Sync Tie-Out"
 msgstr "सिंक समंजन"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
+
 msgid "Synced"
 msgstr "सिंक किया गया"
 
@@ -34779,6 +34782,9 @@ msgstr "पहले {0} को अनइंस्टॉल करें"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "पहले {conflictsWith} को अनइंस्टॉल करें"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninvoiced Shipments"
 msgstr "बिना चालान वाले शिपमेंट"

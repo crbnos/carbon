@@ -31121,6 +31121,9 @@ msgstr "동기화 작업"
 msgid "Sync Tie-Out"
 msgstr "동기화 일치"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
+
 msgid "Synced"
 msgstr "동기화됨"
 
@@ -34779,6 +34782,9 @@ msgstr "먼저 {0}을(를) 제거하세요"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "먼저 {conflictsWith}를 제거하세요"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninvoiced Shipments"
 msgstr "미청구 출하"

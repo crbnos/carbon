@@ -31121,6 +31121,9 @@ msgstr "Operación de sincronización"
 msgid "Sync Tie-Out"
 msgstr "Sincronización de Cierre"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
+
 msgid "Synced"
 msgstr "Sincronizado"
 
@@ -34779,6 +34782,9 @@ msgstr "Desinstale {0} primero"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Desinstala {conflictsWith} primero"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninvoiced Shipments"
 msgstr "Envíos sin facturar"

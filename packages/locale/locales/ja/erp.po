@@ -31121,6 +31121,9 @@ msgstr "同期操作"
 msgid "Sync Tie-Out"
 msgstr "同期一致"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
+
 msgid "Synced"
 msgstr "同期済み"
 
@@ -34779,6 +34782,9 @@ msgstr "{0}をアンインストールしてください"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "まず{conflictsWith}をアンインストールしてください"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninvoiced Shipments"
 msgstr "未請求の出荷"

@@ -31121,6 +31121,9 @@ msgstr "Sync operation"
 msgid "Sync Tie-Out"
 msgstr "Sync Tie-Out"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+
 msgid "Synced"
 msgstr "Synced"
 
@@ -34779,6 +34782,9 @@ msgstr "Uninstall {0} first"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Uninstall {conflictsWith} first"
+
+msgid "Uninstall {integrationName}"
+msgstr "Uninstall {integrationName}"
 
 msgid "Uninvoiced Shipments"
 msgstr "Uninvoiced Shipments"

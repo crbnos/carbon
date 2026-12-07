@@ -31121,6 +31121,9 @@ msgstr "Senkronizasyon işlemi"
 msgid "Sync Tie-Out"
 msgstr "Senkronizasyon Uyumu"
 
+msgid "Sync with {integrationName} stops and its connection ends. Records already sent stay in both systems."
+msgstr ""
+
 msgid "Synced"
 msgstr "Eşitlendi"
 
@@ -34779,6 +34782,9 @@ msgstr "Önce {0} kaldırın"
 
 msgid "Uninstall {conflictsWith} first"
 msgstr "Önce {conflictsWith} kaldırın"
+
+msgid "Uninstall {integrationName}"
+msgstr ""
 
 msgid "Uninvoiced Shipments"
 msgstr "Faturalanmamış sevkiyatlar"
