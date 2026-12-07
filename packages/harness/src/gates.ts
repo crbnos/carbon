@@ -9,7 +9,8 @@ export type Exec = (cmd: string) => { ok: boolean; output: string };
 /** The v1 floor: cheap, deterministic, reuses the @carbon/checks checks. Add a row to grow. */
 export const FLOOR_GATES: Gate[] = [
   { id: "lint", cmd: "pnpm exec oxlint" },
-  { id: "conformance", cmd: "pnpm --filter @carbon/checks test" },
+  // The checks' tests and the gate (`src/run.test.ts`, which `test` leaves out).
+  { id: "conformance", cmd: "pnpm --filter @carbon/checks exec vitest run" },
   { id: "clobbers", cmd: "pnpm --filter @carbon/checks clobbers" }
 ];
 

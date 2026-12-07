@@ -113,14 +113,13 @@ describe("findOnWorkers", () => {
 
 describe("conformance gate (real migrations vs baseline)", () => {
   // Whole-repo filesystem scan (migrations + both apps' route trees): ~3s alone.
-  // CI's full `pnpm test` runs it beside the app builds and every package's
-  // suite on 4 cores, where it gets one worker (`getWorkerConcurrency` counts
-  // idle cores): 21 to 127s on main and PR runs in December 2026, so the
-  // limit only catches a hang.
+  // It runs alone (`pnpm --filter @carbon/checks gate`); the package's `test`
+  // leaves this file out. Beside the app builds in CI's `pnpm test` it got one
+  // worker (`getWorkerConcurrency` counts idle cores) and took up to 127s.
   it(
     "introduces no NEW deprecated patterns beyond the committed baseline",
     {
-      timeout: 300_000
+      timeout: 120_000
     },
     async () => {
       const fresh = await newViolations();

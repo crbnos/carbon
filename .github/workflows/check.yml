@@ -79,7 +79,7 @@ jobs:
       - run: pnpm exec oxlint
       - run: pnpm exec oxfmt --check
       - name: Conformance checks
-        run: pnpm --filter @carbon/checks exec vitest run src/run.test.ts
+        run: pnpm --filter @carbon/checks gate
       # A plan, run log or review is committed on its branch so another worktree
       # or session can pick the work up, and deleted before the merge so main
       # never holds one. A draft may carry them; a ready pull request may not.
@@ -160,6 +160,11 @@ jobs:
       - *setup
       - *install
       - run: pnpm test ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+      # The conformance gate scans the whole repo, so it runs on its own, not
+      # in `pnpm test` beside the app builds. On a pull request Lint runs it.
+      - name: Conformance checks
+        if: github.event_name == 'push'
+        run: pnpm --filter @carbon/checks gate
 
   edge-functions:
     name: Edge Functions

@@ -60,7 +60,7 @@ Write a title as the rule ("flags a status write with no lock"), never as the me
 
 ## How it connects
 
-- CI — `.github/workflows/check.yml` runs `vitest run src/run.test.ts` and the guarded-code script; the database tests job runs `migration-order`.
+- CI — `.github/workflows/check.yml` runs the gate (`gate`, `src/run.test.ts`) on its own: in Lint on a pull request, after the tests on main. `test` leaves it out, as it slowed past its timeout beside the app builds. It also runs the guarded-code script; the database tests job runs `migration-order`.
 - pre-commit — `scripts/git-hooks/pre-commit` runs the same gate; `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 - harness — `FLOOR_GATES` in `packages/harness/src/gates.ts` runs the tests and `clobbers`.
 - Reads, never is read — this package reads every app and package as text. No app or package imports a check.

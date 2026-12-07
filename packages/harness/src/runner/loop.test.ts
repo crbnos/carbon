@@ -242,7 +242,7 @@ describe("runLoop", () => {
   it("checkpoints failed-gate attempts (work preserved) and ends plateau after taskMaxAttempts", () => {
     const deps = makeDeps({
       claude: scriptedClaude([doer({}), doer({})], []), // judge never reached — gates fail
-      shell: dirtyShell(["@carbon/checks test"]) // conformance gate fails
+      shell: dirtyShell(["@carbon/checks exec vitest"]) // conformance gate fails
     });
 
     const out = runLoop(BINDING, makeConfig({ taskMaxAttempts: 2 }), deps);
@@ -258,7 +258,7 @@ describe("runLoop", () => {
 
   it("rescues exhausted attempts to a branch and resets to the task start", () => {
     let revParse = 0;
-    const base = dirtyShell(["@carbon/checks test"]);
+    const base = dirtyShell(["@carbon/checks exec vitest"]);
     const calls: string[] = [];
     const shell: RunnerDeps["shell"] = (cmd, opts) => {
       calls.push(cmd);
