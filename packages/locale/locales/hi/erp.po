@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "अनुबंध के योजनाबद्ध चालान, बिलिंग आवृत्ति, संरेखण और समय द्वारा इसकी पंक्तियों से काटे गए; जबकि अनुबंध एक ड्राफ्ट है, आप चालान बदल सकते हैं, जोड़ सकते हैं और हटा सकते हैं, जब तक प्रत्येक पंक्ति अभी भी अपनी पूर्ण राशि को बिल करती है।"
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "योजना का डेटा लोड नहीं हो सका"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "योजना समूह के पास इस आइटम के लिए कोई खुला क्रय आदेश या जॉब नहीं है।"

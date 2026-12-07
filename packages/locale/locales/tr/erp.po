@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "Bir sözleşmenin planlanan faturaları, satırlarından faturalandırma sıklığı, hizalama ve zamanlama ile kesilen; sözleşme taslak iken faturaları değiştirebilir, ekleyebilir ve silebilirsiniz, her satır yine de tam tutarını faturalandırması koşuluyla."
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "Planlama verileri yüklenemedi"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Planlama grubu bu stok kartı için açık bir satın alma siparişi veya iş emri yok."

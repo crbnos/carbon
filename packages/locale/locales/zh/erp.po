@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "合同的计划发票，从其行按计费频率、对齐和时间切割；当合同处于草稿状态时，您可以更改、添加和删除发票，只要每行仍然计费其全额。"
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "无法加载计划数据"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "计划组对此物料没有未结采购订单或工单。"

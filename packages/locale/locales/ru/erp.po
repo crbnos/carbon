@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "Запланированные счета-фактуры контракта, вырезанные из его строк по частоте выставления счетов, выравниванию и времени; пока контракт является черновиком, вы можете изменять, добавлять и удалять счета-фактуры, если каждая строка по-прежнему выставляет счет на полную сумму."
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "Не удалось загрузить данные планирования"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Группа планирования не имеет открытого заказа поставщику или производственного заказа для этой номенклатуры."

@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "Les factures prévues d'un contrat, découpées à partir de ses lignes par la fréquence, l'alignement et le calendrier de facturation ; tant que le contrat est un brouillon, vous pouvez modifier, ajouter et supprimer les factures, tant que chaque ligne facture toujours son montant intégral."
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "Impossible de charger les données de planification"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Le groupe de planification n'a pas de bon de commande ouvert ou d'ordre de fabrication pour cet article."

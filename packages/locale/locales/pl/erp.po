@@ -32753,7 +32753,7 @@ msgid "The planned invoices of a contract, cut from its lines by the billing fre
 msgstr "Zaplanowane faktury umowy, podzielone na jej pozycje według częstotliwości rozliczeń, wyrównania i harmonogramu; dopóki umowa jest wersją roboczą, możesz zmieniać, dodawać i usuwać faktury, o ile każda pozycja nadal rozlicza swoją pełną kwotę."
 
 msgid "The planning data could not be loaded"
-msgstr ""
+msgstr "Nie udało się wczytać danych planowania"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Grupa planowania nie ma otwartego zamówienia zakupu ani zlecenia produkcyjnego dla tego artykułu."
