@@ -13749,7 +13749,7 @@ msgstr "Resim dönüştürme başarısız oldu"
 msgid "Failed to create asset class: {0}"
 msgstr "Varlık sınıfı oluşturulamadı: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create consumable: {0}"
 msgstr "Sarf malzemesi oluşturulamadı: {0}"
 
@@ -13816,7 +13816,7 @@ msgstr "Ana malzeme oluşturulamadı: {0}"
 msgid "Failed to create material type: {0}"
 msgstr "Malzeme tipi oluşturulamadı: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create material: {0}"
 msgstr "Malzeme oluşturulamadı: {0}"
 
@@ -13838,7 +13838,7 @@ msgstr "Proses oluşturulamadı"
 msgid "Failed to create return reason: {0}"
 msgstr "İade sebebi oluşturma başarısız oldu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create service: {0}"
 msgstr "Hizmet oluşturma başarısız: {0}"
 
@@ -13864,7 +13864,7 @@ msgstr "Element oluşturulamadı"
 msgid "Failed to create the label"
 msgstr "Etiket oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create tool: {0}"
 msgstr "Araç oluşturulamadı: {0}"
 

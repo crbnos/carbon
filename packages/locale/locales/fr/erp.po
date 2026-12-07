@@ -13749,7 +13749,7 @@ msgstr "Échec de la conversion d'image"
 msgid "Failed to create asset class: {0}"
 msgstr "Échec de la création de la catégorie d'immobilisation : {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create consumable: {0}"
 msgstr "Impossible de créer le consommable : {0}"
 
@@ -13816,7 +13816,7 @@ msgstr "Échec de la création du matériau : {0}"
 msgid "Failed to create material type: {0}"
 msgstr "Échec de la création du type de matière : {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create material: {0}"
 msgstr "Échec de la création de la matière : {0}"
 
@@ -13838,7 +13838,7 @@ msgstr "Impossible de créer le procédé"
 msgid "Failed to create return reason: {0}"
 msgstr "Échec de la création de la raison de retour : {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create service: {0}"
 msgstr "Échec de la création de la prestation : {0}"
 
@@ -13864,7 +13864,7 @@ msgstr "Impossible de créer l'élément"
 msgid "Failed to create the label"
 msgstr "Impossible de créer le libellé"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create tool: {0}"
 msgstr "Échec de la création de l'outil : {0}"
 

@@ -6,6 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { convertKbToString } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   cn,
@@ -27,11 +28,10 @@ import { getFileSizeLimit } from "@carbon/utils/const";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { LuCloudUpload } from "react-icons/lu";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { TrackingTypeIcon } from "~/components";
 import {
@@ -92,7 +92,19 @@ const PartForm = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
+      onClose?.();
+      toast.success(t`Created part`);
+    },
+    onError: (data) => {
+      if (type !== "modal" || !open) return;
+      toastError(t`Failed to create part`, data.error);
+    }
+  });
 
   const [modelUploadId, setModelUploadId] = useState<string | null>(null);
   const [modelIsUploading, setModelIsUploading] = useState(false);
@@ -180,18 +192,6 @@ const PartForm = ({
       toast.error(message);
     }
   });
-
-  useEffect(() => {
-    // Stays mounted while it animates closed: close and toast once.
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
-      onClose?.();
-      toast.success(t`Created part`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toastError(t`Failed to create part`, fetcher.data.error);
-    }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
 
   const { id, onIdChange, loading } = useNextItemId("Part");
   const permissions = usePermissions();

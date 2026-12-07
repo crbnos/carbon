@@ -13749,7 +13749,7 @@ msgstr "이미지 전환 실패"
 msgid "Failed to create asset class: {0}"
 msgstr "자산 클래스 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create consumable: {0}"
 msgstr "소모품 생성 실패: {0}"
 
@@ -13816,7 +13816,7 @@ msgstr "자재 재질 생성 실패: {0}"
 msgid "Failed to create material type: {0}"
 msgstr "자재 유형 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create material: {0}"
 msgstr "자재 생성 실패: {0}"
 
@@ -13838,7 +13838,7 @@ msgstr "공법 생성 실패"
 msgid "Failed to create return reason: {0}"
 msgstr "반품 사유 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create service: {0}"
 msgstr "서비스 생성 실패: {0}"
 
@@ -13864,7 +13864,7 @@ msgstr "요소 생성에 실패했습니다"
 msgid "Failed to create the label"
 msgstr "라벨 생성 실패"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create tool: {0}"
 msgstr "공구 생성 실패: {0}"
 

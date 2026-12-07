@@ -13749,7 +13749,7 @@ msgstr "Nie udało się przekonwertować obrazu."
 msgid "Failed to create asset class: {0}"
 msgstr "Nie udało się utworzyć klasy środków trwałych: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create consumable: {0}"
 msgstr "Nie udało się utworzyć materiału eksploatacyjnego: {0}"
 
@@ -13816,7 +13816,7 @@ msgstr "Nie udało się utworzyć substancji materiałowej: {0}"
 msgid "Failed to create material type: {0}"
 msgstr "Nie udało się utworzyć typu materiału: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create material: {0}"
 msgstr "Nie udało się utworzyć materiału: {0}"
 
@@ -13838,7 +13838,7 @@ msgstr "Nie udało się utworzyć procesu"
 msgid "Failed to create return reason: {0}"
 msgstr "Nie udało się utworzyć przyczyny zwrotu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create service: {0}"
 msgstr "Nie udało się utworzyć usługi: {0}"
 
@@ -13864,7 +13864,7 @@ msgstr "Nie udało się utworzyć elementu"
 msgid "Failed to create the label"
 msgstr "Nie udało się utworzyć etykiety"
 
-#. placeholder {0}: fetcher.data.error.message
+#. placeholder {0}: data.error?.message
 msgid "Failed to create tool: {0}"
 msgstr "Nie udało się utworzyć narzędzia: {0}"
 
