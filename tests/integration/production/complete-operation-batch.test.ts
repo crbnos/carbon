@@ -23,12 +23,15 @@ import { invokePosting } from "~/modules/shared/shared.service";
 
 /**
  * A released batch of three operations, to make 5, 20 and 10, whose shared
- * timer ran from 8:00 to 9:10 (4200 s) at a bench of 60 an hour. Each job has
- * one more operation, which waits for the batched one.
+ * timer ran from 8:00 to 9:10 (4200 s), or to `endTime`, at a bench of 60 an
+ * hour. Each job has one more operation, which waits for the batched one.
  */
 async function startedBatch(
   company: Company,
-  { atBench = true }: { atBench?: boolean } = {}
+  {
+    atBench = true,
+    endTime = "2026-11-02T09:10:00Z"
+  }: { atBench?: boolean; endTime?: string } = {}
 ) {
   const { companyId, prefix } = company;
   const batchId = `${prefix}-batch`;
@@ -115,7 +118,7 @@ async function startedBatch(
         jobOperationBatchId: batchId,
         type: "Labor",
         startTime: "2026-11-02T08:00:00Z",
-        endTime: "2026-11-02T09:10:00Z",
+        endTime,
         workCenterId: atBench ? workCenterId : null,
         employeeId: USER,
         companyId,
@@ -390,4 +393,34 @@ test("a batch whose cost could not be posted is completed later, with the quanti
   expect((await quantitiesOf(company)).map((row) => row.quantity)).toEqual([
     5, 10, 20
   ]);
+});
+
+test("a batch completed a second after its timer started is completed, and a share of no time posts nothing", async ({
+  company
+}) => {
+  // 1.2 s is one whole second: it goes to the operation making 20 of the 35;
+  // the others' shares come to no time, which costs nothing to post.
+  const batch = await startedBatch(company, {
+    endTime: "2026-11-02T08:00:01.200Z"
+  });
+  const [first, second, third] = batch.operationIds;
+
+  const result = await batch.complete(ALL_MADE);
+
+  expect(result.error).toBeNull();
+  expect(await statusOf(company, batch)).toBe("Completed");
+  // The first two start at the same moment: compared by operation.
+  const time = await timeOf(company, batch);
+  expect(
+    Object.fromEntries(
+      time.map(({ jobOperationId, duration, postedToGL }) => [
+        jobOperationId,
+        { duration, postedToGL }
+      ])
+    )
+  ).toEqual({
+    [first!]: { duration: 0, postedToGL: false },
+    [second!]: { duration: 1, postedToGL: true },
+    [third!]: { duration: 0, postedToGL: false }
+  });
 });

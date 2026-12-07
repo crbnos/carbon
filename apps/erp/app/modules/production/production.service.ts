@@ -30835,7 +30835,8 @@ async function completeBatch(
   // The per-member sliced events whose GL is posted AFTER the transaction commits.
   // postedToGL lets a resume skip events a prior attempt already posted. Populated
   // inside the transaction: freshly sliced on the first attempt, re-loaded on resume.
-  let glEvents: { id: string; postedToGL: boolean }[] = [];
+  let glEvents: { id: string; postedToGL: boolean; duration: number | null }[] =
+    [];
 
   let partialOperations: string[] = [];
 
@@ -31007,14 +31008,15 @@ async function completeBatch(
 
       const existing = await trx
         .selectFrom("productionEvent")
-        .select(["id", "postedToGL"])
+        .select(["id", "postedToGL", "duration"])
         .where("jobOperationBatchId", "=", batchId)
         .where("companyId", "=", companyId)
         .where("endTime", "is not", null)
         .execute();
       glEvents = existing.map((e: any) => ({
         id: e.id,
-        postedToGL: e.postedToGL ?? false
+        postedToGL: e.postedToGL ?? false,
+        duration: e.duration
       }));
       return;
     }
@@ -31147,9 +31149,13 @@ async function completeBatch(
           endTime: e.endTime,
           postedToGL: false
         })
-        .returning("id")
+        .returning(["id", "duration"])
         .executeTakeFirstOrThrow();
-      glEvents.push({ id: inserted.id, postedToGL: false });
+      glEvents.push({
+        id: inserted.id,
+        postedToGL: false,
+        duration: inserted.duration
+      });
     }
 
     if (plan.quantities.length > 0) {
@@ -31312,6 +31318,10 @@ async function completeBatch(
   // propagate errors so a GL failure keeps the batch resumable.
   for (const e of glEvents) {
     if (e.postedToGL) continue;
+    // A share that came to no time (a batch completed within a second of its
+    // timer starting) costs nothing, and the posting refuses it: nothing to
+    // post. It held a batch at Completing for good, a retry included.
+    if (!e.duration) continue;
     const posted = await invokePosting(
       system,
       "post-production-event",

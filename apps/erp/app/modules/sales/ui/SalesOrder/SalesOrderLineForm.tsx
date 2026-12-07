@@ -107,6 +107,11 @@ type SalesOrderLineFormProps = {
     assetReadableId?: string;
     assetName?: string;
   };
+  /**
+   * The saved line's part numbers per its display choice, as the order PDF
+   * prints them. The title shows them while the picked item is the saved one.
+   */
+  partNumber?: string;
   type?: "card" | "modal";
   open?: boolean;
   onClose?: () => void;
@@ -114,6 +119,7 @@ type SalesOrderLineFormProps = {
 
 const SalesOrderLineForm = ({
   initialValues,
+  partNumber,
   type,
   open = true,
   onClose
@@ -582,7 +588,9 @@ const SalesOrderLineForm = ({
                           initialValues.assetReadableId || "Fixed Asset"
                         ) : (
                           <span className="inline-flex items-center gap-2">
-                            {getItemReadableId(items, itemData?.itemId) ||
+                            {(itemData?.itemId === initialValues.itemId &&
+                              partNumber) ||
+                              getItemReadableId(items, itemData?.itemId) ||
                               "..."}
                             <ItemLifecycleBadge
                               mode={
