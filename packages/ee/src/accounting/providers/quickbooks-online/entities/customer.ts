@@ -4,7 +4,7 @@
 
 import type { KyselyTx } from "@carbon/database/client";
 import { resolveOrCreateRemoteCounterpart } from "../../../core/counterpart";
-import type { Accounting } from "../../../core/types";
+import type { Accounting, ShouldSyncContext } from "../../../core/types";
 import { contactsWithEmailFirst } from "../../../core/utils";
 import type { Qbo } from "../models";
 import { qboCreateRetry } from "../provider";
@@ -12,6 +12,7 @@ import {
   assertQboKeepsInactive,
   escapeQboQueryValue,
   findUnlinkedPartiesByName,
+  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
   pickPartyByName,
@@ -254,6 +255,18 @@ export class QboCustomerSyncer extends QboEntitySyncer<
   // =================================================================
   // 5. TRANSFORMATION (QBO -> Carbon)
   // =================================================================
+
+  protected override shouldSync(
+    context: ShouldSyncContext<Accounting.Contact, Qbo.Customer>
+  ): boolean | string {
+    if (context.direction !== "push") return true;
+    return (
+      inactivePartyCreateSkip({
+        isFirstSync: context.isFirstSync,
+        active: context.localEntity?.active
+      }) ?? true
+    );
+  }
 
   protected async mapToLocal(
     remote: Qbo.Customer

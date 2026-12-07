@@ -14,6 +14,7 @@ import type { Qbo } from "../../models";
 import { extractQboErrorDetails, QBO_FAULT_CODES } from "../../provider";
 import {
   assertQboKeepsInactive,
+  inactivePartyCreateSkip,
   mapContactToQboContact,
   mapQboContactToLocal,
   pickPartyByName,
@@ -526,5 +527,22 @@ describe("pickPartyByName", () => {
         { id: "c2", name: "BARNETT DESIGN" }
       ])
     ).toBeNull();
+  });
+});
+
+describe("inactivePartyCreateSkip", () => {
+  // Live: an inactive seeded supplier was created in QuickBooks only to be
+  // inactivated there ("Legacy Harness Co (deleted-1)").
+  it("creates nothing for a record inactive in Carbon and not linked", () => {
+    expect(inactivePartyCreateSkip({ isFirstSync: true, active: false })).toBe(
+      "Inactive in Carbon and not in QuickBooks Online: nothing to create"
+    );
+  });
+
+  it.each([
+    ["an active record", { isFirstSync: true, active: true }],
+    ["a linked inactive record", { isFirstSync: false, active: false }]
+  ])("sends %s", (_, args) => {
+    expect(inactivePartyCreateSkip(args)).toBeNull();
   });
 });

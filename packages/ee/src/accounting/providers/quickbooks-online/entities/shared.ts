@@ -792,3 +792,17 @@ export function pickDocumentCounterpart(args: {
     })
   };
 }
+
+/**
+ * Why a customer or vendor is not created in QuickBooks: inactive in Carbon
+ * and not linked yet, a new QuickBooks record would be made only to be
+ * inactivated (renamed "(deleted)"). Null when it goes.
+ */
+export function inactivePartyCreateSkip(args: {
+  isFirstSync: boolean;
+  active: boolean | undefined;
+}): string | null {
+  return args.isFirstSync && args.active === false
+    ? "Inactive in Carbon and not in QuickBooks Online: nothing to create"
+    : null;
+}
