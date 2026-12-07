@@ -38,10 +38,8 @@ import {
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
-  isQboAccountPeriodClosedError,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
-  QBO_FAULT_CODES,
   type QboProvider,
   qboCreateRetry
 } from "../provider";
@@ -92,9 +90,8 @@ const logger = getLogger("ee", "accounting", "quickbooks");
  * (companyIntegration.metadata.settings.postingSync) — the QBO API cannot
  * read the company's close-the-books date, so there is no org-lock-date
  * fetch like Xero's. When the stored date is stale, QBO itself rejects the
- * create with fault 6210, which upsertRemote converts into the SAME
- * structured PERIOD_LOCKED Warning (toQboPeriodClosedError) as the
- * pre-flight would have produced.
+ * create with an Account Period Closed fault, which the provider's write
+ * turns into the same PERIOD_LOCKED Warning (toQboPeriodLockedError).
  *
  * Consolidation-aware: the drain resolves the same posting-sync settings
  * (including `consolidation`) from the integration metadata to hold
@@ -106,36 +103,12 @@ const logger = getLogger("ee", "accounting", "quickbooks");
  * The effective lock date (YYYY-MM-DD) for QuickBooks Online: the manual
  * `settings.lockDate` ONLY — QBO's API cannot read the close-the-books
  * date (no organisation endpoint like Xero's PeriodLockDate), so the
- * settings field is the sole pre-flight source and the 6210 fault mapping
- * is the backstop for staleness. Null when no date is stored.
+ * settings field is the sole pre-flight source and the provider's
+ * Account Period Closed mapping is the backstop for staleness. Null when no
+ * date is stored.
  */
 export function getQboLockDate(settings: PostingSyncSettings): string | null {
   return settings.lockDate ? settings.lockDate.slice(0, 10) : null;
-}
-
-/**
- * Convert QBO's Account Period Closed fault (Intuit code 6210) into the
- * structured PERIOD_LOCKED Warning — the backstop for a stale manual lock
- * date (pre-flight passed but QBO's real close date is later). Returns
- * null for any other error.
- */
-export function toQboPeriodClosedError(
-  error: unknown,
-  args: { journalLabel: string; txnDate?: string }
-): JournalEntrySyncError | null {
-  if (!isQboAccountPeriodClosedError(error)) return null;
-
-  return new JournalEntrySyncError({
-    errorCode: "PERIOD_LOCKED",
-    message: `QuickBooks Online rejected journal ${args.journalLabel}${
-      args.txnDate ? ` dated ${args.txnDate}` : ""
-    }: the accounting period is closed (Intuit fault 6210). Update the "Books lock date" in the posting sync settings to match QuickBooks Online (or reopen the period there), then retry.`,
-    warning: true,
-    metadata: {
-      ...(args.txnDate ? { txnDate: args.txnDate } : {}),
-      qboFaultCode: QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED
-    }
-  });
 }
 
 /**
@@ -734,25 +707,15 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     // Create-only: posted journals are immutable and pushToAccounting
     // hard-skips already-mapped ids, so the SyncToken update path never
     // applies here
-    try {
-      const created = await this.qboProvider.createJournalEntry(
-        data,
-        this.createKey(localId),
-        // A posted journal does not change, so a replay is already current.
-        qboCreateRetry(this.attemptCreateKey(localId), { refresh: false })
-      );
-      return created.Id;
-    } catch (error) {
-      // Closed-books backstop: the manual lock date can be stale (the QBO
-      // API cannot read the real close date) — surface QBO's 6210 fault as
-      // the same structured PERIOD_LOCKED Warning the pre-flight produces
-      const periodClosed = toQboPeriodClosedError(error, {
-        journalLabel: data.DocNumber ?? localId,
-        txnDate: data.TxnDate
-      });
-      if (periodClosed) throw periodClosed;
-      throw error;
-    }
+    // A closed period refused here parks PERIOD_LOCKED from the provider's
+    // write: the manual lock date can be older than QuickBooks' close date.
+    const created = await this.qboProvider.createJournalEntry(
+      data,
+      this.createKey(localId),
+      // A posted journal does not change, so a replay is already current.
+      qboCreateRetry(this.attemptCreateKey(localId), { refresh: false })
+    );
+    return created.Id;
   }
 
   /**

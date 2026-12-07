@@ -5,22 +5,14 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_POSTING_SYNC_SETTINGS,
-  isJournalEntrySyncFailure,
   JournalEntrySyncError,
   type PostingSyncSettings
 } from "../../../../core/posting";
 import type { Accounting } from "../../../../core/types";
-import { AccountingApiError } from "../../../../core/utils";
 import type { Qbo } from "../../models";
 import {
-  extractQboErrorDetails,
-  isQboAccountPeriodClosedError,
-  QBO_FAULT_CODES
-} from "../../provider";
-import {
   getQboLockDate,
-  mapJournalEntryToQboJournalEntry,
-  toQboPeriodClosedError
+  mapJournalEntryToQboJournalEntry
 } from "../journal-entry";
 import { QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
 
@@ -75,16 +67,6 @@ const makeSettings = (
   enabled: true,
   ...overrides
 });
-
-function makeQboFaultError(code: string, message: string): AccountingApiError {
-  const details = extractQboErrorDetails(400, "Bad Request", {
-    Fault: {
-      Error: [{ Message: message, Detail: `${message}.`, code, element: "" }],
-      type: "ValidationFault"
-    }
-  });
-  return new AccountingApiError("quickbooks", "create journal entry", details);
-}
 
 describe("mapJournalEntryToQboJournalEntry", () => {
   it("maps a 3-line journal to unsigned amounts with PostingType per Carbon sign (positive = debit)", () => {
@@ -333,48 +315,5 @@ describe("getQboLockDate (closed-books source)", () => {
 
   it("returns null when no manual lock date is stored (the QBO API cannot read the close date)", () => {
     expect(getQboLockDate(makeSettings())).toBeNull();
-  });
-});
-
-describe("toQboPeriodClosedError (6210 backstop for a stale manual lock date)", () => {
-  it("converts QBO's Account Period Closed fault into the structured PERIOD_LOCKED Warning", () => {
-    const fault = makeQboFaultError(
-      QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED,
-      "Account Period Closed"
-    );
-    expect(isQboAccountPeriodClosedError(fault)).toBe(true);
-
-    const converted = toQboPeriodClosedError(fault, {
-      journalLabel: "JE000042",
-      txnDate: "2026-07-01"
-    });
-
-    expect(converted).toBeInstanceOf(JournalEntrySyncError);
-    expect(converted?.failure.errorCode).toBe("PERIOD_LOCKED");
-    expect(converted?.failure.warning).toBe(true);
-    expect(converted?.failure.metadata).toEqual({
-      txnDate: "2026-07-01",
-      qboFaultCode: QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED
-    });
-    // The drain records the envelope, not a flattened string
-    expect(isJournalEntrySyncFailure(converted?.failure)).toBe(true);
-    expect(converted?.message).toContain("PERIOD_LOCKED");
-  });
-
-  it("returns null for other QBO faults and non-API errors", () => {
-    const duplicateName = makeQboFaultError(
-      QBO_FAULT_CODES.DUPLICATE_NAME_EXISTS,
-      "Duplicate Name Exists Error"
-    );
-    expect(isQboAccountPeriodClosedError(duplicateName)).toBe(false);
-    expect(
-      toQboPeriodClosedError(duplicateName, { journalLabel: "JE000042" })
-    ).toBeNull();
-
-    expect(
-      toQboPeriodClosedError(new Error("network down"), {
-        journalLabel: "JE000042"
-      })
-    ).toBeNull();
   });
 });

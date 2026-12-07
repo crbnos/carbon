@@ -159,7 +159,7 @@ describe("QboProvider retried creates", () => {
     jsonResponse(
       {
         Fault: {
-          Error: [{ Message: "Account period closed", code: "6210" }],
+          Error: [{ Message: "Invalid Reference Id", code: "2500" }],
           type: "ValidationFault"
         }
       },
@@ -227,6 +227,42 @@ describe("QboProvider retried creates", () => {
       toQboRequestId(attempt)
     ]);
   });
+
+  // QuickBooks answers a create in closed books with 6200 and an update with
+  // 6210. Either is a person's fix (reopen the period), so it parks instead
+  // of failing with Intuit's text, and no second key is tried.
+  it.each(["6200", "6210"])(
+    "parks a write refused by closed books (fault %s) as PERIOD_LOCKED",
+    async (code) => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(
+          {
+            Fault: {
+              Error: [{ Message: "Account Period Closed", code }],
+              type: "ValidationFault"
+            }
+          },
+          400
+        )
+      );
+      const { provider } = makeProvider();
+
+      const create = provider.createInvoice(
+        { DocNumber: "AR000031", TxnDate: "2026-12-06" } as never,
+        buildQboRequestId("company-1", "invoice", "inv-1"),
+        { attemptKey: attempt, refresh: true }
+      );
+
+      await expect(create).rejects.toMatchObject({
+        failure: {
+          errorCode: "PERIOD_LOCKED",
+          warning: true,
+          metadata: { txnDate: "2026-12-06", qboFaultCode: code }
+        }
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  );
 
   // A server failure may have created the customer: a second key would make
   // a second one.

@@ -15,6 +15,7 @@ import {
   replacementCreateKey
 } from "../../core/create-key";
 import { ProviderID } from "../../core/models";
+import { JournalEntrySyncError } from "../../core/posting";
 import type { TaxDirection, TaxRateOption } from "../../core/tax-mapping";
 import {
   parseQboTrialBalance,
@@ -157,6 +158,11 @@ export const QBO_FAULT_CODES = {
   STALE_OBJECT: "5010",
   /** "Account Period Closed" — books are closed for the transaction date. */
   ACCOUNT_PERIOD_CLOSED: "6210",
+  /**
+   * The same refusal under the code a create answers with (seen on a
+   * sandbox with "Close the books" on).
+   */
+  ACCOUNT_PERIOD_CLOSED_ON_CREATE: "6200",
   /** "Object Not Found" — a read of a transaction deleted in QuickBooks. */
   OBJECT_NOT_FOUND: "610"
 } as const;
@@ -292,12 +298,46 @@ export function isQboStaleObjectError(error: unknown): boolean {
   return getQboFaultCode(error) === QBO_FAULT_CODES.STALE_OBJECT;
 }
 
+const QBO_PERIOD_CLOSED_CODES: ReadonlySet<string> = new Set([
+  QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED,
+  QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED_ON_CREATE
+]);
+
 /**
- * True for QBO's Account Period Closed fault (Intuit code 6210 — the books
- * are closed for the transaction date).
+ * True for QBO's Account Period Closed fault (Intuit code 6200 or 6210 —
+ * the books are closed for the transaction date).
  */
 export function isQboAccountPeriodClosedError(error: unknown): boolean {
-  return getQboFaultCode(error) === QBO_FAULT_CODES.ACCOUNT_PERIOD_CLOSED;
+  const code = getQboFaultCode(error);
+  return code !== null && QBO_PERIOD_CLOSED_CODES.has(code);
+}
+
+/**
+ * The PERIOD_LOCKED Warning for a write QuickBooks refused because its books
+ * are closed for the transaction's date. Documents and journals both get it,
+ * so the refusal parks for a person and holds period close instead of
+ * failing with Intuit's text.
+ */
+export function toQboPeriodLockedError(
+  operation: string,
+  payload: unknown,
+  error: AccountingApiError
+): JournalEntrySyncError {
+  const body = (payload ?? {}) as { DocNumber?: unknown; TxnDate?: unknown };
+  const docNumber = typeof body.DocNumber === "string" ? body.DocNumber : null;
+  const txnDate = typeof body.TxnDate === "string" ? body.TxnDate : null;
+  const faultCode = getQboFaultCode(error);
+  return new JournalEntrySyncError({
+    errorCode: "PERIOD_LOCKED",
+    warning: true,
+    message: `QuickBooks Online refused to ${operation}${
+      docNumber ? ` ${docNumber}` : ""
+    }${txnDate ? ` dated ${txnDate}` : ""}: its books are closed for that date (Intuit fault ${faultCode}). Reopen the period in QuickBooks Online, or for a journal set the "Books lock date" in the posting sync settings, then retry.`,
+    metadata: {
+      ...(txnDate ? { txnDate } : {}),
+      qboFaultCode: faultCode
+    }
+  });
 }
 
 /**
@@ -825,7 +865,15 @@ export class QboProvider extends BaseProvider {
     );
 
     if (response.error) {
-      throwQboApiError(operation, response);
+      const error = new AccountingApiError(
+        "quickbooks",
+        operation,
+        extractQboErrorDetails(response.code, response.message, response.data)
+      );
+      if (isQboAccountPeriodClosedError(error)) {
+        throw toQboPeriodLockedError(operation, payload, error);
+      }
+      throw error;
     }
 
     const entity = response.data?.[envelopeKey];
