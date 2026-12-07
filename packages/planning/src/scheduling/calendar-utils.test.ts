@@ -10,6 +10,7 @@ import {
 import { assert, expect, it } from "vitest";
 import {
   expandCalendar,
+  expandEmployeeShifts,
   findSlot,
   nextWorkingInstant,
   unionWindows
@@ -139,6 +140,25 @@ it("expandCalendar: a shift ending at 24:00 ends when the next day begins, clock
   // the 23-hour day
   expect(expand(0, "00:00")).toEqual([
     { start: local("2026-03-08", 0), end: local("2026-03-09", 0) }
+  ]);
+});
+
+it("expandEmployeeShifts: each shift keeps the hours of its own location's time zone", () => {
+  // the same 08:00 to 16:00 Monday shift at a New York and a London location
+  const windows = expandEmployeeShifts(
+    ["America/New_York", "Europe/London"].map((timezone) => ({
+      employeeId: "ann",
+      timezone,
+      dayOfWeek: 1,
+      startTime: "08:00",
+      endTime: "16:00"
+    })),
+    RANGE_START,
+    RANGE_END
+  ).get("ann");
+  expect(windows).toEqual([
+    { start: utc("2026-01-05T08:00:00Z"), end: utc("2026-01-05T16:00:00Z") },
+    { start: utc("2026-01-05T16:00:00Z"), end: utc("2026-01-05T21:00:00Z") }
   ]);
 });
 

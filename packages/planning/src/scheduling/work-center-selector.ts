@@ -689,7 +689,16 @@ export class WorkCenterSelector {
 
           let slot: AttendedAllocationSuccess;
           let staffed = false;
-          if (requirement) {
+          if (durationHours <= 0) {
+            // Nothing left to run: it needs no person and no open hours.
+            slot = {
+              start: earliestStart,
+              attendedEnd: earliestStart,
+              end: earliestStart,
+              segments: [],
+              wait: null
+            };
+          } else if (requirement) {
             // Pass 1 (soft prefer): when the station has people, the assigned
             // QUALIFIED people work the op TOGETHER on their assigned days
             // (team mode: everyone booked on the same op, labor parallelized

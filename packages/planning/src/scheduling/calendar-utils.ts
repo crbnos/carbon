@@ -208,7 +208,8 @@ export function unionWindows(
 /**
  * Each person's availability from their shift rows: every shift expanded over
  * the range in its own timezone, each a window of its own so it keeps the day
- * it starts on. A person with no rows is absent.
+ * it starts on, the one under way at `rangeStart` too. A person with no rows
+ * is absent.
  */
 export function expandEmployeeShifts(
   rows: (CalendarShiftRow & { employeeId: string; timezone: string })[],
@@ -232,9 +233,15 @@ export function expandEmployeeShifts(
   }
   const windowsByEmployee = new Map<string, CalendarWindow[]>();
   for (const [employeeId, byTz] of shiftsByEmployee) {
-    const windows = Array.from(byTz.entries()).flatMap(([tz, shifts]) =>
-      expandCalendar(shifts, rangeStart, rangeEnd, tz, { keepShifts: true })
-    );
+    // A shift under way at the range's start keeps its start, so it keeps
+    // the day it began on.
+    const windows = Array.from(byTz.entries())
+      .flatMap(([tz, shifts]) =>
+        expandCalendar(shifts, rangeStart - DAY_MS, rangeEnd, tz, {
+          keepShifts: true
+        })
+      )
+      .filter((window) => window.end > rangeStart);
     windowsByEmployee.set(
       employeeId,
       mergeIntervals(windows, { keepShifts: true })

@@ -459,6 +459,31 @@ it("requiresStaffing ON: a gated op is NOT scheduled on an unmanned floater", ()
 });
 
 it.each([
+  ["a process that needs a qualified person", "gated"],
+  ["any other process", "proc-1"]
+])(
+  "requiresStaffing ON: an op with nothing left to run is done where it stands, on %s",
+  (_name, processId) => {
+    const selection = place(
+      [makeOp({ id: "op-1", processId, workCenterId: "wc1", laborTime: 0 })],
+      makeContext({
+        requiresStaffing: true,
+        requirementByProcess: new Map([
+          ["gated", { abilityId: "weld", abilityName: "Welding" }]
+        ])
+      }),
+      { [processId]: ["wc1"] }
+    ).selections.get("op-1");
+    expect(selection).toMatchObject({
+      workCenterId: "wc1",
+      placedStart: new Date(NOW).toISOString(),
+      placedEnd: new Date(NOW).toISOString(),
+      conflict: null
+    });
+  }
+);
+
+it.each([
   ["an UNSTAFFED, non-lights-out station schedules nothing", false],
   ["a lights-out (alwaysOn) station still runs unattended", true]
 ])("requiresStaffing ON, an ungated op: %s", (_name, alwaysOn) => {

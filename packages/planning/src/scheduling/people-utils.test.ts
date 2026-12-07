@@ -524,6 +524,23 @@ describe("a night shift and the next day's shift stay on their own days", () => 
     ]);
   });
 
+  it("when the schedule runs during the night shift", () => {
+    // Friday 03:00 local: five hours into Thursday's night shift
+    const windows = expandEmployeeShifts(
+      [{ dayOfWeek: 4, startTime: "22:00", endTime: "06:00" }].map((shift) => ({
+        ...shift,
+        employeeId: "ann",
+        timezone: TZ
+      })),
+      jan6amUTC(16, 9),
+      jan6amUTC(19, 6)
+    ).get("ann")!;
+    expect(atStation(windows, thursday)).toEqual([
+      [jan6amUTC(16, 4), jan6amUTC(16, 12)]
+    ]);
+    expect(atStation(windows, friday)).toEqual([]);
+  });
+
   it("when the overtime runs into the next shift, its hours are counted once", () => {
     const windows = extendWindowsByOvertime(
       shifts("07:00", "15:00"),
