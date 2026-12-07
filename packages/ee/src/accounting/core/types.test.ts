@@ -157,6 +157,42 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
     expect([...push.lookedUp.keys()]).toEqual(["a", "b"]);
   });
 
+  // Live, the re-run of that burst: a document's customer push was
+  // throttled while the invoice was being mapped, and the invoice ended
+  // Failed "Rate limit exceeded" with nothing to retry it.
+  it("hands a rate limit met while mapping a document to the caller", async () => {
+    const db = fakeDatabase();
+    class ThrottledMapping extends TestSyncer {
+      protected override async mapToRemote(local: Local) {
+        if (local.id === "b") {
+          throw new RatelimitError("Rate limit exceeded", {
+            retryAfterSeconds: 30
+          } as never);
+        }
+        return { id: local.id };
+      }
+    }
+    const push = new ThrottledMapping({
+      database: db.database,
+      companyId: "company-1",
+      provider: { id: "quickbooks" } as never,
+      config: {
+        enabled: true,
+        direction: "push-to-accounting",
+        owner: "carbon"
+      },
+      entityType: "invoice"
+    });
+
+    await expect(push.pushBatchToAccounting(["a", "b"])).rejects.toBeInstanceOf(
+      RatelimitError
+    );
+    await expect(push.pushToAccounting("b")).rejects.toBeInstanceOf(
+      RatelimitError
+    );
+    expect(mappedIds(db)).toEqual([]);
+  });
+
   // Live, a burst of 40 invoices: QuickBooks throttled them, its own batch
   // loop threw, and the catch-all marked every one Failed with no retry.
   it("hands a rate limit from a provider's own batch loop to the caller", async () => {

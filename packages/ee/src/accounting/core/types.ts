@@ -937,6 +937,8 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("push", entityId, undefined, "error", err);
+      // Throttled is not this record's failure: the drain retries it later.
+      if (err instanceof RatelimitError) throw err;
       return {
         status: "error",
         action: "none",
@@ -1045,6 +1047,7 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("pull", undefined, remoteId, "error", err);
+      if (err instanceof RatelimitError) throw err;
       return {
         status: "error",
         action: "none",
@@ -1123,6 +1126,9 @@ export abstract class BaseEntitySyncer<
           const payload = await this.mapToRemote(entity);
           batchPayloads.push({ localId, payload });
         } catch (err) {
+          // A dependency or lookup throttled while mapping stops the batch
+          // before anything is created: the drain retries all of it.
+          if (err instanceof RatelimitError) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -1320,6 +1326,7 @@ export abstract class BaseEntitySyncer<
             remoteId
           });
         } catch (err) {
+          if (err instanceof RatelimitError) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -1329,6 +1336,7 @@ export abstract class BaseEntitySyncer<
         }
       }
     } catch (err: any) {
+      if (err instanceof RatelimitError) throw err;
       // If the whole batch fails, mark all as errors
       for (const id of remoteIds) {
         if (!results.find((r) => r.remoteId === id)) {
