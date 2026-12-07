@@ -1325,13 +1325,13 @@ describe("shouldEnqueueMissingDocument", () => {
   });
 });
 
-// Live: in a burst of 120 invoices one row took the full ten claims, all
-// but one of them throttled; a larger burst would have parked rows Failed.
+// Live: in bursts of 120 and 200 invoices rows took 10 and 17 claims, nearly
+// all throttled; the usual ten would have parked them Failed.
 describe("attemptCap", () => {
   it.each([
     [null, 10],
     ["DOCUMENT_NUMBER_CONFLICT", 10],
-    ["RATE_LIMITED", 30]
+    ["RATE_LIMITED", 100]
   ])("a row last marked %s may take %i claims", (errorCode, cap) => {
     expect(attemptCap({ errorCode })).toBe(cap);
   });

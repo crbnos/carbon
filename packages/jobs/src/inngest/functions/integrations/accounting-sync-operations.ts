@@ -98,15 +98,15 @@ export const MAX_SYNC_OPERATION_ATTEMPTS = 10;
 
 /**
  * The claims an operation may take before it parks ATTEMPTS_EXHAUSTED. A
- * claim the provider throttled was spent waiting, not failing: a large
- * burst re-claims each row several times. A throttled row keeps a ceiling,
- * so a crash loop after a throttle still stops.
+ * claim the provider throttled was spent waiting, not failing, and a burst
+ * re-claims a row once per wait for as long as it lasts. A throttled row
+ * keeps a ceiling, so a crash loop after a throttle still stops.
  */
 export function attemptCap(
   operation: Pick<SyncOperation, "errorCode">
 ): number {
   return operation.errorCode === RATE_LIMITED_ERROR_CODE
-    ? MAX_SYNC_OPERATION_ATTEMPTS * 3
+    ? MAX_SYNC_OPERATION_ATTEMPTS * 10
     : MAX_SYNC_OPERATION_ATTEMPTS;
 }
 
