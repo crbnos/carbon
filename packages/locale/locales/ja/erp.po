@@ -28719,9 +28719,6 @@ msgstr "送信エラー"
 msgid "Send Estimate {serviceJobId}"
 msgstr "見積を送信 {serviceJobId}"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "招待を送信"
 
@@ -29063,6 +29060,9 @@ msgstr "仕事を停止した時刻を設定するか、まだ仕事中である
 
 msgid "Set these account defaults to an active account."
 msgstr "これらの勘定デフォルトを有効な勘定に設定します。"
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "会計を設定"

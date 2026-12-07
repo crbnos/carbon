@@ -10,7 +10,10 @@ import {
   type PaymentPushContext,
   PaymentSyncerBase
 } from "../../../core/payment-syncer";
-import { JournalEntrySyncError } from "../../../core/posting";
+import {
+  JournalEntrySyncError,
+  resolvePostingSyncSettings
+} from "../../../core/posting";
 import { EMPLOYEE_VENDOR_ENTITY_TYPE } from "../../../core/reimbursement-source";
 import type { ShouldSyncContext } from "../../../core/types";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
@@ -352,6 +355,18 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     context: PaymentPushContext
   ): Promise<string> {
     const label = PAYMENT_TARGET_LABELS[context.targetEntityType];
+    const heldFor = await this.goLiveHold(context);
+    if (heldFor) {
+      throw new JournalEntrySyncError({
+        errorCode: "UNSYNCED_DOCUMENT",
+        message: `The settled ${label} is dated before the go-live date ${heldFor}, so it is not sent on its own: send it with "Send history from go-live date", and this payment follows`,
+        warning: true,
+        metadata: {
+          targetDocumentId: context.targetDocumentId,
+          goLiveDate: heldFor
+        }
+      });
+    }
     try {
       return await this.ensureDependencySynced(
         context.targetEntityType,
@@ -374,6 +389,42 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   }
 
   protected override readonly supportsSettlementAdjustments = true;
+
+  /**
+   * The go-live date when it holds the settled document back: dated before
+   * it, the document is the ledger's already (booked by hand or as an opening
+   * balance), and pushing it with the payment would count it twice.
+   */
+  private async goLiveHold(
+    context: PaymentPushContext
+  ): Promise<string | null> {
+    const table =
+      context.targetEntityType === "invoice"
+        ? "salesInvoice"
+        : context.targetEntityType === "bill"
+          ? "purchaseInvoice"
+          : null;
+    if (!table) return null;
+    const [integration, document] = await Promise.all([
+      this.database
+        .selectFrom("companyIntegration")
+        .select("metadata")
+        .where("companyId", "=", this.companyId)
+        .where("id", "=", this.provider.id)
+        .executeTakeFirst(),
+      this.database
+        .selectFrom(table)
+        .select("postingDate")
+        .where("companyId", "=", this.companyId)
+        .where("id", "=", context.targetDocumentId)
+        .executeTakeFirst()
+    ]);
+    return goLiveHoldDate({
+      goLiveDate:
+        resolvePostingSyncSettings(integration?.metadata).syncFromDate ?? null,
+      postingDate: toDateString(document?.postingDate)
+    });
+  }
 
   /**
    * Send a settlement's discount and write-off as a journal entry against the
@@ -807,4 +858,22 @@ export function qboSettlementPaymentLines(args: {
         ]
       : [])
   ];
+}
+
+/**
+ * The go-live date when a document dated before it is held back, else null.
+ * A document with no posting date is not held.
+ */
+export function goLiveHoldDate(args: {
+  goLiveDate: string | null;
+  postingDate: string | null;
+}): string | null {
+  if (!args.goLiveDate || !args.postingDate) return null;
+  const goLive = args.goLiveDate.slice(0, 10);
+  return args.postingDate.slice(0, 10) < goLive ? goLive : null;
+}
+
+/** A DATE column: node-postgres decodes it as a YYYY-MM-DD string. */
+function toDateString(value: unknown): string | null {
+  return typeof value === "string" ? value.slice(0, 10) : null;
 }

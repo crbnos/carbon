@@ -948,3 +948,43 @@ describe("golden: credit memos and supplier credits", () => {
     });
   }
 });
+
+// Sync turned on with a go-live date: the ledger already holds what came
+// before it, so creating it again would count it twice.
+describe("go-live date", () => {
+  const goLive = { ...baseContext, goLiveDate: "2026-11-01" };
+  const invoice = (
+    postingDate: string,
+    overrides: Partial<ReconcileEntityInput> = {}
+  ) =>
+    computeReconcileDecision(
+      input({
+        entityType: "invoice",
+        snapshot: { status: "Submitted", postingDate },
+        context: goLive,
+        ...overrides
+      })
+    ).actions.map((action) => action.kind);
+
+  it("holds back an unlinked document dated before it", () => {
+    expect(invoice("2026-10-31")).toEqual(["nothing"]);
+  });
+
+  it("sends a document dated on it", () => {
+    expect(invoice("2026-11-01")).toEqual(["enqueue"]);
+  });
+
+  it("lets the history send take a document dated before it", () => {
+    expect(
+      invoice("2026-10-31", {
+        context: { ...goLive, includeBeforeGoLive: true }
+      })
+    ).toEqual(["enqueue"]);
+  });
+
+  it("holds nothing when no go-live date is set", () => {
+    expect(invoice("2026-10-31", { context: baseContext })).toEqual([
+      "enqueue"
+    ]);
+  });
+});

@@ -28719,9 +28719,6 @@ msgstr "Gönderme Hatası"
 msgid "Send Estimate {serviceJobId}"
 msgstr "Tahmini Gönder {serviceJobId}"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "Davet Gönder"
 
@@ -29063,6 +29060,9 @@ msgstr "Çalışmayı durdurduğunuz zamanı ayarlayın veya hala çalışıyor 
 
 msgid "Set these account defaults to an active account."
 msgstr "Bu hesap varsayılanlarını aktif bir hesaba ayarlayın."
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "Muhasebeyi ayarlayın"

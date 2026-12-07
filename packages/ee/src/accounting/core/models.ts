@@ -1233,6 +1233,31 @@ export function syncSwitchBlockerMessage(blocker: SyncSwitchBlocker): string {
  * is linked to whatever it connects. Callers that cannot tell pass nothing,
  * which keeps the old organization.
  */
+/** Providers with the "Send history from go-live date" action. */
+export const HISTORY_SEND_PROVIDERS: ReadonlySet<string> = new Set([
+  "quickbooks"
+]);
+
+/**
+ * Integration settings with a go-live date: the day sync is first turned on
+ * when none is set. Automatic sync creates nothing dated before it, which the
+ * ledger already holds (booked by hand, or as opening balances); "Send
+ * history from go-live date" sends it on request. A date already set stays.
+ */
+export function withGoLiveDate(
+  settings: Record<string, unknown>,
+  today: string
+): Record<string, unknown> {
+  const postingSync = (settings.postingSync ?? {}) as Record<string, unknown>;
+  if (
+    typeof postingSync.syncFromDate === "string" &&
+    postingSync.syncFromDate
+  ) {
+    return settings;
+  }
+  return { ...settings, postingSync: { ...postingSync, syncFromDate: today } };
+}
+
 export function metadataOnConnect(
   existingMetadata: unknown,
   organizationId: string,

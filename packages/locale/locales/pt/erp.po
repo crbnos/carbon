@@ -28719,9 +28719,6 @@ msgstr "Enviar erro"
 msgid "Send Estimate {serviceJobId}"
 msgstr "Enviar Orçamento {serviceJobId}"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "Enviar Convite"
 
@@ -29063,6 +29060,9 @@ msgstr "Defina a hora em que você parou de trabalhar ou reconheça que ainda es
 
 msgid "Set these account defaults to an active account."
 msgstr "Defina esses padrões de conta para uma conta ativa."
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "Configurar contabilidade"

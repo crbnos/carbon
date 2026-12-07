@@ -66,8 +66,14 @@ const SNAPSHOT_TABLES: Record<
     table: "journal",
     columns: "id, status, sourceType, reversalOfId"
   },
-  bill: { table: "purchaseInvoice", columns: "id, status, updatedAt" },
-  invoice: { table: "salesInvoice", columns: "id, status, updatedAt" },
+  bill: {
+    table: "purchaseInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
+  invoice: {
+    table: "salesInvoice",
+    columns: "id, status, updatedAt, postingDate"
+  },
   charge: { table: "charge", columns: "id, status, type, updatedAt" },
   // No `type` column to read: unlike a charge, every reimbursement is
   // document-shaped, so there is nothing to discriminate per row.
@@ -82,7 +88,8 @@ const SNAPSHOT_TABLES: Record<
   // policy can resolve the family without a second read.
   creditMemo: {
     table: "memo",
-    columns: "id, status, direction, customerId, supplierId, updatedAt"
+    columns:
+      "id, status, direction, customerId, supplierId, updatedAt, postingDate"
   },
   supplierCredit: {
     table: "memo",
@@ -169,6 +176,7 @@ type SnapshotRow = {
   sourceType?: string | null;
   reversalOfId?: string | null;
   updatedAt?: string | null;
+  postingDate?: string | null;
 };
 
 type LedgerRow = {
@@ -223,6 +231,8 @@ export async function reconcileEntities(args: {
   /** Idempotency scope for this reconcile occasion (event id / run id). */
   scope: string;
   refs: ReconcileRef[];
+  /** The history send: documents dated before the go-live date go too. */
+  includeBeforeGoLive?: boolean;
 }): Promise<ReconcileSummary> {
   const summary = emptySummary();
   if (args.refs.length === 0) return summary;
@@ -526,6 +536,8 @@ export async function reconcileEntities(args: {
           ),
           journalEntryPushEnabled,
           entityPushEnabled,
+          goLiveDate: settings.syncFromDate ?? null,
+          includeBeforeGoLive: args.includeBeforeGoLive === true,
           providerSupportsPaymentPush: PAYMENT_PUSH_PROVIDERS.has(
             args.providerId as ProviderID
           ),

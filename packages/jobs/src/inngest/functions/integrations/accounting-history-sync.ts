@@ -99,75 +99,132 @@ export const accountingHistorySyncFunction = inngest.createFunction(
       });
 
       const refs = historyRefs(candidates);
-      const database = getJobDatabaseClient();
-      const topology = await loadIntegrationTopology(client, payload.companyId);
-      const createdBy = getSyncOperationActor(integration);
-      const summary: ReconcileSummary = {
-        considered: 0,
-        enqueued: 0,
-        recordedTerminal: 0,
-        redriven: 0,
-        nothing: 0,
-        errors: 0
-      };
-      for (let start = 0; start < refs.length; start += RECONCILE_BATCH_SIZE) {
-        const result = await reconcileEntities({
-          topology,
-          client,
-          database,
-          companyId: payload.companyId,
-          providerId: payload.provider,
-          integrationMetadata: integration.metadata,
-          createdBy,
-          scope,
-          refs: refs.slice(start, start + RECONCILE_BATCH_SIZE)
-        });
-        summary.considered += result.considered;
-        summary.enqueued += result.enqueued;
-        summary.recordedTerminal += result.recordedTerminal;
-        summary.redriven += result.redriven;
-        summary.nothing += result.nothing;
-        summary.errors += result.errors;
-      }
+      const summary = await reconcileHistoryRefs({
+        companyId: payload.companyId,
+        provider: payload.provider,
+        integrationMetadata: integration.metadata,
+        createdBy: getSyncOperationActor(integration),
+        scope,
+        refs
+      });
       logger.info("History reconciled", {
         companyId: payload.companyId,
         provider: payload.provider,
         fromDate,
         ...summary
       });
-      return { fromDate, summary };
+      return { fromDate, summary, paymentIds: candidates.payment };
     });
 
     if ("skippedReason" in reconciled) return reconciled;
 
-    const drain = await step.run("drain-history", async () => {
+    const drain = await step.run("drain-history", () =>
+      drainHistory(payload.companyId, payload.provider)
+    );
+
+    // A payment drained before its document parks UNSYNCED_DOCUMENT; with the
+    // document now linked, the reconciler re-drives it.
+    const redrive = await step.run("redrive-history-payments", async () => {
+      if (reconciled.paymentIds.length === 0) return null;
       const client = getCarbonServiceRole();
       const integration = await getAccountingIntegration(
         client,
         payload.companyId,
         payload.provider
       );
-      const result = await drainSyncOperations({
-        client,
-        database: getJobDatabaseClient(),
+      const summary = await reconcileHistoryRefs({
         companyId: payload.companyId,
-        integration: payload.provider,
-        provider: getProviderIntegration(
-          client,
-          payload.companyId,
-          integration.id,
-          integration.metadata
-        ),
-        integrationMetadata: integration.metadata
+        provider: payload.provider,
+        integrationMetadata: integration.metadata,
+        createdBy: getSyncOperationActor(integration),
+        scope: `${scope}-payments`,
+        refs: reconciled.paymentIds.map((entityId) => ({
+          entityType: "payment" as const,
+          entityId
+        }))
       });
+      if (summary.redriven === 0) return { summary, drain: null };
       return {
-        claimed: result.claimed,
-        completed: result.completed,
-        failed: result.failed,
-        skipped: result.skipped
+        summary,
+        drain: await drainHistory(payload.companyId, payload.provider)
       };
     });
 
-    return { ...reconciled, drain };
+    return {
+      fromDate: reconciled.fromDate,
+      summary: reconciled.summary,
+      drain,
+      redrive
+    };
   }
 );
+
+async function reconcileHistoryRefs(args: {
+  companyId: string;
+  provider: ProviderID;
+  integrationMetadata: unknown;
+  createdBy: string;
+  scope: string;
+  refs: ReconcileRef[];
+}): Promise<ReconcileSummary> {
+  const client = getCarbonServiceRole();
+  const database = getJobDatabaseClient();
+  const topology = await loadIntegrationTopology(client, args.companyId);
+  const summary: ReconcileSummary = {
+    considered: 0,
+    enqueued: 0,
+    recordedTerminal: 0,
+    redriven: 0,
+    nothing: 0,
+    errors: 0
+  };
+  for (let start = 0; start < args.refs.length; start += RECONCILE_BATCH_SIZE) {
+    const result = await reconcileEntities({
+      topology,
+      client,
+      database,
+      companyId: args.companyId,
+      providerId: args.provider,
+      integrationMetadata: args.integrationMetadata,
+      createdBy: args.createdBy,
+      scope: args.scope,
+      refs: args.refs.slice(start, start + RECONCILE_BATCH_SIZE),
+      includeBeforeGoLive: true
+    });
+    summary.considered += result.considered;
+    summary.enqueued += result.enqueued;
+    summary.recordedTerminal += result.recordedTerminal;
+    summary.redriven += result.redriven;
+    summary.nothing += result.nothing;
+    summary.errors += result.errors;
+  }
+  return summary;
+}
+
+async function drainHistory(companyId: string, providerId: ProviderID) {
+  const client = getCarbonServiceRole();
+  const integration = await getAccountingIntegration(
+    client,
+    companyId,
+    providerId
+  );
+  const result = await drainSyncOperations({
+    client,
+    database: getJobDatabaseClient(),
+    companyId,
+    integration: providerId,
+    provider: getProviderIntegration(
+      client,
+      companyId,
+      integration.id,
+      integration.metadata
+    ),
+    integrationMetadata: integration.metadata
+  });
+  return {
+    claimed: result.claimed,
+    completed: result.completed,
+    failed: result.failed,
+    skipped: result.skipped
+  };
+}

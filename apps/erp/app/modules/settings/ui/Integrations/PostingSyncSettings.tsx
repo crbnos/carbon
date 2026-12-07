@@ -502,8 +502,9 @@ export function PostingSyncSettings({
           <DatePicker name="syncFromDate" label={t`Go-live date`} />
           <p className="text-xs text-muted-foreground">
             <Trans>
-              Send history sends documents and journals posted from this date,
-              and documents posted before it that are still open.
+              Set to the day sync is first turned on. Automatic sync sends
+              nothing dated before it. Send history sends what was posted from
+              it, and earlier documents still open.
             </Trans>
           </p>
         </section>

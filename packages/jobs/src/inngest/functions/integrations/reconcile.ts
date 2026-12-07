@@ -84,6 +84,8 @@ export type ReconcileEntityInput = {
     sourceType?: string | null;
     reversalOfId?: string | null;
     updatedAt?: string | null;
+    /** Documents: the day it posts in the ledger (YYYY-MM-DD). */
+    postingDate?: string | null;
   } | null;
   /** externalIntegrationMapping state for the entity (push identity). */
   hasMappingWithExternalId: boolean;
@@ -156,7 +158,30 @@ export type ReconcileContext = {
   paymentFamily: "ar" | "ap" | null;
   /** Memo source types only: the backing memo's party (decides the family). */
   memoParty?: "customer" | "supplier" | null;
+  /**
+   * The go-live date (`postingSync.syncFromDate`): automatic sync creates no
+   * document dated before it. Null when none is set.
+   */
+  goLiveDate?: string | null;
+  /** The history send, which sends what the go-live date holds back. */
+  includeBeforeGoLive?: boolean;
 };
+
+/**
+ * Whether automatic sync holds a document back for the go-live date. The
+ * ledger already has what came before it (booked by hand, or as opening
+ * balances), so creating it again would count it twice; the history send is
+ * the deliberate way to send it. A document with no posting date is not held.
+ */
+export function isHeldForGoLive(
+  postingDate: string | null | undefined,
+  context: Pick<ReconcileContext, "goLiveDate" | "includeBeforeGoLive">
+): boolean {
+  if (!context.goLiveDate || context.includeBeforeGoLive || !postingDate) {
+    return false;
+  }
+  return postingDate.slice(0, 10) < context.goLiveDate.slice(0, 10);
+}
 
 export type ReconcileAction =
   | { kind: "enqueue"; request: SyncOperationRequest }
@@ -408,6 +433,15 @@ function reconcileDocument(input: ReconcileEntityInput): ReconcileDecision {
     latest.attemptCount < MAX_REDRIVE_ATTEMPTS
   ) {
     return { actions: [{ kind: "re-drive", operationId: latest.id }] };
+  }
+
+  if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
   }
 
   if (

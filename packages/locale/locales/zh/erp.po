@@ -28719,9 +28719,6 @@ msgstr "发送错误"
 msgid "Send Estimate {serviceJobId}"
 msgstr "发送估价 {serviceJobId}"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "发送邀请"
 
@@ -29063,6 +29060,9 @@ msgstr "设置你停止工作的时间，或确认你仍在工作。"
 
 msgid "Set these account defaults to an active account."
 msgstr "将这些帐户默认值设置为启用的帐户"
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "设置会计"

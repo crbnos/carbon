@@ -35,17 +35,19 @@ import {
   clearOrganizationLinks,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
+  HISTORY_SEND_PROVIDERS,
   JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
-  POSTING_POLICY,
   pendingOrganizationChange,
+  POSTING_POLICY,
   suggestAccountMatchesWithAI,
   syncSwitchBlockerMessage,
   syncSwitchBlockers,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
-  validateDimensionSlots
+  validateDimensionSlots,
+  withGoLiveDate
 } from "@carbon/ee/accounting";
 import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
 import {
@@ -3403,17 +3405,25 @@ export const setIntegrationSyncEnabled = defineServiceFn({
       }
     }
 
+    let settings: Record<string, unknown> = {
+      ...(metadata.settings as Record<string, unknown> | undefined),
+      syncEnabled
+    };
+    if (syncEnabled && HISTORY_SEND_PROVIDERS.has(integrationId)) {
+      settings = withGoLiveDate(
+        settings,
+        datetime
+          .today(
+            await getCompanyTimeZone(ctx.asSystem.supabase, ctx.company.id)
+          )
+          .toString()
+      );
+    }
     const saved = await service.saveIntegrationMetadata(
       ctx,
       integrationId,
       existing.active,
-      {
-        ...metadata,
-        settings: {
-          ...(metadata.settings as Record<string, unknown> | undefined),
-          syncEnabled
-        }
-      },
+      { ...metadata, settings },
       "Failed to update sync"
     );
     return saved ?? { syncEnabled };

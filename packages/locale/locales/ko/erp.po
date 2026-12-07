@@ -28719,9 +28719,6 @@ msgstr "전송 오류"
 msgid "Send Estimate {serviceJobId}"
 msgstr "견적 {serviceJobId} 전송"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "초대 보내기"
 
@@ -29063,6 +29060,9 @@ msgstr "작업을 중단한 시간을 설정하거나 여전히 작업 중임을
 
 msgid "Set these account defaults to an active account."
 msgstr "이 계정 기본값을 활성 계정으로 설정하십시오."
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "회계 설정"

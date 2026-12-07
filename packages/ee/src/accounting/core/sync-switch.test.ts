@@ -15,7 +15,8 @@ import {
   metadataOnConnect,
   pendingOrganizationChange,
   syncEnabledOnConnect,
-  syncSwitchBlockers
+  syncSwitchBlockers,
+  withGoLiveDate
 } from "./models";
 
 describe("isAccountingSyncEnabled", () => {
@@ -323,5 +324,23 @@ describe("syncSwitchBlockers", () => {
         baseCurrency: "USD"
       })
     ).toEqual([]);
+  });
+});
+
+describe("withGoLiveDate", () => {
+  // Turning sync on with no go-live date let automatic sync push documents
+  // the ledger already held.
+  it("sets the go-live date to the day sync is first turned on", () => {
+    expect(withGoLiveDate({ syncEnabled: true }, "2026-12-07")).toEqual({
+      syncEnabled: true,
+      postingSync: { syncFromDate: "2026-12-07" }
+    });
+  });
+
+  it("keeps a go-live date already set, and the other posting settings", () => {
+    const settings = {
+      postingSync: { syncFromDate: "2026-11-01", periodLockPolicy: "park" }
+    };
+    expect(withGoLiveDate(settings, "2026-12-07")).toEqual(settings);
   });
 });

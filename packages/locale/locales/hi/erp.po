@@ -28719,9 +28719,6 @@ msgstr "त्रुटि भेजें"
 msgid "Send Estimate {serviceJobId}"
 msgstr "अनुमान भेजें {serviceJobId}"
 
-msgid "Send history sends documents and journals posted from this date, and documents posted before it that are still open."
-msgstr ""
-
 msgid "Send Invite"
 msgstr "आमंत्रण भेजें"
 
@@ -29063,6 +29060,9 @@ msgstr "आप काम बंद करने का समय निर्ध
 
 msgid "Set these account defaults to an active account."
 msgstr "इन खाता डिफ़ॉल्ट को एक सक्रिय खाते पर सेट करें।"
+
+msgid "Set to the day sync is first turned on. Automatic sync sends nothing dated before it. Send history sends what was posted from it, and earlier documents still open."
+msgstr ""
 
 msgid "Set up accounting"
 msgstr "लेखांकन स्थापित करें"

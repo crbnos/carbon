@@ -9,6 +9,7 @@ import {
   getQboBillPaymentSyncEntityId,
   getQboPaymentLinkedDocuments,
   getQboPaymentSyncEntityId,
+  goLiveHoldDate,
   normalizeQboPayment,
   parseQboPaymentSyncEntityId,
   type QboPayment,
@@ -390,5 +391,26 @@ describe("settlement discounts and write-offs", () => {
         adjustmentEntryId: null
       })
     ).toEqual([{ Amount: 95, LinkedTxn: [{ TxnId: "130", TxnType: "Bill" }] }]);
+  });
+});
+
+describe("goLiveHoldDate", () => {
+  it.each([
+    ["before the go-live date", "2026-10-31", "2026-11-01"],
+    ["on it", "2026-11-01", null],
+    ["with no posting date", null, null]
+  ])(
+    "holds a settled document dated %s accordingly",
+    (_, postingDate, held) => {
+      expect(goLiveHoldDate({ goLiveDate: "2026-11-01", postingDate })).toBe(
+        held
+      );
+    }
+  );
+
+  it("holds nothing without a go-live date", () => {
+    expect(
+      goLiveHoldDate({ goLiveDate: null, postingDate: "2026-10-31" })
+    ).toBeNull();
   });
 });
