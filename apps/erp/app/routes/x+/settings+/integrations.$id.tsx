@@ -1140,6 +1140,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const postingSync = resolvedPostingSettings
     ? {
         delegatedFamilies,
+        // Decided here: the constant's module is server-only.
+        dailySummary: DAILY_SUMMARY_PROVIDERS.has(integrationId ?? ""),
         settings: {
           families: resolvedPostingSettings.families,
           sourceTypes: resolvedPostingSettings.sourceTypes,
@@ -1967,7 +1969,7 @@ export default function IntegrationRoute() {
           policy={postingSync.policy}
           mappingReadiness={postingSync.mappingReadiness}
           delegatedFamilies={postingSync.delegatedFamilies}
-          dailySummary={DAILY_SUMMARY_PROVIDERS.has(integrationId ?? "")}
+          dailySummary={postingSync.dailySummary}
         />
       )
     });
