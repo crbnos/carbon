@@ -59,9 +59,17 @@ Rillet's connection fields:
   <Field name="Webhook token">Optional secret. Inbound payment write-back stays off until this is set.</Field>
 </FieldTable>
 
-<Callout type="warn" title="QuickBooks Online is not available yet">
-The QuickBooks Online card reads **Not Configured** and cannot be installed. On a self-hosted deployment, Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; without them the connection fails with *Xero OAuth not configured*. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
+<Callout type="info" title="Self-hosted deployments">
+Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; QuickBooks Online needs `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET`, plus `QUICKBOOKS_WEBHOOK_SECRET` for inbound changes. Without them the card reads **Not Configured**. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
 </Callout>
+
+### QuickBooks Online
+
+- One QuickBooks company per integration. Reconnecting to another company holds sync off until you choose **Start fresh with this company**, which clears the links to the previous company's records.
+- The QuickBooks home currency must be the company's base currency, or sync cannot be turned on.
+- With QuickBooks multicurrency off, a document in another currency waits in **Sync Activity** instead of being booked in the home currency.
+- **Uninstall** revokes the Intuit grant, so the next install asks for consent again.
+- A payment discount or write-off goes as a journal entry the QuickBooks payment applies, so the invoice or bill closes in full.
 
 ## Configure the sync
 
@@ -78,9 +86,10 @@ An accounting integration has these tabs beyond the basic connection settings. *
 The **Posting Sync** tab controls three things:
 
 <FieldTable>
-  <Field name="Source types">Posted journals with these source types always sync. A per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
+  <Field name="Source types">Posted journals with these source types always sync. On Xero, a per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
   <Field name="AR / AP representation">How receivables and payables reach the ledger. Each is either **Documents** (push the invoice or bill itself) or **Off — handled outside the sync**.</Field>
-  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed.</Field>
+  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed. Under the re-date policy an entry moves to the day after it, but never past today.</Field>
+  <Field name="Go-live date">The day the ledger starts taking Carbon's records. **Send history from go-live date** (QuickBooks Online) sends what was posted from it, documents posted before it that are still open, and their payments.</Field>
 </FieldTable>
 
 ### Tax rates
