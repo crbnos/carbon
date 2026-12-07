@@ -197,6 +197,15 @@ export function planPaymentDraft(
   const { providerId, paymentMappingId, company, existingPayment } = facts;
   const { family, status } = normalized;
   const docEntityType = family === "ar" ? "invoice" : "bill";
+
+  // A void or failure reverses what Carbon recorded: no document is read. A
+  // deletion stub carries no lines, and its first document may be one only
+  // the provider has (a payment that also settled a Carbon invoice).
+  if (status !== "settled" && existingPayment) {
+    return existingPayment.status === "Posted"
+      ? { paymentRowId: existingPayment.id, postAction: "void" }
+      : { paymentRowId: existingPayment.id, postAction: "none" };
+  }
   const linked = linkedDocumentsOf(normalized);
   const idByRemote = new Map<string, string>();
   for (const row of facts.mappings) {

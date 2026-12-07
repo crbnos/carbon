@@ -329,6 +329,17 @@ describe("planPaymentDraft", () => {
     }
   );
 
+  // Live: a provider payment whose first document only the provider has was
+  // deleted there; resolving that document threw before the void.
+  it("voids a recorded payment whose documents the provider no longer names", () => {
+    expect(
+      plan(
+        { status: "void" },
+        { mappings: [], existingPayment: { id: "pay-row", status: "Posted" } }
+      )
+    ).toEqual({ postAction: "void", paymentRowId: "pay-row" });
+  });
+
   it("refuses to void a payment Carbon never recorded", () => {
     expect(() => plan({ status: "void" })).toThrow("nothing to void");
   });
