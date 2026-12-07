@@ -90,6 +90,7 @@ import { requireFeature } from "@carbon/ee/plan.server";
 import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
+import { trigger } from "@carbon/jobs";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
@@ -1283,8 +1284,33 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { api } = await authorize(args.request);
-      return api.settings.transitionSyncOperations(input.data);
+      const { api, companyId } = await authorize(args.request);
+      const result = await api.settings.transitionSyncOperations(input.data);
+      const provider = input.params.id;
+      // A retried operation runs now, not at the next sweep. A failed drain
+      // start leaves it Pending for the sweep, so the retry still stands.
+      if (
+        !result.error &&
+        input.data.to === "Pending" &&
+        Object.values(ProviderID).includes(provider as ProviderID)
+      ) {
+        try {
+          await trigger("sync-external-accounting", {
+            companyId,
+            provider,
+            syncType: "trigger",
+            syncDirection: "push-to-accounting",
+            entities: []
+          });
+        } catch (error) {
+          logger.error("Failed to start the drain after a retry", {
+            companyId,
+            provider,
+            error
+          });
+        }
+      }
+      return result;
     }
     case "ai-suggest-account-mappings": {
       const input = await validator(accountMappingAiSuggestValidator).request(
