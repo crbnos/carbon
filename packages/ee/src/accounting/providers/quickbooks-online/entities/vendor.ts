@@ -47,6 +47,8 @@ type SupplierRow = {
   addressLine2: string | null;
   city: string | null;
   postalCode: string | null;
+  stateProvince: string | null;
+  countryCode: string | null;
   contactFirstName: string | null;
   contactLastName: string | null;
   contactEmail: string | null;
@@ -109,6 +111,8 @@ export class QboVendorSyncer extends QboEntitySyncer<
         "address.addressLine2",
         "address.city",
         "address.postalCode",
+        "address.stateProvince",
+        "address.countryCode",
         "contact.firstName as contactFirstName",
         "contact.lastName as contactLastName",
         "contact.email as contactEmail",
@@ -150,8 +154,8 @@ export class QboVendorSyncer extends QboEntitySyncer<
           line1: r.addressLine1 ?? null,
           line2: r.addressLine2 ?? null,
           city: r.city ?? null,
-          country: null,
-          region: null,
+          country: r.countryCode ?? null,
+          region: r.stateProvince ?? null,
           postalCode: r.postalCode ?? null
         }));
 
