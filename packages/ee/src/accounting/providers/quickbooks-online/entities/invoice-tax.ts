@@ -4,7 +4,10 @@
 
 import { EPSILON, round, SCALE } from "@carbon/database/precision";
 import type { BillTaxLine } from "../../../core/bill-tax-plan";
-import { JournalEntrySyncError } from "../../../core/posting";
+import {
+  JournalEntrySyncError,
+  providerAuthFailure
+} from "../../../core/posting";
 import { resolveProviderTaxRate } from "../../../core/provider-tax";
 import type {
   SalesDocumentComponent,
@@ -117,6 +120,8 @@ function unavailable(
   reason: string,
   error: unknown
 ): JournalEntrySyncError {
+  const auth = providerAuthFailure(error);
+  if (auth) return new JournalEntrySyncError(auth);
   return new JournalEntrySyncError({
     errorCode: "UNMAPPED_TAX_CODES",
     warning: true,

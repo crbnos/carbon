@@ -6,9 +6,28 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { deleteEventSystemSubscriptionsByName } from "@carbon/database/event";
 import {
   ensureProviderSubscriptions,
+  getProviderIntegration,
   getSyncSubscriptionName,
-  ProviderID
+  ProviderID,
+  type ProviderIntegrationMetadata
 } from "@carbon/ee/accounting";
+
+/**
+ * The card's health: one read of the connected company. A revoked grant or a
+ * wrong environment showed Healthy while every sync failed.
+ */
+export async function quickbooksHealthcheck(
+  companyId: string,
+  metadata: Record<string, unknown>
+) {
+  const provider = getProviderIntegration(
+    getCarbonServiceRole(),
+    companyId,
+    ProviderID.QUICKBOOKS,
+    metadata as ProviderIntegrationMetadata
+  );
+  return await provider.validate();
+}
 
 /**
  * Install/settings-save hook: converge this company's `quickbooks-sync`

@@ -17,6 +17,7 @@ import {
   PostingSyncSettingsSchema
 } from "./models";
 import type { Accounting } from "./types";
+import { AccountingApiError, AccountingAuthError } from "./utils";
 
 const logger = getLogger("ee", "accounting");
 
@@ -697,7 +698,13 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // A customer, vendor or other record the document references did not
   // sync; the message names it and carries its reason. Fix that record, then
   // retry the document.
-  "DEPENDENCY_FAILED"
+  "DEPENDENCY_FAILED",
+  // The provider refused the connection itself (revoked or expired grant):
+  // reconnect the integration, then retry.
+  "AUTH_REVOKED",
+  // The provider refused this request (403): the connected user's role, the
+  // company it points at, or the environment.
+  "AUTH_FORBIDDEN"
 ] as const;
 
 export type JournalEntrySyncErrorCode =
@@ -1363,4 +1370,44 @@ export function runJournalEntryPreflight(args: {
     pushDate: journal.postingDate.slice(0, 10),
     ...(droppedDimensionValues ? { droppedDimensionValues } : {})
   };
+}
+
+/**
+ * The failure an operation records when the provider refused the connection
+ * rather than the record. Without it a revoked grant read as whatever the push
+ * was doing when it hit the provider: a tax-code problem, a missing customer.
+ * Null for any other error.
+ */
+export function providerAuthFailure(
+  error: unknown
+): JournalEntrySyncFailure | null {
+  const status =
+    error instanceof AccountingAuthError
+      ? 401
+      : error instanceof AccountingApiError
+        ? error.details.statusCode
+        : null;
+  if (status === 401) {
+    return {
+      errorCode: "AUTH_REVOKED",
+      warning: false,
+      message:
+        "The accounting connection was refused: reconnect the integration, then retry.",
+      metadata: {
+        cause: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  if (status === 403) {
+    return {
+      errorCode: "AUTH_FORBIDDEN",
+      warning: false,
+      message:
+        "The accounting provider refused access: check the connected user's role and the company the integration points at, or reconnect, then retry.",
+      metadata: {
+        cause: error instanceof Error ? error.message : String(error)
+      }
+    };
+  }
+  return null;
 }

@@ -21,13 +21,15 @@ import {
   isZeroJournal,
   JournalEntrySyncError,
   netJournalLinesPerAccount,
-  type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
+  type PostingSyncSettings,
+  providerAuthFailure,
   resolvePostingSyncSettings,
   runJournalEntryPreflight,
   toDebitSignedAmount
 } from "./posting";
 import type { Accounting } from "./types";
+import { AccountingApiError, AccountingAuthError } from "./utils";
 
 // ── Daily-consolidation aggregation ────────────────────────────────────────
 // One aggregated journal per posting date: signed amounts summed per account
@@ -1174,5 +1176,32 @@ describe("isBalancedJournal", () => {
       false
     );
     expect(isBalancedJournal([])).toBe(true);
+  });
+});
+
+describe("providerAuthFailure", () => {
+  const apiError = (statusCode: number) =>
+    new AccountingApiError("quickbooks", "query TaxCode", {
+      statusCode,
+      statusText: "refused"
+    });
+
+  // A revoked grant read as "Cannot read QuickBooks tax configuration"
+  // (UNMAPPED_TAX_CODES), sending the user to the Tax Rates tab.
+  it.each([
+    [
+      "a rejected refresh",
+      new AccountingAuthError("quickbooks", 400, "invalid_grant"),
+      "AUTH_REVOKED"
+    ],
+    ["a 401", apiError(401), "AUTH_REVOKED"],
+    ["a 403", apiError(403), "AUTH_FORBIDDEN"]
+  ])("files %s as a refused connection", (_, error, errorCode) => {
+    expect(providerAuthFailure(error)?.errorCode).toBe(errorCode);
+  });
+
+  it("leaves any other failure to the record", () => {
+    expect(providerAuthFailure(apiError(400))).toBeNull();
+    expect(providerAuthFailure(new Error("boom"))).toBeNull();
   });
 });

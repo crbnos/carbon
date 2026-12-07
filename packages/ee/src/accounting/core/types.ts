@@ -50,7 +50,11 @@ import type {
   SyncOperationTriggerSchema,
   SyncProviderID
 } from "./models";
-import { JournalEntrySyncError, type JournalEntrySyncFailure } from "./posting";
+import {
+  JournalEntrySyncError,
+  type JournalEntrySyncFailure,
+  providerAuthFailure
+} from "./posting";
 import {
   AccountingApiError,
   AccountingAuthError,
@@ -270,6 +274,14 @@ export function dependencyFailure(args: {
   skipped: boolean;
   cause: unknown;
 }): JournalEntrySyncFailure {
+  // A refused connection is the problem, not the record that met it.
+  const causeCode =
+    args.cause && typeof args.cause === "object" && "errorCode" in args.cause
+      ? String((args.cause as { errorCode: unknown }).errorCode)
+      : null;
+  if (causeCode === "AUTH_REVOKED" || causeCode === "AUTH_FORBIDDEN") {
+    return args.cause as JournalEntrySyncFailure;
+  }
   const reason =
     args.cause && typeof args.cause === "object" && "message" in args.cause
       ? String((args.cause as { message: unknown }).message)
@@ -278,10 +290,6 @@ export function dependencyFailure(args: {
         : args.skipped
           ? "its sync is turned off"
           : "no remote id was returned";
-  const causeCode =
-    args.cause && typeof args.cause === "object" && "errorCode" in args.cause
-      ? String((args.cause as { errorCode: unknown }).errorCode)
-      : null;
   return {
     errorCode: "DEPENDENCY_FAILED",
     warning: true,
@@ -526,6 +534,8 @@ export function getPushedVersion(localEntity: unknown): string | undefined {
  */
 export function toSyncResultError(err: unknown): unknown {
   if (err instanceof JournalEntrySyncError) return err.failure;
+  const auth = providerAuthFailure(err);
+  if (auth) return auth;
   return err instanceof Error ? err.message : String(err);
 }
 
