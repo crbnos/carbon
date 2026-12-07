@@ -537,6 +537,14 @@ function reconcilePayment(input: ReconcileEntityInput): ReconcileDecision {
   if (input.hasLiveOperation) {
     return nothing("payment already has a recorded push operation");
   }
+  if (
+    !input.hasMappingWithExternalId &&
+    isHeldForGoLive(snapshot.postingDate, input.context)
+  ) {
+    return nothing(
+      "dated before the go-live date: Send history from go-live date sends it"
+    );
+  }
   // A Completed push with no link left (cleared by "Start fresh", or a
   // phantom success) is unfinished: push again, and the provider's replay of
   // the same request links it.

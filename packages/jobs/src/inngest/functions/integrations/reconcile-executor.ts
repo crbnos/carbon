@@ -78,7 +78,10 @@ const SNAPSHOT_TABLES: Record<
   // No `type` column to read: unlike a charge, every reimbursement is
   // document-shaped, so there is nothing to discriminate per row.
   reimbursement: { table: "reimbursement", columns: "id, status, updatedAt" },
-  payment: { table: "payment", columns: "id, status, updatedAt" },
+  payment: {
+    table: "payment",
+    columns: "id, status, updatedAt, postingDate"
+  },
   customer: { table: "customer", columns: "id, updatedAt" },
   vendor: { table: "supplier", columns: "id, updatedAt" },
   item: { table: "item", columns: "id, updatedAt" },

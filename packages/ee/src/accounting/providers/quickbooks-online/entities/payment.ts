@@ -375,7 +375,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     if (heldFor) {
       throw new JournalEntrySyncError({
         errorCode: "UNSYNCED_DOCUMENT",
-        message: `The settled ${label} is dated before the go-live date ${heldFor}, so it is not sent on its own: send it with "Send history from go-live date", and this payment follows`,
+        message: `The settled ${label} is dated before the go-live date ${heldFor}, so it is not sent on its own. While it is still open, "Send history from go-live date" sends it and this payment follows; otherwise record this payment in QuickBooks Online`,
         warning: true,
         metadata: {
           targetDocumentId: context.targetDocumentId,

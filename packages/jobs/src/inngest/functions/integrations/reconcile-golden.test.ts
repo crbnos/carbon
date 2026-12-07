@@ -1019,3 +1019,19 @@ describe("payment whose push link is gone", () => {
     ).toEqual(["nothing"]);
   });
 });
+
+it("holds back a payment dated before the go-live date, unless the history send asks", () => {
+  const payment = (context: ReconcileContext) =>
+    computeReconcileDecision(
+      input({
+        entityType: "payment",
+        snapshot: { status: "Posted", postingDate: "2026-11-04" },
+        context
+      })
+    ).actions.map((action) => action.kind);
+  const goLive = { ...baseContext, goLiveDate: "2026-12-07" };
+  expect(payment(goLive)).toEqual(["nothing"]);
+  expect(payment({ ...goLive, includeBeforeGoLive: true })).toEqual([
+    "enqueue"
+  ]);
+});
