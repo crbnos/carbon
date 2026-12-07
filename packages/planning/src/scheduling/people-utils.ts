@@ -33,12 +33,19 @@ export type PeopleAbsenceRow = {
   shiftId: string | null;
 };
 
-type DaySegment = { start: number; end: number; dateKey: string };
+/** Part of one window (`source`, its index) on one day. */
+type DaySegment = {
+  start: number;
+  end: number;
+  dateKey: string;
+  source: number;
+};
 
 /** Split a window at local-midnight boundaries into per-day segments. */
 function splitWindowByLocalDays(
   window: CalendarWindow,
-  timeZone: string
+  timeZone: string,
+  source: number
 ): DaySegment[] {
   const segments: DaySegment[] = [];
   let cursor = window.start;
@@ -49,7 +56,7 @@ function splitWindowByLocalDays(
     const { dateKey, end: nextMidnight } = localDayOf(cursor, timeZone);
     const segmentEnd = nextMidnight < window.end ? nextMidnight : window.end;
     if (segmentEnd > cursor) {
-      segments.push({ start: cursor, end: segmentEnd, dateKey });
+      segments.push({ start: cursor, end: segmentEnd, dateKey, source });
     }
     cursor = segmentEnd;
   }
@@ -58,30 +65,37 @@ function splitWindowByLocalDays(
 
 /**
  * A person's window by the day the roster dates it. A shift belongs to the day
- * it starts, its hours past midnight too. A run longer than a day is
- * back-to-back shifts merged into one, so the clock splits it.
+ * it starts, its hours past midnight too. A person's shifts are windows of
+ * their own (`expandEmployeeShifts`); a run longer than a day is a calendar
+ * with no shifts, so the clock splits it.
  */
 function splitWindowByRosterDays(
   window: CalendarWindow,
-  timeZone: string
+  timeZone: string,
+  source: number
 ): DaySegment[] {
   if (window.end - window.start > DAY_MS) {
-    return splitWindowByLocalDays(window, timeZone);
+    return splitWindowByLocalDays(window, timeZone, source);
   }
   const { dateKey } = localDayOf(window.start, timeZone);
-  return [{ start: window.start, end: window.end, dateKey }];
+  return [{ start: window.start, end: window.end, dateKey, source }];
 }
 
-/** Re-join adjacent kept segments into windows. */
+/**
+ * Re-join the kept segments of each window. Two windows that touch stay two:
+ * each shift keeps the day it starts.
+ */
 function mergeSegments(segments: DaySegment[]): CalendarWindow[] {
   const result: CalendarWindow[] = [];
+  let prevSource = -1;
   for (const segment of segments) {
     const prev = result[result.length - 1];
-    if (prev && prev.end === segment.start) {
+    if (prev && prevSource === segment.source && prev.end === segment.start) {
       prev.end = segment.end;
     } else {
       result.push({ start: segment.start, end: segment.end });
     }
+    prevSource = segment.source;
   }
   return result;
 }
@@ -175,8 +189,8 @@ export function subtractDates(
 ): CalendarWindow[] {
   if (dates.size === 0) return windows;
   const kept: DaySegment[] = [];
-  for (const window of windows) {
-    for (const segment of splitWindowByLocalDays(window, timeZone)) {
+  for (const [index, window] of windows.entries()) {
+    for (const segment of splitWindowByLocalDays(window, timeZone, index)) {
       if (!dates.has(segment.dateKey)) {
         kept.push(segment);
       }
@@ -217,7 +231,9 @@ export function subtractAbsences(
   if (absentDates.size === 0) return windows;
   return mergeSegments(
     windows
-      .flatMap((window) => splitWindowByRosterDays(window, timeZone))
+      .flatMap((window, index) =>
+        splitWindowByRosterDays(window, timeZone, index)
+      )
       .filter((segment) => !absentDates.has(segment.dateKey))
   );
 }
@@ -249,27 +265,9 @@ export function buildOvertimeByEmployee(
   return map;
 }
 
-/** Sort + merge overlapping/touching windows (never mutates the input). */
-function normalizeWindows(windows: CalendarWindow[]): CalendarWindow[] {
-  const sorted = windows
-    .map((w) => ({ start: w.start, end: w.end }))
-    .sort((a, b) => a.start - b.start);
-  const out: CalendarWindow[] = [];
-  for (const window of sorted) {
-    const prev = out[out.length - 1];
-    if (prev && window.start <= prev.end) {
-      if (window.end > prev.end) prev.end = window.end;
-    } else {
-      out.push(window);
-    }
-  }
-  return out;
-}
-
 /**
  * Authorized overtime = a longer day: each overtime date's LAST window is
- * extended by that day's hours (an extension that reaches into a following
- * window merges with it). Dates where the person has no window (absent, not
+ * extended by that day's hours, up to the start of the person's next shift. Dates where the person has no window (absent, not
  * working) get no extension. Empty map returns the input untouched.
  */
 export function extendWindowsByOvertime(
@@ -281,7 +279,9 @@ export function extendWindowsByOvertime(
 
   const lastWindowIndexByDate = new Map<string, number>();
   windows.forEach((window, index) => {
-    const { dateKey } = splitWindowByRosterDays(window, timeZone).at(-1)!;
+    const { dateKey } = splitWindowByRosterDays(window, timeZone, index).at(
+      -1
+    )!;
     const current = lastWindowIndexByDate.get(dateKey);
     if (current === undefined || window.end > windows[current]!.end) {
       lastWindowIndexByDate.set(dateKey, index);
@@ -292,10 +292,15 @@ export function extendWindowsByOvertime(
   for (const [dateKey, hours] of overtimeByDate) {
     const index = lastWindowIndexByDate.get(dateKey);
     if (hours > 0 && index !== undefined) {
-      extended[index]!.end += hours * HOUR_MS;
+      const window = extended[index]!;
+      // Up to the next shift at most: its hours are that shift's already.
+      const next = windows
+        .filter((other) => other.start >= window.end)
+        .reduce((first, other) => Math.min(first, other.start), Infinity);
+      window.end = Math.min(window.end + hours * HOUR_MS, next);
     }
   }
-  return normalizeWindows(extended);
+  return extended.sort((a, b) => a.start - b.start);
 }
 
 /** One station's share of a person's day, in row order. */
@@ -357,8 +362,8 @@ export function clipWindowsToStation(
 
   // chronological day segments, grouped per local date
   const segmentsByDate = new Map<string, DaySegment[]>();
-  for (const window of windows) {
-    for (const segment of splitWindowByRosterDays(window, timeZone)) {
+  for (const [index, window] of windows.entries()) {
+    for (const segment of splitWindowByRosterDays(window, timeZone, index)) {
       if (!dates.has(segment.dateKey)) continue;
       const list = segmentsByDate.get(segment.dateKey) ?? [];
       list.push(segment);
@@ -420,7 +425,8 @@ export function clipWindowsToStation(
         kept.push({
           start: startMs,
           end: startMs + takeMs,
-          dateKey
+          dateKey,
+          source: segment.source
         });
         toKeep -= takeMs;
       }

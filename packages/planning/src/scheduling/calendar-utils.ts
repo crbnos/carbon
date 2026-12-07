@@ -111,15 +111,24 @@ function clip(
   return e > s ? { start: s, end: e } : null;
 }
 
-/** Merge raw ms intervals into disjoint, chronologically sorted windows. */
+/**
+ * Merge raw ms intervals into disjoint, chronologically sorted windows. With
+ * `keepShifts` each shift stays a window of its own, so a person's shift
+ * keeps the day it starts: one that overlaps the shift before it starts where
+ * that one ends, and nothing is joined.
+ */
 function mergeIntervals(
-  intervals: { start: number; end: number }[]
+  intervals: { start: number; end: number }[],
+  { keepShifts = false }: { keepShifts?: boolean } = {}
 ): CalendarWindow[] {
   const sorted = [...intervals].sort((a, b) => a.start - b.start);
   const result: CalendarWindow[] = [];
   for (const i of sorted) {
     const prev = result[result.length - 1];
-    if (prev && i.start <= prev.end) {
+    if (keepShifts) {
+      const start = prev ? Math.max(i.start, prev.end) : i.start;
+      if (i.end > start) result.push({ start, end: i.end });
+    } else if (prev && i.start <= prev.end) {
       if (i.end > prev.end) {
         prev.end = i.end;
       }
@@ -137,12 +146,15 @@ function mergeIntervals(
  * - Empty `shifts` => one 24x7 window covering the whole range (a person with
  *   no shift assignment is always available).
  * - An overnight shift row (endTime <= startTime) runs into the next day.
+ * - `keepShifts`: each shift is a window of its own (`mergeIntervals`), as a
+ *   person's roster needs. A work center's touching shifts join.
  */
 export function expandCalendar(
   shifts: CalendarShiftRow[],
   rangeStart: number,
   rangeEnd: number,
-  timezone = "UTC"
+  timezone = "UTC",
+  options: { keepShifts?: boolean } = {}
 ): CalendarWindow[] {
   if (rangeEnd <= rangeStart) {
     return [];
@@ -174,7 +186,7 @@ export function expandCalendar(
     day = nextDay;
   }
 
-  return mergeIntervals(intervals);
+  return mergeIntervals(intervals, options);
 }
 
 /**
@@ -195,7 +207,8 @@ export function unionWindows(
 
 /**
  * Each person's availability from their shift rows: every shift expanded over
- * the range in its own timezone, unioned. A person with no rows is absent.
+ * the range in its own timezone, each a window of its own so it keeps the day
+ * it starts on. A person with no rows is absent.
  */
 export function expandEmployeeShifts(
   rows: (CalendarShiftRow & { employeeId: string; timezone: string })[],
@@ -219,10 +232,13 @@ export function expandEmployeeShifts(
   }
   const windowsByEmployee = new Map<string, CalendarWindow[]>();
   for (const [employeeId, byTz] of shiftsByEmployee) {
-    const lists = Array.from(byTz.entries()).map(([tz, shifts]) =>
-      expandCalendar(shifts, rangeStart, rangeEnd, tz)
+    const windows = Array.from(byTz.entries()).flatMap(([tz, shifts]) =>
+      expandCalendar(shifts, rangeStart, rangeEnd, tz, { keepShifts: true })
     );
-    windowsByEmployee.set(employeeId, unionWindows(lists));
+    windowsByEmployee.set(
+      employeeId,
+      mergeIntervals(windows, { keepShifts: true })
+    );
   }
   return windowsByEmployee;
 }

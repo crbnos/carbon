@@ -4,7 +4,7 @@
 
 import { CalendarDateTime } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import type { CalendarWindow } from "./calendar-utils.ts";
+import { type CalendarWindow, expandEmployeeShifts } from "./calendar-utils.ts";
 import {
   buildAbsencesByEmployee,
   buildAssignmentsByEmployee,
@@ -476,5 +476,65 @@ describe("a night shift belongs to the day it starts, as the roster dates it", (
   it("is missed whole by someone absent that day", () => {
     expect(subtractAbsences(night, new Set([thursday]), TZ)).toEqual([]);
     expect(subtractAbsences(night, new Set([friday]), TZ)).toEqual(night);
+  });
+});
+
+describe("a night shift and the next day's shift stay on their own days", () => {
+  const thursday = "2026-01-15";
+  const friday = "2026-01-16";
+  // Thursday 22:00 to Friday 06:00 local, then Friday's own shift
+  const shifts = (fridayStart: string, fridayEnd: string) =>
+    expandEmployeeShifts(
+      [
+        { dayOfWeek: 4, startTime: "22:00", endTime: "06:00" },
+        { dayOfWeek: 5, startTime: fridayStart, endTime: fridayEnd }
+      ].map((shift) => ({ ...shift, employeeId: "ann", timezone: TZ })),
+      jan6amUTC(12, 6),
+      jan6amUTC(19, 6)
+    ).get("ann")!;
+  const atStation = (windows: CalendarWindow[], date: string) =>
+    winTimes(
+      clipWindowsToStation(windows, "wc", new Set([date]), undefined, TZ)
+    );
+
+  it("when one starts as the other ends", () => {
+    const windows = shifts("06:00", "14:00");
+    expect(atStation(windows, thursday)).toEqual([
+      [jan6amUTC(16, 4), jan6amUTC(16, 12)]
+    ]);
+    expect(atStation(windows, friday)).toEqual([
+      [jan6amUTC(16, 12), jan6amUTC(16, 20)]
+    ]);
+    expect(winTimes(subtractAbsences(windows, new Set([friday]), TZ))).toEqual([
+      [jan6amUTC(16, 4), jan6amUTC(16, 12)]
+    ]);
+  });
+
+  it("when the night shift's overtime runs up to the next shift", () => {
+    const windows = extendWindowsByOvertime(
+      shifts("08:00", "16:00"),
+      new Map([[thursday, 2]]),
+      TZ
+    );
+    expect(atStation(windows, thursday)).toEqual([
+      [jan6amUTC(16, 4), jan6amUTC(16, 14)]
+    ]);
+    expect(atStation(windows, friday)).toEqual([
+      [jan6amUTC(16, 14), jan6amUTC(16, 22)]
+    ]);
+  });
+
+  it("when the overtime runs into the next shift, its hours are counted once", () => {
+    const windows = extendWindowsByOvertime(
+      shifts("07:00", "15:00"),
+      new Map([[thursday, 2]]),
+      TZ
+    );
+    expect(atStation(windows, thursday)).toEqual([
+      [jan6amUTC(16, 4), jan6amUTC(16, 13)]
+    ]);
+    expect(atStation(windows, friday)).toEqual([
+      [jan6amUTC(16, 13), jan6amUTC(16, 21)]
+    ]);
   });
 });
