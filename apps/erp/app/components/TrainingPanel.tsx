@@ -35,7 +35,7 @@ export default function TrainingPanel({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
+          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
           className="fixed bottom-4 right-4 w-[380px] rounded-lg border bg-background shadow-lg z-40 overflow-hidden max-md:inset-x-2 max-md:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] max-md:z-[60] max-md:w-auto max-md:max-w-none max-md:max-h-[85dvh] max-md:overflow-y-auto"
         >
           <div className="relative aspect-video w-full bg-muted">

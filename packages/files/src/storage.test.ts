@@ -159,7 +159,14 @@ describe("safeStorageFileName", () => {
     ["a fragment", "Drawing #3.pdf", "Drawing 3.pdf"],
     ["a query", "what?.pdf", "what.pdf"],
     ["a percent sign", "50%.pdf", "50.pdf"],
-    ["an encoded dot-dot", "%2e%2e", "2e2e"]
+    ["an encoded dot-dot", "%2e%2e", "2e2e"],
+    [
+      "an em dash",
+      "Fire Safety Induction — Staff.pdf",
+      "Fire Safety Induction Staff.pdf"
+    ],
+    ["accented letters", "Révision été.pdf", "Revision ete.pdf"],
+    ["a control character", "a\u0001.pdf", "a.pdf"]
   ])("keeps a name with %s usable", (_, name, safe) => {
     expect(safeStorageFileName(name)).toBe(safe);
   });
@@ -169,7 +176,8 @@ describe("safeStorageFileName", () => {
     ["a trailing slash", "dir/"],
     ["a dot", "."],
     ["a dot-dot", ".."],
-    ["a control character", "a\u0001.pdf"]
+    ["only characters storage refuses", "図面"],
+    ["nothing storage keeps before its extension", "図面.pdf"]
   ])("refuses %s", (_, name) => {
     expect(safeStorageFileName(name)).toBeNull();
   });

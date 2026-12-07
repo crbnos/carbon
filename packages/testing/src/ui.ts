@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { formatDate } from "@carbon/utils/date";
 import { faker } from "@faker-js/faker/locale/en";
 import {
+  errors,
   expect,
   type Locator,
   type Page,
@@ -228,30 +229,133 @@ function saveEnded(): boolean {
 
 /**
  * Runs in the page. True once the page is hydrated, React Router has no
- * navigation, reload or fetcher in flight, and no part of the page says it is busy. The framework puts its router on
- * `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator` in
- * @carbon/react) starts in a microtask, so this never reads the gap before it.
+ * navigation, reload or fetcher in flight, React has put the router's
+ * location on screen, the query cache (`window.clientCache`) loads and saves
+ * nothing, and no part of the page says it is busy. Else false, with what
+ * keeps the app busy on `window.__carbonTestBusy`, which a wait that runs
+ * out reports. The framework puts its router
+ * on `window.__reactRouterDataRouter`. A held revalidation (`useRevalidator`
+ * in @carbon/react) starts in a microtask, so this never reads the gap before
+ * it.
+ *
+ * React Router changes the URL and goes idle first, then renders the page in a
+ * transition: until React commits it, the page shows the last location, whose
+ * links still point where they did. `AppState` sets `data-app-location` to the
+ * key of the location it commits.
  */
-function isAppIdle(): boolean {
-  // A literal: the function runs in the page, without this module.
-  if (!document.documentElement.hasAttribute("data-app-hydrated")) return false;
-  const router = Reflect.get(window, "__reactRouterDataRouter");
-  if (!router) return false;
-  const { navigation, revalidation, fetchers } = router.state;
-  if (navigation.state !== "idle" || revalidation !== "idle") return false;
-  for (const fetcher of fetchers.values()) {
-    if (fetcher.state !== "idle") return false;
+function appIdle(): boolean {
+  // Inside: the function runs in the page, without this module.
+  function appBusyWith(): string {
+    const html = document.documentElement;
+    if (!html.hasAttribute("data-app-hydrated")) return "hydrating";
+    const router = Reflect.get(window, "__reactRouterDataRouter");
+    if (!router) return "no router on the page";
+    const { navigation, revalidation, fetchers, location } = router.state;
+    if (navigation.state !== "idle")
+      return `navigation ${navigation.state} to ${navigation.location?.pathname}`;
+    if (revalidation !== "idle") return `revalidation ${revalidation}`;
+    if (html.getAttribute("data-app-location") !== location.key)
+      return `React has not shown ${location.pathname} yet`;
+    for (const [key, fetcher] of fetchers) {
+      if (fetcher.state !== "idle")
+        return `fetcher ${key} ${fetcher.state} ${fetcher.formMethod ?? ""} ${fetcher.formAction ?? ""}`;
+    }
+    // What a page reads after it renders (a picker's options, the batches a
+    // field checks a number against) goes through the apps' query cache. A
+    // field left before its list arrived turned a valid batch down.
+    const cache = Reflect.get(window, "clientCache");
+    const [query] =
+      cache?.getQueryCache().findAll({ fetchStatus: "fetching" }) ?? [];
+    if (query) return `query ${JSON.stringify(query.queryKey)} loading`;
+    if (cache?.isMutating()) return "a mutation saving";
+    // A part that saves without the router says so itself.
+    const busy = document.querySelector('[aria-busy="true"]');
+    if (!busy) return "";
+    const testId = busy.getAttribute("data-testid");
+    return `${busy.tagName.toLowerCase()}${testId ? ` ${testId}` : ""} is busy`;
   }
-  // A part that saves without the router says so itself.
-  return document.querySelector('[aria-busy="true"]') === null;
+  const busy = appBusyWith();
+  Reflect.set(window, "__carbonTestBusy", busy);
+  return busy === "";
+}
+
+/**
+ * Runs in the page, on a control about to be tapped. Resolves with "" once
+ * it can take the click, or with what stops it when `timeout` runs out. It
+ * looks every frame; Playwright's click looks again only after a back-off.
+ * A toast over it is closed, as a person closes one in their way. What else
+ * covers it, or a control drawn again, is left to the click to wait out.
+ */
+function untilTappable(control: Element, timeout: number): Promise<string> {
+  const end = performance.now() + timeout;
+  const blocker = (): string => {
+    if (!control.isConnected) return "";
+    if (
+      (control instanceof HTMLButtonElement && control.disabled) ||
+      control.getAttribute("aria-disabled") === "true"
+    )
+      return "it is disabled";
+    const box = control.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    // Off the screen: the click scrolls to it, then checks.
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return "";
+    const top = document.elementFromPoint(x, y);
+    const toast = top?.closest("[data-sonner-toast]");
+    if (!toast || control.contains(top)) return "";
+    toast.querySelector<HTMLElement>("[data-close-button]")?.click();
+    return "a toast lies over it";
+  };
+  return new Promise((resolve) => {
+    const look = () => {
+      const why = blocker();
+      if (!why || performance.now() > end) resolve(why);
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
+}
+
+/**
+ * Runs in the page. True once nothing the app saves is in flight: no
+ * navigation, no fetcher posting, no query-cache mutation. A page that is not
+ * the app yet has nothing to wait for. Opening a page through the router
+ * while a fetcher posts leaves that fetcher "submitting" for good, where a
+ * full page load dropped it, so `idle` would never pass after.
+ */
+function nothingSaving(): boolean {
+  // Inside: the function runs in the page, without this module.
+  function savingNow(): string {
+    const router = Reflect.get(window, "__reactRouterDataRouter");
+    const html = document.documentElement;
+    if (!router || !html.hasAttribute("data-app-hydrated")) return "";
+    const { navigation, fetchers } = router.state;
+    if (navigation.state !== "idle")
+      return `navigation ${navigation.state} to ${navigation.location?.pathname}`;
+    for (const [key, fetcher] of fetchers) {
+      if (fetcher.state === "submitting")
+        return `fetcher ${key} posting to ${fetcher.formAction ?? ""}`;
+    }
+    const cache = Reflect.get(window, "clientCache");
+    return cache?.isMutating() ? "a mutation saving" : "";
+  }
+  const busy = savingNow();
+  Reflect.set(window, "__carbonTestBusy", busy);
+  return busy === "";
 }
 
 /**
  * Runs in the page. Opens `to` (a path with its query) through the app's own
  * router, as a link a person follows would, and says whether that stands for
- * a page load: "loaded", or "reload" when the router could not go there (no
- * hydrated app, a navigation held back, a redirect), or when it stayed on the
- * same route, whose forms could still hold what was typed.
+ * a page load: "loaded", or "reload" when the router went nowhere (no
+ * hydrated app, a navigation held back, a redirect to another document), or
+ * showed the route already open for another record, whose forms could still
+ * hold what they took from the last one.
+ *
+ * The page already open would stay mounted and keep what the last visit left:
+ * an open dialog, a form's values, a wizard's step. Record actions open their
+ * record's page before each step, mostly the page already open. It is left
+ * for the app's home first, as a person would, and then mounted afresh.
  */
 async function openInApp(to: string): Promise<"loaded" | "reload"> {
   // A literal: the function runs in the page, without this module.
@@ -259,7 +363,16 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
   if (!router || !document.documentElement.hasAttribute("data-app-hydrated"))
     return "reload";
   const leaf = () => router.state.matches.at(-1)?.route.id;
+  // Every navigation the router makes, to the same path too, is a new key:
+  // false when it went nowhere.
+  const go = async (path: string) => {
+    const { key } = router.state.location;
+    await router.navigate(path);
+    return router.state.location.key !== key;
+  };
   const from = leaf();
+  const { pathname, search } = router.state.location;
+  const want = new URL(to, location.origin);
   // A page load starts with no toasts; the last page's would stay over this
   // one (one the mouse rests on never times out). Closed as a person closes
   // them, before the new page shows its own.
@@ -267,11 +380,10 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
     "[data-sonner-toast] [data-close-button]"
   ))
     close.click();
-  await router.navigate(to);
-  const want = new URL(to, location.origin);
-  const { pathname, search } = router.state.location;
-  if (pathname + search !== want.pathname + want.search) return "reload";
-  return leaf() === from ? "reload" : "loaded";
+  const again = pathname + search === want.pathname + want.search;
+  if (again && (!(await go("/x")) || leaf() === from)) return "reload";
+  if (!(await go(to))) return "reload";
+  return !again && leaf() === from ? "reload" : "loaded";
 }
 
 /** Opens the app's pages: `app.goto("/x/part/new")`. */
@@ -324,11 +436,18 @@ class PageApp implements App {
     if (at.startsWith("http")) {
       // As `page.goto` reads it: a path is the ERP's, from any app's page.
       const target = new URL(path, this.baseURL);
-      const opened =
-        target.origin === new URL(at).origin &&
-        (await page.evaluate(openInApp, target.pathname + target.search)) ===
-          "loaded";
-      if (opened) return;
+      if (target.origin === new URL(at).origin) {
+        // A save the last step started finishes first: a full page load
+        // would cut it off too.
+        await until(page, nothingSaving, {
+          message: `a save was still running when opening ${path}`
+        });
+        const opened = await page.evaluate(
+          openInApp,
+          target.pathname + target.search
+        );
+        if (opened === "loaded") return;
+      }
     }
     await page.goto(path);
   }
@@ -370,6 +489,46 @@ const poll = <T>(
     },
     { intervals: [25, 50, 100], ...options }
   );
+
+/**
+ * Waits until `check`, run in the page on every frame, returns true: the next
+ * step starts within a frame of the app being ready. A full page load runs it
+ * again in the new page. A wait that runs out says what `check` left on
+ * `window.__carbonTestBusy`, if anything.
+ */
+async function until(
+  page: Page,
+  check: () => boolean,
+  { message, timeout = ANSWER_TIMEOUT }: { message: string; timeout?: number }
+) {
+  try {
+    await page.waitForFunction(check, undefined, { timeout });
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+    const busy = await page
+      .evaluate(() => Reflect.get(window, "__carbonTestBusy"))
+      .catch(() => undefined);
+    throw new Error(busy ? `${message}: ${busy}` : message, { cause: error });
+  }
+}
+
+/** Clicks `control` once it can take the click. */
+async function tap(control: Locator) {
+  await tappable(control);
+  await control.click();
+}
+
+/** Waits until `control` can take a click (`untilTappable`). */
+async function tappable(control: Locator) {
+  const blocker = await control
+    .evaluate(untilTappable, ANSWER_TIMEOUT)
+    // A page that loads anew mid-wait: the click finds the control in it.
+    .catch((error: unknown) => {
+      if (error instanceof errors.TimeoutError) throw error;
+      return "";
+    });
+  if (blocker) throw new Error(`${control} cannot be tapped: ${blocker}`);
+}
 
 /** The app as a test uses it in `page`; `scope` narrows every lookup to a
  *  dialog or form. */
@@ -435,7 +594,7 @@ class PageUi implements Scope {
         ).toHaveAccessibleName(/\S/);
         if (options.waitForSubmission) return this.answered(id, locator);
         const leaving = page.url();
-        await locator.click();
+        await tap(locator);
         if (!options.waitForPage) return;
         await poll(() => page.url(), {
           message: `${id} opened no other page`,
@@ -519,7 +678,7 @@ class PageUi implements Scope {
     const leaves =
       href !== null && new URL(href, page.url()).pathname !== leaving;
     if (saves) await this.answered(name, control);
-    else await control.click();
+    else await tap(control);
     if (leaves) {
       await poll(() => new URL(page.url()).pathname, {
         message: `${name} did not leave ${leaving}`,
@@ -535,10 +694,9 @@ class PageUi implements Scope {
   ) {
     await this.idle();
     const chooser = this.page.waitForEvent("filechooser");
-    await this.scope
-      .getByRole("button", byName(withShortcut(name)))
-      .first()
-      .click();
+    await tap(
+      this.scope.getByRole("button", byName(withShortcut(name))).first()
+    );
     await (await chooser).setFiles(file);
     await this.idle();
   }
@@ -585,7 +743,7 @@ class PageUi implements Scope {
   async upload(label: string, file: UploadFile) {
     await this.idle();
     const choosing = this.page.waitForEvent("filechooser");
-    await this.scope.getByLabel(labelled(label)).click();
+    await tap(this.scope.getByLabel(labelled(label)));
     await (
       await choosing
     ).setFiles({
@@ -606,7 +764,7 @@ class PageUi implements Scope {
     const downloading = page.waitForEvent("download", {
       timeout: ANSWER_TIMEOUT
     });
-    await control.click();
+    await tap(control);
     const file = await downloading;
     const failure = await file.failure();
     if (failure) throw new Error(`${name} downloaded nothing: ${failure}`);
@@ -641,7 +799,7 @@ class PageUi implements Scope {
     const opening = page.context().waitForEvent("page", {
       timeout: ANSWER_TIMEOUT
     });
-    await control.click();
+    await tap(control);
     const at = (await requested).url();
     const response = await page.request.get(at);
     await (await opening).close();
@@ -656,7 +814,7 @@ class PageUi implements Scope {
   async search(label: string, text: string) {
     await this.idle();
     const box = this.scope.getByRole("combobox", byName(labelled(label)));
-    await box.click();
+    await tap(box);
     await box.pressSequentially(text);
   }
 
@@ -682,7 +840,7 @@ class PageUi implements Scope {
           .getByRole("cell")
       )
       .nth(await at());
-    await cell.click();
+    await tap(cell);
     const box = cell.getByRole("textbox");
     await box.fill(String(value));
     await box.press("Tab");
@@ -797,22 +955,23 @@ class PageUi implements Scope {
   // A loaded machine can take seconds to settle a page; waiting costs nothing
   // once it has.
   private async settled(timeout = ANSWER_TIMEOUT) {
-    await poll(() => this.page.evaluate(isAppIdle), {
+    await until(this.page, appIdle, {
       message: "the app never became idle",
       timeout
-    }).toBe(true);
+    });
   }
 
   /** Taps `control`, then waits for the save it starts and the reload after. */
   private async answered(what: string, control: Locator) {
     const { page } = this;
+    // First: closing a toast over the control is a click too.
+    await tappable(control);
     // Set in the page before the tap, so it sees the tap's click first.
     await page.evaluate(watchSave);
     await control.click();
-    await poll(() => page.evaluate(saveEnded), {
-      message: `${what} saved nothing (a field error?)`,
-      timeout: ANSWER_TIMEOUT
-    }).toBe(true);
+    await until(page, saveEnded, {
+      message: `${what} saved nothing (a field error?)`
+    });
     await this.idle();
   }
 
@@ -860,7 +1019,7 @@ async function fillField(
   if (value === any) throw new Error(`${label} is not a picker`);
   switch (role) {
     case "switch":
-      if ((await control.isChecked()) !== value) await control.click();
+      if ((await control.isChecked()) !== value) await tap(control);
       break;
     case "spinbutton":
       await fillDate(group, String(value), label);
@@ -937,15 +1096,29 @@ async function pick(
   // Read the name first: an open popover hides the rest of the page.
   const popoverId = await trigger.getAttribute("aria-controls");
   if (!popoverId) throw new Error(`${label}: its trigger names no popover`);
-  await trigger.click();
+  await tap(trigger);
+  let clickedAt = Date.now();
   const popover = page.locator(`[id="${popoverId}"]`);
   const search = popover.getByRole("combobox");
   const options = popover.getByRole("option");
   // Some lists show nothing until searched (the people pickers): a person
   // types the name they are after first.
-  await poll(async () => (await options.count()) + (await search.count()), {
-    message: `${label} lists nothing`
-  }).toBeGreaterThan(0);
+  await poll(
+    async () => {
+      // A click while the page still draws itself (a field taking focus) can
+      // leave the list shut: a person who sees it still shut a moment later
+      // clicks it again. Sooner, the list may only be opening.
+      if (
+        Date.now() - clickedAt > 1000 &&
+        (await trigger.getAttribute("aria-expanded")) === "false"
+      ) {
+        await trigger.click();
+        clickedAt = Date.now();
+      }
+      return (await options.count()) + (await search.count());
+    },
+    { message: `${label} lists nothing` }
+  ).toBeGreaterThan(0);
   if (value !== any && (await search.count()) > 0) {
     await search.fill(String(value));
   }

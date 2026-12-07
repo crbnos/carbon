@@ -1073,7 +1073,7 @@ export const JobOperation = ({
               aria-label={t`Whole batch`}
               onClick={() => setParams({ scope: "" })}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,transform] active:scale-[0.98]",
+                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,scale] active:scale-[0.98]",
                 scope === "batch"
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -1099,7 +1099,7 @@ export const JobOperation = ({
                   aria-pressed={scope === "job"}
                   aria-label={t`Choose a job`}
                   className={cn(
-                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,transform] active:scale-[0.98]",
+                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,scale] active:scale-[0.98]",
                     scope === "job"
                       ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground"

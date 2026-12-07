@@ -487,6 +487,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <Document mode="dark" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

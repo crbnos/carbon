@@ -1996,6 +1996,7 @@ const InspectionMeasurementGrid = ({
   return (
     <div
       ref={gridRef}
+      aria-busy={isBusy || undefined}
       onKeyDownCapture={onGridKeyDownCapture}
       onPasteCapture={onPasteCapture}
       onClickCapture={(event) => {

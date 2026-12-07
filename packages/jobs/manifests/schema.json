@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261204094702",
+  "schemaVersion": "20261207134800",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-07T11:09:09.349Z",
+  "exportedAt": "2026-12-07T13:49:49.343Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -6425,6 +6425,31 @@
         "scrapReasonId",
         "inspectionId",
         "inspectionSampleId"
+      ]
+    },
+    {
+      "name": "productionRecord",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "version",
+        "status",
+        "formatVersion",
+        "snapshot",
+        "snapshotHash",
+        "factsHash",
+        "correctionReason",
+        "previousRecordId",
+        "reviewedBy",
+        "reviewedAt",
+        "confirmedBy",
+        "confirmedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {

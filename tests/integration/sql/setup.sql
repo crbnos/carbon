@@ -23,6 +23,8 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO "companyGroup" (id, name, "createdBy") VALUES ('sql-tests', 'SQL tests', 'system');
 INSERT INTO "company" (id, name, "companyGroupId", "baseCurrencyCode")
   VALUES ('sql-tests', 'SQL tests', 'sql-tests', 'USD');
+-- A company's settings row, as every company has: the document numbering reads it.
+INSERT INTO "companySettings" (id) VALUES ('sql-tests');
 INSERT INTO "user" (id, email) VALUES ('sql-tests-user', 'employee@sql-tests.invalid');
 INSERT INTO "userToCompany" ("userId", "companyId", role) VALUES ('sql-tests-user', 'sql-tests', 'employee');
 INSERT INTO "employeeType" (id, name, "companyId") VALUES ('sql-tests-role', 'SQL tests', 'sql-tests');

@@ -186,6 +186,13 @@ export const DOCUMENT_EDIT_RECORDS: Record<
     readableId: "nonConformanceId",
     isLocked: isIssueLocked,
     notesColumn: "content"
+  },
+  // One edit per job, for the live record and every version; never locked.
+  productionRecord: {
+    table: "job",
+    readableId: "jobId",
+    isLocked: () => false,
+    notesColumn: null
   }
 };
 

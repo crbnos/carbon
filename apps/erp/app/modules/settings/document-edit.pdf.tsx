@@ -21,7 +21,11 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderPackingSlip } from "~/modules/inventory/packing-slip.pdf";
 import { renderStockTransferPdf } from "~/modules/inventory/stock-transfer.pdf";
-import { renderJobTravelerPdf } from "~/modules/production/production.pdf";
+import {
+  renderJobTravelerPdf,
+  renderProductionRecordPdf
+} from "~/modules/production/production.pdf";
+import { getLiveProductionRecordPrintSource } from "~/modules/production/production.service";
 import {
   renderPurchaseOrderPdf,
   renderPurchaseReturnOrderPdf,
@@ -33,6 +37,7 @@ import {
   renderSalesOrderPdf,
   renderSalesReturnOrderPdf
 } from "~/modules/sales/sales.pdf";
+import { getDatabaseClient } from "~/services/database.server";
 import {
   buildPreviewProps,
   getCompany,
@@ -247,5 +252,23 @@ export async function renderDocumentWithEdit(
         edit,
         valueCollector
       });
+    case "productionRecord": {
+      // `documentId` is the job's row id: the editor previews its live record.
+      const source = await getLiveProductionRecordPrintSource(
+        getDatabaseClient(),
+        companyId,
+        id
+      );
+      if (!source) throw new Response("Document not found", { status: 404 });
+      return pdfResponse(
+        await renderProductionRecordPdf(client, {
+          companyId,
+          source,
+          locale,
+          edit,
+          valueCollector
+        })
+      );
+    }
   }
 }

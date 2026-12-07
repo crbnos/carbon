@@ -99,7 +99,7 @@ export type Route<T = {}> = T & {
   table?: string;
   /** What the entry shows behind, when it is not View on the page of `to`. */
   gate?: Gate;
-  /** When present, overrides the default check (`routeOwnsUrl`). */
+  /** When present, overrides the default check (`urlOwners`). */
   isActive?: (pathname: string) => boolean;
   /** A count shown at the right of the link when it is above 0 (items waiting). */
   count?: number;

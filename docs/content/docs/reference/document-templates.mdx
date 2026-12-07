@@ -3,7 +3,7 @@ title: Document Templates
 description: How a company sets the words and layout of the PDFs Carbon prints, and how one record's document can differ.
 ---
 
-Carbon prints quotes, sales orders, invoices, return authorizations, purchase orders, requests for quote, packing slips, stock transfers, job travelers, issue reports and tracking labels from templates. Each company has one template per document type. Open them from **Settings → Document Templates**.
+Carbon prints quotes, sales orders, invoices, return authorizations, purchase orders, requests for quote, packing slips, stock transfers, job travelers, production records, issue reports and tracking labels from templates. Each company has one template per document type. Open them from **Settings → Document Templates**.
 
 ## Editing a template
 
@@ -16,7 +16,7 @@ The editor shows a live preview in the middle, the blocks of the page on the lef
 
 Until you pick a record, the preview prints sample data that fills nearly every section the template can print, so you can see and edit almost all of them (a few texts nested inside others never print on the sample). On the sales order, the **Addresses & Details** block prints a **Ship To** under the customer when **Drop Shipment** is on: the drop-ship location. An order that does not drop-ship prints no Ship To, because the customer's address is already the order's location. Hide its words like any other field.
 
-Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print.
+Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print. The header prints the company details left aligned, next to the logo.
 
 ## Figures stay what the record says
 
@@ -32,8 +32,13 @@ This guards the words that come with the template. A Rich Text, Key Value, Field
 - What a Rich Text, Key Value, Field or Custom Field block prints. A Custom Field block can print its own value here; left empty, it prints the record's custom field.
 - The notes, which are the record's own notes.
 - A value this document prints differently, using the pencil on its chip. The record itself does not change. Figures, document and line numbers, and units cannot be changed this way.
+- A section only this document has: a Rich Text, Key Value, Spacer or Text field block, or one of the record's custom fields. **Remove** takes it off again.
+- The order of the sections. The header stays first, the Summary stays under the line table, and a production record's identification stays under the header.
+- Which parts of the header print: the logo, the company details and the title.
 
-What you do not change keeps following the template, including words or hidden fields the template changes later. **Reset to template** removes this document's changes. Once a record is locked, its document opens read-only and prints what was saved.
+What you do not change keeps following the template, including words or hidden fields the template changes later. **Reset to template** removes this document's changes, also the added sections, the order and the header switches. Once a record is locked, its document opens read-only and prints what was saved.
+
+On a [production record](/docs/reference/production-record), no value can change: the record is evidence, so every value prints as recorded.
 
 A revision of a quote starts with the same changes as the quote it revises. A record converted to another document starts clean.
 

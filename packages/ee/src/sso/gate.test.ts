@@ -3,6 +3,10 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// Loaded once while the file is collected, which has no time limit: the first
+// load of its packages took 0.25 s on an idle machine and over 5 s on a busy
+// one. The tests' own imports, after `resetModules`, then only rerun it.
+import "./connections.server";
 
 // `@carbon/env` reads both settings once, as it loads.
 beforeEach(() => {

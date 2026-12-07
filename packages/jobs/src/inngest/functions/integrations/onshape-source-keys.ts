@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SyncOnshapeElementInput } from "./onshape-sync-element";
 
 // What names an Onshape export, so a sync can tell an unchanged source from a
@@ -111,14 +112,6 @@ export function reusableModelUploadId(
     return null;
   }
   return modelUploadId;
-}
-
-/**
- * Mirrors ~/utils/string stripSpecialCharacters (app-only, not importable here):
- * keep only characters valid for storage (S3) keys.
- */
-export function stripSpecialCharacters(inputString: string): string {
-  return inputString.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }
 
 /** Where a synced document (a drawing PDF) of an item is stored. */

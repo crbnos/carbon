@@ -638,7 +638,7 @@ export default function AuthenticatedRoute() {
                   defaultOpen={false}
                   style={themeStyle?.frame[mode]}
                 >
-                  <TooltipProvider delayDuration={0}>
+                  <TooltipProvider>
                     <AppSidebar
                       activeEvents={activeEvents}
                       activeMaintenanceCount={activeMaintenanceCount}

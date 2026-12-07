@@ -459,7 +459,7 @@ const ComparisonView = ({
                   key={quote.id}
                   htmlFor={`quote-${quote.id}`}
                   className={cn(
-                    "relative flex flex-col p-4 rounded-lg border-2 cursor-pointer transition-all",
+                    "relative flex flex-col p-4 rounded-lg border-2 cursor-pointer transition-[border-color,background-color,opacity]",
                     selectedQuoteId === quote.id
                       ? "border-primary bg-primary/5"
                       : "border-border hover:border-muted-foreground/50",

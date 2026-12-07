@@ -285,6 +285,31 @@ export function mergeReports(
   };
 }
 
+/**
+ * The time a machine spent on each test file in `run` (every try of each of
+ * its tests), over `earlier` for the files the run left out: the times
+ * `crbn test` deals the next run's files to machines by. In ms, by file.
+ */
+export function fileTimes(
+  run: TableReport,
+  earlier: Readonly<Record<string, number>> = {}
+): Record<string, number> {
+  const ran: Record<string, number> = {};
+  for (const result of run.run.results) {
+    const spent = result.attempts.reduce(
+      (sum, attempt) => sum + attempt.durationMs,
+      0
+    );
+    ran[result.file] = (ran[result.file] ?? 0) + Math.round(spent);
+  }
+  const times = { ...earlier, ...ran };
+  return Object.fromEntries(
+    Object.keys(times)
+      .toSorted()
+      .map((file) => [file, times[file]!])
+  );
+}
+
 const OUTCOMES = {
   expected: "passed",
   unexpected: "failed",
