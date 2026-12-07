@@ -818,12 +818,19 @@ export class QboProvider extends BaseProvider {
       if (!isQboValidationFault(error)) throw error;
       return create(retry.attemptKey);
     }
-    const { Id, SyncToken } = created as { Id?: string; SyncToken?: string };
-    if (Id && (await this.isDeleted(resource, Id))) {
+    const { Id } = created as { Id?: string };
+    if (!Id) return created;
+    const current = await this.readCurrentVersion(resource, envelopeKey, Id);
+    if (current.deleted) {
       return create(replacementCreateKey(key, Id));
     }
     if (!retry.refresh) return created;
-    if (!Id || SyncToken === undefined) return created;
+    // The replay carries the SyncToken of the original create. QuickBooks may
+    // have changed the record since (automated sales tax recalculates right
+    // after a create), so the update sends the token just read.
+    const SyncToken =
+      current.syncToken ?? (created as { SyncToken?: string }).SyncToken;
+    if (SyncToken === undefined) return created;
     return this.writeEntity<T>(
       resource,
       envelopeKey,
@@ -833,20 +840,32 @@ export class QboProvider extends BaseProvider {
   }
 
   /**
-   * True when QuickBooks answers a read of `id` with "Object Not Found", its
-   * answer for a transaction deleted there. Any other failed read is thrown:
-   * reading it as deleted would create the record a second time.
+   * Read `id` back: deleted when QuickBooks answers "Object Not Found", its
+   * answer for a transaction deleted there, else the record's current
+   * SyncToken. Any other failed read is thrown: reading it as deleted would
+   * create the record a second time.
    */
-  private async isDeleted(resource: string, id: string): Promise<boolean> {
-    const response = await this.request<unknown>("GET", `/${resource}/${id}`);
-    if (!response.error) return false;
+  private async readCurrentVersion(
+    resource: string,
+    envelopeKey: string,
+    id: string
+  ): Promise<{ deleted: true } | { deleted: false; syncToken?: string }> {
+    const response = await this.request<
+      Record<string, { SyncToken?: string } | undefined>
+    >("GET", `/${resource}/${id}`);
+    if (!response.error) {
+      return {
+        deleted: false,
+        syncToken: response.data?.[envelopeKey]?.SyncToken
+      };
+    }
     const { providerErrorCode } = extractQboErrorDetails(
       response.code,
       response.message,
       response.data
     );
     if (String(providerErrorCode) === QBO_FAULT_CODES.OBJECT_NOT_FOUND) {
-      return true;
+      return { deleted: true };
     }
     throwQboApiError(`read ${resource}`, response);
   }

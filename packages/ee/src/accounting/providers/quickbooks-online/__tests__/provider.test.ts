@@ -205,6 +205,36 @@ describe("QboProvider retried creates", () => {
     });
   });
 
+  // QuickBooks changes a record right after a create (automated sales tax
+  // recalculates), so the replayed SyncToken is stale: the update sends the
+  // token read back, or every Retry fails with a Stale Object fault.
+  it("updates the record an earlier attempt created with the SyncToken it reads back, not the replayed one", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "0" } })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "1" } })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoice: { Id: "148", SyncToken: "2" } })
+      );
+    const { provider } = makeProvider();
+
+    await provider.createInvoice(
+      { DocNumber: "AR000016" } as never,
+      buildQboRequestId("company-1", "invoice", "inv-16"),
+      { attemptKey: attempt, refresh: true }
+    );
+
+    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
+      DocNumber: "AR000016",
+      Id: "148",
+      SyncToken: "1",
+      sparse: true
+    });
+  });
+
   // A refused create made nothing, and Intuit may answer the stable key with
   // that refusal again: this attempt sends its own key.
   it("creates under this attempt's key when the stable key is answered with a validation fault", async () => {
