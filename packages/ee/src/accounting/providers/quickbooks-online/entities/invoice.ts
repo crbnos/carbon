@@ -48,6 +48,7 @@ import {
   assertQboKeepsCurrency,
   buildQboDocNumberFields,
   loadQboAccountRefsById,
+  pickDocumentCounterpart,
   type QboDocNumberSource,
   type QboWriteOmit,
   updateWithSyncTokenRetry
@@ -617,7 +618,9 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
     data: Omit<Qbo.Invoice, QboWriteOmit>,
     localId: string
   ): Promise<string> {
-    const existingRemoteId = await this.getRemoteId(localId);
+    const existingRemoteId =
+      (await this.getRemoteId(localId)) ??
+      (await this.findExistingDocument(data));
 
     if (!existingRemoteId) {
       const created = await this.qboProvider.createInvoice(
@@ -642,6 +645,30 @@ export class QboSalesInvoiceSyncer extends BaseEntitySyncer<
     });
     this.rememberRemoteEntity(updated);
     return updated.Id;
+  }
+
+  /**
+   * A invoice QuickBooks already has under this number for this party, which
+   * the push then updates instead of creating a second one.
+   * @throws DOCUMENT_NUMBER_CONFLICT when the number is taken otherwise
+   */
+  private async findExistingDocument(
+    data: Omit<Qbo.Invoice, QboWriteOmit>
+  ): Promise<string | null> {
+    const partyRemoteId = data.CustomerRef?.value;
+    if (!data.DocNumber || !partyRemoteId) return null;
+    const pick = pickDocumentCounterpart({
+      label: "invoice",
+      docNumber: data.DocNumber,
+      partyRemoteId,
+      candidates: await this.qboProvider.findTransactionsByDocNumber(
+        "Invoice",
+        data.DocNumber
+      )
+    });
+    if (!pick) return null;
+    if ("conflict" in pick) throw pick.conflict;
+    return pick.link;
   }
 
   protected async upsertRemoteBatch(

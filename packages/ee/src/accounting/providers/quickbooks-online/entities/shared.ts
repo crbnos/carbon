@@ -750,3 +750,45 @@ export async function findUnlinkedPartiesByName(
     )
     .execute()) as { id: string; name: string }[];
 }
+
+/**
+ * The QuickBooks document Carbon should write to under the number it sends:
+ * the one for the same party (booked by hand before go-live, or made by an
+ * earlier push whose response was lost), which Carbon then updates as its
+ * own. A number taken by another party, or by several documents, refuses:
+ * creating one more would duplicate it. Null: create.
+ */
+export function pickDocumentCounterpart(args: {
+  label: "invoice" | "bill";
+  docNumber: string;
+  partyRemoteId: string;
+  candidates: Array<{
+    Id: string;
+    CustomerRef?: { value: string };
+    VendorRef?: { value: string };
+  }>;
+}): { link: string } | { conflict: JournalEntrySyncError } | null {
+  if (args.candidates.length === 0) return null;
+  const sameParty = args.candidates.filter(
+    (candidate) =>
+      (candidate.CustomerRef ?? candidate.VendorRef)?.value ===
+      args.partyRemoteId
+  );
+  if (sameParty.length === 1 && args.candidates.length === 1) {
+    return { link: sameParty[0]!.Id };
+  }
+  return {
+    conflict: new JournalEntrySyncError({
+      errorCode: "DOCUMENT_NUMBER_CONFLICT",
+      warning: true,
+      message:
+        sameParty.length > 0
+          ? `QuickBooks Online has ${args.candidates.length} ${args.label}s numbered ${args.docNumber}: remove the extra ones there, then retry`
+          : `QuickBooks Online already has ${args.label} ${args.docNumber} for another party: renumber or remove it there, then retry`,
+      metadata: {
+        docNumber: args.docNumber,
+        remoteIds: args.candidates.map((candidate) => candidate.Id)
+      }
+    })
+  };
+}

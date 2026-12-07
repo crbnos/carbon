@@ -707,7 +707,11 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   "AUTH_FORBIDDEN",
   // The record is inactive in the provider and active in Carbon: a push would
   // reactivate it unasked. Reactivate it there, or mark it inactive here.
-  "REMOTE_INACTIVE"
+  "REMOTE_INACTIVE",
+  // The provider already has a document with this number for another party
+  // or amount: creating one more would duplicate the number. A person links
+  // or renumbers it.
+  "DOCUMENT_NUMBER_CONFLICT"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

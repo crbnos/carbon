@@ -13,7 +13,11 @@ import {
   planQboInvoicePush
 } from "../invoice";
 import type { QboInvoiceTaxCatalog } from "../invoice-tax";
-import { buildQboDocNumberFields, QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
+import {
+  buildQboDocNumberFields,
+  pickDocumentCounterpart,
+  QBO_DOC_NUMBER_MAX_LENGTH
+} from "../shared";
 
 const makeLine = (
   overrides?: Partial<Accounting.SalesInvoiceLine>
@@ -460,3 +464,42 @@ function lineArguments(
     )
   };
 }
+
+describe("pickDocumentCounterpart", () => {
+  const pick = (
+    candidates: Array<{ Id: string; CustomerRef?: { value: string } }>
+  ) =>
+    pickDocumentCounterpart({
+      label: "invoice",
+      docNumber: "AR000002",
+      partyRemoteId: "61",
+      candidates
+    });
+
+  it("creates when QuickBooks has no document with the number", () => {
+    expect(pick([])).toBeNull();
+  });
+
+  // Booked by hand before go-live, or made by a push whose response was
+  // lost: one more create would book it twice.
+  it("writes to the one QuickBooks already has for this customer", () => {
+    expect(pick([{ Id: "203", CustomerRef: { value: "61" } }])).toEqual({
+      link: "203"
+    });
+  });
+
+  it.each([
+    ["for another customer", [{ Id: "203", CustomerRef: { value: "59" } }]],
+    [
+      "twice",
+      [
+        { Id: "203", CustomerRef: { value: "61" } },
+        { Id: "204", CustomerRef: { value: "61" } }
+      ]
+    ]
+  ])("refuses a number QuickBooks already has %s", (_, candidates) => {
+    expect(pick(candidates)).toMatchObject({
+      conflict: { failure: { errorCode: "DOCUMENT_NUMBER_CONFLICT" } }
+    });
+  });
+});

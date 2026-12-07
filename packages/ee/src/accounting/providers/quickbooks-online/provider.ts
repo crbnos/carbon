@@ -376,6 +376,15 @@ export function qboLedgerProfile(
 }
 
 /** The transactions Carbon removes from QuickBooks when it voids them. */
+/** The fields a document match compares. */
+export type QboNumberedTransaction = {
+  Id: string;
+  DocNumber?: string;
+  TotalAmt?: number;
+  CustomerRef?: Qbo.Ref;
+  VendorRef?: Qbo.Ref;
+};
+
 export type QboRemovableTransaction =
   | "invoice"
   | "creditmemo"
@@ -1499,6 +1508,20 @@ export class QboProvider extends BaseProvider {
     if (response.error) {
       throwQboApiError(`${mode} ${resource}`, response);
     }
+  }
+
+  /**
+   * Invoices or bills carrying `docNumber`, for linking one QuickBooks
+   * already has instead of creating it again.
+   */
+  async findTransactionsByDocNumber(
+    entity: "Invoice" | "Bill",
+    docNumber: string
+  ): Promise<QboNumberedTransaction[]> {
+    return this.query<QboNumberedTransaction>(
+      entity,
+      `DocNumber = '${escapeQboQueryValue(docNumber)}'`
+    );
   }
 
   async getPayment(id: string): Promise<Qbo.Payment | null> {
