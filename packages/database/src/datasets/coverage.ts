@@ -178,6 +178,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   process: 11,
   productionEvent: 19, // min 24
   productionQuantity: 11,
+  productionRecord: 1,
   project: 2,
   projectElement: 23, // min 29
   projectElementLink: 5,

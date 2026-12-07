@@ -81,6 +81,8 @@ The floor records time and output separately. A <Term id="production-event">prod
 
 Untracked materials are <Term id="backflush">backflushed</Term> when output is reported; tracked materials are issued explicitly. [Strict backflush](/docs/reference/strict-backflush) limits each material to the storage unit on its line.
 
+Each job's [production record](/docs/reference/production-record) puts these events, the material lots, the scrap and the output on one page, to review and confirm once the job is **Completed**.
+
 ### Procedures
 
 Each operation can attach a <Term id="procedure">procedure</Term>: a reusable set of work instructions keyed to a process. A procedure carries an ordered list of typed **steps** the operator completes (a value, a measurement with a min/max range, a checkbox, a list choice, a timestamp, a person, or a file), any of which can be marked required. It also carries **parameters**, the process settings the work runs at, such as a temperature or speed. Separately, the operation lists the **tools** it requires. A material or tool can be assigned to a single step, or left to apply across the whole operation — so an assembly view shows the operator exactly the parts and tools each step needs as they advance.

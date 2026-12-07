@@ -326,6 +326,7 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  productionRecord: { before: ["check_production_record_lock"] },
   // The audit log's "Billable Item" entity: billing review (hold, release,
   // write off, edit price) reaches it only through these event triggers.
   projectBillableItem: { events: true },
