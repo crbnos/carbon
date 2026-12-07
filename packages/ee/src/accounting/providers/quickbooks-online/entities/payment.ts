@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { round } from "@carbon/database/precision";
 import type { NormalizedPayment } from "../../../core/payment-application";
 import {
   PAYMENT_TARGET_LABELS,
@@ -11,7 +12,7 @@ import {
 import { JournalEntrySyncError } from "../../../core/posting";
 import { EMPLOYEE_VENDOR_ENTITY_TYPE } from "../../../core/reimbursement-source";
 import type { ShouldSyncContext } from "../../../core/types";
-import { parseQboDate, type Qbo } from "../models";
+import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import { type QboProvider, qboCreateRetry } from "../provider";
 import { loadQboAccountRefsById } from "./shared";
 
@@ -195,7 +196,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
   protected override supportsPaymentVoidPush = true;
 
   protected override async voidRemotePayment(
-    compositeId: string
+    compositeId: string,
+    metadata: Record<string, unknown> | null
   ): Promise<void> {
     const { family, paymentRemoteId } =
       parseQboPaymentSyncEntityId(compositeId);
@@ -203,6 +205,15 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       family === "ap" ? "billpayment" : "payment",
       paymentRemoteId
     );
+    // The payment applied the entry, so it goes once the payment no longer
+    // does; left behind it would be an open credit on the customer or vendor.
+    const adjustmentEntryId = metadata?.[ADJUSTMENT_ENTRY_KEY];
+    if (typeof adjustmentEntryId === "string") {
+      await this.qboProvider.removeTransaction(
+        "journalentry",
+        adjustmentEntryId
+      );
+    }
   }
 
   /** Carbon account.id → QBO AccountRef, read once per syncer instance. */
@@ -360,9 +371,119 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
     }
   }
 
+  protected override readonly supportsSettlementAdjustments = true;
+
+  /**
+   * Send a settlement's discount and write-off as a journal entry against the
+   * customer's or vendor's A/R or A/P, which the payment then applies beside
+   * the document. QuickBooks payments have no discount or write-off of their
+   * own, so cash alone left the document open for the adjusted amount.
+   */
+  private async pushSettlementAdjustment(
+    context: PaymentPushContext,
+    counterparty: Qbo.Ref,
+    settlement: string,
+    retryAttempt: string | undefined
+  ): Promise<string> {
+    if (context.targetEntityType === "reimbursement") {
+      throw new JournalEntrySyncError({
+        errorCode: "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
+        message:
+          "A discount or write-off on a reimbursement payment is not sent to QuickBooks Online: settle the reimbursement in full, or record the adjustment there",
+        warning: true,
+        metadata: { targetDocumentId: context.targetDocumentId }
+      });
+    }
+    const defaults = await this.database
+      .selectFrom("accountDefault")
+      .select([
+        "receivablesAccount",
+        "payablesAccount",
+        "customerPaymentDiscountAccount",
+        "customerWriteOffAccount",
+        "supplierPaymentDiscountAccount",
+        "supplierWriteOffAccount"
+      ])
+      .where("companyId", "=", this.companyId)
+      .executeTakeFirst();
+    const carbonAccounts =
+      context.family === "ar"
+        ? {
+            control: defaults?.receivablesAccount,
+            discount: defaults?.customerPaymentDiscountAccount,
+            writeOff: defaults?.customerWriteOffAccount
+          }
+        : {
+            control: defaults?.payablesAccount,
+            discount: defaults?.supplierPaymentDiscountAccount,
+            writeOff: defaults?.supplierWriteOffAccount
+          };
+    const refs = await this.getAccountRefsById();
+    const needed: Array<["control" | "discount" | "writeOff", string]> = [
+      ["control", "receivables or payables"],
+      ...(context.discount > 0
+        ? [["discount", "payment discount"] as ["discount", string]]
+        : []),
+      ...(context.writeOff > 0
+        ? [["writeOff", "write-off"] as ["writeOff", string]]
+        : [])
+    ];
+    const unmapped = needed.filter(([role]) => {
+      const id = carbonAccounts[role];
+      return !id || !refs.has(id);
+    });
+    if (unmapped.length > 0) {
+      throw new JournalEntrySyncError({
+        errorCode: "UNMAPPED_ACCOUNTS",
+        message: `The ${unmapped
+          .map(([, label]) => label)
+          .join(
+            " and "
+          )} account is not mapped to a QuickBooks Online account — map it on the integration settings page, then retry`,
+        warning: true,
+        metadata: { accountIds: unmapped.map(([role]) => carbonAccounts[role]) }
+      });
+    }
+    const refOf = (role: "control" | "discount" | "writeOff") => {
+      const id = carbonAccounts[role];
+      return id ? (refs.get(id) ?? null) : null;
+    };
+    const key = this.createKey(`${settlement}:adjustment`, "payment");
+    const created = await this.qboProvider.createJournalEntry(
+      qboSettlementAdjustmentEntry({
+        family: context.family,
+        discount: context.discount,
+        writeOff: context.writeOff,
+        accounts: {
+          control: refOf("control")!,
+          discount: refOf("discount"),
+          writeOff: refOf("writeOff")
+        },
+        counterparty,
+        date: context.paidDate,
+        note: `Carbon payment ${context.reference ?? context.carbonPaymentId}: discount and write-off`
+      }),
+      key,
+      qboCreateRetry(
+        retryAttempt === undefined
+          ? undefined
+          : this.createKey(
+              `${settlement}:adjustment:attempt:${retryAttempt}`,
+              "payment"
+            ),
+        { refresh: false }
+      )
+    );
+    return created.Id;
+  }
+
   protected override async pushRemotePayment(
     context: PaymentPushContext
-  ): Promise<{ remoteId: string; compositeEntityId: string }> {
+  ): Promise<{
+    remoteId: string;
+    compositeEntityId: string;
+    metadata?: Record<string, unknown>;
+  }> {
     // An employee reimbursement IS a QBO Bill (see entities/reimbursement.ts),
     // so a BillPayment with `LinkedTxn.TxnType: "Bill"` settles it unchanged —
     // only the MAPPING entityType differs, because its remote id is stored
@@ -400,6 +521,27 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
       { refresh: false }
     );
 
+    const adjustment = round(context.discount + context.writeOff);
+    const adjustmentEntryId =
+      adjustment > 0
+        ? await this.pushSettlementAdjustment(
+            context,
+            counterpartyRef,
+            settlement,
+            attempt
+          )
+        : null;
+    const lines = qboSettlementPaymentLines({
+      documentRemoteId,
+      documentType: context.family === "ap" ? "Bill" : "Invoice",
+      cash: context.amount,
+      adjustment,
+      adjustmentEntryId
+    });
+    const metadata = adjustmentEntryId
+      ? { [ADJUSTMENT_ENTRY_KEY]: adjustmentEntryId }
+      : undefined;
+
     if (context.family === "ap") {
       // VERIFY (QBO sandbox): a bank-cleared BillPayment uses PayType "Check"
       // with CheckPayment.BankAccountRef; confirm this is accepted for a plain
@@ -412,12 +554,7 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
           TxnDate: context.paidDate,
           PayType: "Check",
           CheckPayment: { BankAccountRef: bankRef },
-          Line: [
-            {
-              Amount: context.amount,
-              LinkedTxn: [{ TxnId: documentRemoteId, TxnType: "Bill" }]
-            }
-          ]
+          Line: lines
         },
         key,
         retry
@@ -427,7 +564,8 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         compositeEntityId: getQboBillPaymentSyncEntityId(
           documentRemoteId,
           remoteId
-        )
+        ),
+        metadata
       };
     }
 
@@ -439,19 +577,15 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
         TotalAmt: context.amount,
         TxnDate: context.paidDate,
         DepositToAccountRef: bankRef,
-        Line: [
-          {
-            Amount: context.amount,
-            LinkedTxn: [{ TxnId: documentRemoteId, TxnType: "Invoice" }]
-          }
-        ]
+        Line: lines
       },
       key,
       retry
     );
     return {
       remoteId,
-      compositeEntityId: getQboPaymentSyncEntityId(documentRemoteId, remoteId)
+      compositeEntityId: getQboPaymentSyncEntityId(documentRemoteId, remoteId),
+      metadata
     };
   }
 
@@ -545,4 +679,106 @@ export class QboPaymentSyncer extends PaymentSyncerBase<QboPayment> {
 
     return { value: counterpartyRemoteId };
   }
+}
+
+/** Payment mapping metadata key holding the adjustment entry's QuickBooks id. */
+const ADJUSTMENT_ENTRY_KEY = "qboAdjustmentEntryId";
+
+/**
+ * The QuickBooks journal entry carrying a settlement's discount and write-off:
+ * on A/R the discount and write-off accounts are debited and the customer's
+ * receivable credited; on A/P the payable is debited and the accounts
+ * credited. Applied in the payment beside the document, it closes the
+ * document for the cash plus the adjustment, as Carbon's settlement does.
+ */
+export function qboSettlementAdjustmentEntry(args: {
+  family: "ar" | "ap";
+  discount: number;
+  writeOff: number;
+  accounts: {
+    control: Qbo.Ref;
+    discount: Qbo.Ref | null;
+    writeOff: Qbo.Ref | null;
+  };
+  counterparty: Qbo.Ref;
+  date: string;
+  note: string;
+}): QboCreatePayload<Qbo.JournalEntry> {
+  const toAccounts = args.family === "ar" ? "Debit" : "Credit";
+  const toControl = args.family === "ar" ? "Credit" : "Debit";
+  const line = (
+    amount: number,
+    postingType: "Debit" | "Credit",
+    account: Qbo.Ref,
+    description: string,
+    entity?: Qbo.JournalEntryLineDetail["Entity"]
+  ): Qbo.JournalEntryLine => ({
+    Description: description,
+    Amount: round(amount),
+    DetailType: "JournalEntryLineDetail",
+    JournalEntryLineDetail: {
+      PostingType: postingType,
+      AccountRef: account,
+      ...(entity ? { Entity: entity } : {})
+    }
+  });
+  return {
+    TxnDate: args.date,
+    PrivateNote: args.note,
+    Line: [
+      ...(args.discount > 0 && args.accounts.discount
+        ? [
+            line(
+              args.discount,
+              toAccounts,
+              args.accounts.discount,
+              "Payment discount"
+            )
+          ]
+        : []),
+      ...(args.writeOff > 0 && args.accounts.writeOff
+        ? [line(args.writeOff, toAccounts, args.accounts.writeOff, "Write-off")]
+        : []),
+      line(
+        args.discount + args.writeOff,
+        toControl,
+        args.accounts.control,
+        "Settled by payment",
+        {
+          Type: args.family === "ar" ? "Customer" : "Vendor",
+          EntityRef: args.counterparty
+        }
+      )
+    ]
+  };
+}
+
+/**
+ * The lines of a QuickBooks payment settling one document: the document for
+ * cash plus adjustment, and the adjustment entry for the adjustment, so the
+ * payment's total stays the cash that moved.
+ */
+export function qboSettlementPaymentLines(args: {
+  documentRemoteId: string;
+  documentType: "Invoice" | "Bill";
+  cash: number;
+  adjustment: number;
+  adjustmentEntryId: string | null;
+}): Qbo.PaymentLine[] {
+  return [
+    {
+      Amount: round(args.cash + (args.adjustmentEntryId ? args.adjustment : 0)),
+      LinkedTxn: [{ TxnId: args.documentRemoteId, TxnType: args.documentType }]
+    },
+    ...(args.adjustmentEntryId
+      ? [
+          {
+            Amount: round(args.adjustment),
+            LinkedTxn: [
+              { TxnId: args.adjustmentEntryId, TxnType: "JournalEntry" }
+            ]
+          }
+        ]
+      : [])
+  ];
 }

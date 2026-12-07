@@ -379,7 +379,8 @@ export type QboRemovableTransaction =
   | "creditmemo"
   | "vendorcredit"
   | "payment"
-  | "billpayment";
+  | "billpayment"
+  | "journalentry";
 
 const QBO_REMOVAL: Record<
   QboRemovableTransaction,
@@ -389,7 +390,8 @@ const QBO_REMOVAL: Record<
   creditmemo: { envelopeKey: "CreditMemo", mode: "delete" },
   vendorcredit: { envelopeKey: "VendorCredit", mode: "delete" },
   payment: { envelopeKey: "Payment", mode: "void" },
-  billpayment: { envelopeKey: "BillPayment", mode: "void" }
+  billpayment: { envelopeKey: "BillPayment", mode: "void" },
+  journalentry: { envelopeKey: "JournalEntry", mode: "delete" }
 };
 
 /**

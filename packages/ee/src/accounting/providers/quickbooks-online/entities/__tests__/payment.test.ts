@@ -12,7 +12,9 @@ import {
   normalizeQboPayment,
   parseQboPaymentSyncEntityId,
   type QboPayment,
-  QboPaymentSyncer
+  QboPaymentSyncer,
+  qboSettlementAdjustmentEntry,
+  qboSettlementPaymentLines
 } from "../payment";
 
 describe("composite payment sync entity id (QBO)", () => {
@@ -280,5 +282,113 @@ describe("QboPaymentSyncer.fetchRemote tombstone (hard delete → void)", () => 
     };
     const syncer = makeFetchSyncer(real);
     expect(await syncer.fetchRemote("bill:bill-9:bp-1")).toBe(real);
+  });
+});
+
+// Worked example: a 100.00 invoice settled by 95.00 cash, a 3.00 early-payment
+// discount and a 2.00 write-off. The entry moves 5.00 off the customer's
+// receivable; the payment applies 100.00 to the invoice and 5.00 of the
+// entry, for a total of the 95.00 cash.
+describe("settlement discounts and write-offs", () => {
+  const accounts = {
+    control: { value: "84" },
+    discount: { value: "91" },
+    writeOff: { value: "92" }
+  };
+
+  it("credits the customer's receivable with the discount and write-off", () => {
+    expect(
+      qboSettlementAdjustmentEntry({
+        family: "ar",
+        discount: 3,
+        writeOff: 2,
+        accounts,
+        counterparty: { value: "58" },
+        date: "2026-12-07",
+        note: "Carbon payment PAY-1: discount and write-off"
+      })
+    ).toEqual({
+      TxnDate: "2026-12-07",
+      PrivateNote: "Carbon payment PAY-1: discount and write-off",
+      Line: [
+        {
+          Description: "Payment discount",
+          Amount: 3,
+          DetailType: "JournalEntryLineDetail",
+          JournalEntryLineDetail: {
+            PostingType: "Debit",
+            AccountRef: { value: "91" }
+          }
+        },
+        {
+          Description: "Write-off",
+          Amount: 2,
+          DetailType: "JournalEntryLineDetail",
+          JournalEntryLineDetail: {
+            PostingType: "Debit",
+            AccountRef: { value: "92" }
+          }
+        },
+        {
+          Description: "Settled by payment",
+          Amount: 5,
+          DetailType: "JournalEntryLineDetail",
+          JournalEntryLineDetail: {
+            PostingType: "Credit",
+            AccountRef: { value: "84" },
+            Entity: { Type: "Customer", EntityRef: { value: "58" } }
+          }
+        }
+      ]
+    });
+  });
+
+  it("debits the vendor's payable with a supplier discount", () => {
+    expect(
+      qboSettlementAdjustmentEntry({
+        family: "ap",
+        discount: 3,
+        writeOff: 0,
+        accounts,
+        counterparty: { value: "41" },
+        date: "2026-12-07",
+        note: "n"
+      }).Line.map((line) => [
+        line.Amount,
+        line.JournalEntryLineDetail.PostingType,
+        line.JournalEntryLineDetail.AccountRef.value,
+        line.JournalEntryLineDetail.Entity?.Type ?? null
+      ])
+    ).toEqual([
+      [3, "Credit", "91", null],
+      [3, "Debit", "84", "Vendor"]
+    ]);
+  });
+
+  it("applies the document for cash plus adjustment and the entry for the adjustment", () => {
+    expect(
+      qboSettlementPaymentLines({
+        documentRemoteId: "130",
+        documentType: "Invoice",
+        cash: 95,
+        adjustment: 5,
+        adjustmentEntryId: "171"
+      })
+    ).toEqual([
+      { Amount: 100, LinkedTxn: [{ TxnId: "130", TxnType: "Invoice" }] },
+      { Amount: 5, LinkedTxn: [{ TxnId: "171", TxnType: "JournalEntry" }] }
+    ]);
+  });
+
+  it("applies cash alone when nothing was adjusted", () => {
+    expect(
+      qboSettlementPaymentLines({
+        documentRemoteId: "130",
+        documentType: "Bill",
+        cash: 95,
+        adjustment: 0,
+        adjustmentEntryId: null
+      })
+    ).toEqual([{ Amount: 95, LinkedTxn: [{ TxnId: "130", TxnType: "Bill" }] }]);
   });
 });

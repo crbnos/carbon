@@ -62,7 +62,9 @@ describe("planPaymentPush", () => {
     "keys a single %s settlement by the payment itself",
     (family, row, target) => {
       expect(plan([row], {}, family)).toEqual({
-        settlements: [{ key: "pay_1", target, amount: 100 }]
+        settlements: [
+          { key: "pay_1", target, amount: 100, discount: 0, writeOff: 0 }
+        ]
       });
     }
   );
@@ -82,12 +84,16 @@ describe("planPaymentPush", () => {
         {
           key: "pay_1:pinv-1",
           target: { id: "pinv-1", entityType: "bill" },
-          amount: 100
+          amount: 100,
+          discount: 0,
+          writeOff: 0
         },
         {
           key: "pay_1:pinv-2",
           target: { id: "pinv-2", entityType: "bill" },
-          amount: 40
+          amount: 40,
+          discount: 0,
+          writeOff: 0
         }
       ]
     });
@@ -114,6 +120,47 @@ describe("planPaymentPush", () => {
     ["is in a foreign currency", [{}], { exchangeRate: 2 }]
   ])("parks a payment that %s", (_, settlements, payment) => {
     expect(plan(settlements, payment)).toEqual({ skip: expect.any(String) });
+  });
+
+  // A provider that sends adjustments closes the document in full: cash 95
+  // plus a 3 discount and a 2 write-off settle a 100 bill.
+  it("carries a settlement's discount and write-off to a provider that sends them", () => {
+    expect(
+      planPaymentPush(
+        "pay_1",
+        {
+          status: "Posted",
+          paymentType: "Disbursement",
+          bankAccount: "bank-1",
+          currencyCode: "USD",
+          exchangeRate: 1,
+          totalAmount: 95,
+          paidDate: "2026-08-07",
+          reference: "PAY-1",
+          settlements: [
+            {
+              ...settlement,
+              appliedAmount: 95,
+              sourceAmount: 95,
+              discountAmount: 3,
+              writeOffAmount: 2
+            }
+          ]
+        },
+        "ap",
+        { adjustments: true }
+      )
+    ).toEqual({
+      settlements: [
+        {
+          key: "pay_1",
+          target: { id: "pinv-1", entityType: "bill" },
+          amount: 95,
+          discount: 3,
+          writeOff: 2
+        }
+      ]
+    });
   });
 
   it("parks the whole payment when one of its settlements cannot be pushed", () => {

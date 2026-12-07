@@ -75,6 +75,7 @@ QuickBooks Online:
 - A repeated `requestid` replays the stored create, even of a record since deleted. A refused create is not stored (`QboCreateRetry`).
 - A US company returns every sales tax code as a tax group (`qboUsSalesRates`) and has no purchase tax. Exempt codes map to the `NON` marker.
 - Closed books answer 6200 (create) or 6210 (update): PERIOD_LOCKED (`toQboPeriodLockedError`).
+- A payment discount or write-off goes as a journal entry the QuickBooks payment applies (`qboSettlementAdjustmentEntry`); voiding the payment deletes it.
 - It books each rate of a US group rounded on its own and ignores the tax amounts sent (seen on a sandbox with classic sales tax). An invoice that would be booked at another tax is refused (`usTaxLines`). <!-- UNVERIFIED: a company with Automated Sales Tax -->
 - With multicurrency off it ignores `CurrencyRef` and books document-currency amounts as home currency, so a foreign-currency invoice, bill, credit, card charge or reimbursement parks PROVIDER_SETTING (`qboCurrencyRefusal`).
 - `APAccountRef` on a reimbursement `Bill` must name a Liability account of sub-type Payables (`providers/quickbooks-online/entities/reimbursement.ts`).

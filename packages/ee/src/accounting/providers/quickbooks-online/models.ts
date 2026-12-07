@@ -508,6 +508,13 @@ export namespace Qbo {
     /** QBO journal lines are unsigned; the side lives here. */
     PostingType: z.enum(["Debit", "Credit"]),
     AccountRef: RefSchema,
+    /** Required on an A/R or A/P line: the customer or vendor it is for. */
+    Entity: z
+      .object({
+        Type: z.enum(["Customer", "Vendor", "Employee"]),
+        EntityRef: RefSchema
+      })
+      .optional(),
     /** Dimension slot target "class" (QBO Class entity). */
     ClassRef: RefSchema.optional(),
     /** Dimension slot target "department" (QBO Department entity). */

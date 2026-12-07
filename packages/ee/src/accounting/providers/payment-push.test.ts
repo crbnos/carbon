@@ -316,7 +316,10 @@ describe("pushing a Carbon payment", () => {
             }
           }
         ],
-        ["the plan parks it", { settlement: { discountAmount: 5 } }]
+        [
+          "the plan parks it",
+          { settlement: { sourcePaymentId: "prior-credit" } }
+        ]
       ])("sends nothing while %s", async (_, overrides) => {
         const { push, mapping } = setup(provider, "bill", overrides);
         expect(await push()).toMatchObject({ status: "skipped" });
