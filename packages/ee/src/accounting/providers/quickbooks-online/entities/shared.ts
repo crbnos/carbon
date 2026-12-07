@@ -19,9 +19,10 @@ import {
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
-  type SyncResult
+  type SyncResult,
+  toSyncResultError
 } from "../../../core/types";
-import { withTriggersDisabled } from "../../../core/utils";
+import { RatelimitError, withTriggersDisabled } from "../../../core/utils";
 import {
   parseQboDate,
   type Qbo,
@@ -641,6 +642,8 @@ export abstract class QboEntitySyncer<
         };
       }
 
+      // Throttled: the drain retries it later instead of failing it.
+      if (err instanceof RatelimitError) throw err;
       logger.error("Push failed", {
         syncer: this.constructor.name,
         entityId,
@@ -650,7 +653,7 @@ export abstract class QboEntitySyncer<
         status: "error",
         action: "none",
         localId: entityId,
-        error: err instanceof Error ? err.message : String(err)
+        error: toSyncResultError(err)
       };
     }
   }

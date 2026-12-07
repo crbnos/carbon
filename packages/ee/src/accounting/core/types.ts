@@ -1204,6 +1204,11 @@ export abstract class BaseEntitySyncer<
         });
       }
     } catch (err: any) {
+      // A rate limit or a dead grant from a provider's own batch loop stops
+      // the batch the same way: the drain retries it later, not Failed.
+      if (err instanceof RatelimitError || err instanceof AccountingAuthError) {
+        stoppedBy ??= err;
+      }
       // If the whole batch fails, mark all as errors
       for (const id of entityIds) {
         if (!results.find((r) => r.localId === id)) {

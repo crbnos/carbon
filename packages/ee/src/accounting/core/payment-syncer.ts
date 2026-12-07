@@ -13,17 +13,14 @@ import {
   SETTLEMENT_KEY_SEPARATOR,
   upsertLocalPaymentDraft
 } from "./payment-application";
-import {
-  isPaymentSyncbackEnabled,
-  JournalEntrySyncError,
-  toPostingDateString
-} from "./posting";
+import { isPaymentSyncbackEnabled, toPostingDateString } from "./posting";
 import {
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  type SyncResult,
+  toSyncResultError
 } from "./types";
-import { withTriggersDisabled } from "./utils";
+import { RatelimitError, withTriggersDisabled } from "./utils";
 
 /**
  * PaymentSyncerBase — the family-agnostic, PULL-ONLY base for every payment
@@ -597,19 +594,12 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         remoteId: firstRemoteId ?? undefined
       };
     } catch (err) {
-      if (err instanceof JournalEntrySyncError) {
-        return {
-          status: "error",
-          action: "none",
-          localId: entityId,
-          error: err.failure
-        };
-      }
+      if (err instanceof RatelimitError) throw err;
       return {
         status: "error",
         action: "none",
         localId: entityId,
-        error: err instanceof Error ? err.message : String(err)
+        error: toSyncResultError(err)
       };
     }
   }

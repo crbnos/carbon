@@ -35,9 +35,10 @@ import {
   type BatchSyncResult,
   type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  toSyncResultError
 } from "../../../core/types";
-import { withTriggersDisabled } from "../../../core/utils";
+import { RatelimitError, withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
 import {
   QBO_DIMENSION_TARGET_CLASS,
@@ -832,12 +833,13 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         };
       }
 
+      if (err instanceof RatelimitError) throw err;
       logger.error("Journal entry push failed", { entityId, error: err });
       return {
         status: "error",
         action: "none",
         localId: entityId,
-        error: err instanceof Error ? err.message : String(err)
+        error: toSyncResultError(err)
       };
     }
   }

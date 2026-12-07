@@ -157,6 +157,36 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
     expect([...push.lookedUp.keys()]).toEqual(["a", "b"]);
   });
 
+  // Live, a burst of 40 invoices: QuickBooks throttled them, its own batch
+  // loop threw, and the catch-all marked every one Failed with no retry.
+  it("hands a rate limit from a provider's own batch loop to the caller", async () => {
+    const db = fakeDatabase();
+    class ThrowingBatch extends TestSyncer {
+      protected override async upsertRemoteBatch(): Promise<
+        Map<string, RemoteUpsertOutcome>
+      > {
+        throw new RatelimitError("Rate limit exceeded", {
+          retryAfterSeconds: 30
+        } as never);
+      }
+    }
+    const push = new ThrowingBatch({
+      database: db.database,
+      companyId: "company-1",
+      provider: { id: "quickbooks" } as never,
+      config: {
+        enabled: true,
+        direction: "push-to-accounting",
+        owner: "carbon"
+      },
+      entityType: "invoice"
+    });
+
+    await expect(push.pushBatchToAccounting(["a", "b"])).rejects.toBeInstanceOf(
+      RatelimitError
+    );
+  });
+
   it("keeps one document's refusal its own and links the others", async () => {
     const db = fakeDatabase();
     const push = syncer(db);

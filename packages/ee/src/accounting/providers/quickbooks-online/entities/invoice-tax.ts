@@ -20,6 +20,7 @@ import {
   type TaxDirection,
   type TaxRateOption
 } from "../../../core/tax-mapping";
+import { RatelimitError } from "../../../core/utils";
 import type { Qbo } from "../models";
 import type { QboProvider } from "../provider";
 
@@ -119,7 +120,9 @@ function unavailable(
   documentId: string,
   reason: string,
   error: unknown
-): JournalEntrySyncError {
+): Error {
+  // Throttled is not a tax problem: the drain retries it later.
+  if (error instanceof RatelimitError) return error;
   const auth = providerAuthFailure(error);
   if (auth) return new JournalEntrySyncError(auth);
   return new JournalEntrySyncError({
