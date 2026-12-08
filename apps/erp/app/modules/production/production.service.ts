@@ -4035,6 +4035,28 @@ export async function runMRP(
 }
 
 /**
+ * Queue a company MRP run (`mrpRequestedFunction`) instead of running it in
+ * the request. For a change whose re-plan the caller need not wait for.
+ * Sent after the change commits, so a failed send is logged, never thrown:
+ * the next scheduled run still plans it.
+ */
+export async function requestMrpRun(ctx: ServiceContext, reason: string) {
+  try {
+    const { trigger } = await import("@carbon/jobs");
+    await trigger("mrp-requested", {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Failed to queue an MRP run", {
+      companyId: ctx.company.id,
+      reason,
+      error
+    });
+  }
+}
+
+/**
  * Re-plan after a person changes what MRP plans from: an item's planning
  * settings, or a planned order (firm, unfirm, edit, an applied action). The
  * planning pages list MRP's stored suggestions, so without a run they kept

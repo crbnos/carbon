@@ -29,6 +29,7 @@ import {
   MrpScheduleCard,
   PlanningHorizonCard,
   PlanningPurchaseOrderApprovalCard,
+  ReorderPointFromStockCard,
   RescheduleToleranceCard,
   ResponsibleEmployeeCard
 } from "~/modules/settings/ui/Planning";
@@ -104,6 +105,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     skipApprovalForPlanningPurchaseOrders:
       companySettings.data.skipApprovalForPlanningPurchaseOrders ?? true,
     useCalendarWeeks: companySettings.data.useCalendarWeeks ?? false,
+    planReorderPointItemsFromStock:
+      companySettings.data.planReorderPointItemsFromStock ?? false,
     locations: locations.data ?? [],
     itemGroups: itemGroups.data ?? [],
     responsibilities: responsibilities.data ?? []
@@ -156,6 +159,7 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
     "skipApprovalForPlanningPurchaseOrders"
   ),
   settingsToggle("setCalendarWeeks", "useCalendarWeeks"),
+  settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
     .transform(({ days }) => ({ rescheduleToleranceDays: days })),
@@ -192,6 +196,7 @@ export default function PlanningSettingsRoute() {
     mrpRunTime,
     skipApprovalForPlanningPurchaseOrders,
     useCalendarWeeks,
+    planReorderPointItemsFromStock,
     locations,
     itemGroups,
     responsibilities
@@ -220,6 +225,9 @@ export default function PlanningSettingsRoute() {
         <ForecastConsumptionCard
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
+        />
+        <ReorderPointFromStockCard
+          planReorderPointItemsFromStock={planReorderPointItemsFromStock}
         />
         <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
         <PlanningPurchaseOrderApprovalCard

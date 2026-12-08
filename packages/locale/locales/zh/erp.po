@@ -5623,7 +5623,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "自动创建工单"
 
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
@@ -9339,7 +9339,7 @@ msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
 msgid "Create and release"
-msgstr ""
+msgstr "创建并下达"
 
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
@@ -9494,7 +9494,7 @@ msgid "Created By"
 msgstr "由...创建"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "由 MRP 创建"
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -15596,6 +15596,9 @@ msgstr "实际拣货了多少件？"
 msgid "How many, and the rate each one bills."
 msgstr "数量及每个的计费费率。"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "MRP 如何为补货策略为固定再订货量或最大数量的物料制定计划。"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "客户多久开票一次，从何时开始。下面的发票遵循"
 
@@ -17095,7 +17098,7 @@ msgid "Jobs in Production"
 msgstr "生产中的工单"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "此处由 MRP 根据建议为该物料生成的工单。“创建并下达”还会将这些工单下达到车间。"
 
 msgid "Jobs Required"
 msgstr "所需工单"
@@ -18359,7 +18362,7 @@ msgid "Made"
 msgstr "已生产"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "由 MRP 生成"
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
@@ -22140,6 +22143,9 @@ msgstr "仅具有序列号且已作为固定资产资本化的件才能出租。
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "仅绘制最近 {RUN_LIMIT} 次运行。"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "只有再订货点和最高库存量会订购新的供应。销售订单、工单物料和父物料的需求会显示，但不参与计划。拥有独立项目库存的项目，其需求仍参与计划。"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "只有这些员工可以在DCAA工时记录中向项目计工时。"
 
@@ -23724,6 +23730,12 @@ msgstr "计划"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "通过按物料和地点投影需求进行超前规划，然后将其直接送入MRP和排程。"
 
+msgid "Plan from stock levels and demand"
+msgstr "按库存水平和需求计划"
+
+msgid "Plan from stock levels only"
+msgstr "仅按库存水平计划"
+
 msgid "Plan lock"
 msgstr "计划锁定"
 
@@ -23732,6 +23744,9 @@ msgstr "检验计划名称"
 
 msgid "Plan order"
 msgstr "计划订单"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "再订货点物料仅按库存水平计划"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "将多个项目作为一个计划，为所有项目一次购买，并查看每个订单对应的项目。"
@@ -26473,6 +26488,15 @@ msgstr "重新订购数量"
 msgid "Reorder Quantity:"
 msgstr "重新订购数量："
 
+msgid "Reorder-Point Items"
+msgstr "再订货点物料"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "再订货点物料仅按库存水平计划"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "再订货点物料按其需求计划"
+
 msgid "Reordering"
 msgstr "补货"
 
@@ -27746,6 +27770,9 @@ msgstr "销售订单"
 
 msgid "Sales Orders"
 msgstr "销售订单"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "销售订单、工单物料以及父级物料的需求会减少库存，再订货点则会触发更多订购。"
 
 msgid "Sales Person"
 msgstr "销售人员"

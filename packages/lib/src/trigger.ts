@@ -32,6 +32,7 @@ const taskToEvent = {
   notify: "carbon/notify",
   onboard: "carbon/onboard",
   "mount-publish": "carbon/mount-publish",
+  "mrp-requested": "carbon/mrp.requested",
   "onshape-backfill": "carbon/onshape-backfill",
   "onshape-panel-assets": "carbon/onshape-panel-assets",
   "onshape-panel-sync": "carbon/onshape-panel-sync",

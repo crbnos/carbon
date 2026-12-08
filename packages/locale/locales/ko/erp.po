@@ -5623,7 +5623,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} 자동 생성"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "작업 지시 자동 생성"
 
 msgid "Auto-generated QR Code"
 msgstr "자동 생성된 QR 코드"
@@ -9339,7 +9339,7 @@ msgid "Create and approve purchase orders"
 msgstr "발주서를 생성하고 승인합니다."
 
 msgid "Create and release"
-msgstr ""
+msgstr "생성 및 릴리스"
 
 msgid "Create audit trail entries"
 msgstr "감사 추적 항목 생성"
@@ -9494,7 +9494,7 @@ msgid "Created By"
 msgstr "생성자"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "MRP에서 생성됨"
 
 msgid "Created change notice action"
 msgstr "변경 통지 조치가 생성되었습니다."
@@ -15596,6 +15596,9 @@ msgstr "실제로 몇 개를 피킹했습니까?"
 msgid "How many, and the rate each one bills."
 msgstr "수량 및 각각의 청구 요금"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "재주문 정책이 고정 재주문 수량 또는 최대 수량인 품목을 MRP가 계획하는 방식입니다."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "고객이 송장을 받는 빈도 및 시기입니다. 아래 송장들을 참조하세요."
 
@@ -17095,7 +17098,7 @@ msgid "Jobs in Production"
 msgstr "생산 중인 작업 지시"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "MRP가 이 품목에 대해 제안으로부터 생성하는 작업 지시입니다. “생성 및 릴리스”는 작업 지시를 현장에도 릴리스합니다."
 
 msgid "Jobs Required"
 msgstr "필요한 작업 지시"
@@ -18359,7 +18362,7 @@ msgid "Made"
 msgstr "생산됨"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "MRP에서 사내 생산됨"
 
 msgid "Made parts are left off picking lists"
 msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
@@ -22140,6 +22143,9 @@ msgstr "시리얼 번호가 있고 고정자산으로 계정처리된 개만 임
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "최근 {RUN_LIMIT}건의 실행만 표시됩니다."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "재주문점과 최대 주문량만 신규 공급을 발주합니다. 수주, 작업 지시 자재 및 상위 품목의 소요량은 표시되지만 계획되지는 않습니다. 자체 프로젝트 재고가 있는 프로젝트의 소요량은 여전히 계획됩니다."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "이 직원들만 DCAA 시간 추적에서 프로젝트에 시간을 청구할 수 있습니다."
 
@@ -23724,6 +23730,12 @@ msgstr "계획"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "품목 및 사업장별 소요량을 예측하여 미리 계획하고, 이를 직접 MRP 및 일정에 입력하세요."
 
+msgid "Plan from stock levels and demand"
+msgstr "재고 수준과 소요량으로 계획"
+
+msgid "Plan from stock levels only"
+msgstr "재고 수준만으로 계획"
+
 msgid "Plan lock"
 msgstr "계획 잠금"
 
@@ -23732,6 +23744,9 @@ msgstr "검사 계획 이름"
 
 msgid "Plan order"
 msgstr "계획 발주"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "재주문점 품목을 재고 수준만으로 계획"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "여러 프로젝트를 하나로 계획하고, 한 번에 구매하며, 각 주문이 어느 프로젝트용인지 확인하세요."
@@ -26473,6 +26488,15 @@ msgstr "재주문 수량"
 msgid "Reorder Quantity:"
 msgstr "재주문 수량:"
 
+msgid "Reorder-Point Items"
+msgstr "재주문점 품목"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "재주문점 품목은 재고 수준만으로 계획됩니다"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "재주문점 품목은 소요량으로 계획됩니다"
+
 msgid "Reordering"
 msgstr "재발주"
 
@@ -27746,6 +27770,9 @@ msgstr "수주"
 
 msgid "Sales Orders"
 msgstr "수주"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "수주, 작업 지시 자재, 상위 품목의 소요량은 재고를 줄이고, 재주문점은 더 많이 발주합니다."
 
 msgid "Sales Person"
 msgstr "영업 담당자"
