@@ -364,7 +364,7 @@ const TrackedEntitiesTable = memo(
             onClose={editExpiry.close}
             trackedEntityId={editingExpiry.id}
             expirationDate={editingExpiry.expirationDate ?? null}
-            label={editingExpiry.sourceDocumentReadableId ?? editingExpiry.id}
+            label={entityItemLabel(editingExpiry) ?? editingExpiry.id}
           />
         )}
         {unscrapping &&
@@ -379,7 +379,7 @@ const TrackedEntitiesTable = memo(
               quantity={Number(unscrapping.quantity)}
               label={
                 unscrapping.readableId ??
-                unscrapping.sourceDocumentReadableId ??
+                entityItemLabel(unscrapping) ??
                 unscrapping.id
               }
             />
