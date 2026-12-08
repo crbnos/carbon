@@ -2601,8 +2601,8 @@ msgstr "Сохраненное бронирование рабочего цен�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 цифры его родительского CLIN по одному и тому же контракту, плюс 2 буквы или цифры, такие как 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Предложение, которое MRP формирует после каждого запуска: заказать или произвести новое обеспечение либо ускорить, отложить, увеличить, уменьшить или отменить строку открытого заказа поставщику, производственный заказ или плановый заказ. Примените его на странице планирования, отклоните или назначьте."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Предложение, которое MRP формирует после каждого запуска: Заказ поставщику или Производство нового обеспечения; Ускорить, отложить, увеличить, уменьшить или выполнить отмену открытой строки заказа поставщику, производственного заказа или заказа в статусе «Запланировано»; Просрочено по открытому заказу, который опаздывает и всё ещё нужен; Запустить в работу документ в статусе «Запланировано»; Перемещение или заимствование запаса между владельцами. Применить его на странице планирования, отклонить или назначить."
 
 msgid "A supplier contact and location are optional"
 msgstr "Контактное лицо и площадка поставщика опциональны"
@@ -17085,6 +17085,9 @@ msgstr "Производственный заказ · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Производственный заказ {0} для {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Производственный заказ {target} должен был быть выполнен {date}, но всё ещё нужен"
+
 msgid "Job cancelled"
 msgstr "Производственный заказ отменен"
 
@@ -24889,6 +24892,9 @@ msgstr "Заказ поставщику"
 
 msgid "Purchase Order"
 msgstr "Заказ поставщику"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Заказ поставщику {target} должен был быть выполнен {date}, но всё ещё нужен"
 
 msgid "Purchase Order Amount"
 msgstr "Сумма заказа поставщику"

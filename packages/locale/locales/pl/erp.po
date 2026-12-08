@@ -2601,8 +2601,8 @@ msgstr "Zapisana rezerwacja stanowiska roboczego lub operatora dla przedziału c
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 cyfry jego macierzystego CLIN na tej samej umowie, plus 2 litery lub cyfry, takie jak 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Propozycja, którą MRP zapisuje po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia albo Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne lub zlecenie planowane. Zastosuj ją na stronie planowania, odrzuć lub przypisz."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Propozycja, którą MRP tworzy po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia; Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne albo zaplanowane zamówienie; Po terminie dla otwartego zamówienia, które się spóźnia i nadal jest potrzebne; Zwolnij zaplanowany dokument; Przesunięcie lub pożyczenie zapasu między właścicielami. Zastosuj ją ze strony planowania, odrzuć ją lub przypisz ją."
 
 msgid "A supplier contact and location are optional"
 msgstr "Kontakt dostawcy i lokalizacja są opcjonalne"
@@ -17085,6 +17085,9 @@ msgstr "Zlecenie produkcyjne · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Zlecenie produkcyjne {0} dla {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Zlecenie produkcyjne {target} miało termin {date} i nadal jest potrzebne"
+
 msgid "Job cancelled"
 msgstr "Zlecenie produkcyjne anulowane"
 
@@ -24889,6 +24892,9 @@ msgstr "Zamówienie zakupu"
 
 msgid "Purchase Order"
 msgstr "Zamówienie Zakupu"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Zamówienie zakupu {target} miało termin {date} i nadal jest potrzebne"
 
 msgid "Purchase Order Amount"
 msgstr "Kwota Zamówienia Zakupu"

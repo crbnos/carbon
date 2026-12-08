@@ -2601,8 +2601,8 @@ msgstr "工作中心或操作员在某个工序预定时间段内的预约记录
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "子 CLIN：同一合同中其父 CLIN 的 4 位数字加上 2 个字母或数字，如 0001AA。"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRP 每次运行后生成的建议：新增采购或自制供应，或对未结采购订单行、工单或计划订单进行提前、推迟、增加、减少或取消。可在计划页面应用、忽略或分配该建议。"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP 每次运行后生成的建议：新增采购或自制供应；对未结采购订单行、工单或已计划订单进行加急、推迟、增加、减少或取消；已逾期：未结订单已过期但仍被需要；下达已计划单据；在不同所有者之间调拨或借用库存。可在计划页面应用该建议、忽略它，或将其分配。"
 
 msgid "A supplier contact and location are optional"
 msgstr "供应商联系人和地点是可选的"
@@ -17085,6 +17085,9 @@ msgstr "工单 · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} 的工单 {0}，{jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "工单 {target} 原定于 {date} 到期，但仍有需求。"
+
 msgid "Job cancelled"
 msgstr "工单已取消"
 
@@ -24889,6 +24892,9 @@ msgstr "采购订单"
 
 msgid "Purchase Order"
 msgstr "采购订单"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "采购订单 {target} 原定于 {date} 到期，但仍有需求。"
 
 msgid "Purchase Order Amount"
 msgstr "采购订单金额"

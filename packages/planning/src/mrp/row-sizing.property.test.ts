@@ -199,15 +199,19 @@ const holds = (law: (row: Item, openOrders: OpenSupplyOrder[]) => void) =>
   );
 
 describe("for any item, the planning suggestions", () => {
-  it("run out once a planner applies them", () => {
+  // An Overdue is chased on its order, never applied from planning, so it
+  // stays until the order arrives.
+  it("run out once a planner applies them, but for overdue orders to chase", () => {
+    const toApply = (row: Item, orders: OpenSupplyOrder[]) =>
+      suggestionsFor(row, orders).filter((action) => action.type !== "Overdue");
     holds((row, openOrders) => {
       let orders = openOrders;
       for (let run = 0; run < 12; run++) {
-        const suggestions = suggestionsFor(row, orders);
+        const suggestions = toApply(row, orders);
         if (suggestions.length === 0) return;
         orders = applyAll(row, orders, suggestions, `run${run}-`);
       }
-      expect(suggestionsFor(row, orders)).toEqual([]);
+      expect(toApply(row, orders)).toEqual([]);
     });
   });
 
@@ -220,7 +224,7 @@ describe("for any item, the planning suggestions", () => {
     });
   });
 
-  it("only ever cancel or defer an order it is too late to change", () => {
+  it("never pull in or resize an order it is too late to change", () => {
     holds((row, openOrders) => {
       const frozen = new Set(
         openOrders
@@ -232,7 +236,25 @@ describe("for any item, the planning suggestions", () => {
       const types = suggestionsFor(row, openOrders)
         .filter((action) => frozen.has(supplyTarget(action) ?? ""))
         .map((action) => action.type);
-      expect(["Cancel", "Defer"]).toEqual(expect.arrayContaining(types));
+      expect(["Cancel", "Defer", "Overdue"]).toEqual(
+        expect.arrayContaining(types)
+      );
+    });
+  });
+
+  it("flag only an order past its due date as overdue, for a person to chase", () => {
+    holds((row, openOrders) => {
+      const dueDateOf = new Map(
+        openOrders.map((order) => [supplyTarget(order), order.dueDate])
+      );
+      for (const action of suggestionsFor(row, openOrders)) {
+        if (action.type !== "Overdue") continue;
+        expect(dueDateOf.get(supplyTarget(action))! < TODAY).toBe(true);
+        expect(action).toMatchObject({
+          isASAP: true,
+          requiresManualAction: true
+        });
+      }
     });
   });
 

@@ -2601,8 +2601,8 @@ msgstr "A stored booking of a work center or operator for one operation's placed
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
 
 msgid "A supplier contact and location are optional"
 msgstr "A supplier contact and location are optional"
@@ -17085,6 +17085,9 @@ msgstr "Job · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Job {0} for {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Job {target} was due {date} and is still needed"
+
 msgid "Job cancelled"
 msgstr "Job cancelled"
 
@@ -24889,6 +24892,9 @@ msgstr "Purchase order"
 
 msgid "Purchase Order"
 msgstr "Purchase Order"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Purchase order {target} was due {date} and is still needed"
 
 msgid "Purchase Order Amount"
 msgstr "Purchase Order Amount"

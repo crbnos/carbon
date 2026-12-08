@@ -12423,8 +12423,8 @@ export async function getJobMaterialSupplyJobLines(
 }
 
 // ── Planning actions (spec §P1) ────────────────────────────────────────────
-// Persisted MRP action messages (Order/Make/Expedite/Defer/Cancel/Increase/
-// Decrease). Written diff-write by generatePlanningActions (@carbon/planning);
+// Persisted MRP action messages (`planningActionType`). Written diff-write by
+// generatePlanningActions (@carbon/planning);
 // these are the app-side reads and worklist mutations.
 
 // Item ids per request. `.in()` writes every id into the URL, and the gateway
