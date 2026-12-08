@@ -116681,6 +116681,7 @@ export type Database = {
         | "Post"
         | "Post and Email"
         | "Post and Send via Stripe";
+      itemAutoCreateJobs: "Off" | "Create" | "Create and release";
       itemCostingMethod: "Standard" | "Average" | "LIFO" | "FIFO";
       itemLedgerDocumentType:
         | "Sales Shipment"
@@ -116716,7 +116717,6 @@ export type Database = {
         | "Project Issue"
         | "Project Transfer"
         | "Service Job Consumption";
-      itemAutoCreateJobs: "Off" | "Create" | "Create and release";
       itemLedgerType:
         | "Purchase"
         | "Sale"

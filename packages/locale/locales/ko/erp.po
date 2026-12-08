@@ -9490,6 +9490,9 @@ msgstr "생성자"
 msgid "Created By"
 msgstr "생성자"
 
+msgid "Created by mrp"
+msgstr ""
+
 msgid "Created change notice action"
 msgstr "변경 통지 조치가 생성되었습니다."
 

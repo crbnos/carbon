@@ -9490,6 +9490,9 @@ msgstr "Creado por"
 msgid "Created By"
 msgstr "Creado por"
 
+msgid "Created by mrp"
+msgstr ""
+
 msgid "Created change notice action"
 msgstr "Acción del aviso de cambio creada"
 

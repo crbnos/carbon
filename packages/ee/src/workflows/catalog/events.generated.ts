@@ -1068,7 +1068,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    createdByMrp: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },

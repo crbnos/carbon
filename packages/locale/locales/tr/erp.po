@@ -9490,6 +9490,9 @@ msgstr "Oluşturan:"
 msgid "Created By"
 msgstr "Oluşturan"
 
+msgid "Created by mrp"
+msgstr ""
+
 msgid "Created change notice action"
 msgstr "Oluşturulan değişiklik bildirisi işlemi"
 
