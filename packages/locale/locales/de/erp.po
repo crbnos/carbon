@@ -641,9 +641,21 @@ msgstr "{0} von {whole} erledigt"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} auf {1}: Position in {2}, gelagert in {3}"
 
+#. placeholder {0}: formatQuantity(row.quantityOnHand)
+msgid "{0} on hand"
+msgstr ""
+
+#. placeholder {0}: formatQuantity(row.quantityOnOrder)
+msgid "{0} on order"
+msgstr ""
+
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "{0} in deiner Zeiterfassung"
+
+#. placeholder {0}: rows.length
+msgid "{0} open request(s)"
+msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -707,6 +719,10 @@ msgstr "Lagereinheit für abgelehnte Ware für {0}"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0} meldet, dass das Ledger von"
+
+#. placeholder {0}: data.alreadyHandled.length
+msgid "{0} request(s) were already handled"
+msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -3661,6 +3677,9 @@ msgstr "Hinzufügen zu"
 msgid "Add to batch"
 msgstr "Zum Los hinzufügen"
 
+msgid "Add to PO"
+msgstr ""
+
 msgid "Add to stock for future use"
 msgstr "Zum Bestand hinzufügen zur zukünftigen Verwendung"
 
@@ -3901,6 +3920,9 @@ msgstr "Alle Elemente"
 
 msgid "All Items"
 msgstr "Alle Artikel"
+
+msgid "All locations"
+msgstr ""
 
 msgid "All Locations"
 msgstr "Alle Standorte"
@@ -9404,11 +9426,17 @@ msgstr "Werker erstellen"
 msgid "Create picking lists on release"
 msgstr "Kommissionierlisten bei Freigabe erstellen"
 
+msgid "Create PO"
+msgstr ""
+
 msgid "Create PO Line"
 msgstr "Bestellungsposition erstellen"
 
 msgid "Create PO Revision"
 msgstr "Bestellungsrevision erstellen"
+
+msgid "Create POs"
+msgstr ""
 
 msgid "Create Production Event"
 msgstr "Produktionsereignis erstellen"
@@ -11483,6 +11511,10 @@ msgstr "Entdeckung"
 
 msgid "Dismiss"
 msgstr "Verwerfen"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "Dismiss {0} request(s)"
+msgstr ""
 
 msgid "Dismissed"
 msgstr "Zurückgewiesen"
@@ -14515,6 +14547,9 @@ msgstr "Zum Beispiel Standort oder Sortierung nach"
 
 msgid "For Form 6765 Section E"
 msgstr "Für Formular 6765 Abschnitt E"
+
+msgid "For job {jobReadableId}"
+msgstr ""
 
 msgid "Force delete"
 msgstr "Löschen erzwingen"
@@ -19524,6 +19559,12 @@ msgstr "Gegenseitig vereinbarte nicht zulässige Kosten"
 msgid "My Documents"
 msgstr "Meine Dokumente"
 
+msgid "My Purchase Requests"
+msgstr ""
+
+msgid "My Requests"
+msgstr ""
+
 msgid "My Saved View"
 msgstr "Meine gespeicherte Ansicht"
 
@@ -19593,6 +19634,9 @@ msgstr "Benötigtdatum"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "Benötigt bis {0}"
+
+msgid "Needed By"
+msgstr ""
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Benötigt werden die Rüst- und Arbeitsstunden, die der Terminplan an dem Tag an der Station einplant, dividiert durch {personDayHours}h und aufgerundet — die Schicht, nach der Sie filtern, oder die häufigste Schichtlänge an diesem Standort. Wenn eine Schicht ausgewählt ist, zählen nur die Stunden, die in diese Schicht fallen. Maschinenzeit benötigt niemanden, und auch ein automatisierter Arbeitsplatz nicht, es sei denn, sein Verfahren benötigt einen qualifizierten Werker."
@@ -20905,6 +20949,9 @@ msgstr "Keine offenen Arbeitsgänge"
 msgid "No open orders for this item are available to link."
 msgstr "Für diesen Artikel sind keine offenen Bestellungen zum Verknüpfen verfügbar."
 
+msgid "No open purchase requests"
+msgstr ""
+
 msgid "No open reimbursements"
 msgstr "Keine offenen Kostenerstattungen"
 
@@ -21265,6 +21312,9 @@ msgstr "Keine Lagereinheiten oder Verfolgungsnummern stimmen überein."
 
 msgid "No Supplier"
 msgstr "Kein Lieferant"
+
+msgid "No supplier parts — <0>add one</0>"
+msgstr ""
 
 msgid "No supplier parts have been added yet."
 msgstr "Noch keine Lieferantenteile hinzugefügt."
@@ -22698,6 +22748,11 @@ msgstr "Bestellsumme"
 
 msgid "Ordered"
 msgstr "Bestellt"
+
+#. placeholder {0}: data.ordered.length
+#. placeholder {1}: pos.join(", ")
+msgid "Ordered {0} request(s) on {1}"
+msgstr ""
 
 msgid "Ordered Quantity"
 msgstr "Bestellmenge"
@@ -26619,6 +26674,15 @@ msgstr "Anfrage zwangsweise löschen"
 msgid "Request marked paid"
 msgstr "Anforderung als bezahlt markiert"
 
+msgid "Request purchase"
+msgstr ""
+
+msgid "Request Purchase"
+msgstr ""
+
+msgid "Request Queue"
+msgstr ""
+
 msgid "Request Quote"
 msgstr "Angebot anfordern"
 
@@ -28777,6 +28841,9 @@ msgstr "Auftragsbestätigung senden"
 msgid "Send Reminder"
 msgstr "Erinnerung senden"
 
+msgid "Send Request"
+msgstr ""
+
 msgid "Send RFQ to Suppliers"
 msgstr "RFQ an Lieferanten senden"
 
@@ -29651,6 +29718,9 @@ msgstr "{shown} von {total} werden angezeigt, bis {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Anzeige in {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr ""
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Die ersten {limit} Zeilen werden angezeigt. Suchen Sie oder filtern Sie die Liste, um den Rest zu sehen."
@@ -36787,6 +36857,9 @@ msgstr "Warum diese Zeile abgelehnt wird; auf dem druckbaren Angebot angezeigt u
 msgid "Why this restore failed"
 msgstr "Warum diese Wiederherstellung fehlgeschlagen ist"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "Bleibt als Kommentarzeile erhalten"
 
@@ -37083,6 +37156,9 @@ msgstr "Sie haben {0} Zeilen aus einer PDF-Datei, die keinem Bestandsartikel zug
 
 msgid "You haven't created any contacts yet."
 msgstr "Du hast noch keine Kontakte erstellt."
+
+msgid "You haven't requested anything yet"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Die Einheit bleibt in Ihren Büchern und wird abgeschrieben. Miete ist Umsatzerlös, wenn sie verdient wird."

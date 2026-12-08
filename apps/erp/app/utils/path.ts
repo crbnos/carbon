@@ -2441,6 +2441,9 @@ export const path = {
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),
     purchaseOrders: `${x}/purchasing/orders`,
+    purchaseRequests: `${x}/purchasing/requests`,
+    myPurchaseRequests: `${x}/purchase-requests`,
+    newPurchaseRequest: `${x}/purchase-requests/new`,
     purchaseReturnOrder: (id: string) =>
       generatePath(`${x}/purchase-return-order/${id}`),
     purchaseReturnOrderConfirm: (id: string) =>

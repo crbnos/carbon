@@ -4,8 +4,10 @@
 
 import { useLingui } from "@lingui/react/macro";
 import {
+  LuClipboardList,
   LuContainer,
   LuFileText,
+  LuInbox,
   LuKeyRound,
   LuLayoutList,
   LuListTodo,
@@ -50,6 +52,21 @@ export default function usePurchasingSubmodules() {
           to: path.to.purchaseReturnOrders,
           icon: <LuUndo2 />,
           table: "purchaseReturnOrder"
+        }
+      ]
+    },
+    {
+      name: t`Requests`,
+      routes: [
+        {
+          name: t`Request Queue`,
+          to: path.to.purchaseRequests,
+          icon: <LuClipboardList />
+        },
+        {
+          name: t`My Requests`,
+          to: path.to.myPurchaseRequests,
+          icon: <LuInbox />
         }
       ]
     },

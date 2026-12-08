@@ -641,9 +641,21 @@ msgstr "{0} / {whole} 完了"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{1}の{0}: 明細単位 {2}、在庫単位 {3}"
 
+#. placeholder {0}: formatQuantity(row.quantityOnHand)
+msgid "{0} on hand"
+msgstr ""
+
+#. placeholder {0}: formatQuantity(row.quantityOnOrder)
+msgid "{0} on order"
+msgstr ""
+
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "あなたのタイムカードの {0}"
+
+#. placeholder {0}: rows.length
+msgid "{0} open request(s)"
+msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -707,6 +719,10 @@ msgstr "{0} の却下品保管ユニット"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0}は台帳が以下に保持されていると報告しています"
+
+#. placeholder {0}: data.alreadyHandled.length
+msgid "{0} request(s) were already handled"
+msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -3661,6 +3677,9 @@ msgstr "に追加"
 msgid "Add to batch"
 msgstr "バッチに追加"
 
+msgid "Add to PO"
+msgstr ""
+
 msgid "Add to stock for future use"
 msgstr "将来の使用のためにストックに追加"
 
@@ -3901,6 +3920,9 @@ msgstr "すべてのアイテム"
 
 msgid "All Items"
 msgstr "すべてのアイテム"
+
+msgid "All locations"
+msgstr ""
 
 msgid "All Locations"
 msgstr "すべての場所"
@@ -9404,11 +9426,17 @@ msgstr "作業者を作成"
 msgid "Create picking lists on release"
 msgstr "リリース時にピッキングリストを作成"
 
+msgid "Create PO"
+msgstr ""
+
 msgid "Create PO Line"
 msgstr "発注書明細を作成"
 
 msgid "Create PO Revision"
 msgstr "発注書リビジョンを作成"
+
+msgid "Create POs"
+msgstr ""
 
 msgid "Create Production Event"
 msgstr "生産イベントを作成"
@@ -11483,6 +11511,10 @@ msgstr "発見"
 
 msgid "Dismiss"
 msgstr "閉じる"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "Dismiss {0} request(s)"
+msgstr ""
 
 msgid "Dismissed"
 msgstr "却下済"
@@ -14515,6 +14547,9 @@ msgstr "例：拠点、発注者"
 
 msgid "For Form 6765 Section E"
 msgstr "フォーム6765セクションE用"
+
+msgid "For job {jobReadableId}"
+msgstr ""
 
 msgid "Force delete"
 msgstr "強制削除"
@@ -19524,6 +19559,12 @@ msgstr "相互に合意した許可されない"
 msgid "My Documents"
 msgstr "マイドキュメント"
 
+msgid "My Purchase Requests"
+msgstr ""
+
+msgid "My Requests"
+msgstr ""
+
 msgid "My Saved View"
 msgstr "マイ保存ビュー"
 
@@ -19593,6 +19634,9 @@ msgstr "所要日目標"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "{0}が必要"
+
+msgid "Needed By"
+msgstr ""
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "必要なのは、その日にステーションでスケジュールに記録された段取り時間と労務時間を {personDayHours} 時間で除算して切り上げたもの。フィルタしているシフト、またはこの拠点で最も一般的なシフト長を使用します。シフトを選択した場合、そのシフト内にブックされた時間のみがカウントされます。機械時間は作業者が不要であり、照明なしステーション（そのプロセスが適格な作業者を必要とする場合を除き）も同様です。"
@@ -20905,6 +20949,9 @@ msgstr "オープン状態の工程がありません"
 msgid "No open orders for this item are available to link."
 msgstr "この品目のオープン注文はリンク可能なものがありません。"
 
+msgid "No open purchase requests"
+msgstr ""
+
 msgid "No open reimbursements"
 msgstr "オープンな払戻がありません"
 
@@ -21265,6 +21312,9 @@ msgstr "保管ユニットまたはトラッキング番号に一致するもの
 
 msgid "No Supplier"
 msgstr "仕入先なし"
+
+msgid "No supplier parts — <0>add one</0>"
+msgstr ""
 
 msgid "No supplier parts have been added yet."
 msgstr "仕入先部品がまだ追加されていません。"
@@ -22698,6 +22748,11 @@ msgstr "注文合計"
 
 msgid "Ordered"
 msgstr "注文済み"
+
+#. placeholder {0}: data.ordered.length
+#. placeholder {1}: pos.join(", ")
+msgid "Ordered {0} request(s) on {1}"
+msgstr ""
 
 msgid "Ordered Quantity"
 msgstr "注文数量"
@@ -26619,6 +26674,15 @@ msgstr "リクエストの強制削除"
 msgid "Request marked paid"
 msgstr "依頼を支払済にしました"
 
+msgid "Request purchase"
+msgstr ""
+
+msgid "Request Purchase"
+msgstr ""
+
+msgid "Request Queue"
+msgstr ""
+
 msgid "Request Quote"
 msgstr "見積を依頼"
 
@@ -28777,6 +28841,9 @@ msgstr "注文確認を送信"
 msgid "Send Reminder"
 msgstr "リマインダーを送信"
 
+msgid "Send Request"
+msgstr ""
+
 msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
 
@@ -29651,6 +29718,9 @@ msgstr "{total} 件中 {shown} 件を表示（{last} まで）"
 
 msgid "Showing in {parentCurrency}"
 msgstr "{parentCurrency}で表示"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr ""
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "先頭の{limit}行を表示しています。残りを表示するには検索または絞り込みを行ってください。"
@@ -36787,6 +36857,9 @@ msgstr "この行が拒否されている理由。印刷可能な見積もりに
 msgid "Why this restore failed"
 msgstr "この復元が失敗した理由"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "コメント行として残ります"
 
@@ -37083,6 +37156,9 @@ msgstr "あなたは、PDFから抽出された{0}行を持っていますが、
 
 msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
+
+msgid "You haven't requested anything yet"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"

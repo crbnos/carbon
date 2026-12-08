@@ -32,7 +32,7 @@ import {
   LuRefreshCcwDot,
   LuShoppingCart
 } from "react-icons/lu";
-import { useFetcher, useParams } from "react-router";
+import { Link, useFetcher, useParams } from "react-router";
 import {
   exportOnlyColumn,
   Hyperlink,
@@ -706,9 +706,26 @@ const JobMaterialsTable = memo(
         if (!canPurchase && !canProduce) return null;
 
         const search = encodeURIComponent(row.itemReadableId);
+        const job = routeData?.job;
+        const requestPurchase = `${path.to.newPurchaseRequest}?${new URLSearchParams(
+          {
+            itemId: row.jobMaterialItemId,
+            jobId,
+            ...(job?.jobId && { job: job.jobId }),
+            ...(job?.locationId && { locationId: job.locationId })
+          }
+        )}`;
 
         return (
           <>
+            {canPurchase && (
+              <MenuItem asChild>
+                <Link to={requestPurchase}>
+                  <MenuIcon icon={<LuShoppingCart />} />
+                  {t`Request purchase`}
+                </Link>
+              </MenuItem>
+            )}
             {canPurchase && (
               <MenuItem asChild>
                 <a
@@ -736,7 +753,7 @@ const JobMaterialsTable = memo(
           </>
         );
       };
-    }, [t, replenishmentByItemId]);
+    }, [t, replenishmentByItemId, jobId, routeData?.job]);
 
     const permissions = usePermissions();
 

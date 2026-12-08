@@ -641,9 +641,21 @@ msgstr "{0} de {whole} Hecho"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} en {1}: línea en {2}, almacenado en {3}"
 
+#. placeholder {0}: formatQuantity(row.quantityOnHand)
+msgid "{0} on hand"
+msgstr ""
+
+#. placeholder {0}: formatQuantity(row.quantityOnOrder)
+msgid "{0} on order"
+msgstr ""
+
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "{0} en tu Registro de tiempos"
+
+#. placeholder {0}: rows.length
+msgid "{0} open request(s)"
+msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -707,6 +719,10 @@ msgstr "Unidad de almacenamiento de rechazos de {0}"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0} reporta que el libro mayor está en poder de"
+
+#. placeholder {0}: data.alreadyHandled.length
+msgid "{0} request(s) were already handled"
+msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -3661,6 +3677,9 @@ msgstr "Agregar a"
 msgid "Add to batch"
 msgstr "Agregar al lote"
 
+msgid "Add to PO"
+msgstr ""
+
 msgid "Add to stock for future use"
 msgstr "Agregar al inventario para uso futuro"
 
@@ -3901,6 +3920,9 @@ msgstr "Todos los elementos"
 
 msgid "All Items"
 msgstr "Todos los artículos"
+
+msgid "All locations"
+msgstr ""
 
 msgid "All Locations"
 msgstr "Todas las Ubicaciones"
@@ -9404,11 +9426,17 @@ msgstr "Crear operario"
 msgid "Create picking lists on release"
 msgstr "Crear listas de picking al liberar"
 
+msgid "Create PO"
+msgstr ""
+
 msgid "Create PO Line"
 msgstr "Crear línea de OC"
 
 msgid "Create PO Revision"
 msgstr "Crear Revisión de Orden de Compra"
+
+msgid "Create POs"
+msgstr ""
 
 msgid "Create Production Event"
 msgstr "Crear Evento de Producción"
@@ -11483,6 +11511,10 @@ msgstr "Descubrimiento"
 
 msgid "Dismiss"
 msgstr "Descartar"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "Dismiss {0} request(s)"
+msgstr ""
 
 msgid "Dismissed"
 msgstr "Descartado"
@@ -14515,6 +14547,9 @@ msgstr "Por ejemplo, Sitio u Ordenado por"
 
 msgid "For Form 6765 Section E"
 msgstr "Para el formulario 6765 sección E"
+
+msgid "For job {jobReadableId}"
+msgstr ""
 
 msgid "Force delete"
 msgstr "Forzar eliminación"
@@ -19524,6 +19559,12 @@ msgstr "No permitido de mutuo acuerdo"
 msgid "My Documents"
 msgstr "Mis Documentos"
 
+msgid "My Purchase Requests"
+msgstr ""
+
+msgid "My Requests"
+msgstr ""
+
 msgid "My Saved View"
 msgstr "Mi Vista Guardada"
 
@@ -19593,6 +19634,9 @@ msgstr "Necesario para"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "Necesario {0}"
+
+msgid "Needed By"
+msgstr ""
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Se necesitan las horas de preparación y mano de obra que el programa reserva en la estación ese día, divididas por {personDayHours}h y redondeadas hacia arriba — el turno por el que estás filtrando o la duración de turno más común en esta ubicación. Con un turno seleccionado, solo cuentan las horas reservadas dentro de ese turno. El tiempo de máquina no necesita a nadie, ni tampoco una estación sin luz a menos que su proceso necesite un operario calificado."
@@ -20905,6 +20949,9 @@ msgstr "Sin operaciones abiertas"
 msgid "No open orders for this item are available to link."
 msgstr "No hay pedidos abiertos disponibles para este artículo."
 
+msgid "No open purchase requests"
+msgstr ""
+
 msgid "No open reimbursements"
 msgstr "Sin reembolsos abiertos"
 
@@ -21265,6 +21312,9 @@ msgstr "No coinciden unidades de almacenamiento ni números de seguimiento."
 
 msgid "No Supplier"
 msgstr "Sin proveedor"
+
+msgid "No supplier parts — <0>add one</0>"
+msgstr ""
 
 msgid "No supplier parts have been added yet."
 msgstr "Aún no se han añadido piezas de proveedor."
@@ -22698,6 +22748,11 @@ msgstr "Total del Pedido"
 
 msgid "Ordered"
 msgstr "Pedido"
+
+#. placeholder {0}: data.ordered.length
+#. placeholder {1}: pos.join(", ")
+msgid "Ordered {0} request(s) on {1}"
+msgstr ""
 
 msgid "Ordered Quantity"
 msgstr "Cantidad Pedida"
@@ -26619,6 +26674,15 @@ msgstr "Eliminación forzada de solicitud"
 msgid "Request marked paid"
 msgstr "Solicitud marcada como pagada"
 
+msgid "Request purchase"
+msgstr ""
+
+msgid "Request Purchase"
+msgstr ""
+
+msgid "Request Queue"
+msgstr ""
+
 msgid "Request Quote"
 msgstr "Solicitar cotización"
 
@@ -28777,6 +28841,9 @@ msgstr "Enviar confirmación de pedido"
 msgid "Send Reminder"
 msgstr "Enviar recordatorio"
 
+msgid "Send Request"
+msgstr ""
+
 msgid "Send RFQ to Suppliers"
 msgstr "Enviar RFQ a Proveedores"
 
@@ -29651,6 +29718,9 @@ msgstr "Mostrando {shown} de {total}, hasta {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Mostrando en {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr ""
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Mostrando las primeras {limit} filas. Busca o filtra para ver el resto."
@@ -36787,6 +36857,9 @@ msgstr "Por qué se rechaza esta línea; mostrado en el presupuesto imprimible y
 msgid "Why this restore failed"
 msgstr "Por qué falló esta restauración"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "Permanecerá como una línea de comentario"
 
@@ -37085,6 +37158,9 @@ msgstr "Tienes {0} líneas extraídas de un PDF que no están asignadas a ningú
 
 msgid "You haven't created any contacts yet."
 msgstr "No has creado ningún contacto aún."
+
+msgid "You haven't requested anything yet"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Mantienes la unidad en tus libros y la deprecias. El alquiler son ingresos por ventas conforme se ganan."

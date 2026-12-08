@@ -641,9 +641,21 @@ msgstr "{0} / {whole} 已完成"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} 位于 {1}：行单位为 {2}，库存单位为 {3}"
 
+#. placeholder {0}: formatQuantity(row.quantityOnHand)
+msgid "{0} on hand"
+msgstr ""
+
+#. placeholder {0}: formatQuantity(row.quantityOnOrder)
+msgid "{0} on order"
+msgstr ""
+
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "工时记录中的 {0}"
+
+#. placeholder {0}: rows.length
+msgid "{0} open request(s)"
+msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -707,6 +719,10 @@ msgstr "{0} 拒收存储单元"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0}报告账本由以下机构持有"
+
+#. placeholder {0}: data.alreadyHandled.length
+msgid "{0} request(s) were already handled"
+msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -3661,6 +3677,9 @@ msgstr "添加至"
 msgid "Add to batch"
 msgstr "添加到生产批次"
 
+msgid "Add to PO"
+msgstr ""
+
 msgid "Add to stock for future use"
 msgstr "添加到库存以供将来使用"
 
@@ -3901,6 +3920,9 @@ msgstr "所有项目"
 
 msgid "All Items"
 msgstr "所有物料"
+
+msgid "All locations"
+msgstr ""
 
 msgid "All Locations"
 msgstr "所有位置"
@@ -9404,11 +9426,17 @@ msgstr "创建操作员"
 msgid "Create picking lists on release"
 msgstr "下达时创建拣货单"
 
+msgid "Create PO"
+msgstr ""
+
 msgid "Create PO Line"
 msgstr "创建采购订单行"
 
 msgid "Create PO Revision"
 msgstr "创建采购订单修订版本"
+
+msgid "Create POs"
+msgstr ""
 
 msgid "Create Production Event"
 msgstr "创建生产事件"
@@ -11483,6 +11511,10 @@ msgstr "发现"
 
 msgid "Dismiss"
 msgstr "关闭"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "Dismiss {0} request(s)"
+msgstr ""
 
 msgid "Dismissed"
 msgstr "已忽略"
@@ -14515,6 +14547,9 @@ msgstr "例如：站点或下单人"
 
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
+
+msgid "For job {jobReadableId}"
+msgstr ""
 
 msgid "Force delete"
 msgstr "强制删除"
@@ -19524,6 +19559,12 @@ msgstr "相互同意不允许的"
 msgid "My Documents"
 msgstr "我的文档"
 
+msgid "My Purchase Requests"
+msgstr ""
+
+msgid "My Requests"
+msgstr ""
+
 msgid "My Saved View"
 msgstr "我的保存视图"
 
@@ -19593,6 +19634,9 @@ msgstr "需要日期"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "需要{0}"
+
+msgid "Needed By"
+msgstr ""
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "需要的是排程在该工作站该天安排的换型和人工小时数，除以 {personDayHours} 小时并向上舍入 — 您过滤的班次，或该地点最常见的班次长度。选择班次后，仅计算在该班次内安排的小时数。机器工时不需要人员，没有照明的工作站也不需要，除非其工艺需要有资质的操作员。"
@@ -20905,6 +20949,9 @@ msgstr "没有未结工序"
 msgid "No open orders for this item are available to link."
 msgstr "此物料没有未结订单可供链接。"
 
+msgid "No open purchase requests"
+msgstr ""
+
 msgid "No open reimbursements"
 msgstr "没有未结报销单"
 
@@ -21265,6 +21312,9 @@ msgstr "没有存储单元或追踪号与之匹配。"
 
 msgid "No Supplier"
 msgstr "无供应商"
+
+msgid "No supplier parts — <0>add one</0>"
+msgstr ""
 
 msgid "No supplier parts have been added yet."
 msgstr "尚未添加供应商零件。"
@@ -22698,6 +22748,11 @@ msgstr "订单总计"
 
 msgid "Ordered"
 msgstr "已订购"
+
+#. placeholder {0}: data.ordered.length
+#. placeholder {1}: pos.join(", ")
+msgid "Ordered {0} request(s) on {1}"
+msgstr ""
 
 msgid "Ordered Quantity"
 msgstr "订购数量"
@@ -26619,6 +26674,15 @@ msgstr "请求强制删除"
 msgid "Request marked paid"
 msgstr "请求已标记为已付款"
 
+msgid "Request purchase"
+msgstr ""
+
+msgid "Request Purchase"
+msgstr ""
+
+msgid "Request Queue"
+msgstr ""
+
 msgid "Request Quote"
 msgstr "请求报价"
 
@@ -28777,6 +28841,9 @@ msgstr "发送订单确认"
 msgid "Send Reminder"
 msgstr "发送提醒"
 
+msgid "Send Request"
+msgstr ""
+
 msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
 
@@ -29651,6 +29718,9 @@ msgstr "显示 {shown} / {total}，截至 {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "显示货币：{parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr ""
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "仅显示前 {limit} 行。请搜索或筛选以查看其余行。"
@@ -36787,6 +36857,9 @@ msgstr "该行被拒绝的原因;显示在可打印报价上,并为损益报告�
 msgid "Why this restore failed"
 msgstr "还原失败原因"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "将保留为注释行"
 
@@ -37084,6 +37157,9 @@ msgstr "您有从 PDF 中提取的 {0} 行未映射到任何库存物料。"
 
 msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
+
+msgid "You haven't requested anything yet"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"

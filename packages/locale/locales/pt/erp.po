@@ -641,9 +641,21 @@ msgstr "{0} de {whole} feito"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} em {1}: linha em {2}, estocado em {3}"
 
+#. placeholder {0}: formatQuantity(row.quantityOnHand)
+msgid "{0} on hand"
+msgstr ""
+
+#. placeholder {0}: formatQuantity(row.quantityOnOrder)
+msgid "{0} on order"
+msgstr ""
+
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "{0} nos seus apontamentos"
+
+#. placeholder {0}: rows.length
+msgid "{0} open request(s)"
+msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -707,6 +719,10 @@ msgstr "Unidade de armazenamento de rejeitados de {0}"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0} relata que o razão é mantido por"
+
+#. placeholder {0}: data.alreadyHandled.length
+msgid "{0} request(s) were already handled"
+msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -3661,6 +3677,9 @@ msgstr "Adicionar a"
 msgid "Add to batch"
 msgstr "Adicionar ao lote de produção"
 
+msgid "Add to PO"
+msgstr ""
+
 msgid "Add to stock for future use"
 msgstr "Adicionar ao estoque para uso futuro"
 
@@ -3901,6 +3920,9 @@ msgstr "Todos os itens"
 
 msgid "All Items"
 msgstr "Todos os Itens"
+
+msgid "All locations"
+msgstr ""
 
 msgid "All Locations"
 msgstr "Todos os Locais"
@@ -9404,11 +9426,17 @@ msgstr "Criar operador"
 msgid "Create picking lists on release"
 msgstr "Criar listas de separação na liberação"
 
+msgid "Create PO"
+msgstr ""
+
 msgid "Create PO Line"
 msgstr "Criar Linha do Pedido de compra"
 
 msgid "Create PO Revision"
 msgstr "Criar Revisão de PO"
+
+msgid "Create POs"
+msgstr ""
 
 msgid "Create Production Event"
 msgstr "Criar Evento de Produção"
@@ -11483,6 +11511,10 @@ msgstr "Descoberta"
 
 msgid "Dismiss"
 msgstr "Descartar"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "Dismiss {0} request(s)"
+msgstr ""
 
 msgid "Dismissed"
 msgstr "Dispensado"
@@ -14515,6 +14547,9 @@ msgstr "Por exemplo, Local ou Pedido por"
 
 msgid "For Form 6765 Section E"
 msgstr "Para o Formulário 6765 Seção E"
+
+msgid "For job {jobReadableId}"
+msgstr ""
 
 msgid "Force delete"
 msgstr "Forçar exclusão"
@@ -19524,6 +19559,12 @@ msgstr "Não permitido por acordo mútuo"
 msgid "My Documents"
 msgstr "Meus Documentos"
 
+msgid "My Purchase Requests"
+msgstr ""
+
+msgid "My Requests"
+msgstr ""
+
 msgid "My Saved View"
 msgstr "Minha Visualização Salva"
 
@@ -19593,6 +19634,9 @@ msgstr "Alvo de necessidade"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "Necessário {0}"
+
+msgid "Needed By"
+msgstr ""
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "O necessário é as horas de setup e mão de obra que a programação aloca na estação naquele dia, dividido por {personDayHours}h e arredondado para cima — o turno que você está filtrando ou o comprimento de turno mais comum neste local. Com um turno selecionado, apenas as horas alocadas dentro daquele turno contam. Tempo de máquina não precisa de ninguém, e nem uma estação sem operador a menos que seu processo precise de um operador qualificado."
@@ -20905,6 +20949,9 @@ msgstr "Nenhuma operação aberta"
 msgid "No open orders for this item are available to link."
 msgstr "Nenhum pedido aberto para este item está disponível para vincular."
 
+msgid "No open purchase requests"
+msgstr ""
+
 msgid "No open reimbursements"
 msgstr "Nenhum reembolso em aberto"
 
@@ -21265,6 +21312,9 @@ msgstr "Nenhuma unidade de armazenamento ou número de rastreamento corresponde.
 
 msgid "No Supplier"
 msgstr "Sem fornecedor"
+
+msgid "No supplier parts — <0>add one</0>"
+msgstr ""
 
 msgid "No supplier parts have been added yet."
 msgstr "Nenhuma peça de fornecedor foi adicionada ainda."
@@ -22698,6 +22748,11 @@ msgstr "Total do Pedido"
 
 msgid "Ordered"
 msgstr "Encomendado"
+
+#. placeholder {0}: data.ordered.length
+#. placeholder {1}: pos.join(", ")
+msgid "Ordered {0} request(s) on {1}"
+msgstr ""
 
 msgid "Ordered Quantity"
 msgstr "Quantidade Pedida"
@@ -26619,6 +26674,15 @@ msgstr "Exclusão forçada de solicitação"
 msgid "Request marked paid"
 msgstr "Solicitação marcada como paga"
 
+msgid "Request purchase"
+msgstr ""
+
+msgid "Request Purchase"
+msgstr ""
+
+msgid "Request Queue"
+msgstr ""
+
 msgid "Request Quote"
 msgstr "Solicitar orçamento"
 
@@ -28777,6 +28841,9 @@ msgstr "Enviar confirmação de pedido"
 msgid "Send Reminder"
 msgstr "Enviar lembrete"
 
+msgid "Send Request"
+msgstr ""
+
 msgid "Send RFQ to Suppliers"
 msgstr "Enviar RFQ para Fornecedores"
 
@@ -29651,6 +29718,9 @@ msgstr "Mostrando {shown} de {total}, até {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Exibindo em {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr ""
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Mostrando as primeiras {limit} linhas. Pesquise ou filtre para ver as demais."
@@ -36787,6 +36857,9 @@ msgstr "Por que esta linha está sendo recusada; mostrado na cotação imprimív
 msgid "Why this restore failed"
 msgstr "Por que esta restauração falhou"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "Permanecerá como uma linha de comentário"
 
@@ -37083,6 +37156,9 @@ msgstr "Você tem {0} linhas extraídas de um PDF que não estão mapeadas para 
 
 msgid "You haven't created any contacts yet."
 msgstr "Ainda não criou nenhum contacto."
+
+msgid "You haven't requested anything yet"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Você mantém a unidade em seus livros e a deprecia. O aluguel é receita conforme é ganho."
