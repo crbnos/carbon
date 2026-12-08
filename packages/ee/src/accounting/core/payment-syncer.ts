@@ -893,8 +893,9 @@ export type PaymentPushPlan =
  * document (a multi-document payment fans out to N provider payments), each
  * for its settlement's cash (`sourceAmount`). A same-currency bill or invoice
  * settlement whose applied amount differs from its cash by a rounding residual
- * under one minor unit pushes. FX, discounted, written-off and credit-funded
- * payments stay parked as Skipped, as does a residual on a reimbursement.
+ * of half a minor unit or less pushes. FX, discounted, written-off and
+ * credit-funded payments stay parked as Skipped, as does a residual on a
+ * reimbursement.
  *
  * One mapping row per settlement makes the fan-out RESUMABLE: each
  * pushed provider payment is linked immediately, so a failure on
@@ -935,18 +936,24 @@ export function planPaymentPush(
     };
   }
   // At rate 1 the only gap between applied and cash is rounding: a full
-  // payment applies the base balance, which rounds to the cash amount. The
-  // payment's own rate is parked by the foreign-currency gate below. A
-  // reimbursement's provider copy is not rounded to its total, so its gap
-  // stays parked. `round` drops the float noise: 0.01 is 1 minor unit.
-  const { currencyDecimalPlaces } = payment;
-  const minorUnits = (amount: number, decimals: number) =>
-    round(Math.abs(amount) * 10 ** decimals);
+  // payment pays the base balance rounded to the currency, so the gap is half
+  // a minor unit at most. The payment's own rate is parked by the
+  // foreign-currency gate below. A reimbursement's provider copy is not
+  // rounded to its total, so its gap stays parked. `round` drops the float
+  // noise: 0.005 is half of 1 minor unit. Decimals that are not a nonnegative
+  // integer (`assertCurrencyDecimals`) count as missing.
+  const decimals = payment.currencyDecimalPlaces;
+  const currencyDecimals =
+    decimals !== null && Number.isSafeInteger(decimals) && decimals >= 0
+      ? decimals
+      : null;
+  const minorUnits = (amount: number, scale: number) =>
+    round(Math.abs(amount) * 10 ** scale);
   const isRoundingResidual = (s: LocalPaymentForPush["settlements"][number]) =>
     s.targetReimbursementId === null &&
-    currencyDecimalPlaces !== null &&
-    minorUnits(s.appliedAmount - s.sourceAmount, currencyDecimalPlaces) < 1 &&
-    minorUnits(s.fxGainLossAmount, currencyDecimalPlaces) < 1;
+    currencyDecimals !== null &&
+    minorUnits(s.appliedAmount - s.sourceAmount, currencyDecimals) <= 0.5 &&
+    minorUnits(s.fxGainLossAmount, currencyDecimals) <= 0.5;
   if (
     settlements.some(
       (s) =>

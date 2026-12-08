@@ -118,9 +118,10 @@ describe("planPaymentPush", () => {
   });
 
   // A full payment closes its document at the base balance, which rounds to
-  // the currency's minor unit as cash. Worked example: lines of 30.00 and
-  // 20.8333 leave a base balance of 50.8333; a 50.83 payment applies 50.8333
-  // and stores the 0.0033 gap as FX (AP: applied − cash; AR: cash − applied).
+  // the currency's minor unit as cash, so the two differ by half a minor unit
+  // at most. Worked example: lines of 30.00 and 20.8333 leave a base balance
+  // of 50.8333; a 50.83 payment applies 50.8333 and stores the 0.0033 gap as
+  // FX (AP: applied − cash; AR: cash − applied).
   const residual = { appliedAmount: 50.8333, sourceAmount: 50.83 };
   const bill = { id: "pinv-1", entityType: "bill" };
 
@@ -183,13 +184,22 @@ describe("planPaymentPush", () => {
       bill,
       10
     ],
+    // 50.835 − 50.83 is 0.0050000000000025 in binary floating point.
     [
-      "the gap is just under one minor unit",
-      { appliedAmount: 50.8399, sourceAmount: 50.83, fxGainLossAmount: 0.0099 },
+      "the gap is exactly half a minor unit",
+      { appliedAmount: 50.835, sourceAmount: 50.83, fxGainLossAmount: 0.005 },
       { totalAmount: 50.83 },
       "ap",
       bill,
       50.83
+    ],
+    [
+      "a zero-decimal currency leaves exactly half a unit",
+      { appliedAmount: 1000.5, sourceAmount: 1000, fxGainLossAmount: 0.5 },
+      { currencyCode: "JPY", currencyDecimalPlaces: 0, totalAmount: 1000 },
+      "ap",
+      bill,
+      1000
     ]
   ])(
     "pushes a same-currency payment for its cash amount when %s",
@@ -232,8 +242,14 @@ describe("planPaymentPush", () => {
     "Payment pay_1 has unsupported FX or non-cash principal — outbound FX payment push is not supported";
   it.each<[string, Partial<Settlement>, Partial<LocalPaymentForPush>, string]>([
     [
-      "reaches one minor unit above the cash",
-      { appliedAmount: 50.84, sourceAmount: 50.83, fxGainLossAmount: 0.0099 },
+      "is over half a minor unit",
+      { appliedAmount: 50.8351, sourceAmount: 50.83, fxGainLossAmount: 0.0033 },
+      {},
+      parkedForFx
+    ],
+    [
+      "is just under one minor unit",
+      { appliedAmount: 50.8399, sourceAmount: 50.83, fxGainLossAmount: 0.0033 },
       {},
       parkedForFx
     ],
@@ -245,14 +261,8 @@ describe("planPaymentPush", () => {
       parkedForFx
     ],
     [
-      "is more than one minor unit",
-      { appliedAmount: 50.85, sourceAmount: 50.83, fxGainLossAmount: 0.0099 },
-      {},
-      parkedForFx
-    ],
-    [
-      "reaches one whole unit of a zero-decimal currency",
-      { appliedAmount: 1001, sourceAmount: 1000, fxGainLossAmount: 0.4 },
+      "is over half a unit of a zero-decimal currency",
+      { appliedAmount: 1000.6, sourceAmount: 1000, fxGainLossAmount: 0.4 },
       { currencyCode: "JPY", currencyDecimalPlaces: 0, totalAmount: 1000 },
       parkedForFx
     ],
@@ -269,8 +279,8 @@ describe("planPaymentPush", () => {
       "Payment pay_1 is foreign-currency (rate 1.2) — outbound FX payment push is not supported in v1"
     ],
     [
-      "books an exchange difference of one minor unit",
-      { ...residual, fxGainLossAmount: 0.01 },
+      "books an exchange difference over half a minor unit",
+      { ...residual, fxGainLossAmount: 0.0051 },
       {},
       parkedForFx
     ],
@@ -321,6 +331,18 @@ describe("planPaymentPush", () => {
       "is in a currency with no configured decimals",
       { ...residual, fxGainLossAmount: 0.0033 },
       { currencyDecimalPlaces: null },
+      parkedForFx
+    ],
+    [
+      "is in a currency with negative decimals",
+      { ...residual, fxGainLossAmount: 0.0033 },
+      { currencyDecimalPlaces: -1 },
+      parkedForFx
+    ],
+    [
+      "is in a currency with fractional decimals",
+      { ...residual, fxGainLossAmount: 0.0033 },
+      { currencyDecimalPlaces: 1.5 },
       parkedForFx
     ],
     // The residual passes the FX gate; the cash gate after it still applies.
