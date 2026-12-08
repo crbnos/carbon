@@ -13,7 +13,7 @@ type JobOperationBatchStatus =
  */
 export const jobOperationBatchStatus = /* @__PURE__ */ defineMachine<
   JobOperationBatchStatus,
-  "releasable" | "dissolvable"
+  "releasable" | "dissolvable" | "released"
 >({
   table: "jobOperationBatch",
   column: "status",
@@ -28,6 +28,8 @@ export const jobOperationBatchStatus = /* @__PURE__ */ defineMachine<
   },
   sets: {
     releasable: ["Planned"],
-    dissolvable: ["Planned", "Active"]
+    dissolvable: ["Planned", "Active"],
+    // On the floor: the batch runs in batch mode.
+    released: ["Active", "Completing"]
   }
 });
