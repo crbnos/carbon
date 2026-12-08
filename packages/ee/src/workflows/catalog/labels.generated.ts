@@ -200,6 +200,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.item.description": msg`Description`,
   "entity.item.id": msg`Id`,
   "entity.item.itemTrackingType": msg`Tracking type`,
+  "entity.item.looseKit": msg`Loose kit`,
   "entity.item.modelUploadId": msg`Model upload`,
   "entity.item.mpn": msg`Mpn`,
   "entity.item.name": msg`Name`,

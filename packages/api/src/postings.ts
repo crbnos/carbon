@@ -193,6 +193,13 @@ export const issueInput = z.discriminatedUnion("type", [
     // `overIssue: true` in the error body.
     allowOverIssue: z.boolean().optional()
   }),
+  // Starts a unit of the job for a free serial unit, and issues the unit into it, in one posting.
+  z.object({
+    type: z.literal("trackedEntityToNewUnit"),
+    jobOperationId: z.string(),
+    materialId: z.string(),
+    trackedEntityId: z.string()
+  }),
   z.object({
     type: z.literal("unconsumeTrackedEntities"),
     materialId: z.string(),
@@ -838,6 +845,7 @@ export const MES_POSTINGS = {
     "serviceJobUnconsume",
     "trackedEntitiesToBatch",
     "trackedEntitiesToOperation",
+    "trackedEntityToNewUnit",
     "unconsumeTrackedEntities"
   ],
   "post-picking": [

@@ -2916,7 +2916,8 @@
         "mpn",
         "revisionStatus",
         "changeOrderId",
-        "taxable"
+        "taxable",
+        "looseKit"
       ]
     },
     {

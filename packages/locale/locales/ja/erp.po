@@ -1887,6 +1887,9 @@ msgstr "完了した製造指図の出力で、その製造指図の実績累積
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "消耗品は、部品を製造するために使用される物理的な品目で、複数の製造指図で使用できます。"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "ばら部品を入れた容器。1個ずつスクラップ処理する"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "契約明細のCLIN（契約明細番号）：0001などの4桁。プロジェクト請求発票はCLINごとに別の金額を表示します。"
 
@@ -15465,8 +15468,8 @@ msgstr "修正が必要な警告として仕訳を保留"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "ホールド、リリース、償却、または品目を再価格設定 <0>プロジェクト → 承認</0>の請求タブで。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "組立済みキットを保管します。デフォルトの保管ユニットがキットラックの品目は、ライン供給のキットになります。キットラックはラインサイドに置くことはできません。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "組み立て済みキットを保管します。ステーションで必要になるまでここで待機します。キットラックはラインサイドに設定できません。"
 
 msgid "Holiday"
 msgstr "祝日"
@@ -18293,6 +18296,12 @@ msgstr "先を見る(週)"
 
 msgid "Look back (weeks)"
 msgstr "遡る(週)"
+
+msgid "Loose kit"
+msgstr "ばらキット"
+
+msgid "Loose Kit"
+msgstr "ばらキット"
 
 msgid "Loss on Disposal"
 msgstr "除却損"

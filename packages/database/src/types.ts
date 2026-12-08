@@ -28999,6 +28999,7 @@ export type Database = {
           embedding: unknown;
           id: string;
           itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit: boolean;
           modelUploadId: string | null;
           mpn: string | null;
           name: string;
@@ -29030,6 +29031,7 @@ export type Database = {
           embedding?: unknown;
           id?: string;
           itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit?: boolean;
           modelUploadId?: string | null;
           mpn?: string | null;
           name: string;
@@ -29060,6 +29062,7 @@ export type Database = {
           embedding?: unknown;
           id?: string;
           itemTrackingType?: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit?: boolean;
           modelUploadId?: string | null;
           mpn?: string | null;
           name?: string;

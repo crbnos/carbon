@@ -1887,6 +1887,9 @@ msgstr "A completed job's output, received into inventory at the job's actual ac
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "A consumable is a physical item used to make a part that can be used across multiple jobs"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "A container of loose parts, scrapped one by one"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 
@@ -15465,8 +15468,8 @@ msgstr "Hold the journal as a warning to fix."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
 
 msgid "Holiday"
 msgstr "Holiday"
@@ -18293,6 +18296,12 @@ msgstr "Look ahead (weeks)"
 
 msgid "Look back (weeks)"
 msgstr "Look back (weeks)"
+
+msgid "Loose kit"
+msgstr "Loose kit"
+
+msgid "Loose Kit"
+msgstr "Loose Kit"
 
 msgid "Loss on Disposal"
 msgstr "Loss on Disposal"

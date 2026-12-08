@@ -112431,6 +112431,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.taxable"
           },
           {
+            $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -112574,6 +112577,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.taxable"
           },
           {
+            $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -112669,6 +112675,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.item.taxable"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.looseKit"
           },
           {
             $ref: "#/parameters/body.item"
@@ -198600,7 +198609,8 @@ export default {
         "createdAt",
         "sourcingType",
         "revisionStatus",
-        "taxable"
+        "taxable",
+        "looseKit"
       ],
       properties: {
         id: {
@@ -198746,6 +198756,11 @@ export default {
         },
         taxable: {
           default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        looseKit: {
+          default: false,
           format: "boolean",
           type: "boolean"
         }
@@ -264645,6 +264660,12 @@ export default {
     },
     "rowFilter.item.taxable": {
       name: "taxable",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.item.looseKit": {
+      name: "looseKit",
       required: false,
       in: "query",
       type: "string"
