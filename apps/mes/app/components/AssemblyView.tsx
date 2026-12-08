@@ -128,7 +128,10 @@ import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type { AbilityShortfall } from "#/services/operations.service";
+import type {
+  AbilityShortfall,
+  MethodVersion
+} from "#/services/operations.service";
 import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
@@ -143,6 +146,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
+import { formatMethodVersion } from "#/utils/methodVersion";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import { timerToggleColor } from "#/utils/timerColor";
@@ -375,6 +379,7 @@ type Props = {
     } | null;
   }[];
   ncrs: any[];
+  methodVersion?: MethodVersion | null;
   requiresSerialTracking: boolean;
   requiresBatchTracking: boolean;
   isFirstOperation: boolean;
@@ -553,6 +558,7 @@ export function AssemblyView({
   procedure,
   tools,
   ncrs,
+  methodVersion = null,
   requiresSerialTracking,
   requiresBatchTracking,
   isFirstOperation,
@@ -2331,6 +2337,12 @@ export function AssemblyView({
                     : (operation.operationStatus ?? "—")
                 }
               />
+              {methodVersion && (
+                <StatusRow
+                  label="Method"
+                  value={formatMethodVersion(methodVersion)}
+                />
+              )}
               <StatusRow
                 label="Duration"
                 value={formatDurationMilliseconds(operation.duration ?? 0, {

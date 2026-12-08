@@ -1393,18 +1393,40 @@ export async function getJobMakeMethod(
   return client.from("jobMakeMethod").select("*").eq("id", id).single();
 }
 
-/** The live status of the make method version a job method was copied from. */
-export async function getMakeMethodVersionStatus(
+export type MethodVersion = {
+  version: number;
+  status: Database["public"]["Enums"]["makeMethodStatus"] | null;
+};
+
+/**
+ * The make method version a job method was copied from, with that version's
+ * live status. The status is display-only, so a failed read is logged and the
+ * version shown without it rather than failing the page.
+ */
+export async function getMethodVersion(
   client: SupabaseClient<Database>,
-  args: { itemId: string; version: number; companyId: string }
-) {
-  return client
+  jobMakeMethod: { itemId: string; version: number } | null | undefined,
+  companyId: string
+): Promise<MethodVersion | null> {
+  if (!jobMakeMethod) return null;
+  const version = Number(jobMakeMethod.version);
+  const { data, error } = await client
     .from("makeMethod")
     .select("status")
-    .eq("itemId", args.itemId)
-    .eq("version", args.version)
-    .eq("companyId", args.companyId)
+    .eq("itemId", jobMakeMethod.itemId)
+    .eq("version", jobMakeMethod.version)
+    .eq("companyId", companyId)
     .maybeSingle();
+  if (error) {
+    log.warning("Could not read the make method version's status", {
+      companyId,
+      itemId: jobMakeMethod.itemId,
+      version,
+      error
+    });
+    return { version, status: null };
+  }
+  return { version, status: data?.status ?? null };
 }
 
 /**

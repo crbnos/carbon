@@ -135,6 +135,7 @@ import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type { productionEventType } from "#/services/models";
+import type { MethodVersion } from "#/services/operations.service";
 import type {
   AbilityShortfall,
   BatchMaterialTotal,
@@ -162,6 +163,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
+import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
@@ -232,8 +234,7 @@ type JobOperationProps = {
     trackedInputs: TrackedInput[];
   }>;
   method: JobMakeMethod | null;
-  /** Live status of the make method version `method` was copied from. */
-  methodStatus?: Database["public"]["Enums"]["makeMethodStatus"] | null;
+  methodVersion?: MethodVersion | null;
   nonConformanceActions: Promise<
     {
       id: string;
@@ -287,7 +288,7 @@ export const JobOperation = ({
   pickingLists = [],
   materials,
   method,
-  methodStatus = null,
+  methodVersion = null,
   nonConformanceActions,
   operation: originalOperation,
   procedure,
@@ -1249,7 +1250,7 @@ export const JobOperation = ({
             </HStack>
           )
         )}
-        {scope !== "batch" && method && (
+        {scope !== "batch" && methodVersion && (
           <HStack className="min-w-0 shrink-0 justify-start space-x-2 max-md:order-5">
             <LuGitBranch
               aria-hidden
@@ -1257,8 +1258,7 @@ export const JobOperation = ({
             />
             <span className="text-sm truncate">
               <span className="sr-only">{t`Method version:`} </span>
-              {`V${Number(method.version)}`}
-              {methodStatus ? ` ${methodStatus}` : ""}
+              {formatMethodVersion(methodVersion)}
             </span>
           </HStack>
         )}
