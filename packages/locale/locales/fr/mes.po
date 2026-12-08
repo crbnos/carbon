@@ -2528,6 +2528,9 @@ msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces."
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces. Les pièces déjà dans cette unité peuvent encore être retirées de la consommation."
 
+msgid "Pick List"
+msgstr "Liste de prélèvement"
+
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Sélectionnez l'ordre de fabrication. Il s'affiche sans heures jusqu'à ce que vous en ajoutiez."
 
