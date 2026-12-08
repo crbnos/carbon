@@ -17,6 +17,7 @@ import {
   getBatchMaterialTotals,
   getBatchWorkInstructions,
   getJob,
+  countAuthoredSteps,
   getJobFiles,
   getJobMakeMethod,
   getJobMaterialsByOperationId,
@@ -53,6 +54,7 @@ import { makeDurations } from "#/utils/durations";
 import { type Handle, operationMaintenanceRealtime } from "#/utils/handle";
 import {
   OUTSIDE_PROCESSING_REFUSAL,
+  operationViewFacts,
   resolveOperationView
 } from "#/utils/operationView";
 import { path } from "#/utils/path";
@@ -140,7 +142,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Every read below is service-role, so verify the caller-supplied ids belong
   // to this company first (the tracked entity feeds the genealogy lookup).
-  const [ownedOperation, ownedEntity] = await Promise.all([
+  const [ownedOperation, ownedEntity, authoredSteps] = await Promise.all([
     getJobOperationForCompany(serviceRole, operationId, companyId),
     trackedEntityId
       ? serviceRole
@@ -149,7 +151,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           .eq("id", trackedEntityId)
           .eq("companyId", companyId)
           .maybeSingle()
-      : null
+      : null,
+    countAuthoredSteps(serviceRole, operationId, companyId)
   ]);
   if (!ownedOperation.data || (ownedEntity && !ownedEntity.data)) {
     logger.warning("Operation or tracked entity not found in company", {
@@ -178,17 +181,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     jobId,
     jobMakeMethodId,
     jobOperationBatchId: batchId,
+    jobOperationBatch: ownedBatch,
     operationType
   } = ownedOperation.data;
+  const viewFacts = operationViewFacts({
+    batchId,
+    batchStatus: ownedBatch?.status ?? null,
+    authoredStepCount: authoredSteps.count ?? 0
+  });
+  if (authoredSteps.error) {
+    // Counting the steps decides only which screen opens: with no count the
+    // operation stays on this one, which can show every step.
+    logger.error("Failed to count the operation's steps", {
+      companyId,
+      operationId,
+      error: authoredSteps.error
+    });
+  }
 
   // Redirect guard (ADR-0005): each view has its own route. Guards only
   // redirect kinds they don't serve, so no loop. Checked before the read wave,
   // which the other route runs itself.
-  if (resolveOperationView(operationType) === "assembly") {
+  const view = resolveOperationView(operationType, viewFacts);
+  if (view === "assembly") {
     throw redirect(path.to.assembly(operationId) + url.search);
   }
-  if (resolveOperationView(operationType) === "inspection") {
+  if (view === "inspection") {
     throw redirect(path.to.inspection(operationId) + url.search);
+  }
+  if (view === "guided") {
+    throw redirect(path.to.guided(operationId) + url.search);
   }
 
   const operationPromise = getJobOperationById(serviceRole, operationId);
@@ -368,11 +390,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // The type the early redirect used came from the ownership read; check the
   // row this page renders too.
-  if (resolveOperationView(op.operationType) === "assembly") {
+  const rowView = resolveOperationView(op.operationType, viewFacts);
+  if (rowView === "assembly") {
     throw redirect(path.to.assembly(operationId) + url.search);
   }
-  if (resolveOperationView(op.operationType) === "inspection") {
+  if (rowView === "inspection") {
     throw redirect(path.to.inspection(operationId) + url.search);
+  }
+  if (rowView === "guided") {
+    throw redirect(path.to.guided(operationId) + url.search);
   }
 
   // Subcontracted work runs at the supplier, never on the shop floor. The

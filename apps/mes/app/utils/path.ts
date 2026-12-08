@@ -197,6 +197,7 @@ export const path = {
       }
     },
     finish: `${x}/finish`,
+    guided: (operationId: string) => generatePath(`${x}/guided/${operationId}`),
     health: "/health",
     inspection: (operationId: string) =>
       generatePath(`${x}/inspection/${operationId}`),

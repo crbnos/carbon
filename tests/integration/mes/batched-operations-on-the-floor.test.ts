@@ -137,6 +137,36 @@ test("a released batch brings to the floor only its own operations of an unrelea
   expect(await open(company, otherId)).toBe("/x/operations");
 });
 
+// A Process operation with steps runs one step at a time on the guided screen.
+// Batch mode lives on the operation screen, so a batch on the floor keeps it there.
+test.for([
+  { batch: null, opensOn: "guided" },
+  { batch: "Active", opensOn: "operation" }
+] as const)(
+  "a Process operation with steps in batch $batch opens on the $opensOn screen",
+  async ({ batch, opensOn }, { company, db }) => {
+    const { operationId } = await jobOperation(company, {
+      job: "Ready",
+      batch
+    });
+    await db
+      .insertInto("jobOperationStep")
+      .values({
+        operationId,
+        name: "Check the bore",
+        type: "Task",
+        sortOrder: 1,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+
+    expect(await open(company, operationId)).toBe(
+      `/x/${opensOn}/${operationId}`
+    );
+  }
+);
+
 test("another company's operation cannot be opened", async ({
   company,
   otherCompany
