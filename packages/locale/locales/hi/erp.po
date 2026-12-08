@@ -25083,6 +25083,9 @@ msgstr "मात्रा"
 msgid "Quantity ({0})"
 msgstr "मात्रा ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "मात्रा ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "मात्रा {0}"
@@ -25132,6 +25135,9 @@ msgstr "विक्रय आदेश पर मात्रा"
 
 msgid "Quantity Per Job"
 msgstr "प्रति जॉब मात्रा"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "प्रति जॉब मात्रा ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "प्रति पैरेंट मात्रा"
@@ -27010,6 +27016,9 @@ msgstr "रिटर्न संख्या"
 
 msgid "Return Quantity"
 msgstr "रिटर्न मात्रा"
+
+msgid "Return Quantity ({unit})"
+msgstr "रिटर्न मात्रा ({unit})"
 
 msgid "Return Reason"
 msgstr "रिटर्न कारण"

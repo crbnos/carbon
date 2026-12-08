@@ -341,6 +341,9 @@ const QuoteLineForm = ({
 
   const deleteDisclosure = useDisclosure();
 
+  const unit = lineType === "Service" ? "" : itemData.uom;
+  const quantityLabel = unit ? t`Quantity (${unit})` : t`Quantity`;
+
   return (
     <>
       <ModalCardProvider type={type}>
@@ -613,7 +616,7 @@ const QuoteLineForm = ({
                     <div className="flex gap-y-4">
                       <ArrayNumeric
                         name="quantity"
-                        label={t`Quantity`}
+                        label={quantityLabel}
                         termId="quantity-breaks"
                         defaults={[1, 25, 50, 100]}
                         isDisabled={!isEditable}

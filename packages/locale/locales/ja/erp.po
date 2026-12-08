@@ -25083,6 +25083,9 @@ msgstr "数量"
 msgid "Quantity ({0})"
 msgstr "数量（{0}）"
 
+msgid "Quantity ({unit})"
+msgstr "数量 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "数量 {0}"
@@ -25132,6 +25135,9 @@ msgstr "受注上の数量"
 
 msgid "Quantity Per Job"
 msgstr "ジョブあたりの数量"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "ジョブあたりの数量 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "員数"
@@ -27010,6 +27016,9 @@ msgstr "返品番号"
 
 msgid "Return Quantity"
 msgstr "返品数量"
+
+msgid "Return Quantity ({unit})"
+msgstr "返品数量 ({unit})"
 
 msgid "Return Reason"
 msgstr "返品理由"

@@ -25083,6 +25083,9 @@ msgstr "Miktar"
 msgid "Quantity ({0})"
 msgstr "Miktar ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "Miktar ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "Miktar {0}"
@@ -25132,6 +25135,9 @@ msgstr "Satış Siparişindeki Miktar"
 
 msgid "Quantity Per Job"
 msgstr "İş Başına Miktar"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "İş Başına Miktar ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "Birim başına miktar"
@@ -27010,6 +27016,9 @@ msgstr "İade Numarası"
 
 msgid "Return Quantity"
 msgstr "İade Miktarı"
+
+msgid "Return Quantity ({unit})"
+msgstr "İade Miktarı ({unit})"
 
 msgid "Return Reason"
 msgstr "İade Nedeni"
