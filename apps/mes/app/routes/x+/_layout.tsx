@@ -449,7 +449,9 @@ export default function AuthenticatedRoute() {
   const { t } = useLingui();
   const navigate = useNavigate();
   const onOperationPage =
-    pathname.startsWith("/x/operation/") || pathname.startsWith("/x/assembly/");
+    pathname.startsWith("/x/operation/") ||
+    pathname.startsWith("/x/assembly/") ||
+    pathname.startsWith("/x/guided/");
   // A traveler label goes to the scan endpoint, from any origin and also from
   // a focused text field. The operation and assembly pages take it themselves.
   const sendScan = async (code: string) => {
