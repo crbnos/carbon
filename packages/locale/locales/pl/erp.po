@@ -19470,7 +19470,7 @@ msgid "Moving {0} was cancelled"
 msgstr "Przeniesienie {0} anulowano"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
-msgstr ""
+msgstr "Średnia ruchoma zapasu na stanie. Aktualizują ją przyjęcia, faktury zakupu i zakończenia zleceń produkcyjnych."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -36197,7 +36197,7 @@ msgid "Weighted Average"
 msgstr "Średnia ważona"
 
 msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
-msgstr ""
+msgstr "Średni ważony koszt zakupu z ostatniego roku. Ustawienia Zakupów określają, kiedy jest aktualizowany."
 
 msgid "Weighted-average discount rate"
 msgstr "Średnia ważona stopa dyskontowa"

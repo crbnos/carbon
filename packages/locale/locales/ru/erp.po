@@ -19470,7 +19470,7 @@ msgid "Moving {0} was cancelled"
 msgstr "Перемещение {0} было отменено"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
-msgstr ""
+msgstr "Скользящее среднее по запасу в наличии. Обновляется при поступлении, проведении счет-фактуры полученной и завершении производственного заказа."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -36197,7 +36197,7 @@ msgid "Weighted Average"
 msgstr "Средневзвешенное значение"
 
 msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
-msgstr ""
+msgstr "Средневзвешенная себестоимость закупки за последний год. Когда она обновляется, задаётся в настройках раздела «Закупки»."
 
 msgid "Weighted-average discount rate"
 msgstr "Средневзвешенная ставка дисконтирования"

@@ -19470,7 +19470,7 @@ msgid "Moving {0} was cancelled"
 msgstr "{0} öğesinin taşınması iptal edildi"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
-msgstr ""
+msgstr "Eldeki stokun hareketli ortalaması. Mal kabuller, alış faturaları ve iş emri tamamlamaları bunu günceller."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -36197,7 +36197,7 @@ msgid "Weighted Average"
 msgstr "Ağırlıklı Ortalama"
 
 msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
-msgstr ""
+msgstr "Son bir yılın ağırlıklı ortalama satın alma maliyeti. Ne zaman güncelleneceğini Satın alma ayarları belirler."
 
 msgid "Weighted-average discount rate"
 msgstr "Ağırlıklı ortalama iskonto oranı"

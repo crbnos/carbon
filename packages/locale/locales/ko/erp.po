@@ -19470,7 +19470,7 @@ msgid "Moving {0} was cancelled"
 msgstr "{0} 이동이 취소됨"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
-msgstr ""
+msgstr "보유 재고의 이동 평균입니다. 입고, 매입 송장, 작업 지시 완료 시 업데이트됩니다."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -36197,7 +36197,7 @@ msgid "Weighted Average"
 msgstr "가중평균"
 
 msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
-msgstr ""
+msgstr "지난 1년간의 가중 평균 구매 원가입니다. 업데이트 시점은 구매 설정에서 정합니다."
 
 msgid "Weighted-average discount rate"
 msgstr "가중 평균 할인율"

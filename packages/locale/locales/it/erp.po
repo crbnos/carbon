@@ -19470,7 +19470,7 @@ msgid "Moving {0} was cancelled"
 msgstr "Lo spostamento di {0} è stato annullato"
 
 msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
-msgstr ""
+msgstr "Media mobile della giacenza disponibile. Entrate merci, fatture di acquisto e completamenti degli ordini di produzione la aggiornano."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -36197,7 +36197,7 @@ msgid "Weighted Average"
 msgstr "Media Ponderata"
 
 msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
-msgstr ""
+msgstr "Costo medio ponderato di acquisto dell'ultimo anno. Le impostazioni di Acquisti stabiliscono quando si aggiorna."
 
 msgid "Weighted-average discount rate"
 msgstr "Tasso di sconto medio ponderato"
