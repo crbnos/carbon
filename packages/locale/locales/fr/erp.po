@@ -2601,8 +2601,8 @@ msgstr "Une réservation stockée d'un poste de travail ou d'un opérateur pour 
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Un sous-CLIN : les 4 chiffres de son CLIN parent sur le même contrat, plus 2 lettres ou chiffres, comme 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Une suggestion que MRP génère après chaque exécution : commander ou fabriquer un nouvel approvisionnement, ou avancer, reporter, augmenter, réduire ou annuler une ligne de bon de commande ouverte, un ordre de fabrication ou un ordre planifié. Appliquez-la depuis la page de planification, rejetez-la ou attribuez-la."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Une suggestion générée par le MRP après chaque exécution : Commander ou Fabriquer un nouvel approvisionnement ; Avancer, Reporter, Augmenter, Diminuer ou Annuler une ligne de bon de commande ouverte, un ordre de fabrication ou un ordre planifié ; En retard pour une commande ouverte qui a dépassé son échéance et reste nécessaire ; Lancer un document planifié ; Transférer ou Emprunter du stock entre propriétaires. Appliquez-la depuis la page de planification, ignorez-la ou attribuez-la."
 
 msgid "A supplier contact and location are optional"
 msgstr "Un contact fournisseur et un site sont facultatifs"
@@ -17085,6 +17085,9 @@ msgstr "Ordre de fabrication · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Ordre de fabrication {0} pour {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "L'ordre de fabrication {target} était attendu pour le {date} et reste nécessaire"
+
 msgid "Job cancelled"
 msgstr "Ordre de fabrication annulé"
 
@@ -24889,6 +24892,9 @@ msgstr "Bon de commande"
 
 msgid "Purchase Order"
 msgstr "Bon de commande"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Le bon de commande {target} était attendu pour le {date} et reste nécessaire"
 
 msgid "Purchase Order Amount"
 msgstr "Montant du bon de commande"

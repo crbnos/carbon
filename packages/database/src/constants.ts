@@ -774,7 +774,8 @@ export const Constants = {
         "Decrease",
         "Release",
         "Transfer",
-        "Borrow"
+        "Borrow",
+        "Overdue"
       ],
       planningGroupExcessRule: ["Common Stock", "Exception Project"],
       planningGroupPriorityRule: ["Earliest Need", "Project Priority"],
