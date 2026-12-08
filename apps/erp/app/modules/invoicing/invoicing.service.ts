@@ -16974,7 +16974,7 @@ export async function rebuildPaymentJournals(
     }));
 
     const currencyDecimals = decimalsByCurrency.get(payment.currencyCode);
-    if (currencyDecimals === null || currencyDecimals === undefined) {
+    if (currencyDecimals === undefined) {
       throw new Error("Payment currency decimal places are not configured");
     }
     const { lines } = assemblePaymentJournal({

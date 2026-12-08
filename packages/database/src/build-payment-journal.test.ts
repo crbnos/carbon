@@ -829,7 +829,7 @@ it("a rounding difference on an account with no class refuses to build", () => {
       })
     )
   ).toThrow(
-    "Set an active posting account of this company group as the Rounding Account in Account Defaults."
+    "Set an account of this company group as the Rounding Account in Account Defaults."
   );
 });
 

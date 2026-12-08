@@ -637,7 +637,7 @@ A settlement adjustment clears the invoice through its configured discount or wr
 
 ### Currency differences release historical carrying value
 
-Advance applications and refunds use the source’s original base-currency carrying amount. Cash uses the payment’s exchange rate. Any difference balances through realized exchange gain or loss, except on an advance applied to an invoice at the advance’s own rate: that difference is rounding and posts to the **Rounding Account**.
+Advance applications and refunds use the source’s original base-currency carrying amount. Cash uses the payment’s exchange rate. Any difference balances through realized exchange gain or loss, except on an advance applied to an invoice at the advance’s own rate: a difference within half a minor unit of the currency is rounding and posts to the **Rounding Account**, and a larger one still balances through realized exchange gain or loss.
 
 For example, an unused supplier advance carries **$100 base value**, but its full foreign-currency refund brings in **$105 base cash**: debit Bank $105, credit Supplier Prepayments $100 and credit Realized Exchange Gain $5. Do not recalculate the original advance at today’s rate and leave part of it outstanding.
 

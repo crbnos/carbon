@@ -529,7 +529,7 @@ export function buildPaymentJournal(
     }
     if (!accounts.roundingAccountClass) {
       throw new Error(
-        "Set an active posting account of this company group as the Rounding Account in Account Defaults."
+        "Set an account of this company group as the Rounding Account in Account Defaults."
       );
     }
     push(
