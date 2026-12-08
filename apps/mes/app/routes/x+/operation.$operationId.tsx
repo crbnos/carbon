@@ -19,6 +19,7 @@ import {
   getJob,
   getJobFiles,
   getJobMakeMethod,
+  getMakeMethodVersionStatus,
   getJobMaterialsByOperationId,
   getJobMethodBomIdMap,
   getJobOperationBatch,
@@ -226,6 +227,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodStatus,
     kanban,
     bomIdMap,
     companySettings,
@@ -266,6 +268,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     unitsPromise,
     makeMethodPromise,
+    // The source version's live status (Draft, Active, Archived) for the header.
+    makeMethodPromise?.then((result) =>
+      result.data
+        ? getMakeMethodVersionStatus(serviceRole, {
+            itemId: result.data.itemId,
+            version: result.data.version,
+            companyId
+          })
+        : null
+    ) ?? null,
     getKanbanByJobId(serviceRole, jobId),
     getJobMethodBomIdMap(serviceRole, jobId),
     getCompanySettings(serviceRole, companyId),
@@ -496,6 +508,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ...new Set((materialItems.data ?? []).map((row) => row.itemId))
     ],
     jobMakeMethod: jobMakeMethod?.data ?? null,
+    methodStatus: methodStatus?.data?.status ?? null,
     kanban: kanban.data,
     pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
       id,
@@ -568,6 +581,7 @@ export default function OperationRoute() {
     files,
     job,
     jobMakeMethod,
+    methodStatus,
     kanban,
     materials,
     operation,
@@ -602,6 +616,7 @@ export default function OperationRoute() {
       pickingLists={pickingLists}
       materials={materials}
       method={jobMakeMethod}
+      methodStatus={methodStatus}
       trackedEntities={trackedEntities}
       unitHolds={unitHolds}
       isFirstOperation={isFirstOperation}

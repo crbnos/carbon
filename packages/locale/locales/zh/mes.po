@@ -1870,6 +1870,9 @@ msgstr "已达到最大记录数"
 msgid "Message"
 msgstr "消息"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "公制"
 

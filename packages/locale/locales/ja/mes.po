@@ -1870,6 +1870,9 @@ msgstr "レコードの最大数に達しました"
 msgid "Message"
 msgstr "メッセージ"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "メートル法"
 

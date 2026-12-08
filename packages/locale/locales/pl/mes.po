@@ -1870,6 +1870,9 @@ msgstr "Osiągnięto maksymalną liczbę rekordów"
 msgid "Message"
 msgstr "Wiadomość"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "Metryczny"
 

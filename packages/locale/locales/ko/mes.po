@@ -1870,6 +1870,9 @@ msgstr "최대 레코드 수에 도달했습니다"
 msgid "Message"
 msgstr "메시지"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "미터법"
 

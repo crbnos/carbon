@@ -1870,6 +1870,9 @@ msgstr "Nombre maximum d'enregistrements atteint"
 msgid "Message"
 msgstr "Message"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "Métrique"
 

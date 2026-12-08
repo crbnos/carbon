@@ -1393,6 +1393,20 @@ export async function getJobMakeMethod(
   return client.from("jobMakeMethod").select("*").eq("id", id).single();
 }
 
+/** The live status of the make method version a job method was copied from. */
+export async function getMakeMethodVersionStatus(
+  client: SupabaseClient<Database>,
+  args: { itemId: string; version: number; companyId: string }
+) {
+  return client
+    .from("makeMethod")
+    .select("status")
+    .eq("itemId", args.itemId)
+    .eq("version", args.version)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+}
+
 /**
  * Batch-wide material requirement per item: summed estimated vs issued across
  * every member operation's BOM lines. Feeds the batch-mode materials panel so

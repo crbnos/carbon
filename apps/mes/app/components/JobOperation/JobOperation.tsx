@@ -102,6 +102,7 @@ import {
   LuClipboardCheck,
   LuDownload,
   LuEllipsisVertical,
+  LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
   LuLayers,
@@ -231,6 +232,8 @@ type JobOperationProps = {
     trackedInputs: TrackedInput[];
   }>;
   method: JobMakeMethod | null;
+  /** Live status of the make method version `method` was copied from. */
+  methodStatus?: Database["public"]["Enums"]["makeMethodStatus"] | null;
   nonConformanceActions: Promise<
     {
       id: string;
@@ -284,6 +287,7 @@ export const JobOperation = ({
   pickingLists = [],
   materials,
   method,
+  methodStatus = null,
   nonConformanceActions,
   operation: originalOperation,
   procedure,
@@ -1244,6 +1248,19 @@ export const JobOperation = ({
               </span>
             </HStack>
           )
+        )}
+        {scope !== "batch" && method && (
+          <HStack className="min-w-0 shrink-0 justify-start space-x-2 max-md:order-5">
+            <LuGitBranch
+              aria-hidden
+              className="text-muted-foreground shrink-0"
+            />
+            <span className="text-sm truncate">
+              <span className="sr-only">{t`Method version:`} </span>
+              {`V${Number(method.version)}`}
+              {methodStatus ? ` ${methodStatus}` : ""}
+            </span>
+          </HStack>
         )}
         {/* Batch mode shows the batch's planned total (shared setup +
             summed work); a zero plan renders nothing rather than
