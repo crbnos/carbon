@@ -5,7 +5,8 @@
 // A payment in the currency of its invoice moves no exchange rate. What its
 // settlement stores as FX is rounding: cash in whole cents against a carrying
 // value with more decimals. The payment journal books it to the Rounding
-// Account. Only a difference between two rates books to realized FX.
+// Account. Only a difference between two rates books to realized FX, and an
+// FX default is held to its class only when the journal books it.
 
 import {
   type Company,
@@ -15,7 +16,10 @@ import {
   USER
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
-import { createInvoicedCompany } from "@tests/helpers/payment";
+import {
+  type InvoicedCompany,
+  createInvoicedCompany
+} from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { getApTieOut } from "~/modules/invoicing/invoicing.server";
 import {
@@ -24,6 +28,8 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+
+const CLASS_REFUSAL = "Payment account class does not match its posting role";
 
 /** Gives the company a Rounding Account and realized FX accounts of their
  *  own class, as the seeded chart has (7050 Expense, 4120 Revenue, 7060
@@ -366,6 +372,83 @@ test("a same-currency receipt of a sub-cent sales invoice books its residual to 
       .where("companyId", "=", company.companyId)
       .executeTakeFirstOrThrow()
   ).toEqual({ status: "Paid", balance: 0 });
+});
+
+/** Points both realized FX defaults at `gain` and `loss`. */
+async function fxDefaults(f: InvoicedCompany, gain: string, loss: string) {
+  await f.db
+    .updateTable("accountDefault")
+    .set({
+      realizedExchangeGainAccount: gain,
+      realizedExchangeLossAccount: loss
+    })
+    .where("companyId", "=", f.companyId)
+    .execute();
+}
+
+test("a cross-currency payment posts its FX loss when both FX defaults share one Expense account", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await fxDefaults(company, company.account("loss"), company.account("loss"));
+  // 110 EUR at 1.2 is base 91.66667 against the invoice's base 100.
+  const paymentId = await company.payment({ rate: 1.2 });
+
+  const { journalId } = await postPaymentTransaction(db, {
+    ...company.args,
+    paymentId
+  });
+
+  expect(await linesOf(company, journalId)).toEqual([
+    {
+      accountId: company.account("control"),
+      amount: -100,
+      description: "Accounts Receivable"
+    },
+    {
+      accountId: company.account("bank"),
+      amount: 91.66667,
+      description: "Bank / Cash"
+    },
+    {
+      accountId: company.account("loss"),
+      amount: 8.33333,
+      description: "Realized FX Loss"
+    }
+  ]);
+});
+
+test("an FX gain still refuses to post to a gain default that is not a Revenue account", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const misfiled = `${company.companyId}-misfiled`;
+  await db
+    .insertInto("account")
+    .values({
+      id: misfiled,
+      name: "Misfiled gain",
+      class: "Expense",
+      incomeBalance: "Income Statement",
+      companyGroupId: company.groupId,
+      createdBy: USER
+    })
+    .execute();
+  await fxDefaults(company, misfiled, company.account("loss"));
+  // 110 EUR at 1.0 is base 110 against the invoice's base 100: a gain of 10.
+  const paymentId = await company.payment({ rate: 1 });
+
+  await expect(
+    postPaymentTransaction(db, { ...company.args, paymentId })
+  ).rejects.toThrow(CLASS_REFUSAL);
+  expect(
+    await db
+      .selectFrom("payment")
+      .select(["status", "journalId"])
+      .where("id", "=", paymentId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Draft", journalId: null });
 });
 
 test("a void reverses the Rounding line and reopens the bill at its balance", async ({
