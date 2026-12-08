@@ -111,6 +111,7 @@ import {
   ShortStockBadge
 } from "#/components/JobOperation/components/Materials";
 import { NeedMaterialModal } from "#/components/JobOperation/components/NeedMaterialModal";
+import { OperationFiles } from "#/components/JobOperation/components/OperationFiles";
 import { usePhotoCountLabel } from "#/components/JobOperation/components/PhotoSequence";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
@@ -132,6 +133,7 @@ import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
+  Job,
   OperationWithDetails,
   ProductionEvent as ProductionEventType,
   StorageItem
@@ -354,11 +356,7 @@ type Operation = {
 type Props = {
   abilityWarning?: AbilityShortfall | null;
   operationId: string;
-  job: {
-    id?: string;
-    itemReadableIdWithRevision?: string | null;
-    customer?: { name: string | null } | null;
-  } | null;
+  job: Job | null;
   operation: Operation | null;
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
@@ -604,7 +602,9 @@ export function AssemblyView({
   const origin = useOrigin();
   const { isPhone } = useViewport();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
-  const [tab, setTab] = useState<"details" | "model" | "chat">("details");
+  const [tab, setTab] = useState<"details" | "model" | "files" | "chat">(
+    "details"
+  );
   const notes = useOperationNotes(operation?.id);
 
   const issueModal = useDisclosure();
@@ -1943,6 +1943,7 @@ export function AssemblyView({
   // and sit over the tab content on Model and Chat. md+ keeps the bar above.
   const detailsShown = !(
     (tab === "model" && modelPath) ||
+    (tab === "files" && files && job) ||
     (tab === "chat" && operation)
   );
   const phoneItemId = operation?.jobReadableId
@@ -2400,6 +2401,14 @@ export function AssemblyView({
                 <Trans>Model</Trans>
               </TabButton>
             ) : null}
+            {files && job ? (
+              <TabButton
+                active={tab === "files"}
+                onClick={() => setTab("files")}
+              >
+                <Trans>Files</Trans>
+              </TabButton>
+            ) : null}
             <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
               <span className="flex items-center gap-1.5">
                 <Trans>Notes</Trans>
@@ -2418,6 +2427,14 @@ export function AssemblyView({
                 rawUrl={`/file/preview/private/${modelPath}`}
                 mode={mode}
                 className="rounded-none"
+              />
+            </div>
+          ) : tab === "files" && files && job ? (
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <OperationFiles
+                files={files}
+                job={job}
+                operationId={operationId}
               />
             </div>
           ) : tab === "chat" && operation ? (
