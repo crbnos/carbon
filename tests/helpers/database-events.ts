@@ -43,12 +43,10 @@ export async function startDatabaseEventSink(pg: Client) {
   });
   await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
   const { port } = server.address() as AddressInfo;
-  const {
-    rows: [{ host }]
-  } = (await pg.query("SELECT host(inet_client_addr()) AS host")) as {
-    rows: [{ host: string }];
-  };
-  const url = `http://${host}:${port}/e/test`;
+  const { rows } = await pg.query<{ host: string }>(
+    "SELECT host(inet_client_addr()) AS host"
+  );
+  const url = `http://${rows[0]?.host}:${port}/e/test`;
 
   const previous = await currentEventUrl(pg);
   await setEventUrl(pg, url);
