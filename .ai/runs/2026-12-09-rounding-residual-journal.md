@@ -86,7 +86,53 @@ The shared Asset account case (rate 1 and rate 1.2) is refused before and after,
 - `@carbon/database` unit tests: 70 files, 1273 tests pass.
 - Integration: `post-payment/`, `invoice-settlements.test.ts`, `activate-accounting/`, `accounting-sync/`, `invoice-void-paid.test.ts`, `ramp-sync-payment.test.ts` and `ramp-payment-requests.test.ts`: 40 files, 230 tests pass.
 
+## Follow-up: review of 555b6be6d0
+
+### Decisions
+
+- Rate test: the builder compares the 2 rates exactly, as it does for deposit refunds and current cash. `equals` used an absolute tolerance of 1e-6. A weak base currency has tiny foreign-per-base rates, so 0.00072 and 0.0007205 passed as equal and a real 9,638.36842 loss went to Rounding.
+- Rounding cap: an equal-rate difference is rounding only up to a limit. The limit is half a minor unit of the payment currency at that rate, plus one base step (1e-5), plus `EPSILON`. A larger difference keeps the FX treatment; the builder does not refuse it.
+- The extra base step covers the cash's own conversion to 5 places. Example: a carrying value of 0.05 at 1.1 shows 0.06 EUR. 0.06 EUR at 1.1 is base 0.05455, so the difference is 0.00455. Half a cent at 1.1 is only 0.0045454.
+- Decimals: the builder takes `currencyDecimals`. The posting passes the payment currency's `decimalPlaces`. The rebuild reads `decimalPlaces` for every payment currency in 1 query. The datasets helper reads the USD row of `currencies` in `seed-data.ts`, which bootstrap writes.
+- Rounding Account class: if the journal books a Rounding line, the posting refuses a Rounding Account that is not Revenue or Expense: "Set a Revenue or Expense account as the Rounding Account in Account Defaults."
+- Missing class: the builder now says "Set an active posting account of this company group as the Rounding Account in Account Defaults."
+- `createInvoicedCompany` keeps its Rounding default. No test needed a change, and every file that uses the helper passes.
+
+### Red: at 555b6be6d0
+
+| Test | Failure |
+| --- | --- |
+| a receipt of 10000 at a tiny rate that moved books its difference to realized FX | `+ "rounding", 9638.36842` where `"fxloss"` is expected |
+| a receipt of 100000 at a tiny rate that moved books its difference to realized FX | `+ "rounding", 49019607.84314` |
+| an equal-rate difference past half a minor unit keeps the FX treatment (AR true, rate 1.1) | `expected +0 to be -8.33636` |
+| an equal-rate difference past half a minor unit keeps the FX treatment (AR false, rate 1) | `expected +0 to be 0.00502` |
+| a rounding difference on an account with no class refuses to build | `got 'The Rounding Account has no class.'` |
+| a payment that books a Rounding line refuses a balance-sheet Rounding Account | `promise resolved ... instead of rejecting` |
+
+These cases pass before and after, as coverage:
+
+- the 2 cases inside the cap;
+- the 5 payment shapes (AR refund, AP refund, reimbursement payout, AR deposit applied, AP prepayment applied);
+- the Asset, Liability and Equity Rounding Accounts;
+- the new debits-equal-credits check on the prior-credit case.
+
+### Green: after the review fixes
+
+- Builder test files: 80 tests pass. `@carbon/database` unit tests: 70 files, 1287 tests pass. `@carbon/database` typecheck passes.
+- `@carbon/content` tests: 16 pass.
+- Integration, the review's list: 40 files, 231 tests pass.
+- Integration, the other payment and `createInvoicedCompany` files: 19 files, 167 tests pass.
+
+## Follow-ups, out of scope
+
+- 3 rebuild paths build a journal again from stored settlements. They now book an old same-rate residual to Rounding, although its journal posted it to FX before this change:
+  - `unapplyForceDeleteSettlements` (about `invoicing.service.ts:21523`);
+  - the void of a payment before the cutover (about `:15689`);
+  - the force delete of a payment before the cutover (about `:22469`).
+- The deposit-refund branch of `buildPaymentJournal` (about `:436`) still books an equal-rate residual to FX.
+- Contract invoice FX (`planContractInvoiceLine`) and the contract credit legs still refuse one account set as both FX defaults.
+
 ## Outcome
 
-- Committed on `fix/eng-387-rounding-residual-journal` in 3 commits: the Rounding line and its wiring, the FX class check, then one account as both FX defaults.
+- Committed on `fix/eng-387-rounding-residual-journal` in 6 commits: the Rounding line and its wiring, the FX class check, one account as both FX defaults, the rate test and cap, the Rounding Account class, and the docs.
 - The pre-commit dataset check ran its pure validation. Its database half skipped: this worktree has no `.env.local`.
