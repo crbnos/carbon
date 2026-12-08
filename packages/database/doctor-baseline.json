@@ -17,10 +17,6 @@
   ],
   "extension": ["pg_cron", "pg_jsonschema", "pg_net", "pgmq", "supabase_vault"],
   "function": [
-    "crbn.flush_http()",
-    "crbn.schedule_copy(j cron.job)",
-    "crbn.sync_cron()",
-    "crbn.unschedule_copy(name text, owner text)",
     "public.assert_audit_log_access(p_company_id text, p_permission text)",
     "public.assert_company_access(p_company_id text, p_permission text)",
     "public.broadcast_reference_changes()",
@@ -1400,8 +1396,6 @@
   "trigger": [
     "auth.sso_domains:enforce_sso_domain_claim",
     "auth.users:on_auth_user_created",
-    "cron.job:crbn_forward_cron",
-    "net.http_request_queue:crbn_forward_http",
     "storage.objects:delete_orphaned_storage_documents"
   ],
   "vault.secrets": ["inngest_event_url"],

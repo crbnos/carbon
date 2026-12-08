@@ -13,7 +13,10 @@ import {
   type Tag
 } from "./scan.ts";
 
-/** `$1` is the Supabase schema list in every query. */
+/** The local stack's own tooling (packages/dev/docker), absent from any deployed database. */
+const TOOLING_SCHEMAS = ["crbn"];
+
+/** `$1` is the Supabase and tooling schema list in every query. */
 const OURS = (ns: string) =>
   `(NOT ${ns}.nspname = ANY($1) AND ${ns}.nspname NOT LIKE 'pg\\_%' AND ${ns}.nspname <> 'information_schema')`;
 
@@ -44,7 +47,7 @@ type Row = Record<string, string | string[] | null>;
 
 /** Every object in the database that depends on Supabase, with what it depends on. */
 export async function collectFindings(db: ClientBase): Promise<Finding[]> {
-  const params = [SUPABASE_SCHEMAS as unknown as string[]];
+  const params = [[...SUPABASE_SCHEMAS, ...TOOLING_SCHEMAS]];
   const q = async (sql: string) =>
     (await db.query<Row>(sql, sql.includes("$1") ? params : [])).rows;
   const exists = async (relation: string) =>
