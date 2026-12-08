@@ -15596,6 +15596,9 @@ msgstr "실제로 몇 개를 피킹했습니까?"
 msgid "How many, and the rate each one bills."
 msgstr "수량 및 각각의 청구 요금"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr ""
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "고객이 송장을 받는 빈도 및 시기입니다. 아래 송장들을 참조하세요."
 
@@ -22140,6 +22143,9 @@ msgstr "시리얼 번호가 있고 고정자산으로 계정처리된 개만 임
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "최근 {RUN_LIMIT}건의 실행만 표시됩니다."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
+msgstr ""
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "이 직원들만 DCAA 시간 추적에서 프로젝트에 시간을 청구할 수 있습니다."
 
@@ -23724,6 +23730,12 @@ msgstr "계획"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "품목 및 사업장별 소요량을 예측하여 미리 계획하고, 이를 직접 MRP 및 일정에 입력하세요."
 
+msgid "Plan from stock levels and demand"
+msgstr ""
+
+msgid "Plan from stock levels only"
+msgstr ""
+
 msgid "Plan lock"
 msgstr "계획 잠금"
 
@@ -23732,6 +23744,9 @@ msgstr "검사 계획 이름"
 
 msgid "Plan order"
 msgstr "계획 발주"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr ""
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "여러 프로젝트를 하나로 계획하고, 한 번에 구매하며, 각 주문이 어느 프로젝트용인지 확인하세요."
@@ -26473,6 +26488,15 @@ msgstr "재주문 수량"
 msgid "Reorder Quantity:"
 msgstr "재주문 수량:"
 
+msgid "Reorder-Point Items"
+msgstr ""
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr ""
+
+msgid "Reorder-point items plan from their demand"
+msgstr ""
+
 msgid "Reordering"
 msgstr "재발주"
 
@@ -27746,6 +27770,9 @@ msgstr "수주"
 
 msgid "Sales Orders"
 msgstr "수주"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr ""
 
 msgid "Sales Person"
 msgstr "영업 담당자"

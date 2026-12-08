@@ -1349,6 +1349,91 @@ describe("buffer policies", () => {
   );
 });
 
+// item_m is a Maximum Quantity part (reorder point 4, maximum 10, none on
+// hand) with its own sale of 6 in week 2, and the parent item_p sells 5 in
+// week 4: item_p makes 5 released in week 3, which needs 15 of item_m then.
+// item_b is a Demand-Based part bought for item_m (2 each).
+const stockOnly = (demandExcluded?: PlanCompanyInputs["demandExcluded"]) =>
+  planCompany(
+    base({
+      ...threeLevels,
+      salesOrderLines: [
+        sale("2026-12-07", 5),
+        {
+          ...sale("2026-11-23", 6, "sol_m"),
+          itemId: "item_m"
+        }
+      ],
+      policies: [
+        {
+          itemId: "item_m",
+          reorderingPolicy: "Maximum Quantity",
+          reorderPoint: 4,
+          maximumInventoryQuantity: 10
+        },
+        { itemId: "item_b", replenishmentSystem: "Buy" }
+      ],
+      demandExcluded
+    })
+  );
+
+describe("planning from stock levels only", () => {
+  const ordersOf = (outputs: PlanCompanyOutputs) =>
+    outputs.plannedOrders.map((order) => [
+      order.itemId,
+      order.periodId,
+      order.quantity
+    ]);
+
+  // Stock 0 is under the reorder point: one order up to the maximum 10, and
+  // neither the sale of 6 nor the parent's 15 orders more. item_b still needs
+  // 2 × 10 = 20 when item_m's order is released.
+  it("plans an excluded item from its reorder point alone, and its children from its orders", () => {
+    const outputs = stockOnly([{ itemId: "item_m", locationId: "loc_1" }]);
+    expect(ordersOf(outputs)).toEqual([
+      ["item_p", "w4", 5],
+      ["item_m", "w1", 10],
+      ["item_b", "w1", 20]
+    ]);
+    expect(demandOf(outputs, "item_b")).toEqual([["w1", 20]]);
+  });
+
+  // The demand is written for reference: the same rows as a demand plan.
+  it("still writes the excluded item's demand", () => {
+    const excluded = stockOnly([{ itemId: "item_m", locationId: "loc_1" }]);
+    const planned = stockOnly();
+    const itemM = (outputs: PlanCompanyOutputs) => ({
+      actual: outputs.demandActualUpserts
+        .filter((row) => row.itemId === "item_m")
+        .map((row) => [row.periodId, row.actualQuantity]),
+      dependent: demandOf(outputs, "item_m")
+    });
+    expect(itemM(excluded)).toEqual({
+      actual: [["w2", 6]],
+      dependent: [["w3", 15]]
+    });
+    expect(itemM(excluded)).toEqual(itemM(planned));
+  });
+
+  // Without the setting the same part orders for its sale and its parent:
+  // 10 now, then 4 - 15 = -11 in week 3 orders 21 up to the maximum.
+  it("plans the item's demand when it is not excluded", () => {
+    expect(
+      ordersOf(stockOnly()).filter(([itemId]) => itemId === "item_m")
+    ).toEqual([
+      ["item_m", "w1", 10],
+      ["item_m", "w3", 21]
+    ]);
+  });
+
+  // The setting excludes an item at the locations its policy is set for.
+  it("leaves the item's other locations to plan their demand", () => {
+    expect(
+      ordersOf(stockOnly([{ itemId: "item_m", locationId: "loc_2" }]))
+    ).toEqual(ordersOf(stockOnly()));
+  });
+});
+
 describe("planned orders across runs", () => {
   // Configured items hold every configuration's lines at quantity 0 except
   // the default's.

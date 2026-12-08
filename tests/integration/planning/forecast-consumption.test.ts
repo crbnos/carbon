@@ -217,11 +217,16 @@ test("a forecast stays as its planner last changed it when orders use it up", as
 });
 
 /** The part's planning at its location, as Maximum Quantity. */
-const maximumQuantity = (company: Company) =>
+const maximumQuantity = (
+  company: Company,
+  levels: { reorderPoint: number; maximumInventoryQuantity?: number } = {
+    reorderPoint: 0
+  }
+) =>
   seed(company, (trx) =>
     trx
       .updateTable("itemPlanning")
-      .set({ reorderingPolicy: "Maximum Quantity", reorderPoint: 0 })
+      .set({ reorderingPolicy: "Maximum Quantity", ...levels })
       .where("companyId", "=", company.companyId)
       .where("locationId", "=", company.locationId)
       .where("itemId", "=", company.partId)
@@ -273,6 +278,76 @@ test("a Maximum Quantity item plans from its orders, not its forecast, and still
   expect(await planned(company)).toBe(await planned(otherCompany));
   // The worklist shows the numbers the run planned with.
   expect(await purchasingRow(company)).toEqual(
+    await purchasingRow(otherCompany)
+  );
+});
+
+const planFromStock = (company: Company, enabled: boolean) =>
+  company.db
+    .updateTable("companySettings")
+    .set({ planReorderPointItemsFromStock: enabled })
+    .where("id", "=", company.companyId)
+    .execute();
+
+/** The part's Order actions on the worklist: how many, the first week's first. */
+const orderActions = async (company: Company) =>
+  (
+    await company.db
+      .selectFrom("planningAction as action")
+      .innerJoin("period", "period.id", "action.periodId")
+      .select("action.suggestedQuantity")
+      .where("action.companyId", "=", company.companyId)
+      .where("action.itemId", "=", company.partId)
+      .where("action.type", "=", "Order")
+      .orderBy("period.startDate")
+      .execute()
+  ).map((row) => row.suggestedQuantity);
+
+test("a company planning from stock levels buys a Maximum Quantity item to its maximum, whatever it has sold", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  // Reorder point 2, maximum 8, none on hand. Only the company has sold 10
+  // in week 3, and only it plans from stock levels.
+  await maximumQuantity(company, {
+    reorderPoint: 2,
+    maximumInventoryQuantity: 8
+  });
+  await order(company, { 3: 10 });
+  await planFromStock(company, true);
+  await maximumQuantity(otherCompany, {
+    reorderPoint: 2,
+    maximumInventoryQuantity: 8
+  });
+
+  await run(company, client);
+  await run(otherCompany, client);
+
+  // Stock 0 is under the reorder point: buy 8 to the maximum, and nothing
+  // for the sale, as if it were not there.
+  expect(await planned(company)).toBe(8);
+  expect(await orderActions(company)).toEqual([8]);
+  expect(await planned(company)).toBe(await planned(otherCompany));
+  expect(await purchasingRow(company)).toEqual(
+    await purchasingRow(otherCompany)
+  );
+  // The sale is still on record as the part's demand.
+  expect(
+    await company.db
+      .selectFrom("demandActual")
+      .select("actualQuantity")
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.partId)
+      .execute()
+  ).toEqual([{ actualQuantity: 10 }]);
+
+  // Switched back, the next run buys for the sale again: 8 now, and in week
+  // 3 the sale takes stock to 8 - 10 = -2, so 10 more fill it to the maximum.
+  await planFromStock(company, false);
+  await run(company, client);
+  expect(await planned(company)).toBe(18);
+  expect(await purchasingRow(company)).not.toEqual(
     await purchasingRow(otherCompany)
   );
 });

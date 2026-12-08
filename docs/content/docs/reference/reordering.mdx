@@ -35,6 +35,12 @@ Policies are set per part, and planning can run per location — so the same par
 reorder at one site and simple min/max at another.
 </Callout>
 
+## Planning from stock levels only
+
+Fixed Reorder Quantity and Maximum Quantity normally plan from the part's demand: sales orders, job materials and the demand of the parts it goes into take projected stock down, and the reorder point orders more. A demand forecast never counts for these two policies.
+
+To run them from their stock levels alone, turn on **Settings → Planning → Reorder-Point Items**. Then every part with either policy plans from on hand plus open jobs and purchase orders, and nothing else: only the reorder point and the maximum order new supply. The part's demand stays on its planning chart for reference, and its own orders still create demand for the parts it is made from, which plan by their own policy. Demand for a project is still planned, and delivery date checks still count every order. Turn the setting off to plan from demand again; the next MRP run uses it.
+
 ## Related
 
 <Cards>

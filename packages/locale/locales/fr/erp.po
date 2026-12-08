@@ -15596,6 +15596,9 @@ msgstr "Combien ont été réellement prélevés ?"
 msgid "How many, and the rate each one bills."
 msgstr "Combien, et le tarif que chacun facture."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr ""
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "À quelle fréquence le client est facturé, et à partir de quand. Les factures ci-dessous suivent."
 
@@ -22140,6 +22143,9 @@ msgstr "Seules les unités en série capitalisées comme immobilisations peuvent
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Seules les {RUN_LIMIT} dernières exécutions sont tracées."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
+msgstr ""
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Seuls ces employés peuvent facturer du temps au projet dans la tenue de temps DCAA."
 
@@ -23724,6 +23730,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planifiez à l'avance en projetant les besoins par article et par site, puis alimentez-les directement dans MRP et le planning."
 
+msgid "Plan from stock levels and demand"
+msgstr ""
+
+msgid "Plan from stock levels only"
+msgstr ""
+
 msgid "Plan lock"
 msgstr "Verrouillage du plan"
 
@@ -23732,6 +23744,9 @@ msgstr "Noms des plans de contrôle"
 
 msgid "Plan order"
 msgstr "Commande planifiée"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr ""
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Planifiez plusieurs projets comme un seul, achetez une fois pour tous, et voyez pour quel projet chaque commande est destinée."
@@ -26473,6 +26488,15 @@ msgstr "Quantité de réapprovisionnement"
 msgid "Reorder Quantity:"
 msgstr "Quantité de réapprovisionnement :"
 
+msgid "Reorder-Point Items"
+msgstr ""
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr ""
+
+msgid "Reorder-point items plan from their demand"
+msgstr ""
+
 msgid "Reordering"
 msgstr "Réapprovisionnement"
 
@@ -27746,6 +27770,9 @@ msgstr "Commandes client"
 
 msgid "Sales Orders"
 msgstr "Commandes client"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr ""
 
 msgid "Sales Person"
 msgstr "Vendeur"

@@ -15596,6 +15596,9 @@ msgstr "Gerçekte kaç tane toplandı?"
 msgid "How many, and the rate each one bills."
 msgstr "Kaç tane ve her birinin faturalama oranı."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr ""
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Müşteriye ne sıklıkla fatura gönderilir ve ne zaman başlayıp gönderilir. Aşağıdaki faturalar bunu takip eder."
 
@@ -22140,6 +22143,9 @@ msgstr "Yalnızca seri numaralı ve sabit kıymet olarak aktifleştirilen adetle
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Yalnızca en son {RUN_LIMIT} çalıştırma grafiğe eklenir."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
+msgstr ""
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlendirebilir."
 
@@ -23724,6 +23730,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Stok kartı ve lokasyon başına talep projeksiyonu yaparak önceden planlayın, sonra bunu doğrudan MRP ve planlama'ya besleyin."
 
+msgid "Plan from stock levels and demand"
+msgstr ""
+
+msgid "Plan from stock levels only"
+msgstr ""
+
 msgid "Plan lock"
 msgstr "Plan Kilidi"
 
@@ -23732,6 +23744,9 @@ msgstr "Kontrol Planı Adları"
 
 msgid "Plan order"
 msgstr "Siparişi Planlayın"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr ""
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Birkaç projeyi bir olarak planlayın, hepsi için bir kez satın alın ve her siparişin hangi proje için olduğunu görün."
@@ -26473,6 +26488,15 @@ msgstr "Yeniden Sipariş Miktarı"
 msgid "Reorder Quantity:"
 msgstr "Yeniden Sipariş Miktarı:"
 
+msgid "Reorder-Point Items"
+msgstr ""
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr ""
+
+msgid "Reorder-point items plan from their demand"
+msgstr ""
+
 msgid "Reordering"
 msgstr "Yeniden sipariş verme"
 
@@ -27746,6 +27770,9 @@ msgstr "Satış Siparişleri"
 
 msgid "Sales Orders"
 msgstr "Satış Siparişleri"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr ""
 
 msgid "Sales Person"
 msgstr "Satış Temsilcisi"

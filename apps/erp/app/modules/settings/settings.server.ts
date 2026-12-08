@@ -1090,9 +1090,10 @@ const employeeOrNone = z.string().min(1).nullable();
  * the default planning horizon in days (null for no time fence), the forecast
  * consumption window in weekly periods back and forward, the time of day
  * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
- * it every 3 hours), and whether the planning grids and demand forecasts head
+ * it every 3 hours), whether the planning grids and demand forecasts head
  * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week.
+ * counting from the present week, and whether Fixed Reorder Quantity and
+ * Maximum Quantity items plan from stock levels alone, counting no demand.
  *
  * @mcp
  */
@@ -1114,6 +1115,7 @@ export const updatePlanningSettings = defineServiceFn({
       .optional(),
     skipApprovalForPlanningPurchaseOrders: z.boolean().optional(),
     useCalendarWeeks: z.boolean().optional(),
+    planReorderPointItemsFromStock: z.boolean().optional(),
     rescheduleToleranceDays: z.number().int().min(0).max(365).optional(),
     defaultPlanningHorizonDays: z
       .number()

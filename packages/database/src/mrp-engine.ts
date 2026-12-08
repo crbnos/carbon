@@ -85,6 +85,14 @@ export type BomExplosionInput = {
    * `allowCommonSupplyForProjects` off. Absent: every item may draw.
    */
   commonSurplusBlocked?: Set<string>;
+  /**
+   * Location-item keys (`makeLocationItemKey`, common segment) planned from
+   * stock levels alone: their common gross demand nets nothing and reaches
+   * no `planSupply`, so only a buffer policy orders for them. The demand
+   * stays in `grossDemand`, and their own planned orders still explode.
+   * Absent: every key nets its demand.
+   */
+  demandExcluded?: Set<string>;
   /** How many periods a common surplus looks ahead. Absent: every period. */
   horizonPeriods?: number;
   /**
@@ -366,6 +374,7 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
 
   const segmentBomByItem = input.segmentBomByItem;
   const commonSurplusBlocked = input.commonSurplusBlocked ?? new Set<string>();
+  const demandExcluded = input.demandExcluded ?? new Set<string>();
   const horizonPeriods = input.horizonPeriods ?? periods.length;
   const commonSurplusDraws = new Map<string, number>();
   const groupSegments = input.groupSegments ?? new Set<string>();
@@ -446,6 +455,12 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
       replenishmentSystemByItem.get(itemId)
     );
     const invKey = makeLocationItemKey(locationId, itemId, segmentId);
+    // An item planned from stock alone sees no demand: its gross stays in
+    // `grossDemand` for the demand rows, but nothing nets against it.
+    const grossOf = (periodKey: string) =>
+      isCommon && demandExcluded.has(invKey)
+        ? 0
+        : (grossDemand.get(periodKey) ?? 0);
     // Running balance for this (location, item) across the planning
     // horizon: starts at on-hand, +supply as each period passes,
     // −demand as we hit it. Floored at 0 because any shortfall is
@@ -461,11 +476,8 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
             locationId,
             itemId,
             segmentId,
-            grossByPeriod: periods.map(
-              (period) =>
-                grossDemand.get(
-                  makeKey(locationId, period.id, itemId, segmentId)
-                ) ?? 0
+            grossByPeriod: periods.map((period) =>
+              grossOf(makeKey(locationId, period.id, itemId, segmentId))
             ),
             supplyByPeriod: periods.map(
               (period) =>
@@ -483,7 +495,7 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
       running += jobSupply.get(periodKey) ?? 0;
       running += draws?.get(index) ?? 0;
 
-      const grossQty = grossDemand.get(periodKey) ?? 0;
+      const grossQty = grossOf(periodKey);
       if (grossQty <= 0) continue;
 
       const redirect = isCommon ? consumeFirstRedirect.get(itemId) : undefined;

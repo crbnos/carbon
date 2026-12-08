@@ -186,6 +186,15 @@ export type PlanCompanyInputs = {
    * but the remainder is no demand.
    */
   forecastExcluded?: { itemId: string; locationId: string }[];
+  /**
+   * The items and locations planned from stock levels alone (the company's
+   * `planReorderPointItemsFromStock`): in the common segment no demand of any
+   * kind nets against their stock, so their reorder point and maximum alone
+   * order supply. Their demand rows are still written, and their own planned
+   * orders still explode to their children. Absent: every item plans its
+   * demand.
+   */
+  demandExcluded?: { itemId: string; locationId: string }[];
   demandProjections: Pick<
     Tables["demandProjection"]["Row"],
     "forecastQuantity" | "id" | "itemId" | "locationId" | "periodId"
@@ -1092,6 +1101,11 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     consumeFirstRedirect,
     commonSurplusBlocked: new Set(
       (input.commonSupplyBlocked ?? []).map((row) =>
+        makeLocationItemKey(row.locationId, row.itemId)
+      )
+    ),
+    demandExcluded: new Set(
+      (input.demandExcluded ?? []).map((row) =>
         makeLocationItemKey(row.locationId, row.itemId)
       )
     ),
