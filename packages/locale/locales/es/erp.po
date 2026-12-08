@@ -1887,6 +1887,9 @@ msgstr "La salida de una orden de trabajo completada, recibida en inventario al 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un consumible es un artículo físico utilizado para hacer una pieza que se puede utilizar en múltiples órdenes de trabajo"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Un contenedor de piezas sueltas, desechadas una por una"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Un número de elemento de línea contractual en una línea de contrato: 4 dígitos, como 0001. Una factura de facturación de proyecto muestra un monto separado por CLIN."
 
@@ -5622,6 +5625,9 @@ msgstr "Crear automáticamente"
 msgid "Auto-create {dimensionName}"
 msgstr "Crear automáticamente {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Código QR generado automáticamente"
 
@@ -9335,6 +9341,9 @@ msgstr "Crear un problema"
 msgid "Create and approve purchase orders"
 msgstr "Crear y aprobar órdenes de compra"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Crear entradas de pista de auditoría"
 
@@ -9486,6 +9495,9 @@ msgstr "Creado por"
 
 msgid "Created By"
 msgstr "Creado por"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Acción del aviso de cambio creada"
@@ -15459,8 +15471,8 @@ msgstr "Mantener el Asiento como advertencia para corregir."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Retener, liberar, dar de baja o reevaluar artículos en <0>Proyectos → Aprobaciones</0>, en la pestaña Facturación."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Contiene los kits montados. Un artículo cuya unidad de almacenamiento predeterminada es un rack de kits es un kit en la alimentación de línea. Un rack de kits no puede estar en pie de línea."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Almacena kits armados, que esperan aquí hasta que una estación los necesite. Una estantería de kits no puede estar en pie de línea."
 
 msgid "Holiday"
 msgstr "Día festivo"
@@ -17163,6 +17175,9 @@ msgstr "Órdenes de trabajo para {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Órdenes de trabajo en producción"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Órdenes de trabajo requeridas"
 
@@ -18288,6 +18303,12 @@ msgstr "Mirar adelante (semanas)"
 msgid "Look back (weeks)"
 msgstr "Mirar atrás (semanas)"
 
+msgid "Loose kit"
+msgstr "Kit suelto"
+
+msgid "Loose Kit"
+msgstr "Kit suelto"
+
 msgid "Loss on Disposal"
 msgstr "Pérdida en baja"
 
@@ -18417,6 +18438,9 @@ msgstr "Clase de Propiedad MACRS"
 
 msgid "Made"
 msgstr "Fabricadas"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Las piezas fabricadas no aparecen en las listas de picking"

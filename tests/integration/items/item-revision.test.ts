@@ -5,7 +5,7 @@
 // What a new revision takes from the revision it was made from, and what it
 // starts without.
 
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -29,7 +29,8 @@ async function itemFields(company: Company, itemId: string) {
       "sourcingType",
       "thumbnailPath",
       "mpn",
-      "modelUploadId"
+      "modelUploadId",
+      "looseKit"
     ])
     .where("id", "=", itemId)
     .executeTakeFirstOrThrow();
@@ -246,6 +247,35 @@ test("a new revision is bought and stocked as the one it was made from", async (
   ];
   expect(await supplierPartsOf(company, revisionId)).toEqual(supplierParts);
   expect(await supplierPartsOf(company, company.partId)).toEqual(supplierParts);
+});
+
+test("a new revision of a loose kit is a loose kit", async ({
+  as,
+  company,
+  db
+}) => {
+  await seed(company, (trx) =>
+    trx
+      .updateTable("item")
+      .set({ looseKit: true })
+      .where("id", "=", company.partId)
+      .execute()
+  );
+
+  const revision = await createRevision(as.system(), {
+    item: await itemFields(company, company.partId),
+    revision: "B"
+  });
+
+  expect(revision).toBeOk();
+  const data = unwrap(revision);
+  expect(
+    await db
+      .selectFrom("item")
+      .select("looseKit")
+      .where("id", "=", data.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ looseKit: true });
 });
 
 test("a new revision takes each location's reorder policy, but not its horizon, fence or planner", async ({

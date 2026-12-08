@@ -1887,6 +1887,9 @@ msgstr "A saída de uma ordem de produção concluída, recebida no inventário 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Um consumível é um item físico usado para fabricar uma peça que pode ser usado em várias ordens de produção"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Um recipiente de peças avulsas, refugadas uma a uma"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Um número de item de linha de contrato em uma linha de contrato: 4 dígitos, como 0001. Uma fatura de faturamento de projeto mostra um valor separado por CLIN."
 
@@ -5622,6 +5625,9 @@ msgstr "Criar automaticamente"
 msgid "Auto-create {dimensionName}"
 msgstr "Criar {dimensionName} automaticamente"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Código QR gerado automaticamente"
 
@@ -9335,6 +9341,9 @@ msgstr "Criar um problema"
 msgid "Create and approve purchase orders"
 msgstr "Criar e aprovar pedidos de compra"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Criar entradas de trilha de auditoria"
 
@@ -9486,6 +9495,9 @@ msgstr "Criado por"
 
 msgid "Created By"
 msgstr "Criado por"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Ação de aviso de alteração criada"
@@ -15459,8 +15471,8 @@ msgstr "Manter o diário como aviso para correção."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Reter, liberar, baixar ou reproçar itens em <0>Projetos → Aprovações</0>, na aba Faturamento."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Mantém kits montados. Um item cuja unidade de armazenamento padrão é um rack de kit é um kit na alimentação de linha. Um rack de kit não pode estar na borda de linha."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Armazena kits montados, que aguardam aqui até que uma estação os necessite. Um rack de kits não pode ficar na borda de linha."
 
 msgid "Holiday"
 msgstr "Feriado"
@@ -17163,6 +17175,9 @@ msgstr "Ordens de produção para {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Ordens de produção em andamento"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Ordens de produção necessárias"
 
@@ -18288,6 +18303,12 @@ msgstr "Próximas Semanas"
 msgid "Look back (weeks)"
 msgstr "Semanas Anteriores"
 
+msgid "Loose kit"
+msgstr "Kit avulso"
+
+msgid "Loose Kit"
+msgstr "Kit avulso"
+
 msgid "Loss on Disposal"
 msgstr "Perda em Baixa"
 
@@ -18417,6 +18438,9 @@ msgstr "Classe de Propriedade MACRS"
 
 msgid "Made"
 msgstr "Produzido"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Peças fabricadas ficam fora das listas de separação"

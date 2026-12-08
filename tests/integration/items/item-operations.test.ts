@@ -6,7 +6,7 @@
 // the published item operations write, and refuse, read back from the rows.
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 import { describe } from "vitest";
@@ -251,6 +251,43 @@ describe("a part, tool or consumable", () => {
       ).toEqual([{ id: first.unwrap()!.id }]);
     });
   }
+});
+
+test("a part's details save without looseKit leaves it a loose kit; setItemFields switches it", async ({
+  as,
+  company
+}) => {
+  const ctx = as.employee({ parts: "all" });
+  const created = await items.createPart(ctx, {
+    ...details,
+    id: "tote-1",
+    revision: "0",
+    looseKit: true
+  });
+  const { id } = unwrap(created);
+  const looseKit = async () =>
+    (
+      await company.db
+        .selectFrom("item")
+        .select("looseKit")
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow()
+    ).looseKit;
+  expect(await looseKit()).toBe(true);
+
+  const saved = await items.updatePart(ctx, {
+    ...details,
+    id,
+    revision: "0",
+    name: "Engine tote"
+  });
+  expect(saved).toBeOk();
+  expect(await looseKit()).toBe(true);
+
+  expect(
+    await items.setItemFields(ctx, { ids: [id], looseKit: false })
+  ).toBeOk();
+  expect(await looseKit()).toBe(false);
 });
 
 describe("a material whose ID is generated", () => {

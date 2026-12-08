@@ -7,6 +7,7 @@
 // is the one scrapped, its cost leaves WIP, and the job needs a replacement
 // scanned in.
 
+import { getScrappableParts } from "@carbon/database/scrappable-parts";
 import {
   createCompany,
   type Company,
@@ -385,12 +386,17 @@ describe("scrap tracked job parts", () => {
     expect(await scrapToAccount(job.jobId)).toBe(20);
   });
 
-  test("scraps a serial inside a kit serial and asks for its replacement", async () => {
-    const kitItemId = `${f.prefix}-kit`;
-    const rackId = `${f.prefix}-rack`;
-    const kitSerial = `${f.prefix}-kit-1`;
-    const tube = `${f.prefix}-kit-tube`;
-    const job = await jobWithTracked("kit", serialItemId, []);
+  /**
+   * A kit serial with a tube serial inside, pulled into a unit on a job. The
+   * kit item is flagged `looseKit` and kept on a kit rack (`rack`) or on an
+   * ordinary shelf (`shelf`).
+   */
+  async function jobWithKitSerial(key: string, kept: "rack" | "shelf") {
+    const kitItemId = `${f.prefix}-kit-${key}`;
+    const shelfId = `${f.prefix}-shelf-${key}`;
+    const kitSerial = `${f.prefix}-kit-${key}-1`;
+    const tube = `${f.prefix}-kit-${key}-tube`;
+    const job = await jobWithTracked(`kit-${key}`, serialItemId, []);
     const makeMethod = await f.db
       .selectFrom("jobMakeMethod")
       .select("id")
@@ -401,11 +407,12 @@ describe("scrap tracked job parts", () => {
         .insertInto("item")
         .values({
           id: kitItemId,
-          readableId: `${f.prefix}-KIT`,
+          readableId: `${f.prefix}-KIT-${key}`,
           name: "Kit",
           type: "Part",
           itemTrackingType: "Serial",
           replenishmentSystem: "Make",
+          looseKit: true,
           companyId: f.companyId,
           createdBy: USER
         })
@@ -413,9 +420,9 @@ describe("scrap tracked job parts", () => {
       await trx
         .insertInto("storageUnit")
         .values({
-          id: rackId,
-          name: "Kit rack",
-          kitRack: true,
+          id: shelfId,
+          name: kept === "rack" ? "Kit rack" : "Station shelf",
+          kitRack: kept === "rack",
           locationId: f.locationId,
           companyId: f.companyId,
           createdBy: USER
@@ -426,7 +433,7 @@ describe("scrap tracked job parts", () => {
         .values({
           itemId: kitItemId,
           locationId: f.locationId,
-          defaultStorageUnitId: rackId,
+          defaultStorageUnitId: shelfId,
           companyId: f.companyId,
           createdBy: USER
         })
@@ -472,13 +479,13 @@ describe("scrap tracked job parts", () => {
     // unit on this job.
     const genealogy = [
       {
-        id: `${f.prefix}-built`,
-        source: "kit-job-material",
+        id: `${f.prefix}-built-${key}`,
+        source: `kit-job-material-${key}`,
         input: tube,
         output: kitSerial
       },
       {
-        id: `${f.prefix}-used`,
+        id: `${f.prefix}-used-${key}`,
         source: kitMaterial.id,
         input: kitSerial,
         output: job.unitId
@@ -518,29 +525,67 @@ describe("scrap tracked job parts", () => {
         })
         .execute();
     }
+    return {
+      ...job,
+      jobMakeMethodId: makeMethod.id,
+      kitMaterialId: kitMaterial.id,
+      kitSerial,
+      tube
+    };
+  }
 
-    const result = await scrap(
-      job.operationId,
-      [{ materialId: kitMaterial.id, trackedEntityId: tube, quantity: 1 }],
-      `${f.prefix}-k`
-    );
-    expect(result.error).toBeNull();
+  test.for(["rack", "shelf"] as const)(
+    "scraps a serial inside a kit serial and asks for its replacement (kit on a %s)",
+    async (kept) => {
+      const job = await jobWithKitSerial(kept, kept);
 
-    const scrapped = await f.db
-      .selectFrom("trackedEntity")
-      .select("status")
-      .where("id", "=", tube)
-      .executeTakeFirstOrThrow();
-    expect(scrapped.status).toBe("Scrapped");
-    // The kit serial stays used; the job needs a tube scanned in. The
-    // tube material on the job takes the extra requirement.
-    const tubes = await f.db
-      .selectFrom("jobMaterial")
-      .select(["id", "estimatedQuantity"])
-      .where("jobMakeMethodId", "=", makeMethod.id)
-      .where("itemId", "=", serialItemId)
-      .execute();
-    expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
-    expect(await scrapToAccount(job.jobId)).toBe(10);
-  });
+      // The tube inside is offered, in its kit; the kit serial is not.
+      const listed = await getScrappableParts(f.db, {
+        companyId: f.companyId,
+        jobOperationId: job.operationId
+      });
+      const kit = listed?.materials.find((m) => m.id === job.kitMaterialId);
+      expect(kit?.isKit).toBe(true);
+      expect(
+        kit?.tracked.map((e) => [e.trackedEntityId, e.kitReadableId])
+      ).toEqual([[job.tube, job.kitSerial]]);
+      expect(
+        listed?.materials.flatMap((m) =>
+          m.tracked.map((e) => e.trackedEntityId)
+        )
+      ).not.toContain(job.kitSerial);
+
+      const result = await scrap(
+        job.operationId,
+        [
+          {
+            materialId: job.kitMaterialId,
+            trackedEntityId: job.tube,
+            quantity: 1
+          }
+        ],
+        `${f.prefix}-k-${kept}`
+      );
+      expect(result.error).toBeNull();
+
+      const statuses = await f.db
+        .selectFrom("trackedEntity")
+        .select(["id", "status"])
+        .where("id", "in", [job.tube, job.kitSerial])
+        .execute();
+      expect(Object.fromEntries(statuses.map((s) => [s.id, s.status]))).toEqual(
+        { [job.tube]: "Scrapped", [job.kitSerial]: "Consumed" }
+      );
+      // The kit serial stays used; the job needs a tube scanned in. The
+      // tube material on the job takes the extra requirement.
+      const tubes = await f.db
+        .selectFrom("jobMaterial")
+        .select(["id", "estimatedQuantity"])
+        .where("jobMakeMethodId", "=", job.jobMakeMethodId)
+        .where("itemId", "=", serialItemId)
+        .execute();
+      expect(tubes.map((t) => Number(t.estimatedQuantity))).toEqual([6]);
+      expect(await scrapToAccount(job.jobId)).toBe(10);
+    }
+  );
 });
