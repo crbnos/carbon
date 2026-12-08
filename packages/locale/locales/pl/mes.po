@@ -2640,6 +2640,9 @@ msgstr "Poprzedni tydzień"
 msgid "Print"
 msgstr "Drukuj"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "Drukuj listę partii produkcyjnych"
 

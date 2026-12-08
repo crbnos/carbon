@@ -2640,6 +2640,9 @@ msgstr "上周"
 msgid "Print"
 msgstr "打印"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "打印生产批次列表"
 

@@ -2640,6 +2640,9 @@ msgstr "Предыдущая неделя"
 msgid "Print"
 msgstr "Печать"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "Печать списка серий"
 

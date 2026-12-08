@@ -2640,6 +2640,9 @@ msgstr "Semana anterior"
 msgid "Print"
 msgstr "Imprimir"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "Imprimir lista de lotes de producción"
 

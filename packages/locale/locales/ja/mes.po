@@ -2640,6 +2640,9 @@ msgstr "先週"
 msgid "Print"
 msgstr "印刷"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "バッチリストを印刷"
 

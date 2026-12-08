@@ -2640,6 +2640,9 @@ msgstr "Vorherige Woche"
 msgid "Print"
 msgstr "Drucken"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "Los-Liste drucken"
 

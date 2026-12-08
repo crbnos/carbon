@@ -2640,6 +2640,9 @@ msgstr "Önceki hafta"
 msgid "Print"
 msgstr "Yazdır"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "Yazdır parti listesini"
 

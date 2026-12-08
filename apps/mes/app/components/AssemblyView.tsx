@@ -2316,6 +2316,24 @@ export function AssemblyView({
                   />
                 ) : null
               }
+              // Every serial's label at once, as on the operation view.
+              footerAction={
+                requiresSerialTracking && trackedEntities.length > 0 ? (
+                  <PrintButton
+                    variant="secondary"
+                    sourceDocument="Operation"
+                    sourceDocumentId={operationId}
+                    locationId={locationId}
+                    context="workCenter"
+                    workCenterId={operation?.workCenterId ?? undefined}
+                    label={<Trans>Print all</Trans>}
+                    fileRoutes={{
+                      pdf: path.to.file.operationLabelsPdf,
+                      zpl: path.to.file.operationLabelsZpl
+                    }}
+                  />
+                ) : null
+              }
               unitHasBadResult={unitHasBadResult}
               unitIsRecorded={unitIsRecorded}
               onSelectUnit={goToUnit}
@@ -4054,6 +4072,7 @@ function UnitNavigator({
   labelByEntity,
   trackingLabel,
   headerAction,
+  footerAction,
   unitHasBadResult,
   unitIsRecorded,
   onSelectUnit
@@ -4076,6 +4095,8 @@ function UnitNavigator({
   trackingLabel: string;
   // Optional control in the section header, left of the pager (e.g. print label).
   headerAction?: React.ReactNode;
+  /** Optional control under the list, full width (e.g. print every label). */
+  footerAction?: React.ReactNode;
   unitHasBadResult: (index: number) => boolean;
   unitIsRecorded: (index: number) => boolean;
   onSelectUnit: (index: number) => void;
@@ -4208,6 +4229,9 @@ function UnitNavigator({
           );
         })}
       </div>
+      {footerAction ? (
+        <div className="flex flex-col px-3 pb-3">{footerAction}</div>
+      ) : null}
     </div>
   );
 }

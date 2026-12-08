@@ -2640,6 +2640,9 @@ msgstr "지난 주"
 msgid "Print"
 msgstr "인쇄"
 
+msgid "Print all"
+msgstr ""
+
 msgid "Print batch list"
 msgstr "배치 목록 인쇄"
 
