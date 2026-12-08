@@ -955,8 +955,7 @@ async function startTravelerUnit(
       type: "trackedEntityToNewUnit",
       jobOperationId: operationId,
       materialId: args.materialId,
-      trackedEntityId: args.trackedEntityId,
-      quantity: 1
+      trackedEntityId: args.trackedEntityId
     }
   );
   if (started.error) {

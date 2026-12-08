@@ -34,8 +34,7 @@ function startUnit(
       type: "trackedEntityToNewUnit",
       jobOperationId: args.operationId,
       materialId: args.materialId,
-      trackedEntityId: args.trackedEntityId,
-      quantity: 1
+      trackedEntityId: args.trackedEntityId
     },
     issue
   );
@@ -113,6 +112,61 @@ test("a closed operation cannot start a unit", async ({ db }) => {
     .updateTable("jobOperation")
     .set({ status: "Canceled" })
     .where("id", "=", job.operationId)
+    .execute();
+
+  const refused = await startUnit(f, {
+    operationId: job.operationId,
+    materialId,
+    trackedEntityId: job.kitId
+  });
+  expect(refused.error).toMatchObject({ status: 400 });
+  expect(await unitsOf(f, job.makeMethodId)).toHaveLength(2);
+});
+
+test("a kit named by its source document starts a unit for a material on no operation", async ({
+  db
+}) => {
+  const f = await createCompany(db);
+  const job = await jobNeedingKit(f, 2);
+  const materialId = await materialIdOf(f, job.jobId, job.kitItemId);
+  await f.db
+    .updateTable("job")
+    .set({ quantity: 3 })
+    .where("id", "=", job.jobId)
+    .execute();
+  await f.db
+    .updateTable("jobMaterial")
+    .set({ jobOperationId: null })
+    .where("id", "=", materialId)
+    .execute();
+  await f.db
+    .updateTable("trackedEntity")
+    .set({ itemId: null })
+    .where("id", "=", job.kitId)
+    .execute();
+
+  const started = await startUnit(f, {
+    operationId: job.operationId,
+    materialId,
+    trackedEntityId: job.kitId
+  });
+  expect(started.error).toBeNull();
+  expect(await unitsOf(f, job.makeMethodId)).toHaveLength(3);
+});
+
+test("a job whose units are not serial starts none", async ({ db }) => {
+  const f = await createCompany(db);
+  const job = await jobNeedingKit(f, 2);
+  const materialId = await materialIdOf(f, job.jobId, job.kitItemId);
+  await f.db
+    .updateTable("job")
+    .set({ quantity: 3 })
+    .where("id", "=", job.jobId)
+    .execute();
+  await f.db
+    .updateTable("jobMakeMethod")
+    .set({ requiresSerialTracking: false })
+    .where("id", "=", job.makeMethodId)
     .execute();
 
   const refused = await startUnit(f, {

@@ -31220,7 +31220,6 @@ async function startTrackedEntityUnit(
     jobOperationId: string;
     materialId: string;
     trackedEntityId: string;
-    quantity: number;
     accounting: Awaited<ReturnType<typeof loadConsumeAccountingContext>>;
   }
 ): Promise<{
@@ -31242,7 +31241,8 @@ async function startTrackedEntityUnit(
         "jobOperation.jobId",
         "jobOperation.jobMakeMethodId",
         "jobOperation.status",
-        "jobMakeMethod.parentMaterialId"
+        "jobMakeMethod.parentMaterialId",
+        "jobMakeMethod.requiresSerialTracking"
       ])
       .where("jobOperation.id", "=", jobOperationId)
       .where("jobOperation.companyId", "=", companyId)
@@ -31253,6 +31253,11 @@ async function startTrackedEntityUnit(
     // Only the job's own make method starts units: its quantity caps them.
     if (operation.parentMaterialId) {
       throw new InvalidInputError("Only the job's own units start from a scan");
+    }
+    if (!operation.requiresSerialTracking) {
+      throw new InvalidInputError(
+        "Only a serial job starts a unit from a scan"
+      );
     }
     if (operation.status === "Done" || operation.status === "Canceled") {
       throw new InvalidInputError("This operation is already closed");
@@ -31275,16 +31280,30 @@ async function startTrackedEntityUnit(
       throw new InvalidInputError("Only the first operation starts a unit");
     }
 
-    // The requirement must sit on this operation and take the scanned unit's item.
+    // The requirement is this operation's, or its make method's with no
+    // operation, as a scan picks it; and it takes the scanned serial item.
     const requirement = await trx
       .selectFrom("jobMaterial")
-      .innerJoin("trackedEntity", "trackedEntity.itemId", "jobMaterial.itemId")
+      .innerJoin("item", "item.id", "jobMaterial.itemId")
       .select("jobMaterial.id")
       .where("jobMaterial.id", "=", args.materialId)
-      .where("jobMaterial.jobOperationId", "=", jobOperationId)
       .where("jobMaterial.companyId", "=", companyId)
-      .where("trackedEntity.id", "=", args.trackedEntityId)
-      .where("trackedEntity.companyId", "=", companyId)
+      .where("jobMaterial.jobMakeMethodId", "=", operation.jobMakeMethodId)
+      .where((eb) =>
+        eb.or([
+          eb("jobMaterial.jobOperationId", "=", jobOperationId),
+          eb("jobMaterial.jobOperationId", "is", null)
+        ])
+      )
+      .where("item.itemTrackingType", "=", "Serial")
+      // A received unit may name its item as its source document only.
+      .where(
+        sql<boolean>`"jobMaterial"."itemId" = (
+          SELECT coalesce(te."itemId", CASE WHEN te."sourceDocument" = 'Item' THEN te."sourceDocumentId" END)
+          FROM "trackedEntity" te
+          WHERE te."id" = ${args.trackedEntityId} AND te."companyId" = ${companyId}
+        )`
+      )
       .executeTakeFirst();
     if (!requirement) {
       throw new InvalidInputError(
@@ -31353,9 +31372,7 @@ async function startTrackedEntityUnit(
       materialId: args.materialId,
       jobOperationId,
       parentTrackedEntityId: unit.id,
-      children: [
-        { trackedEntityId: args.trackedEntityId, quantity: args.quantity }
-      ],
+      children: [{ trackedEntityId: args.trackedEntityId, quantity: 1 }],
       travelerScan: true,
       companyId,
       userId,
@@ -35393,14 +35410,8 @@ export async function issueMaterial(
       };
     }
     case "trackedEntityToNewUnit": {
-      const {
-        jobOperationId,
-        materialId,
-        trackedEntityId,
-        quantity,
-        companyId,
-        userId
-      } = validatedPayload;
+      const { jobOperationId, materialId, trackedEntityId, companyId, userId } =
+        validatedPayload;
 
       const accounting = await loadConsumeAccountingContext(db, companyId);
       const started = await startTrackedEntityUnit(db, {
@@ -35409,7 +35420,6 @@ export async function issueMaterial(
         jobOperationId,
         materialId,
         trackedEntityId,
-        quantity,
         accounting
       });
 

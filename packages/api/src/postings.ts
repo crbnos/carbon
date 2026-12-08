@@ -198,8 +198,7 @@ export const issueInput = z.discriminatedUnion("type", [
     type: z.literal("trackedEntityToNewUnit"),
     jobOperationId: z.string(),
     materialId: z.string(),
-    trackedEntityId: z.string(),
-    quantity: z.number().positive()
+    trackedEntityId: z.string()
   }),
   z.object({
     type: z.literal("unconsumeTrackedEntities"),

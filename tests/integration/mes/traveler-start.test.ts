@@ -78,3 +78,32 @@ test("a unit already waiting for the kit takes it before a new unit starts", asy
 
   expect(resolution.kind).toBe("claim");
 });
+
+test("a job with all its units built starts none until one is scrapped", async ({
+  client,
+  company
+}) => {
+  const job = await jobNeedingKit(company, 2);
+  await company.db
+    .updateTable("trackedEntity")
+    .set({ status: "Consumed" })
+    .where("companyId", "=", company.companyId)
+    .where(sql<boolean>`attributes->>'Job Make Method' = ${job.makeMethodId}`)
+    .execute();
+  const scan = () =>
+    resolveTravelerScan(client, {
+      companyId: company.companyId,
+      locationId: company.locationId,
+      employeeId: null,
+      trackedEntityId: job.kitId
+    });
+
+  expect((await scan()).kind).toBe("info");
+
+  await company.db
+    .updateTable("trackedEntity")
+    .set({ status: "Scrapped" })
+    .where("id", "=", `${company.prefix}-unit-1`)
+    .execute();
+  expect((await scan()).kind).toBe("start");
+});
