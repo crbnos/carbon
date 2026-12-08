@@ -27,8 +27,9 @@ const METADATA_FILE = path.join(
   "apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json"
 );
 /**
- * Committed companion to the (gitignored) manifest — see `lib/manifest-digest.ts`.
- * Small enough to read in a diff, so a schema regression is still visible in review.
+ * The manifest's one line per operation companion — see `lib/manifest-digest.ts`.
+ * Gitignored: CI diffs a pull request's with its base's into the job summary
+ * (check.yml, API contract changes), so a contract change is visible in review.
  */
 export const DIGEST_FILE = path.join(
   ROOT,
@@ -64,7 +65,7 @@ export async function generateToolMetadata(): Promise<void> {
   fs.writeFileSync(DIGEST_FILE, serializeManifestDigest(buildManifestDigest(tools)));
   console.log(`✓ Generated metadata for ${tools.length} tools across ${metadata.modules} modules`);
   console.log(`  Output: ${path.relative(ROOT, METADATA_FILE)} (gitignored)`);
-  console.log(`  Digest: ${path.relative(ROOT, DIGEST_FILE)} (committed)`);
+  console.log(`  Digest: ${path.relative(ROOT, DIGEST_FILE)} (gitignored)`);
 }
 
 if (import.meta.main) {

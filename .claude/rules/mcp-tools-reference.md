@@ -47,7 +47,7 @@ cd tests && pnpm exec vitest list integration/platform/service-fn
 ## Domain terms
 
 - Published — a `defineServiceFn` const in a `<module>.server.ts` whose TSDoc has `@mcp`. Its tool name is <module>_<constName>; its HTTP path is `POST /api/v1/<module>/<constName>`. Renaming or moving the const renames the tool, with no alias.
-- Manifest — `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`, gitignored output of `pnpm generate:mcp`. The committed record, beside it, is `tool-manifest.digest.json`: one line per operation, so a contract change is one line in review. `pnpm check:manifest` fails when it is stale.
+- Manifest — `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`, gitignored output of `pnpm generate:mcp`. Beside it, also gitignored, is `tool-manifest.digest.json`: one line per operation. CI lists the lines a pull request changes in the Lint job's summary.
 - Classification — View alone is READ, Full is DESTRUCTIVE, anything else is WRITE. `@mcp read` and `@mcp destructive` override it.
 - The four meta-tools — `search_tools`, `describe_tool`, `call_tool`, `call_destructive_tool`. Every operation is reached through them; each call tool refuses the other's tools, so a client can ask before a delete.
 - Auth — an OAuth bearer token, or an API key (`crbn_…`). `companyId` and `userId` always come from the credential. An OAuth connector's calls run on its user's live permissions in the token's company; an API key acts as its creator, within its scopes.

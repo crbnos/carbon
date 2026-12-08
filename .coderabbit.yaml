@@ -60,7 +60,6 @@ reviews:
     - "!packages/database/src/constants.ts"
     - "!packages/database/src/swagger-docs-schema.ts"
     - "!packages/jobs/manifests/schema.json"
-    - "!apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json"
     - "!**/pnpm-lock.yaml"
     # Machine-filled translation catalogs (the /translate skill writes these).
     - "!packages/locale/locales/**/*.po"
