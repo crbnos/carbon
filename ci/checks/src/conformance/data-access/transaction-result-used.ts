@@ -25,8 +25,11 @@ export const transactionResultUsed = defineCheck({
   snippet: "trimmed-line",
   banned: [
     {
-      // An awaited transaction whose Result nobody reads.
-      pattern: /^[ \t]*await[ \t]+(?:ctx|tx)\s*\.transaction\(/gm,
+      // An awaited or voided transaction whose Result nobody reads, on any
+      // context (`ctx`, `tx`, `system`, `this.ctx`). Kysely's
+      // `db.transaction()` takes no argument, so it is left alone.
+      pattern:
+        /^[ \t]*(?:await|void)[ \t]+[\w$.]+\s*\.transaction\((?!\s*\))/gm,
       message:
         "ctx.transaction gives a Result and never throws: a refusal or a failed write is only in it. Read it: const saved = await ctx.transaction(…); if (saved.isErr()) return saved.error;"
     }

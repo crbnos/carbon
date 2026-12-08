@@ -6294,9 +6294,9 @@ export async function closeIssue(
         );
         if (post.error) {
           const cause = (post.error as { cause?: unknown }).cause;
-          if (post.error.status >= 500 && classify(cause)) {
-            throw cause;
-          }
+          // A database failure, whatever status it answered with (contention
+          // is a 409), keeps its cause so the caller can read its kind.
+          if (classify(cause)) throw cause;
           throw new Error(
             post.error.message || "Failed to post disposition to the ledger"
           );

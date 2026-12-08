@@ -275,10 +275,7 @@ test("confirming version 2 supersedes the Confirmed version 1 in the same commit
     return confirm;
   });
 
-  expect(result).toEqual({
-    data: { recordId: v2.id, version: 2 },
-    error: null
-  });
+  expect(result).toBeOk({ recordId: v2.id, version: 2 });
   expect(seenBeforeCommit).toEqual([
     { version: 1, status: "Confirmed" },
     { version: 2, status: "Reviewed" }

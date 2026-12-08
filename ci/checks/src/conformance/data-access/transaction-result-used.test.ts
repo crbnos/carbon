@@ -18,6 +18,16 @@ describe("transactionResultUsed", () => {
     ).toHaveLength(1);
   });
 
+  it("transaction-result-used flags a voided transaction and one on any context", () => {
+    expect(scan(`  void ctx.transaction(async (tx) => {});`)).toHaveLength(1);
+    expect(scan(`  await system.transaction(async (tx) => {});`)).toHaveLength(
+      1
+    );
+    expect(scan(`  await this.ctx.transaction((tx) => run(tx));`)).toHaveLength(
+      1
+    );
+  });
+
   it("accepts a transaction whose Result is read", () => {
     expect(
       scan(`  const saved = await ctx.transaction(async (tx) => {});`)

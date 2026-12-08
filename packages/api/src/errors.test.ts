@@ -5,7 +5,12 @@
 import { toDatabaseError } from "@carbon/database/database-error";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { InvalidInputError, ServerFnError, toServerFnError } from "./errors";
+import {
+  failedOnServer,
+  InvalidInputError,
+  ServerFnError,
+  toServerFnError
+} from "./errors";
 
 const toError = (err: unknown) => toServerFnError("test", err);
 
@@ -174,5 +179,30 @@ describe("toServerFnError, for the DatabaseError a Kysely query throws", () => {
       message: raw.message,
       status: raw.status
     });
+  });
+});
+
+describe("failedOnServer", () => {
+  const deadlock = toDatabaseError(
+    Object.assign(new Error("deadlock detected"), {
+      code: "40P01",
+      severity: "ERROR"
+    }),
+    { from: "pg" }
+  );
+
+  it("failedOnServer counts contention as the server's although it answers 409", () => {
+    const error = toError(deadlock);
+    expect(error.status).toBe(409);
+    expect(failedOnServer(error, deadlock)).toBe(true);
+  });
+
+  it("failedOnServer leaves a refusal the caller caused out", () => {
+    expect(
+      failedOnServer(new ServerFnError("Not yours", 403), new Error("x"))
+    ).toBe(false);
+    expect(failedOnServer(new ServerFnError("", 500), new Error("x"))).toBe(
+      true
+    );
   });
 });

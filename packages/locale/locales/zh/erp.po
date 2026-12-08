@@ -4385,7 +4385,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "每年。从公司的增量借款利率开始"
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "另一项更改同时已保存。请重试。"
 
 msgid "Another company in the group has transactions"
 msgstr "集团内的其他公司已有交易记录"
@@ -16917,7 +16917,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "它仍然被「{table}」记录使用；请先删除它。"
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "它仍被另一条记录使用；请先移除该记录。"
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "它不会影响供应商一方的账目。请先作废该订单的发货和预付款，并从采购发票中移除其行。在完成这些操作之前，系统将拒绝执行。"
@@ -32092,7 +32092,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "你不希望库存跌破的虚线阈值。"
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "数据库当前不可用。请稍后重试。"
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "需要工单数量的日期 — 测量延期的标尺，以及（与截止日期类型一起）工单声明产能的顺序。不是放置锚点；没有到期日的工单仍会排程。"
@@ -37269,7 +37269,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "您的原因和决定将保存在审计日志中。"
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "您的会话已结束。请重新登录。"
 
 msgid "Your session was locked after inactivity."
 msgstr "你的会话因不活动而被已锁定。"

@@ -4385,7 +4385,7 @@ msgid "Annual. Starts from the company's incremental borrowing rate"
 msgstr "Rocznie. Zaczyna się od przyrostowej stopy oprocentowania firmy."
 
 msgid "Another change was saved at the same time. Try again."
-msgstr ""
+msgstr "W tym samym czasie zapisano inną zmianę. Spróbuj ponownie."
 
 msgid "Another company in the group has transactions"
 msgstr "Inna firma w grupie ma transakcje"
@@ -16917,7 +16917,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Jest nadal używane przez rekord „{table}\"; usuń je najpierw."
 
 msgid "It is still used by another record; remove that first."
-msgstr ""
+msgstr "Jest nadal używany przez inny rekord; najpierw usuń go z listy."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
 msgstr "Nigdy nie zmienia strony dostawcy w księgach. Najpierw unieważnij wysyłki i zaliczki zamówienia oraz usuń z listy jego pozycje z faktur zakupu. Operacja jest odrzucana, dopóki tego nie zrobisz."
@@ -32092,7 +32092,7 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Próg przerywanej linii, poniżej którego nie chcesz, aby inwentarz spadł."
 
 msgid "The database is not available right now. Try again in a moment."
-msgstr ""
+msgstr "Baza danych nie jest teraz dostępna. Spróbuj ponownie za chwilę."
 
 msgid "The date a job's quantity is needed — the yardstick lateness is measured against, and (with Deadline Type) the order jobs claim capacity in. Not a placement anchor; a job with no due date still schedules."
 msgstr "Data, w której potrzebna jest ilość zlecenia produkcyjnego — miernik, względem którego mierzy się opóźnienie, i (z Typem Terminu) porządek, w którym zlecenia produkcyjne roszczą sobie pojemność. Nie punkt zakotwiczenia; zlecenie produkcyjne bez terminu wciąż się planuje."
@@ -37268,7 +37268,7 @@ msgid "Your reason and the decision are kept in the audit log."
 msgstr "Twój powód i decyzja są zapisywane w dzienniku audytu."
 
 msgid "Your session has ended. Sign in again."
-msgstr ""
+msgstr "Twoja sesja wygasła. Zaloguj się ponownie."
 
 msgid "Your session was locked after inactivity."
 msgstr "Twoja sesja została zablokowana z powodu braku aktywności."

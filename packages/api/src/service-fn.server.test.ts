@@ -506,7 +506,7 @@ describe("an internal failure's reason", () => {
   });
 });
 
-describe("ctx.db and ctx.asSystem.db", () => {
+describe("ctx.db", () => {
   // A Supabase client whose requests carry `key`, so a test can tell them apart.
   const clientWith = (key: string, sent: string[]) =>
     createClient("http://postgrest.test", key, {
@@ -521,7 +521,7 @@ describe("ctx.db and ctx.asSystem.db", () => {
       }
     });
 
-  it("query as the caller and as the system, each through its own client", async () => {
+  it("queries as the caller, through the caller's client", async () => {
     const sent: string[] = [];
     const ctx = createServiceContext({
       actor: { type: "apiKey", createdBy: "user-1", permissions: {} },
@@ -533,10 +533,9 @@ describe("ctx.db and ctx.asSystem.db", () => {
     });
 
     await ctx.db.from("unitOfMeasure").select("id");
-    await ctx.asSystem.db.from("unitOfMeasure").select("id");
 
-    expect(sent).toEqual(["caller", "system"]);
-    expect(ctx.asSystem.db).toBe(ctx.asSystem.db);
+    expect(sent).toEqual(["caller"]);
+    expect(ctx.db).toBe(ctx.db);
   });
 });
 

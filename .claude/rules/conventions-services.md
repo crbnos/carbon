@@ -17,7 +17,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
-- Check an id that only `run` can name (one inside a list of objects) with `refusalOf(ctx, rule, input)`.
+- Check an id that only `run` can name (one inside a list of objects) with `ctx.check(rule, input)`.
 - In a write gated on `"employee"`, or gated narrower than its writes need, also call `refuseKeyWithout` so a read-only API key cannot write.
 - Check a permission the data decides (a posting mode, reopening a completed transfer) with `ctx.can(required)`.
 - Before an RLS-bypassing write keyed on an id the caller sent, call `refuseUnlessOwned(ctx, table, match)`.

@@ -9,7 +9,7 @@
 
 import { classify } from "@carbon/database/database-error";
 import { failSpan, withSpan } from "@carbon/logger/span";
-import { ServerFnError, toServerFnError } from "./errors";
+import { failedOnServer, ServerFnError, toServerFnError } from "./errors";
 import { isServiceError, refusal, type ServiceError } from "./refusal";
 import type { ErrorCategory, ServiceContext } from "./service-fn.server";
 
@@ -293,8 +293,9 @@ export function attempt<R>(
         span.setAttribute("carbon.function.status", error.status);
         const kind = classify(err)?.kind;
         if (kind) span.setAttribute("carbon.db.kind", kind);
-        // The span keeps the detail a 5xx withholds from the caller.
-        if (error.status >= 500) {
+        // The span keeps the detail a 5xx withholds from the caller, and
+        // marks contention failed too: its rate is the server's to watch.
+        if (failedOnServer(error, err)) {
           failSpan(span, err);
         }
         return { data: null, error };

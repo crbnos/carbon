@@ -101,8 +101,6 @@ export type ServiceContext = {
   /** Bypasses row-level security: every query scopes by `company.id` itself. */
   asSystem: {
     supabase: SupabaseClient<Database>;
-    /** `asSystem.supabase`'s queries, each awaited to a `Result`, like `db`. */
-    db: DatabaseClient;
     pg: Kysely<KyselyDatabase>;
   };
   kv: Kv;
@@ -205,7 +203,6 @@ class CallerHandles {
 
 class SystemHandles {
   private readonly handles: Handles;
-  private query?: DatabaseClient;
 
   constructor(handles: Handles) {
     this.handles = handles;
@@ -213,11 +210,6 @@ class SystemHandles {
 
   get supabase() {
     return this.handles.system();
-  }
-
-  get db() {
-    this.query ??= database(this.handles.system());
-    return this.query;
   }
 
   get pg() {
