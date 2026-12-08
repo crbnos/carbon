@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   cn,
   HStack,
@@ -19,8 +20,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { Fragment, useEffect, useRef } from "react";
-import { useFetcher } from "react-router";
+import { Fragment } from "react";
 import type { z } from "zod";
 import {
   Currency,
@@ -67,21 +67,15 @@ const SupplierForm = ({
   const companySettings = useCompanySettings();
   const showSupplierReadableId =
     companySettings?.showSupplierReadableId ?? false;
-  const fetcher = useFetcher<PostgrestResponse<Supplier>>();
   const supplierApprovalRequired = useSupplierApprovalRequired();
   const [, setSuppliers] = useSuppliers();
-  // Appending to the store below re-renders the parent, which changes the inline
-  // `onClose` identity and re-runs this effect. Guard so the success side-effects
-  // (store append + `onClose`, which reopens the combobox) run exactly once —
-  // otherwise `onClose`'s trigger.click() fires twice and toggles the dropdown shut.
-  const handledSuccessRef = useRef(false);
 
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
-      if (handledSuccessRef.current) return;
-      handledSuccessRef.current = true;
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<Supplier>>({
+    onSuccess: (data) => {
+      if (type !== "modal" || !open) return;
       // Add the new supplier to the store immediately rather than waiting for
       // the Supabase Realtime INSERT event to arrive — the realtime round-trip
       // is best-effort and can be missed, which would leave the just-created
@@ -89,7 +83,7 @@ const SupplierForm = ({
       // realtime event doesn't double-add it.
       // `.single()` returns one row at runtime; the fetcher generic annotates
       // `data` as the view type, so cast through `unknown` to the inserted shape.
-      const created = fetcher.data.data as unknown as {
+      const created = data.data as unknown as {
         id: string;
         name: string;
         website?: string | null;
@@ -107,10 +101,8 @@ const SupplierForm = ({
       );
       onClose?.();
       toast.success(t`Created supplier: ${created.name}`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(t`Failed to create supplier: ${fetcher.data.error.message}`);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, t, type, setSuppliers]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing

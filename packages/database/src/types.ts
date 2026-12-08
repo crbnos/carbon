@@ -28999,6 +28999,7 @@ export type Database = {
           embedding: unknown;
           id: string;
           itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit: boolean;
           modelUploadId: string | null;
           mpn: string | null;
           name: string;
@@ -29030,6 +29031,7 @@ export type Database = {
           embedding?: unknown;
           id?: string;
           itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit?: boolean;
           modelUploadId?: string | null;
           mpn?: string | null;
           name: string;
@@ -29060,6 +29062,7 @@ export type Database = {
           embedding?: unknown;
           id?: string;
           itemTrackingType?: Database["public"]["Enums"]["itemTrackingType"];
+          looseKit?: boolean;
           modelUploadId?: string | null;
           mpn?: string | null;
           name?: string;
@@ -29916,6 +29919,7 @@ export type Database = {
       itemPlanning: {
         Row: {
           allowCommonSupplyForProjects: boolean;
+          autoCreateJobs: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId: string;
           createdAt: string;
           createdBy: string;
@@ -29947,6 +29951,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           allowCommonSupplyForProjects?: boolean;
+          autoCreateJobs?: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId: string;
           createdAt?: string;
           createdBy: string;
@@ -29977,6 +29982,7 @@ export type Database = {
         };
         Update: {
           allowCommonSupplyForProjects?: boolean;
+          autoCreateJobs?: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
@@ -31802,6 +31808,7 @@ export type Database = {
           consumeToProject: boolean;
           createdAt: string;
           createdBy: string;
+          createdByMrp: boolean;
           customerContractLineId: string | null;
           customerId: string | null;
           customFields: Json | null;
@@ -31854,6 +31861,7 @@ export type Database = {
           consumeToProject?: boolean;
           createdAt?: string;
           createdBy: string;
+          createdByMrp?: boolean;
           customerContractLineId?: string | null;
           customerId?: string | null;
           customFields?: Json | null;
@@ -31905,6 +31913,7 @@ export type Database = {
           consumeToProject?: boolean;
           createdAt?: string;
           createdBy?: string;
+          createdByMrp?: boolean;
           customerContractLineId?: string | null;
           customerId?: string | null;
           customFields?: Json | null;
@@ -116675,6 +116684,7 @@ export type Database = {
         | "Post"
         | "Post and Email"
         | "Post and Send via Stripe";
+      itemAutoCreateJobs: "Off" | "Create" | "Create and release";
       itemCostingMethod: "Standard" | "Average" | "LIFO" | "FIFO";
       itemLedgerDocumentType:
         | "Sales Shipment"
@@ -117008,7 +117018,8 @@ export type Database = {
         | "Decrease"
         | "Release"
         | "Transfer"
-        | "Borrow";
+        | "Borrow"
+        | "Overdue";
       planningGroupExcessRule: "Common Stock" | "Exception Project";
       planningGroupPriorityRule: "Earliest Need" | "Project Priority";
       pricingRuleAmountType: "Percentage" | "Fixed";

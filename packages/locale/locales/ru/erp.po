@@ -1887,6 +1887,9 @@ msgstr "Продукция завершенного производственн
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Расходный материал — это физическая номенклатура, используемая для производства детали, которая может быть использована в нескольких производственных заказах."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Контейнер с деталями россыпью, списываемыми в брак поштучно"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Номер строкового элемента контракта на строке контракта: 4 цифры, такие как 0001. Счет-фактура проекта показывает отдельную сумму на CLIN."
 
@@ -2598,8 +2601,8 @@ msgstr "Сохраненное бронирование рабочего цен�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 цифры его родительского CLIN по одному и тому же контракту, плюс 2 буквы или цифры, такие как 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Предложение, которое MRP формирует после каждого запуска: заказать или произвести новое обеспечение либо ускорить, отложить, увеличить, уменьшить или отменить строку открытого заказа поставщику, производственный заказ или плановый заказ. Примените его на странице планирования, отклоните или назначьте."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Предложение, которое MRP формирует после каждого запуска: Заказ поставщику или Производство нового обеспечения; Ускорить, отложить, увеличить, уменьшить или выполнить отмену открытой строки заказа поставщику, производственного заказа или заказа в статусе «Запланировано»; Просрочено по открытому заказу, который опаздывает и всё ещё нужен; Запустить в работу документ в статусе «Запланировано»; Перемещение или заимствование запаса между владельцами. Применить его на странице планирования, отклонить или назначить."
 
 msgid "A supplier contact and location are optional"
 msgstr "Контактное лицо и площадка поставщика опциональны"
@@ -5619,6 +5622,9 @@ msgstr "Автоматическое создание"
 msgid "Auto-create {dimensionName}"
 msgstr "Автоматически создавать {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Автоматически созданный QR-код"
 
@@ -5697,6 +5703,9 @@ msgstr "Доступно в плане Business"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Доступные или приостановленные серийные номера и серии. Доступные переходят в статус «Приостановлено» до вынесения решения по контролю."
+
+msgid "Available to promise"
+msgstr "Доступно для обещания"
 
 msgid "Avatar style"
 msgstr "Стиль аватара"
@@ -9329,6 +9338,9 @@ msgstr "Создать проблему"
 msgid "Create and approve purchase orders"
 msgstr "Создать и утвердить заказы поставщикам"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Создать записи в журнале аудита"
 
@@ -9480,6 +9492,9 @@ msgstr "Создано кем"
 
 msgid "Created By"
 msgstr "Создано"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Создано действие извещения об изменении"
@@ -13745,33 +13760,18 @@ msgstr "Не удалось проверить производственные 
 msgid "Failed to convert image"
 msgstr "Ошибка преобразования изображения"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Ошибка при создании класса основных средств: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Не удалось создать центр затрат: {0}"
+msgid "Failed to create asset class"
+msgstr "Не удалось создать класс основных средств"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Не удалось создать портал клиента: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Ошибка при создании статуса покупателя: {0}"
+msgid "Failed to create customer status"
+msgstr "Не удалось создать статус покупателя"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Ошибка при создании типа покупателя: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Ошибка при создании покупателя: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Не удалось создать отдел: {0}"
+msgid "Failed to create customer type"
+msgstr "Не удалось создать тип покупателя"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13782,62 +13782,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Ошибка при создании типа средства измерения: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Не удалось создать группу товаров: {0}"
-
-msgid "Failed to create location"
-msgstr "Не удалось создать площадку"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Ошибка при создании измерения материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Ошибка при создании обработки поверхности: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Ошибка при создании формы материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Не удалось создать марку материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Ошибка при создании основного материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Ошибка при создании типа материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Ошибка при создании причины отказа от предложения: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Ошибка при создании условий оплаты: {0}"
-
-msgid "Failed to create process"
-msgstr "Не удалось создать процесс"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Ошибка при создании причины возврата: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Не удалось создать этап поставщика: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Не удалось создать контактное лицо поставщика"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Ошибка при создании поставщика: {0}"
+msgid "Failed to create supplier location"
+msgstr "Не удалось создать площадку поставщика"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Ошибка при создании налогового органа: {0}"
+msgid "Failed to create supplier type"
+msgstr "Не удалось создать тип поставщика"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13852,9 +13811,6 @@ msgstr "Не удалось создать метку"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Ошибка при создании вебхука: {0}"
-
-msgid "Failed to create work center"
-msgstr "Не удалось создать рабочий центр"
 
 msgid "Failed to delete file from old location"
 msgstr "Не удалось удалить файл из старого местоположения"
@@ -14638,6 +14594,9 @@ msgstr "Контроль четырех глаз включен"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Свободный запас по неделям, который можно обещать новому заказу покупателя, с учётом только фактических заказов и производственных заказов — пунктирная ступенчатая линия."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
@@ -15431,8 +15390,8 @@ msgstr "Удержать операцию как предупреждение д
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Удерживайте, запускайте, списывайте или переоценивайте элементы в <0>Проекты → Утверждения</0> на вкладке Выставление счетов."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Хранит собранные комплекты. Номенклатура, у которой единица хранения по умолчанию — стойка для комплектов, является комплектом на линии подачи. Стойка для комплектов не может быть прилинейным запасом."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Здесь хранятся собранные комплекты, которые ждут, пока они понадобятся рабочей станции. Стеллаж для комплектов не может быть прилинейным запасом."
 
 msgid "Holiday"
 msgstr "Праздник"
@@ -17048,6 +17007,9 @@ msgstr "Производственный заказ · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Производственный заказ {0} для {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Производственный заказ {target} должен был быть выполнен {date}, но всё ещё нужен"
+
 msgid "Job cancelled"
 msgstr "Производственный заказ отменен"
 
@@ -17131,6 +17093,9 @@ msgstr "Производственные заказы для {orderId}: {jobCoun
 
 msgid "Jobs in Production"
 msgstr "Производственные заказы в работе"
+
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
 
 msgid "Jobs Required"
 msgstr "Необходимые производственные заказы"
@@ -18257,6 +18222,12 @@ msgstr "Смотреть вперед (недели)"
 msgid "Look back (weeks)"
 msgstr "Смотреть назад (недели)"
 
+msgid "Loose kit"
+msgstr "Комплект россыпью"
+
+msgid "Loose Kit"
+msgstr "Комплект россыпью"
+
 msgid "Loss on Disposal"
 msgstr "Убыток от выбытия"
 
@@ -18386,6 +18357,9 @@ msgstr "Класс имущества MACRS"
 
 msgid "Made"
 msgstr "Изготовлено"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"
@@ -24841,6 +24815,9 @@ msgstr "Заказ поставщику"
 msgid "Purchase Order"
 msgstr "Заказ поставщику"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Заказ поставщику {target} должен был быть выполнен {date}, но всё ещё нужен"
+
 msgid "Purchase Order Amount"
 msgstr "Сумма заказа поставщику"
 
@@ -31087,8 +31064,8 @@ msgstr "Обеспечение / потребность"
 msgid "Supply & Demand"
 msgstr "Обеспечение и потребность"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый остаток начинается с {start}, заканчивается на {end}, минимум {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый запас на начало — {start}, на конец — {end}, минимум — {lowest}; {free} доступно для обещания на этой неделе."
 
 msgid "Supply and demand chart: no data."
 msgstr "График обеспечения и потребности: нет данных."
@@ -32726,6 +32703,9 @@ msgstr "Лицо, которому назначено действие план�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Запланированные счета-фактуры контракта, вырезанные из его строк по частоте выставления счетов, выравниванию и времени; пока контракт является черновиком, вы можете изменять, добавлять и удалять счета-фактуры, если каждая строка по-прежнему выставляет счет на полную сумму."
+
+msgid "The planning data could not be loaded"
+msgstr "Не удалось загрузить данные планирования"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Группа планирования не имеет открытого заказа поставщику или производственного заказа для этой номенклатуры."

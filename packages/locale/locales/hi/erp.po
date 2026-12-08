@@ -1887,6 +1887,9 @@ msgstr "एक पूर्ण नौकरी का आउटपुट, नौ
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "एक उपभोग्य सामग्री एक भौतिक आइटम है जो एक पार्ट बनाने के लिए उपयोग की जाती है जिसे कई जॉब में उपयोग किया जा सकता है"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "लूज़ पार्ट्स का कंटेनर, जिन्हें एक-एक करके स्क्रैप किया जाता है"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "एक अनुबंध पंक्ति पर एक अनुबंध पंक्ति आइटम संख्या: 4 अंक, जैसे 0001। एक परियोजना बिलिंग चालान प्रति CLIN एक अलग राशि दिखाता है।"
 
@@ -2598,8 +2601,8 @@ msgstr "एक वर्क सेंटर या ऑपरेटर की ए
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "एक SubCLIN: एक ही अनुबंध पर इसके मूल CLIN के 4 अंक, प्लस 2 अक्षर या अंक, जैसे 0001AA।"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "हर रन के बाद MRP एक सुझाव लिखता है: नई आपूर्ति का ऑर्डर दें या निर्माण करें, या किसी खुली क्रय आदेश पंक्ति, जॉब या योजनाबद्ध ऑर्डर को जल्दी करें, स्थगित करें, बढ़ाएँ, घटाएँ या रद्द करें। इसे योजना पेज से लागू करें, खारिज करें, या असाइन करें।"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP हर रन के बाद यह सुझाव लिखता है: नई आपूर्ति का ऑर्डर करें या निर्माण करें; खुली क्रय आदेश पंक्ति, खुले जॉब या योजनाबद्ध ऑर्डर को तेज़ करें, टालें, बढ़ाएँ, घटाएँ या रद्द करें; देर से चल रहे और अब भी ज़रूरत वाले खुले ऑर्डर पर अतिदेय; योजनाबद्ध दस्तावेज़ जारी करें; मालिकों के बीच स्टॉक का स्थानांतरण या उधार लें। इसे योजना पृष्ठ से लागू करें, खारिज करें या असाइन करें।"
 
 msgid "A supplier contact and location are optional"
 msgstr "आपूर्तिकर्ता संपर्क और स्थान वैकल्पिक हैं"
@@ -5619,6 +5622,9 @@ msgstr "स्वचालित-निर्माण"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} स्वतः बनाएँ"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "स्वचालित रूप से उत्पन्न QR कोड"
 
@@ -5697,6 +5703,9 @@ msgstr "बिज़नेस प्लान पर उपलब्ध"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "उपलब्ध या होल्ड पर सीरियल और बैच। उपलब्ध वाले निरीक्षण का निपटारा होने तक होल्ड पर चले जाते हैं।"
+
+msgid "Available to promise"
+msgstr "वादे हेतु उपलब्ध"
 
 msgid "Avatar style"
 msgstr "अवतार शैली"
@@ -9329,6 +9338,9 @@ msgstr "एक समस्या बनाएँ"
 msgid "Create and approve purchase orders"
 msgstr "क्रय आदेश बनाएँ और अनुमोदित करें"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "ऑडिट ट्रेल प्रविष्टियां बनाएं"
 
@@ -9480,6 +9492,9 @@ msgstr "द्वारा बनाया गया"
 
 msgid "Created By"
 msgstr "द्वारा बनाया गया"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "परिवर्तन सूचना कार्रवाई बनाई गई"
@@ -13745,33 +13760,18 @@ msgstr "बैच की जॉब्स की जाँच नहीं हो
 msgid "Failed to convert image"
 msgstr "छवि परिवर्तित करने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "परिसंपत्ति वर्ग बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "लागत केंद्र बनाने में विफल: {0}"
+msgid "Failed to create asset class"
+msgstr "परिसंपत्ति वर्ग बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "ग्राहक पोर्टल बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "ग्राहक स्थिति बनाने में विफल: {0}"
+msgid "Failed to create customer status"
+msgstr "ग्राहक स्थिति बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "ग्राहक प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "ग्राहक बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "विभाग बनाने में विफल: {0}"
+msgid "Failed to create customer type"
+msgstr "ग्राहक प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13782,62 +13782,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "गेज प्रकार बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "आइटम समूह बनाने में विफल: {0}"
-
-msgid "Failed to create location"
-msgstr "स्थान बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "सामग्री आयाम बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "सामग्री फिनिश बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "सामग्री रूप बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "सामग्री ग्रेड बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "सामग्री पदार्थ बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "सामग्री प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "कोई कोटेशन नहीं कारण बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "भुगतान शर्तें बनाने में विफल: {0}"
-
-msgid "Failed to create process"
-msgstr "प्रक्रिया बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "रिटर्न कारण बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "आपूर्तिकर्ता चरण बनाने में विफल: {0}"
+msgid "Failed to create supplier contact"
+msgstr "आपूर्तिकर्ता संपर्क बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "आपूर्तिकर्ता बनाने में विफल: {0}"
+msgid "Failed to create supplier location"
+msgstr "आपूर्तिकर्ता स्थान बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "कर प्राधिकरण बनाने में विफल: {0}"
+msgid "Failed to create supplier type"
+msgstr "आपूर्तिकर्ता प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13852,9 +13811,6 @@ msgstr "लेबल बनाने में विफल"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "वेबहुक बनाने में विफल: {0}"
-
-msgid "Failed to create work center"
-msgstr "वर्क सेंटर बनाने में विफल"
 
 msgid "Failed to delete file from old location"
 msgstr "पुराने स्थान से फ़ाइल हटाने में विफल"
@@ -14638,6 +14594,9 @@ msgstr "चार-आंखें प्रवर्तन सक्षम क�
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "हर सप्ताह का वह उपलब्ध स्टॉक जिसे किसी नए विक्रय आदेश के लिए देने का वादा किया जा सकता है, जिसमें केवल असली ऑर्डर और जॉब गिने जाते हैं — डैश वाली स्टेप लाइन।"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"
@@ -15431,8 +15390,8 @@ msgstr "जर्नल को ठीक करने के लिए एक �
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "होल्ड, रिलीज़, हटाएँ या <0>परियोजना → अनुमोदन</0> में आइटम को फिर से मूल्य दें, बिलिंग टैब पर।"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "बने हुए किट रखता है। जिस आइटम की डिफ़ॉल्ट भंडारण इकाई किट रैक है, वह लाइन फ़ीड पर एक किट है। किट रैक लाइनसाइड नहीं हो सकता।"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "यहाँ तैयार किट रखे जाते हैं, जो किसी स्टेशन को ज़रूरत पड़ने तक यहीं पड़े रहते हैं। किट रैक को लाइनसाइड पर नहीं रखा जा सकता।"
 
 msgid "Holiday"
 msgstr "छुट्टी"
@@ -17048,6 +17007,9 @@ msgstr "जॉब · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} के लिए जॉब {0}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "जॉब {target} की नियत तिथि {date} थी और इसकी अब भी ज़रूरत है"
+
 msgid "Job cancelled"
 msgstr "जॉब रद्द किया गया"
 
@@ -17131,6 +17093,9 @@ msgstr "{orderId} के लिए जॉब: {jobCount}, {jobsStatusLabel}"
 
 msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
+
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
 
 msgid "Jobs Required"
 msgstr "आवश्यक जॉब"
@@ -18257,6 +18222,12 @@ msgstr "आगे देखें (सप्ताह)"
 msgid "Look back (weeks)"
 msgstr "पीछे देखें (सप्ताह)"
 
+msgid "Loose kit"
+msgstr "लूज़ किट"
+
+msgid "Loose Kit"
+msgstr "लूज़ किट"
+
 msgid "Loss on Disposal"
 msgstr "निपटान पर हानि"
 
@@ -18386,6 +18357,9 @@ msgstr "MACRS संपत्ति वर्ग"
 
 msgid "Made"
 msgstr "बनाया गया"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"
@@ -24841,6 +24815,9 @@ msgstr "क्रय आदेश"
 msgid "Purchase Order"
 msgstr "क्रय आदेश"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "क्रय आदेश {target} की नियत तिथि {date} थी और इसकी अब भी ज़रूरत है"
+
 msgid "Purchase Order Amount"
 msgstr "क्रय आदेश राशि"
 
@@ -31087,8 +31064,8 @@ msgstr "आपूर्ति / मांग"
 msgid "Supply & Demand"
 msgstr "आपूर्ति और मांग"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} सप्ताहों पर आपूर्ति और मांग चार्ट: अनुमानित हाथ में स्टॉक {start} से शुरू होकर {end} पर समाप्त, न्यूनतम {lowest}।"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} सप्ताह का आपूर्ति और मांग चार्ट: हाथ में अनुमानित स्टॉक {start} से शुरू होकर {end} पर समाप्त होता है, सबसे कम {lowest}; इस सप्ताह {free} वादे हेतु उपलब्ध।"
 
 msgid "Supply and demand chart: no data."
 msgstr "आपूर्ति और मांग चार्ट: कोई डेटा नहीं।"
@@ -32726,6 +32703,9 @@ msgstr "वह व्यक्ति जिसे योजना कार्�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "अनुबंध के योजनाबद्ध चालान, बिलिंग आवृत्ति, संरेखण और समय द्वारा इसकी पंक्तियों से काटे गए; जबकि अनुबंध एक ड्राफ्ट है, आप चालान बदल सकते हैं, जोड़ सकते हैं और हटा सकते हैं, जब तक प्रत्येक पंक्ति अभी भी अपनी पूर्ण राशि को बिल करती है।"
+
+msgid "The planning data could not be loaded"
+msgstr "योजना का डेटा लोड नहीं हो सका"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "योजना समूह के पास इस आइटम के लिए कोई खुला क्रय आदेश या जॉब नहीं है।"

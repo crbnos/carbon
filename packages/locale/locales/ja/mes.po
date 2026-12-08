@@ -2528,6 +2528,9 @@ msgstr "部品を出庫するには、オープンの個を選択してくださ
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "部品を出庫するには、オープンの個を選択してください。この個にすでにある部品は、まだ消費を取り消せます。"
 
+msgid "Pick List"
+msgstr "ピッキングリスト"
+
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "製造指図を選択してください。時間を追加するまでは表示されません。"
 
@@ -2992,6 +2995,9 @@ msgstr "スキャンを受け付けました"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "代替品のシリアルとバッチをスキャンしてください。"
+
+msgid "Scan this label to start a unit for it"
+msgstr ""
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "このQRコードをスキャンしてください（例：Google AuthenticatorまたはOnePassword）、その後に表示される6桁のコードを入力してください。"
