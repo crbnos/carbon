@@ -287,6 +287,70 @@ export function travelerIssueCandidates({
   return candidates.map((operation) => operation.id);
 }
 
+/** A serial material the start rules read: the per-unit quantity it needs. */
+export type TravelerStartMaterial = TravelerMaterial & {
+  jobMakeMethodId: string;
+  quantity: number;
+};
+
+/**
+ * Where a free serial unit starts a new unit when no unit of a job is
+ * waiting for it: the first operation of a root make method that uses the
+ * item and still has units to start. `operations` are the candidates; a
+ * candidate counts only when its make method is in `roomMakeMethodIds`. The
+ * best candidate is chosen as a claim is (`travelerIssueCandidates`), and the
+ * material it fills is the one a unit holding nothing yet still needs
+ * (`pickTravelerMaterial`).
+ */
+export function pickTravelerStart({
+  operations,
+  materials,
+  workCenterId,
+  roomMakeMethodIds,
+  itemId
+}: {
+  operations: {
+    id: string;
+    jobMakeMethodId: string;
+    workCenterId: string | null;
+    operationOrder: number;
+    jobDueDate: string | null;
+  }[];
+  materials: TravelerStartMaterial[];
+  workCenterId: string | null;
+  roomMakeMethodIds: Set<string>;
+  itemId: string | null;
+}): { operationId: string; materialId: string } | null {
+  const withRoom = operations.filter((operation) =>
+    roomMakeMethodIds.has(operation.jobMakeMethodId)
+  );
+  const makeMethodIds = new Set(withRoom.map((o) => o.jobMakeMethodId));
+  const byId = new Map(withRoom.map((operation) => [operation.id, operation]));
+
+  const ordered = travelerIssueCandidates({
+    operations: withRoom,
+    materials: materials.filter((m) => makeMethodIds.has(m.jobMakeMethodId)),
+    workCenterId,
+    perUnitMakeMethodIds: makeMethodIds
+  });
+  for (const operationId of ordered) {
+    const operation = byId.get(operationId)!;
+    const picked = pickTravelerMaterial({
+      materials: materials.filter(
+        (m) => m.jobMakeMethodId === operation.jobMakeMethodId
+      ),
+      jobOperationId: operation.id,
+      itemId,
+      // A new unit holds nothing yet.
+      unitConsumed: []
+    });
+    if (picked.kind === "issue") {
+      return { operationId, materialId: picked.material.id };
+    }
+  }
+  return null;
+}
+
 /** A free unit's claim: the unit it is issued into and the material it fills. */
 export type TravelerClaim = {
   operationId: string;

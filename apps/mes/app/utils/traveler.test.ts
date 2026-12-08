@@ -10,6 +10,7 @@ import {
   parseTravelerCode,
   pickTravelerClaims,
   pickTravelerMaterial,
+  pickTravelerStart,
   pickTravelerOperation,
   travelerIssueCandidates
 } from "./traveler";
@@ -576,5 +577,103 @@ describe("batchScanQuantity", () => {
   // A quarantined lot, or one at another location, has nothing to draw.
   it("takes nothing from a lot with no stock the job can draw", () => {
     expect(batchScanQuantity({ needed: 5, available: 0 })).toBe(0);
+  });
+});
+
+describe("pickTravelerStart", () => {
+  const ops = [
+    {
+      id: "op-a",
+      jobMakeMethodId: "mm-1",
+      workCenterId: "wc-1",
+      operationOrder: 10,
+      jobDueDate: "2026-01-10"
+    },
+    {
+      id: "op-b",
+      jobMakeMethodId: "mm-2",
+      workCenterId: "wc-2",
+      operationOrder: 10,
+      jobDueDate: "2026-01-05"
+    }
+  ];
+  const materials = [
+    {
+      id: "m-1",
+      jobMakeMethodId: "mm-1",
+      jobOperationId: null,
+      quantity: 1,
+      estimatedQuantity: 1,
+      quantityIssued: 0
+    },
+    {
+      id: "m-2",
+      jobMakeMethodId: "mm-2",
+      jobOperationId: null,
+      quantity: 1,
+      estimatedQuantity: 1,
+      quantityIssued: 0
+    }
+  ];
+  const both = new Set(["mm-1", "mm-2"]);
+
+  it("starts at the operator's station first", () => {
+    expect(
+      pickTravelerStart({
+        operations: ops,
+        materials,
+        workCenterId: "wc-1",
+        roomMakeMethodIds: both,
+        itemId: "kit"
+      })
+    ).toEqual({ operationId: "op-a", materialId: "m-1" });
+  });
+
+  it("otherwise starts at the earliest due date", () => {
+    expect(
+      pickTravelerStart({
+        operations: ops,
+        materials,
+        workCenterId: null,
+        roomMakeMethodIds: both,
+        itemId: "kit"
+      })
+    ).toEqual({ operationId: "op-b", materialId: "m-2" });
+  });
+
+  it("skips a job with no units left to start, even at the station", () => {
+    expect(
+      pickTravelerStart({
+        operations: ops,
+        materials,
+        workCenterId: "wc-2",
+        roomMakeMethodIds: new Set(["mm-1"]),
+        itemId: "kit"
+      })
+    ).toEqual({ operationId: "op-a", materialId: "m-1" });
+  });
+
+  it("returns null when no job has units left to start", () => {
+    expect(
+      pickTravelerStart({
+        operations: ops,
+        materials,
+        workCenterId: "wc-1",
+        roomMakeMethodIds: new Set(),
+        itemId: "kit"
+      })
+    ).toBeNull();
+  });
+
+  it("does not start a unit whose job needs none of the item per unit", () => {
+    expect(
+      pickTravelerStart({
+        operations: ops,
+        materials: [{ ...materials[0]!, quantity: 0 }],
+        workCenterId: null,
+        roomMakeMethodIds: both,
+        itemId: "kit"
+      })
+    ).toBeNull();
   });
 });
