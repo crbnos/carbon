@@ -20,7 +20,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuAxis3D, LuDownload, LuEllipsisVertical } from "react-icons/lu";
 import { Await } from "react-router";
@@ -50,6 +50,7 @@ export function OperationFiles({
     modelSize: number | null;
   } | null;
 }) {
+  const { t } = useLingui();
   const { downloadFile, downloadModel, getFilePath } = useFiles(job);
 
   return (
@@ -105,7 +106,7 @@ export function OperationFiles({
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <IconButton
-                                  aria-label="More"
+                                  aria-label={t`More`}
                                   icon={<LuEllipsisVertical />}
                                   variant="secondary"
                                 />
@@ -183,7 +184,7 @@ export function OperationFiles({
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <IconButton
-                                    aria-label="More"
+                                    aria-label={t`More`}
                                     icon={<LuEllipsisVertical />}
                                     variant="secondary"
                                   />
@@ -194,7 +195,7 @@ export function OperationFiles({
                                     onClick={() => downloadFile(file)}
                                   >
                                     <DropdownMenuIcon icon={<LuDownload />} />
-                                    Download
+                                    <Trans>Download</Trans>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
