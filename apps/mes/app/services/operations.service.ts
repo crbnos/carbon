@@ -1306,11 +1306,28 @@ export async function getJobOperationForCompany(
   return client
     .from("jobOperation")
     .select(
-      "id, jobId, jobMakeMethodId, jobOperationBatchId, operationType, jobMakeMethod(requiresSerialTracking)"
+      "id, jobId, jobMakeMethodId, jobOperationBatchId, operationType, jobMakeMethod(requiresSerialTracking), jobOperationBatch(status)"
     )
     .eq("id", operationId)
     .eq("companyId", companyId)
     .maybeSingle();
+}
+
+/**
+ * Counts the steps an engineer wrote on an operation. Containment steps
+ * (`nonConformanceActionId` set) don't count: the screens add them on open.
+ */
+export async function countAuthoredSteps(
+  client: SupabaseClient<Database>,
+  operationId: string,
+  companyId: string
+) {
+  return client
+    .from("jobOperationStep")
+    .select("id", { count: "exact", head: true })
+    .eq("operationId", operationId)
+    .eq("companyId", companyId)
+    .is("nonConformanceActionId", null);
 }
 
 export async function getJob(client: SupabaseClient<Database>, jobId: string) {
