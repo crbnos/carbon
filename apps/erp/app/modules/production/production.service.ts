@@ -1008,8 +1008,6 @@ export async function deleteProductionQuantity(
     .innerJoin("jobMakeMethod as method", "method.id", "op.jobMakeMethodId")
     .select([
       "pq.type",
-      "pq.createdAt",
-      "pq.createdBy",
       "op.id as jobOperationId",
       "op.jobId",
       "method.requiresSerialTracking"
@@ -1035,6 +1033,8 @@ export async function deleteProductionQuantity(
   // The serial completion posting writes the quantity and the unit's
   // "Complete" activity in one transaction, so both rows carry the same
   // NOW(): that, the operation and the author name the unit it completed.
+  // The timestamps are compared in SQL: read into JS they lose their
+  // microseconds and no longer match.
   const completions =
     quantity.type === "Production" && quantity.requiresSerialTracking
       ? await db
@@ -1044,14 +1044,19 @@ export async function deleteProductionQuantity(
             "output.trackedActivityId",
             "activity.id"
           )
+          .innerJoin("productionQuantity as pq", (join) =>
+            join
+              .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
+              .onRef("pq.createdBy", "=", "activity.createdBy")
+              .onRef("pq.createdAt", "=", "activity.createdAt")
+          )
           .select(["activity.id", "output.trackedEntityId"])
+          .where("pq.id", "=", productionQuantityId)
+          .where("pq.companyId", "=", companyId)
           .where("activity.companyId", "=", companyId)
           .where("output.companyId", "=", companyId)
           .where("activity.type", "=", "Complete")
           .where("activity.sourceDocument", "=", "Job Operation")
-          .where("activity.sourceDocumentId", "=", quantity.jobOperationId)
-          .where("activity.createdBy", "=", quantity.createdBy)
-          .where("activity.createdAt", "=", quantity.createdAt)
           .execute()
       : [];
   if (completions.length > 1) {
