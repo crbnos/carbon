@@ -508,8 +508,8 @@ describe("select types", () => {
   });
 
   it("names a query function's value with QueryValue", () => {
-    const getUnit = (database: DatabaseClient, id: string) =>
-      database.from("unitOfMeasure").select("id, code").eq("id", id).single();
+    const getUnit = (client: DatabaseClient, id: string) =>
+      client.from("unitOfMeasure").select("id, code").eq("id", id).single();
     expectTypeOf<QueryValue<typeof getUnit>>().toEqualTypeOf<{
       id: string;
       code: string;

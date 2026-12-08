@@ -30,7 +30,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
 - Write the TSDoc: the summary line is the title, `@remarks` the description, `@param name - text` an input field.
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
-- Or take `db: DatabaseClient` (`@carbon/database/postgrest`) and return the query; the operation returns its `Result`. Copy the units of measure in `items/items.service.ts`.
+- Or take `client: DatabaseClient` (`@carbon/database/postgrest`) and return the query; the operation returns its `Result`. Copy the units of measure in `items/items.service.ts`.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.
 - Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: "exact" }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.

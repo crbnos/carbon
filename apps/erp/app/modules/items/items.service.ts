@@ -1044,8 +1044,13 @@ export async function deleteMethodOperationTool(
   );
 }
 
-export function deleteUnitOfMeasure(db: DatabaseClient, id: string) {
-  return db.from("unitOfMeasure").delete().eq("id", id).select("id").single();
+export function deleteUnitOfMeasure(client: DatabaseClient, id: string) {
+  return client
+    .from("unitOfMeasure")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .single();
 }
 
 export async function getConfigurationRules(
@@ -2787,11 +2792,11 @@ export async function getTools(
 }
 
 export function getUnitOfMeasure(
-  db: DatabaseClient,
+  client: DatabaseClient,
   id: string,
   companyId: string
 ) {
-  return db
+  return client
     .from("unitOfMeasure")
     .select("*")
     .eq("id", id)
@@ -2804,8 +2809,8 @@ export function getUnitOfMeasure(
  * empty means safe to delete (or id not visible to the caller). RPC-backed so
  * the answer doesn't depend on the caller's module permissions.
  */
-export function getUnitOfMeasureUsage(db: DatabaseClient, id: string) {
-  return db.rpc("get_unit_of_measure_usage", { p_id: id });
+export function getUnitOfMeasureUsage(client: DatabaseClient, id: string) {
+  return client.rpc("get_unit_of_measure_usage", { p_id: id });
 }
 
 export const UNIT_OF_MEASURES_PAGING: Paging = {
@@ -2813,11 +2818,11 @@ export const UNIT_OF_MEASURES_PAGING: Paging = {
 };
 
 export function getUnitOfMeasures(
-  db: DatabaseClient,
+  client: DatabaseClient,
   companyId: string,
   args: GenericQueryFilters & { search: string | null }
 ) {
-  let query = db
+  let query = client
     .from("unitOfMeasure")
     .select("*", {
       count: listCount(args)
@@ -2835,8 +2840,11 @@ export function getUnitOfMeasures(
  * Every unit of the company, inactive ones too: records that use an inactive
  * unit still show its name. The unit pickers offer active units only.
  */
-export function getUnitOfMeasuresList(db: DatabaseClient, companyId: string) {
-  return db
+export function getUnitOfMeasuresList(
+  client: DatabaseClient,
+  companyId: string
+) {
+  return client
     .from("unitOfMeasure")
     .select("name, code, active")
     .eq("companyId", companyId)
@@ -7235,7 +7243,7 @@ export async function updateUnitsOfMeasureActive(
 }
 
 export function upsertUnitOfMeasure(
-  db: DatabaseClient,
+  client: DatabaseClient,
   unitOfMeasure:
     | (Omit<z.infer<typeof unitOfMeasureValidator>, "id"> & {
         companyId: string;
@@ -7249,7 +7257,7 @@ export function upsertUnitOfMeasure(
       })
 ) {
   if ("id" in unitOfMeasure) {
-    return db
+    return client
       .from("unitOfMeasure")
       .update(sanitize(unitOfMeasure))
       .eq("id", unitOfMeasure.id)
@@ -7257,7 +7265,11 @@ export function upsertUnitOfMeasure(
       .single();
   }
 
-  return db.from("unitOfMeasure").insert([unitOfMeasure]).select("id").single();
+  return client
+    .from("unitOfMeasure")
+    .insert([unitOfMeasure])
+    .select("id")
+    .single();
 }
 
 /**
