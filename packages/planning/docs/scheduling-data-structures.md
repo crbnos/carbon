@@ -17,7 +17,7 @@ cd tests && pnpm exec vitest list integration/planning/persist-location integrat
 
 - `packages/planning/src/scheduling/determinism.test.ts` pins that need-by targets never move a placement.
 - The board read leaves out Outside Processing: `tests/integration/sql/outside-processing-off-the-floor.test.sql`.
-- The browser tests of scheduling are `tests/e2e/production/scheduling.e2e.ts`: the Forecast regenerated, a job's best case, an operation's projected finish, and the settings. None covers the boards.
+- The browser tests of scheduling are `tests/e2e/production/scheduling.e2e.ts`: the Forecast regenerated, a job's best case, an operation's projected finish, the settings, a released job on the Operations and Dates boards, and a person put at a station on the People board.
 - Placement read from stored shifts, the manning board and processes: `tests/integration/planning/schedule-placement.test.ts`.
 
 ## Rules no test proves yet

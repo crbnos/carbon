@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - The database tests cover the writes, the planning lock and the races between a run and a person. One job guard is in `tests/integration/production/`.
-- The package has no browser test of its own. The screens it feeds are tested in `tests/e2e/production/scheduling.e2e.ts` (the Forecast, best case, projected finish) and `tests/e2e/purchasing/planning.e2e.ts` and `tests/e2e/items/supersession.e2e.ts` (Material Planning); the rest of their flows are run by hand.
+- The package has no browser test of its own. The screens it feeds are tested in `tests/e2e/production/scheduling.e2e.ts` (the Forecast, best case, projected finish, the Operations, Dates and People boards), and `tests/e2e/purchasing/planning.e2e.ts`, `tests/e2e/production/planning.e2e.ts` and `tests/e2e/items/supersession.e2e.ts` (Material Planning: Order, Make, Apply, Dismiss, Firm, Release from the drawer).
 - `packages/planning/src/mrp/plan-company.test.ts` is the golden test of `planCompany`. Never edit its snapshot to make a change pass.
 
 ## Rules no test proves yet

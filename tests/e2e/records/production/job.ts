@@ -119,6 +119,20 @@ export class Job extends TestRecord<Made<typeof create>> {
       await this.app.goto(this.page);
       await this.ui.status().sees(status);
     },
+    /** The Operations board has a card for it. */
+    isOnTheOperationsBoard: async () => {
+      await this.app.goto(
+        `/x/priority/operations?search=${this.made.readableId}`
+      );
+      await this.ui.in("main").sees(this.made.readableId);
+    },
+    /** The Dates board has a card for it on its due date. */
+    isOnTheDatesBoard: async () => {
+      await this.app.goto(
+        `/x/priority/dates?view=month&date=${this.made.entered.dueDate}&search=${this.made.readableId}`
+      );
+      await this.ui.in("main").sees(this.made.readableId);
+    },
     /** The Forecast, regenerated, has a bar for it. */
     isOnTheForecast: async () => {
       await this.app.goto("/x/scheduling/forecast");

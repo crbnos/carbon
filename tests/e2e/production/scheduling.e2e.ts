@@ -49,6 +49,32 @@ test.describe("production.scheduling", () => {
     await job.assert.isOnTheForecast();
   });
 
+  test("a released job is on the Operations and Dates boards", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 5 });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+
+    await job.assert.isOnTheOperationsBoard();
+    await job.assert.isOnTheDatesBoard();
+  });
+
+  test("a person put at a station on the People board stays there", async ({
+    carbon
+  }) => {
+    const workCenter = await carbon.setup.workCenter();
+    const person = await carbon.employee.create();
+
+    await person.scheduleAt(workCenter);
+
+    await person.assert.isScheduledAt(workCenter);
+  });
+
   test("a released job's best case gives the day it would finish", async ({
     carbon
   }) => {

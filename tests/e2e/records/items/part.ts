@@ -4,6 +4,7 @@
 
 import {
   bindRecord,
+  expect,
   faker,
   form,
   type Made,
@@ -19,7 +20,8 @@ import type {
   itemPurchasingValidator,
   itemSupersessionValidator,
   methodMaterialValidator,
-  partValidator
+  partValidator,
+  supplierPartValidator
 } from "~/modules/items/items.models";
 import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
@@ -27,6 +29,10 @@ import { StockTransfer } from "../inventory/stock-transfer.ts";
 import { inDays } from "../made-up.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
+
+type PlanningPage = "purchasing" | "production";
+/** What a planning page's button for new supply reads. */
+const VERB = { purchasing: "Order", production: "Make" } as const;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
 
 export const newPart = form<PartInput>("part");
@@ -40,6 +46,8 @@ const inspection =
   form<TestFormInput<typeof itemInspectionDocumentAssignmentValidator>>(
     "part.inspection"
   );
+const supplierPart =
+  form<TestFormInput<typeof supplierPartValidator>>("supplier.part");
 const purchasing =
   form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
 const supersession =
@@ -206,6 +214,80 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     });
   }
 
+  /** Leaves its reordering to a person: planning sizes no order of it. */
+  async reorderByHand() {
+    await this.app.goto(`/x/part/${this.made.id}/planning`);
+    await this.ui.form("part.planning").choose("Reordering Policy", "Manual");
+    await this.ui.form("part.planning").submit();
+  }
+
+  /** Bought from `supplier` first: the supplier planning orders it from.
+   *  The preferred supplier lists only the suppliers with a supplier part. */
+  async buyFrom(supplier: { name: string }) {
+    await this.app.goto(`/x/part/${this.made.id}/purchasing/new`);
+    await this.ui.save(supplierPart, { supplierId: supplier.name });
+    await this.app.goto(`/x/part/${this.made.id}/purchasing`);
+    await this.ui.save(purchasing, { preferredSupplierId: supplier.name });
+  }
+
+  /** Its row of a planning page, with its drawer open. The row's button
+   *  reads "Order 25" while planning suggests supply, else "Order". */
+  private async planningDrawer(where: PlanningPage) {
+    await this.app.goto(`/x/${where}/planning?search=${this.made.readableId}`);
+    await this.ui.named(new RegExp(`${VERB[where]}( [\\d,]+)?$`)).click();
+    return this.ui.in("dialog");
+  }
+
+  /** The `type` action planning lists for it, its row expanded. */
+  private async planningLine(where: PlanningPage, type: string) {
+    await this.app.goto(`/x/${where}/planning?search=${this.made.readableId}`);
+    const expand = this.ui.named("Expand row");
+    if (await expand.isVisible()) await expand.click();
+    return this.ui.in("listitem", { holding: type });
+  }
+
+  /** Orders, or makes, what planning suggests of it. Its suggestion starts
+   *  before today (`setLeadTime`), so it is rescheduled from today first:
+   *  an order that starts in the past is not placed. */
+  async orderFromPlanning(where: PlanningPage) {
+    const drawer = await this.planningDrawer(where);
+    await drawer.press("Reschedule from today");
+    await drawer.press(VERB[where], { saves: true });
+  }
+
+  /** Firms, or unfirms, the planned order its drawer lists. */
+  async firmPlannedOrder(firm: boolean) {
+    const drawer = await this.planningDrawer("purchasing");
+    await drawer.press(firm ? "Firm" : "Unfirm", { saves: true });
+  }
+
+  /** Releases the Planned job its drawer lists. */
+  async releaseFromPlanning() {
+    const drawer = await this.planningDrawer("production");
+    await drawer.press("Release", { saves: true });
+  }
+
+  /** The job planning made of it, by the link its drawer lists. */
+  async plannedJob() {
+    const drawer = await this.planningDrawer("production");
+    const href = await drawer.named(/^J\d{6}$/).getAttribute("href");
+    const id = href?.match(/\/x\/job\/([^/?]+)/)?.[1];
+    if (!id) throw new Error(`${this.made.readableId}'s drawer links no job`);
+    return { id };
+  }
+
+  /** Applies the `type` action planning lists for it ("Cancel", "Decrease"). */
+  async applyFromPlanning(where: PlanningPage, type: string) {
+    const line = await this.planningLine(where, type);
+    await line.press("Apply", { saves: true });
+  }
+
+  /** Dismisses, or reopens, the `type` action planning lists for it. */
+  async dismissFromPlanning(type: string, dismiss: boolean) {
+    await (await this.planningLine("purchasing", type)).press("More options");
+    await this.ui.press(dismiss ? "Dismiss" : "Reopen", { saves: true });
+  }
+
   /** Runs planning again, as Recalculate on a planning page does. */
   async recalculatePlanning() {
     await this.app.goto("/x/purchasing/planning");
@@ -287,6 +369,30 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
         `/x/${where}/planning?search=${this.made.readableId}`
       );
       await this.ui.sees(action);
+    },
+
+    /** The `type` action planning lists for it shows `text`. */
+    planningLineShows: async (type: string, text: string | RegExp) => {
+      await (await this.planningLine("purchasing", type)).sees(text);
+    },
+
+    /** Its drawer's planned order is firm, or not: a firm order offers
+     *  Unfirm and a planned one Firm. */
+    isFirm: async (firm: boolean) => {
+      const drawer = await this.planningDrawer("purchasing");
+      await expect(drawer.named(firm ? "Unfirm" : "Firm")).toBeVisible();
+    },
+
+    /** Its planning drawer shows `text` (an order's status: Firm, Ready). */
+    drawerShows: async (where: PlanningPage, text: string | RegExp) => {
+      await (await this.planningDrawer(where)).sees(text);
+    },
+
+    /** The job planning made of it has `status`, on the job's own page. */
+    plannedJobIs: async (status: string) => {
+      const { id } = await this.plannedJob();
+      await this.app.goto(`/x/job/${id}/details`);
+      await this.ui.status().sees(status);
     },
 
     /** A planning page lists nothing of it. */
