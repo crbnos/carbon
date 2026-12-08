@@ -16,6 +16,10 @@ import {
   RoundingMode,
   round
 } from "@carbon/database/precision";
+import {
+  convertUnitPrice,
+  supplierPartCurrency
+} from "@carbon/database/supplier-part-price";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { getLogger } from "@carbon/logger";
 import {
@@ -2897,3 +2901,100 @@ export const finalizePurchasingRfqAndNotifyPermission = {
   "purchasing.rfqs": "Edit",
   "purchasing.supplierQuotes": "Create"
 } satisfies PageGate;
+
+/** A supervisor's request for purchasing to buy a quantity of a part. */
+export const purchaseRequestValidator = z.object({
+  /** Made by the form, so a resubmit finds the first request instead of adding a second. */
+  id: zfd.text(z.string().min(1).max(64).optional()),
+  itemId: z.string().min(1, { message: "Part is required" }),
+  locationId: z.string().min(1, { message: "Location is required" }),
+  quantity: zfd.numeric(z.number().positive("Quantity must be more than 0")),
+  neededBy: z.iso.date("Needed by is required"),
+  jobId: zfd.text(z.string().optional()),
+  note: zfd.text(z.string().max(1000).optional())
+});
+
+export const purchaseRequestIdsValidator = z
+  .array(z.string().min(1))
+  .min(1, "Select at least one request")
+  .max(200, "Select at most 200 requests");
+
+/**
+ * The PO line quantity, in the supplier's unit, for a request made in the
+ * item's inventory unit: converted by the supplier part's factor (inventory
+ * units per purchase unit), then raised to its minimum order quantity and
+ * rounded up to its order multiple.
+ */
+export function purchaseQuantityForRequest(
+  quantity: number,
+  supplierPart: {
+    conversionFactor: number | null;
+    minimumOrderQuantity: number | null;
+    orderMultiple: number | null;
+  } | null
+): number {
+  const factor = Number(supplierPart?.conversionFactor) || 1;
+  let purchaseQuantity = quantity / factor;
+  const minimum = Number(supplierPart?.minimumOrderQuantity ?? 0);
+  if (minimum > purchaseQuantity) purchaseQuantity = minimum;
+  const multiple = Number(supplierPart?.orderMultiple ?? 0);
+  if (multiple > 0) {
+    // rounded to SCALE first, so 3 / 0.1 = 30.000000000000004 stays 30
+    purchaseQuantity =
+      round(round(purchaseQuantity / multiple), 0, RoundingMode.Up) * multiple;
+  }
+  return round(purchaseQuantity);
+}
+
+/** The PO line type for an item: its own type when a line can carry it, else Part. */
+export function purchaseOrderLineTypeForItem(
+  itemType: string | null | undefined
+): Database["public"]["Enums"]["purchaseOrderLineType"] {
+  switch (itemType) {
+    case "Part":
+    case "Material":
+    case "Tool":
+    case "Consumable":
+    case "Service":
+      return itemType;
+    default:
+      return "Part";
+  }
+}
+
+/**
+ * A supplier part's unit price in an order's currency. The part is priced in
+ * its own currency (the base when it names none) and converts at today's
+ * rate; base is always 1, whether or not the group lists it. Null when the
+ * part has no price, or its currency has no rate: left to the caller's
+ * fallback rather than priced at par.
+ */
+export function supplierPartPriceInOrder(
+  supplierPart:
+    | { currencyCode: string | null; supplierUnitPrice: number | null }
+    | null
+    | undefined,
+  args: {
+    baseCurrencyCode: string;
+    exchangeRateByCurrency: ReadonlyMap<string, number>;
+    order: { currencyCode: string; exchangeRate: number };
+  }
+): number | null {
+  if (supplierPart?.supplierUnitPrice == null) return null;
+  const currencyCode = supplierPartCurrency(
+    supplierPart.currencyCode,
+    args.baseCurrencyCode
+  );
+  const exchangeRate =
+    currencyCode === args.order.currencyCode
+      ? args.order.exchangeRate
+      : currencyCode === args.baseCurrencyCode
+        ? 1
+        : args.exchangeRateByCurrency.get(currencyCode);
+  if (!exchangeRate) return null;
+  return convertUnitPrice(
+    supplierPart.supplierUnitPrice,
+    { currencyCode, exchangeRate },
+    args.order
+  );
+}

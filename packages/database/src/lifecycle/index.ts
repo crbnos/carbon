@@ -72,6 +72,7 @@ export {
   purchaseOrderForceDeleteRequestPurchaseOrderStatus,
   purchaseOrderForceDeleteRequestStatus
 } from "./purchaseOrderForceDeleteRequest";
+export { purchaseRequestStatus } from "./purchaseRequest";
 export { purchaseReturnOrderStatus } from "./purchaseReturnOrder";
 export { purchasingRfqStatus } from "./purchasingRfq";
 export { qualityDocumentStatus } from "./qualityDocument";
