@@ -13760,37 +13760,22 @@ msgstr "无法检查生产批次的工单"
 msgid "Failed to convert image"
 msgstr "图像转换失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "创建资产类别失败：{0}"
+msgid "Failed to create asset class"
+msgstr "创建资产类别失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "创建耗材失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "创建成本中心失败: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "创建客户门户失败：{0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "创建客户状态失败：{0}"
+msgid "Failed to create customer status"
+msgstr "创建客户状态失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "创建客户类型失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "创建客户失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "创建部门失败：{0}"
+msgid "Failed to create customer type"
+msgstr "创建客户类型失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13799,37 +13784,6 @@ msgstr "创建故障模式失败：{0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "创建量具类型失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "创建项目组失败：{0}"
-
-msgid "Failed to create location"
-msgstr "创建地点失败"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "创建原材料维度失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "创建材料表面处理失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "创建原材料表单失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "创建牌号失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "创建材质失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "创建原材料类型失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13843,13 +13797,6 @@ msgid "Failed to create part"
 msgstr "创建零件失败"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "创建付款条件失败：{0}"
-
-msgid "Failed to create process"
-msgstr "创建工艺失败"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "创建返回原因失败：{0}"
 
@@ -13857,17 +13804,14 @@ msgstr "创建返回原因失败：{0}"
 msgid "Failed to create service: {0}"
 msgstr "创建服务失败：{0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "新建供应商阶段失败：{0}"
+msgid "Failed to create supplier contact"
+msgstr "创建供应商联系人失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "创建供应商失败：{0}"
+msgid "Failed to create supplier location"
+msgstr "创建供应商地点失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "创建税收机构失败：{0}"
+msgid "Failed to create supplier type"
+msgstr "创建供应商类型失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13886,9 +13830,6 @@ msgstr "创建工具失败：{0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "创建webhook失败: {0}"
-
-msgid "Failed to create work center"
-msgstr "创建工作中心失败"
 
 msgid "Failed to delete file from old location"
 msgstr "删除旧位置的文件失败"
