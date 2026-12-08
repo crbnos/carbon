@@ -374,6 +374,50 @@ test("a same-currency receipt of a sub-cent sales invoice books its residual to 
   ).toEqual({ status: "Paid", balance: 0 });
 });
 
+test("a payment that books a Rounding line refuses a balance-sheet Rounding Account", async ({
+  company
+}) => {
+  await stampCutover(company);
+  await roundingBooks(company);
+  const asset = `${company.prefix}-rounding-asset`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("account")
+      .values({
+        id: asset,
+        name: "Misfiled rounding",
+        class: "Asset",
+        incomeBalance: "Balance Sheet",
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .updateTable("accountDefault")
+      .set({ roundingAccount: asset })
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  const invoiceId = await postedPurchaseInvoice(company, [30, 20.8333]);
+  const paymentId = await draftPayment(
+    company,
+    { purchaseInvoiceId: invoiceId },
+    50.83
+  );
+
+  await expect(postOrVoid(company, paymentId)).rejects.toThrow(
+    "Set a Revenue or Expense account as the Rounding Account in Account Defaults."
+  );
+  expect(
+    await company.db
+      .selectFrom("payment")
+      .select(["status", "journalId"])
+      .where("id", "=", paymentId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Draft", journalId: null });
+});
+
 /** Points both realized FX defaults at `gain` and `loss`. */
 async function fxDefaults(f: InvoicedCompany, gain: string, loss: string) {
   await f.db

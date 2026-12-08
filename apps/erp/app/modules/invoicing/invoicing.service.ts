@@ -15193,7 +15193,8 @@ export type PaymentApplication = {
 /**
  * Builds the payment's journal from what the posting resolves: the lines,
  * each with its stand-in role, the applications and accounts the builder
- * took, and the realized FX it booked (the posting checks their classes).
+ * took, and the realized FX and rounding it booked (the posting checks their
+ * classes).
  *
  * A line takes a stand-in role from what it books, not from its account, so
  * two empty defaults on one payment keep their own roles even when both
@@ -15231,6 +15232,8 @@ export function assemblePaymentJournal(args: {
   input: BuildPaymentJournalInput;
   /** Realized FX (+gain / −loss): the builder's `totalFxImpact`. */
   totalFxImpact: number;
+  /** Rounding (+gain / −loss): the builder's `totalRoundingImpact`. */
+  totalRoundingImpact: number;
 } {
   const {
     payment,
@@ -15352,6 +15355,7 @@ export function assemblePaymentJournal(args: {
   return {
     input,
     totalFxImpact: built.totalFxImpact,
+    totalRoundingImpact: built.totalRoundingImpact,
     lines: built.lines.map((line) => ({
       ...line,
       accountDefaultRole: roleOf(line)
@@ -16615,6 +16619,19 @@ export function postPaymentTransaction(
         line.accountDefaultRole ? [line.accountId] : []
       )
     );
+    // A Rounding line takes a profit and loss account of either class.
+    if (
+      assembled.totalRoundingImpact !== 0 &&
+      accounts.roundingAccountId &&
+      !standInAccounts.has(accounts.roundingAccountId) &&
+      !["Revenue", "Expense"].includes(
+        classById.get(accounts.roundingAccountId) ?? ""
+      )
+    ) {
+      throw new InvalidInputError(
+        "Set a Revenue or Expense account as the Rounding Account in Account Defaults."
+      );
+    }
     if (
       expectedAccountClasses.some(
         ([id, expected]) =>
