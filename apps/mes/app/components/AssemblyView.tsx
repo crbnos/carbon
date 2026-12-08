@@ -75,6 +75,7 @@ import {
   LuCircle,
   LuCircleCheck,
   LuCircleDot,
+  LuCirclePlay,
   LuCirclePlus,
   LuEllipsisVertical,
   LuExpand,
@@ -90,15 +91,16 @@ import {
   LuPackageX,
   LuPause,
   LuPlay,
+  LuQrCode,
   LuTimer,
   LuTrash,
   LuUndo2,
   LuWrench,
   LuX
 } from "react-icons/lu";
-import { useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
 import { AbilityWarning } from "#/components/AbilityWarning";
-import { TrackingTypeIcon } from "#/components/Icons";
+import { MethodItemTypeIcon, TrackingTypeIcon } from "#/components/Icons";
 import {
   OperationChat,
   useOperationNotes
@@ -138,6 +140,7 @@ import type {
   ProductionEvent as ProductionEventType,
   StorageItem
 } from "#/services/types";
+import { useItems } from "#/stores";
 import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
@@ -593,6 +596,9 @@ export function AssemblyView({
   // step records, General parts on the first step only) is for builds.
   const isAssembly = operation?.operationType === "Assembly";
   const bottomBarRef = useMesBottomBar();
+  const [items] = useItems();
+  // The Item Master link in the More sheet.
+  const item = items.find((it) => it.id === operation?.itemId);
   const user = useUser();
   const { carbon } = useCarbon();
   const mode = useMode();
@@ -3190,6 +3196,54 @@ export function AssemblyView({
                     }}
                   />
                 )}
+              {operation?.jobMakeMethodId ? (
+                <ActionSheetButton
+                  icon={<LuQrCode className="size-4 shrink-0" />}
+                  label={t`Job Traveler`}
+                  href={path.to.file.jobTraveler(operation.jobMakeMethodId)}
+                  target="_blank"
+                  onClick={actionsSheet.onClose}
+                />
+              ) : null}
+              {operation?.jobId ? (
+                <ActionSheetButton
+                  icon={<LuCirclePlay className="size-4 shrink-0" />}
+                  label={t`Job Details`}
+                  href={
+                    // A subassembly's operation opens its own make method,
+                    // not the job header.
+                    operation.parentMaterialId && operation.jobMakeMethodId
+                      ? path.to.jobMakeMethodDetail(
+                          operation.jobId,
+                          operation.jobMakeMethodId
+                        )
+                      : path.to.jobDetail(operation.jobId)
+                  }
+                  onClick={actionsSheet.onClose}
+                />
+              ) : null}
+              {pickingLists.map((list) => (
+                <ActionSheetButton
+                  key={list.id}
+                  icon={<LuListChecks className="size-4 shrink-0" />}
+                  label={`${t`Pick List`} ${list.pickingListId}`}
+                  href={path.to.pickingDetail(list.id)}
+                  onClick={actionsSheet.onClose}
+                />
+              ))}
+              {item ? (
+                <ActionSheetButton
+                  icon={
+                    <MethodItemTypeIcon
+                      type={item.type}
+                      className="size-4 shrink-0"
+                    />
+                  }
+                  label={t`Item Master`}
+                  href={path.to.itemMaster(item.id, item.type)}
+                  onClick={actionsSheet.onClose}
+                />
+              ) : null}
             </div>
           </BottomSheetBody>
         </BottomSheetContent>
@@ -3330,18 +3384,39 @@ function ActionSheetButton({
   icon,
   label,
   onClick,
+  href,
+  target,
   disabled = false
 }: {
   icon: React.ReactNode;
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
+  /** Makes the row a link. With a target, the browser opens it. */
+  href?: string;
+  target?: "_blank";
   disabled?: boolean;
 }) {
+  const className =
+    "flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 transition-transform active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+  if (href) {
+    return (
+      <Link
+        to={href}
+        target={target}
+        rel={target ? "noreferrer" : undefined}
+        className={className}
+        onClick={onClick}
+      >
+        {icon}
+        <span className="text-base/6 font-medium">{label}</span>
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
       disabled={disabled}
-      className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 transition-transform active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+      className={className}
       onClick={onClick}
     >
       {icon}
