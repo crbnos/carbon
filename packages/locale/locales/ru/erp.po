@@ -18285,6 +18285,9 @@ msgstr "Смотреть вперед (недели)"
 msgid "Look back (weeks)"
 msgstr "Смотреть назад (недели)"
 
+msgid "Loose kit"
+msgstr "Комплект россыпью"
+
 msgid "Loose Kit"
 msgstr "Комплект россыпью"
 

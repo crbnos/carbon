@@ -18285,6 +18285,9 @@ msgstr "Próximas Semanas"
 msgid "Look back (weeks)"
 msgstr "Semanas Anteriores"
 
+msgid "Loose kit"
+msgstr "Kit avulso"
+
 msgid "Loose Kit"
 msgstr "Kit avulso"
 

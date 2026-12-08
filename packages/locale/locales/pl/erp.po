@@ -18285,6 +18285,9 @@ msgstr "Zajrzyj w przód (tygodnie)"
 msgid "Look back (weeks)"
 msgstr "Zajrzyj wstecz (tygodnie)"
 
+msgid "Loose kit"
+msgstr "Zestaw luzem"
+
 msgid "Loose Kit"
 msgstr "Zestaw luzem"
 

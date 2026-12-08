@@ -18285,6 +18285,9 @@ msgstr "향후 조회 (주)"
 msgid "Look back (weeks)"
 msgstr "이전 조회 (주)"
 
+msgid "Loose kit"
+msgstr "낱개 키트"
+
 msgid "Loose Kit"
 msgstr "낱개 키트"
 

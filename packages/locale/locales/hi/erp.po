@@ -18285,6 +18285,9 @@ msgstr "आगे देखें (सप्ताह)"
 msgid "Look back (weeks)"
 msgstr "पीछे देखें (सप्ताह)"
 
+msgid "Loose kit"
+msgstr "लूज़ किट"
+
 msgid "Loose Kit"
 msgstr "लूज़ किट"
 

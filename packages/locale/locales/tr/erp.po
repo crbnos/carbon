@@ -18285,6 +18285,9 @@ msgstr "İleri Görüş (haftalar)"
 msgid "Look back (weeks)"
 msgstr "Geriye Görüş (haftalar)"
 
+msgid "Loose kit"
+msgstr "Gevşek set"
+
 msgid "Loose Kit"
 msgstr "Gevşek Set"
 

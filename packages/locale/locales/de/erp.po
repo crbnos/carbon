@@ -18285,6 +18285,9 @@ msgstr "Vorausschau (Wochen)"
 msgid "Look back (weeks)"
 msgstr "Rückblick (Wochen)"
 
+msgid "Loose kit"
+msgstr "Loses Set"
+
 msgid "Loose Kit"
 msgstr "Loses Set"
 

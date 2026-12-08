@@ -18285,6 +18285,9 @@ msgstr "Horizon prévisionnel (semaines)"
 msgid "Look back (weeks)"
 msgstr "Historique (semaines)"
 
+msgid "Loose kit"
+msgstr "Kit en vrac"
+
 msgid "Loose Kit"
 msgstr "Kit en vrac"
 

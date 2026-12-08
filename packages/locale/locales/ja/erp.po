@@ -18285,6 +18285,9 @@ msgstr "先を見る(週)"
 msgid "Look back (weeks)"
 msgstr "遡る(週)"
 
+msgid "Loose kit"
+msgstr "ばらキット"
+
 msgid "Loose Kit"
 msgstr "ばらキット"
 

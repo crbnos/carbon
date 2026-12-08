@@ -18285,6 +18285,9 @@ msgstr "前瞻（周）"
 msgid "Look back (weeks)"
 msgstr "回顾（周）"
 
+msgid "Loose kit"
+msgstr "散装套件"
+
 msgid "Loose Kit"
 msgstr "散装套件"
 
