@@ -25083,6 +25083,9 @@ msgstr "Quantity"
 msgid "Quantity ({0})"
 msgstr "Quantity ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "Quantity ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "Quantity {0}"
@@ -25132,6 +25135,9 @@ msgstr "Quantity on Sales Order"
 
 msgid "Quantity Per Job"
 msgstr "Quantity Per Job"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "Quantity Per Job ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "Quantity per Parent"
@@ -27010,6 +27016,9 @@ msgstr "Return Number"
 
 msgid "Return Quantity"
 msgstr "Return Quantity"
+
+msgid "Return Quantity ({unit})"
+msgstr "Return Quantity ({unit})"
 
 msgid "Return Reason"
 msgstr "Return Reason"

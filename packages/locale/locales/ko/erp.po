@@ -25083,6 +25083,9 @@ msgstr "수량"
 msgid "Quantity ({0})"
 msgstr "수량 ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "수량 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "수량 {0}"
@@ -25132,6 +25135,9 @@ msgstr "수주상 수량"
 
 msgid "Quantity Per Job"
 msgstr "작업당 수량"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "작업당 수량 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "모품목당 수량"
@@ -27010,6 +27016,9 @@ msgstr "반품 번호"
 
 msgid "Return Quantity"
 msgstr "반품 수량"
+
+msgid "Return Quantity ({unit})"
+msgstr "반품 수량 ({unit})"
 
 msgid "Return Reason"
 msgstr "반품 사유"

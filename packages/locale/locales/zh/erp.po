@@ -25083,6 +25083,9 @@ msgstr "数量"
 msgid "Quantity ({0})"
 msgstr "数量（{0}）"
 
+msgid "Quantity ({unit})"
+msgstr "数量 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "数量 {0}"
@@ -25132,6 +25135,9 @@ msgstr "销售订单数量"
 
 msgid "Quantity Per Job"
 msgstr "每个工作的数量"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "每个工作的数量 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "单位用量"
@@ -27010,6 +27016,9 @@ msgstr "退货号"
 
 msgid "Return Quantity"
 msgstr "退货数量"
+
+msgid "Return Quantity ({unit})"
+msgstr "退货数量 ({unit})"
 
 msgid "Return Reason"
 msgstr "退货原因"
