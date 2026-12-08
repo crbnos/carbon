@@ -15109,8 +15109,8 @@ export async function readPaymentParties(
   };
 }
 
-/** The classes of the payment discount accounts and the rounding account,
- *  for the natural-balance sign of the discount and Rounding lines. */
+/** The classes of the payment discount, realized FX and rounding accounts,
+ *  for the natural-balance sign of their lines. */
 export async function readPaymentAccountClasses(
   trx: Trx,
   companyGroupId: string,
@@ -15121,6 +15121,8 @@ export async function readPaymentAccountClasses(
       [
         defaults.customerPaymentDiscountAccount,
         defaults.supplierPaymentDiscountAccount,
+        defaults.realizedExchangeGainAccount,
+        defaults.realizedExchangeLossAccount,
         defaults.roundingAccount
       ].filter((id): id is string => !!id)
     )
@@ -15293,6 +15295,10 @@ export function assemblePaymentJournal(args: {
         : defaults.supplierWriteOffAccount,
       fxGainAccountId: defaults.realizedExchangeGainAccount,
       fxLossAccountId: defaults.realizedExchangeLossAccount,
+      fxGainAccountClass:
+        accountClasses.get(defaults.realizedExchangeGainAccount) ?? null,
+      fxLossAccountClass:
+        accountClasses.get(defaults.realizedExchangeLossAccount) ?? null,
       roundingAccountId: defaults.roundingAccount,
       roundingAccountClass: accountClasses.get(defaults.roundingAccount) ?? null
     },
@@ -16518,20 +16524,28 @@ export function postPaymentTransaction(
     });
     const { accounts } = assembled.input;
     const journalLines = assembled.lines;
-    const expectedAccountClasses: Array<[string | null | undefined, string]> = [
+    // One account set as both FX defaults may be Revenue or Expense: either
+    // class takes a gain and a loss. Two accounts keep their own class.
+    const fxClasses = (expected: AccountClass): readonly AccountClass[] =>
+      accounts.fxGainAccountId === accounts.fxLossAccountId
+        ? ["Revenue", "Expense"]
+        : [expected];
+    const expectedAccountClasses: Array<
+      [string | null | undefined, string | readonly string[]]
+    > = [
       [payment.bankAccount, bankAccountClass],
       [accounts.controlAccountId, isAR ? "Asset" : "Liability"],
       [accounts.discountAccountId, isAR ? "Revenue" : "Expense"],
       [accounts.writeOffAccountId, isAR ? "Expense" : "Revenue"],
       // An FX default is held to its class only when this journal books its
-      // line, so one account can be both defaults for the side it fits.
+      // line.
       [
         assembled.totalFxImpact > 0 ? accounts.fxGainAccountId : null,
-        "Revenue"
+        fxClasses("Revenue")
       ],
       [
         assembled.totalFxImpact < 0 ? accounts.fxLossAccountId : null,
-        "Expense"
+        fxClasses("Expense")
       ],
       [fee?.accountId, "Expense"]
     ];
@@ -16603,7 +16617,9 @@ export function postPaymentTransaction(
           id &&
           !standInAccounts.has(id) &&
           classById.has(id) &&
-          classById.get(id) !== expected
+          !(typeof expected === "string"
+            ? classById.get(id) === expected
+            : expected.includes(classById.get(id)!))
       )
     ) {
       throw new Error("Payment account class does not match its posting role");

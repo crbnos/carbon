@@ -826,3 +826,51 @@ it("a rounding difference on an account with no class refuses to build", () => {
     )
   ).toThrow("The Rounding Account has no class.");
 });
+
+// A company may set one account as both realized FX defaults. Its FX lines
+// are stored by that account's class, so the ledger reads each on its side.
+it.each([
+  // 110 EUR at 1.0 is base 110 against base 100 at 1.1: a gain of 10,
+  // credited to an Expense account, which stores negative.
+  ["Expense", 1, 10, -10, "Realized FX Gain"],
+  // 110 EUR at 1.2 is base 91.66667 against base 100: a loss of 8.33333,
+  // debited to a Revenue account, which stores negative.
+  ["Revenue", 1.2, -8.33333, -8.33333, "Realized FX Loss"]
+] as const)(
+  "an FX line on one account set as both FX defaults is stored by its class (%s)",
+  (fxClass, rate, fx, stored, description) => {
+    const result = buildPaymentJournal(
+      base({
+        totalAmount: 110,
+        exchangeRate: rate,
+        accounts: {
+          ...base().accounts,
+          fxGainAccountId: "fxshared",
+          fxLossAccountId: "fxshared",
+          fxGainAccountClass: fxClass,
+          fxLossAccountClass: fxClass
+        },
+        applications: [
+          settlement({
+            targetSalesInvoiceId: "invoice",
+            sourceAmount: 110,
+            appliedAmount: 100,
+            sourceExchangeRate: rate,
+            targetExchangeRate: 1.1,
+            fxGainLossAmount: fx
+          })
+        ]
+      })
+    );
+    expect(result.lines.find((line) => line.accountId === "fxshared")).toEqual(
+      expect.objectContaining({ amount: stored, description })
+    );
+    expect(
+      decodedDebitTotal(result, {
+        bank: "Asset",
+        "today-control": "Asset",
+        fxshared: fxClass
+      })
+    ).toBe(0);
+  }
+);

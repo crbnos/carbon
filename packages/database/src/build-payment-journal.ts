@@ -65,6 +65,13 @@ export interface PaymentJournalAccounts {
   writeOffAccountId: string | null;
   fxGainAccountId: string | null;
   fxLossAccountId: string | null;
+  /** The FX gain account's glAccountClass. Signs the Realized FX Gain line by
+   *  the account's natural balance, so one account set as both FX defaults
+   *  reads each line on its side. Falls back to "revenue" when absent. */
+  fxGainAccountClass?: string | null;
+  /** The FX loss account's glAccountClass, as `fxGainAccountClass` for the
+   *  Realized FX Loss line. Falls back to "expense" when absent. */
+  fxLossAccountClass?: string | null;
   /** Takes the difference an application leaves at equal source and target
    *  rates: cash in whole cents against a carrying value with more decimals.
    *  Any profit and loss account. Null only for a caller whose applications
@@ -470,7 +477,9 @@ export function buildPaymentJournal(
   if (totalFxImpact > 0) {
     push(
       "credit",
-      "revenue",
+      accounts.fxGainAccountClass
+        ? accountTypeFromClass(accounts.fxGainAccountClass)
+        : "revenue",
       totalFxImpact,
       accounts.fxGainAccountId,
       "Realized FX Gain"
@@ -478,7 +487,9 @@ export function buildPaymentJournal(
   } else if (totalFxImpact < 0) {
     push(
       "debit",
-      "expense",
+      accounts.fxLossAccountClass
+        ? accountTypeFromClass(accounts.fxLossAccountClass)
+        : "expense",
       -totalFxImpact,
       accounts.fxLossAccountId,
       "Realized FX Loss"

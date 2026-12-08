@@ -418,6 +418,98 @@ test("a cross-currency payment posts its FX loss when both FX defaults share one
   ]);
 });
 
+test("a cross-currency payment posts its FX gain when both FX defaults share one Expense account", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await fxDefaults(company, company.account("loss"), company.account("loss"));
+  // 110 EUR at 1.0 is base 110 against the invoice's base 100: a gain of 10.
+  const paymentId = await company.payment({ rate: 1 });
+
+  const { journalId } = await postPaymentTransaction(db, {
+    ...company.args,
+    paymentId
+  });
+
+  // The gain credits an Expense account, which stores negative.
+  expect(await linesOf(company, journalId)).toEqual([
+    {
+      accountId: company.account("control"),
+      amount: -100,
+      description: "Accounts Receivable"
+    },
+    {
+      accountId: company.account("bank"),
+      amount: 110,
+      description: "Bank / Cash"
+    },
+    {
+      accountId: company.account("loss"),
+      amount: -10,
+      description: "Realized FX Gain"
+    }
+  ]);
+});
+
+test("a cross-currency payment posts its FX loss when both FX defaults share one Revenue account", async ({
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  await fxDefaults(company, company.account("gain"), company.account("gain"));
+  // 110 EUR at 1.2 is base 91.66667 against the invoice's base 100.
+  const paymentId = await company.payment({ rate: 1.2 });
+
+  const { journalId } = await postPaymentTransaction(db, {
+    ...company.args,
+    paymentId
+  });
+
+  // The loss debits a Revenue account, which stores negative.
+  expect(await linesOf(company, journalId)).toEqual([
+    {
+      accountId: company.account("control"),
+      amount: -100,
+      description: "Accounts Receivable"
+    },
+    {
+      accountId: company.account("bank"),
+      amount: 91.66667,
+      description: "Bank / Cash"
+    },
+    {
+      accountId: company.account("gain"),
+      amount: -8.33333,
+      description: "Realized FX Loss"
+    }
+  ]);
+});
+
+// Rate 1.0 books a gain of 10; rate 1.2 a loss of 8.33333.
+test.for([1, 1.2])(
+  "a cross-currency payment refuses its FX on a shared FX default of a balance-sheet class (rate %s)",
+  async (rate, { db }) => {
+    const company = await createInvoicedCompany(db);
+    const asset = `${company.companyId}-fx-asset`;
+    await db
+      .insertInto("account")
+      .values({
+        id: asset,
+        name: "Misfiled FX",
+        class: "Asset",
+        incomeBalance: "Balance Sheet",
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute();
+    await fxDefaults(company, asset, asset);
+    const paymentId = await company.payment({ rate });
+
+    await expect(
+      postPaymentTransaction(db, { ...company.args, paymentId })
+    ).rejects.toThrow(CLASS_REFUSAL);
+  }
+);
+
 test("an FX gain still refuses to post to a gain default that is not a Revenue account", async ({
   db
 }) => {

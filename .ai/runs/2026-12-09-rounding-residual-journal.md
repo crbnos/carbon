@@ -60,7 +60,33 @@
 - The deposit-refund branch computes FX from gross cash and the refunded carrying value. A scratch build shows a same-rate final refund (100 EUR at 3, refunded as 50 + 50) books 0.00001 to Realized FX Loss.
 - 2 contract postings in `invoicing.service.ts` compute realized FX as a carrying difference, with no test that the rates differ: `planContractInvoiceLine` (`credits.fx`, from `movementCredits` in `packages/database/src/contract-position.ts`) and the contract credit legs (`fx`). This run did not prove that either one books a same-rate residual.
 
+## Follow-up: one account as both FX defaults
+
+The acceptance criterion covers gains too: one Expense account set as both FX defaults must post an FX gain.
+
+### Decisions
+
+- Class check: if the gain and loss defaults name one account, that account may be Revenue or Expense for either FX line. Two different accounts keep gain → Revenue and loss → Expense.
+- FX line sign: the builder signs each FX line by its account's class (`fxGainAccountClass`, `fxLossAccountClass`), as it signs the discount and Rounding lines. Without a class it keeps the old types (`revenue`, `expense`), so a journal with correctly classed FX accounts does not change. A fixed `revenue` type would store a gain on an Expense account as a debit, because the trial balance reads `journalLine.amount` by account class (`20261103183216_trial-balance-account-activity.sql`).
+- `apps/erp/app/modules/invoicing/AGENTS.md`: the line that called `fxGainLossAmount` a generated column now says what the column stores. Migration `20260908021155` dropped the expression.
+
+### Red: at 413f777272, before the follow-up
+
+| Test | Failure |
+| --- | --- |
+| Builder: an FX line on one account set as both FX defaults is stored by its class (Expense) | `- "amount": -10` / `+ "amount": 10` |
+| Builder: the same, (Revenue) | `- "amount": -8.33333` / `+ "amount": 8.33333` |
+| A gain with both FX defaults on one Expense account | `Error: Payment account class does not match its posting role` |
+| A loss with both FX defaults on one Revenue account | `Error: Payment account class does not match its posting role` |
+
+The shared Asset account case (rate 1 and rate 1.2) is refused before and after, as a guard.
+
+### Green: after the follow-up
+
+- `@carbon/database` unit tests: 70 files, 1273 tests pass.
+- Integration: `post-payment/`, `invoice-settlements.test.ts`, `activate-accounting/`, `accounting-sync/`, `invoice-void-paid.test.ts`, `ramp-sync-payment.test.ts` and `ramp-payment-requests.test.ts`: 40 files, 230 tests pass.
+
 ## Outcome
 
-- Committed on `fix/eng-387-rounding-residual-journal` in 2 commits: the Rounding line and its wiring, then the FX class check.
+- Committed on `fix/eng-387-rounding-residual-journal` in 3 commits: the Rounding line and its wiring, the FX class check, then one account as both FX defaults.
 - The pre-commit dataset check ran its pure validation. Its database half skipped: this worktree has no `.env.local`.
