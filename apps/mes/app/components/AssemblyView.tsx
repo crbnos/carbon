@@ -1159,6 +1159,18 @@ export function AssemblyView({
     stepDescription && stepHasDescription ? generateHTML(stepDescription) : "";
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
+  // The operation's own instructions apply to every step, so they sit in the
+  // sidebar rather than in a step. Text or a photo counts as content.
+  const workInstruction = operation?.workInstruction as
+    | Parameters<typeof generateHTML>[0]
+    | null
+    | undefined;
+  const workInstructionText = richTextToPlainText(workInstruction);
+  const hasWorkInstruction =
+    !!workInstruction &&
+    ((workInstructionText.length > 0 && workInstructionText !== "{}") ||
+      documentHasImages(workInstruction));
+
   // Reference slides for this step (first-class media, ordered) + "Completed item"
   // = the finished product (the assembly item's thumbnail). See
   // .ai/specs/2026-07-14-mes-execution-views.md §4.
@@ -2853,6 +2865,23 @@ export function AssemblyView({
                     <span className="text-xs font-medium">{p.value}</span>
                   </div>
                 ))}
+              </SidebarSection>
+            ) : null}
+
+            {hasWorkInstruction && workInstruction ? (
+              <SidebarSection title={t`Work instructions`} scrollable>
+                {/* generateHTML returns nothing on the server: render it in
+                    the browser only, as the step description does. */}
+                <ClientOnly>
+                  {() => (
+                    <div
+                      className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                      dangerouslySetInnerHTML={{
+                        __html: generateHTML(workInstruction)
+                      }}
+                    />
+                  )}
+                </ClientOnly>
               </SidebarSection>
             ) : null}
           </div>
