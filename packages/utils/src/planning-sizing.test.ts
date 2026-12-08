@@ -9,6 +9,7 @@ import {
   computePlanningOrders,
   lotSizeBatches,
   orderSizingRules,
+  planDemandForecast,
   reducedOrderQuantity,
   splitIntoOrders
 } from "./planning-sizing";
@@ -665,5 +666,17 @@ describe("reducedOrderQuantity", () => {
     expect(reducedOrderQuantity(42, 45, { ...rules, multiples: [10] })).toBe(
       45
     );
+  });
+});
+
+describe("planDemandForecast", () => {
+  it.each([
+    ["Fixed Reorder Quantity", false],
+    ["Maximum Quantity", false],
+    ["Demand-Based Reorder", true],
+    ["Manual Reorder", true],
+    [null, true]
+  ])("%s plans its forecast: %s", (policy, plans) => {
+    expect(planDemandForecast(policy)).toBe(plans);
   });
 });

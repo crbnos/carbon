@@ -14,6 +14,7 @@ import type { MethodType } from "@carbon/database/mrp-engine";
 import type { WriteGroupPegs } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import {
   type CalendarDate,
   parseDate,
@@ -749,6 +750,9 @@ async function loadMrpInputs(
       priority: project.planningPriority
     })),
     commonSupplyBlocked,
+    forecastExcluded: plannedOrderInputs.planningPolicies.filter(
+      (policy) => !planDemandForecast(policy.reorderingPolicy)
+    ),
     items: allItems,
     replenishments: allReplenishments,
     supersessions: supersessions.data ?? [],

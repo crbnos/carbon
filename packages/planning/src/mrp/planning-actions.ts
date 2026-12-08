@@ -47,9 +47,10 @@ import type {
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import { FORECAST_IGNORING_POLICIES } from "@carbon/utils/planning-sizing";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { toIsoDate } from "../scheduling/date-utils.ts";
 import {
   buildOpenSupplyOrders,
@@ -516,16 +517,31 @@ export async function generatePlanningActions(
       ])
       .where("companyId", "=", companyId)
       .execute(),
+    // An item whose reordering policy ignores forecasts has no forecast
+    // demand (`planDemandForecast`), as in the run and the planning RPCs.
     db
-      .selectFrom("demandProjection")
+      .selectFrom("demandProjection as dp")
       .select([
-        "itemId",
-        "locationId",
-        "periodId",
-        "forecastQuantity",
-        "consumedQuantity"
+        "dp.itemId",
+        "dp.locationId",
+        "dp.periodId",
+        "dp.forecastQuantity",
+        "dp.consumedQuantity"
       ])
-      .where("companyId", "=", companyId)
+      .where("dp.companyId", "=", companyId)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("itemPlanning as ip")
+              .select(sql.lit(1).as("one"))
+              .whereRef("ip.itemId", "=", "dp.itemId")
+              .whereRef("ip.locationId", "=", "dp.locationId")
+              .where("ip.reorderingPolicy", "in", [
+                ...FORECAST_IGNORING_POLICIES
+              ])
+          )
+        )
+      )
       .execute(),
     loadSegmentOnHand(db, companyId, groupByProjectOf(args.planningGroups)),
     loadOpenSupplyDetails(db, companyId)

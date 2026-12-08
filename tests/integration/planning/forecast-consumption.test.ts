@@ -9,6 +9,7 @@ import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 
 type Client = Parameters<typeof runMrp>[0];
 
@@ -213,4 +214,65 @@ test("a forecast stays as its planner last changed it when orders use it up", as
       .where("updatedAt", "=", FORECAST_ENTERED)
       .execute()
   ).toEqual([{ forecastQuantity: 20, updatedBy: USER }]);
+});
+
+/** The part's planning at its location, as Maximum Quantity. */
+const maximumQuantity = (company: Company) =>
+  seed(company, (trx) =>
+    trx
+      .updateTable("itemPlanning")
+      .set({ reorderingPolicy: "Maximum Quantity", reorderPoint: 0 })
+      .where("companyId", "=", company.companyId)
+      .where("locationId", "=", company.locationId)
+      .where("itemId", "=", company.partId)
+      .execute()
+  );
+
+/** The part's row on the purchasing worklist, over its first ten weeks. */
+async function purchasingRow(company: Company) {
+  const weeks = await company.db
+    .selectFrom("period")
+    .select("id")
+    .where("periodType", "=", "Week")
+    .where("startDate", ">=", weekStart(company, 0))
+    .orderBy("startDate")
+    .limit(10)
+    .execute();
+  const { rows } = await sql<Record<string, unknown>>`
+    SELECT "quantityToOrder", week1, week2, week3, week4, week5,
+           week6, week7, week8, week9, week10
+    FROM get_purchasing_planning(
+      ${company.companyId}, ${company.locationId},
+      ${weeks.map((week) => week.id)}::text[]
+    )
+    WHERE id = ${company.partId}
+  `.execute(company.db);
+  return rows;
+}
+
+test("a Maximum Quantity item plans from its orders, not its forecast, and still uses the forecast up", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  // The same order at both; only one of them forecasts the part.
+  await forecast(company, client, { 1: 20, 3: 30 });
+  await maximumQuantity(company);
+  await order(company, { 3: 10 });
+  await run(otherCompany, client);
+  await maximumQuantity(otherCompany);
+  await order(otherCompany, { 3: 10 });
+
+  await run(company, client);
+  await run(otherCompany, client);
+
+  // The order still uses up its week's forecast, which stays saved.
+  expect(await consumed(company)).toEqual([0, 10]);
+  // Only the order is bought: none of the 40 left of the forecast.
+  expect(await planned(company)).toBe(10);
+  expect(await planned(company)).toBe(await planned(otherCompany));
+  // The worklist shows the numbers the run planned with.
+  expect(await purchasingRow(company)).toEqual(
+    await purchasingRow(otherCompany)
+  );
 });

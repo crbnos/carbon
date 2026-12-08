@@ -180,6 +180,12 @@ export type PlanCompanyInputs = {
    * common stock.
    */
   commonSupplyBlocked?: { itemId: string; locationId: string }[];
+  /**
+   * The items and locations whose reordering policy plans without demand
+   * forecasts (`planDemandForecast`): their projections are still consumed,
+   * but the remainder is no demand.
+   */
+  forecastExcluded?: { itemId: string; locationId: string }[];
   demandProjections: Pick<
     Tables["demandProjection"]["Row"],
     "forecastQuantity" | "id" | "itemId" | "locationId" | "periodId"
@@ -787,7 +793,9 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
   // demand. Consumption is a different reconciliation: the actual DEMAND
   // accumulated above consumes the forecast (own period, then backward/
   // forward per the company window), so forecast and actuals never
-  // double-count. Only the unconsumed remainder enters gross demand.
+  // double-count. Only the unconsumed remainder enters gross demand, and none
+  // of it for an item whose reordering policy ignores forecasts
+  // (`forecastExcluded`): its reorder point, not the forecast, buffers it.
   // Consumption runs BEFORE the Phase 4.5 supersession redirect on purpose:
   // the read paths (planning RPCs) do not redirect projections/actuals
   // either, so netting on authored identity keeps engine and grid agreeing.
@@ -809,7 +817,13 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     projectionsByLocationItem.set(locationItemKey, rows);
   }
 
+  const forecastExcluded = new Set(
+    (input.forecastExcluded ?? []).map((row) =>
+      makeLocationItemKey(row.locationId, row.itemId)
+    )
+  );
   for (const [locationItemKey, rows] of projectionsByLocationItem) {
+    const excluded = forecastExcluded.has(locationItemKey);
     const forecast = new Map<number, number>();
     for (const projection of rows) {
       const periodIndex = periodIndexById.get(projection.periodId);
@@ -842,7 +856,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
       // Round at the compare: the consumed side is a float sum, so an
       // exactly-consumed forecast can leave a ~1e-16 remainder.
       const remainder = round(remainderByPeriod.get(periodIndex) ?? 0);
-      if (remainder <= 0) continue;
+      if (excluded || remainder <= 0) continue;
 
       const key = makeKey(locationId, periodId, itemId);
       grossDemand.set(key, (grossDemand.get(key) ?? 0) + remainder);
