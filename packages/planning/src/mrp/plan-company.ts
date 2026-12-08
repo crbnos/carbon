@@ -191,8 +191,9 @@ export type PlanCompanyInputs = {
    * `planReorderPointItemsFromStock`): in the common segment no demand of any
    * kind nets against their stock, so their reorder point and maximum alone
    * order supply. Their demand rows are still written, and their own planned
-   * orders still explode to their children. Absent: every item plans its
-   * demand.
+   * orders still explode to their children. An item MRP raises no planned
+   * order for (built inline as Make to Order, superseded) still nets and
+   * explodes its demand. Absent: every item plans its demand.
    */
   demandExcluded?: { itemId: string; locationId: string }[];
   demandProjections: Pick<

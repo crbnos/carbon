@@ -1426,6 +1426,37 @@ describe("planning from stock levels only", () => {
     ]);
   });
 
+  // Built inline (Make to Order), item_m gets no planned order: item_p's job
+  // spawns its subjob. Its demand must still reach item_b, or nothing buys
+  // the subjob's parts.
+  it("still explodes the demand of an excluded item built inline", () => {
+    const inline = (demandExcluded?: PlanCompanyInputs["demandExcluded"]) =>
+      planCompany(
+        base({
+          ...threeLevels,
+          materials: threeLevels.materials.map((material) =>
+            material.id === "mat_1"
+              ? { ...material, methodType: "Make to Order" as const }
+              : material
+          ),
+          salesOrderLines: [sale("2026-12-07", 5)],
+          policies: [
+            {
+              itemId: "item_m",
+              reorderingPolicy: "Maximum Quantity",
+              reorderPoint: 4,
+              maximumInventoryQuantity: 10
+            },
+            { itemId: "item_b", replenishmentSystem: "Buy" }
+          ],
+          demandExcluded
+        })
+      );
+    const excluded = inline([{ itemId: "item_m", locationId: "loc_1" }]);
+    expect(demandOf(excluded, "item_b")).toEqual([["w2", 30]]);
+    expect(demandOf(excluded, "item_b")).toEqual(demandOf(inline(), "item_b"));
+  });
+
   // The setting excludes an item at the locations its policy is set for.
   it("leaves the item's other locations to plan their demand", () => {
     expect(
