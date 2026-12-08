@@ -15219,6 +15219,8 @@ export function assemblePaymentJournal(args: {
   applications: PaymentApplication[];
   /** The current cash the funding allocation left unapplied, in base. */
   newOnAccountBase: number;
+  /** The payment currency's `currency.decimalPlaces`. */
+  currencyDecimals: number;
   fee?: PaymentJournalFeeInput;
   legacyCustomerDepositRefund?: boolean;
   journalLineReference: string;
@@ -15281,6 +15283,7 @@ export function assemblePaymentJournal(args: {
     journalLineReference: args.journalLineReference,
     applications,
     newOnAccountBase: args.newOnAccountBase,
+    currencyDecimals: args.currencyDecimals,
     legacyCustomerDepositRefund: args.legacyCustomerDepositRefund,
     fee: args.fee,
     accounts: {
@@ -16519,6 +16522,7 @@ export function postPaymentTransaction(
       newOnAccountBase: isDepositRefund
         ? 0
         : allocation.sourceRemainders[0]!.remainingBase,
+      currencyDecimals: decimals,
       fee,
       journalLineReference: nanoid()
     });
@@ -16829,6 +16833,19 @@ export async function rebuildPaymentJournals(
     ).map((account) => account.id)
   );
 
+  const decimalsByCurrency = new Map(
+    (
+      await trx
+        .selectFrom("currency")
+        .select(["code", "decimalPlaces"])
+        .where("companyGroupId", "=", companyGroupId)
+        .where("code", "in", [
+          ...new Set(payments.map((payment) => payment.currencyCode))
+        ])
+        .execute()
+    ).map((currency) => [currency.code, currency.decimalPlaces])
+  );
+
   const settlements = await trx
     .selectFrom("invoiceSettlement")
     .selectAll()
@@ -16939,6 +16956,10 @@ export async function rebuildPaymentJournals(
       fxGainLossAmount: Number(row.fxGainLossAmount)
     }));
 
+    const currencyDecimals = decimalsByCurrency.get(payment.currencyCode);
+    if (currencyDecimals === null || currencyDecimals === undefined) {
+      throw new Error("Payment currency decimal places are not configured");
+    }
     const { lines } = assemblePaymentJournal({
       bankAccountClass: cardAccountIds.has(payment.bankAccount)
         ? "Liability"
@@ -16965,6 +16986,7 @@ export async function rebuildPaymentJournals(
         applications,
         kind.cashIn
       ),
+      currencyDecimals,
       fee: feeByPaymentId.get(payment.id),
       legacyCustomerDepositRefund:
         payment.status !== "Draft" &&

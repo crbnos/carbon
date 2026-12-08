@@ -6,14 +6,18 @@
 // Cash/sourceAmount are document currency. Control, relief, carrying remainders,
 // and the persisted per-application realized FX snapshots are company base.
 
-import { assertExchangeRate, toBaseAmount } from "./accounting-currency.ts";
+import {
+  assertCurrencyDecimals,
+  assertExchangeRate,
+  toBaseAmount
+} from "./accounting-currency.ts";
 import {
   depositAppliedDescription,
   depositDescription,
   onAccountCreditDescription
 } from "./accounting-posting.ts";
 import { accountTypeFromClass, credit, debit } from "./ledger.ts";
-import { assertBalanced, EPSILON, equals, round } from "./precision.ts";
+import { assertBalanced, EPSILON, round, SCALE } from "./precision.ts";
 
 export interface PaymentJournalLine {
   accountId: string;
@@ -121,6 +125,10 @@ export interface BuildPaymentJournalInput {
   applications: PaymentJournalApplicationInput[];
   /** Authoritative unused current-cash carrying remainder from funding allocation. */
   newOnAccountBase: number;
+  /** The payment currency's `currency.decimalPlaces`; its targets share the
+   *  currency. Bounds the difference an equal-rate application books as
+   *  rounding. */
+  currencyDecimals: number;
   accounts: PaymentJournalAccounts;
   fee?: PaymentJournalFeeInput;
   /** A deposit: the payment references a document. A customer payment with a
@@ -141,13 +149,33 @@ export interface BuildPaymentJournalResult {
   signedDebitTotal: number;
   /** Realized FX in base currency (+gain / −loss), booked as one Realized FX
    *  Gain or Loss line: the stored `fxGainLossAmount` of every application
-   *  whose source and target rates differ. A deposit refund computes it from
-   *  gross cash and the refunded carrying value instead. */
+   *  that is not rounding (`isRoundingDifference`). A deposit refund computes
+   *  it from gross cash and the refunded carrying value instead. */
   totalFxImpact: number;
   /** Rounding in base currency (+gain / −loss), booked as one Rounding line:
    *  the stored `fxGainLossAmount` of every application at equal source and
-   *  target rates. No rate moved, so the difference is not FX. */
+   *  target rates, within half a minor unit of the currency at that rate. */
   totalRoundingImpact: number;
+}
+
+/**
+ * At equal rates no exchange moved: the stored difference is the cash's
+ * rounding to whole minor units against a carrying value with more decimals.
+ * That is at most half a minor unit at the rate, plus one base step for the
+ * conversions' own rounding. A larger difference, or any difference between
+ * two rates, is FX. Rates compare exactly: a weak base currency has tiny
+ * rates, so a tolerance would hide a real rate change.
+ */
+function isRoundingDifference(
+  app: PaymentJournalApplicationInput,
+  currencyDecimals: number
+): boolean {
+  if (app.sourceExchangeRate !== app.targetExchangeRate) return false;
+  const limit =
+    (0.5 * 10 ** -currencyDecimals) / app.sourceExchangeRate +
+    10 ** -SCALE +
+    EPSILON;
+  return Math.abs(app.fxGainLossAmount) <= limit;
 }
 
 function nonnegative(value: number, label: string): number {
@@ -182,6 +210,7 @@ export function buildPaymentJournal(
   if (!accounts.controlAccountId) {
     throw new Error("Missing control account default");
   }
+  assertCurrencyDecimals(input.currencyDecimals);
   const grossBase = toBaseAmount(
     nonnegative(totalAmount, "Payment amount"),
     exchangeRate
@@ -413,9 +442,7 @@ export function buildPaymentJournal(
       isAR ? "Bad Debt Expense" : "Vendor Write-Off Income",
       target
     );
-    // At equal rates no exchange moved: the stored difference is cash in
-    // whole cents against a carrying value with more decimals.
-    if (equals(app.sourceExchangeRate, app.targetExchangeRate)) {
+    if (isRoundingDifference(app, input.currencyDecimals)) {
       totalRoundingImpact += app.fxGainLossAmount;
     } else {
       totalFxImpact += app.fxGainLossAmount;
@@ -501,7 +528,9 @@ export function buildPaymentJournal(
       throw new Error("Set a Rounding Account in the account defaults first.");
     }
     if (!accounts.roundingAccountClass) {
-      throw new Error("The Rounding Account has no class.");
+      throw new Error(
+        "Set an active posting account of this company group as the Rounding Account in Account Defaults."
+      );
     }
     push(
       totalRoundingImpact > 0 ? "credit" : "debit",

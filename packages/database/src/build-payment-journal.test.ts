@@ -16,7 +16,7 @@ import {
 import { round } from "./precision.ts";
 
 type Input = Parameters<typeof buildPaymentJournal>[0];
-type AccountClass = "Asset" | "Liability" | "Expense" | "Revenue";
+type AccountClass = "Asset" | "Liability" | "Equity" | "Expense" | "Revenue";
 
 const base = (overrides: Partial<Input> = {}): Input => ({
   paymentId: "payment",
@@ -29,6 +29,7 @@ const base = (overrides: Partial<Input> = {}): Input => ({
   journalLineReference: "reference",
   applications: [],
   newOnAccountBase: 0,
+  currencyDecimals: 2,
   accounts: {
     controlAccountId: "today-control",
     discountAccountId: "discount",
@@ -745,6 +746,9 @@ it("a prior credit at the invoice's own rate books its residual to Rounding", ()
     ["rounding", 0.0033, "Rounding"]
   ]);
   expect(result.totalFxImpact).toBe(0);
+  expect(
+    decodedDebitTotal(result, { "today-control": "Asset", rounding: "Expense" })
+  ).toBe(0);
 });
 
 it.each([
@@ -824,7 +828,9 @@ it("a rounding difference on an account with no class refuses to build", () => {
         accounts: { ...base().accounts, roundingAccountClass: null }
       })
     )
-  ).toThrow("The Rounding Account has no class.");
+  ).toThrow(
+    "Set an active posting account of this company group as the Rounding Account in Account Defaults."
+  );
 });
 
 // A company may set one account as both realized FX defaults. Its FX lines
@@ -870,6 +876,279 @@ it.each([
         bank: "Asset",
         "today-control": "Asset",
         fxshared: fxClass
+      })
+    ).toBe(0);
+  }
+);
+
+// Rates are foreign units per base unit, so a weak base currency has tiny
+// rates. Two rates that differ by less than a rounding tolerance are still a
+// rate change, and their difference is FX.
+it.each([
+  // 10,000 USD at 0.00072 carries base 13,888,888.88889. Paid at 0.0007205
+  // it is base 13,879,250.52047: a loss of 9,638.36842.
+  [10000, 0.0007205, 0.00072, 13888888.88889, 13879250.52047, -9638.36842],
+  // 100,000 USD at 0.00004 carries base 2,500,000,000. Paid at 0.0000408 it
+  // is base 2,450,980,392.15686: a loss of 49,019,607.84314.
+  [100000, 0.0000408, 0.00004, 2500000000, 2450980392.15686, -49019607.84314]
+] as const)(
+  "a receipt of %s at a tiny rate that moved books its difference to realized FX",
+  (cash, paymentRate, invoiceRate, carrying, cashBase, fx) => {
+    const result = buildPaymentJournal(
+      base({
+        totalAmount: cash,
+        exchangeRate: paymentRate,
+        applications: [
+          settlement({
+            targetSalesInvoiceId: "invoice",
+            sourceAmount: cash,
+            appliedAmount: carrying,
+            sourceExchangeRate: paymentRate,
+            targetExchangeRate: invoiceRate,
+            fxGainLossAmount: fx
+          })
+        ]
+      })
+    );
+    expect(linesOf(result)).toEqual([
+      ["bank", cashBase, "Bank / Cash"],
+      ["today-control", -carrying, "Accounts Receivable"],
+      ["fxloss", -fx, "Realized FX Loss"]
+    ]);
+    expect(result.totalRoundingImpact).toBe(0);
+  }
+);
+
+// At equal rates, rounding is at most half a minor unit of the document
+// currency at that rate, plus one base step for the conversions' own
+// rounding. A larger difference at equal rates is no rounding: it keeps the
+// FX treatment.
+it.each([
+  // A payable of 50.825 shows 50.83 (half up). Paying 50.83 leaves 0.005,
+  // half a cent: a loss.
+  [1, 50.83, 50.825, -0.005],
+  // A carrying 0.05 at 1.1 shows 0.06 EUR (0.055, half up). 0.06 EUR at 1.1
+  // is base 0.05455: a 0.00455 loss, past half a cent at 1.1 (0.0045454) by
+  // the cash's own rounding to five places.
+  [1.1, 0.06, 0.05, -0.00455]
+] as const)(
+  "an equal-rate difference within half a minor unit at rate %s is rounding",
+  (rate, cash, carrying, residual) => {
+    const result = buildPaymentJournal(
+      supplierPayment({
+        totalAmount: cash,
+        exchangeRate: rate,
+        applications: [
+          settlement({
+            targetPurchaseInvoiceId: "invoice",
+            sourceAmount: cash,
+            appliedAmount: carrying,
+            sourceExchangeRate: rate,
+            targetExchangeRate: rate,
+            fxGainLossAmount: residual
+          })
+        ]
+      })
+    );
+    expect(result.totalRoundingImpact).toBe(residual);
+    expect(result.totalFxImpact).toBe(0);
+  }
+);
+
+it.each([
+  // 100.83 EUR at 1.1 is base 91.66364 against a carrying value of 100.
+  [true, 1.1, 100.83, 100, -8.33636],
+  // Just past half a cent plus one base step at rate 1.
+  [false, 1, 50.83, 50.83502, 0.00502]
+] as const)(
+  "an equal-rate difference past half a minor unit keeps the FX treatment (AR %s, rate %s)",
+  (isAR, rate, cash, carrying, difference) => {
+    const result = buildPaymentJournal(
+      base({
+        isAR,
+        cashIn: isAR,
+        totalAmount: cash,
+        exchangeRate: rate,
+        applications: [
+          settlement({
+            targetSalesInvoiceId: isAR ? "invoice" : null,
+            targetPurchaseInvoiceId: isAR ? null : "invoice",
+            sourceAmount: cash,
+            appliedAmount: carrying,
+            sourceExchangeRate: rate,
+            targetExchangeRate: rate,
+            fxGainLossAmount: difference
+          })
+        ]
+      })
+    );
+    expect(result.totalFxImpact).toBe(difference);
+    expect(result.totalRoundingImpact).toBe(0);
+    expect(result.lines.some((line) => line.description === "Rounding")).toBe(
+      false
+    );
+  }
+);
+
+// Every payment shape that releases a carrying value can leave an equal-rate
+// residual. Each books it to Rounding, and each balances. Carrying 50.8333
+// against cash 50.83 at rate 1 throughout.
+it.each<{
+  name: string;
+  input: Partial<Input>;
+  lines: [string, number, string][];
+  classes: Record<string, AccountClass>;
+}>([
+  {
+    name: "an AR refund of a credit memo",
+    input: {
+      isAR: true,
+      cashIn: false,
+      totalAmount: 50.83,
+      applications: [
+        settlement({
+          targetMemoId: "memo",
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: 0.0033
+        })
+      ]
+    },
+    lines: [
+      ["bank", -50.83, "Bank / Cash"],
+      ["today-control", 50.8333, "Accounts Receivable"],
+      ["rounding", -0.0033, "Rounding"]
+    ],
+    classes: { bank: "Asset", "today-control": "Asset" }
+  },
+  {
+    name: "an AP refund of a debit memo",
+    input: {
+      isAR: false,
+      cashIn: true,
+      totalAmount: 50.83,
+      applications: [
+        settlement({
+          targetMemoId: "memo",
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: -0.0033
+        })
+      ]
+    },
+    lines: [
+      ["bank", 50.83, "Bank / Cash"],
+      ["today-control", 50.8333, "Accounts Payable"],
+      ["rounding", 0.0033, "Rounding"]
+    ],
+    classes: { bank: "Asset", "today-control": "Liability" }
+  },
+  {
+    name: "a reimbursement payout",
+    input: {
+      isAR: false,
+      isReimbursement: true,
+      cashIn: false,
+      totalAmount: 50.83,
+      applications: [
+        settlement({
+          targetReimbursementId: "reimbursement",
+          targetControlAccountId: "employee-payable",
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: 0.0033
+        })
+      ]
+    },
+    lines: [
+      ["bank", -50.83, "Bank / Cash"],
+      ["employee-payable", -50.8333, "Employee Reimbursements Payable"],
+      ["rounding", -0.0033, "Rounding"]
+    ],
+    classes: { bank: "Asset", "employee-payable": "Liability" }
+  },
+  {
+    name: "an AR deposit applied to an invoice",
+    input: {
+      isAR: true,
+      cashIn: true,
+      applications: [
+        settlement({
+          targetSalesInvoiceId: "invoice",
+          sourcePaymentId: "deposit",
+          sourceControlAccountId: "prepayment",
+          sourceIsDeposit: true,
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: -0.0033
+        })
+      ]
+    },
+    lines: [
+      ["today-control", -50.8333, "Accounts Receivable"],
+      ["prepayment", -50.83, CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION],
+      ["rounding", 0.0033, "Rounding"]
+    ],
+    classes: { "today-control": "Asset", prepayment: "Liability" }
+  },
+  {
+    name: "an AP prepayment applied to a purchase invoice",
+    input: {
+      isAR: false,
+      cashIn: false,
+      applications: [
+        settlement({
+          targetPurchaseInvoiceId: "invoice",
+          sourcePaymentId: "prepayment-payment",
+          sourceControlAccountId: "prepayment",
+          sourceIsDeposit: true,
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: 0.0033
+        })
+      ]
+    },
+    lines: [
+      ["today-control", -50.8333, "Accounts Payable"],
+      ["prepayment", -50.83, SUPPLIER_PREPAYMENT_APPLIED_DESCRIPTION],
+      ["rounding", -0.0033, "Rounding"]
+    ],
+    classes: { "today-control": "Liability", prepayment: "Asset" }
+  }
+])(
+  "$name books its equal-rate residual to Rounding and balances",
+  ({ input, lines, classes }) => {
+    const result = buildPaymentJournal(base(input));
+    expect(linesOf(result)).toEqual(lines);
+    expect(result.totalFxImpact).toBe(0);
+    expect(decodedDebitTotal(result, { ...classes, rounding: "Expense" })).toBe(
+      0
+    );
+  }
+);
+
+// Posting refuses a balance-sheet Rounding Account, but the builder still
+// signs the line by the account's class and balances.
+it.each([
+  ["Asset", -0.0033],
+  ["Liability", 0.0033],
+  ["Equity", 0.0033]
+] as const)(
+  "a Rounding line on a %s account is stored by its class and balances",
+  (roundingClass, stored) => {
+    const result = buildPaymentJournal(
+      supplierPayment({
+        accounts: { ...base().accounts, roundingAccountClass: roundingClass }
+      })
+    );
+    expect(result.lines.find((line) => line.accountId === "rounding")).toEqual(
+      expect.objectContaining({ amount: stored, description: "Rounding" })
+    );
+    expect(
+      decodedDebitTotal(result, {
+        bank: "Asset",
+        "today-control": "Liability",
+        rounding: roundingClass
       })
     ).toBe(0);
   }

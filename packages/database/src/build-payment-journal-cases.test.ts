@@ -46,6 +46,7 @@ const payment = (
   applications: [app()],
   accounts: { ...accounts },
   newOnAccountBase: 0,
+  currencyDecimals: 2,
   ...input
 });
 const total = (

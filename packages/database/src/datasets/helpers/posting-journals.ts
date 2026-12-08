@@ -10,6 +10,7 @@ import {
   buildSalesPostingLines,
   type SalesPostingAccount
 } from "../../sales-posting-amounts.ts";
+import { currencies } from "../../seed-data.ts";
 import { journalReference } from "../../utils.ts";
 import type { AccountClass } from "../types.ts";
 
@@ -332,6 +333,9 @@ export function paymentJournal(args: {
       sourceExchangeRate: 1
     })),
     newOnAccountBase: round(args.amount - applied),
+    // The seed's USD row, which bootstrap writes as the datasets' currency.
+    currencyDecimals: currencies.find((currency) => currency.code === "USD")!
+      .decimalPlaces,
     accounts: {
       controlAccountId: control,
       discountAccountId: null,
