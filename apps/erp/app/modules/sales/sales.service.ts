@@ -218,7 +218,7 @@ import {
   createDocumentUploadUrl,
   upsertDocument
 } from "~/modules/documents/documents.service";
-import { getItemTaxable, upsertPart } from "~/modules/items/items.service";
+import { getItemFlags, upsertPart } from "~/modules/items/items.service";
 import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
@@ -13317,7 +13317,7 @@ export async function isItemTaxable(
   itemId: string | null | undefined
 ): Promise<boolean> {
   if (!itemId) return true;
-  const item = await getItemTaxable(client, itemId, companyId);
+  const item = await getItemFlags(client, itemId, companyId);
   if (item.error) {
     logger.error("Failed to read whether an item is taxable", {
       companyId,

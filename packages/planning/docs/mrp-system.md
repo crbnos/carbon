@@ -72,7 +72,7 @@ cd tests && pnpm exec vitest list integration/planning
 - purchasing — one PO per supplier per week (`findPlanningPurchaseOrder`).
 - projects — a Transfer action becomes a Draft transfer (`applyTransferPlanningActions`); pegs follow the order (`moveActionPegsToSupply`).
 - inventory — on-hand is `itemStockQuantities` less `quantityNonNettable`.
-- items — the item chart reads the live open lines (`bucketSupplyByPeriod`).
+- items — the item chart reads the live open lines (`bucketSupplyByPeriod`) and the free stock per week (`freeStockByWeek`, from `@carbon/planning`'s promising reads).
 - @carbon/ee — pegging, injected as `planningGroupMrpDeps`.
 - @carbon/jobs — the cron (`mrpFunction`).
 

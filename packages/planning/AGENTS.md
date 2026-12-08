@@ -39,7 +39,7 @@ cd tests && pnpm exec vitest list integration/planning
 - Snapshot — the Planned and Firm orders a run read first (`readPlannedOrderSnapshot`). Each write checks them again under the lock. A change means the attempt plans again.
 - Held planned order — a Firm order, or one inside the time fence. A run never rewrites it; it counts as supply.
 - Netting segment — `planningSegmentId`. The empty string is the common segment. A project or planning group nets its own.
-- Planning action — one line of the worklist: Order, Make, Expedite, Defer, Increase, Decrease, Cancel, Release or Transfer.
+- Planning action — one line of the worklist: Order, Make, Expedite, Defer, Increase, Decrease, Cancel, Overdue, Release, Transfer or Borrow. An Overdue is a change action that is never applied: an overdue order is frozen, so the planner chases it on the order. An unreleased document keeps its Release instead.
 - Injected degrade — planning groups are commercial. The pegging code stays in `@carbon/ee`; a server caller passes it in as `planningGroupMrpDeps`. This is the package's only plan gate.
 - Caller authenticates — every entry point takes a `Kysely` handle the caller made, and MRP also a service-role Supabase client. No function here checks a permission.
 - Engine time — `closeHolidays`, `downtimeOutages` and `remainingWorkHours` are exported so the ERP's capacity views count working time as the scheduler does. Do not compute them again in the app.
@@ -55,7 +55,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/jobs — the MRP cron and the schedule recalculation call `runMrp` and `runLocationSchedule`.
-- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler.
+- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler. The item planning chart reads `freeStockByWeek` through `loadSupplyAndDemand`, the flows and rule of the delivery date check, over every charted week where the check looks only to the item's lead time.
 - @carbon/database — the shared engine code (`explodeBom`, the planning lock, precision). Import its subpaths, never a file path.
 - @carbon/utils — date maths, planning sizing and the time fence (`isPlannedOrderHeld`), shared with the planning drawers.
 - @carbon/ee — depends on nothing here at run time except types; this package imports only its pure `pegging` module.

@@ -420,6 +420,7 @@ export const Constants = {
         "Post and Email",
         "Post and Send via Stripe"
       ],
+      itemAutoCreateJobs: ["Off", "Create", "Create and release"],
       itemCostingMethod: ["Standard", "Average", "LIFO", "FIFO"],
       itemLedgerDocumentType: [
         "Sales Shipment",
@@ -773,7 +774,8 @@ export const Constants = {
         "Decrease",
         "Release",
         "Transfer",
-        "Borrow"
+        "Borrow",
+        "Overdue"
       ],
       planningGroupExcessRule: ["Common Stock", "Exception Project"],
       planningGroupPriorityRule: ["Earliest Need", "Project Priority"],

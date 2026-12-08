@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -14,14 +15,13 @@ import {
   ModalDrawerProvider,
   ModalDrawerTitle,
   toast,
-  toastError,
   VStack
 } from "@carbon/react";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
-import { useFetcher, useParams } from "react-router";
+import { useState } from "react";
+import { useParams } from "react-router";
 import type { z } from "zod";
 import {
   CustomFormFields,
@@ -51,7 +51,6 @@ const SupplierProcessForm = ({
 }: SupplierProcessFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestResponse<SupplierProcess>>();
   const { supplierId } = useParams();
   const [supplier, setSupplier] = useState<string | undefined>(supplierId);
 
@@ -59,16 +58,16 @@ const SupplierProcessForm = ({
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<SupplierProcess>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(`Created supplier process`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toastError(`Failed to create supplier process`, fetcher.data.error);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
