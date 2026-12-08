@@ -540,13 +540,13 @@ async function startOn(
  * the file into the container's own layer; a second process opening it
  * meanwhile waits for that copy, and a signal (Postgres sends many) ends the
  * wait: "could not open file base/5/…: Interrupted system call" (a browser
- * test's backup, on CI). Opened for append, one at a time before Postgres
- * starts, every file is copied whole, so no open waits. 5,800 files and
- * 200 MB: 0.3 s on a Mac.
+ * test's backup, on CI). Opened for append before Postgres starts, every
+ * file is copied whole, so no open waits. Each copy is flushed to disk, so
+ * one process per core copies 64 of the 5,800 files at a time.
  */
 const COPY_DATA_UP = [
   // The data directory of supabase/postgres.
-  `find /var/lib/postgresql/data -type f -print0 | xargs -0 sh -c 'for f; do : >> "$f"; done' _`,
+  `find /var/lib/postgresql/data -type f -print0 | xargs -0 -P "$(nproc)" -n 64 sh -c 'for f; do : >> "$f"; done' _`,
   'exec docker-entrypoint.sh "$@"'
 ].join("\n");
 
