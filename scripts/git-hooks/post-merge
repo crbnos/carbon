@@ -7,13 +7,6 @@ set -e
 changed=$(git diff-tree -r --name-only --no-commit-id ORIG_HEAD HEAD 2>/dev/null)
 [ -z "$changed" ] && exit 0
 
-# Lingui catalogs union-merge (see .gitattributes), which can leave duplicate or
-# out-of-order msgids. Re-extract from source + clean to canonicalize.
-if echo "$changed" | grep -qE 'packages/locale/locales/.*\.po$'; then
-    echo "🌐 Merge touched .po catalogs — normalizing (lingui extract + clean)..."
-    pnpm lingui:extract && pnpm lingui:clean
-fi
-
 # MCP tool metadata is generated from *.service.ts. If the merge changed any
 # service file, regenerate so the header/tool list matches the merged source.
 if echo "$changed" | grep -q '\.service\.ts$'; then
