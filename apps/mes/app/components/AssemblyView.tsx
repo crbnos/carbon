@@ -1995,7 +1995,7 @@ export function AssemblyView({
           type="button"
           disabled={abilityBlocked || writesBlocked}
           onClick={completeModal.onOpen}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 max-md:hidden md:gap-2 md:px-4"
+          className="flex h-full shrink-0 items-center gap-1 border-l border-border bg-emerald-600 px-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 max-md:hidden md:gap-2 md:px-4"
         >
           <LuCheck className="size-4" />
           <Trans>Complete</Trans>
@@ -2893,7 +2893,7 @@ export function AssemblyView({
               leftIcon={<LuCheck />}
               isDisabled={abilityBlocked || writesBlocked}
               onClick={completeModal.onOpen}
-              className="h-12 flex-1"
+              className="h-12 flex-1 bg-none bg-emerald-600 text-white hover:bg-emerald-700"
             >
               <Trans>Complete</Trans>
             </Button>
