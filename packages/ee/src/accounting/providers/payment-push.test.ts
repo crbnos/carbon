@@ -414,6 +414,35 @@ describe("pushing a Carbon payment", () => {
     }
   );
 
+  // A 50.83 payment in full of a 50.8333 base balance applies 50.8333 and
+  // keeps the 0.0033 rounding gap as FX. Another group's USD at 5 decimals
+  // would make that gap 330 minor units and park the payment.
+  it.each<[keyof typeof providers, Row]>([
+    ["rillet", { amount: { amount: "50.83", currency: "USD" } }],
+    ["xero", { Payments: [{ Amount: 50.83 }] }],
+    ["quickbooks", { TotalAmt: 50.83, Line: [{ Amount: 50.83 }] }]
+  ])(
+    "%s is sent the cash of a full payment that leaves a rounding residual",
+    async (provider, body) => {
+      const { push } = setup(provider, "bill", {
+        payment: { totalAmount: 50.83 },
+        settlement: {
+          appliedAmount: 50.8333,
+          sourceAmount: 50.83,
+          fxGainLossAmount: 0.0033
+        },
+        currencies: [
+          { code: "USD", companyGroupId: "group-2", decimalPlaces: 5 },
+          { code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }
+        ]
+      });
+      expect(await push()).toMatchObject({ status: "success" });
+      expect(writes()).toMatchObject([
+        [expect.any(String), expect.any(String), body]
+      ]);
+    }
+  );
+
   it.each(["xero", "quickbooks"] as const)(
     "%s leaves a voided payment alone",
     async (provider) => {

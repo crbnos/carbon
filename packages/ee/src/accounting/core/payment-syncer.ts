@@ -714,11 +714,25 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       .where("companyId", "=", this.companyId)
       .execute();
 
+    // `currency` is scoped by companyGroupId, not companyId.
+    const currency = await this.database
+      .selectFrom("currency")
+      .select("decimalPlaces")
+      .where("code", "=", payment.currencyCode)
+      .where("companyGroupId", "=", (eb) =>
+        eb
+          .selectFrom("company")
+          .select("company.companyGroupId")
+          .where("company.id", "=", this.companyId)
+      )
+      .executeTakeFirst();
+
     return {
       status: payment.status,
       paymentType: payment.paymentType,
       bankAccount: payment.bankAccount,
       currencyCode: payment.currencyCode,
+      currencyDecimalPlaces: currency?.decimalPlaces ?? null,
       exchangeRate: Number(payment.exchangeRate),
       totalAmount: Number(payment.totalAmount),
       // Kysely's pg driver hands DATE columns back as Date objects (local
@@ -817,6 +831,8 @@ export type LocalPaymentForPush = {
   paymentType: "Receipt" | "Disbursement";
   bankAccount: string;
   currencyCode: string;
+  /** `currency.decimalPlaces` in the company's group; null when it has none. */
+  currencyDecimalPlaces: number | null;
   exchangeRate: number;
   totalAmount: number;
   paidDate: string;
@@ -891,14 +907,25 @@ export function planPaymentPush(
       skip: `Payment ${paymentId} uses prior credit funding — outbound credit-funded payments are not supported`
     };
   }
+  // At rate 1 the only gap between applied and cash is rounding: a full
+  // payment applies the base balance, which rounds to the cash amount.
+  // `round` drops the float noise, so a gap of 0.01 counts as 1 minor unit.
+  const { currencyDecimalPlaces } = payment;
+  const minorUnits = (amount: number, decimals: number) =>
+    round(Math.abs(amount) * 10 ** decimals);
+  const isRoundingResidual = (s: LocalPaymentForPush["settlements"][number]) =>
+    payment.exchangeRate === 1 &&
+    currencyDecimalPlaces !== null &&
+    minorUnits(s.appliedAmount - s.sourceAmount, currencyDecimalPlaces) < 1 &&
+    minorUnits(s.fxGainLossAmount, currencyDecimalPlaces) < 1;
   if (
     settlements.some(
       (s) =>
         !Number.isFinite(s.sourceAmount) ||
         s.sourceAmount <= 0 ||
-        s.fxGainLossAmount !== 0 ||
         s.targetExchangeRate !== 1 ||
-        s.sourceAmount !== s.appliedAmount
+        ((s.fxGainLossAmount !== 0 || s.sourceAmount !== s.appliedAmount) &&
+          !isRoundingResidual(s))
     )
   ) {
     return {
