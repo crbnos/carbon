@@ -7,6 +7,7 @@
 
 import type { DB } from "@carbon/database/client";
 import { type Kysely, sql } from "kysely";
+import type { PlannedOrderWriteCounts } from "./planned-order-write.ts";
 
 /** What started an MRP run. */
 export const PLANNING_RUN_TRIGGERS = [
@@ -47,7 +48,7 @@ export const ZERO_PLANNING_RUN_COUNTS: PlanningRunCounts = {
 /**
  * One run's log row. `completedAt` and `openActionCount` are not here: the
  * write sets them from the database (now(), and the company's Open actions
- * for a Succeeded run; NULL for a run that saved nothing).
+ * when `worklistSaved`; NULL otherwise).
  */
 export type PlanningRunRow = PlanningRunCounts & {
   companyId: string;
@@ -58,7 +59,97 @@ export type PlanningRunRow = PlanningRunCounts & {
   /** `databaseNow` text, read before any other work of the run. */
   startedAt: string;
   errorMessage: string | null;
+  /**
+   * Whether this run's own worklist write committed. A Skipped or Failed run
+   * did not write one; nor did a Succeeded run whose planned orders saved
+   * but whose worklist a newer run had already written. Only a run that
+   * wrote the worklist counts the Open actions it leaves behind.
+   */
+  worklistSaved: boolean;
 };
+
+/** The outcome fields of a run's log row: what `runMrp` adds to the trigger. */
+export type PlanningRunOutcome = PlanningRunCounts & {
+  status: PlanningRunStatus;
+  errorMessage: string | null;
+  worklistSaved: boolean;
+};
+
+/** The counts of a run's planning-action diff. */
+export type PlanningActionWriteCounts = {
+  inserted: number;
+  updated: number;
+  deleted: number;
+};
+
+/**
+ * What the last attempt of the retry loop reports. `actions` is null when
+ * the planned orders saved but the worklist write was pre-empted by a newer
+ * run (`writePlanningActions` returned null).
+ */
+export type PlanningRunAttempt =
+  | { skipped: true }
+  | {
+      skipped: false;
+      itemCount: number;
+      /** Summed over every attempt: what the run changed in the database. */
+      plannedOrders: PlannedOrderWriteCounts;
+      actions: PlanningActionWriteCounts | null;
+    };
+
+export const NO_PLANNED_ORDER_WRITES: PlannedOrderWriteCounts = {
+  created: 0,
+  updated: 0,
+  deleted: 0
+};
+
+/** The sum of two attempts' planned-order write counts. */
+export function addPlannedOrderWrites(
+  a: PlannedOrderWriteCounts,
+  b: PlannedOrderWriteCounts
+): PlannedOrderWriteCounts {
+  return {
+    created: a.created + b.created,
+    updated: a.updated + b.updated,
+    deleted: a.deleted + b.deleted
+  };
+}
+
+/** The log row's outcome for what the run's attempts reported. */
+export function planningRunOutcome(
+  attempt: PlanningRunAttempt
+): PlanningRunOutcome {
+  if (attempt.skipped) {
+    return {
+      ...ZERO_PLANNING_RUN_COUNTS,
+      status: "Skipped",
+      errorMessage: null,
+      worklistSaved: false
+    };
+  }
+  return {
+    status: "Succeeded",
+    errorMessage: null,
+    worklistSaved: attempt.actions !== null,
+    itemCount: attempt.itemCount,
+    plannedOrdersCreated: attempt.plannedOrders.created,
+    plannedOrdersUpdated: attempt.plannedOrders.updated,
+    plannedOrdersDeleted: attempt.plannedOrders.deleted,
+    planningActionsCreated: attempt.actions?.inserted ?? 0,
+    planningActionsUpdated: attempt.actions?.updated ?? 0,
+    planningActionsDeleted: attempt.actions?.deleted ?? 0
+  };
+}
+
+/** The log row's outcome for a run that threw. */
+export function failedPlanningRunOutcome(err: unknown): PlanningRunOutcome {
+  return {
+    ...ZERO_PLANNING_RUN_COUNTS,
+    status: "Failed",
+    errorMessage: errorMessageOf(err),
+    worklistSaved: false
+  };
+}
 
 /** Distinct `itemId`s across the plan's forecasts and planned orders. */
 export function countPlanItems(plan: {
@@ -103,12 +194,11 @@ export async function writePlanningRun(
         planningActionsCreated: row.planningActionsCreated,
         planningActionsUpdated: row.planningActionsUpdated,
         planningActionsDeleted: row.planningActionsDeleted,
-        // the worklist as the run leaves it; a run that saved nothing left
-        // it as it was, which is not "zero open"
-        openActionCount:
-          row.status === "Succeeded"
-            ? sql<number>`(SELECT count(*)::int FROM "planningAction" WHERE "companyId" = ${row.companyId} AND "status" = 'Open')`
-            : null,
+        // the worklist as this run left it; a run that did not write the
+        // worklist left it as it was, which is not "zero open"
+        openActionCount: row.worklistSaved
+          ? sql<number>`(SELECT count(*)::int FROM "planningAction" WHERE "companyId" = ${row.companyId} AND "status" = 'Open')`
+          : null,
         errorMessage: row.errorMessage,
         createdBy: row.createdBy
       })

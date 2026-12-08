@@ -175,6 +175,7 @@ describe("the MRP run log", () => {
       status: "Skipped",
       startedAt: "2290-02-01T00:00:00Z",
       errorMessage: null,
+      worklistSaved: false,
       ...ZERO_PLANNING_RUN_COUNTS
     });
 

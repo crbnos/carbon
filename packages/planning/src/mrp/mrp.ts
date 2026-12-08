@@ -46,14 +46,16 @@ import {
 import { withPlannedOrderIds } from "./planned-orders.ts";
 import { generatePlanningActions } from "./planning-actions.ts";
 import {
+  addPlannedOrderWrites,
   countPlanItems,
-  errorMessageOf,
+  failedPlanningRunOutcome,
+  NO_PLANNED_ORDER_WRITES,
   PLANNING_RUN_TRIGGERS,
-  type PlanningRunCounts,
+  type PlanningRunAttempt,
+  type PlanningRunOutcome,
+  planningRunOutcome,
   type PlanningRunRow,
-  type PlanningRunStatus,
-  writePlanningRun,
-  ZERO_PLANNING_RUN_COUNTS
+  writePlanningRun
 } from "./planning-run-log.ts";
 
 const logger = getLogger("planning", "mrp");
@@ -191,33 +193,12 @@ export async function runMrp(
     }));
   } catch (err) {
     logger.error("run failed", { companyId, error: err });
-    await logPlanningRun(db, {
-      ...logRow,
-      ...ZERO_PLANNING_RUN_COUNTS,
-      status: "Failed",
-      errorMessage: errorMessageOf(err)
-    });
+    await logPlanningRun(db, { ...logRow, ...failedPlanningRunOutcome(err) });
     throw err;
   }
   await logPlanningRun(db, { ...logRow, ...outcome });
   return result;
 }
-
-/** The outcome fields of a run's log row. */
-type PlanningRunOutcome = PlanningRunCounts & {
-  status: PlanningRunStatus;
-  errorMessage: string | null;
-};
-
-/** What one attempt of the retry loop reports. */
-type AttemptResult =
-  | { skipped: true }
-  | {
-      skipped: false;
-      itemCount: number;
-      plannedOrders: PlannedOrderWriteCounts;
-      actions: { inserted: number; updated: number; deleted: number };
-    };
 
 /**
  * Writes the run's log row. A failure here is logged and swallowed: the
@@ -258,142 +239,129 @@ async function planAndWriteCompany(
     .eq("companyId", companyId);
   if (locations.error) throw locations.error;
 
-  {
-    // No lock spans the whole run: a run holds no connection it does not
-    // use, so it works on any pool size (a lock held on one connection while
-    // the run works on another hung a run on a one-connection pool).
-    //
-    // A convert, firm, edit or cancel that commits between the run's reads
-    // and its writes would be overwritten: a converted week planned again is
-    // a second Make. Each write checks, under the planning lock, that the
-    // planned orders are still as the run read (Phase 7) or wrote them (the
-    // worklist); if not, it rolls back and the run reads and plans again.
-    const attempt = await retryOnPlannedOrderChange<AttemptResult>(
-      async (attempt) => {
-        const written = await loadPlanAndWrite(client, db, {
+  // No lock spans the whole run: a run holds no connection it does not
+  // use, so it works on any pool size (a lock held on one connection while
+  // the run works on another hung a run on a one-connection pool).
+  //
+  // A convert, firm, edit or cancel that commits between the run's reads
+  // and its writes would be overwritten: a converted week planned again is
+  // a second Make. Each write checks, under the planning lock, that the
+  // planned orders are still as the run read (Phase 7) or wrote them (the
+  // worklist); if not, it rolls back and the run reads and plans again.
+  //
+  // An attempt's plan can commit and its worklist write still lose to a
+  // change; the next attempt then diffs against what the first wrote. The
+  // log sums the attempts: that is what the run changed in the database.
+  let plannedOrderWrites = NO_PLANNED_ORDER_WRITES;
+  const attempt = await retryOnPlannedOrderChange<PlanningRunAttempt>(
+    async (attempt) => {
+      const written = await loadPlanAndWrite(client, db, {
+        companyId,
+        userId,
+        today,
+        periods,
+        locations: locations.data,
+        deps,
+        attempt
+      });
+      if (!written) return { skipped: true };
+      const {
+        runStartedAt,
+        plannedOrderIdByKey,
+        plannedOrderSnapshot,
+        plannedOrderCounts,
+        itemCount,
+        commonSurplusDraws,
+        groupPegInputs,
+        heldPlannedOrderIds,
+        plannedOrderSignals,
+        plannedOrderChangeActions,
+        newSupplyByRow: plannedSupplyByRow,
+        documentChangeActionsByRow,
+        planningGroups,
+        planningGroupsEnabled,
+        planningGroupRows,
+        groupMemberRows
+      } = written;
+      plannedOrderWrites = addPlannedOrderWrites(
+        plannedOrderWrites,
+        plannedOrderCounts
+      );
+      // Each new Order / Make names its planned order's id once it has one.
+      const newSupplyByRow = withPlannedOrderIds(
+        plannedSupplyByRow,
+        plannedOrderIdByKey
+      );
+
+      try {
+        // Persist the planning action messages (spec §P1) in their own atomic
+        // transaction AFTER the forecast/actual write commits — the planning
+        // RPCs it reads see only committed data. Errors PROPAGATE: the run must
+        // not report success with stale actions (forecasts are committed and
+        // correct; actions self-heal on the next successful run).
+        // The common stock each project segment draws becomes a Transfer.
+        // With PLANNING_GROUPS the planning-action transaction also
+        // diff-writes the pegs. It runs even with no active group, so the Soft
+        // pegs of a group that turned inactive are superseded.
+        const actions = await generatePlanningActions(client, db, {
           companyId,
           userId,
-          today,
-          periods,
-          locations: locations.data,
-          deps,
-          attempt
-        });
-        if (!written) return { skipped: true };
-        const {
           runStartedAt,
-          plannedOrderIdByKey,
-          plannedOrderSnapshot,
-          plannedOrderCounts,
-          itemCount,
           commonSurplusDraws,
-          groupPegInputs,
-          heldPlannedOrderIds,
-          plannedOrderSignals,
-          plannedOrderChangeActions,
-          newSupplyByRow: plannedSupplyByRow,
-          documentChangeActionsByRow,
+          plannedOrders: {
+            newSupplyByRow,
+            documentChangeActionsByRow,
+            changeActions: plannedOrderChangeActions,
+            signals: plannedOrderSignals,
+            idByKey: plannedOrderIdByKey,
+            heldIds: heldPlannedOrderIds,
+            snapshot: plannedOrderSnapshot
+          },
           planningGroups,
-          planningGroupsEnabled,
-          planningGroupRows,
-          groupMemberRows
-        } = written;
-        // Each new Order / Make names its planned order's id once it has one.
-        const newSupplyByRow = withPlannedOrderIds(
-          plannedSupplyByRow,
-          plannedOrderIdByKey
-        );
-
-        try {
-          // Persist the planning action messages (spec §P1) in their own atomic
-          // transaction AFTER the forecast/actual write commits — the planning
-          // RPCs it reads see only committed data. Errors PROPAGATE: the run must
-          // not report success with stale actions (forecasts are committed and
-          // correct; actions self-heal on the next successful run).
-          // The common stock each project segment draws becomes a Transfer.
-          // With PLANNING_GROUPS the planning-action transaction also
-          // diff-writes the pegs. It runs even with no active group, so the Soft
-          // pegs of a group that turned inactive are superseded.
-          const actions = await generatePlanningActions(client, db, {
-            companyId,
-            userId,
-            runStartedAt,
-            commonSurplusDraws,
-            plannedOrders: {
-              newSupplyByRow,
-              documentChangeActionsByRow,
-              changeActions: plannedOrderChangeActions,
-              signals: plannedOrderSignals,
-              idByKey: plannedOrderIdByKey,
-              heldIds: heldPlannedOrderIds,
-              snapshot: plannedOrderSnapshot
-            },
-            planningGroups,
-            pegging:
-              planningGroupsEnabled && deps
-                ? {
-                    writeGroupPegs: deps.writeGroupPegs,
-                    runId: randomUUID(),
-                    inputs: groupPegInputs,
-                    priorityRuleByGroup: Object.fromEntries(
-                      planningGroupRows.map((group) => [
-                        group.id,
-                        group.priorityRule
-                      ])
-                    ),
-                    priorityByProject: Object.fromEntries(
-                      groupMemberRows.map((project) => [
-                        project.id,
-                        project.planningPriority
-                      ])
-                    )
-                  }
-                : undefined
-          });
-          return {
-            skipped: false,
-            itemCount,
-            plannedOrders: plannedOrderCounts,
-            actions
-          };
-        } catch (err) {
-          // Any other error is logged once, by `runMrp`'s catch.
-          if (err instanceof PlannedOrdersChangedError) {
-            logger.info(
-              "planned orders changed before the worklist write; planning again",
-              { companyId, attempt }
-            );
-          }
-          throw err;
+          pegging:
+            planningGroupsEnabled && deps
+              ? {
+                  writeGroupPegs: deps.writeGroupPegs,
+                  runId: randomUUID(),
+                  inputs: groupPegInputs,
+                  priorityRuleByGroup: Object.fromEntries(
+                    planningGroupRows.map((group) => [
+                      group.id,
+                      group.priorityRule
+                    ])
+                  ),
+                  priorityByProject: Object.fromEntries(
+                    groupMemberRows.map((project) => [
+                      project.id,
+                      project.planningPriority
+                    ])
+                  )
+                }
+              : undefined
+        });
+        return {
+          skipped: false,
+          itemCount,
+          plannedOrders: plannedOrderWrites,
+          actions
+        };
+      } catch (err) {
+        // Any other error is logged once, by `runMrp`'s catch.
+        if (err instanceof PlannedOrdersChangedError) {
+          logger.info(
+            "planned orders changed before the worklist write; planning again",
+            { companyId, attempt }
+          );
         }
+        throw err;
       }
-    );
-
-    if (attempt.skipped) {
-      return {
-        result: { success: true, skipped: true },
-        outcome: {
-          ...ZERO_PLANNING_RUN_COUNTS,
-          status: "Skipped",
-          errorMessage: null
-        }
-      };
     }
-    return {
-      result: { success: true, skipped: false },
-      outcome: {
-        status: "Succeeded",
-        errorMessage: null,
-        itemCount: attempt.itemCount,
-        plannedOrdersCreated: attempt.plannedOrders.created,
-        plannedOrdersUpdated: attempt.plannedOrders.updated,
-        plannedOrdersDeleted: attempt.plannedOrders.deleted,
-        planningActionsCreated: attempt.actions.inserted,
-        planningActionsUpdated: attempt.actions.updated,
-        planningActionsDeleted: attempt.actions.deleted
-      }
-    };
-  }
+  );
+
+  return {
+    result: { success: true, skipped: attempt.skipped },
+    outcome: planningRunOutcome(attempt)
+  };
 }
 
 /**

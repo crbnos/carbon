@@ -22,6 +22,7 @@ import { EmployeeAvatar, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import type { PlanningRunListItem } from "~/modules/production/types";
+import { usePeople } from "~/stores/people";
 import { PLANNING_RUN_LIST_EXPORT_VALUES } from "./planning-run-list-export";
 import { PlanningRunStatus } from "./PlanningRunStatus";
 
@@ -34,6 +35,7 @@ type PlanningRunsTableProps = {
 const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
   const { data, count, infinite } = props;
   const { t } = useLingui();
+  const [people] = usePeople();
 
   const columns = useMemo<ColumnDef<PlanningRunListItem>[]>(
     () => [
@@ -139,7 +141,8 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       {
         accessorKey: "openActionCount",
         header: t`Open actions`,
-        // null: the run saved nothing, so it did not count the worklist
+        // null: the run did not write the worklist (skipped, failed, or a
+        // newer run wrote it first), so the open count is not its own
         cell: ({ row }) => row.original.openActionCount ?? "—",
         meta: { icon: <LuListChecks /> }
       },
@@ -149,7 +152,16 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         cell: ({ row }) => (
           <EmployeeAvatar employeeId={row.original.createdBy} />
         ),
-        meta: { icon: <LuUser /> }
+        meta: {
+          icon: <LuUser />,
+          // the browser export writes the on-screen name; the background
+          // export resolves it through the list's `exportNames`
+          exportValue: (row) =>
+            row.createdBy === "system"
+              ? t`System`
+              : (people.find((person) => person.id === row.createdBy)?.name ??
+                row.createdBy)
+        }
       },
       {
         accessorKey: "errorMessage",
@@ -165,7 +177,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         meta: { icon: <LuHash /> }
       }
     ],
-    [t]
+    [t, people]
   );
 
   return (

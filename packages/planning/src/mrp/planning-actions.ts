@@ -380,6 +380,13 @@ function engineRowOf(
   return supply && changeActions ? { supply, changeActions } : undefined;
 }
 
+/**
+ * Diff-writes the company's planning actions (the worklist) for this run.
+ * @returns the diff's counts, or null when a newer run had already saved its
+ * worklist and this one wrote nothing (`writePlanningActions`).
+ * @throws `PlannedOrdersChangedError` when the planned orders moved since the
+ * plan committed; any write error.
+ */
 export async function generatePlanningActions(
   client: SupabaseClient<Database>,
   db: Kysely<DB>,
@@ -411,7 +418,7 @@ export async function generatePlanningActions(
     /** MRP v2: the engine's planned-order outputs, as the run wrote them. */
     plannedOrders?: PlannedOrderWorklistInputs;
   }
-): Promise<{ inserted: number; updated: number; deleted: number }> {
+): Promise<{ inserted: number; updated: number; deleted: number } | null> {
   const { companyId, userId } = args;
 
   const timeZone = await getCompanyTimeZone(db, companyId);
@@ -753,7 +760,7 @@ export async function generatePlanningActions(
     plannedOrderSnapshot: plannedOrders?.snapshot,
     runStartedAt: args.runStartedAt
   });
-  if (!diff) return { inserted: 0, updated: 0, deleted: 0 };
+  if (!diff) return null;
 
   logger.info("planning actions written", {
     companyId,

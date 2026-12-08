@@ -175,7 +175,8 @@ export const planningRunsList = searchList({
   gate: { "production.materialPlanning": "View" },
   paging: PLANNING_RUNS_PAGING,
   service: getPlanningRuns,
-  exportValues: PLANNING_RUN_LIST_EXPORT_VALUES
+  exportValues: PLANNING_RUN_LIST_EXPORT_VALUES,
+  exportNames: { createdBy: "person" }
 });
 
 export const scrapReasonsList = searchList({
