@@ -3365,6 +3365,9 @@ msgstr "Eintrag hinzufügen"
 msgid "Add Event"
 msgstr "Ereignis hinzufügen"
 
+msgid "Add file"
+msgstr ""
+
 msgid "Add filter"
 msgstr "Filter hinzufügen"
 
@@ -3448,6 +3451,9 @@ msgstr "Werkstoff hinzufügen"
 
 msgid "Add Member"
 msgstr "Mitglied hinzufügen"
+
+msgid "Add metric"
+msgstr ""
 
 msgid "Add Model"
 msgstr "Modell hinzufügen"
@@ -5537,6 +5543,9 @@ msgstr "Anhänge"
 
 msgid "Attachments could not be loaded"
 msgstr "Anhänge konnten nicht geladen werden"
+
+msgid "Attempt"
+msgstr ""
 
 msgid "Attempts"
 msgstr "Versuche"
@@ -7811,6 +7820,9 @@ msgstr "Demnächst verfügbar"
 
 msgid "Coming up"
 msgstr "Anstehend"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr ""
 
 msgid "comma-separated values"
 msgstr "durch Kommas getrennte Werte"
@@ -11977,6 +11989,9 @@ msgstr "Die Klassifizierung jeder Anlage und die zugrunde liegenden Tests finden
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Die nachfolgenden Zahlungspositionen jeder Anlage werden aus diesen Bedingungen bei ihrer Zahlung erzeugt. Das Ändern einer Bedingung erzeugt sie erneut."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr ""
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Jede Zelle zeigt die zugewiesenen Personen gegen die Personen, die die Tagesarbeit benötigt."
 
@@ -14357,6 +14372,9 @@ msgstr "Vorname"
 msgid "First Operation"
 msgstr "Erste Operation"
 
+msgid "First page"
+msgstr ""
+
 msgid "First week the projected stock goes below zero"
 msgstr "Erste Woche, in der der prognostizierte Bestand unter Null fällt"
 
@@ -15725,6 +15743,9 @@ msgstr "ICE Export, GJ{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Icon-Emoji"
 
+msgid "id"
+msgstr ""
+
 msgid "Id"
 msgstr "ID"
 
@@ -16252,6 +16273,9 @@ msgstr "Prüfpläne"
 
 msgid "Inspection required"
 msgstr "Prüfung erforderlich"
+
+msgid "Inspection Results"
+msgstr ""
 
 msgid "Inspection status"
 msgstr "Prüfstatus"
@@ -17239,11 +17263,17 @@ msgstr "{kept} von {total} behalten."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Unverändert übernommen und in {toCode} gelesen:"
 
+msgid "key"
+msgstr ""
+
 msgid "Key"
 msgstr "Schlüssel"
 
 msgid "Keyboard shortcuts"
 msgstr "Tastenkombinationen"
+
+msgid "Kind"
+msgstr ""
 
 msgid "Kind of record"
 msgstr "Art des Datensatzes"
@@ -19066,6 +19096,9 @@ msgstr "Metrische Einheiten sind deaktiviert"
 
 msgid "Metric units are enabled"
 msgstr "Metrische Einheiten sind aktiviert"
+
+msgid "Metrics"
+msgstr ""
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Konvention für Mitte des Monats / Quartal / Halbjahr, die den Abzug im ersten Jahr bestimmt."
@@ -21149,6 +21182,9 @@ msgstr "Keine Ergebnisse"
 msgid "No results found"
 msgstr "Keine Ergebnisse gefunden"
 
+msgid "No results yet"
+msgstr ""
+
 msgid "No returnable lines for this customer"
 msgstr "Keine Rückgabepositionen für diesen Kunden"
 
@@ -21805,6 +21841,9 @@ msgstr "Nummernkreis"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Nummern, die nach dem Speichern vergeben werden, zählen die Wochen auf diese Weise. Bereits vergebene Nummern behalten ihre Woche."
+
+msgid "Occurred"
+msgstr ""
 
 msgid "OEE Impact"
 msgstr "OEE-Auswirkung"
@@ -22572,6 +22611,9 @@ msgstr "Der Werker muss ein anderes Los/eine andere Seriennummer kommissionieren
 
 msgid "Operator must record this step"
 msgstr "Werker muss diesen Schritt aufzeichnen"
+
+msgid "Operator or device"
+msgstr ""
 
 msgid "Operator Pool"
 msgstr "Werker-Pool"
@@ -23971,8 +24013,14 @@ msgstr "Portal-Link"
 msgid "Portals"
 msgstr "Portale"
 
+msgid "Position"
+msgstr ""
+
 msgid "Position changed"
 msgstr "Position geändert"
+
+msgid "Positions"
+msgstr ""
 
 msgid "Positive Adjustment"
 msgstr "Positive Korrektur"
@@ -25778,6 +25826,9 @@ msgstr "Erfassen Sie Prüfungen, die an einen Teil und einen Fertigungsauftrag g
 msgid "Record Payment"
 msgstr "Zahlung aufzeichnen"
 
+msgid "Record results"
+msgstr ""
+
 msgid "Record scan"
 msgstr "Scan aufzeichnen"
 
@@ -26224,6 +26275,9 @@ msgstr "Beschädigte Daten entfernen und wiederherstellen"
 msgid "Remove Employee"
 msgstr "Mitarbeiter entfernen"
 
+msgid "Remove file"
+msgstr ""
+
 msgid "Remove filter"
 msgstr "Filter entfernen"
 
@@ -26253,6 +26307,9 @@ msgstr "Zeile entfernen"
 
 msgid "Remove Line"
 msgstr "Position entfernen"
+
+msgid "Remove metric"
+msgstr ""
 
 msgid "Remove order"
 msgstr "Bestellung entfernen"
@@ -26963,6 +27020,9 @@ msgstr "Ergebniszuordnungen"
 
 msgid "Results"
 msgstr "Ergebnisse"
+
+msgid "Results from"
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Erfasste Ergebnisse: {done}"
@@ -29628,6 +29688,9 @@ msgstr "Monatliche Umsatzerlöse anzeigen"
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
+msgid "Show on the shop floor"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Auf diesem Dokument anzeigen"
 
@@ -30297,6 +30360,9 @@ msgstr "Schritt hinzugefügt"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Schrittdetails werden 30 Tage lang gespeichert. Die Schritte dieses Laufs wurden entfernt."
+
+msgid "Step key"
+msgstr ""
 
 msgid "Step name"
 msgstr "Schrittname"
@@ -36240,6 +36306,9 @@ msgstr "Willkommen, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Was ein Backup enthält"
+
+msgid "What a device or script names this step by. Optional."
+msgstr ""
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Die Zeitspanne, für die der Mietpreis einer Einheit berechnet wird: täglich, wöchentlich oder monatlich. Jede Abrechnungsperiode wird für alle vollständigen Tage, Wochen oder Monate berechnet, die sie abdeckt, mit Ausnahme eines monatlichen Satzes bei einer Vereinbarung nach Kalendermonaten, der für einen Teil eines Monats anteilig berechnet wird."

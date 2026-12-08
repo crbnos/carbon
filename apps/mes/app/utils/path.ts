@@ -265,6 +265,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",

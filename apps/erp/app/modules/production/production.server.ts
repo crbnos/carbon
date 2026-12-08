@@ -12,7 +12,14 @@ import {
   productionRecordChanged
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import { storage } from "@carbon/files";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import {
+  inspectionTargetOf,
+  listInspectionResults,
+  recordInspectionResult as recordResult,
+  resolveInspectionTarget
+} from "@carbon/lib/production/inspection-results";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -25,6 +32,7 @@ import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sql } from "kysely";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
@@ -7559,6 +7567,222 @@ export const getJobOperationStepRecords = defineServiceFn({
         payload(ctx, input).build() as never
       )
     );
+  }
+});
+
+const inspectionTargetInput = z
+  .object({
+    serialNumber: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe("The unit's serial number. Use it for a serial part."),
+    jobId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The job's id, for a part without serial numbers."),
+    stepKey: z
+      .string()
+      .trim()
+      .min(1)
+      .describe("The Inspection step's key, set on the step in its method.")
+  })
+  .refine((t) => !!t.serialNumber !== !!t.jobId, {
+    message: "Send serialNumber or jobId, not both"
+  });
+
+/**
+ * Create upload links for an inspection result's files
+ *
+ * @remarks
+ * First of two calls to record a result from a device or station script.
+ * Names the step the same way as `production_recordInspectionResult`, and
+ * returns one signed upload link per file, in the step's own folder. Upload
+ * each file to its `signedUrl` with an HTTP PUT and its content type, then
+ * send each `path` with its `captureId` to `production_recordInspectionResult`.
+ * A link expires after 2 hours. A file that is never recorded is deleted by
+ * the nightly cleanup.
+ *
+ * @param target - The unit and step: `serialNumber` (or `jobId`) and `stepKey`.
+ * @param files - One entry per file: its `captureId` (a file id of the step's spec) and `fileName`.
+ * @returns One `{ captureId, path, signedUrl, token }` per file.
+ *
+ * @mcp
+ */
+export const createInspectionResultUploads = defineServiceFn({
+  input: z.object({
+    target: inspectionTargetInput,
+    files: z
+      .array(
+        z.object({
+          captureId: z.string().min(1),
+          fileName: z.string().trim().min(1).max(200)
+        })
+      )
+      .min(1)
+      .max(20)
+  }),
+  permission: { "production.jobs": "Edit" },
+  async run(ctx, input) {
+    const resolved = await resolveInspectionTarget(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      inspectionTargetOf(input.target)
+    );
+    if (resolved.error) {
+      return ctx.error(resolved.error.category, resolved.error.message);
+    }
+    const { spec, folder } = resolved.data;
+    const captureIds = new Set(spec.files.map((file) => file.id));
+    const unknown = input.files.find((file) => !captureIds.has(file.captureId));
+    if (unknown) {
+      return ctx.error(
+        "validation",
+        `File '${unknown.captureId}' is not part of this step`
+      );
+    }
+    const bucket = storage(ctx.asSystem.supabase).company(ctx.company.id);
+    const links = await Promise.all(
+      input.files.map(async (file) => {
+        const name = file.fileName.replace(/[^A-Za-z0-9._-]+/g, "_");
+        const path = `${folder}/${nanoid()}-${name}`;
+        const signed = await bucket.createSignedUploadUrl(path);
+        return { captureId: file.captureId, path, signed };
+      })
+    );
+    const failed = links.find((link) => link.signed.error);
+    if (failed) {
+      return ctx.error(
+        "internal",
+        "Could not create an upload link",
+        failed.signed.error
+      );
+    }
+    return links.map((link) => ({
+      captureId: link.captureId,
+      path: link.path,
+      signedUrl: link.signed.data!.signedUrl,
+      token: link.signed.data!.token
+    }));
+  }
+});
+
+/**
+ * Record an inspection result
+ *
+ * @remarks
+ * Records one attempt at one position of one unit on an Inspection step whose
+ * source is `device` or `either`: its verdict, metrics, extra data and files.
+ * Without a `verdict`, Carbon passes the result when every metric is within
+ * the step's limits. Each metric is stored with the limits in force now.
+ * The unit's step passes once the latest attempt at every position passes.
+ *
+ * Safe to retry: send the same `idempotencyKey` (a station can use the raw
+ * file's name) and the first answer comes back with `replayed: true`. The
+ * same key with a different request is refused.
+ *
+ * @param idempotencyKey - Unique per result in the company, up to 200 characters.
+ * @param target - The unit and step: `serialNumber` (or `jobId`) and `stepKey`.
+ * @param position - A position key of the step; required when the step has positions.
+ * @param attempt - The attempt number at this position; left out, the next one.
+ * @param metrics - Metric key to number; only keys the step defines.
+ * @param data - Anything else worth keeping (failure mode, settings), up to 64 KB.
+ * @param files - `{ captureId, path }` per uploaded file, from `production_createInspectionResultUploads`.
+ * @returns The result, its files, and the step's `outcome` for the unit.
+ *
+ * @mcp
+ */
+export const recordInspectionResult = defineServiceFn({
+  input: z.object({
+    idempotencyKey: z.string().trim().min(1).max(200),
+    target: inspectionTargetInput,
+    position: z.string().trim().min(1).nullable().optional(),
+    attempt: z.number().int().min(1).nullable().optional(),
+    occurredAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    verdict: z.enum(["Pass", "Fail"]).nullable().optional(),
+    metrics: z.record(z.string(), z.number().finite()).optional(),
+    data: z.record(z.string(), z.unknown()).nullable().optional(),
+    files: z
+      .array(
+        z.object({ captureId: z.string().min(1), path: z.string().min(1) })
+      )
+      .max(20)
+      .optional(),
+    source: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .default("api")
+      .describe(
+        "The station or app that sent the result, e.g. 'kolver-seating'."
+      )
+  }),
+  permission: { "production.jobs": "Edit" },
+  async run(ctx, input) {
+    if (input.source === "mes") {
+      return ctx.error("validation", "source 'mes' is reserved for the MES");
+    }
+    const recorded = await recordResult(
+      { db: ctx.asSystem.pg, client: ctx.asSystem.supabase },
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        channel: "api",
+        input: { ...input, target: inspectionTargetOf(input.target) }
+      }
+    );
+    if (recorded.error) {
+      return ctx.error(recorded.error.category, recorded.error.message);
+    }
+    return recorded.data;
+  }
+});
+
+/**
+ * List inspection results
+ *
+ * @remarks
+ * Inspection results across jobs, oldest first, for analysis and export. Each
+ * row has its job, step, serial number, position, attempt, verdict, metrics
+ * (with the limits in force when recorded) and extra data. Filter by any mix
+ * of `stepKey`, `jobId`, `serialNumber`, `position`, `verdict` and an
+ * `occurredAt` range. Pages by cursor: pass `nextCursor` to get the next page;
+ * it is null on the last page.
+ *
+ * @param limit - Rows per page, up to 500 (default 100).
+ * @param cursor - The `nextCursor` of the previous page.
+ * @param includeFiles - Also list each result's file paths.
+ *
+ * @mcp read
+ */
+export const getInspectionResults = defineServiceFn({
+  input: z.object({
+    stepKey: z.string().trim().min(1).optional(),
+    jobId: z.string().min(1).optional(),
+    serialNumber: z.string().trim().min(1).optional(),
+    position: z.string().trim().min(1).optional(),
+    verdict: z.enum(["Pass", "Fail"]).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+    cursor: z.string().min(1).optional(),
+    includeFiles: z.boolean().default(false)
+  }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, input) {
+    const { limit, cursor, includeFiles, ...filters } = input;
+    const page = await listInspectionResults(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      filters,
+      limit,
+      cursor,
+      includeFiles
+    });
+    if (page.error) return ctx.error(page.error.category, page.error.message);
+    return page.data;
   }
 });
 

@@ -64,6 +64,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useParams, useSearchParams } from "react-router";
 import { UnitOfMeasure } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { useImageUpload, usePermissions, useUser } from "~/hooks";
@@ -626,12 +627,19 @@ function StepForm({
           <ArrayInput name="listValues" label={t`List Options`} isRequired />
         )}
         {stepType === "Inspection" && (
-          <PhotoCaptures
-            name="photoCaptures"
-            defaultValue={step.photoCaptures}
-            companyId={company.id}
-            isDisabled={cannotSave}
-          />
+          <>
+            <PhotoCaptures
+              name="photoCaptures"
+              defaultValue={step.photoCaptures}
+              companyId={company.id}
+              isDisabled={cannotSave}
+            />
+            <InspectionResultSpec
+              defaultSpec={step.inspectionSpec}
+              defaultKey={step.key}
+              isDisabled={cannotSave}
+            />
+          </>
         )}
         <BooleanInput
           name="required"

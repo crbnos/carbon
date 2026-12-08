@@ -98,6 +98,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { useIsDefaultOperationDescription } from "~/components/Form/Process";
@@ -1070,12 +1071,19 @@ function AttributesForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <AddStepActions
@@ -1331,12 +1339,19 @@ function AttributesListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <HStack className="w-full justify-end" spacing={2}>
               <Button variant="secondary" onClick={disclosure.onClose}>

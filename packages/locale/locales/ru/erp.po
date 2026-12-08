@@ -3365,6 +3365,9 @@ msgstr "Добавить запись"
 msgid "Add Event"
 msgstr "Добавить событие"
 
+msgid "Add file"
+msgstr ""
+
 msgid "Add filter"
 msgstr "Добавить фильтр"
 
@@ -3448,6 +3451,9 @@ msgstr "Добавить материал"
 
 msgid "Add Member"
 msgstr "Добавить члена"
+
+msgid "Add metric"
+msgstr ""
 
 msgid "Add Model"
 msgstr "Добавить модель"
@@ -5537,6 +5543,9 @@ msgstr "Вложения"
 
 msgid "Attachments could not be loaded"
 msgstr "Не удалось загрузить вложения"
+
+msgid "Attempt"
+msgstr ""
 
 msgid "Attempts"
 msgstr "Попытки"
@@ -7811,6 +7820,9 @@ msgstr "Скоро"
 
 msgid "Coming up"
 msgstr "Предстоящие"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr ""
 
 msgid "comma-separated values"
 msgstr "значения, разделённые запятыми"
@@ -11977,6 +11989,9 @@ msgstr "Классификация каждого актива и тесты, л
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Строки платежей каждого актива ниже рассчитываются из этих условий при его собственном платеже. Изменение условия пересчитывает их снова."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr ""
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Каждая ячейка — это назначенные сотрудники в сравнении с необходимыми для работы в день сотрудниками."
 
@@ -14357,6 +14372,9 @@ msgstr "Имя"
 msgid "First Operation"
 msgstr "Первая операция"
 
+msgid "First page"
+msgstr ""
+
 msgid "First week the projected stock goes below zero"
 msgstr "Первая неделя, когда прогнозируемый запас упадет ниже нуля"
 
@@ -15725,6 +15743,9 @@ msgstr "Экспорт ICE, ФГ{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Значок Emoji"
 
+msgid "id"
+msgstr ""
+
 msgid "Id"
 msgstr "ID"
 
@@ -16252,6 +16273,9 @@ msgstr "Планы контроля"
 
 msgid "Inspection required"
 msgstr "Требуется контроль"
+
+msgid "Inspection Results"
+msgstr ""
 
 msgid "Inspection status"
 msgstr "Статус контроля"
@@ -17239,11 +17263,17 @@ msgstr "Оставлено {kept} из {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Сохраняется как введено и читается в {toCode}:"
 
+msgid "key"
+msgstr ""
+
 msgid "Key"
 msgstr "Ключ"
 
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
+
+msgid "Kind"
+msgstr ""
 
 msgid "Kind of record"
 msgstr "Тип записи"
@@ -19066,6 +19096,9 @@ msgstr "Метрические единицы отключены"
 
 msgid "Metric units are enabled"
 msgstr "Метрические единицы включены"
+
+msgid "Metrics"
+msgstr ""
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Условие середины месяца / середины квартала / половины года, определяющее вычет первого года."
@@ -21149,6 +21182,9 @@ msgstr "Нет результатов"
 msgid "No results found"
 msgstr "Результатов не найдено"
 
+msgid "No results yet"
+msgstr ""
+
 msgid "No returnable lines for this customer"
 msgstr "Нет возвратных строк для этого покупателя"
 
@@ -21805,6 +21841,9 @@ msgstr "Нумерационная последовательность"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Номера, выданные после сохранения, считают недели так. Уже выданные номера сохраняют свою неделю."
+
+msgid "Occurred"
+msgstr ""
 
 msgid "OEE Impact"
 msgstr "Влияние OEE"
@@ -22572,6 +22611,9 @@ msgstr "Оператор должен выбрать другую партию/�
 
 msgid "Operator must record this step"
 msgstr "Оператор должен зафиксировать этот шаг"
+
+msgid "Operator or device"
+msgstr ""
 
 msgid "Operator Pool"
 msgstr "Пул операторов"
@@ -23971,8 +24013,14 @@ msgstr "Ссылка портала"
 msgid "Portals"
 msgstr "Порталы"
 
+msgid "Position"
+msgstr ""
+
 msgid "Position changed"
 msgstr "Позиция изменена"
+
+msgid "Positions"
+msgstr ""
 
 msgid "Positive Adjustment"
 msgstr "Положительная корректировка"
@@ -25778,6 +25826,9 @@ msgstr "Зарегистрировать контроль, связанный с
 msgid "Record Payment"
 msgstr "Записать платеж"
 
+msgid "Record results"
+msgstr ""
+
 msgid "Record scan"
 msgstr "Запись сканирования"
 
@@ -26224,6 +26275,9 @@ msgstr "Убрать поврежденные данные и восстанов
 msgid "Remove Employee"
 msgstr "Удалить сотрудника"
 
+msgid "Remove file"
+msgstr ""
+
 msgid "Remove filter"
 msgstr "Убрать фильтр"
 
@@ -26253,6 +26307,9 @@ msgstr "Убрать строку"
 
 msgid "Remove Line"
 msgstr "Удалить строку"
+
+msgid "Remove metric"
+msgstr ""
 
 msgid "Remove order"
 msgstr "Убрать заказ"
@@ -26963,6 +27020,9 @@ msgstr "Сопоставления результатов"
 
 msgid "Results"
 msgstr "Результаты"
+
+msgid "Results from"
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Записано результатов: {done}"
@@ -29628,6 +29688,9 @@ msgstr "Показать месячную выручку"
 msgid "Show more"
 msgstr "Показать ещё"
 
+msgid "Show on the shop floor"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Показывать в этом документе"
 
@@ -30297,6 +30360,9 @@ msgstr "Шаг добавлен"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Подробная информация шага хранится 30 дней. Шаги этого запуска удалены."
+
+msgid "Step key"
+msgstr ""
 
 msgid "Step name"
 msgstr "Название шага"
@@ -36240,6 +36306,9 @@ msgstr "Добро пожаловать, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Что содержит резервная копия"
+
+msgid "What a device or script names this step by. Optional."
+msgstr ""
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "Период, за который взимается плата за единицу аренды: день, неделя или месяц. Каждый период выставления счетов выставляет счет на целые дни, недели или месяцы, которые он охватывает, за исключением ежемесячной ставки по соглашению на календарный месяц, которая рассчитывается пропорционально за неполный месяц."

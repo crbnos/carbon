@@ -3365,6 +3365,9 @@ msgstr "Ajouter une entrée"
 msgid "Add Event"
 msgstr "Ajouter un événement"
 
+msgid "Add file"
+msgstr ""
+
 msgid "Add filter"
 msgstr "Ajouter un filtre"
 
@@ -3448,6 +3451,9 @@ msgstr "Ajouter une matière"
 
 msgid "Add Member"
 msgstr "Ajouter un membre"
+
+msgid "Add metric"
+msgstr ""
 
 msgid "Add Model"
 msgstr "Ajouter un modèle"
@@ -5537,6 +5543,9 @@ msgstr "Pièces jointes"
 
 msgid "Attachments could not be loaded"
 msgstr "Les pièces jointes n'ont pas pu être chargées"
+
+msgid "Attempt"
+msgstr ""
 
 msgid "Attempts"
 msgstr "Tentatives"
@@ -7811,6 +7820,9 @@ msgstr "Bientôt disponible"
 
 msgid "Coming up"
 msgstr "À venir"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr ""
 
 msgid "comma-separated values"
 msgstr "valeurs séparées par des virgules"
@@ -11977,6 +11989,9 @@ msgstr "La classification de chaque actif et les tests derrière elle se trouven
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Les lignes de paiement de chaque actif ci-dessous sont générées à partir de ces conditions à son propre paiement. Modifier une condition les régénère."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr ""
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Chaque cellule affiche les personnes assignées par rapport aux personnes que le travail du jour nécessite."
 
@@ -14357,6 +14372,9 @@ msgstr "Prénom"
 msgid "First Operation"
 msgstr "Première opération"
 
+msgid "First page"
+msgstr ""
+
 msgid "First week the projected stock goes below zero"
 msgstr "Première semaine où le stock projeté devient négatif"
 
@@ -15725,6 +15743,9 @@ msgstr "Exportation ICE, EF{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Emoji d'icône"
 
+msgid "id"
+msgstr ""
+
 msgid "Id"
 msgstr "Id"
 
@@ -16252,6 +16273,9 @@ msgstr "Plans de contrôle"
 
 msgid "Inspection required"
 msgstr "Contrôle requis"
+
+msgid "Inspection Results"
+msgstr ""
 
 msgid "Inspection status"
 msgstr "Statut de contrôle"
@@ -17239,11 +17263,17 @@ msgstr "{kept} sur {total} conservés."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Conservé en l'état et lu en {toCode} :"
 
+msgid "key"
+msgstr ""
+
 msgid "Key"
 msgstr "Clé"
 
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
+
+msgid "Kind"
+msgstr ""
 
 msgid "Kind of record"
 msgstr "Type d'enregistrement"
@@ -19066,6 +19096,9 @@ msgstr "Les unités métriques sont désactivées"
 
 msgid "Metric units are enabled"
 msgstr "Les unités métriques sont activées"
+
+msgid "Metrics"
+msgstr ""
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Convention de mi-mois / mi-trimestre / mi-année qui détermine la déduction de première année."
@@ -21149,6 +21182,9 @@ msgstr "Aucun résultat"
 msgid "No results found"
 msgstr "Aucun résultat trouvé"
 
+msgid "No results yet"
+msgstr ""
+
 msgid "No returnable lines for this customer"
 msgstr "Aucune ligne retournable pour ce client"
 
@@ -21805,6 +21841,9 @@ msgstr "Séquence de numérotation"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Les numéros générés après l'enregistrement comptent les semaines de cette façon. Les numéros déjà générés conservent leur semaine."
+
+msgid "Occurred"
+msgstr ""
 
 msgid "OEE Impact"
 msgstr "Impact OEE"
@@ -22572,6 +22611,9 @@ msgstr "L'opérateur doit choisir un lot/numéro de série différent."
 
 msgid "Operator must record this step"
 msgstr "L'opérateur doit enregistrer cette étape"
+
+msgid "Operator or device"
+msgstr ""
 
 msgid "Operator Pool"
 msgstr "Pool d'opérateurs"
@@ -23971,8 +24013,14 @@ msgstr "Lien du portail"
 msgid "Portals"
 msgstr "Portails"
 
+msgid "Position"
+msgstr ""
+
 msgid "Position changed"
 msgstr "Position modifiée"
+
+msgid "Positions"
+msgstr ""
 
 msgid "Positive Adjustment"
 msgstr "Ajustement positif"
@@ -25778,6 +25826,9 @@ msgstr "Enregistrer les contrôles liés à une pièce et à un ordre de fabrica
 msgid "Record Payment"
 msgstr "Enregistrer le paiement"
 
+msgid "Record results"
+msgstr ""
+
 msgid "Record scan"
 msgstr "Enregistrer la lecture"
 
@@ -26224,6 +26275,9 @@ msgstr "Retirer les données corrompues et restaurer"
 msgid "Remove Employee"
 msgstr "Supprimer l'employé"
 
+msgid "Remove file"
+msgstr ""
+
 msgid "Remove filter"
 msgstr "Retirer le filtre"
 
@@ -26253,6 +26307,9 @@ msgstr "Retirer la ligne"
 
 msgid "Remove Line"
 msgstr "Supprimer la ligne"
+
+msgid "Remove metric"
+msgstr ""
 
 msgid "Remove order"
 msgstr "Retirer la commande"
@@ -26963,6 +27020,9 @@ msgstr "Associations de résultats"
 
 msgid "Results"
 msgstr "Résultats"
+
+msgid "Results from"
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Résultats enregistrés : {done}"
@@ -29628,6 +29688,9 @@ msgstr "Afficher les revenus mensuels"
 msgid "Show more"
 msgstr "Afficher plus"
 
+msgid "Show on the shop floor"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Afficher sur ce document"
 
@@ -30297,6 +30360,9 @@ msgstr "Étape ajoutée"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Les détails de l'étape sont conservés pendant 30 jours. Les étapes de cette exécution ont été supprimées."
+
+msgid "Step key"
+msgstr ""
 
 msgid "Step name"
 msgstr "Nom de l'étape"
@@ -36240,6 +36306,9 @@ msgstr "Bienvenue, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Ce que contient une sauvegarde"
+
+msgid "What a device or script names this step by. Optional."
+msgstr ""
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "La période selon laquelle le tarif d'une unité locative est facturé : par jour, par semaine ou par mois. Chaque période de facturation facture les jours, semaines ou mois entiers qu'elle couvre, sauf un tarif mensuel sur un accord de mois calendaire, qui est calculé au prorata pour un mois partiel."

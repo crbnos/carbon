@@ -18,6 +18,7 @@ import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
+import { deleteUnitInspectionResults } from "@carbon/lib/production/inspection-results";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -27,6 +28,7 @@ import { async } from "@carbon/utils/async";
 import { type FlatTree, flattenTree, generateBomIds } from "@carbon/utils/bom";
 import { datetime } from "@carbon/utils/datetime";
 import { isUniqueViolation } from "@carbon/utils/errors";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   checkStepFiles,
   hasRequiredPhoto,
@@ -35,7 +37,6 @@ import {
   type StepFileToStore,
   submittedStepFiles
 } from "@carbon/utils/photo-captures";
-import { requireAffected } from "@carbon/utils/require-affected";
 import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
@@ -751,22 +752,31 @@ export async function getUpstreamOperations(
 }
 
 /**
- * The record's step files go with it (the foreign key cascades). Their
- * storage objects are then unreferenced, and the nightly cleanup removes them.
+ * Undoes a step record and, for a result step, the unit's results with it,
+ * in one transaction. Only the record's author may undo it. The record's step
+ * files go with it (the foreign key cascades); their storage objects are left
+ * for the nightly cleanup.
  */
-export async function deleteAttributeRecord(
-  client: SupabaseClient<Database>,
+export async function deleteStepRecord(
+  db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string; userId: string }
-) {
-  return requireAffected(
-    client
-      .from("jobOperationStepRecord")
-      .delete()
-      .eq("id", args.id)
-      .eq("companyId", args.companyId)
-      .eq("createdBy", args.userId)
-      .select("id")
-  );
+): Promise<{ deleted: boolean }> {
+  return withTransaction(db, async (trx) => {
+    const record = await trx
+      .deleteFrom("jobOperationStepRecord")
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId)
+      .where("createdBy", "=", args.userId)
+      .returning(["jobOperationStepId", "index"])
+      .executeTakeFirst();
+    if (!record) return { deleted: false };
+    await deleteUnitInspectionResults(trx, {
+      companyId: args.companyId,
+      jobOperationStepId: record.jobOperationStepId,
+      unitIndex: record.index
+    });
+    return { deleted: true };
+  });
 }
 
 type StepRecordFiles = {
@@ -1202,9 +1212,14 @@ export async function getJobOperationProcedure(
     client
       .from("jobOperationStep")
       .select(
-        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*)"
+        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(id, unitIndex, position, attempt, verdict, verdictSource, metrics, source, occurredAt, jobOperationStepResultFile(id, captureId, label, path, contentType, sortOrder))"
       )
-      .eq("operationId", operationId),
+      .eq("operationId", operationId)
+      // Newest attempt first, so a position's first result is its latest.
+      .order("attempt", {
+        referencedTable: "jobOperationStepResult",
+        ascending: false
+      }),
     client
       .from("jobOperationParameter")
       .select("*")
@@ -3008,7 +3023,13 @@ async function writeStepRecords(
     await withTransaction(db, async (trx) => {
       const steps = await trx
         .selectFrom("jobOperationStep")
-        .select(["id", "type", "operationId", "photoCaptures"])
+        .select([
+          "id",
+          "type",
+          "operationId",
+          "photoCaptures",
+          "inspectionSpec"
+        ])
         .where("id", "in", [
           ...new Set(records.map((r) => r.jobOperationStepId))
         ])
@@ -3080,6 +3101,13 @@ async function writeStepRecords(
             args.operationIds
               ? "A step is not part of this batch"
               : "Job operation step not found"
+          );
+        }
+        // A result step is decided by its results, one per position
+        // (`recordInspectionResult`), never by a pass/fail chosen here.
+        if (recordsResults(step.inspectionSpec)) {
+          throw new StepRecordRefusal(
+            "This step records a result for each position"
           );
         }
         const held =
@@ -3265,7 +3293,9 @@ export async function completeAllStepsForUnit(
   // reading or stamping another company's steps.
   const steps = await client
     .from("jobOperationStep")
-    .select("id, type, photoCaptures, jobOperationStepRecord(index)")
+    .select(
+      "id, type, photoCaptures, inspectionSpec, jobOperationStepRecord(index)"
+    )
     .eq("operationId", args.operationId)
     .eq("companyId", args.companyId);
   if (steps.error) return { data: null, error: steps.error };
@@ -3273,9 +3303,11 @@ export async function completeAllStepsForUnit(
   const unrecorded = (steps.data ?? []).filter(
     (s) => !(s.jobOperationStepRecord ?? []).some((r) => r.index === args.index)
   );
-  // A required photo has no override: the operator still takes it.
+  // A required photo has no override: the operator still takes it. Nor has a
+  // result step: its pass/fail comes from its results.
   const needsPhotos = (s: (typeof unrecorded)[number]) =>
-    s.type === "Inspection" && hasRequiredPhoto(s.photoCaptures);
+    s.type === "Inspection" &&
+    (hasRequiredPhoto(s.photoCaptures) || recordsResults(s.inspectionSpec));
   const missing = unrecorded.filter((s) => !needsPhotos(s));
   const skippedForPhotos = unrecorded.length - missing.length;
   if (missing.length === 0) {

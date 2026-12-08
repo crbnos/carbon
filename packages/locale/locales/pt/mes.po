@@ -95,6 +95,10 @@ msgstr "{0} está {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} está fechada. Seu tempo não pode ser alterado."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} itens"
@@ -416,6 +420,10 @@ msgstr "Adicione o que trabalhou para começar a registrar tempo."
 msgid "Add your signature"
 msgstr "Adicione sua assinatura"
 
+#. placeholder {0}: missingFiles.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "Adicionado"
 
@@ -724,6 +732,9 @@ msgstr "Escolha uma ordem de produção"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Escolha uma imagem PNG ou JPG"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "Escolha uma opção"
@@ -1610,6 +1621,9 @@ msgstr "Ficha de acompanhamento"
 
 msgid "Jobs"
 msgstr "Ordens de produção"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Manter navegação aberta"
@@ -2610,6 +2624,9 @@ msgstr "Cronograma de PM expirou"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG ou JPG, tinta escura em fundo simples"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Pressione ? em qualquer página para abrir esta lista. Os atalhos são ignorados enquanto você digita em um campo."
 
@@ -2899,6 +2916,15 @@ msgstr "Resolver"
 
 msgid "Result"
 msgstr "Resultado"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Resultados registrados: {done}"
@@ -3976,6 +4002,9 @@ msgstr "Visualizar ou abrir"
 
 msgid "View Traceability"
 msgstr "Visualizar rastreabilidade"
+
+msgid "Wait for the files to upload"
+msgstr ""
 
 msgid "Wait for the photo to upload"
 msgstr "Aguarde o envio da foto"

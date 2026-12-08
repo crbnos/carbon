@@ -3365,6 +3365,9 @@ msgstr "Add Entry"
 msgid "Add Event"
 msgstr "Add Event"
 
+msgid "Add file"
+msgstr "Add file"
+
 msgid "Add filter"
 msgstr "Add filter"
 
@@ -3448,6 +3451,9 @@ msgstr "Add material"
 
 msgid "Add Member"
 msgstr "Add Member"
+
+msgid "Add metric"
+msgstr "Add metric"
 
 msgid "Add Model"
 msgstr "Add Model"
@@ -5537,6 +5543,9 @@ msgstr "Attachments"
 
 msgid "Attachments could not be loaded"
 msgstr "Attachments could not be loaded"
+
+msgid "Attempt"
+msgstr "Attempt"
 
 msgid "Attempts"
 msgstr "Attempts"
@@ -7811,6 +7820,9 @@ msgstr "Coming soon"
 
 msgid "Coming up"
 msgstr "Coming up"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
 
 msgid "comma-separated values"
 msgstr "comma-separated values"
@@ -11977,6 +11989,9 @@ msgstr "Each asset's classification and the tests behind it are on the <0>lease'
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr "Each attempt records metrics, files and a position. The step is done once every position has a result."
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Each cell is the people assigned against the people the day's work needs."
 
@@ -14357,6 +14372,9 @@ msgstr "First Name"
 msgid "First Operation"
 msgstr "First Operation"
 
+msgid "First page"
+msgstr "First page"
+
 msgid "First week the projected stock goes below zero"
 msgstr "First week the projected stock goes below zero"
 
@@ -15725,6 +15743,9 @@ msgstr "ICE Export, FY{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Icon Emoji"
 
+msgid "id"
+msgstr "id"
+
 msgid "Id"
 msgstr "Id"
 
@@ -16252,6 +16273,9 @@ msgstr "Inspection Plans"
 
 msgid "Inspection required"
 msgstr "Inspection required"
+
+msgid "Inspection Results"
+msgstr "Inspection Results"
 
 msgid "Inspection status"
 msgstr "Inspection status"
@@ -17239,11 +17263,17 @@ msgstr "Kept {kept} of {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Kept as entered and read in {toCode}:"
 
+msgid "key"
+msgstr "key"
+
 msgid "Key"
 msgstr "Key"
 
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
+
+msgid "Kind"
+msgstr "Kind"
 
 msgid "Kind of record"
 msgstr "Kind of record"
@@ -19066,6 +19096,9 @@ msgstr "Metric units are disabled"
 
 msgid "Metric units are enabled"
 msgstr "Metric units are enabled"
+
+msgid "Metrics"
+msgstr "Metrics"
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
@@ -21149,6 +21182,9 @@ msgstr "No results"
 msgid "No results found"
 msgstr "No results found"
 
+msgid "No results yet"
+msgstr "No results yet"
+
 msgid "No returnable lines for this customer"
 msgstr "No returnable lines for this customer"
 
@@ -21805,6 +21841,9 @@ msgstr "Numbering sequence"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
+
+msgid "Occurred"
+msgstr "Occurred"
 
 msgid "OEE Impact"
 msgstr "OEE Impact"
@@ -22572,6 +22611,9 @@ msgstr "Operator must pick a different batch/serial."
 
 msgid "Operator must record this step"
 msgstr "Operator must record this step"
+
+msgid "Operator or device"
+msgstr "Operator or device"
 
 msgid "Operator Pool"
 msgstr "Operator Pool"
@@ -23971,8 +24013,14 @@ msgstr "Portal Link"
 msgid "Portals"
 msgstr "Portals"
 
+msgid "Position"
+msgstr "Position"
+
 msgid "Position changed"
 msgstr "Position changed"
+
+msgid "Positions"
+msgstr "Positions"
 
 msgid "Positive Adjustment"
 msgstr "Positive Adjustment"
@@ -25778,6 +25826,9 @@ msgstr "Record inspections tied to a part and a job"
 msgid "Record Payment"
 msgstr "Record Payment"
 
+msgid "Record results"
+msgstr "Record results"
+
 msgid "Record scan"
 msgstr "Record scan"
 
@@ -26224,6 +26275,9 @@ msgstr "Remove corrupted data and restore"
 msgid "Remove Employee"
 msgstr "Remove Employee"
 
+msgid "Remove file"
+msgstr "Remove file"
+
 msgid "Remove filter"
 msgstr "Remove filter"
 
@@ -26253,6 +26307,9 @@ msgstr "Remove line"
 
 msgid "Remove Line"
 msgstr "Remove Line"
+
+msgid "Remove metric"
+msgstr "Remove metric"
 
 msgid "Remove order"
 msgstr "Remove order"
@@ -26963,6 +27020,9 @@ msgstr "Result mappings"
 
 msgid "Results"
 msgstr "Results"
+
+msgid "Results from"
+msgstr "Results from"
 
 msgid "Results recorded: {done}"
 msgstr "Results recorded: {done}"
@@ -29628,6 +29688,9 @@ msgstr "Show monthly revenue"
 msgid "Show more"
 msgstr "Show more"
 
+msgid "Show on the shop floor"
+msgstr "Show on the shop floor"
+
 msgid "Show on this document"
 msgstr "Show on this document"
 
@@ -30297,6 +30360,9 @@ msgstr "Step added"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Step detail is kept for 30 days. This run's steps have been removed."
+
+msgid "Step key"
+msgstr "Step key"
 
 msgid "Step name"
 msgstr "Step name"
@@ -36240,6 +36306,9 @@ msgstr "Welcome, {companyName}"
 
 msgid "What a backup contains"
 msgstr "What a backup contains"
+
+msgid "What a device or script names this step by. Optional."
+msgstr "What a device or script names this step by. Optional."
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
