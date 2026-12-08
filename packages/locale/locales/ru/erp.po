@@ -5623,7 +5623,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "Автоматически создавать {dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "Автоматически создавать производственные заказы"
 
 msgid "Auto-generated QR Code"
 msgstr "Автоматически созданный QR-код"
@@ -9339,7 +9339,7 @@ msgid "Create and approve purchase orders"
 msgstr "Создать и утвердить заказы поставщикам"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Создать и запустить в работу"
 
 msgid "Create audit trail entries"
 msgstr "Создать записи в журнале аудита"
@@ -9494,7 +9494,7 @@ msgid "Created By"
 msgstr "Создано"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "Создано MRP"
 
 msgid "Created change notice action"
 msgstr "Создано действие извещения об изменении"
@@ -15597,7 +15597,7 @@ msgid "How many, and the rate each one bills."
 msgstr "Количество и тариф для каждого выставления счета."
 
 msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr ""
+msgstr "Как MRP планирует позиции, у которых политика пополнения — «Фиксированное количество заказа» или «Максимальное количество»."
 
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Как часто и когда выставляются счета покупателю. Приведенные ниже счета-фактуры следуют этому графику."
@@ -17098,7 +17098,7 @@ msgid "Jobs in Production"
 msgstr "Производственные заказы в работе"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "Производственные заказы, которые MRP формирует для этой позиции из своих предложений. «Создать и запустить в работу» также запускает их в цех."
 
 msgid "Jobs Required"
 msgstr "Необходимые производственные заказы"
@@ -18362,7 +18362,7 @@ msgid "Made"
 msgstr "Изготовлено"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "Производство по MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"
@@ -22144,7 +22144,7 @@ msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "На графике показаны только последние {RUN_LIMIT} запусков."
 
 msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr ""
+msgstr "Только точка заказа и максимальное количество формируют новое обеспечение. Заказы покупателя, материалы заказа и прогнозы отображаются, но не планируются. Потребность по проектам по-прежнему планируется."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Только эти сотрудники могут начислять время проекту в системе учета рабочего времени DCAA."
@@ -23731,10 +23731,10 @@ msgid "Plan ahead by projecting demand per item and location, then feed it strai
 msgstr "Планируйте заранее, прогнозируя потребность по номенклатуре и площадке, затем подавайте ее прямо в MRP и планирование."
 
 msgid "Plan from stock levels and demand"
-msgstr ""
+msgstr "Планировать по уровням запаса и потребности"
 
 msgid "Plan from stock levels only"
-msgstr ""
+msgstr "Планировать только по уровням запаса"
 
 msgid "Plan lock"
 msgstr "Блокировка плана"
@@ -23746,7 +23746,7 @@ msgid "Plan order"
 msgstr "Плановый заказ"
 
 msgid "Plan reorder-point items from stock levels only"
-msgstr ""
+msgstr "Планировать позиции с точкой заказа только по уровням запаса"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Планируйте несколько проектов как один, купите один раз для всех и узнайте, для какого проекта предназначен каждый заказ."
@@ -26489,13 +26489,13 @@ msgid "Reorder Quantity:"
 msgstr "Количество переупорядочивания:"
 
 msgid "Reorder-Point Items"
-msgstr ""
+msgstr "Позиции с точкой заказа"
 
 msgid "Reorder-point items plan from stock levels only"
-msgstr ""
+msgstr "Позиции с точкой заказа планируются только по уровням запаса"
 
 msgid "Reorder-point items plan from their demand"
-msgstr ""
+msgstr "Позиции с точкой заказа планируются по их потребности"
 
 msgid "Reordering"
 msgstr "Пополнение"
@@ -27772,7 +27772,7 @@ msgid "Sales Orders"
 msgstr "Заказы покупателей"
 
 msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
-msgstr ""
+msgstr "Заказы покупателя, материалы заказа и потребность родительских позиций уменьшают запас, а точка заказа инициирует новый заказ."
 
 msgid "Sales Person"
 msgstr "Менеджер по продажам"

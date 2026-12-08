@@ -5623,7 +5623,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} otomatik oluştur"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "İş emirlerini otomatik oluştur"
 
 msgid "Auto-generated QR Code"
 msgstr "Otomatik oluşturulan QR kodu"
@@ -9339,7 +9339,7 @@ msgid "Create and approve purchase orders"
 msgstr "Satın alma siparişleri oluşturun ve onaylayın"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Oluştur ve serbest bırak"
 
 msgid "Create audit trail entries"
 msgstr "Denetim izi girdileri oluştur"
@@ -9494,7 +9494,7 @@ msgid "Created By"
 msgstr "Oluşturan"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "MRP tarafından oluşturuldu"
 
 msgid "Created change notice action"
 msgstr "Oluşturulan değişiklik bildirisi işlemi"
@@ -15597,7 +15597,7 @@ msgid "How many, and the rate each one bills."
 msgstr "Kaç tane ve her birinin faturalama oranı."
 
 msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr ""
+msgstr "MRP, sipariş politikası Sabit Sipariş Miktarı veya Maksimum Miktar olan stok kartlarını nasıl planlar."
 
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Müşteriye ne sıklıkla fatura gönderilir ve ne zaman başlayıp gönderilir. Aşağıdaki faturalar bunu takip eder."
@@ -17098,7 +17098,7 @@ msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "MRP'nin bu stok kartı için önerilerinden oluşturduğu iş emirleri burada listelenir. Oluştur ve serbest bırak, ayrıca bunları üretim alanına serbest bırakır."
 
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
@@ -18362,7 +18362,7 @@ msgid "Made"
 msgstr "Üretilen"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "MRP tarafından üretildi"
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"
@@ -22144,7 +22144,7 @@ msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Yalnızca en son {RUN_LIMIT} çalıştırma grafiğe eklenir."
 
 msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr ""
+msgstr "Yalnızca yeniden sipariş noktası ve maksimum sipariş miktarı yeni arz için sipariş verir. Satış siparişleri, iş emri malzemeleri ve tahminler gösterilir ancak planlanmaz. Proje talebi yine de planlanır."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlendirebilir."
@@ -23731,10 +23731,10 @@ msgid "Plan ahead by projecting demand per item and location, then feed it strai
 msgstr "Stok kartı ve lokasyon başına talep projeksiyonu yaparak önceden planlayın, sonra bunu doğrudan MRP ve planlama'ya besleyin."
 
 msgid "Plan from stock levels and demand"
-msgstr ""
+msgstr "Stok seviyeleri ve talebe göre planla"
 
 msgid "Plan from stock levels only"
-msgstr ""
+msgstr "Yalnızca stok seviyelerinden planla"
 
 msgid "Plan lock"
 msgstr "Plan Kilidi"
@@ -23746,7 +23746,7 @@ msgid "Plan order"
 msgstr "Siparişi Planlayın"
 
 msgid "Plan reorder-point items from stock levels only"
-msgstr ""
+msgstr "Yeniden sipariş noktası olan stok kartlarını yalnızca stok seviyelerinden planla"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Birkaç projeyi bir olarak planlayın, hepsi için bir kez satın alın ve her siparişin hangi proje için olduğunu görün."
@@ -26489,13 +26489,13 @@ msgid "Reorder Quantity:"
 msgstr "Yeniden Sipariş Miktarı:"
 
 msgid "Reorder-Point Items"
-msgstr ""
+msgstr "Yeniden Sipariş Noktası Stok Kartları"
 
 msgid "Reorder-point items plan from stock levels only"
-msgstr ""
+msgstr "Yeniden sipariş noktası stok kartları yalnızca stok seviyelerinden planlanır"
 
 msgid "Reorder-point items plan from their demand"
-msgstr ""
+msgstr "Yeniden sipariş noktası stok kartları kendi talebine göre planlanır"
 
 msgid "Reordering"
 msgstr "Yeniden sipariş verme"
@@ -27772,7 +27772,7 @@ msgid "Sales Orders"
 msgstr "Satış Siparişleri"
 
 msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
-msgstr ""
+msgstr "Satış siparişleri, iş emri malzemeleri ve üst stok kartlarının talebi stoğu azaltır; yeniden sipariş noktası ise daha fazla sipariş verir."
 
 msgid "Sales Person"
 msgstr "Satış Temsilcisi"

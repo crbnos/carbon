@@ -122910,6 +122910,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123284,6 +123287,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -123610,6 +123616,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.pickMadePartsOnRelease"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -203715,7 +203724,8 @@ export default {
         "supplierPartNumberDisplay",
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock"
       ],
       properties: {
         id: {
@@ -204274,6 +204284,11 @@ export default {
           type: "string"
         },
         pickMadePartsOnRelease: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        planReorderPointItemsFromStock: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -270749,6 +270764,12 @@ export default {
     },
     "rowFilter.companySettings.pickMadePartsOnRelease": {
       name: "pickMadePartsOnRelease",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.planReorderPointItemsFromStock": {
+      name: "planReorderPointItemsFromStock",
       required: false,
       in: "query",
       type: "string"

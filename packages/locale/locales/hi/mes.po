@@ -2997,7 +2997,7 @@ msgid "Scan the replacement serials and batches in."
 msgstr "प्रतिस्थापन के सीरियल और बैच स्कैन करें।"
 
 msgid "Scan this label to start a unit for it"
-msgstr ""
+msgstr "इस लेबल को स्कैन करके इसके लिए एक इकाई शुरू करें"
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "इस QR कोड को अपने प्रमाणकर्ता ऐप्लिकेशन (जैसे Google Authenticator या 1Password) के साथ स्कैन करें, फिर इसके द्वारा दिया गया 6-अंकीय कोड दर्ज करें।"

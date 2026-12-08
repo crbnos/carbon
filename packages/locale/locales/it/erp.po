@@ -5623,7 +5623,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "Crea automaticamente {dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "Crea automaticamente ordini di produzione"
 
 msgid "Auto-generated QR Code"
 msgstr "Codice QR generato automaticamente"
@@ -9339,7 +9339,7 @@ msgid "Create and approve purchase orders"
 msgstr "Creare e approvare ordini di acquisto"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Crea e rilascia"
 
 msgid "Create audit trail entries"
 msgstr "Crea voci di audit trail"
@@ -9494,7 +9494,7 @@ msgid "Created By"
 msgstr "Creato da"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "Creato da MRP"
 
 msgid "Created change notice action"
 msgstr "Azione dell'avviso di modifica creata"
@@ -15597,7 +15597,7 @@ msgid "How many, and the rate each one bills."
 msgstr "Quanti, e la tariffa che ogni uno addebita."
 
 msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr ""
+msgstr "Come MRP pianifica gli articoli la cui politica di riordino è Quantità di riordino fissa o Quantità massima."
 
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Con quale frequenza il cliente viene fatturato e da quando. Le fatture di seguito seguono."
@@ -17098,7 +17098,7 @@ msgid "Jobs in Production"
 msgstr "Ordini di produzione in corso"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "Ordini di produzione che MRP genera per questo articolo dalle sue proposte. «Crea e rilascia» li rilascia anche in produzione."
 
 msgid "Jobs Required"
 msgstr "Ordini di produzione richiesti"
@@ -18362,7 +18362,7 @@ msgid "Made"
 msgstr "Prodotti"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "Generato da MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "I componenti prodotti sono esclusi dalle liste di prelievo"
@@ -22144,7 +22144,7 @@ msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Vengono riportate solo le ultime {RUN_LIMIT} esecuzioni."
 
 msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr ""
+msgstr "Solo il punto di riordino e la quantità massima generano nuova copertura. Ordini di vendita, materiali dell'ordine e previsioni sono mostrati ma non pianificati. Il fabbisogno di progetto viene comunque pianificato."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Solo questi dipendenti possono addebitare il tempo al progetto nella registrazione oraria DCAA."
@@ -23731,10 +23731,10 @@ msgid "Plan ahead by projecting demand per item and location, then feed it strai
 msgstr "Pianifica in anticipo proiettando il fabbisogno per articolo e ubicazione, quindi inseriscilo direttamente in MRP e programmazione."
 
 msgid "Plan from stock levels and demand"
-msgstr ""
+msgstr "Pianifica da livelli di giacenza e fabbisogno"
 
 msgid "Plan from stock levels only"
-msgstr ""
+msgstr "Pianifica solo da livelli di giacenza"
 
 msgid "Plan lock"
 msgstr "Blocco del piano"
@@ -23746,7 +23746,7 @@ msgid "Plan order"
 msgstr "Pianifica l'ordine"
 
 msgid "Plan reorder-point items from stock levels only"
-msgstr ""
+msgstr "Pianifica gli articoli a punto di riordino solo da livelli di giacenza"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Pianifica più progetti come uno, compra una volta per tutti loro, e vedi per quale progetto è ogni ordine."
@@ -26489,13 +26489,13 @@ msgid "Reorder Quantity:"
 msgstr "Quantità di Riordino:"
 
 msgid "Reorder-Point Items"
-msgstr ""
+msgstr "Articoli a punto di riordino"
 
 msgid "Reorder-point items plan from stock levels only"
-msgstr ""
+msgstr "Gli articoli a punto di riordino si pianificano solo da livelli di giacenza"
 
 msgid "Reorder-point items plan from their demand"
-msgstr ""
+msgstr "Gli articoli a punto di riordino si pianificano dal proprio fabbisogno"
 
 msgid "Reordering"
 msgstr "Riordino"
@@ -27772,7 +27772,7 @@ msgid "Sales Orders"
 msgstr "Ordini di vendita"
 
 msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
-msgstr ""
+msgstr "Gli ordini di vendita, i materiali dell'ordine e il fabbisogno degli articoli padre riducono la giacenza, e il punto di riordino attiva nuovi ordini."
 
 msgid "Sales Person"
 msgstr "Addetto alle vendite"
