@@ -25,7 +25,13 @@ import {
 } from "@carbon/ee/accounting";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  stampCutover,
+  USER,
+  unwrap
+} from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -40,9 +46,10 @@ import { invokePosting } from "~/modules/shared/shared.service";
 type Json = Record<string, unknown>;
 type Client = SupabaseClient<Database>;
 
-/** Xero at the HTTP boundary: the payments it stores, found again by their
- *  reference, and one bank account in its chart. */
+/** Xero at the HTTP boundary: the bills and payments it stores, payments
+ *  found again by their reference, and one bank account in its chart. */
 const xero = {
+  invoices: [] as Json[],
   payments: [] as Json[],
   handle(url: URL, init: RequestInit): Response {
     const method = init.method ?? "GET";
@@ -60,6 +67,17 @@ const xero = {
             where === `Reference==${JSON.stringify(payment.Reference)}`
         )
       });
+    }
+    if (method === "POST" && path === "/Invoices") {
+      const { Invoices } = JSON.parse(String(init.body)) as {
+        Invoices: Json[];
+      };
+      const stored = Invoices.map((invoice) => ({
+        ...invoice,
+        InvoiceID: `xero-invoice-${this.invoices.length + 1}`
+      }));
+      this.invoices.push(...stored);
+      return Response.json({ Invoices: stored });
     }
     if (method === "PUT" && path === "/Payments") {
       const [payment] = (JSON.parse(String(init.body)) as { Payments: Json[] })
@@ -88,6 +106,7 @@ vi.stubGlobal(
 );
 afterAll(() => vi.unstubAllGlobals());
 beforeEach(() => {
+  xero.invoices = [];
   xero.payments = [];
 });
 
@@ -307,12 +326,17 @@ function settlementOf(f: Company, paymentId: string) {
     .executeTakeFirstOrThrow();
 }
 
-/** Connects Xero with payment sync on, the bank account mapped to code 1000,
- *  and each document mapped to the Xero invoice of the same name. */
+/** Connects Xero with payment sync on, the bank account mapped to code 1000
+ *  and each of `accounts` to its code, and each record mapped to the Xero
+ *  record of its entity type's name. */
 async function connectXero(
   f: Company,
   client: Client,
-  documents: Array<{ entityType: "bill" | "invoice"; entityId: string }>
+  records: Array<{
+    entityType: "bill" | "invoice" | "vendor";
+    entityId: string;
+  }>,
+  accounts: Array<{ accountId: string; code: string }> = []
 ) {
   const metadata = {
     credentials: {
@@ -340,7 +364,7 @@ async function connectXero(
     await trx
       .insertInto("externalIntegrationMapping")
       .values(
-        documents.map(({ entityType, entityId }) => ({
+        records.map(({ entityType, entityId }) => ({
           entityType,
           entityId,
           integration: "xero",
@@ -354,14 +378,14 @@ async function connectXero(
     companyId: f.companyId,
     integration: "xero",
     userId: USER,
-    mappings: [
-      {
-        accountId: f.account("bank"),
-        externalId: "xero-bank",
-        externalCode: "1000",
-        externalName: "Bank"
-      }
-    ]
+    mappings: [{ accountId: f.account("bank"), code: "1000" }, ...accounts].map(
+      ({ accountId, code }) => ({
+        accountId,
+        externalId: `xero-account-${code}`,
+        externalCode: code,
+        externalName: code
+      })
+    )
   });
   expect(mapped.error).toBeNull();
   const provider = getProviderIntegration(
@@ -371,15 +395,15 @@ async function connectXero(
     metadata as never
   ) as XeroProvider;
   return {
-    enqueue: async (paymentId: string) => {
+    enqueue: async (entityId: string, entityType = "payment") => {
       const enqueued = await enqueueSyncOperation(client, {
         companyId: f.companyId,
         integration: "xero",
-        entityType: "payment",
-        entityId: paymentId,
+        entityType,
+        entityId,
         direction: "push-to-accounting",
         trigger: "posting",
-        idempotencyKey: `payment:${paymentId}:${crypto.randomUUID()}`,
+        idempotencyKey: `${entityType}:${entityId}:${crypto.randomUUID()}`,
         createdBy: USER
       });
       if (!enqueued.data) throw new Error(enqueued.error ?? "enqueue skipped");
@@ -416,23 +440,40 @@ test("a payment in full of a bill whose base balance has more decimals pushes it
   client,
   company
 }) => {
+  // The bill syncer replays the bill's Posted journal.
+  await stampCutover(company);
   await withFxAccounts(company);
   const billId = await postedBill(company, [30, 20.8333]);
+  const sync = await connectXero(
+    company,
+    client,
+    [{ entityType: "vendor", entityId: company.supplierId }],
+    [{ accountId: company.account("supplies"), code: "400" }]
+  );
+  const billOperationId = await sync.enqueue(billId, "bill");
+  await sync.drain();
+  expect(await sync.operation(billOperationId)).toMatchObject({
+    status: "Completed",
+    externalId: "xero-invoice-1"
+  });
   const paymentId = await postedPayment(company, { bill: billId }, 50.83);
   expect(await settlementOf(company, paymentId)).toEqual({
     appliedAmount: 50.8333,
     sourceAmount: 50.83
   });
 
-  const sync = await connectXero(company, client, [
-    { entityType: "bill", entityId: billId }
-  ]);
   const operationId = await sync.enqueue(paymentId);
   await sync.drain();
 
+  // Xero's copy of the bill totals the cash, so the payment pays it in full.
+  expect(xero.invoices).toMatchObject([
+    { InvoiceID: "xero-invoice-1", Type: "ACCPAY" }
+  ]);
+  const lines = xero.invoices[0]!.LineItems as Array<{ LineAmount: number }>;
+  expect(lines.reduce((total, line) => total + line.LineAmount, 0)).toBe(50.83);
   expect(xero.payments).toEqual([
     {
-      Invoice: { InvoiceID: "xero-bill" },
+      Invoice: { InvoiceID: "xero-invoice-1" },
       Account: { Code: "1000" },
       Amount: 50.83,
       Date: company.today,
@@ -448,7 +489,7 @@ test("a payment in full of a bill whose base balance has more decimals pushes it
   expect(await sync.mappings()).toEqual([
     {
       entityId: paymentId,
-      externalId: "bill:xero-bill:xero-payment-1",
+      externalId: "bill:xero-invoice-1:xero-payment-1",
       metadata: { origin: "carbon" }
     }
   ]);

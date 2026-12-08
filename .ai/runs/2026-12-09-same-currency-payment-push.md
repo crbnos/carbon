@@ -36,7 +36,7 @@
 - root-cause: HIGH. The request's diagnosis matches the code at the lines above.
 - fix, red: `vitest run src/accounting/core/payment-syncer.test.ts` failed 7 of 41 tests. Each new push case returned `skip: "Payment pay_1 has unsupported FX or non-cash principal — outbound FX payment push is not supported"`.
 - fix, red (provider seam): the 3 new `payment-push.test.ts` cases returned `status: "skipped"` on the old `payment-syncer.ts`.
-- fix, green: the same 2 files pass, 80 of 80 tests.
+- fix, green: the same 2 files pass, 83 of 83 tests (41 in `payment-syncer.test.ts`, 42 in `payment-push.test.ts`).
 - Mutation checks: without the `companyGroupId` subquery, the 3 provider cases fail. Without `round`, the 50.82 case pushes and fails.
 - Gates: `@carbon/ee` typecheck PASS. `@carbon/ee` suite PASS (202 files, 3216 tests). Conformance (`src/run.test.ts`) PASS.
 - Integration, first run: 4 of 5 tests failed with `Payment account class does not match its posting role`. The payment posting books the residual as realized FX. `createCompany` points both FX defaults at an asset account. The test now gives the company its own FX gain and FX loss accounts.
@@ -49,7 +49,7 @@
 
 | Case | Test | Result |
 | --- | --- | --- |
-| I1 AP | a payment in full of a bill whose base balance has more decimals pushes its cash | Xero gets 50.83; the operation is Completed; the mapping is linked |
+| I1 AP | a payment in full of a bill whose base balance has more decimals pushes its cash | The bill syncer sends the bill, and its Xero lines total 50.83. Xero gets a 50.83 payment; the operation is Completed; the mapping is linked |
 | I2 AR | a receipt in full of an invoice whose base balance has more decimals pushes its cash | Xero gets 50.83 against the invoice |
 | I3 Retry | a payment Skipped for its rounding residual before the fix pushes its cash on Retry | Skipped with the old message, then Pending, then Completed |
 | I4 Decimals | a payment's minor unit comes from the currency of its company's group | the group's USD has 0 decimals; Xero gets 51 |
@@ -59,6 +59,23 @@
 - I3 makes the old Skipped state with the real `claimPendingOperations` and `skipOperation` calls and the old message.
 - The tests do not assert `fxGainLossAmount`. A second change on another branch changes how the payment journal books the residual.
 
+## Follow-up: review changes
+
+An independent review found no must-fix issue. The follow-up commit makes 7 changes.
+
+1. A reimbursement keeps today's skip for a rounding residual. Its provider copy is not rounded to the document total. Example: lines of 10.004 and 10.004 leave 20.01 to pay, and the provider holds 20.00. Rillet rounds each line (`providers/rillet/entities/reimbursement.ts`). QuickBooks sends the line amounts unrounded (`providers/quickbooks-online/entities/reimbursement.ts`). Xero refuses such a reimbursement (`providers/xero/entities/reimbursement.ts`).
+2. The `planPaymentPush` TSDoc now says that each provider payment is for the settlement's cash (`sourceAmount`). It also names which payments stay parked.
+3. `isRoundingResidual` no longer checks the payment rate. The foreign-currency gate parks any other rate, with the message `is foreign-currency (rate 1.2)`.
+4. The syncer reads the decimals of each currency once per instance. Before this change, a batch of 2 payments read the currency 2 times. Now it reads it 1 time (scratch proof, not committed).
+5. Each case of the "parks a payment with a rounding residual that %s" table asserts the message of the gate that parks it. The run removed 3 cases that other gates decide before the FX gate: a discount, a write-off and an earlier credit. The case "applies more principal than its cash" stays: its residual passes the FX gate, and the cash gate after it parks the payment.
+6. I1 sends the bill through the real Xero bill syncer, so it needs `stampCutover`: the bill syncer replays only a Posted journal. The fake Xero keeps the bills it gets. I1 asserts that the bill lines total 50.83, the cash that the payment sends.
+7. This record has the correct test counts and this section.
+
+- Red: "parks a payment with a rounding residual that settles a reimbursement" returned `settlements: [{ key: "pay_1", amount: 20.01, … }]`. "… that is in a foreign currency" returned the FX message, not the foreign-currency message.
+- Green: the 2 unit files pass 81 of 81 (39 and 42). The `@carbon/ee` suite passes 3214 tests. The `@carbon/ee` typecheck and conformance pass.
+- Integration: the 4 files pass 39 of 39.
+- A reimbursement with no residual still pushes. The test "keys a single %s settlement by the payment itself" covers this.
+
 ## Outcome
 
-- READY. Commit follows.
+- READY. Two commits are on the branch.

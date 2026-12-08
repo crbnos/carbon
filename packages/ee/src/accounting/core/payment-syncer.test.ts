@@ -226,76 +226,86 @@ describe("planPaymentPush", () => {
     });
   });
 
-  it.each<[string, Partial<Settlement>, Partial<LocalPaymentForPush>]>([
+  // Each case names the gate that parks it, so one parked by the wrong gate
+  // fails.
+  const parkedForFx =
+    "Payment pay_1 has unsupported FX or non-cash principal — outbound FX payment push is not supported";
+  it.each<[string, Partial<Settlement>, Partial<LocalPaymentForPush>, string]>([
     [
       "reaches one minor unit above the cash",
       { appliedAmount: 50.84, sourceAmount: 50.83, fxGainLossAmount: 0.0099 },
-      {}
+      {},
+      parkedForFx
     ],
     // 50.82 − 50.83 is −0.00999999999999801 in binary floating point.
     [
       "reaches one minor unit below the cash",
       { appliedAmount: 50.82, sourceAmount: 50.83, fxGainLossAmount: -0.0099 },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "is more than one minor unit",
       { appliedAmount: 50.85, sourceAmount: 50.83, fxGainLossAmount: 0.0099 },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "reaches one whole unit of a zero-decimal currency",
       { appliedAmount: 1001, sourceAmount: 1000, fxGainLossAmount: 0.4 },
-      { currencyCode: "JPY", currencyDecimalPlaces: 0, totalAmount: 1000 }
+      { currencyCode: "JPY", currencyDecimalPlaces: 0, totalAmount: 1000 },
+      parkedForFx
     ],
     [
       "settles a foreign document",
       { ...residual, fxGainLossAmount: 0.0033, targetExchangeRate: 1.1 },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "is in a foreign currency",
       { ...residual, fxGainLossAmount: 0.0033 },
-      { exchangeRate: 1.2 }
+      { exchangeRate: 1.2 },
+      "Payment pay_1 is foreign-currency (rate 1.2) — outbound FX payment push is not supported in v1"
     ],
     [
       "books an exchange difference of one minor unit",
       { ...residual, fxGainLossAmount: 0.01 },
-      {}
+      {},
+      parkedForFx
     ],
+    // The provider's copy of a reimbursement is not rounded to the document
+    // total: lines of 10.004 and 10.004 leave 20.01 to pay, and the provider
+    // holds 20.00, so the payment would overpay it.
     [
-      "also takes a discount",
-      { ...residual, fxGainLossAmount: 0.0033, discountAmount: 5 },
-      {}
-    ],
-    [
-      "also writes part off",
-      { ...residual, fxGainLossAmount: 0.0033, writeOffAmount: 5 },
-      {}
-    ],
-    [
-      "spends an earlier credit",
+      "settles a reimbursement",
       {
-        ...residual,
-        fxGainLossAmount: 0.0033,
-        sourcePaymentId: "prior-credit"
+        targetPurchaseInvoiceId: null,
+        targetReimbursementId: "reimb-1",
+        appliedAmount: 20.008,
+        sourceAmount: 20.01,
+        fxGainLossAmount: -0.002
       },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "has a zero principal",
       { appliedAmount: 0.0033, sourceAmount: 0, fxGainLossAmount: 0.0033 },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "has no applied amount",
       { appliedAmount: Number.NaN, sourceAmount: 50.83, fxGainLossAmount: 0 },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "has no exchange difference amount",
       { ...residual, fxGainLossAmount: Number.NaN },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "has no principal",
@@ -304,21 +314,28 @@ describe("planPaymentPush", () => {
         sourceAmount: Number.NaN,
         fxGainLossAmount: 0.0033
       },
-      {}
+      {},
+      parkedForFx
     ],
     [
       "is in a currency with no configured decimals",
       { ...residual, fxGainLossAmount: 0.0033 },
-      { currencyDecimalPlaces: null }
+      { currencyDecimalPlaces: null },
+      parkedForFx
     ],
+    // The residual passes the FX gate; the cash gate after it still applies.
     [
       "applies more principal than its cash",
       { ...residual, fxGainLossAmount: 0.0033 },
-      { totalAmount: 50.82 }
+      { totalAmount: 50.82 },
+      "Payment pay_1 settlement principal exceeds its cash total"
     ]
-  ])("parks a payment with a rounding residual that %s", (_, row, payment) => {
-    expect(plan([row], payment)).toEqual({ skip: expect.any(String) });
-  });
+  ])(
+    "parks a payment with a rounding residual that %s",
+    (_, row, payment, skip) => {
+      expect(plan([row], payment)).toEqual({ skip });
+    }
+  );
 
   it("parks the whole payment when one of its settlements cannot be pushed", () => {
     expect(

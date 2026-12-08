@@ -93,6 +93,12 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
    */
   private integrationMetadataPromise?: Promise<unknown>;
 
+  /**
+   * `currency.decimalPlaces` per currency code, read once per syncer instance:
+   * a drain pushes all of its claimed payments through one syncer.
+   */
+  private currencyDecimalPlaces = new Map<string, Promise<number | null>>();
+
   // =================================================================
   // Provider contract
   // =================================================================
@@ -714,25 +720,16 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       .where("companyId", "=", this.companyId)
       .execute();
 
-    // `currency` is scoped by companyGroupId, not companyId.
-    const currency = await this.database
-      .selectFrom("currency")
-      .select("decimalPlaces")
-      .where("code", "=", payment.currencyCode)
-      .where("companyGroupId", "=", (eb) =>
-        eb
-          .selectFrom("company")
-          .select("company.companyGroupId")
-          .where("company.id", "=", this.companyId)
-      )
-      .executeTakeFirst();
+    const currencyDecimalPlaces = await this.getCurrencyDecimalPlaces(
+      payment.currencyCode
+    );
 
     return {
       status: payment.status,
       paymentType: payment.paymentType,
       bankAccount: payment.bankAccount,
       currencyCode: payment.currencyCode,
-      currencyDecimalPlaces: currency?.decimalPlaces ?? null,
+      currencyDecimalPlaces,
       exchangeRate: Number(payment.exchangeRate),
       totalAmount: Number(payment.totalAmount),
       // Kysely's pg driver hands DATE columns back as Date objects (local
@@ -753,6 +750,34 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         writeOffAmount: Number(s.writeOffAmount ?? 0)
       }))
     };
+  }
+
+  /** `currency.decimalPlaces` in the company's group; null when it has none. */
+  private getCurrencyDecimalPlaces(
+    currencyCode: string
+  ): Promise<number | null> {
+    let pending = this.currencyDecimalPlaces.get(currencyCode);
+    if (!pending) {
+      // `currency` is scoped by companyGroupId, not companyId.
+      pending = this.database
+        .selectFrom("currency")
+        .select("decimalPlaces")
+        .where("code", "=", currencyCode)
+        .where("companyGroupId", "=", (eb) =>
+          eb
+            .selectFrom("company")
+            .select("company.companyGroupId")
+            .where("company.id", "=", this.companyId)
+        )
+        .executeTakeFirst()
+        .then((currency) => currency?.decimalPlaces ?? null)
+        .catch((error) => {
+          this.currencyDecimalPlaces.delete(currencyCode);
+          throw error;
+        });
+      this.currencyDecimalPlaces.set(currencyCode, pending);
+    }
+    return pending;
   }
 
   // fetchLocal / mapToRemote / upsertRemote are unused by the bespoke push
@@ -865,9 +890,11 @@ export type PaymentPushPlan =
 
 /**
  * Plan the push of a Carbon-born payment: ONE provider payment per settled
- * document (a multi-document payment fans out to N provider payments, each for
- * its settlement's appliedAmount). Discounted, credit-funded and FX payments
- * remain parked as Skipped (documented follow-ups).
+ * document (a multi-document payment fans out to N provider payments), each
+ * for its settlement's cash (`sourceAmount`). A same-currency bill or invoice
+ * settlement whose applied amount differs from its cash by a rounding residual
+ * under one minor unit pushes. FX, discounted, written-off and credit-funded
+ * payments stay parked as Skipped, as does a residual on a reimbursement.
  *
  * One mapping row per settlement makes the fan-out RESUMABLE: each
  * pushed provider payment is linked immediately, so a failure on
@@ -908,13 +935,15 @@ export function planPaymentPush(
     };
   }
   // At rate 1 the only gap between applied and cash is rounding: a full
-  // payment applies the base balance, which rounds to the cash amount.
-  // `round` drops the float noise, so a gap of 0.01 counts as 1 minor unit.
+  // payment applies the base balance, which rounds to the cash amount. The
+  // payment's own rate is parked by the foreign-currency gate below. A
+  // reimbursement's provider copy is not rounded to its total, so its gap
+  // stays parked. `round` drops the float noise: 0.01 is 1 minor unit.
   const { currencyDecimalPlaces } = payment;
   const minorUnits = (amount: number, decimals: number) =>
     round(Math.abs(amount) * 10 ** decimals);
   const isRoundingResidual = (s: LocalPaymentForPush["settlements"][number]) =>
-    payment.exchangeRate === 1 &&
+    s.targetReimbursementId === null &&
     currencyDecimalPlaces !== null &&
     minorUnits(s.appliedAmount - s.sourceAmount, currencyDecimalPlaces) < 1 &&
     minorUnits(s.fxGainLossAmount, currencyDecimalPlaces) < 1;
