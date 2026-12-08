@@ -56,6 +56,27 @@ export type ComputePlanningOrdersInput = {
   params: PlanningSizingParams;
 };
 
+/**
+ * Whether an item's demand forecast counts as its demand. Fixed Reorder
+ * Quantity and Maximum Quantity order when projected stock falls under the
+ * reorder point, from real demand only: a forecast on such an item stays
+ * saved but plans nothing. Demand a parent passes down is real demand to the
+ * child, whatever the child's policy. The planning RPCs apply the same rule
+ * in SQL (20261208120000_reorder-point-policies-ignore-demand-forecasts.sql).
+ */
+export const FORECAST_IGNORING_POLICIES = [
+  "Fixed Reorder Quantity",
+  "Maximum Quantity"
+] as const;
+
+export function planDemandForecast(
+  reorderingPolicy: string | null | undefined
+): boolean {
+  return !(FORECAST_IGNORING_POLICIES as readonly unknown[]).includes(
+    reorderingPolicy
+  );
+}
+
 /** Away-from-zero ceil to the next multiple (float-artifact-immune). */
 const ceilToMultiple = (value: number, multiple: number): number =>
   round(value / multiple, 0, RoundingMode.Up) * multiple;
