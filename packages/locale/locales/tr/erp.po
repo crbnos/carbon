@@ -13760,37 +13760,22 @@ msgstr "Partinin iş emirleri kontrol edilemedi"
 msgid "Failed to convert image"
 msgstr "Resim dönüştürme başarısız oldu"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Varlık sınıfı oluşturulamadı: {0}"
+msgid "Failed to create asset class"
+msgstr "Varlık sınıfı oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "Sarf malzemesi oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Maliyet Merkezi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Müşteri portalı oluşturulamadı: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Müşteri durumunun oluşturulması başarısız oldu: {0}"
+msgid "Failed to create customer status"
+msgstr "Müşteri durumu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Müşteri türü oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Müşteri oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Departmanı oluşturulamadı: {0}"
+msgid "Failed to create customer type"
+msgstr "Müşteri türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13799,37 +13784,6 @@ msgstr "Başarısız oldu hata modu oluşturulması: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "Ölçüm aleti türü oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Ürün grubu oluşturulamadı: {0}"
-
-msgid "Failed to create location"
-msgstr "Lokasyon oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Malzeme boyutu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Yüzey işlemi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Malzeme formu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Malzeme kalitesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Ana malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Malzeme tipi oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13843,13 +13797,6 @@ msgid "Failed to create part"
 msgstr "Parça oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Ödeme koşulu oluşturulamadı: {0}"
-
-msgid "Failed to create process"
-msgstr "Proses oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "İade sebebi oluşturma başarısız oldu: {0}"
 
@@ -13857,17 +13804,14 @@ msgstr "İade sebebi oluşturma başarısız oldu: {0}"
 msgid "Failed to create service: {0}"
 msgstr "Hizmet oluşturma başarısız: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Tedarikçi aşaması oluşturulamadı: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Tedarikçi ilgili kişisi oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Tedarikçi oluşturulamadı: {0}"
+msgid "Failed to create supplier location"
+msgstr "Tedarikçi lokasyonu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Vergi otoritesi oluşturulamadı: {0}"
+msgid "Failed to create supplier type"
+msgstr "Tedarikçi türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13886,9 +13830,6 @@ msgstr "Araç oluşturulamadı: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhook oluşturulamadı: {0}"
-
-msgid "Failed to create work center"
-msgstr "İş merkezi oluşturulamadı"
 
 msgid "Failed to delete file from old location"
 msgstr "Eski konumdan dosya silinemedi"

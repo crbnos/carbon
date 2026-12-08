@@ -13760,37 +13760,22 @@ msgstr "배치의 작업 지시를 확인하지 못했습니다"
 msgid "Failed to convert image"
 msgstr "이미지 전환 실패"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "자산 클래스 생성 실패: {0}"
+msgid "Failed to create asset class"
+msgstr "자산 클래스 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "소모품 생성 실패: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "원가 센터 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "고객 포털 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "고객 상태 생성 실패: {0}"
+msgid "Failed to create customer status"
+msgstr "고객 상태 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "고객 유형 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "고객 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "부서 생성 실패: {0}"
+msgid "Failed to create customer type"
+msgstr "고객 유형 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13799,37 +13784,6 @@ msgstr "고장 모드 생성 실패: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "계측기 유형 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "품목 그룹 생성 실패: {0}"
-
-msgid "Failed to create location"
-msgstr "사업장 생성 실패"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "자재 차원 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "표면 처리 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "자재 형태 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "재질 등급 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "자재 재질 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "자재 유형 생성 실패: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13843,13 +13797,6 @@ msgid "Failed to create part"
 msgstr "부품 생성 실패"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "지불 조건 생성 실패: {0}"
-
-msgid "Failed to create process"
-msgstr "공법 생성 실패"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "반품 사유 생성 실패: {0}"
 
@@ -13857,17 +13804,14 @@ msgstr "반품 사유 생성 실패: {0}"
 msgid "Failed to create service: {0}"
 msgstr "서비스 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "공급업체 단계 생성에 실패했습니다: {0}"
+msgid "Failed to create supplier contact"
+msgstr "공급업체 담당자 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "공급업체 생성 실패: {0}"
+msgid "Failed to create supplier location"
+msgstr "공급업체 사업장 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "세금 당국을 생성하지 못했습니다: {0}"
+msgid "Failed to create supplier type"
+msgstr "공급업체 유형 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13886,9 +13830,6 @@ msgstr "공구 생성 실패: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "웹훅 생성 실패: {0}"
-
-msgid "Failed to create work center"
-msgstr "작업장 생성 실패"
 
 msgid "Failed to delete file from old location"
 msgstr "이전 위치에서 파일 삭제 실패"

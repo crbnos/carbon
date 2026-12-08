@@ -13760,37 +13760,22 @@ msgstr "バッチの製造指図を確認できませんでした"
 msgid "Failed to convert image"
 msgstr "画像の変換に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "資産クラスの作成に失敗しました: {0}"
+msgid "Failed to create asset class"
+msgstr "資産クラスの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "消耗品の作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "原価センターの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "顧客ポータルの作成に失敗しました: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "得意先ステータスの作成に失敗しました: {0}"
+msgid "Failed to create customer status"
+msgstr "得意先ステータスの作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "得意先タイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "得意先の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "部門の作成に失敗しました: {0}"
+msgid "Failed to create customer type"
+msgstr "得意先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13799,37 +13784,6 @@ msgstr "失敗モードの作成に失敗しました: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "測定器タイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "アイテムグループの作成に失敗しました: {0}"
-
-msgid "Failed to create location"
-msgstr "拠点の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "マテリアルディメンションの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "表面処理の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "マテリアルフォームの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "材料グレードの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "素材の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "マテリアルタイプの作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13843,13 +13797,6 @@ msgid "Failed to create part"
 msgstr "部品の作成に失敗"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "支払条件を作成できませんでした: {0}"
-
-msgid "Failed to create process"
-msgstr "工法の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "返品理由 {0} を作成できませんでした"
 
@@ -13857,17 +13804,14 @@ msgstr "返品理由 {0} を作成できませんでした"
 msgid "Failed to create service: {0}"
 msgstr "サービスの作成に失敗しました: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "仕入先段階の作成に失敗しました: {0}"
+msgid "Failed to create supplier contact"
+msgstr "仕入先の担当者の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "仕入先を作成できませんでした: {0}"
+msgid "Failed to create supplier location"
+msgstr "仕入先拠点の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "税当局の作成に失敗しました：{0}"
+msgid "Failed to create supplier type"
+msgstr "仕入先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13886,9 +13830,6 @@ msgstr "ツール作成に失敗しました: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhookを作成できませんでした: {0}"
-
-msgid "Failed to create work center"
-msgstr "作業区の作成に失敗"
 
 msgid "Failed to delete file from old location"
 msgstr "古い場所からファイルを削除できませんでした"

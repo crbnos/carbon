@@ -13760,37 +13760,22 @@ msgstr "Die Aufträge des Loses konnten nicht überprüft werden"
 msgid "Failed to convert image"
 msgstr "Fehler beim Konvertieren des Bildes"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Anlagenklasse konnte nicht erstellt werden: {0}"
+msgid "Failed to create asset class"
+msgstr "Anlagenklasse konnte nicht erstellt werden"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "Fehler beim Erstellen des Verbrauchsmaterials: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Kostenstelle konnte nicht erstellt werden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Fehler beim Erstellen des Kundenportals: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Fehler beim Erstellen des Kundenstatus: {0}"
+msgid "Failed to create customer status"
+msgstr "Kundenstatus konnte nicht erstellt werden"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Fehler beim Erstellen des Kundentyps: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Fehler beim Erstellen des Kunden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Fehler beim Erstellen der Abteilung: {0}"
+msgid "Failed to create customer type"
+msgstr "Kundentyp konnte nicht erstellt werden"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13799,37 +13784,6 @@ msgstr "Fehler beim Erstellen des Fehlermodus: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "Prüfmittelart konnte nicht erstellt werden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Fehler beim Erstellen der Artikelgruppe: {0}"
-
-msgid "Failed to create location"
-msgstr "Standort konnte nicht erstellt werden"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Fehler beim Erstellen der Materialdimension: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Oberflächenbehandlung konnte nicht erstellt werden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Fehler beim Erstellen des Materialformulars: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Werkstoffgüte konnte nicht erstellt werden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Grundwerkstoff konnte nicht erstellt werden: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Fehler beim Erstellen des Materialtyps: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13843,13 +13797,6 @@ msgid "Failed to create part"
 msgstr "Teil konnte nicht erstellt werden"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Zahlungsbedingung konnte nicht erstellt werden: {0}"
-
-msgid "Failed to create process"
-msgstr "Verfahren konnte nicht erstellt werden"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Fehler beim Erstellen des Rückgabegrunds: {0}"
 
@@ -13857,17 +13804,14 @@ msgstr "Fehler beim Erstellen des Rückgabegrunds: {0}"
 msgid "Failed to create service: {0}"
 msgstr "Fehler beim Erstellen der Dienstleistung: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Lieferantenphase konnte nicht erstellt werden: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Lieferantenkontakt konnte nicht erstellt werden"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Fehler beim Erstellen des Lieferanten: {0}"
+msgid "Failed to create supplier location"
+msgstr "Lieferantenstandort konnte nicht erstellt werden"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Fehler beim Erstellen der Steuerbehörde: {0}"
+msgid "Failed to create supplier type"
+msgstr "Lieferantentyp konnte nicht erstellt werden"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13886,9 +13830,6 @@ msgstr "Fehler beim Erstellen des Werkzeugs: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Fehler beim Erstellen des Webhooks: {0}"
-
-msgid "Failed to create work center"
-msgstr "Arbeitsplatz konnte nicht erstellt werden"
 
 msgid "Failed to delete file from old location"
 msgstr "Fehler beim Löschen der Datei vom alten Speicherort"
