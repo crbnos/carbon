@@ -34,17 +34,21 @@ import { SlideAnnotator } from "./SlideAnnotator";
 const SLIDE_CARD_WIDTH = "w-40";
 const SLIDE_IMAGE_HEIGHT = "h-28";
 
-// File-input accept for 3D model slides — everything the ModelViewer can parse
-// client-side (STEP additionally gets converted to GLB by the assembler service).
+/**
+ * File-input accept for 3D model slides — everything the ModelViewer can parse
+ * client-side (STEP additionally gets converted to GLB by the assembler service).
+ */
 export const MODEL_FILE_ACCEPT = supportedModelTypes
   .map((type) => `.${type}`)
   .join(",");
 
-// Upload a 3D model file for a step slide: the raw file goes to the private bucket
-// under the models prefix, then the model-upload API registers the modelUpload row —
-// `convert` also starts the assembler's STEP → GLB conversion (best-effort, so the
-// slide still works via client-side parsing when the assembler is unavailable).
-// Returns the new modelUpload id, or null on failure.
+/**
+ * Upload a 3D model file for a step slide: the raw file goes to the private bucket
+ * under the models prefix, then the model-upload API registers the modelUpload row —
+ * `convert` also starts the assembler's STEP → GLB conversion (best-effort, so the
+ * slide still works via client-side parsing when the assembler is unavailable).
+ * Returns the new modelUpload id, or null on failure.
+ */
 export async function uploadStepSlideModel(
   carbon: SupabaseClient<Database>,
   companyId: string,
@@ -91,10 +95,12 @@ type SlideModelMeta = {
   processingStatus: string | null;
 };
 
-// Display metadata for the model slides (name, thumbnail, conversion status), fetched
-// client-side so the editors don't have to thread a modelUpload join through their
-// loaders. Re-polls while a STEP → GLB conversion is in flight so the "Converting…"
-// badge resolves without a reload.
+/**
+ * Display metadata for the model slides (name, thumbnail, conversion status), fetched
+ * client-side so the editors don't have to thread a modelUpload join through their
+ * loaders. Re-polls while a STEP → GLB conversion is in flight so the "Converting…"
+ * badge resolves without a reload.
+ */
 export function useSlideModels(slides: EditorSlide[]) {
   const { carbon } = useCarbon();
   const [models, setModels] = useState<Record<string, SlideModelMeta>>({});
@@ -144,9 +150,11 @@ export function useSlideModels(slides: EditorSlide[]) {
   return models;
 }
 
-// Read-only numbered pin overlay for an annotated image slide. Absolutely
-// positioned, so the caller must be a `relative` container sized to the image.
-// Shared by the slide cards below and the Bill of Process preview.
+/**
+ * Read-only numbered pin overlay for an annotated image slide. Absolutely
+ * positioned, so the caller must be a `relative` container sized to the image.
+ * Shared by the slide cards below and the Bill of Process preview.
+ */
 export function SlidePinOverlay({ pins }: { pins: SlideAnnotation[] }) {
   return pins.map((pin, i) => (
     <span
@@ -163,13 +171,15 @@ export function SlidePinOverlay({ pins }: { pins: SlideAnnotation[] }) {
   ));
 }
 
-// Presentational slides grid — header + "Add slide" / "Add model" + cards. An image
-// slide shows the picture with its numbered pins; a model slide shows the 3D model's
-// thumbnail (or a placeholder) with a 3D badge — pins are image-only. Shared by the
-// create form (draft buffer, attached after the step is saved) and the edit form
-// (persisted immediately via the slide routes). Used by both the item method editor
-// (BillOfProcess) and the job editor (JobBillOfProcess). See
-// .ai/specs/implemented/2026-07-14-mes-execution-views.md §4.
+/**
+ * Presentational slides grid — header + "Add slide" / "Add model" + cards. An image
+ * slide shows the picture with its numbered pins; a model slide shows the 3D model's
+ * thumbnail (or a placeholder) with a 3D badge — pins are image-only. Shared by the
+ * create form (draft buffer, attached after the step is saved) and the edit form
+ * (persisted immediately via the slide routes). Used by both the item method editor
+ * (BillOfProcess) and the job editor (JobBillOfProcess). See
+ * .ai/specs/implemented/2026-07-14-mes-execution-views.md §4.
+ */
 export function SlidesEditor({
   slides,
   isDisabled,

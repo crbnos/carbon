@@ -520,7 +520,7 @@ describe("a configuration parameter", () => {
       id,
       name: "Taken"
     });
-    expect(otherItem.error).not.toBeNull();
+    expect(otherItem.error).toMatchObject({ category: "notFound" });
     expect(await groupsOf(company)).toMatchObject([{ id, name: "Size" }]);
 
     const renamed = await items.upsertConfigurationParameterGroup(ctx, {

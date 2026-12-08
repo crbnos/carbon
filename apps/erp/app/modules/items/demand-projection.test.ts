@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { mergeDemandProjections } from "./demand-projection";
+import { mergeDemandProjections } from "./items.service";
 
 const forecast = (periodId: string, forecastQuantity: number | null) => ({
   id: `df_${periodId}`,

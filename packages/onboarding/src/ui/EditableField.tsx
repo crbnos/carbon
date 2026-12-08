@@ -8,10 +8,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useCanEdit, useHubActions } from "./state";
 
-// A fill-in field: editable by Carbon staff, read-only for the customer. The
-// value is the per-company override (fieldValue) or the code default. Saves on
-// blur via the hub store — this is how a hub gets tailored per account. canEdit
-// and the save path come from the store, so callers pass only the field itself.
+/**
+ * A fill-in field: editable by Carbon staff, read-only for the customer. The
+ * value is the per-company override (fieldValue) or the code default. Saves on
+ * blur via the hub store — this is how a hub gets tailored per account. canEdit
+ * and the save path come from the store, so callers pass only the field itself.
+ */
 export function EditableField({
   fieldKey,
   value,

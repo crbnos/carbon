@@ -39,6 +39,17 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - Write the body of a thrown 4xx `Response` for a person: it is shown on the route error screen (`routeErrorCopy`). Never pass a database or provider error as the body.
 - A redirect is control flow; log nothing.
 
+## Comments
+
+- A comment says why, never what. The code already says what it does.
+- Give every export a reader may call a TSDoc block (`/** … */`): editors and the API docs show it.
+- Open the block with one summary line for the caller.
+- Add `@param name - …` only where the name and type do not say it, `@returns` only when the result is not obvious, and `@throws` whenever it throws.
+- Write a `//` comment only inside a body, on a line whose reason is not obvious.
+- Never write a comment that restates the code, or leave commented-out code: git keeps the old version.
+- Never put a ticket number or a date in a comment: they rot. The commit message holds them.
+- `export-comment-tsdoc` fails a `//` comment directly above an export. Directives (`// @ts-`, `// oxlint-`, `// eslint-`, `// SPDX`) are not comments.
+
 ## Never
 
 - Never use `npm`.
@@ -58,7 +69,8 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - `no-raw-redirect`: redirect with `@carbon/utils/redirect`.
 - `no-duplicated-app-file`: a component or hook both apps need lives in a package.
 - `no-state-copy-of-loader-data`: no `useState` seeded from loader data.
-- `module-shape`: no barrel, one file set per module.
+- `module-shape`: no barrel, one file set per module, and no other top-level file in a module.
+- `export-comment-tsdoc`: a comment on an export is a TSDoc block.
 - `no-console` (oxlint): no `console.*` outside terminal tools.
 
 ## See also

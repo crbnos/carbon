@@ -4,6 +4,12 @@
 
 import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
+import {
+  quoteStatus,
+  salesOrderStatus,
+  salesReturnOrderStatus,
+  salesRfqStatus
+} from "@carbon/database/lifecycle";
 import { equals, round } from "@carbon/database/precision";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import {
@@ -65,7 +71,9 @@ export function withContractRead(gate: PageGate): PageGate[] {
   return CONTRACT_READ_GATE.map((read) => ({ ...gate, ...read }));
 }
 
-// Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const KPIs = [
   {
     key: "quoteCount",
@@ -429,7 +437,9 @@ export const priceResolutionInputValidator = z.object({
   configuration: z.record(z.string(), z.unknown()).optional()
 });
 
-// One step of how a price was resolved — the shape of PriceTraceStep (types.ts).
+/**
+ * One step of how a price was resolved — the shape of PriceTraceStep (types.ts).
+ */
 export const priceTraceStepValidator = z.object({
   step: z.string(),
   source: z.string(),
@@ -440,8 +450,10 @@ export const priceTraceStepValidator = z.object({
   label: z.string().optional()
 });
 
-// A Configuration rule prices one configurable item's parameter values
-// (`configurationPrices`) and has no discount or markup of its own.
+/**
+ * A Configuration rule prices one configurable item's parameter values
+ * (`configurationPrices`) and has no discount or markup of its own.
+ */
 export const pricingRuleTypes = [
   "Discount",
   "Markup",
@@ -918,19 +930,13 @@ export const salesOrderStatusType = [
   "Closed"
 ] as const;
 
-// Sales orders in these statuses can still receive/fulfill a job — i.e. a job
-// may be linked to one of their lines. The terminal statuses (Completed,
-// Invoiced, Cancelled, Closed) are excluded. Used when offering sales order
-// lines to link a job to (see getOpenSalesOrderLinesForItem).
-export const OPEN_SALES_ORDER_STATUSES = [
-  "Draft",
-  "Needs Approval",
-  "Confirmed",
-  "In Progress",
-  "To Ship and Invoice",
-  "To Ship",
-  "To Invoice"
-] as const;
+/**
+ * Sales orders in these statuses can still receive/fulfill a job — i.e. a job
+ * may be linked to one of their lines. The terminal statuses (Completed,
+ * Invoiced, Cancelled, Closed) are excluded. Used when offering sales order
+ * lines to link a job to (see getOpenSalesOrderLinesForItem).
+ */
+export const OPEN_SALES_ORDER_STATUSES = salesOrderStatus.sets.open;
 
 /**
  * True for terminal statuses (Completed, Invoiced, Cancelled, Closed) — and for
@@ -1222,10 +1228,12 @@ export const salesRfqLineValidator = z.object({
   modelUploadId: zfd.text(z.string().optional())
 });
 
-// The `convert` server function derives every financial field (net unit price,
-// shipping, add-ons) from the canonical quoteLinePrice rows server-side. These
-// money fields are UI/display only and are NOT trusted as an input to quote
-// conversion — only `quantity` (the selected quantity break) is authoritative.
+/**
+ * The `convert` server function derives every financial field (net unit price,
+ * shipping, add-ons) from the canonical quoteLinePrice rows server-side. These
+ * money fields are UI/display only and are NOT trusted as an input to quote
+ * conversion — only `quantity` (the selected quantity break) is authoritative.
+ */
 export const selectedLineSchema = z.object({
   addOn: z.number().optional(),
   convertedAddOn: z.number().optional(),
@@ -1241,7 +1249,7 @@ export const selectedLineSchema = z.object({
 
 export const selectedLinesValidator = z.record(z.string(), selectedLineSchema);
 
-// Quote lead-time prediction — a JSON body (not FormData), so plain zod.
+/** Quote lead-time prediction — a JSON body (not FormData), so plain zod. */
 export const quoteLeadTimeValidator = z.object({
   // Each quantity runs two full scheduling simulations; cap the per-request work.
   quantities: z.array(z.number().positive()).min(1).max(50),
@@ -1252,8 +1260,10 @@ export const quoteLeadTimeValidator = z.object({
     .nullable()
 });
 
-// A sales order line's delivery date check — a JSON body (not FormData), so
-// plain zod. The fields are the line's as the form holds them before a save.
+/**
+ * A sales order line's delivery date check — a JSON body (not FormData), so
+ * plain zod. The fields are the line's as the form holds them before a save.
+ */
 export const deliveryDateCheckValidator = z.object({
   salesOrderLineId: z.string().optional().nullable(),
   salesOrderLineType: z.enum(salesOrderLineType),
@@ -1264,20 +1274,29 @@ export const deliveryDateCheckValidator = z.object({
   promisedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
-// Sales Order Locked Status
-export const SALES_ORDER_LOCKED_STATUSES = [
-  "To Ship and Invoice",
-  "To Ship",
-  "To Invoice",
-  "Completed",
-  "Cancelled",
-  "Closed"
-] as const;
+/** At most this many quantity breaks are checked in one request. */
+const QUOTE_DELIVERY_CHECK_MAX_ENTRIES = 100;
+
+export const quoteDeliveryDateCheckValidator = z.object({
+  quoteId: z.string().min(1),
+  entries: z
+    .array(
+      z.object({
+        quoteLineId: z.string().min(1),
+        quantity: z.number().positive(),
+        // The lead time as the quote shows it; omitted, the saved one. Bounded
+        // by what `quoteLinePrice.leadTime`, NUMERIC(10,5), can store.
+        leadTime: z.number().min(0).lt(100_000).optional()
+      })
+    )
+    .min(1)
+    .max(QUOTE_DELIVERY_CHECK_MAX_ENTRIES)
+});
+
+export const SALES_ORDER_LOCKED_STATUSES = salesOrderStatus.sets.locked;
 
 export function isSalesOrderLocked(status: string | null | undefined): boolean {
-  return SALES_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof SALES_ORDER_LOCKED_STATUSES)[number]
-  );
+  return salesOrderStatus.is("locked", status);
 }
 
 /**
@@ -1288,14 +1307,12 @@ export const salesRuleAcknowledgementValidator = z.object({
   acknowledged: zfd.checkbox({ trueValue: "true" })
 });
 
-// Sales RFQ Locked Status
 export function isSalesRfqLocked(status: string | null | undefined): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return salesRfqStatus.is("locked", status);
 }
 
-// Quote Locked Status
 export function isQuoteLocked(status: string | null | undefined): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return quoteStatus.is("locked", status);
 }
 
 // -----------------------------------------------------------------------------
@@ -1393,9 +1410,11 @@ export const salesReturnOrderStatusType = [
   "Cancelled"
 ] as const;
 
-// Picker subset of the DB `disposition` enum for RMA lines — same
-// commented-subset technique as `disposition` in quality.models.ts. Scrap and
-// Rework are set via Issue escalation, not directly.
+/**
+ * Picker subset of the DB `disposition` enum for RMA lines — same
+ * commented-subset technique as `disposition` in quality.models.ts. Scrap and
+ * Rework are set via Issue escalation, not directly.
+ */
 export const salesReturnDispositionType = [
   // "Conditional Acceptance",
   // "Deviation Accepted",
@@ -1410,17 +1429,13 @@ export const salesReturnDispositionType = [
   "Use As Is"
 ] as const;
 
-export const SALES_RETURN_ORDER_LOCKED_STATUSES = [
-  "Completed",
-  "Cancelled"
-] as const;
+export const SALES_RETURN_ORDER_LOCKED_STATUSES =
+  salesReturnOrderStatus.sets.locked;
 
 export function isSalesReturnOrderLocked(
   status: string | null | undefined
 ): boolean {
-  return SALES_RETURN_ORDER_LOCKED_STATUSES.includes(
-    status as (typeof SALES_RETURN_ORDER_LOCKED_STATUSES)[number]
-  );
+  return salesReturnOrderStatus.is("locked", status);
 }
 
 export const returnReasonValidator = z.object({
@@ -1535,8 +1550,10 @@ export const salesReturnOrderDispositionValidator = z.object({
   })
 });
 
-// Credit dialog: repeatable per-line quantity rows (same encoding as
-// selectedLines in purchasing.models.ts — a JSON-encoded field)
+/**
+ * Credit dialog: repeatable per-line quantity rows (same encoding as
+ * selectedLines in purchasing.models.ts — a JSON-encoded field)
+ */
 export const salesReturnOrderCreditValidator = z.object({
   lines: z
     .string()

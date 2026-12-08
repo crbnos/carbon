@@ -282,7 +282,7 @@ describe("CarbonFlagsProvider", () => {
     doc = '{"flags":{"x":{"state":"MAYBE"}}}';
     etag = '"v2"';
     await provider.refresh();
-    expect(provider.lastError).toBeDefined();
+    expect(provider.lastError).toBe("invalid flagd flag configuration");
     expect(await read("cmp_123")).toBe(true);
   });
 

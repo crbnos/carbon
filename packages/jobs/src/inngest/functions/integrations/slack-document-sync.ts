@@ -176,7 +176,7 @@ export const slackDocumentTaskUpdateFunction = inngest.createFunction(
       documentType: DocumentType;
       documentId: string;
       companyId: string;
-      taskType: "investigation" | "action" | "approval";
+      taskType: "investigation" | "action" | "approval" | "review";
       taskName: string;
       status: string;
       assignee?: string | null;

@@ -141,8 +141,12 @@ test("close waits for an in-flight period writer and evaluates its committed che
     release.resolve();
     await writing;
     const result = await closing;
-    expect(result.data).toBeNull();
-    expect(result.error).not.toBeNull();
+    expect(result).toEqual({
+      data: null,
+      error: expect.objectContaining({
+        message: '"Post draft journals" has unresolved blocking issues'
+      })
+    });
     expect(
       await db
         .selectFrom("accountingPeriod")
@@ -269,8 +273,13 @@ test("close can instantiate checklist tasks while holding its period lock and re
       error: null
     });
     const rejectedPosting = await postingResult;
-    expect(rejectedPosting.data).toBeNull();
-    expect(rejectedPosting.error).not.toBeNull();
+    expect(rejectedPosting).toMatchObject({
+      data: null,
+      error: {
+        code: "P0001",
+        message: "Accounting period is closed for posting date 2026-09-15"
+      }
+    });
     expect(
       await db
         .selectFrom("journal")

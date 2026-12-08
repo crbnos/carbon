@@ -32,8 +32,10 @@ function tagText(block: string, tag: string): string | null {
   return text !== undefined ? unescapeXml(text.trim()) : null;
 }
 
-// Keeps feed order (newest first). Items without a guid, title or link are
-// skipped: they cannot be dispatched or ledgered.
+/**
+ * Keeps feed order (newest first). Items without a guid, title or link are
+ * skipped: they cannot be dispatched or ledgered.
+ */
 export function parseChangelogFeed(xml: string): ChangelogFeedEntry[] {
   const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
   const entries: ChangelogFeedEntry[] = [];
@@ -57,8 +59,10 @@ export function parseChangelogFeed(xml: string): ChangelogFeedEntry[] {
   return entries;
 }
 
-// An empty ledger means the dispatcher has never run: record every entry
-// without sending, or the first run would mail the whole back-catalogue.
+/**
+ * An empty ledger means the dispatcher has never run: record every entry
+ * without sending, or the first run would mail the whole back-catalogue.
+ */
 export function planDispatch(
   entries: ChangelogFeedEntry[],
   ledgeredGuids: Set<string>,
@@ -71,15 +75,17 @@ export function planDispatch(
   };
 }
 
-// "04 Sep 2026 00:00:00 GMT" → "04 Sep 2026".
+/** "04 Sep 2026 00:00:00 GMT" → "04 Sep 2026". */
 export function displayDate(pubDate: string | null): string | undefined {
   if (!pubDate) return undefined;
   const day = pubDate.slice(0, 11).trim();
   return day.length > 0 ? day : undefined;
 }
 
-// Subject and plain-text part of an entry email; the HTML part is
-// ChangelogEntryEmail.
+/**
+ * Subject and plain-text part of an entry email; the HTML part is
+ * ChangelogEntryEmail.
+ */
 export function entryEmailContent(
   entry: ChangelogFeedEntry,
   manageUrl: string

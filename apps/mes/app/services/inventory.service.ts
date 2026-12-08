@@ -654,10 +654,12 @@ export async function getPickedTrackedEntitiesForMaterial(
   return [...byEntity.values()];
 }
 
-// Thin wrapper over the post-inventory-adjustment operation — the same
-// unified write path the ERP uses. It books the item ledger, cost layers, and
-// the GL journal (Provisional before the accounting cutover, Posted after) in
-// one transaction, and owns the insufficient-quantity guard.
+/**
+ * Thin wrapper over the post-inventory-adjustment operation — the same
+ * unified write path the ERP uses. It books the item ledger, cost layers, and
+ * the GL journal (Provisional before the accounting cutover, Posted after) in
+ * one transaction, and owns the insufficient-quantity guard.
+ */
 export async function insertManualInventoryAdjustment(
   client: SupabaseClient<Database>,
   inventoryAdjustment: z.infer<typeof inventoryAdjustmentValidator> & {

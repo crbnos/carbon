@@ -7,6 +7,7 @@ import type { DocumentTemplateType } from "../schema";
 import { issueTexts } from "./issue";
 import { jobTravelerTexts } from "./jobTraveler";
 import { packingSlipTexts } from "./packingSlip";
+import { productionRecordTexts } from "./productionRecord";
 import { purchaseOrderTexts } from "./purchaseOrder";
 import { purchaseReturnOrderTexts } from "./purchaseReturnOrder";
 import { purchasingRfqTexts } from "./purchasingRfq";
@@ -22,6 +23,7 @@ import { HIDEABLE_KINDS } from "./types";
 export * from "./issue";
 export * from "./jobTraveler";
 export * from "./packingSlip";
+export * from "./productionRecord";
 export * from "./purchaseOrder";
 export * from "./purchaseReturnOrder";
 export * from "./purchasingRfq";
@@ -93,6 +95,7 @@ export const TEXT_CATALOG: TextCatalog = {
   packingSlip: packingSlipTexts,
   stockTransfer: stockTransferTexts,
   jobTraveler: jobTravelerTexts,
+  productionRecord: productionRecordTexts,
   issue: issueTexts,
   trackingLabel: trackingLabelTexts
 };

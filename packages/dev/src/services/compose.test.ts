@@ -377,6 +377,27 @@ describe("shared edge runtime", () => {
     );
   });
 
+  it("drops a gateway connection before its upstream closes it", () => {
+    // PostgREST closes an idle connection at 60 s and Node at 5 s; one the
+    // gateway reuses as it closes fails "connection termination".
+    const clusters = read("envoy/cds.template.yaml")
+      .split(/\n {2}- '@type'/)
+      .slice(1);
+    expect(clusters).toHaveLength(8);
+    for (const cluster of clusters) {
+      expect(cluster).toMatch(/idle_timeout: [1-4]s\n/);
+    }
+  });
+
+  it("sends a HEAD to PostgREST on a connection used once, as PostgREST closes it after", () => {
+    expect(read("envoy/lds.template.yaml")).toMatch(
+      /- name: rest-v1-protected-head\n\s+match:\n\s+prefix: \/rest\/v1\/\n\s+headers:\n\s+- name: :method\n\s+string_match:\n\s+exact: HEAD\n\s+route:\n\s+cluster: rest_head\n[\s\S]*?- name: rest-v1-protected\n/
+    );
+    expect(read("envoy/cds.template.yaml")).toMatch(
+      /name: rest_head\n[\s\S]*?max_requests_per_connection: 1\n[\s\S]*?address: local-postgrest/
+    );
+  });
+
   it("names a copy after its content", () => {
     const dir = mkdtempSync(join(tmpdir(), "crbn-digest-"));
     try {

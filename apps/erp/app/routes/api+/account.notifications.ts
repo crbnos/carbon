@@ -19,7 +19,7 @@ import { data } from "react-router";
 import { notificationPreferenceValidator } from "~/modules/users/users.models";
 import { upsertNotificationPreference } from "~/modules/users/users.service";
 
-// Data and writes for the Notifications pane of the account settings modal.
+/** Data and writes for the Notifications pane of the account settings modal. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(request);
 

@@ -222,8 +222,12 @@ describe("goods-in inspection hold worst cases", () => {
       stripes: [{ projectId: null, quantity: -10 }]
     });
 
-    expect((await decide(lotId, "Partial", 4)).error).not.toBeNull();
-    expect((await decide(lotId, "Accept")).error).not.toBeNull();
+    expect((await decide(lotId, "Partial", 4)).error).toMatchObject({
+      message: "This lot is already decided."
+    });
+    expect((await decide(lotId, "Accept")).error).toMatchObject({
+      message: "This lot is already decided."
+    });
     expect(await statusOf(lotId)).toBe("Failed");
 
     const retry = await decide(lotId, "Reject");
@@ -236,8 +240,12 @@ describe("goods-in inspection hold worst cases", () => {
   test("an accepted lot refuses a later Partial or Reject and keeps its stock", async () => {
     const { lotId } = await receiveInto("b");
     expect((await decide(lotId, "Accept")).error).toBeNull();
-    expect((await decide(lotId, "Partial", 4)).error).not.toBeNull();
-    expect((await decide(lotId, "Reject")).error).not.toBeNull();
+    expect((await decide(lotId, "Partial", 4)).error).toMatchObject({
+      message: "This lot is already decided."
+    });
+    expect((await decide(lotId, "Reject")).error).toMatchObject({
+      message: "This lot is already decided."
+    });
     expect(await statusOf(lotId)).toBe("Passed");
     expect(await stripesAt(unitOf("b"))).toEqual({ "": 10 });
     expect(await lotMoves(lotId)).toEqual([]);
@@ -671,7 +679,7 @@ describe("goods-in inspection hold worst cases", () => {
         .where("id", "=", unitOf("spn"))
         .where("companyId", "=", f.companyId)
         .execute()
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject([{ numUpdatedRows: 1n }]);
     const unit = await f.db
       .selectFrom("storageUnit")
       .select("active")
@@ -813,7 +821,10 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(again.error).not.toBeNull();
+    expect(again.error).toMatchObject({
+      category: "rule",
+      message: "This lot is already partly accepted. Its NCR decides the rest."
+    });
     expect(
       await f.db
         .selectFrom("nonConformanceInspection")

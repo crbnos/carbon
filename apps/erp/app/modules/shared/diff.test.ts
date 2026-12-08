@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { diffRows } from "./diff";
+import { diffRows } from "./shared.utils";
 
 describe("diffRows", () => {
   it("reports a target row whose key is not in the base as added", () => {

@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "exports": {
     "./environment": "./environment.ts",
+    "./machine": "./machine.ts",
     "./vitest": "./vitest.mts",
+    "./vitest-shared": "./vitest-shared.mts",
     "./tsconfig/base.json": "./tsconfig/base.json",
     "./tsconfig/react-library.json": "./tsconfig/react-library.json",
     "./tsconfig/app.json": "./tsconfig/app.json",
@@ -12,7 +14,8 @@
     "./tailwind/theme.css": "./tailwind/theme.css"
   },
   "scripts": {
-    "clean": "rimraf .turbo node_modules dist"
+    "clean": "rimraf .turbo node_modules dist",
+    "test": "vitest run"
   },
   "dependencies": {
     "vitest": "catalog:"

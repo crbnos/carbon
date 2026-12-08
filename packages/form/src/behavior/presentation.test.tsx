@@ -80,7 +80,9 @@ describe("how fields present themselves", () => {
   it("marks an optional field, and not a required one", async () => {
     renderForm(<AllFields />);
     const notes = await screen.findByTestId("field:notes");
-    expect(notes.querySelector("[data-optional-tag]")).not.toBeNull();
+    expect(notes.querySelector("[data-optional-tag]")?.textContent).toBe(
+      "Optional"
+    );
     expect(
       screen.getByTestId("field:name").querySelector("[data-optional-tag]")
     ).toBeNull();

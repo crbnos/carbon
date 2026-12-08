@@ -27,8 +27,10 @@ export const handle: Handle = {
 
 export const meta: MetaFunction = () => pageMeta("Traveler");
 
-// Read-only: a phone camera opens this page with a GET, so it never issues.
-// A scanner posts to `/x/traveler/scan` instead, which claims in one scan.
+/**
+ * Read-only: a phone camera opens this page with a GET, so it never issues.
+ * A scanner posts to `/x/traveler/scan` instead, which claims in one scan.
+ */
 export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const { companyId, userId } = await authorize(request, {});
   const { locationId, effectiveUserId } = context.get(userContext) ?? {};

@@ -78,7 +78,9 @@ describe("validator (zod adapter)", () => {
       op: { kind: "email", address: "nope" }
     });
     expect(result.data).toBeUndefined();
-    expect(result.error?.fieldErrors?.["op.address"]).toBeDefined();
+    expect(result.error?.fieldErrors).toEqual({
+      "op.address": "Invalid email address"
+    });
   });
 
   it("validateField returns the message for one field only", async () => {

@@ -118,7 +118,7 @@ describe("openPr idempotency", () => {
     ).toBe(true);
     // Merging partial work must not close the issue.
     const bodyPath = create?.match(/--body-file '([^']+)'/)?.[1];
-    expect(bodyPath).toBeDefined();
+    expect(bodyPath).toMatch(/\/body\.md$/);
     const body = readFileSync(bodyPath ?? "", "utf8");
     expect(body).toContain("Related to #310");
     expect(body).not.toContain("Closes #310");

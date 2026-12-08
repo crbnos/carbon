@@ -14,7 +14,8 @@ import {
   diffDocumentEdit,
   HEADER_TEXT_KEYS,
   type HeaderOptions,
-  keepSummaryWithLineItems,
+  type HeaderParts,
+  withFixedPlaces,
   type TextProblem,
   validateDocumentEdit,
   validateTemplateText
@@ -313,6 +314,28 @@ export function changedPartNumberDisplay(
     : undefined;
 }
 
+/** Whether one document added this block: the company template has no such id. */
+export function isAddedBlock(
+  document: Pick<DocumentMode, "template"> | null,
+  id: string
+): boolean {
+  return (
+    document !== null && !document.template.blocks.some((b) => b.id === id)
+  );
+}
+
+/** The header parts after one switch; a part equal to the company's header leaves no key. */
+export function withHeaderPart(
+  parts: HeaderParts | undefined,
+  company: HeaderOptions,
+  key: keyof HeaderParts,
+  value: boolean
+): HeaderParts | undefined {
+  const { [key]: _, ...rest } = parts ?? {};
+  const next = value === company[key] ? rest : { ...rest, [key]: value };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 /** What is wrong with the draft: all of a template; only the edit, on one document. */
 export function draftProblems(
   s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings">
@@ -344,6 +367,9 @@ function useDescribeProblem() {
       }
       if (problem.code === "amountChanged") {
         return t`A number or sign next to a figure changes what it says. Put a word between them.`;
+      }
+      if (problem.code === "invalidLayout") {
+        return t`This document cannot print this layout.`;
       }
       return t`This text is not part of this document`;
     },
@@ -487,7 +513,7 @@ function createEditorStore(props: DocumentTemplateProps) {
         const to = s.blocks.findIndex((b) => b.id === overId);
         if (from === -1 || to === -1) return {};
         return {
-          blocks: keepSummaryWithLineItems(arrayMove(s.blocks, from, to))
+          blocks: withFixedPlaces(arrayMove(s.blocks, from, to))
         };
       }),
     updateBlock: (id, patch) =>
@@ -612,7 +638,9 @@ export function DocumentTemplateProvider({
     const s = store.getState();
     const first = draftProblems(s)[0];
     if (!first) return false;
-    if (first.code !== "valueLocked") s.focusText(first.blockId, first.field);
+    if (first.code !== "valueLocked" && first.code !== "invalidLayout") {
+      s.focusText(first.blockId, first.field);
+    }
     toast.error(describeProblem(first));
     return true;
   }, [store, describeProblem]);

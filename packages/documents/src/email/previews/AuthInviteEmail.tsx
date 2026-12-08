@@ -4,7 +4,9 @@
 
 import { AuthInviteEmail } from "../auth";
 
-// Auth fills the {{ . }} placeholders when it sends; the preview shows them raw.
+/**
+ * Auth fills the {{ . }} placeholders when it sends; the preview shows them raw.
+ */
 export default function AuthInviteEmailPreview() {
   return <AuthInviteEmail />;
 }

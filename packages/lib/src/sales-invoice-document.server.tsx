@@ -28,7 +28,7 @@ export { loadTaxSummary };
 
 const logger = getLogger("lib", "sales-invoice-document");
 
-// The documents package does not export its prop interfaces; derive them.
+/** The documents package does not export its prop interfaces; derive them. */
 export type SalesInvoicePDFProps = Parameters<typeof SalesInvoicePDF>[0];
 type SalesInvoiceEmailProps = Parameters<typeof SalesInvoiceEmail>[0];
 

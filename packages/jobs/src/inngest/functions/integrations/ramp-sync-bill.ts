@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { posting } from "@carbon/api/postings.server";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import {
   findPaymentRequests,
   PAYMENT_REQUEST_ID_PREFIX,
@@ -18,6 +19,7 @@ import {
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   isPostedRampBill,
   type RampBillLine,
@@ -50,7 +52,6 @@ import {
   recordRampSyncFailures,
   resolveRampSyncOperations,
   type SyncItem,
-  stripSpecialCharacters,
   verifyCostCenters,
   verifyProjects
 } from "./ramp-sync-shared";
@@ -198,7 +199,7 @@ export async function postRampInvoice(
     .update({ status: "Pending" })
     .eq("id", invoiceRowId)
     .eq("companyId", ctx.companyId)
-    .eq("status", "Draft")
+    .in("status", purchaseInvoiceStatus.from("Pending", ["Draft"]))
     .select("id")
     .maybeSingle();
   if (pending.error || !pending.data) {

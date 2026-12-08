@@ -34,6 +34,7 @@ Write a title as the rule ("flags a status write with no lock"), never as the me
 - Parsed SQL: the header of `src/sources/sql.ts`. Parsed TypeScript: `parseTypescript` in `src/sources/syntax.ts`.
 - Proof a check must give: `src/provenance.ts`.
 - What the guides cost (sizes, what one file loads, the costliest rules): `guideReport` in `src/guide-report.ts`, printed by `pnpm --filter @carbon/checks guide-report`.
+- The code-quality checks: `module-shape` (an ERP module's top level holds only its module files, `types.ts`, `*.pdf.tsx`, tests and `ui/`), `test-weak-assertion` (an existence check is never the only assertion on a value; a test file asserts something), `unit-test-no-database` (a test beside the code opens no database or Supabase client unless it fakes the network) and `export-comment-tsdoc` (a comment on an export is TSDoc, not `//`).
 - The agent guide checks (`src/conformance/guides/`): rules (any `.md` under `.claude/rules/`, subfolders included), `AGENTS.md` files, feature docs, the root `BACKWARD_COMPATIBILITY.md`, and the READMEs beside code with `.ai/docs` (path, name and command checks only), all read by `loadGuides` in `src/sources/guides.ts`. `guide-path-exists`, `guide-command-exists` (a `cd <folder> &&` command names a real folder, and its vitest filters match files there), `guide-symbol-exists` (a camelCase name in backticks is in some source file), `guide-size-budget` (per file, and 48 KB of feature docs per `AGENTS.md`), `file-load-budget` (the guides above a source file plus the rules matching it, summed, at most 70 KB), `rule-glob-matches`, `feature-doc-linked` (a feature doc its nearest `AGENTS.md` names), `no-claude-md` (no tracked `CLAUDE.md`), `rule-in-task-router` (top-level rules and the root Task Router list agree) and `rule-covers-one-feature` (a top-level rule whose globs all sit in one feature's folder moves there). `skill-frontmatter` reads the skills: a `SKILL.md` opens with frontmatter and its `name:` is its folder.
 
 ## Domain terms
@@ -59,7 +60,7 @@ Write a title as the rule ("flags a status write with no lock"), never as the me
 
 ## How it connects
 
-- CI — `.github/workflows/check.yml` runs `vitest run src/run.test.ts` and the guarded-code script; the database tests job runs `migration-order`.
+- CI — `.github/workflows/check.yml` runs the gate (`gate`, `src/run.test.ts`) on its own, in Lint on a pull request. The package's `test` script excludes `src/run.test.ts`, so the Test job's `pnpm test` does not run it again. It also runs the guarded-code script; the database tests job runs `migration-order`.
 - pre-commit — `scripts/git-hooks/pre-commit` runs the same gate; `CARBON_SKIP_CONFORMANCE_CHECK=1` skips it.
 - harness — `FLOOR_GATES` in `packages/harness/src/gates.ts` runs the tests and `clobbers`.
 - Reads, never is read — this package reads every app and package as text. No app or package imports a check.

@@ -69,9 +69,14 @@ allowBuilds:
   yarn: false
 
 patchedDependencies:
+  '@react-pdf/layout@3.13.0': patches/@react-pdf__layout@3.13.0.patch
   "@react-router/dev@7.18.5": patches/@react-router__dev@7.18.5.patch
   "@vercel/react-router@1.2.6": patches/@vercel__react-router@1.2.6.patch
+  fontkit@2.0.4: patches/fontkit@2.0.4.patch
+  kysely@0.28.17: patches/kysely@0.28.17.patch
   linguito@0.5.2: patches/linguito@0.5.2.patch
+  playwright-core@1.65.1: patches/playwright-core@1.65.1.patch
+  react-router@7.18.5: patches/react-router@7.18.5.patch
   vite@8.3.3: patches/vite@8.3.3.patch
   yoga-layout@2.0.1: patches/yoga-layout@2.0.1.patch
 
@@ -88,6 +93,16 @@ minimumReleaseAgeExclude:
   - '@carbon/*'
   # GHSA-ghv9-86vm-4v8m. Exact versions only; drop from 2026-12-02, when they are 3 days old.
   - cross-spawn@6.0.7 || 7.1.0
+  # tsrs 7.1.0-beta.tsrs9 and its binaries, published 2026-12-03. Exact versions only; drop from 2026-12-06.
+  - tsrs@7.1.0-beta.tsrs9
+  - '@tsrs/darwin-arm64@7.1.0-beta.tsrs9'
+  - '@tsrs/darwin-x64@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-arm64-musl@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-x64-gnu@7.1.0-beta.tsrs9'
+  - '@tsrs/linux-x64-musl@7.1.0-beta.tsrs9'
+  - '@tsrs/win32-arm64@7.1.0-beta.tsrs9'
+  - '@tsrs/win32-x64@7.1.0-beta.tsrs9'
 
 overrides:
   # Optional peers nothing here uses, or that importers have at another major:
@@ -291,6 +306,8 @@ catalog:
   tailwindcss: 4.3.0
   tailwindcss-animate: 1.0.7
   tinyglobby: 0.2.17
+  # A port of the TypeScript below: the local erp typecheck runs it. Bump both together.
+  tsrs: 7.1.0-beta.tsrs9
   typescript: 7.1.0-beta
   vite: 8.3.3
   vitest: 5.1.1

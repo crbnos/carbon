@@ -21,11 +21,13 @@ const db = { timeout: 25_000 } as const;
 const STORAGE_WAIT_MS = 25_000;
 const STORAGE_BACKOFF_MS = [500, 1000];
 
-// supabase-js retries database reads only. A storage read (a download, an
-// info or exists check, a listing) gets the same here: a bounded wait for the
-// response headers and two retries on a 5xx or a dropped connection. The body
-// itself is not timed, so a large download is never cut off. Uploads, deletes
-// and everything outside storage pass straight through.
+/**
+ * supabase-js retries database reads only. A storage read (a download, an
+ * info or exists check, a listing) gets the same here: a bounded wait for the
+ * response headers and two retries on a 5xx or a dropped connection. The body
+ * itself is not timed, so a large download is never cut off. Uploads, deletes
+ * and everything outside storage pass straight through.
+ */
 export const isStorageRead = (url: string, method: string) =>
   url.includes("/storage/v1/") &&
   (method === "GET" ||

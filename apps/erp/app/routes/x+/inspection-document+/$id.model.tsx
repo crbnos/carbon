@@ -8,7 +8,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-// The editor's second step after it has staged a dropped STEP file.
+/** The editor's second step after it has staged a dropped STEP file. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(
     z.object({

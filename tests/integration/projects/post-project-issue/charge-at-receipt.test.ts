@@ -20,7 +20,7 @@ import { sql } from "kysely";
 import {
   loadProgressLines,
   selectUnrelievedCost
-} from "~/modules/accounting/project-revenue";
+} from "~/modules/accounting/accounting.service";
 import {
   issueMaterial,
   postReceipt as postReceiptBody

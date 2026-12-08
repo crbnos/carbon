@@ -456,6 +456,9 @@ msgstr "Allocare unità non conformi"
 msgid "Allocate units"
 msgstr "Assegna unità"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Un’altra app sta usando la fotocamera. Chiudila e riprova, oppure scegli invece un file."
+
 msgid "Any part"
 msgstr "Qualsiasi componente"
 
@@ -920,6 +923,9 @@ msgstr "Impossibile caricare l'alimentazione linea"
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossibile cercare questa etichetta. Riprova."
+
+msgid "Could not take the photo"
+msgstr "Impossibile scattare la foto"
 
 msgid "Couldn't load the details"
 msgstr "Impossibile caricare i dettagli"
@@ -1989,6 +1995,9 @@ msgstr "Nessun numero di serie disponibile trovato"
 msgid "No available tracked entities found"
 msgstr "Nessuna entità tracciata disponibile trovata"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "Nessuna fotocamera trovata. Scegli invece un file."
+
 msgid "No cell could take the pasted values"
 msgstr "Nessuna cella può accettare i valori incollati"
 
@@ -2485,6 +2494,9 @@ msgstr "Foto"
 msgid "Photo (optional)"
 msgstr "Foto (facoltativa)"
 
+msgid "Photo {number}: {label}"
+msgstr "Foto {number}: {label}"
+
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
 
@@ -2515,6 +2527,9 @@ msgstr "Scegli un'unità aperta per scaricare componenti."
 
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Scegli un'unità aperta per scaricare componenti. I componenti già in questa unità possono ancora essere stornati."
+
+msgid "Pick List"
+msgstr "Elenco di prelievo"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Seleziona l'ordine di produzione. Verrà visualizzato senza orari fino a quando non ne aggiungi alcuni."
@@ -3387,6 +3402,9 @@ msgstr "Avvia o sospendi l'operazione"
 msgid "Start work"
 msgstr "Inizia lavoro"
 
+msgid "Starting camera"
+msgstr "Avvio della fotocamera"
+
 msgid "Station"
 msgstr "Postazione"
 
@@ -3514,6 +3532,9 @@ msgstr "Dimensione testo"
 msgid "The accent color used across Carbon."
 msgstr "Il colore di accento utilizzato in Carbon."
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Il browser ha bloccato la fotocamera. Consenti l’accesso alla fotocamera nella barra degli indirizzi e riprova, oppure scegli invece un file."
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Il cambiamento e il suo motivo vengono conservati nella cronologia del foglio orario."
 
@@ -3636,6 +3657,9 @@ msgstr "Questo lotto è scaduto e non può essere prelevato."
 
 msgid "This marks the dispatch as completed."
 msgstr "Questo contrassegna l'intervento di manutenzione come Completato."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Questa pagina non può usare la fotocamera. Deve essere servita tramite HTTPS. Scegli invece un file."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Questo componente è stato realizzato su ordinazione. Il suo scarto può riaprire il ciclo di lavorazione per produrre un componente di sostituzione."

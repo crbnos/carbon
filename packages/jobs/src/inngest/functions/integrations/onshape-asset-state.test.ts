@@ -378,7 +378,10 @@ describe("planDrawingFiles", () => {
     expect(drawingTargetSourceKey(tied, atVersion, { documents: {} })).toBe(
       drawingTargetSourceKey(tied, atVersion, states)
     );
-    expect(drawingTargetSourceKey(tied, atVersion, states)).not.toBeNull();
+    // The key the drawing's rows store: changing it re-exports the drawing.
+    expect(drawingTargetSourceKey(tied, atVersion, states)).toBe(
+      "431d504b7e80f7da90edb1438ac7cf3c2a49353d28734851e4be801c6ab472f4"
+    );
   });
 });
 

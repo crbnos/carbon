@@ -30,7 +30,7 @@ export type RestoreRun = {
   violationRowsByTable: Array<{ table: string; rows: number }>;
 };
 
-// One row in the "Restored — review" card, branching on the run's status.
+/** One row in the "Restored — review" card, branching on the run's status. */
 export function RestoreReviewRow({
   run,
   onKeep,

@@ -44,8 +44,10 @@ export const AuthInviteEmail = () => (
   />
 );
 
-// When this reaches someone signing in, the sign-in screen's code field
-// accepts its code: type "email" covers confirmation tokens.
+/**
+ * When this reaches someone signing in, the sign-in screen's code field
+ * accepts its code: type "email" covers confirmation tokens.
+ */
 export const AuthConfirmationEmail = () => (
   <AuthEmail
     preview={`Your Carbon confirmation code is ${AUTH_TOKEN}`}

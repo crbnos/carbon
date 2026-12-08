@@ -30,10 +30,12 @@ function rowsSignature(displayRows: WorkbenchRow[], open: OpenInvoiceRow[]) {
   ].join(",");
 }
 
-// Selecting a counterparty cascades to all its open invoices; selecting
-// individual invoices is also allowed. Only invoices are selectable — a
-// payment settles invoices, so the counterparty checkbox is purely a
-// select-all-its-children affordance.
+/**
+ * Selecting a counterparty cascades to all its open invoices; selecting
+ * individual invoices is also allowed. Only invoices are selectable — a
+ * payment settles invoices, so the counterparty checkbox is purely a
+ * select-all-its-children affordance.
+ */
 export function useWorkbenchSelection({
   side,
   open,

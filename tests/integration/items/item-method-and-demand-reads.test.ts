@@ -448,6 +448,8 @@ test("a method material keeps its storage units when an edit leaves them out, an
       .execute();
   for (const id of ["", "   "])
     for (const by of [create, update])
-      expect((await write({ ...by, id })).error).not.toBeNull();
+      expect((await write({ ...by, id })).error).toMatchObject({
+        message: "Material ID is required"
+      });
   expect(await blank()).toEqual([]);
 });

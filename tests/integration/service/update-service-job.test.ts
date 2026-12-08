@@ -108,7 +108,11 @@ describe("updating a service job's header", () => {
 
     // Another customer's contact and asset are refused.
     const contactRefused = await update("customerContactId", otherContact.id);
-    expect(contactRefused.error).not.toBeNull();
+    expect(contactRefused.error).toMatchObject({
+      category: "notFound",
+      message:
+        "The customer contact could not be found. It may have been deleted, or it belongs to another company."
+    });
     const assetRefused = await update("customerAssetId", otherAsset.id);
     expect(assetRefused.error?.message).toBe(
       "The asset belongs to another customer"

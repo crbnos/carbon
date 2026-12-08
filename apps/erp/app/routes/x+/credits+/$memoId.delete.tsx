@@ -8,7 +8,7 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
-// Action-only route: the delete confirmation modal posts here.
+/** Action-only route: the delete confirmation modal posts here. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["memoId"] });
   if ("invalid" in input) return input.invalid;

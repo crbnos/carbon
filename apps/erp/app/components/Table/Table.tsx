@@ -66,7 +66,7 @@ import type {
 import Money from "~/components/Money";
 import { useCurrencyFormatter, useUrlParams } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
-import type { fieldMappings } from "~/modules/shared/imports.models";
+import type { fieldMappings } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import { Row, TableHeader, useSort } from "./components";
 import { CompactList } from "./components/Compact";

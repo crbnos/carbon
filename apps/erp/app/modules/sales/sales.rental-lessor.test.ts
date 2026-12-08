@@ -151,9 +151,7 @@ test("a 28 Days line pays the 28-day charge per whole 28 days, at the rate scale
   // 6 × 12 × 28 / 365 = 5.52329, so presentValue's annual/100/12 is
   // 0.0046027 a period = 6 % × 28 / 365.
   expect(terms.annualRate).toEqual(5.52329);
-  expect(
-    Math.abs(terms.annualRate / 100 / 12 - (0.06 * 28) / 365) < 1e-7
-  ).toBeTruthy();
+  expect(terms.annualRate / 100 / 12).toBeCloseTo((0.06 * 28) / 365, 7);
 
   // One day short of the thirteenth period: twelve whole periods.
   expect(
@@ -347,17 +345,15 @@ test("a sales-type line needs an end date and a fair value", () => {
     today: "2026-12-15"
   };
   expect(salesTypeRequirementError(base)).toEqual(null);
-  expect(
-    salesTypeRequirementError({ ...base, endDate: null })?.includes("end date")
-  ).toBeTruthy();
-  expect(
-    salesTypeRequirementError({ ...base, fairValue: null })?.includes(
-      "fair value"
-    )
-  ).toBeTruthy();
-  expect(
-    salesTypeRequirementError({ ...base, fairValue: 0 })?.includes("fair value")
-  ).toBeTruthy();
+  expect(salesTypeRequirementError({ ...base, endDate: null })).toEqual(
+    "FA-1 is treated as a sale, which needs an agreement end date"
+  );
+  expect(salesTypeRequirementError({ ...base, fairValue: null })).toEqual(
+    "FA-1 is treated as a sale; enter the unit's fair value"
+  );
+  expect(salesTypeRequirementError({ ...base, fairValue: 0 })).toEqual(
+    "FA-1 is treated as a sale; enter the unit's fair value"
+  );
 });
 
 test("a sales-type lease cannot start before the month it is activated in", () => {
@@ -480,11 +476,9 @@ test("a 28 Days sales-type lease runs a whole number of 28-day periods", () => {
   expect(salesTypeRequirementError({ ...base, endDate: "2027-12-31" })).toEqual(
     "FA-1 is treated as a sale, which runs whole billing periods: the term must be a whole number of 28-day periods (it is 365 days)"
   );
-  expect(
-    salesTypeRequirementError({ ...base, endDate: "2027-12-29" })?.includes(
-      "whole number of 28-day periods"
-    )
-  ).toBeTruthy();
+  expect(salesTypeRequirementError({ ...base, endDate: "2027-12-29" })).toEqual(
+    "FA-1 is treated as a sale, which runs whole billing periods: the term must be a whole number of 28-day periods (it is 363 days)"
+  );
 });
 
 test("activation cuts an operating line to the horizon and a sales-type line to its end date", () => {
@@ -546,10 +540,13 @@ test("a sales-type line whose term ends inside the horizon bills nothing past it
   ]);
   // The operating line keeps its holdover period, as before.
   const operating = generate("Rental");
-  expect(operating.length > salesType.length).toBeTruthy();
   expect(
-    operating.some((period) => period.periodStart > "2027-02-25")
-  ).toBeTruthy();
+    operating.map((period) => [period.periodStart, period.periodEnd])
+  ).toEqual([
+    ["2027-01-01", "2027-01-28"],
+    ["2027-01-29", "2027-02-25"],
+    ["2027-02-26", "2027-03-25"]
+  ]);
 });
 
 test("a whole-period sales-type lease bills exactly payment × periods", () => {
@@ -625,9 +622,9 @@ test("a whole-period sales-type lease bills exactly payment × periods", () => {
       });
       expect(create.length).toEqual(terms.periods);
       expect(create[create.length - 1]!.periodEnd).toEqual(lease.endDate);
-      expect(
-        create.every((period) => period.amount === terms.payment)
-      ).toBeTruthy();
+      expect(create.map((period) => period.amount)).toEqual(
+        create.map(() => terms.payment)
+      );
       expect(
         round(create.reduce((sum, period) => sum + period.amount, 0))
       ).toEqual(round(terms.payment * terms.periods));
@@ -904,9 +901,16 @@ function workedExampleSchedule() {
 
 test("a residual return closes on the schedule, not on what has posted", () => {
   const schedule = workedExampleSchedule();
-  expect(schedule[35]!.periodDate).toEqual("2029-12-31");
-  const last = schedule[35]!;
-  expect(last.interestAmount > 0).toBeTruthy();
+  // The last month's interest closes the line on the target:
+  // 5,000 + 1,000 − 5,970.14928 = 29.85072.
+  expect(schedule[35]).toEqual({
+    periodDate: "2029-12-31",
+    openingNetInvestment: 5970.14928,
+    interestAmount: 29.85072,
+    paymentAmount: 1000,
+    principalAmount: 970.14928,
+    closingNetInvestment: 5000
+  });
 
   // Returned on the end date with 35 months of interest posted and the last
   // month's still Planned: the residual is the closing target, 5,000.
@@ -1033,8 +1037,10 @@ test("a sales-type return needs a destination, the end of the term, and no maint
       ...base,
       residualDestination: "Inventory",
       takeOutOfService: true
-    })?.includes("inventory")
-  ).toBeTruthy();
+    })
+  ).toEqual(
+    "A unit returned to inventory cannot be taken out of service; return it to the fleet instead"
+  );
   expect(
     salesTypeReturnError({
       ...base,

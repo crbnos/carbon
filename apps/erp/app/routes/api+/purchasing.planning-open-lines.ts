@@ -17,11 +17,13 @@ const planningOpenLinesQueryValidator = z.object({
   locationId: z.string().min(1)
 });
 
-// The purchasing planning drawer's Open Orders: one item's open PO lines at
-// one location, with each line's purchase quantity and conversion factor —
-// the view reports quantities in INVENTORY units, and the drawer edits the
-// line's own purchase quantity. Read as the caller, so RLS applies. The
-// drawer maps the rows to its weeks.
+/**
+ * The purchasing planning drawer's Open Orders: one item's open PO lines at
+ * one location, with each line's purchase quantity and conversion factor —
+ * the view reports quantities in INVENTORY units, and the drawer edits the
+ * line's own purchase quantity. Read as the caller, so RLS applies. The
+ * drawer maps the rows to its weeks.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const search = new URL(request.url).searchParams;
   const parsed = planningOpenLinesQueryValidator.safeParse({

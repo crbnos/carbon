@@ -148,27 +148,29 @@ const fields = {
   })
 };
 
-// FIELD_REGISTRY holds ONLY fields the evaluator guarantees in ctx for every
-// surface within a given targetType. Fields that may be null or are only
-// populated for a subset of surfaces are intentionally excluded — rule
-// authors should never write a predicate that silently no-ops on some surface.
-//
-// The `storageUnit.*` fields belong to item-target rules (they own the
-// `place`/`pick` bin guards). The storageUnit ctx may be undefined when
-// `line.storageUnitId` is null (inventoryAdjustment without a bin,
-// warehouseTransfer with no destination yet); we mark such fields
-// `nullable: true` so `availableOperators` exposes `isSet`/`isNotSet` and
-// authors can guard explicitly.
-//
-// Dropped vs. earlier drafts (kept here as audit trail):
-//   - shelf.locationId         → `shelf` is not a RuleContext root key
-//   - transaction.locationId   → sometimes null per surface
-//   - operation.itemId         → null at operationStart (no item bound yet)
-//   - operation.workInstructionId → may be null on operations
-//
-// Re-added: `item.itemPostingGroupId` — the evaluator now embeds the 1:1
-// `itemCost` row and flattens its `itemPostingGroupId` onto the item ctx, so
-// the value is guaranteed for every item-target surface (all carry an itemId).
+/**
+ * FIELD_REGISTRY holds ONLY fields the evaluator guarantees in ctx for every
+ * surface within a given targetType. Fields that may be null or are only
+ * populated for a subset of surfaces are intentionally excluded — rule
+ * authors should never write a predicate that silently no-ops on some surface.
+ *
+ * The `storageUnit.*` fields belong to item-target rules (they own the
+ * `place`/`pick` bin guards). The storageUnit ctx may be undefined when
+ * `line.storageUnitId` is null (inventoryAdjustment without a bin,
+ * warehouseTransfer with no destination yet); we mark such fields
+ * `nullable: true` so `availableOperators` exposes `isSet`/`isNotSet` and
+ * authors can guard explicitly.
+ *
+ * Dropped vs. earlier drafts (kept here as audit trail):
+ *   - shelf.locationId         → `shelf` is not a RuleContext root key
+ *   - transaction.locationId   → sometimes null per surface
+ *   - operation.itemId         → null at operationStart (no item bound yet)
+ *   - operation.workInstructionId → may be null on operations
+ *
+ * Re-added: `item.itemPostingGroupId` — the evaluator now embeds the 1:1
+ * `itemCost` row and flattens its `itemPostingGroupId` onto the item ctx, so
+ * the value is guaranteed for every item-target surface (all carry an itemId).
+ */
 export const FIELD_REGISTRY: FieldDef[] = [
   // ── Item context (item target) ────────────────────────────────────────────
   // Every item-target surface carries a `line.itemId`, so the evaluator loads
@@ -311,10 +313,12 @@ export const FIELD_REGISTRY: FieldDef[] = [
   })
 ];
 
-// SALES_RULE_FIELD_REGISTRY holds fields ONLY sales rules (sales-document
-// surfaces) may reference. Kept SEPARATE from FIELD_REGISTRY so the storage
-// rule builder/validator never sees customer fields — the storage evaluator
-// never builds a `customer` ctx.
+/**
+ * SALES_RULE_FIELD_REGISTRY holds fields ONLY sales rules (sales-document
+ * surfaces) may reference. Kept SEPARATE from FIELD_REGISTRY so the storage
+ * rule builder/validator never sees customer fields — the storage evaluator
+ * never builds a `customer` ctx.
+ */
 export const SALES_RULE_FIELD_REGISTRY: FieldDef[] = [
   fields.database({
     table: "customer",

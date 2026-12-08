@@ -252,6 +252,10 @@ export const path = {
         generatePath(
           `${api}/production/methods/${id}/bom.csv?withOperations=${withOperations}`
         ),
+      jobProductionRecordCsv: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.csv`)}${version ? `?version=${version}` : ""}`,
+      jobProductionRecordJson: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.json`)}${version ? `?version=${version}` : ""}`,
       jobReceipts: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
@@ -389,6 +393,10 @@ export const path = {
         generatePath(
           `${api}/sales/quote/line/${methodId}/bom.csv?withOperations=${withOperations}`
         ),
+      quoteDeliveryDate: (quoteId: string, entries: string[]) =>
+        `${generatePath(`${api}/quote/${quoteId}/delivery-date`)}?${new URLSearchParams(
+          entries.map((entry) => ["entry", entry])
+        )}`,
       quoteLines: (quoteId: string) =>
         generatePath(`${api}/sales/quotes/${quoteId}/lines`),
       quotes: `${api}/sales/quotes`,
@@ -1011,6 +1019,8 @@ export const path = {
       generatePath(`${x}/job/methods/operation/step/slide/delete/${id}`),
     deleteJobOperationTool: (id: string) =>
       generatePath(`${x}/job/methods/operation/tool/delete/${id}`),
+    copyJournalEntry: (id: string) =>
+      generatePath(`${x}/journal-entry/${id}/copy`),
     deleteJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/delete`),
     deleteKanban: (id: string) =>
@@ -1299,6 +1309,8 @@ export const path = {
       cadModel: (id: string) => generatePath(`${file}/model/${id}`),
       contractFinancingRequest: (requestId: string) =>
         generatePath(`${file}/contract/financing/${requestId}.pdf`),
+      jobProductionRecordPdf: (jobId: string, version?: number) =>
+        `${generatePath(`${file}/job/${jobId}/record.pdf`)}${version ? `?version=${version}` : ""}`,
       jobTraveler: (id: string) => generatePath(`${file}/traveler/${id}.pdf`),
       jobTravelerByJobId: (jobId: string) =>
         generatePath(`${file}/job/${jobId}/traveler.pdf`),
@@ -1737,6 +1749,7 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),
     jobStatus: (id: string) => generatePath(`${x}/job/${id}/status`),
@@ -3084,9 +3097,11 @@ export const getParams = (request: Request) => {
 
 export { getPrivateUrl, getRawModelUrl } from "@carbon/files/media";
 
-// Map an item to its type-specific detail route. Used where a CO references an
-// item by name and we want a link to the item page. Assemblies and unknown/blank
-// types default to the Part route (assemblies are Parts in practice).
+/**
+ * Map an item to its type-specific detail route. Used where a CO references an
+ * item by name and we want a link to the item page. Assemblies and unknown/blank
+ * types default to the Part route (assemblies are Parts in practice).
+ */
 export const getItemDetailPath = (
   type: string | null | undefined,
   id: string

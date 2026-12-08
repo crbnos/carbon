@@ -55,7 +55,8 @@ describe("requestMiddleware", () => {
     const res = await handle(request, undefined, context);
 
     const id = res.headers.get(REQUEST_ID_HEADER);
-    expect(id).toBeTruthy();
+    // A cuid2: 24 lowercase letters and digits, starting with a letter.
+    expect(id).toMatch(/^[a-z][a-z0-9]{23}$/);
     expect(context.get(requestIdContext)).toBe(id);
   });
 
@@ -240,7 +241,7 @@ describe("describeRequest", () => {
       ambientId = getRequestId();
       return new Response("ok");
     });
-    expect(ambientId).not.toBeNull();
+    expect(ambientId).toMatch(/^[a-z][a-z0-9]{23}$/);
     expect(response.headers.get(REQUEST_ID_HEADER)).toBe(ambientId);
 
     const access = recorder.records.find(

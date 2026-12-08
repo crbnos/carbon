@@ -7,8 +7,10 @@ import { initBotId } from "botid/client/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMode } from "./hooks/useMode";
 
-// Mirrors BotProtection in @carbon/auth/auth.server — the login loader passes
-// the server's value straight through, so client and server always agree.
+/**
+ * Mirrors BotProtection in @carbon/auth/auth.server — the login loader passes
+ * the server's value straight through, so client and server always agree.
+ */
 export type BotProtectionConfig =
   | { provider: "botid" }
   | { provider: "turnstile"; siteKey: string }

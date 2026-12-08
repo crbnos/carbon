@@ -4,7 +4,9 @@
 
 import { RecordOutlet } from "@carbon/react";
 
-// The queue is `service._index`; a job (`service.$jobId`) opens in its place.
+/**
+ * The queue is `service._index`; a job (`service.$jobId`) opens in its place.
+ */
 export default function ServiceLayout() {
   return <RecordOutlet />;
 }

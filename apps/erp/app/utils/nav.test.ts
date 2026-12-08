@@ -3,12 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  gateOfRoute,
-  moduleOfMatches,
-  routeOwnsUrl,
-  visibleGroups
-} from "./nav";
+import { gateOfRoute, moduleOfMatches, urlOwners, visibleGroups } from "./nav";
 
 describe("gateOfRoute", () => {
   it("shows an entry behind View on its page, its own gate, or nothing", () => {
@@ -25,34 +20,39 @@ describe("gateOfRoute", () => {
   });
 });
 
-describe("routeOwnsUrl", () => {
+describe("urlOwners", () => {
   const projects = { to: "/x/projects" };
   const approvals = { to: "/x/projects/approvals" };
   const reports = { to: "/x/projects/reports" };
   const siblings = [projects, approvals, reports];
 
   it("lights the entry of the page the URL belongs to, records included", () => {
-    expect(routeOwnsUrl(projects, "/x/project/p1/details", siblings)).toBe(
+    expect(urlOwners(siblings, "/x/project/p1/details").has(projects)).toBe(
       true
     );
-    expect(routeOwnsUrl(projects, "/x/projects/reports/x", siblings)).toBe(
+    expect(urlOwners(siblings, "/x/projects/reports/x").has(projects)).toBe(
       false
     );
-    expect(routeOwnsUrl(reports, "/x/projects/reports/x", siblings)).toBe(true);
-    expect(routeOwnsUrl(approvals, "/x/projects/billing", siblings)).toBe(true);
+    expect(urlOwners(siblings, "/x/projects/reports/x").has(reports)).toBe(
+      true
+    );
+    expect(urlOwners(siblings, "/x/projects/billing").has(approvals)).toBe(
+      true
+    );
   });
 
   it("prefers the sibling whose `to` the URL starts with, longest first", () => {
     const accounts = { to: "/x/users/employees" };
     const customers = { to: "/x/users/customers", page: undefined };
     const group = [accounts, customers];
-    expect(routeOwnsUrl(accounts, "/x/users/customers", group)).toBe(false);
-    expect(routeOwnsUrl(customers, "/x/users/customers", group)).toBe(true);
-    expect(routeOwnsUrl(accounts, "/x/users/employees/u1", group)).toBe(true);
+    expect(urlOwners(group, "/x/users/customers").has(accounts)).toBe(false);
+    expect(urlOwners(group, "/x/users/customers").has(customers)).toBe(true);
+    expect(urlOwners(group, "/x/users/employees/u1").has(accounts)).toBe(true);
   });
 
   it("matches an entry with no page by its `to`", () => {
-    expect(routeOwnsUrl({ to: "/x/timesheet" }, "/x/timesheet/review")).toBe(
+    const timesheet = { to: "/x/timesheet" };
+    expect(urlOwners([timesheet], "/x/timesheet/review").has(timesheet)).toBe(
       true
     );
   });

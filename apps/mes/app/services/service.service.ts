@@ -7,6 +7,7 @@
 
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
+import { serviceJobStatus } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { datetime } from "@carbon/utils/datetime";
@@ -372,7 +373,7 @@ export async function updateServiceJobStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("serviceJob")
     .update({
       status: args.status,
@@ -381,8 +382,16 @@ export async function updateServiceJobStatus(
     })
     .eq("id", args.serviceJobId)
     .eq("companyId", args.companyId)
+    .in("status", serviceJobStatus.from(args.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (!updated.error && !updated.data) {
+    return {
+      data: null,
+      error: { message: serviceJobStatus.refusal(null, args.status) }
+    };
+  }
+  return updated;
 }
 
 /** The job fields a technician sets from the MES. */

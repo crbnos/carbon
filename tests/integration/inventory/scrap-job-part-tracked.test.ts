@@ -17,6 +17,7 @@ import {
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
@@ -335,6 +336,39 @@ describe("scrap tracked job parts", () => {
       `${f.prefix}-b`
     );
     expect(result.error).toBeNull();
+
+    // The Scrap activity names its jobMaterialScrap row; the Production Record
+    // finds the scrapped split child through it.
+    const scrapRow = await f.db
+      .selectFrom("jobMaterialScrap")
+      .select("id")
+      .where("idempotencyKey", "=", `${f.prefix}-b`)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    const scrappedByRow = await f.db
+      .selectFrom("trackedActivity as ta")
+      .innerJoin("trackedActivityInput as link", (join) =>
+        join
+          .onRef("link.trackedActivityId", "=", "ta.id")
+          .onRef("link.companyId", "=", "ta.companyId")
+      )
+      .innerJoin("trackedEntity as te", (join) =>
+        join
+          .onRef("te.id", "=", "link.trackedEntityId")
+          .onRef("te.companyId", "=", "link.companyId")
+      )
+      .select(["te.status", "link.quantity"])
+      .where("ta.companyId", "=", f.companyId)
+      .where("ta.type", "=", "Scrap")
+      .where(
+        sql<string>`ta.attributes->>'Job Material Scrap'`,
+        "=",
+        scrapRow.id
+      )
+      .execute();
+    expect(
+      scrappedByRow.map((row) => [row.status, Number(row.quantity)])
+    ).toEqual([["Scrapped", 2]]);
 
     const pieces = await f.db
       .selectFrom("trackedEntity")

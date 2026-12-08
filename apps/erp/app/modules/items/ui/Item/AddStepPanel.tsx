@@ -8,7 +8,9 @@ import type { ReactNode } from "react";
 import { LuCirclePlus } from "react-icons/lu";
 import { Submit } from "~/components/Form";
 
-// The Bill of Process "Add Step" slot (item, quote and job): a button while closed, the step form's card while open.
+/**
+ * The Bill of Process "Add Step" slot (item, quote and job): a button while closed, the step form's card while open.
+ */
 export function AddStepPanel({
   isOpen,
   isDisabled,
@@ -33,7 +35,7 @@ export function AddStepPanel({
   );
 }
 
-// Cancel and Save Step, inside the step form's ValidatedForm.
+/** Cancel and Save Step, inside the step form's ValidatedForm. */
 export function AddStepActions({
   onCancel,
   isDisabled,

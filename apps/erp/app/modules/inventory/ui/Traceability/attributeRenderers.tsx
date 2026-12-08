@@ -38,6 +38,7 @@ function InlineLink({
 
 const SKIPPED_ATTRIBUTE_KEYS = new Set([
   "Job Material",
+  "Job Material Scrap",
   "Picking List Line",
   "Purchase Order Line",
   "Receipt Line",

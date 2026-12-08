@@ -34,7 +34,7 @@ function isDocumentLineList(
   return (documentLineLists as readonly string[]).includes(list ?? "");
 }
 
-// The lines of one document, read when its row is opened on a list.
+/** The lines of one document, read when its row is opened on a list. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { list, id } = params;
   if (!isDocumentLineList(list) || !id) {
@@ -63,6 +63,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return { lines: result.data ? (loadedSearchLines(result.data) ?? []) : [] };
 }
 
-// Lines change when the document is edited: show the cached lines at once and
-// read them again.
+/**
+ * Lines change when the document is edited: show the cached lines at once and
+ * read them again.
+ */
 export const clientLoader = cachedClientLoader<typeof loader>({ staleTime: 0 });

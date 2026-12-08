@@ -15,9 +15,11 @@ const planningSupplierPartsQueryValidator = z.object({
   itemId: z.string().min(1)
 });
 
-// The purchasing planning drawer's Suppliers tab, read again after a supplier
-// is added there: the item's active supplier parts, as the planning grid's
-// row lists them.
+/**
+ * The purchasing planning drawer's Suppliers tab, read again after a supplier
+ * is added there: the item's active supplier parts, as the planning grid's
+ * row lists them.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const search = new URL(request.url).searchParams;
   const parsed = planningSupplierPartsQueryValidator.safeParse({

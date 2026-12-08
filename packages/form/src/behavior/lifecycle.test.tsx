@@ -274,7 +274,13 @@ describe("the unsaved-changes prompt", () => {
     await act(async () => {
       await router.navigate("/elsewhere");
     });
-    expect(await screen.findByText("Unsaved changes")).toBeTruthy();
+    const prompt = await screen.findByRole("dialog", {
+      name: "Unsaved changes"
+    });
+    expect(prompt.textContent).toContain(
+      "Are you sure you want to leave this page?"
+    );
+    expect(router.state.location.pathname).toBe("/");
   });
 
   it("does not ask when nothing changed", async () => {
@@ -283,7 +289,7 @@ describe("the unsaved-changes prompt", () => {
     await act(async () => {
       await router.navigate("/elsewhere");
     });
-    expect(await screen.findByText("Elsewhere")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/elsewhere");
     expect(screen.queryByText("Unsaved changes")).toBeNull();
   });
 });

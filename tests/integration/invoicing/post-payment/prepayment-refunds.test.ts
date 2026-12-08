@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { getCutoverOpenItems } from "@carbon/database/accounting-cutover-reads";
 import { loadPurchaseInvoiceDocumentIds } from "@carbon/database/deposit-scope";
-import { type Db } from "@tests/helpers/database";
+import { type Db, journalHeader } from "@tests/helpers/database";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { getTestApiKeyClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -847,15 +847,17 @@ test("a refund and an invoice posting cannot spend the same supplier advance con
   ).toHaveLength(2);
   await prepayment.post(payments[winner]!, "void");
   const retried = await prepayment.post(payments[loser]!);
-  expect(retried.journalId).not.toBeNull();
+  expect(
+    await journalHeader(prepayment.db, prepayment.companyId, retried.journalId)
+  ).toEqual({ sourceType: "Payment", status: "Posted" });
   expect(
     await prepayment.db
       .selectFrom("payment")
-      .select("status")
+      .select(["status", "journalId"])
       .where("id", "=", payments[loser]!)
       .where("companyId", "=", prepayment.companyId)
       .executeTakeFirstOrThrow()
-  ).toEqual({ status: "Posted" });
+  ).toEqual({ status: "Posted", journalId: retried.journalId });
   await prepayment.post(payments[loser]!, "void");
   await prepayment.post(source, "void");
 });
@@ -1482,14 +1484,12 @@ test("invoicing-only callers can calculate historical funding without journal ac
   const rawKey = `crbn_review_${crypto.randomUUID()}`;
   await invoicingViewKey(customerDeposit, "Invoicing only", rawKey);
   const caller = getTestApiKeyClient(rawKey);
-  expect(caller).not.toBeNull();
   const visible = await caller
     .from("payment")
     .select("id")
     .eq("companyId", customerDeposit.companyId)
     .eq("id", advance);
-  expect(visible.error).toBeNull();
-  expect(visible.data).toHaveLength(1);
+  expect(visible).toMatchObject({ error: null, data: [{ id: advance }] });
   const hidden = await caller
     .from("journalLine")
     .select("id")

@@ -5,13 +5,21 @@
 import type { RecordContext } from "@carbon/testing/helpers";
 
 /** Where `location` holds received goods until they are inspected, and those
- *  an inspection rejects: two of its storage units, by name. */
+ *  an inspection rejects: two of its storage units, by name. Returns the two
+ *  it held before, to put back. */
 export async function setGoodsInStorage(
   { app, ui }: RecordContext,
   location: string,
   units: { inspection: string; rejected: string }
 ) {
   await app.goto("/x/settings/quality");
-  await ui.choose(`${location} inspection storage unit`, units.inspection);
-  await ui.choose(`${location} rejected storage unit`, units.rejected);
+  const inspection = `${location} inspection storage unit`;
+  const rejected = `${location} rejected storage unit`;
+  const before = {
+    inspection: await ui.chosen(inspection),
+    rejected: await ui.chosen(rejected)
+  };
+  await ui.choose(inspection, units.inspection);
+  await ui.choose(rejected, units.rejected);
+  return before;
 }

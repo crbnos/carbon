@@ -15,11 +15,13 @@ import { useCanEdit, useFieldMap } from "./state";
 
 const LABEL_COL = "w-44"; // 176px — matches the grid overlay's left offset
 
-// "Timeline at a glance": a read-only step-level Gantt. Its geometry is resolved
-// per company from config edited in Setup & Controls (project start, phase
-// durations, go-live target) — this view only displays it. Bars overlap on
-// purpose and each ends at a checkpoint marker at the bar's right edge, repeated
-// in the legend with its date. Steps are already tier-filtered by the caller.
+/**
+ * "Timeline at a glance": a read-only step-level Gantt. Its geometry is resolved
+ * per company from config edited in Setup & Controls (project start, phase
+ * durations, go-live target) — this view only displays it. Bars overlap on
+ * purpose and each ends at a checkpoint marker at the bar's right edge, repeated
+ * in the legend with its date. Steps are already tier-filtered by the caller.
+ */
 export function GanttChart({ steps }: { steps: StepDef[] }) {
   const fields = useFieldMap();
   const canEdit = useCanEdit();

@@ -4,15 +4,17 @@
 
 import type { AssemblySpec } from "../../types.ts";
 
-// Animated 3D work instructions over the bundled smallsat model (an original,
-// generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
-// that exact file; regenerate them whenever the model is re-baked.
-//
-// The build is three sub-assemblies made on their own benches (wings, reaction
-// wheel pack, propulsion module), two parent sub-assemblies that use them (power
-// subsystem uses the wings, avionics stack uses the wheel pack), and the main
-// integration that brings everything into the finished SAT-1000. Members sit
-// directly before their header; `usedIn` names the step that fits the finished unit.
+/**
+ * Animated 3D work instructions over the bundled smallsat model (an original,
+ * generated model — see assets/ATTRIBUTION.md). Node ids are graph.json keys from
+ * that exact file; regenerate them whenever the model is re-baked.
+ *
+ * The build is three sub-assemblies made on their own benches (wings, reaction
+ * wheel pack, propulsion module), two parent sub-assemblies that use them (power
+ * subsystem uses the wings, avionics stack uses the wheel pack), and the main
+ * integration that brings everything into the finished SAT-1000. Members sit
+ * directly before their header; `usedIn` names the step that fits the finished unit.
+ */
 export const satelliteAssembly: AssemblySpec = {
   model: "smallsat",
   name: "ESPA Smallsat — Integration Sequence",

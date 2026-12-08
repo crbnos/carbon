@@ -160,13 +160,21 @@ describe("periodPostingRefusal", () => {
     expect(periodPostingRefusal(status, source)).toBeNull();
   });
 
+  const closed = "Accounting period is closed. Reopen it before posting.";
   it.each([
-    ["Locked", "operational"],
-    ["Closed", "operational"],
-    ["Closed", "accounting"]
-  ] as const)("refuses a %s period an %s posting", (status, source) => {
-    expect(periodPostingRefusal(status, source)).not.toBeNull();
-  });
+    [
+      "Locked",
+      "operational",
+      "Accounting period is locked. Post as an accounting adjustment or unlock the period first."
+    ],
+    ["Closed", "operational", closed],
+    ["Closed", "accounting", closed]
+  ] as const)(
+    "refuses a %s period an %s posting",
+    (status, source, refusal) => {
+      expect(periodPostingRefusal(status, source)).toBe(refusal);
+    }
+  );
 });
 
 describe("closeTaskChangeRefusal", () => {
@@ -175,14 +183,16 @@ describe("closeTaskChangeRefusal", () => {
   it.each(["complete", "skip"] as const)(
     "refuses to %s a task of a Closed period",
     (change) => {
-      expect(closeTaskChangeRefusal(manual, "Closed", change)).not.toBeNull();
+      const refusal =
+        "The period is closed. Reopen it before you change its checklist.";
+      expect(closeTaskChangeRefusal(manual, "Closed", change)).toBe(refusal);
       expect(
         closeTaskChangeRefusal(
           { taskType: "Action", severity: "Warning" },
           "Closed",
           change
         )
-      ).not.toBeNull();
+      ).toBe(refusal);
     }
   );
 
@@ -202,14 +212,16 @@ describe("closeTaskChangeRefusal", () => {
         "Locked",
         "complete"
       )
-    ).not.toBeNull();
+    ).toBe(
+      "Automated tasks are evaluated by the system and cannot be completed manually"
+    );
   });
 
   it("refuses to skip a Blocker task, and skips a Warning one", () => {
     const auto = (severity: string) => ({ taskType: "Auto", severity });
-    expect(
-      closeTaskChangeRefusal(auto("Blocker"), "Locked", "skip")
-    ).not.toBeNull();
+    expect(closeTaskChangeRefusal(auto("Blocker"), "Locked", "skip")).toBe(
+      "Blocker tasks cannot be skipped; resolve the underlying issue first"
+    );
     expect(
       closeTaskChangeRefusal(auto("Warning"), "Locked", "skip")
     ).toBeNull();
@@ -222,11 +234,26 @@ describe("periodDeletionRefusal", () => {
   });
 
   it.each([
-    ["an open period with journals posted to it", "Open", 3],
-    ["a Locked period", "Locked", 0],
-    ["a Closed period", "Closed", 0]
-  ])("refuses %s", (_label, status, journals) => {
-    expect(periodDeletionRefusal(status, journals)).not.toBeNull();
+    [
+      "an open period with journals posted to it",
+      "Open",
+      3,
+      "This period has 3 journal entries posted to it and cannot be deleted."
+    ],
+    [
+      "a Locked period",
+      "Locked",
+      0,
+      "Only open periods can be deleted — this period is Locked."
+    ],
+    [
+      "a Closed period",
+      "Closed",
+      0,
+      "Only open periods can be deleted — this period is Closed."
+    ]
+  ])("refuses %s", (_label, status, journals, refusal) => {
+    expect(periodDeletionRefusal(status, journals)).toBe(refusal);
   });
 });
 

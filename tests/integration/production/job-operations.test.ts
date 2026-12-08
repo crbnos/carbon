@@ -808,7 +808,10 @@ describe("a batch's priority", () => {
       priority: 3
     });
 
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({
+      category: "rule",
+      message: "Batch unavailable"
+    });
     expect(await operationOf(otherCompany, operationId)).toEqual(before);
   });
 });

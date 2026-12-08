@@ -186,6 +186,21 @@ describe("DOCUMENT_PDFS", () => {
         }
       }
     ],
+    // Empty tables, a one-day job and a Superseded version print words the
+    // sample leaves out; an unknown replacement prints the short notice.
+    productionRecord: (sample) => [
+      {
+        superseded: { version: 3, date: "2026-12-01" },
+        identification: { ...sample.identification, durationDays: 1 },
+        tables: Object.fromEntries(
+          Object.entries(sample.tables).map(([key, table]: [string, any]) => [
+            key,
+            { ...table, rows: [] }
+          ])
+        )
+      },
+      { superseded: { version: null, date: null } }
+    ],
     // Neither the initiator nor the inspector is a known user.
     issue: (sample) => ({
       nonConformance: { ...sample.nonConformance, createdBy: null },
@@ -228,8 +243,13 @@ describe("DOCUMENT_PDFS", () => {
     };
   }
 
+  // The production record prints every value from code: it has none to change.
+  const valueDocuments = pageDocuments.filter((documentType) =>
+    allMergeFields(documentType).some(isEditableValue)
+  );
+
   // Deleting a driver's `values.document` or any table's `values.row` fails here.
-  it.each(pageDocuments)(
+  it.each(valueDocuments)(
     "prints the %s values one document changed, in every table",
     async (documentType) => {
       const editable = new Set(
@@ -257,7 +277,10 @@ describe("DOCUMENT_PDFS", () => {
         const documentToken = Object.keys(collected.document).find(
           (token) => editable.has(token) && prints(collected.document[token])
         );
-        expect(documentToken).toBeDefined();
+        expect(
+          editable.has(documentToken ?? ""),
+          `no editable ${documentType} value prints`
+        ).toBe(true);
         for (const row of collected.rows) printedRows.add(row.prefix);
 
         // Every row: one table can print from two places (an issue's associations).
@@ -404,6 +427,137 @@ describe("DOCUMENT_PDFS", () => {
     expect(await printed("purchaseOrder", { template })).toContain(
       "Typed on this document"
     );
+  }, 30000);
+
+  /** A Rich Text section one document adds, printing one paragraph. */
+  const addedSection = (text: string) => ({
+    id: "added",
+    type: "richText" as const,
+    visible: true,
+    content: {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }]
+    }
+  });
+
+  it("prints a section one document added where its order puts it", async () => {
+    const base = resolveTemplate("salesInvoice", null);
+    const template = applyDocumentEdit(base, {
+      blocks: {},
+      settings: {
+        added: [addedSection("Added before the lines")],
+        order: base.blocks.flatMap((b) =>
+          b.id === "lineItems" ? ["added", b.id] : [b.id]
+        )
+      }
+    });
+    const words = await printed("salesInvoice", { template });
+    const at = words.indexOf("Added before the lines");
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(words.indexOf("# Description Qty"));
+  }, 30000);
+
+  it("leaves out the header parts one document hides", async () => {
+    const base = resolveTemplate("salesInvoice", null);
+    const hidden = await printed("salesInvoice", {
+      template: applyDocumentEdit(base, {
+        blocks: {},
+        settings: {
+          text: { title: "Pro Forma" },
+          headerOptions: { showCompanyDetails: false, showDocumentTitle: false }
+        }
+      })
+    });
+    expect(hidden).not.toContain("1 Industrial Way");
+    expect(hidden).not.toContain("Pro Forma");
+    const shown = await printed("salesInvoice", {
+      template: applyDocumentEdit(base, {
+        blocks: {},
+        settings: { text: { title: "Pro Forma" } }
+      })
+    });
+    expect(shown).toContain("1 Industrial Way");
+    expect(shown).toContain("Pro Forma");
+  }, 30000);
+
+  it("numbers a production record's tables in its order, and not an added section", async () => {
+    const base = resolveTemplate("productionRecord", null);
+    const template = applyDocumentEdit(base, {
+      blocks: {},
+      settings: {
+        added: [addedSection("Checked by QA")],
+        order: [
+          "header",
+          "recordIdentification",
+          "recordOutput",
+          "recordMaterials",
+          "recordSteps",
+          "added",
+          "recordScrap",
+          "recordPurchases",
+          "recordSignOff"
+        ]
+      }
+    });
+    const words = await printed("productionRecord", { template });
+    for (const heading of [
+      "1. Output",
+      "2. Materials",
+      "3. Steps",
+      "4. Scrap",
+      "5. Material Purchases"
+    ]) {
+      expect(words).toContain(heading);
+    }
+    const qa = words.indexOf("Checked by QA");
+    expect(qa).toBeGreaterThan(words.indexOf("3. Steps"));
+    expect(qa).toBeLessThan(words.indexOf("4. Scrap"));
+  }, 30000);
+
+  // One edit prints on every version of a job: no wording may drop the replacing
+  // version or its date, or leave a Superseded version without its notice.
+  it.each([
+    [
+      "reworded",
+      { supersededBy: "Replaced by v.", supersededOn: "dated" },
+      "Replaced by v. 3 dated 2026-12-01"
+    ],
+    [
+      "emptied",
+      { supersededBy: "", supersededOn: " " },
+      "Superseded by version 3 on 2026-12-01"
+    ]
+  ])(
+    "prints a Superseded version's number and date when its notice is %s",
+    async (_, text, notice) => {
+      const template = applyDocumentEdit(
+        resolveTemplate("productionRecord", null),
+        { blocks: { recordIdentification: { text } }, settings: {} }
+      );
+      const words = await printed("productionRecord", {
+        template,
+        superseded: { version: 3, date: "2026-12-01" }
+      });
+      expect(words.replace(/\s+/g, " ")).toContain(notice);
+    },
+    30000
+  );
+
+  it("prints the Superseded notice of an unknown replacement when its text is emptied", async () => {
+    const template = applyDocumentEdit(
+      resolveTemplate("productionRecord", null),
+      {
+        blocks: {
+          recordIdentification: { text: { supersededNoticeUndated: "" } }
+        },
+        settings: {}
+      }
+    );
+    const words = await printed("productionRecord", {
+      template,
+      superseded: { version: null, date: null }
+    });
+    expect(words).toContain("Superseded");
   }, 30000);
 
   it("prints a contract delivery as a Receiving Report", async () => {

@@ -39,19 +39,21 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "payments");
 
-// Loader pre-fills the form. Query params:
-//   customerId  -> seeds counterparty + paymentType=Receipt
-//   supplierId  -> seeds counterparty + paymentType=Disbursement
-//   invoiceId   -> one or more; their open balances, less any advance held
-//                  for their orders, are summed into the total and (on
-//                  submit) one application is seeded per invoice
-//   amount      -> fallback total when no invoiceId is supplied
-//   salesOrderId / rentalAgreementId / customerContractId -> seeds the
-//                  deposit document
-//   purchaseOrderId -> seeds the supplier prepayment's order
-//   financingRequestId -> the contract financing request the payment receives
 export const meta = newRecordMeta("Payment");
 
+/**
+ * Loader pre-fills the form. Query params:
+ *   customerId  -> seeds counterparty + paymentType=Receipt
+ *   supplierId  -> seeds counterparty + paymentType=Disbursement
+ *   invoiceId   -> one or more; their open balances, less any advance held
+ *                  for their orders, are summed into the total and (on
+ *                  submit) one application is seeded per invoice
+ *   amount      -> fallback total when no invoiceId is supplied
+ *   salesOrderId / rentalAgreementId / customerContractId -> seeds the
+ *                  deposit document
+ *   purchaseOrderId -> seeds the supplier prepayment's order
+ *   financingRequestId -> the contract financing request the payment receives
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
     "invoicing.payments": "Create"
@@ -225,9 +227,14 @@ export async function action(args: ActionFunctionArgs) {
   }
   // The payment exists either way; a failed seed is applied by hand there.
   const { id, warning } = result.data;
+  // A warning goes to the payment too: it was made, and staying on this form
+  // would make a second one when it is saved again.
   return respond(args.request, {
     error: warning ? { message: warning } : null
-  }).redirect(path.to.payment(id), { message: "Payment created" });
+  }).redirect(path.to.payment(id), {
+    message: "Payment created",
+    onError: path.to.payment(id)
+  });
 }
 
 export default function NewPaymentRoute() {

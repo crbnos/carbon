@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Create and re-source: the `create` posting, `createDocument` (`shared.service.ts`), through `invokeCreate`.
 - Post and void: `postShipment`, `postReceipt` (`inventory.service.ts`), which branch on `sourceDocument`.
 - Journal lines: `buildPurchaseReceiptJournalLines`, `buildSalesShipmentJournal`, `buildReturnShipmentJournal`.
-- Contract deliveries: `postContractShipment` (`apps/erp/app/modules/inventory/shipment-customer-contract.ts`).
+- Contract deliveries: `postContractShipment` (`apps/erp/app/modules/inventory/inventory.service.ts`).
 - Which tracked units a line may take: `shippableEntityStatuses` (`inventory.utils.ts`).
 
 ## Domain terms

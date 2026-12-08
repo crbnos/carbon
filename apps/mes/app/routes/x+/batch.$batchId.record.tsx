@@ -21,8 +21,10 @@ import {
 
 const log = getLogger("mes");
 
-// Records one work-instruction step for several batch members at once — the
-// batch view's counterpart of x+/record, with the same per-step backflush.
+/**
+ * Records one work-instruction step for several batch members at once — the
+ * batch view's counterpart of x+/record, with the same per-step backflush.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { companyId, userId } = await authorize(request, {});

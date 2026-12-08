@@ -41,15 +41,17 @@ export function withoutStockedConsumeFirst(
   );
 }
 
-// Build `oldItemId -> { successor, cumulative factor }` for every item whose
-// supersession is *effective* as of `asOfDate`, collapsing multi-hop chains
-// (A->B->C becomes A->C with the product of the conversion factors), cycle-safe.
-//
-// The caller decides what `asOfDate` means for its context:
-//   - MRP demand redirect : today (is the part being phased out right now)
-//   - job creation        : the job's build date (start date)
-//
-// This mirrors the redirectByItem construction + chain collapse in mrp/index.ts.
+/**
+ * Build `oldItemId -> { successor, cumulative factor }` for every item whose
+ * supersession is *effective* as of `asOfDate`, collapsing multi-hop chains
+ * (A->B->C becomes A->C with the product of the conversion factors), cycle-safe.
+ *
+ * The caller decides what `asOfDate` means for its context:
+ *   - MRP demand redirect : today (is the part being phased out right now)
+ *   - job creation        : the job's build date (start date)
+ *
+ * This mirrors the redirectByItem construction + chain collapse in mrp/index.ts.
+ */
 export function buildSupersessionRedirectMap(
   supersessions: SupersessionRow[],
   asOfDate: string

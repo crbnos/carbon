@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# Tag Puffer} other {# Tage Puffer}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# Tag zu kurz} other {# Tage zu kurz}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# Tag} other {# Tage}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# Tag} other {# Tage}} nach {due}"
@@ -903,6 +907,9 @@ msgstr "{assigned, plural, one {Zugewiesen für # Arbeitstag} other {Zugewiesen 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {Zugewiesen für # Arbeitstag} other {Zugewiesen für # Arbeitstage}}; {skipped, plural, one {# Tag bereits gebucht oder frei wurde beibehalten} other {# Tage bereits gebucht oder frei wurden beibehalten}}"
 
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {hinter dem Ziel um # Tag} other {hinter dem Ziel um # Tage}}"
+
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um # Tage}}"
 
@@ -1269,7 +1276,7 @@ msgid "{name}: {value}"
 msgstr "{name}: {value}"
 
 msgid "{names} can approve it."
-msgstr ""
+msgstr "{names} können es genehmigen."
 
 msgid "{names} differs"
 msgstr "{names} unterscheidet sich"
@@ -1353,6 +1360,9 @@ msgstr "{previewCount, plural, one {Dies setzt +{hoursInput}h Überzeit für # P
 
 msgid "{previewCount, plural, one {This will set +{hoursInput}h of overtime on # person-day.} other {This will set +{hoursInput}h of overtime on # person-days.}}"
 msgstr "{previewCount, plural, one {Dies setzt +{hoursInput}h Überzeit an # Personen-Tag.} other {Dies setzt +{hoursInput}h Überzeit an # Personen-Tage.}}"
+
+msgid "{promised} cannot be met."
+msgstr "{promised} ist nicht einzuhalten."
 
 msgid "{purgeRowCount, plural, one {Permanently delete # row?} other {Permanently delete # rows?}}"
 msgstr "{purgeRowCount, plural, one {# Zeile dauerhaft löschen?} other {# Zeilen dauerhaft löschen?}}"
@@ -3142,6 +3152,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "Hinzufügen"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0} hinzufügen"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "{0} Arbeitsgänge hinzufügen"
@@ -4413,10 +4427,10 @@ msgid "Any item type"
 msgstr "Beliebiger Artikeltyp"
 
 msgid "Any of these Admins"
-msgstr ""
+msgstr "Einer dieser Admins"
 
 msgid "Any of these Admins can approve it: {names}."
-msgstr ""
+msgstr "Einer dieser Admins kann es genehmigen: {names}."
 
 msgid "Any promised date saves without a warning."
 msgstr "Jedes zugesagte Datum wird ohne Warnung gespeichert."
@@ -4653,7 +4667,7 @@ msgid "Approved On"
 msgstr "Genehmigt am"
 
 msgid "Approver"
-msgstr ""
+msgstr "Genehmiger"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Beim Genehmigen wird {readableId} jetzt gelöscht. Dies kann nicht rückgängig gemacht werden."
@@ -5225,9 +5239,6 @@ msgstr "Sind Sie sicher, dass Sie diesen Artikel aus der Preisliste entfernen m�
 msgid "Are you sure you want to remove this line?"
 msgstr "Sind Sie sicher, dass Sie diese Position entfernen möchten?"
 
-msgid "Are you sure you want to reverse this journal entry? This will create a new posted entry with negated amounts and mark this entry as Reversed."
-msgstr "Sind Sie sicher, dass Sie diese Buchungszeile stornieren möchten? Dies erstellt einen neuen gebuchten Eintrag mit negierten Beträgen und markiert diesen Eintrag als Storniert."
-
 msgid "Are you sure you want to revoke the invitation for this user?"
 msgstr "Sind Sie sicher, dass Sie die Einladung für diesen Benutzer widerrufen möchten?"
 
@@ -5690,6 +5701,9 @@ msgstr "Im Business-Plan verfügbar"
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Verfügbare oder angehaltene Seriennummern und Lose. Verfügbare werden angehalten, bis über die Prüfung entschieden ist."
 
+msgid "Available to promise"
+msgstr "Verfügbar zur Zusage"
+
 msgid "Avatar style"
 msgstr "Avatar-Stil"
 
@@ -5909,6 +5923,9 @@ msgstr "Losnummern werden von Hand eingegeben"
 
 msgid "Batch numbers are generated"
 msgstr "Losnummern werden erzeugt"
+
+msgid "Batch or Serial"
+msgstr "Los oder Seriennummer"
 
 msgid "Batch or Serial Number"
 msgstr "Chargen- oder Seriennummer"
@@ -6642,6 +6659,9 @@ msgstr "Eine Methode in Carbon genannt — die Komponenten plus Arbeitsgänge, d
 msgid "Camera"
 msgstr "Kamera"
 
+msgid "Can be delivered by {promised}."
+msgstr "Lieferbar bis {promised}."
+
 msgid "can create"
 msgstr "darf erstellen"
 
@@ -7106,6 +7126,9 @@ msgstr "Status ändern"
 msgid "Change status"
 msgstr "Status ändern"
 
+msgid "Change status of {taskName}"
+msgstr "Status von {taskName} ändern"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Ändern Sie die Artikelart (z. B. Teil, Werkstoff, Werkzeug usw.)"
 
@@ -7348,6 +7371,9 @@ msgstr "Wählen Sie eine Chargennummer"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "Wählen Sie ein losfähiges Verfahren, um die Arbeitsgänge anzuzeigen, die zusammen laufen können."
+
+msgid "Choose a CSV file"
+msgstr "CSV-Datei auswählen"
 
 msgid "Choose a customer"
 msgstr "Wählen Sie einen Kunden"
@@ -7859,6 +7885,9 @@ msgstr "Unternehmensstandard ({companyLabel})"
 msgid "Company default updated"
 msgstr "Unternehmensstandard aktualisiert"
 
+msgid "Company details"
+msgstr "Unternehmensdaten"
+
 msgid "Company Email"
 msgstr "Unternehmens-E-Mail"
 
@@ -8201,6 +8230,9 @@ msgstr "Löschen bestätigen"
 msgid "Confirm disconnect"
 msgstr "Trennung bestätigen"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "Bestätigen friert diese Version ein. Danach kann sie niemand mehr ändern oder löschen."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "Bestätigen Sie, wie Ihr Unternehmen läuft, und sperren Sie den Umfang."
 
@@ -8218,6 +8250,18 @@ msgstr "Zuordnung bestätigen"
 
 msgid "Confirm Skip"
 msgstr "Überspringen bestätigen"
+
+msgid "Confirm version {version}"
+msgstr "Version {version} bestätigen"
+
+msgid "Confirmation Date"
+msgstr "Bestätigungsdatum"
+
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+msgid "Confirmed By"
+msgstr "Bestätigt von"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "Bestätigter eingehender Bestand — Kauf- und Produktionsaufträge (Balken über Null)."
@@ -8640,6 +8684,9 @@ msgstr "Dokumentnamen kopieren"
 msgid "Copy document unique identifier"
 msgstr "Eindeutige Dokumentkennung kopieren"
 
+msgid "Copy Entry"
+msgstr "Buchung kopieren"
+
 msgid "Copy from"
 msgstr "Kopieren von"
 
@@ -8878,6 +8925,9 @@ msgstr "Korrektur"
 msgid "Correction {correctionNumber}"
 msgstr "Korrektur {correctionNumber}"
 
+msgid "Correction reason"
+msgstr "Grund der Korrektur"
+
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
 msgstr "Korrektur: {0}"
@@ -9093,6 +9143,9 @@ msgstr "Konnte nicht gespeichert werden"
 
 msgid "Couldn't calculate the buildable quantity"
 msgstr "Die baubare Menge konnte nicht berechnet werden"
+
+msgid "Couldn't check the delivery date."
+msgstr "Der Liefertermin konnte nicht geprüft werden."
 
 msgid "Couldn't check the delivery date. You can still save."
 msgstr "Der Liefertermin konnte nicht geprüft werden. Sie können trotzdem speichern."
@@ -9659,6 +9712,9 @@ msgstr "Zuschneidebereich: {0} % von links, {1} % von oben. Mit den Pfeiltasten 
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "Zuschneidegröße: {0} % breit, {1} % hoch. Mit den Pfeiltasten die Größe ändern."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV-Spalte"
@@ -11019,6 +11075,9 @@ msgstr "Lieferungen"
 msgid "Deliveries are signed with the new secret at once. Update your endpoint with it."
 msgstr "Auslieferungen werden sofort mit dem neuen Geheimnis signiert. Aktualisieren Sie Ihren Endpunkt damit."
 
+msgid "Delivery"
+msgstr "Lieferung"
+
 msgid "Delivery Address Line 1"
 msgstr "Lieferung – Adresszeile 1"
 
@@ -12020,6 +12079,9 @@ msgstr "Stück, kg, m…"
 msgid "Earlier weeks are consumed first."
 msgstr "Frühere Wochen werden zuerst verbraucht."
 
+msgid "Earliest {earliest}"
+msgstr "Frühestens {earliest}"
+
 msgid "Earliest operation start"
 msgstr "Frühestmöglicher Operationsbeginn"
 
@@ -13007,6 +13069,9 @@ msgstr "Umweltbezogen"
 
 msgid "EORI"
 msgstr "EORI"
+
+msgid "Equipment"
+msgstr "Anlage"
 
 msgid "Equity"
 msgstr "Eigenkapital"
@@ -14337,6 +14402,9 @@ msgstr "Fixieren"
 msgid "First {count}"
 msgstr "Erste {count}"
 
+msgid "First Date"
+msgstr "Erstes Datum"
+
 msgid "First invoice"
 msgstr "Erste Rechnung"
 
@@ -14533,10 +14601,10 @@ msgid "Force delete {readableId}"
 msgstr "{readableId} zwangslöschen"
 
 msgid "Force delete waiting for an Admin's approval"
-msgstr ""
+msgstr "Erzwungenes Löschen wartet auf die Genehmigung durch einen Admin"
 
 msgid "Force delete waiting for the requester's approval"
-msgstr ""
+msgstr "Erzwungenes Löschen wartet auf die Genehmigung durch den Antragsteller"
 
 msgid "Forecast"
 msgstr "Prognose"
@@ -14595,6 +14663,9 @@ msgstr "Vier-Augen-Prinzip aktiviert"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Freier Bestand bis {promised}: nur {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Freier Bestand je Woche, der einem neuen Kundenauftrag zugesagt werden könnte, wobei nur echte Kundenaufträge und Fertigungsaufträge berücksichtigt werden – die gestrichelte Schrittlinie."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Altes System einfrieren, keine neuen Transaktionen"
@@ -16822,7 +16893,7 @@ msgid "Issues: Hold Units"
 msgstr "Probleme: Einheiten anhalten"
 
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
-msgstr ""
+msgstr "Es storniert außerdem seine Wareneingänge {receipts}: Der dadurch zugegangene Bestand wird entfernt und deren Buchungen werden storniert. Ist dieser Bestand inzwischen verbraucht, wird es abgelehnt."
 
 msgid "It could not start. Try again."
 msgstr "Es konnte nicht gestartet werden. Versuchen Sie es erneut."
@@ -16834,7 +16905,7 @@ msgid "It decides what the next step asks for."
 msgstr "Es entscheidet, was der nächste Schritt anfordert."
 
 msgid "It is {status}: it is voided before it is deleted, which reverses its postings. If the void refuses, its postings are reversed by journal instead."
-msgstr ""
+msgstr "Es ist {status}: Es wird vor dem Löschen storniert, wodurch seine Buchungen storniert werden. Schlägt die Stornierung fehl, werden seine Buchungen stattdessen über einen Buchungssatz storniert."
 
 msgid "It is approved but cannot apply. Reopen it, check these rows, then submit it again."
 msgstr "Es ist genehmigt, kann aber nicht angewendet werden. Öffnen Sie es erneut, überprüfen Sie diese Zeilen und reichen Sie es erneut ein."
@@ -16846,7 +16917,7 @@ msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Es wird noch von einem „{table}\"-Datensatz verwendet; entfernen Sie diesen zuerst."
 
 msgid "It never touches the supplier's side of the books. Void the order's shipments and prepayments first, and remove its lines from purchase invoices. It is refused until you do."
-msgstr ""
+msgstr "Die Lieferantenkonten werden nie berührt. Stornieren Sie zuerst die Lieferungen und Anzahlungen der Bestellung und entfernen Sie deren Positionen aus den Eingangsrechnungen. Bis dahin wird es abgelehnt."
 
 msgid "It permanently deletes {readableId}, whatever its status. It cannot be undone."
 msgstr "Dies löscht {readableId} dauerhaft, unabhängig vom Status. Dies kann nicht rückgängig gemacht werden."
@@ -17131,6 +17202,9 @@ msgstr "Buchungssätze"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "Buchungssätze mit Datum an oder vor diesem Datum werden als gesperrt behandelt. Sie werden mit dem vom Anbieter gemeldeten Sperrdatum zusammengeführt, falls beide vorhanden sind."
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "Nur eine"
@@ -18033,8 +18107,14 @@ msgstr "Listenansicht"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "Listen sind an beide {0} und {1} angebunden, daher kann dieser Schritt nicht erkennen, welche wiederholt werden soll. Behalten Sie eine Liste nur auf einer von ihnen."
 
+msgid "Live"
+msgstr "Live"
+
 msgid "Live on Carbon"
 msgstr "Live auf Carbon"
+
+msgid "Live record"
+msgstr "Live-Datensatz"
 
 msgid "Live reloading"
 msgstr "Live-Neuladen"
@@ -18810,6 +18890,9 @@ msgstr "Werkstoff-Vorauswahl aktiviert"
 
 msgid "Material Properties"
 msgstr "Materialeigenschaften"
+
+msgid "Material Purchases"
+msgstr "Materialeinkäufe"
 
 msgid "Material Quantity"
 msgstr "Materialmenge"
@@ -21379,10 +21462,10 @@ msgid "No-charge Replacement"
 msgstr "Kostenlos Austausch"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
-msgstr ""
+msgstr "Niemand in diesem Konto kann ein erzwungenes Löschen genehmigen, daher kann es nicht beantragt werden. Carbon-Mitarbeitende genehmigen diese nicht: Einer der eigenen Admins des Unternehmens muss die Anfrage stellen."
 
 msgid "Nobody in this account can approve it now. Cancel it, or make one of the company's own people an Admin."
-msgstr ""
+msgstr "Niemand in diesem Konto kann es jetzt genehmigen. Brechen Sie es ab oder machen Sie eine Person aus dem eigenen Unternehmen zum Admin."
 
 #. placeholder {0}: ability.name
 msgid "Nobody is qualified for {0}"
@@ -21642,7 +21725,7 @@ msgid "Nothing in the archive"
 msgstr "Nichts im Archiv"
 
 msgid "Nothing is deleted yet. It is deleted when one of these Admins approves it: {names}."
-msgstr ""
+msgstr "Noch ist nichts gelöscht. Es wird gelöscht, sobald einer dieser Admins es genehmigt: {names}."
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nichts ist fällig. Rechnungen werden automatisch erstellt, wenn ein Zeitraum fällig wird."
@@ -21668,6 +21751,9 @@ msgstr "Nichts benötigt Bestand"
 
 msgid "Nothing owed"
 msgstr "Nichts geschuldet"
+
+msgid "Nothing recorded."
+msgstr "Nichts erfasst."
 
 msgid "Nothing scheduled — add a station below."
 msgstr "Nichts geplant — fügen Sie unten eine Station hinzu."
@@ -23659,6 +23745,9 @@ msgstr "Anheften"
 msgid "Pin {0}"
 msgstr "Anheften {0}"
 
+msgid "Pin {label}"
+msgstr "Anheften {label}"
+
 msgid "Pin or unpin"
 msgstr "Anheften oder Abheften"
 
@@ -24014,6 +24103,9 @@ msgstr "Buchungsdatum"
 
 msgid "Posting refunds the advances held for this document."
 msgstr "Durch die Buchung werden die für dieses Dokument gehaltenen Anzahlungen erstattet."
+
+msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
+msgstr "Bucht eine neue Buchung mit umgekehrtem Vorzeichen für alle Beträge zu dem von Ihnen gewählten Datum und markiert diese Buchung als Storniert. Das Datum darf nicht vor dem Buchungsdatum dieser Buchung oder in einer abgeschlossenen Periode liegen."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Bucht die Rechnung und versendet sie über Ihr verbundenes Stripe-Konto mit einem Zahlungslink. Eine Rechnung für einen Kunden ohne verbundenen Stripe-Kunden wird gebucht und als nicht versendet markiert."
@@ -24416,6 +24508,9 @@ msgstr "Produktionsmenge"
 msgid "Production Quantity"
 msgstr "Produktionsmenge"
 
+msgid "Production Record"
+msgstr "Produktionsprotokoll"
+
 msgid "Production settings updated"
 msgstr "Produktionseinstellungen aktualisiert"
 
@@ -24487,6 +24582,9 @@ msgid "Project Control"
 msgstr "Projektkontrolle"
 
 msgid "Project element"
+msgstr "Projektelement"
+
+msgid "Project Element"
 msgstr "Projektelement"
 
 msgid "Project elements"
@@ -25740,6 +25838,9 @@ msgstr "Erfasst, dass das Prüfmittel während dieser Kalibrierung angepasst wur
 msgid "Recorded the customer's answer"
 msgstr "Antwort des Kunden aufgezeichnet"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "Erfasste Werte werden wie protokolliert gedruckt und können nicht bearbeitet werden."
+
 msgid "Records"
 msgstr "Aufzeichnungen"
 
@@ -26384,6 +26485,9 @@ msgstr "{itemName} neu anordnen"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "{itemName} in {listLabel} neu anordnen"
 
+msgid "Reorder {label}"
+msgstr "{label} neu anordnen"
+
 msgid "Reorder Group"
 msgstr "Gruppe neu anordnen"
 
@@ -26476,6 +26580,9 @@ msgstr "Ersatzbestellung"
 
 msgid "replacement parts"
 msgstr "Ersatzteile"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "Ersetzt die geprüfte Momentaufnahme durch die aktuellen Daten des Fertigungsauftrags."
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Das Ersetzen der PDF entfernt alle Anmerkungsplatzierungen. Merkmalzeilen und ihre Werte bleiben erhalten. Sie können Anmerkungen auf der neuen Zeichnung erneut platzieren."
@@ -27135,11 +27242,16 @@ msgstr "Umsatzanfang"
 msgid "Revenue Type"
 msgstr "Umsatzerlöstyp"
 
-#. placeholder {0}: journalEntry.journalEntryId
+msgid "Reversal Date"
+msgstr "Stornodatum"
+
 #. placeholder {0}: run.depreciationRunId
 #. placeholder {0}: run.runId
 msgid "Reverse {0}"
 msgstr "Stornieren {0}"
+
+msgid "Reverse {journalEntryId}"
+msgstr "{journalEntryId} stornieren"
 
 msgid "Reverse all inventory adjustments"
 msgstr "Alle Bestandskorrektionen rückgängig machen"
@@ -27205,8 +27317,23 @@ msgstr "Überprüfung"
 msgid "Review & create"
 msgstr "Überprüfen & erstellen"
 
+msgid "Review a correction"
+msgstr "Korrektur prüfen"
+
+msgid "Review again"
+msgstr "Erneut prüfen"
+
+msgid "Review Date"
+msgstr "Prüfdatum"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "Überprüfen Sie die Änderungen jedes Elements, und bestätigen Sie dann – die Freigabe kann nicht rückgängig gemacht werden."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "Die Überprüfung wird erneut geöffnet, wenn der Fertigungsauftrag fertiggestellt ist, um eine Korrektur als nächste Version vorzunehmen."
+
+msgid "Review opens when the Job is completed."
+msgstr "Die Prüfung öffnet sich, sobald der Fertigungsauftrag fertiggestellt ist."
 
 msgid "Review Status"
 msgstr "Überprüfungsstatus"
@@ -27217,11 +27344,20 @@ msgstr "Überprüfen Sie zunächst die Änderungen an Ihrem Stundenzettel"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "Überprüfen Sie die Bilanz und die Gewinn- und Verlustrechnung der Periode und bestätigen Sie, dass die Zahlen korrekt aussehen. Dies ist eine manuelle Genehmigung – markieren Sie sie als erledigt, sobald Sie diese überprüft haben."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "Prüfen Sie den Datensatz, um eine Korrektur als nächste Version vorzunehmen."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "Überprüfen Sie die vorgeschlagenen Zuordnungen vor dem Anwenden. Dies sind Schätzungen — bestätigen Sie, dass jede richtig ist."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "Überprüfen Sie die folgenden Warnungen und buchen Sie dann die Anzahl, um die Korrektionen anzuwenden."
+
+msgid "Reviewed"
+msgstr "Geprüft"
+
+msgid "Reviewed By"
+msgstr "Geprüft von"
 
 msgid "Reviewer"
 msgstr "Prüfer"
@@ -27772,6 +27908,9 @@ msgstr "Anwendungen speichern"
 msgid "Save as Draft"
 msgstr "Als Entwurf speichern"
 
+msgid "Save before copying"
+msgstr "Vor dem Kopieren speichern"
+
 msgid "Save changes"
 msgstr "Änderungen speichern"
 
@@ -27854,6 +27993,9 @@ msgstr "Gespeicherte Ansichten"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "Gespeichert. Zum Beibehalten leer lassen"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "Speichert den Datensatz als Version, die auf Bestätigung wartet."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29504,6 +29646,9 @@ msgstr "Monatliche Umsatzerlöse anzeigen"
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
+msgid "Show on this document"
+msgstr "Auf diesem Dokument anzeigen"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "Zeige eine Bestandsnummer an, der Werkstatt und Büro beide vertrauen"
 
@@ -29620,6 +29765,9 @@ msgstr "Anmeldecode"
 
 msgid "Sign-in failed. Try again."
 msgstr "Anmeldung fehlgeschlagen. Versuchen Sie erneut."
+
+msgid "Sign-off"
+msgstr "Genehmigung"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "Freigabeüberprüfung vor dem Wechsel zum nächsten Schritt"
@@ -30664,8 +30812,15 @@ msgstr "Zusammenfassung"
 msgid "Sunday"
 msgstr "Sonntag"
 
+msgid "Superseded"
+msgstr "Ersetzt"
+
 msgid "Superseded By"
 msgstr "Ersetzt durch"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "Ersetzt durch Version {0} am {supersededOn}"
 
 msgid "Supersedes"
 msgstr "Ersetzt"
@@ -30963,8 +31118,8 @@ msgstr "Deckung / Bedarf"
 msgid "Supply & Demand"
 msgstr "Deckung & Bedarf"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Deckungs- und Bedarfsdiagramm über {weeks} Wochen: Der prognostizierte Bestand beginnt bei {start}, endet bei {end}, niedrigster Stand {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Deckungs- und Bedarfsdiagramm über {weeks} Wochen: prognostizierter Bestand beginnt bei {start}, endet bei {end}, niedrigster Wert {lowest}; {free} verfügbar zur Zusage in dieser Woche."
 
 msgid "Supply and demand chart: no data."
 msgstr "Deckungs- und Bedarfsdiagramm: keine Daten."
@@ -31626,7 +31781,7 @@ msgid "The address must be listed in your GMail account's settings"
 msgstr "Die Adresse muss in den Einstellungen Ihres GMail-Kontos aufgeführt sein"
 
 msgid "The Admin who asked is the only one who can approve it."
-msgstr ""
+msgstr "Nur der Admin, der die Anfrage gestellt hat, kann es genehmigen."
 
 msgid "The allowed values for a list-type attribute; users pick from these rather than free-typing."
 msgstr "Die zulässigen Werte für ein listenartiges Attribut; Benutzer wählen aus diesen anstelle von frei tippseln."
@@ -31856,6 +32011,9 @@ msgstr "Die erwartete wöchentliche Verfügbarkeit des externen Mitarbeiters, nu
 
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "Das korrigierte Ablaufdatum für dieses Los/diese Seriennummer; vorhandener Bestand wird nach der Änderung gegen die Haltbarkeitsrichtlinie neu bewertet."
+
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "Die Korrektur wird zur nächsten Version. Die bestätigte Version bleibt unverändert."
 
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Die Kostenklasse einer Projektarbeitsstunde, wie zum Beispiel Engineer II, mit einem Kostenhonorar pro Stunde zum effektiven Datum, das die Zeit beim Buchen bewertet."
@@ -32239,6 +32397,10 @@ msgstr "Die Einträge in dieser Liste haben keine Felder zum Auswählen."
 msgid "The items in that list have no reading as text."
 msgstr "Die Elemente dieser Liste lassen sich nicht als Text lesen."
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "Der Fertigungsauftrag wurde nach Bestätigung von Version {0} geändert"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "Der Fertigungsauftrag wird ohne Arbeit abgeschlossen. Ein Fertigungsauftrag mit Zeiteinträgen oder ausgegebenen Teilen kann nicht storniert werden."
 
@@ -32595,6 +32757,9 @@ msgstr "Die Person, der eine Planungsaktion zugewiesen ist: der Verantwortliche 
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Die geplanten Rechnungen eines Vertrags, die aus seinen Positionen nach Abrechnungshäufigkeit, Ausrichtung und Zeitpunkt erstellt werden; während der Vertrag ein Entwurf ist, können Sie Rechnungen ändern, hinzufügen und löschen, solange jede Position ihren vollen Betrag abrechnet."
+
+msgid "The planning data could not be loaded"
+msgstr "Die Planungsdaten konnten nicht geladen werden."
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Die Planungsgruppe hat keine offene Bestellung oder keinen offenen Fertigungsauftrag für diesen Artikel."
@@ -33338,11 +33503,17 @@ msgstr "Diese Abteilung hat keine Arbeitsplätze bei {locationName}. Wählen Sie
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "Diese Abteilung hat keine Arbeitsplätze an diesem Standort. Wählen Sie eine andere Abteilung oder einen anderen Standort."
 
+msgid "This document cannot print this layout."
+msgstr "Dieses Dokument kann dieses Layout nicht drucken."
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "Dieser Link zum Herunterladen ist abgelaufen. Fordern Sie einen neuen an."
 
 msgid "This download link is invalid or has been tampered with."
 msgstr "Dieser Herunterlade-Link ist ungültig oder wurde manipuliert."
+
+msgid "This entry has unsaved changes. A copy is made from the saved entry, so save the draft first, then copy it."
+msgstr "Dieser Eintrag hat nicht gespeicherte Änderungen. Eine Kopie wird aus dem gespeicherten Eintrag erstellt. Speichern Sie daher zuerst den Entwurf und kopieren Sie ihn dann."
 
 msgid "This figure must stay. Add it back with Insert value."
 msgstr "Dieser Wert muss bleiben. Fügen Sie ihn mit „Wert einfügen“ wieder ein."
@@ -33675,6 +33846,9 @@ msgstr "Diese Version kann nicht geöffnet werden"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Diese Version ist ein Entwurf. Durch Veröffentlichen wird sie aktiv und die bisherige aktive Version wird archiviert."
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "Diese Version wird im Verlauf aufbewahrt. Sie ist nicht der gültige Datensatz."
 
 msgid "This version is published"
 msgstr "Diese Version ist veröffentlicht"
@@ -34017,9 +34191,6 @@ msgstr "Umschalten"
 
 msgid "Toggle break active"
 msgstr "Pause umschalten"
-
-msgid "Toggle column"
-msgstr "Spalte umschalten"
 
 msgid "Toggle dark/light mode"
 msgstr "Dunklen/hellen Modus umschalten"
@@ -34470,7 +34641,7 @@ msgid "Try again"
 msgstr "Versuchen Sie es erneut"
 
 msgid "Try this first"
-msgstr ""
+msgstr "Zuerst versuchen"
 
 msgid "Tuesday"
 msgstr "Dienstag"
@@ -34905,6 +35076,9 @@ msgstr "Entnahme rückgängig machen {0}"
 #. placeholder {0}: view.name
 msgid "Unpin {0}"
 msgstr "Abheften {0}"
+
+msgid "Unpin {label}"
+msgstr "Abheften {label}"
 
 msgid "Unposted Documents"
 msgstr "Unveröffentlichte Dokumente"
@@ -35535,6 +35709,9 @@ msgstr "Version {0}"
 msgid "Version {0} is published now and will be replaced."
 msgstr "Version {0} ist jetzt veröffentlicht und wird ersetzt."
 
+msgid "Version {version} confirmed"
+msgstr "Version {version} bestätigt"
+
 msgid "Version published"
 msgstr "Version veröffentlicht"
 
@@ -35814,7 +35991,7 @@ msgid "Void Charge"
 msgstr "Belastung stornieren"
 
 msgid "Void Instead"
-msgstr ""
+msgstr "Stattdessen stornieren"
 
 msgid "Void Invoice"
 msgstr "Rechnung stornieren"
@@ -35844,7 +36021,7 @@ msgid "Voided <0/> by <1/>"
 msgstr "Storniert <0/> von <1/>"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
-msgstr ""
+msgstr "Das Stornieren macht seine Buchungen rückgängig und bleibt im Datensatz erhalten. Bei einem Fehler reicht das meist aus, und es ist keine Genehmigung nötig."
 
 msgid "Voiding this purchase invoice will:"
 msgstr "Das Stornieren dieser Eingangsrechnung wird:"
@@ -35897,8 +36074,8 @@ msgstr "Warnen, aber zulassen"
 msgid "Warn this many days before expiry"
 msgstr "Diese Anzahl von Tagen vor Verfall warnen"
 
-msgid "Warn when a sales order line's promised date can't be met. To use a different check for one item, set it on the item's Planning tab."
-msgstr "Warnt, wenn das zugesagte Datum einer Auftragsposition nicht eingehalten werden kann. Für eine andere Prüfung bei einem einzelnen Artikel stellen Sie sie auf der Registerkarte Planung des Artikels ein."
+msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
+msgstr "Warnt, wenn das zugesagte Datum einer Auftragsposition oder die Lieferzeit eines Angebots nicht eingehalten werden kann. Für eine andere Prüfung bei einem einzelnen Artikel stellen Sie sie auf der Registerkarte Planung des Artikels ein."
 
 msgid "Warn when the person inspecting an inbound item is the same person who received it."
 msgstr "Warnen Sie, wenn die Person, die einen eingegangenen Artikel prüft, dieselbe Person ist, die ihn erhalten hat."
@@ -36894,10 +37071,10 @@ msgid "You are editing draft version {draftVersion}. Its changes reach new jobs 
 msgstr "Sie bearbeiten die Entwurfsversion {draftVersion}. Ihre Änderungen gelten für neue Fertigungsaufträge, sobald sie die aktive Version ist."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
-msgstr ""
+msgstr "Sie sind der einzige Admin, der es genehmigen kann, daher ist keine Genehmigung nötig: Es wird gelöscht, sobald Sie bestätigen."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
-msgstr ""
+msgstr "Sie sind der einzige Admin, daher genehmigen Sie es selbst: unten Genehmigen und Löschen."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Du gehörst mehr als einem Unternehmen an. Wähle aus, wo du arbeiten möchtest."

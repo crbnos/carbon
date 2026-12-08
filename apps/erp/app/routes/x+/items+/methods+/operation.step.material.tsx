@@ -13,7 +13,9 @@ import {
   setMethodMaterialStepLink
 } from "~/modules/items/items.service";
 
-// Toggle a part↔step link from the step editor's "Parts" picker (method/item tier).
+/**
+ * Toggle a part↔step link from the step editor's "Parts" picker (method/item tier).
+ */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client } = await authorize(request, anyOf(ITEM_PAGES, "Edit"));

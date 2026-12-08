@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   faker,
   form,
+  type Made,
   type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -17,21 +18,36 @@ type LocationInput = TestFormInput<typeof locationValidator>;
 
 const newLocation = form<LocationInput>("location");
 
-export const location = defineRecord({
-  name: "location",
+/** Another location of the company, beside the one onboarding made. */
+async function create({ app, ui }: RecordContext, input: LocationInput = {}) {
+  await app.goto("/x/resources/locations/new");
+  const entered = await ui.save(newLocation, {
+    name: unique(faker.location.city()),
+    code: faker.string.alpha({ length: 4, casing: "upper" }),
+    ...address(),
+    timezone: "America/Chicago",
+    ...input
+  });
+  return { name: entered.name ?? "", entered };
+}
 
-  /** Another location of the company, beside the one onboarding made. */
-  async create({ app, ui }: RecordContext, input: LocationInput = {}) {
-    await app.goto("/x/resources/locations/new");
-    const entered = await ui.save(newLocation, {
-      name: unique(faker.location.city()),
-      code: faker.string.alpha({ length: 4, casing: "upper" }),
-      ...address(),
-      timezone: "America/Chicago",
-      ...input
+export class Location extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "location";
+  static readonly create = create;
+
+  /** The scheduler then places work here only where an operator is
+   *  assigned (Settings, Production). */
+  async requireStaffing() {
+    await this.app.goto("/x/settings/production");
+    await this.ui.press(`Require staffing at ${this.made.name}`, {
+      saves: true
     });
-    return { name: entered.name ?? "", entered };
-  },
+  }
 
-  actions: () => ({ assert: {} })
-});
+  readonly assert = {
+    requiresStaffing: async () => {
+      await this.app.goto("/x/settings/production");
+      await this.ui.sees("Staffing required");
+    }
+  };
+}

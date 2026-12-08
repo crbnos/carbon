@@ -1,10 +1,9 @@
 ---
 paths:
   - "apps/erp/app/components/ImportCSVModal/**"
-  - "apps/erp/app/modules/shared/imports.models.ts"
+  - "apps/erp/app/modules/shared/shared.models.ts"
   - "apps/erp/app/routes/x+/shared+/import.$tableId.tsx"
   - "apps/erp/app/modules/shared/shared.service.ts"
-  - "apps/erp/app/modules/shared/journal-entry-import.ts"
 ---
 
 # CSV import
@@ -40,8 +39,8 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 ## Where to start reading
 
 - The operation and its gate: `importCsvFile` (`shared.server.ts`).
-- What a table offers, validates and needs: `fieldMappings`, `importSchemas`, `importPermissions` (`apps/erp/app/modules/shared/imports.models.ts`).
-- The dispatcher: `importCsvTable`, then `importStockQuantities`, `importConfigLookups`, `importMaterialProperties`, `importMethods`, `importJournalEntries` (`journal-entry-import.ts`), `importPayrollTotals` (`payroll-total-import.ts`). Quotes: `importQuotes` (`sales.service.ts`).
+- What a table offers, validates and needs: `fieldMappings`, `importSchemas`, `importPermissions` (`apps/erp/app/modules/shared/shared.models.ts`).
+- The dispatcher: `importCsvTable`, then `importStockQuantities`, `importConfigLookups`, `importMaterialProperties`, `importMethods`, `importJournalEntries`, `importPayrollTotals` (`shared.service.ts`). Quotes: `importQuotes` (`sales.service.ts`).
 - Insert, update or skip: `classifyImportRow`; re-import ids: `upsertCsvMappings`.
 - The wizard: `apps/erp/app/components/ImportCSVModal/`.
 

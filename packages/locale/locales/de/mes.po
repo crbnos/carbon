@@ -456,6 +456,9 @@ msgstr "Fehlerhafte Einheiten zuordnen"
 msgid "Allocate units"
 msgstr "Einheiten zuordnen"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Eine andere App verwendet die Kamera. Schließen Sie sie und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
+
 msgid "Any part"
 msgstr "Beliebiges Teil"
 
@@ -920,6 +923,9 @@ msgstr "Die Linienversorgung konnte nicht geladen werden"
 
 msgid "Could not look up this label. Try again."
 msgstr "Dieses Etikett konnte nicht abgerufen werden. Bitte versuchen Sie es erneut."
+
+msgid "Could not take the photo"
+msgstr "Das Foto konnte nicht aufgenommen werden"
 
 msgid "Couldn't load the details"
 msgstr "Die Details konnten nicht geladen werden"
@@ -1989,6 +1995,9 @@ msgstr "Keine verfügbaren Seriennummern gefunden"
 msgid "No available tracked entities found"
 msgstr "Keine verfügbaren verfolgten Entitäten gefunden"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "Keine Kamera gefunden. Wählen Sie stattdessen eine Datei."
+
 msgid "No cell could take the pasted values"
 msgstr "Keine Zelle konnte die eingefügten Werte übernehmen"
 
@@ -2485,6 +2494,9 @@ msgstr "Foto"
 msgid "Photo (optional)"
 msgstr "Foto (optional)"
 
+msgid "Photo {number}: {label}"
+msgstr "Foto {number}: {label}"
+
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Foto {tileNumber}: {tileLabel}, {tileState}"
 
@@ -2515,6 +2527,9 @@ msgstr "Wählen Sie eine offene Einheit für die Materialentnahme aus."
 
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Wählen Sie eine offene Einheit für die Materialentnahme aus. Teile, die bereits in dieser Einheit verbucht sind, können noch zurückgenommen werden."
+
+msgid "Pick List"
+msgstr "Pickliste"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Wählen Sie den Fertigungsauftrag. Er wird ohne Stunden angezeigt, bis Sie einige hinzufügen."
@@ -3387,6 +3402,9 @@ msgstr "Arbeitsgang starten oder unterbrechen"
 msgid "Start work"
 msgstr "Arbeit beginnen"
 
+msgid "Starting camera"
+msgstr "Kamera wird gestartet"
+
 msgid "Station"
 msgstr "Arbeitsplatz"
 
@@ -3514,6 +3532,9 @@ msgstr "Textgröße"
 msgid "The accent color used across Carbon."
 msgstr "Die in Carbon verwendete Akzentfarbe."
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Der Browser hat die Kamera blockiert. Erlauben Sie den Kamerazugriff in der Adressleiste und versuchen Sie es erneut, oder wählen Sie stattdessen eine Datei."
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Die Änderung und ihr Grund werden im Verlauf des Zeitblatts gespeichert."
 
@@ -3636,6 +3657,9 @@ msgstr "Dieses Los ist abgelaufen und kann nicht entnommen werden."
 
 msgid "This marks the dispatch as completed."
 msgstr "Dies markiert den Instandhaltungsauftrag als fertiggestellt."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Diese Seite kann die Kamera nicht verwenden. Sie muss über HTTPS bereitgestellt werden. Wählen Sie stattdessen eine Datei."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Dieses Teil wurde auf Bestellung gefertigt. Es als Ausschuss zu kennzeichnen kann seinen Arbeitsplan wieder öffnen, um einen Ersatz herzustellen."

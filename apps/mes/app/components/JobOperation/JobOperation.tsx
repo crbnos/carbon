@@ -105,6 +105,7 @@ import {
   LuGitBranchPlus,
   LuGitPullRequest,
   LuLayers,
+  LuListChecks,
   LuPackageCheck,
   LuPackageSearch,
   LuPackageX,
@@ -222,6 +223,8 @@ type JobOperationProps = {
   autoSelectMaterialWithoutPickingList?: boolean;
   files: Promise<StorageItem[]>;
   kanban: Kanban | null;
+  /** The job's picking lists that are not cancelled, for the actions menu. */
+  pickingLists?: { id: string; pickingListId: string }[];
   materials: Promise<{
     materials: JobMaterial[];
     trackedInputs: TrackedInput[];
@@ -277,6 +280,7 @@ export const JobOperation = ({
   files,
   job,
   kanban,
+  pickingLists = [],
   materials,
   method,
   nonConformanceActions,
@@ -1010,6 +1014,15 @@ export const JobOperation = ({
             </Link>
           </DropdownMenuItem>
         )}
+        {scope === "job" &&
+          pickingLists.map((list) => (
+            <DropdownMenuItem asChild key={list.id}>
+              <Link to={path.to.pickingDetail(list.id)}>
+                <DropdownMenuIcon icon={<LuListChecks />} />
+                <Trans>Pick List</Trans> {list.pickingListId}
+              </Link>
+            </DropdownMenuItem>
+          ))}
         {scope === "batch" && batch && (
           <DropdownMenuItem asChild>
             <a
@@ -1073,7 +1086,7 @@ export const JobOperation = ({
               aria-label={t`Whole batch`}
               onClick={() => setParams({ scope: "" })}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,transform] active:scale-[0.98]",
+                "flex items-center gap-1.5 rounded-full px-3 py-1 transition-[background-color,color,scale] active:scale-[0.98]",
                 scope === "batch"
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -1099,7 +1112,7 @@ export const JobOperation = ({
                   aria-pressed={scope === "job"}
                   aria-label={t`Choose a job`}
                   className={cn(
-                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,transform] active:scale-[0.98]",
+                    "flex items-center gap-1 rounded-full py-1 pl-3 pr-2 font-medium transition-[background-color,color,scale] active:scale-[0.98]",
                     scope === "job"
                       ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground"

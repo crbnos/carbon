@@ -425,7 +425,7 @@ for (const status of ["Closed", "Cancelled", "Planned"] as const) {
       release();
       await holding;
 
-      await expect(finishing).resolves.toBeDefined();
+      await expect(finishing).resolves.toMatchObject([{ numUpdatedRows: 1n }]);
       expect(await finishState(company, job)).toEqual({
         operation: "Done",
         job: status,

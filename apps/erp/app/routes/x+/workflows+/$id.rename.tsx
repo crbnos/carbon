@@ -14,8 +14,10 @@ import { workflowValidator } from "~/modules/workflows/workflows.models";
 import { updateWorkflow } from "~/modules/workflows/workflows.service";
 import { path } from "~/utils/path";
 
-// Name and description only. This route never accepts an ownerId — a workflow
-// runs with its owner's permissions, so ownership is taken, never assigned.
+/**
+ * Name and description only. This route never accepts an ownerId — a workflow
+ * runs with its owner's permissions, so ownership is taken, never assigned.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

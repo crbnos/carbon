@@ -28,10 +28,40 @@ export function lineCustomerPart(line: {
 }
 
 /**
+ * A sales order line's part numbers per its display choice: the title the
+ * order PDF and email print for an item line, and the one the sales order
+ * screens show. `draft` is the Edit document modal's unsaved pick;
+ * `customerPart` is the line's `lineCustomerPart`, when the caller has it
+ * already.
+ */
+export function getLinePartNumber(
+  line: Pick<
+    Database["public"]["Views"]["salesOrderLines"]["Row"],
+    | "itemReadableId"
+    | "partNumberDisplay"
+    | "customerPartId"
+    | "customerPartRevision"
+    | "customerPartIdFromCustomer"
+    | "customerPartRevisionFromCustomer"
+  >,
+  draft?: PartNumberDisplay,
+  customerPart: LineCustomerPart = lineCustomerPart(line)
+) {
+  return formatLinePartNumber(
+    "salesOrder",
+    {
+      ours: line.itemReadableId,
+      theirs: customerPart.id,
+      theirsRevision: customerPart.revision
+    },
+    line.partNumberDisplay,
+    draft
+  );
+}
+
+/**
  * A sales order line's title: the asset for a Fixed Asset line, the
- * description for a Comment line, else the line's part numbers per its display
- * choice. `draft` is the Edit document modal's unsaved pick; `customerPart` is
- * the line's `lineCustomerPart`, when the caller has it already.
+ * description for a Comment line, else `getLinePartNumber`.
  */
 export function getLineDescription(
   line: Database["public"]["Views"]["salesOrderLines"]["Row"],
@@ -47,19 +77,8 @@ export function getLineDescription(
       );
     case "Comment":
       return line?.description;
-    default: {
-      const part = customerPart ?? lineCustomerPart(line);
-      return formatLinePartNumber(
-        "salesOrder",
-        {
-          ours: line?.itemReadableId,
-          theirs: part.id,
-          theirsRevision: part.revision
-        },
-        line?.partNumberDisplay,
-        draft
-      );
-    }
+    default:
+      return getLinePartNumber(line, draft, customerPart);
   }
 }
 

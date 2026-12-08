@@ -11,10 +11,12 @@ import { data } from "react-router";
 
 const logger = getLogger("mes", "model", "optimize-cancel");
 
-// Cancels an in-flight (or stuck) eager optimise — backs the model tab's
-// progress Cancel (parity with the ERP api+/model.optimize-cancel route).
-// Stamps the row Failed so the viewer settles immediately, and best-effort
-// cancels the assembler job so the waiting Inngest run fails non-retriably.
+/**
+ * Cancels an in-flight (or stuck) eager optimise — backs the model tab's
+ * progress Cancel (parity with the ERP api+/model.optimize-cancel route).
+ * Stamps the row Failed so the viewer settles immediately, and best-effort
+ * cancels the assembler job so the waiting Inngest run fails non-retriably.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId } = await authorize(request, {});
 

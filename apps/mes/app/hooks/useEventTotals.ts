@@ -13,7 +13,9 @@ import {
 
 type WorkType = "Setup" | "Labor" | "Machine";
 
-// Live per-work-type totals (only `employeeId`'s when given); ticks while an event is open, and `frozen` holds the last value.
+/**
+ * Live per-work-type totals (only `employeeId`'s when given); ticks while an event is open, and `frozen` holds the last value.
+ */
 export function useEventTotals(
   events: TimedEvent[],
   frozen = false,
@@ -28,7 +30,9 @@ export function useEventTotals(
   return getEventTotals(events, timeNow, employeeId);
 }
 
-// The timer button: one work type's time logged by this operator plus their running time.
+/**
+ * The timer button: one work type's time logged by this operator plus their running time.
+ */
 export function useWorkTypeElapsed({
   events,
   workType,

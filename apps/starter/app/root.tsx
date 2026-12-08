@@ -95,7 +95,7 @@ export const clientMiddleware = [
   })
 ];
 
-// Appearance saves skip every other loader (`defaultShouldRevalidate`).
+/** Appearance saves skip every other loader (`defaultShouldRevalidate`). */
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   isRootActionPost(args) || args.defaultShouldRevalidate;
 

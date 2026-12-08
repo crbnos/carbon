@@ -23,6 +23,8 @@ cd packages/react && pnpm exec vitest list
 - A control focused after a create modal keeps focus only when it waits for the dialog to leave (`afterDialogCloses`).
 - A theme preview replaces the saved theme until it ends (`useThemePreview`).
 - A pane follows its splitter by mouse, pen or finger (`usePaneResize`).
+- The sidebar's shortcut changes its width with no transition; a click animates it (`SidebarProvider`).
+- The first tooltip waits before it opens, and the next one under the same provider opens at once (`TooltipProvider`).
 
 ## Where to start reading
 
@@ -30,6 +32,7 @@ cd packages/react && pnpm exec vitest list
 - How a dialog decides to stay open (toast, drag, outside press): `packages/react/src/utils/dialog.ts`.
 - The outlet of every record page: `RecordOutlet` (`packages/react/src/RecordOutlet.tsx`).
 - Binding a key: `useShortcutKeys`, with the combos in `SHORTCUTS` (`packages/react/src/hooks/useShortcutKeys.ts`).
+- What a shortcut opens skips its animation: `openedByShortcut` (`packages/react/src/utils/shortcutOpen.ts`), read by `DialogRoot`.
 - The shell's left nav: `NavRail` (`packages/react/src/NavRail.tsx`).
 - A failed loader inside the shell, and the root screen: `RouteErrorBoundary` (`packages/react/src/ErrorBoundary/RouteErrorBoundary.tsx`), `RootErrorBoundary` (`packages/react/src/ErrorBoundary/RootErrorBoundary.tsx`).
 

@@ -25,10 +25,12 @@ interface Props {
   securityUrl: string;
 }
 
-// Sent to the person who just verified an authenticator app on their own
-// account. This is an account-security receipt, not a notification — it is the
-// only signal a user gets that someone enrolled a factor against their login,
-// so it is sent regardless of notification preferences.
+/**
+ * Sent to the person who just verified an authenticator app on their own
+ * account. This is an account-security receipt, not a notification — it is the
+ * only signal a user gets that someone enrolled a factor against their login,
+ * so it is sent regardless of notification preferences.
+ */
 export const MfaEnabledEmail = ({
   recipientName = "there",
   securityUrl

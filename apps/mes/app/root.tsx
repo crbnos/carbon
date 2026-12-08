@@ -121,9 +121,11 @@ export const meta: MetaFunction = () => {
   ];
 };
 
-// Root data is cookies + env + the flash result. A same-pathname GET (table
-// filter, sort, page, useRevalidator from realtime hooks) can change none of
-// it; actions still revalidate so the flash toast is surfaced.
+/**
+ * Root data is cookies + env + the flash result. A same-pathname GET (table
+ * filter, sort, page, useRevalidator from realtime hooks) can change none of
+ * it; actions still revalidate so the flash toast is surfaced.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = rootShouldRevalidate;
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
@@ -451,6 +453,8 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

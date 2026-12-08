@@ -15,7 +15,9 @@ export type TimedEvent = {
   employeeId?: string | null;
 };
 
-// Milliseconds per work type, every operator or only `employeeId`'s: ended events by stored duration, open ones live to `now`.
+/**
+ * Milliseconds per work type, every operator or only `employeeId`'s: ended events by stored duration, open ones live to `now`.
+ */
 export function getEventTotals(
   events: TimedEvent[],
   now: ZonedDateTime,
@@ -38,7 +40,9 @@ export function getEventTotals(
   return totals;
 }
 
-// The open event a timer button acts on: the operator's own Setup or Labor; Machine time is the machine's, whoever started it.
+/**
+ * The open event a timer button acts on: the operator's own Setup or Labor; Machine time is the machine's, whoever started it.
+ */
 export function ownOpenEvent<E extends TimedEvent>(
   events: E[],
   type: "Setup" | "Labor" | "Machine",
@@ -52,7 +56,9 @@ export function ownOpenEvent<E extends TimedEvent>(
   );
 }
 
-// What already clocks the operator in, so an automatic Start skips: any open event of theirs (the exclusive Start would end it), or the open event of the type it starts (a colleague's or the sensor's Machine).
+/**
+ * What already clocks the operator in, so an automatic Start skips: any open event of theirs (the exclusive Start would end it), or the open event of the type it starts (a colleague's or the sensor's Machine).
+ */
 export function clockedInEvent<E extends TimedEvent>(
   events: E[],
   type: "Setup" | "Labor" | "Machine",

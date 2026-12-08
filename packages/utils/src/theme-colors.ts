@@ -21,7 +21,7 @@ export type ThemePreset = {
   colors: ThemeColors;
 };
 
-// Names are stored in the `theme` cookie: never rename one.
+/** Names are stored in the `theme` cookie: never rename one. */
 export const THEME_PRESETS: readonly ThemePreset[] = [
   {
     name: "forge",

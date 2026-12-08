@@ -12,6 +12,7 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -561,7 +562,8 @@ export const reverseDepreciationRun = defineServiceFn({
       });
       return { id: depreciationRunId, readableId: reversed.depreciationRunId };
     } catch (err) {
-      return err instanceof service.RunReversalError
+      return err instanceof service.RunReversalError ||
+        err instanceof MoveRefusedError
         ? ctx.error("rule", err.message, err)
         : ctx.error("internal", "Failed to reverse depreciation run", err);
     }
@@ -856,7 +858,8 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
         deleted: reversed.deleted
       };
     } catch (err) {
-      return err instanceof service.RunReversalError
+      return err instanceof service.RunReversalError ||
+        err instanceof MoveRefusedError
         ? ctx.error("rule", err.message, err)
         : ctx.error(
             "internal",
@@ -1360,6 +1363,39 @@ export const createJournalEntry = defineServiceFn({
   }
 });
 
+/**
+ * Copy a journal entry into a new Draft.
+ *
+ * @remarks
+ * Creates a Draft manual journal entry with the next number, dated company
+ * today, with the original's description and its lines: account, description,
+ * debit or credit, and dimensions. Document keys are not copied. The original
+ * can have any status and is not changed. Edit the copy and post it with
+ * `saveJournalEntry`.
+ *
+ * @param id - The journal to copy (its `id`, not its journal entry number).
+ * @returns The new Draft's `id` and journal entry number.
+ * @mcp
+ */
+export const copyJournalEntry = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: { "accounting.journalEntries": "Edit" },
+  async run(ctx, { id }) {
+    const db = ctx.asSystem.pg;
+    const postingDate = datetime
+      .today(await getCompanyTimeZone(db, ctx.company.id))
+      .toString();
+    const copy = await service.copyJournalEntry(db, {
+      id,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      postingDate
+    });
+    if (!copy) return ctx.error("notFound", "Journal entry not found");
+    return copy;
+  }
+});
+
 const journalLineInput = z.object({
   /** The stored line this one edits; a line without one is inserted. */
   id: z.string().optional(),
@@ -1533,7 +1569,6 @@ export const returnFixedAssetToService = defineServiceFn({
 // cost, so it can still be purchased while Under Construction; receipt and
 // invoice posting add a CIP cost row and leave its status alone.
 const PURCHASABLE_ASSET_STATUSES: string[] = ["Draft", "Under Construction"];
-const SELLABLE_ASSET_STATUSES: string[] = ["Active", "Fully Depreciated"];
 
 /**
  * Buy a fixed asset: a Draft purchase order with one Fixed Asset line.
@@ -1661,7 +1696,7 @@ export const sellFixedAsset = defineServiceFn({
     if (asset.error || !asset.data) {
       return ctx.error("notFound", "Failed to get fixed asset", asset.error);
     }
-    if (!SELLABLE_ASSET_STATUSES.includes(asset.data.status)) {
+    if (!fixedAssetStatus.is("sellable", asset.data.status)) {
       return ctx.error("rule", "Only active assets can be sold");
     }
 
@@ -1758,7 +1793,7 @@ export const disposeFixedAsset = defineServiceFn({
     if (asset.error || !asset.data.fixedAssetClass) {
       return ctx.error("notFound", "Failed to get asset", asset.error);
     }
-    if (!SELLABLE_ASSET_STATUSES.includes(asset.data.status)) {
+    if (!fixedAssetStatus.next(asset.data.status).includes("Disposed")) {
       return ctx.error(
         "rule",
         "Only Active or Fully Depreciated assets can be disposed"
@@ -4291,12 +4326,21 @@ export const postJournalEntry = defineServiceFn({
 /**
  * Reverse journal entry
  *
+ * @remarks
+ * Posts a new entry with every line negated (dimensions and document keys
+ * kept) and marks the original Reversed. `data.postingDate` dates the
+ * reversal (YYYY-MM-DD; default company today); it cannot be before the
+ * original's posting date, and a Closed period refuses it.
+ *
  * @mcp
  */
 export const reverseJournalEntry = defineServiceFn({
   input: z.looseObject({
     id: z.string(),
-    data: z.looseObject({ journalEntryId: z.string().optional() })
+    data: z.looseObject({
+      journalEntryId: z.string().optional(),
+      postingDate: z.iso.date("Use a real date in YYYY-MM-DD form").optional()
+    })
   }),
   // The reversal writes as the system, so this gate stands in for the RLS it
   // skips: inserting the journal and its lines (create) and marking the

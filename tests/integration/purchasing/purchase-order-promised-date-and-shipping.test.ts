@@ -125,7 +125,13 @@ test("a released order saves shipping details until it locks", async ({
         f.contextAs("system", f.companyId, pg),
         { ...shipping, id: f.ids.order, trackingNumber: "T-2" }
       );
-      expect(refused.error, status).not.toBeNull();
+      expect(refused.error, status).toMatchObject({
+        category: "rule",
+        message:
+          status === "Needs Approval"
+            ? "This purchase order is waiting for approval. Reopen it to make changes."
+            : "Cannot modify a completed or closed purchase order. Reopen it to make changes."
+      });
     }
   } finally {
     await pg.destroy();

@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -333,8 +334,10 @@ export const JOBS: JobSpec[] = [
   }
 ];
 
-// Two recent shifts, seven and six days before the anchor. One group per
-// operation, in operation order.
+/**
+ * Two recent shifts, seven and six days before the anchor. One group per
+ * operation, in operation order.
+ */
 export const SHIFTS: ShiftEventSpec[][] = [
   [
     {
@@ -384,16 +387,58 @@ export const SHIFTS: ShiftEventSpec[][] = [
   ]
 ];
 
-// Tracked components consumed into the first unit. Item, lot/serial id, and how
-// many of that lot went in — two heat lots of 6061 is what one HMA-4000's
-// machined parts were cut from.
+/**
+ * Tracked components consumed into the first unit. Item, lot/serial id, and how
+ * many of that lot went in — two heat lots of 6061 is what one HMA-4000's
+ * machined parts were cut from.
+ */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2608", quantity: 26 },
-  { item: "MAT-AL6061-BAR", readableId: "LOT-AL6061-2609", quantity: 18 },
-  { item: "MAT-4140-BAR", readableId: "LOT-4140-2609", quantity: 14 },
-  { item: "BRG-DBL-6205", readableId: "LOT-BRG-2609", quantity: 4 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0091", quantity: 1 },
-  { item: "CYL-HYD-40", readableId: "CYL40-SN-0092", quantity: 1 }
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2608",
+    quantity: 26,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-AL6061-BAR",
+    readableId: "LOT-AL6061-2609",
+    quantity: 18,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-4140-BAR",
+    readableId: "LOT-4140-2609",
+    quantity: 14,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BRG-DBL-6205",
+    readableId: "LOT-BRG-2609",
+    quantity: 4,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0091",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "CYL-HYD-40",
+    readableId: "CYL40-SN-0092",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Eight flanges at 4 lb of bar each: the whole lot. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-SS304-BAR",
+    readableId: "LOT-SS304-2609",
+    quantity: 32,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -468,8 +513,10 @@ export const PICKING_LISTS: PickingListSpec[] = [
   }
 ];
 
-// Calls from the floor on the in-progress job: one still waiting at the
-// running operation, one answered yesterday.
+/**
+ * Calls from the floor on the in-progress job: one still waiting at the
+ * running operation, one answered yesterday.
+ */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",
@@ -491,8 +538,10 @@ export const precisionProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-flange",
   genealogyJobKey: "in-progress",
   // The hydro proof test (position 2) is the one overridden to In Progress.
   openEvent: { operationOrder: 2 },

@@ -4,6 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import { fetchAllRecords } from "@carbon/database";
+import {
+  pickingListLineStatus,
+  pickingListStatus
+} from "@carbon/database/lifecycle";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -66,6 +70,28 @@ export async function getAssignedPickingLists(
   });
 
   return { data, error: null };
+}
+
+/**
+ * The job's picking lists that are not cancelled, newest first. One read: the inner
+ * join keeps a list once however many of the job's lines it holds, and the
+ * `pickingListLine_jobId_idx` index serves the filter.
+ */
+export async function getPickingListsForJob(
+  client: SupabaseClient<Database>,
+  args: { jobId: string; companyId: string }
+) {
+  return (
+    client
+      .from("pickingList")
+      .select("id, pickingListId, pickingListLine!inner(jobId)")
+      .eq("companyId", args.companyId)
+      .eq("pickingListLine.jobId", args.jobId)
+      .neq("status", "Cancelled")
+      .order("createdAt", { ascending: false })
+      // Lists made in one transaction share a createdAt; keep their order fixed.
+      .order("pickingListId", { ascending: false })
+  );
 }
 
 export async function getPickingListForExecution(
@@ -161,6 +187,7 @@ export async function updatePickingListStatus(
       })
       .eq("id", pickingListId)
       .eq("companyId", companyId)
+      .in("status", pickingListStatus.from(status))
       .select("id")
   );
 }
@@ -170,10 +197,12 @@ export type UnresolvedPickingListLine = {
   outstanding: number;
 };
 
-// Lines still owing material when Finish is pressed. "Unresolved" = a line the
-// operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
-// silently left behind. `hasShort` reports whether any acknowledged shortfall
-// exists, which forces the final header status to Partial rather than Completed.
+/**
+ * Lines still owing material when Finish is pressed. "Unresolved" = a line the
+ * operator neither fully picked, cancelled, nor explicitly marked Short — i.e.
+ * silently left behind. `hasShort` reports whether any acknowledged shortfall
+ * exists, which forces the final header status to Partial rather than Completed.
+ */
 export async function getUnresolvedPickingListLines(
   client: SupabaseClient<Database>,
   pickingListId: string,
@@ -318,20 +347,26 @@ export async function setPickingListLineQuantity(
 
   // Short overrides the status the posting derived from quantities.
   if (args.markShort) {
-    const update = await requireAffected(
-      client
-        .from("pickingListLine")
-        .update({
-          status: "Short",
-          quantityPicked: target,
-          updatedBy: args.userId,
-          updatedAt: new Date().toISOString()
-        })
-        .eq("id", args.pickingListLineId)
-        .select("id")
-    );
+    const update = await client
+      .from("pickingListLine")
+      .update({
+        status: "Short",
+        quantityPicked: target,
+        updatedBy: args.userId,
+        updatedAt: new Date().toISOString()
+      })
+      .eq("id", args.pickingListLineId)
+      .eq("companyId", args.companyId)
+      .in("status", pickingListLineStatus.from("Short"))
+      .select("id");
     if (update.error) {
       return { data: null, error: update.error };
+    }
+    if (update.data.length === 0) {
+      return {
+        data: null,
+        error: pickingListLineStatus.refusal(null, "Short")
+      };
     }
   }
 

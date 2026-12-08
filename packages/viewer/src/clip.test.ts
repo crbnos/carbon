@@ -390,13 +390,15 @@ describe("buildStepClip with sub-assembly units", () => {
   });
 
   it("builds a clip for a unit joining at a step with no parts of its own", () => {
-    const { nodesById } = makeParts();
-    expect(
-      buildStepClip(makeStep({ type: "none" }, []), nodesById, {
-        pivot: null,
-        units: [{ nodeIds: ["unit-a"], motion: drop, seconds: 1, pivot: null }]
-      })
-    ).not.toBeNull();
+    const { nodesById, unitA } = makeParts();
+    const clip = buildStepClip(makeStep({ type: "none" }, []), nodesById, {
+      pivot: null,
+      units: [{ nodeIds: ["unit-a"], motion: drop, seconds: 1, pivot: null }]
+    });
+    if (!clip) throw new Error("expected clip");
+    // The unit drops 10 onto its seat at 100, 0, 0.
+    expectVectorClose(valueAt(trackFor(clip, unitA), 0), [100, 0, 10]);
+    expectVectorClose(valueAt(trackFor(clip, unitA), 1), [100, 0, 0]);
     // A unit with no path of its own adds nothing.
     expect(
       buildStepClip(makeStep({ type: "none" }, []), nodesById, {

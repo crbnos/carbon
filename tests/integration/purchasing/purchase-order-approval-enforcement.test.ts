@@ -788,7 +788,11 @@ test("a released order keeps a line with nothing received", async ({
     purchaseOrderLineId: f.ids.line
   });
   expect(result.error).toMatchObject({ category: "rule" });
-  expect(await f.line()).toBeDefined();
+  expect(await f.line()).toEqual({
+    purchaseQuantity: 5,
+    supplierUnitPrice: 8,
+    conversionFactor: 1
+  });
   expect((await f.order()).status).toBe("To Receive and Invoice");
 });
 

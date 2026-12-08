@@ -90,7 +90,10 @@ describe("the internal postings endpoint", () => {
       authorization: `Bearer ${jwt}`
     }).run();
     expect(response.status).toBe(200);
-    expect(received[0]!.handles.client).toBeDefined();
+    // The client the caller signed in with: it sends the caller's own token.
+    expect(received[0]!.handles.client).toMatchObject({
+      headers: { Authorization: `Bearer ${jwt}` }
+    });
   });
 
   it("refuses an unsigned call", async () => {

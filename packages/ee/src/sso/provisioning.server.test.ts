@@ -116,6 +116,8 @@ describe("isThrowawaySsoAccount", () => {
 
 describe("uncoveredSsoDomainError", () => {
   const domains = ["acme.com", "acme.org"];
+  const uncovered =
+    "Single sign-on is active for acme.com, acme.org. Employees must be invited with an email on a covered domain — or add this domain to the SAML SSO connection in Settings → Security.";
 
   it("allows an email on a covered domain", () => {
     expect(uncoveredSsoDomainError(domains, "jane@acme.com")).toBeNull();
@@ -132,18 +134,20 @@ describe("uncoveredSsoDomainError", () => {
   });
 
   it("does not treat a subdomain as covered (matches GoTrue's exact-domain routing)", () => {
-    expect(
-      uncoveredSsoDomainError(domains, "jane@sub.acme.com")
-    ).not.toBeNull();
+    expect(uncoveredSsoDomainError(domains, "jane@sub.acme.com")).toBe(
+      uncovered
+    );
   });
 
   it("does not treat a suffix-alike domain as covered", () => {
-    expect(uncoveredSsoDomainError(domains, "jane@notacme.com")).not.toBeNull();
+    expect(uncoveredSsoDomainError(domains, "jane@notacme.com")).toBe(
+      uncovered
+    );
   });
 
   it("refuses a malformed email with no domain part", () => {
-    expect(uncoveredSsoDomainError(domains, "jane")).not.toBeNull();
-    expect(uncoveredSsoDomainError(domains, "jane@")).not.toBeNull();
+    expect(uncoveredSsoDomainError(domains, "jane")).toBe(uncovered);
+    expect(uncoveredSsoDomainError(domains, "jane@")).toBe(uncovered);
   });
 
   // A connection whose domains are all still pending routes no sign-in to SSO,

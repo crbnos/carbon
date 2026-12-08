@@ -36,6 +36,7 @@ import {
   useThrottle,
   useViewport
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
@@ -898,6 +899,7 @@ function MaterialForm({
       validator={methodMaterialValidator}
       className="w-full flex flex-col gap-y-4"
       fetcher={methodMaterialFetcher}
+      data-testid={getTestId("form", "method.material")}
     >
       <div>
         <Hidden name="id" />

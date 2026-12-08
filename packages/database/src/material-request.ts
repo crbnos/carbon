@@ -12,6 +12,7 @@
 // `CARBON_NOT_APPLIED` error, so an RLS refusal reads as an error.
 
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { materialRequestStatus } from "./lifecycle/index.ts";
 import type { Database } from "./types.ts";
 
 /** The code `requireAffected` (`@carbon/utils`) gives a write that changed no row. */
@@ -91,7 +92,7 @@ export async function resolveMaterialRequest(
     })
     .eq("id", args.id)
     .eq("companyId", args.companyId)
-    .eq("status", "Open")
+    .in("status", materialRequestStatus.from("Resolved", ["Open"]))
     .select("id");
   if (result.error) return { data: null, error: result.error };
   if (result.data.length === 0) {

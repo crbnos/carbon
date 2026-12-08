@@ -165,9 +165,11 @@ function parsePivotUrlParams(
   return partial;
 }
 
-// measure / % of total / sort are applied client-side by buildPivotTree, so a
-// change to only those skips the (expensive) pivot refetch; the component
-// re-derives them from the URL via applyPivotDisplayParams.
+/**
+ * measure / % of total / sort are applied client-side by buildPivotTree, so a
+ * change to only those skips the (expensive) pivot refetch; the component
+ * re-derives them from the URL via applyPivotDisplayParams.
+ */
 export const shouldRevalidate = revalidateIgnoringPivotDisplay;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {

@@ -75,7 +75,7 @@ export const timecardEntriesList = searchList({
   }
 });
 
-// The people lists. Each entry follows `sales.server.ts`.
+/** The people lists. Each entry follows `sales.server.ts`. */
 export const peopleLists: Record<string, ListDefinition> = {
   [peopleList.key]: peopleList,
   [attributeCategoriesList.key]: attributeCategoriesList,

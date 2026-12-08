@@ -47,6 +47,7 @@ cd packages/files && pnpm exec vitest list
 - Import `@carbon/files/media/node` from code that can reach the browser.
 - Resolve a codec's wasm from disk, or put the `unpdf/pdfjs` stub in `resolve.alias`. Both work in dev and fail in every deployed build.
 - Upload a picked `File` raw, or store a `.heic` object. In the ERP a document panel uploads through `useFileUpload`.
+- Put a name (a picked file's, a company's) in a storage key as it is. Storage refuses any character outside its ASCII list (`Invalid key`): pass it through `safeStorageFileName`, or `stripSpecialCharacters` (`@carbon/utils/string`). `storage-key-file-name` fails a raw `.name`.
 - Write a local MIME map, CSV encoder, download anchor or key check. Use `getContentType`, `encodeCsv`, `downloadBlob` and `isUnsafeStoragePath`.
 - Import `pdfjs-dist` at a call site, or set `GlobalWorkerOptions.workerSrc` outside `registerReactPdfWorker`.
 

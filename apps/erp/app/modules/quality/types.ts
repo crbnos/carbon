@@ -79,9 +79,11 @@ type IssueAssociationNodeBase = {
   }[];
 };
 
-// `changeNotices` is not an association junction — it is the reverse FK
-// changeOrder.nonConformanceId. Modelling it as a read-only variant lets
-// `!node.readOnly` narrow the key, so the add/delete paths can never see it.
+/**
+ * `changeNotices` is not an association junction — it is the reverse FK
+ * changeOrder.nonConformanceId. Modelling it as a read-only variant lets
+ * `!node.readOnly` narrow the key, so the add/delete paths can never see it.
+ */
 export type IssueAssociationNode =
   | (IssueAssociationNodeBase & {
       key: IssueAssociationKey;

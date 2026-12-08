@@ -13,8 +13,10 @@ import type {
   StandaloneSupplierQuoteSpec
 } from "../../types.ts";
 
-// Every RFQ line and every supplier quote prices the same quantity breaks, so
-// the Compare Quotes drawer can total all three quotes at any tier it offers.
+/**
+ * Every RFQ line and every supplier quote prices the same quantity breaks, so
+ * the Compare Quotes drawer can total all three quotes at any tier it offers.
+ */
 export const RFQ_QUANTITY_BREAKS = [500, 1000, 2500];
 
 export const RFQ_LINES: RfqLineSpec[] = [
@@ -28,8 +30,10 @@ export const RFQ_LINES: RfqLineSpec[] = [
   }
 ];
 
-// Cheapest (Bluestem) vs fastest (Fastline) vs the incumbent in the middle —
-// the comparison has a winner without being a one-horse race.
+/**
+ * Cheapest (Bluestem) vs fastest (Fastline) vs the incumbent in the middle —
+ * the comparison has a winner without being a one-horse race.
+ */
 export const RFQ_QUOTES: RfqQuoteSpec[] = [
   {
     key: "bluestem",
@@ -115,7 +119,7 @@ export const RFQ_QUOTES: RfqQuoteSpec[] = [
 export const RFQ_WINNING_QUOTE = "bluestem";
 export const RFQ_ORDER_QUANTITY = 1000;
 
-// 2 lines, finalized (Requested), fanned out to 3 suppliers.
+/** 2 lines, finalized (Requested), fanned out to 3 suppliers. */
 export const RFQ_HEADER: RfqHeaderSpec = {
   ref: "prfq:barstock",
   assignee: "self",
@@ -338,6 +342,88 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
       lines: [
         { item: "BRG-DBL-6205", quantity: 4, supplierUnitPrice: 12.55 },
         { item: "BRG-NDL-HK1512", quantity: 10, supplierUnitPrice: 6.8 }
+      ]
+    }
+  },
+  {
+    source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Rock River press build kit)",
+    ref: "po:genealogy",
+    supplier: "Rock River Metals",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -190,
+    lines: [
+      { item: "MAT-AL6061-BAR", purchaseQuantity: 44, supplierUnitPrice: 3.85 },
+      { item: "MAT-4140-BAR", purchaseQuantity: 14, supplierUnitPrice: 2.75 },
+      { item: "BRG-DBL-6205", purchaseQuantity: 4, supplierUnitPrice: 12.4 },
+      { item: "CYL-HYD-40", purchaseQuantity: 2, supplierUnitPrice: 285 },
+      { item: "MAT-SS304-BAR", purchaseQuantity: 32, supplierUnitPrice: 4.6 }
+    ],
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -180,
+      lines: [
+        {
+          item: "MAT-AL6061-BAR",
+          orderQuantity: 44,
+          outstandingQuantity: 0,
+          receivedQuantity: 44,
+          unitPrice: 3.85,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          units: [
+            { readableId: "LOT-AL6061-2608", quantity: 26 },
+            { readableId: "LOT-AL6061-2609", quantity: 18 }
+          ]
+        },
+        {
+          item: "MAT-4140-BAR",
+          orderQuantity: 14,
+          outstandingQuantity: 0,
+          receivedQuantity: 14,
+          unitPrice: 2.75,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-4140-2609"
+        },
+        {
+          item: "BRG-DBL-6205",
+          orderQuantity: 4,
+          outstandingQuantity: 0,
+          receivedQuantity: 4,
+          unitPrice: 12.4,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-BRG-2609",
+          lotExpiresOffset: 185
+        },
+        {
+          item: "CYL-HYD-40",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 285,
+          requiresSerialTracking: true,
+          toShelf: "B1-L2",
+          units: [
+            { readableId: "CYL40-SN-0091", quantity: 1 },
+            { readableId: "CYL40-SN-0092", quantity: 1 }
+          ]
+        },
+        {
+          item: "MAT-SS304-BAR",
+          orderQuantity: 32,
+          outstandingQuantity: 0,
+          receivedQuantity: 32,
+          unitPrice: 4.6,
+          requiresBatchTracking: true,
+          toShelf: "B1-L2",
+          lotNumber: "LOT-SS304-2609"
+        }
       ]
     }
   },
@@ -616,8 +702,10 @@ export const STANDALONE_SUPPLIER_QUOTES: StandaloneSupplierQuoteSpec[] = [
   }
 ];
 
-// The completed return is dated after the posted cycle count so the count's
-// snapshot stays the opening balance.
+/**
+ * The completed return is dated after the posted cycle count so the count's
+ * snapshot stays the opening balance.
+ */
 export const PURCHASE_RETURNS: PurchaseReturnSpec[] = [
   {
     key: "oring-cut-lips",

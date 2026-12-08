@@ -25,7 +25,7 @@ import { vi } from "vitest";
 import {
   buildProjectLedgerRow,
   insertProjectLedgerRows
-} from "~/modules/projects/project-posting";
+} from "~/modules/projects/projects.service";
 import {
   contractLineFormValues,
   customerContractLineValidator,
@@ -515,12 +515,14 @@ test("a contract confirms, drafts its invoices once, reconciles an amendment and
   expect(cancelled.error).toBeNull();
   // The return type is a union of every action's result.
   const result = cancelled.data as unknown as ContractCancellationResult;
-  expect(result.memoId).not.toBeNull();
   const memo = await db
     .selectFrom("memo")
-    .select(["status", "direction", "amount", "customerContractId"])
-    .where("id", "=", result.memoId!)
+    .select(["id", "status", "direction", "amount", "customerContractId"])
+    .where("customerContractId", "=", contractId)
+    .where("direction", "=", "Credit")
     .executeTakeFirstOrThrow();
+  // The cancellation returns the contract's one credit memo.
+  expect(result.memoId).toBe(memo.id);
   // 15 seats × 40 × 0.8 = 480 for December, 16 of 31 days unused.
   expect(memo).toMatchObject({
     status: "Draft",
@@ -562,8 +564,7 @@ test("a contract confirms, drafts its invoices once, reconciles an amendment and
     .select(["status", "endedAt"])
     .where("id", "=", contractId)
     .executeTakeFirstOrThrow();
-  expect(ended.status).toEqual("Ended");
-  expect(ended.endedAt).not.toBeNull();
+  expect(ended).toEqual({ status: "Ended", endedAt: expect.any(Date) });
 });
 
 test("a due renewal carries its lines into the next term at the uplifted rate, and an open-ended schedule rolls forward", async ({
@@ -1823,7 +1824,11 @@ test("amend and confirm refuse what the database would, with a message", async (
     },
     postCustomerContract
   );
-  expect(zero.error).not.toBeNull();
+  expect(zero.error).toMatchObject({
+    status: 400,
+    message:
+      "Invalid input — edit.installments.1.amount: Each installment must be more than 0"
+  });
 
   // --- Billed through must fall on a period end ------------------------
   await db
@@ -2058,7 +2063,12 @@ test("an invoice-grid amount set from the computed state leaves a residual that 
     },
     postCustomerContract
   );
-  expect(refused.error).not.toBeNull();
+  expect(refused.error).toMatchObject({
+    status: 400,
+    message: expect.stringMatching(
+      /^The edited invoice schedule no longer bills each line's total \(.*: 40 not on any invoice\)\./
+    )
+  });
   expect(errorBody(refused).residuals).toEqual({ [lineId]: 40 });
 
   // An invoice prefilled with the residual restores the balance.
@@ -2250,7 +2260,7 @@ test("a revenue edit from the computed state writes the plan, and confirm refuse
         amount: 1
       })
     ).error
-  ).not.toBeNull();
+  ).toMatchObject({ status: 404, message: "Contract line not found" });
 
   const refused = await invokePosting(
     handlesOf(ctx),
@@ -2262,7 +2272,12 @@ test("a revenue edit from the computed state writes the plan, and confirm refuse
     },
     postCustomerContract
   );
-  expect(refused.error).not.toBeNull();
+  expect(refused.error).toMatchObject({
+    status: 400,
+    message: expect.stringMatching(
+      /^The revenue plan no longer recognizes each line's billed total \(.*: 50 not in any month\)\./
+    )
+  });
   expect(errorBody(refused).revenueResiduals).toEqual({ [lineId]: 50 });
 
   // Reset goes back to the live plan; delete a month, then add it back.

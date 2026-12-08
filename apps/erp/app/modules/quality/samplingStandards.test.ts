@@ -9,7 +9,7 @@ import {
   inspectionLevels,
   resolveFeatureSamplingPlan,
   resolveSamplingPlan
-} from "./samplingStandards";
+} from "./quality.utils";
 
 // ANSI/ASQ Z1.4 Table I, which ISO 2859-1 repeats: each lot size range's code
 // letter at levels S-1 to S-4 and I to III.

@@ -24,8 +24,10 @@ export const handle: Handle = {
   to: path.to.indirectPools
 };
 
-// The list loads without a plan check: a gated company sees the upgrade
-// overlay. The write routes and the ee authoring functions enforce the plan.
+/**
+ * The list loads without a plan check: a gated company sees the upgrade
+ * overlay. The write routes and the ee authoring functions enforce the plan.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "accounting.indirectPools": "View"

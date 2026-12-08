@@ -73,8 +73,10 @@ import InspectionGaugePicker from "./InspectionGaugePicker";
 
 export type { InspectionParameter };
 
-// A cell save's response payload (the measurement action returns it so the
-// grid can update without a revalidation roundtrip).
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * grid can update without a revalidation roundtrip).
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -1994,6 +1996,7 @@ const InspectionMeasurementGrid = ({
   return (
     <div
       ref={gridRef}
+      aria-busy={isBusy || undefined}
       onKeyDownCapture={onGridKeyDownCapture}
       onPasteCapture={onPasteCapture}
       onClickCapture={(event) => {

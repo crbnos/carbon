@@ -134,11 +134,13 @@ type InspectionViewProps = {
   jobId: string | null;
 };
 
-// Shop-floor inspection execution view for job operations with
-// operationType = 'Inspection'. Same concepts as the ERP quality module's
-// InspectionView (features × samples matrix, ballooned drawing, AQL gating,
-// Accept/Reject disposition) in the MES AssemblyView shell, with the standard
-// shop-floor actions (timer, complete, scrap, rework, quality issue).
+/**
+ * Shop-floor inspection execution view for job operations with
+ * operationType = 'Inspection'. Same concepts as the ERP quality module's
+ * InspectionView (features × samples matrix, ballooned drawing, AQL gating,
+ * Accept/Reject disposition) in the MES AssemblyView shell, with the standard
+ * shop-floor actions (timer, complete, scrap, rework, quality issue).
+ */
 export function InspectionView({
   abilityWarning,
   maintenanceBlock,

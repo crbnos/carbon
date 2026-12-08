@@ -9,9 +9,11 @@ import type { ActionFunctionArgs } from "react-router";
 import { purchaseOrderLineReceivingValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
 
-// Stop/Resume Receiving on one line. The operation holds every rule — the
-// order must be released, the line receivable with a remainder — in the
-// transaction that writes, so the page, the API and MCP are refused alike.
+/**
+ * Stop/Resume Receiving on one line. The operation holds every rule — the
+ * order must be released, the line receivable with a remainder — in the
+ * transaction that writes, so the page, the API and MCP are refused alike.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(purchaseOrderLineReceivingValidator).request(
     args,

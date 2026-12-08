@@ -8,7 +8,6 @@ paths:
   - "packages/utils/src/planning-time-fence.ts"
   - "packages/database/src/planning-lock.ts"
   - "apps/erp/app/modules/{production,purchasing}/ui/Planning/**"
-  - "apps/erp/app/modules/production/planning-action-claims.ts"
   - "apps/erp/app/modules/production/production.utils.ts"
   - "packages/database/supabase/migrations/*planned-order*.sql"
   - "apps/erp/app/modules/settings/ui/Planning/**"

@@ -283,7 +283,9 @@ export const SERVICES: ItemSpec[] = [
   }
 ];
 
-// Make parts — the shop's own part numbers for work built to customer prints.
+/**
+ * Make parts — the shop's own part numbers for work built to customer prints.
+ */
 export const MAKE_PARTS: ItemSpec[] = [
   {
     readableId: "HMA-4000",
@@ -377,11 +379,13 @@ export const MAKE_PARTS: ItemSpec[] = [
   }
 ];
 
-// BOMs and BOPs, in the order they are inserted — components before the
-// assemblies that consume them.
-// Fractional per-unit quantities are kept to halves, quarters and eighths.
-// Extended quantity is float multiplication, so 0.05 x 3 renders as
-// 0.15000000000000002 on the shop floor — these values multiply out clean.
+/**
+ * BOMs and BOPs, in the order they are inserted — components before the
+ * assemblies that consume them.
+ * Fractional per-unit quantities are kept to halves, quarters and eighths.
+ * Extended quantity is float multiplication, so 0.05 x 3 renders as
+ * 0.15000000000000002 on the shop floor — these values multiply out clean.
+ */
 export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "MCH-MANI-BLK",
@@ -769,7 +773,6 @@ export const METHODS: MakeMethodSpec[] = [
   }
 ];
 
-// Which supplier can supply what
 export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   {
     supplier: "Rock River Metals",
@@ -857,9 +860,11 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   }
 ];
 
-// MCH-PISTON-ROD still names BSH-BRZ-2012 (140 in bin B2-L2), so Consume First
-// keeps pulling the bronze bushing until the bin is empty, then swaps to the
-// PTFE-lined replacement.
+/**
+ * MCH-PISTON-ROD still names BSH-BRZ-2012 (140 in bin B2-L2), so Consume First
+ * keeps pulling the bronze bushing until the bin is empty, then swaps to the
+ * PTFE-lined replacement.
+ */
 export const SUPERSESSIONS: SupersessionSpec[] = [
   {
     predecessor: "BSH-BRZ-2012",
@@ -968,7 +973,9 @@ export const REVISION_LADDER: RevisionLadderSpec[] = [
   }
 ];
 
-// A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+/**
+ * A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+ */
 export const INSPECTION_PLANS: InspectionPlanSpec[] = [
   {
     key: "SHAFT-DR-RUNOUT",

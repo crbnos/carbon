@@ -34,7 +34,7 @@ cd packages/database && pnpm exec vitest list src/run-journals.test.ts
 - Every inventory ↔ asset move: `postAssetTransfer` (`accounting.service.ts`).
 - What a depreciation run holds: `buildDepreciationRunLines`; posting and reversal: the `postDepreciationRun` and `reverseDepreciationRun` operations (`accounting.server.ts`).
 - Manual registration and scrap: `registerFixedAsset`, `disposeFixedAsset`.
-- Capital projects: `writeProjectCipRows` (`project-cip.ts`), `ensureCapitalAssets`.
+- Capital projects: `writeProjectCipRows` (`projects.service.ts`), `ensureCapitalAssets`.
 - Leases: `buildCommencementLines`, `netInvestmentAt` (sales); `purchaseLines` (purchasing).
 
 ## Domain terms

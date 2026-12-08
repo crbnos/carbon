@@ -25,7 +25,7 @@ cd tests && pnpm exec vitest list integration/items/item-quality-document-guards
 
 - Creating a material: `planNewMaterial`, then `insertMaterial`.
 - Any change of substance, form, type, finish, grade or dimension: `updateMaterialProperties`.
-- The rules it applies: `resolveMaterialProperties`, `checkMaterialProperties`, `generateMaterialIdentity` (`apps/erp/app/modules/items/material-properties.ts`).
+- The rules it applies: `resolveMaterialProperties`, `checkMaterialProperties`, `generateMaterialIdentity` (`apps/erp/app/modules/items/items.service.ts`).
 - Sizes: `newMaterialRevisions`; each new size becomes a revision through `createRevision`.
 - The readable id lock: `lockMaterialReadableId`, `lockMaterialReadableIds` (sorted, old and new id).
 

@@ -10,9 +10,11 @@ import { deliveryDateCheckValidator } from "~/modules/sales/sales.models";
 
 const logger = getLogger("erp", "sales-order-delivery-date");
 
-// The delivery date check of a sales order line, as the line form holds it.
-// A read, so the line form caches it by URL and the order page does not
-// revalidate on each edit, as an action would make it.
+/**
+ * The delivery date check of a sales order line, as the line form holds it.
+ * A read, so the line form caches it by URL and the order page does not
+ * revalidate on each edit, as an action would make it.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { orderId } = params;
   const search = new URL(request.url).searchParams;

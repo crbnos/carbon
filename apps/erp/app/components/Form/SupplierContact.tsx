@@ -4,6 +4,7 @@
 
 import type { CreatableComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { useLoaderQuery } from "@carbon/query";
 import { Avatar, HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
@@ -12,7 +13,6 @@ import { useCompanySettings, useDrawerItem } from "~/hooks";
 import type { getSupplierContacts } from "~/modules/purchasing/purchasing.service";
 import type { SupplierContact as SupplierContactType } from "~/modules/purchasing/types";
 import SupplierContactForm from "~/modules/purchasing/ui/Supplier/SupplierContactForm";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
 

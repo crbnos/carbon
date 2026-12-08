@@ -8,8 +8,10 @@ import { updatePermissions } from "@carbon/ee/permissions.server";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 
-// Runs as the service role, so `updatePermissions` authorizes the actor who
-// queued it by their claims; an event with no actor writes nothing.
+/**
+ * Runs as the service role, so `updatePermissions` authorizes the actor who
+ * queued it by their claims; an event with no actor writes nothing.
+ */
 export const updatePermissionsFunction = inngest.createFunction(
   { id: "update-permissions", retries: 3 },
   { event: "carbon/update-permissions" },

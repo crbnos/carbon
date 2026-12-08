@@ -11,9 +11,11 @@ import { path } from "~/utils/path";
 import { isChangeNoticeOpen } from "../../items.models";
 import type { ChangeNoticeForItem } from "../../items.service";
 
-// Reads `openChangeNotices` from the part/tool parent route data; other item types
-// are never locked. `isLocked` is also true when the lookup failed, since we then
-// can't prove the item is free.
+/**
+ * Reads `openChangeNotices` from the part/tool parent route data; other item types
+ * are never locked. `isLocked` is also true when the lookup failed, since we then
+ * can't prove the item is free.
+ */
 export function useItemOpenChangeNotices(
   type: ItemType | string | undefined,
   itemId: string | undefined
@@ -38,9 +40,11 @@ export function useItemOpenChangeNotices(
   };
 }
 
-// Tooltip wrapper for disabled controls (the div anchors hover since disabled elements don't fire it).
-// `reason` overrides the default "release it to create new versions" wording for
-// callers locking something else — the Active toggle, say.
+/**
+ * Tooltip wrapper for disabled controls (the div anchors hover since disabled elements don't fire it).
+ * `reason` overrides the default "release it to create new versions" wording for
+ * callers locking something else — the Active toggle, say.
+ */
 export function ItemChangeNoticeLock({
   changeNotices,
   isLocked,

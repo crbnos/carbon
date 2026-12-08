@@ -63,9 +63,11 @@ export const handle: Handle = {
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workflow?.name, "Workflow");
 
-// No builder write may revalidate the loader: a save would re-seed the canvas
-// mid-edit and lose the selection, a canvas or positions write would snap the
-// viewport back.
+/**
+ * No builder write may revalidate the loader: a save would re-seed the canvas
+ * mid-edit and lose the selection, a canvas or positions write would snap the
+ * viewport back.
+ */
 export const shouldRevalidate = deferRootActionPost(
   ({ formAction }: ShouldRevalidateFunctionArgs) =>
     !formAction?.includes("/save") &&

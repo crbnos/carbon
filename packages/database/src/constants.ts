@@ -794,6 +794,7 @@ export const Constants = {
       processAbilityPolicy: ["Warn", "Block"],
       productionEventType: ["Setup", "Labor", "Machine"],
       productionQuantityType: ["Rework", "Scrap", "Production"],
+      productionRecordStatus: ["Reviewed", "Confirmed", "Superseded"],
       projectBaselineSource: ["Manual", "Milestone", "Change Request"],
       projectBillableItemStatus: [
         "Unbilled",

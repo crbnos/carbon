@@ -11,8 +11,10 @@ import { getDatabaseClient } from "~/services/database.server";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
-// Budget, committed and actual come from the project cost summary, read for
-// the rows of each page.
+/**
+ * Budget, committed and actual come from the project cost summary, read for
+ * the rows of each page.
+ */
 export const projectsList = searchList({
   key: "projects",
   gate: { "projects.projects": "View" },
@@ -39,7 +41,7 @@ export const projectsList = searchList({
   }
 });
 
-// The projects lists. Each entry follows `sales.server.ts`.
+/** The projects lists. Each entry follows `sales.server.ts`. */
 export const projectsLists: Record<string, ListDefinition> = {
   [projectsList.key]: projectsList
 };

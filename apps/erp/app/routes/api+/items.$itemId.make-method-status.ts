@@ -6,10 +6,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 
-// Lightweight status check for the "Add Affected Item" modal: does this item have
-// an Active make method? When it doesn't (its current method is still an
-// un-activated Draft — the common case), adding a Version change promotes that
-// Draft to Active, which the modal warns about before the user commits.
+/**
+ * Lightweight status check for the "Add Affected Item" modal: does this item have
+ * an Active make method? When it doesn't (its current method is still an
+ * un-activated Draft — the common case), adding a Version change promotes that
+ * Draft to Active, which the modal warns about before the user commits.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api } = await authorize(request, anyOf(ITEM_PAGES, "View"));
 

@@ -20,6 +20,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { isServiceJobLocked } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -241,9 +242,17 @@ function ServiceJobExplorerItem({
     getLabel(child).toLowerCase().includes(filterText.toLowerCase())
   );
 
+  // Every section's Add reads the same: these two need an id of their own.
+  const testId =
+    node.key === "estimate"
+      ? getTestId("action", "serviceJob.addEstimateLine")
+      : node.key === "time"
+        ? getTestId("action", "serviceJob.logTime")
+        : undefined;
   const addButton = (
     <IconButton
       aria-label={t`Add`}
+      data-testid={testId}
       size="sm"
       variant="ghost"
       icon={<LuCirclePlus />}
