@@ -31220,6 +31220,7 @@ async function startTrackedEntityUnit(
     jobOperationId: string;
     materialId: string;
     trackedEntityId: string;
+    companyToday: CalendarDate;
     accounting: Awaited<ReturnType<typeof loadConsumeAccountingContext>>;
   }
 ): Promise<{
@@ -31227,7 +31228,7 @@ async function startTrackedEntityUnit(
   readableId: string | null;
   warning: string | undefined;
 }> {
-  const { companyId, userId, jobOperationId, accounting } = args;
+  const { companyId, userId, jobOperationId, companyToday, accounting } = args;
 
   return db.transaction().execute(async (trx) => {
     const operation = await trx
@@ -31376,7 +31377,7 @@ async function startTrackedEntityUnit(
       travelerScan: true,
       companyId,
       userId,
-      companyToday: datetime.today(await getCompanyTimeZone(trx, companyId)),
+      companyToday,
       // Provisional before the company's accounting cutover, Posted after it.
       postingStatus: await journalPostingStatus(trx, companyId),
       ...accounting
@@ -35413,13 +35414,17 @@ export async function issueMaterial(
       const { jobOperationId, materialId, trackedEntityId, companyId, userId } =
         validatedPayload;
 
-      const accounting = await loadConsumeAccountingContext(db, companyId);
+      const [timeZone, accounting] = await Promise.all([
+        getCompanyTimeZone(db, companyId),
+        loadConsumeAccountingContext(db, companyId)
+      ]);
       const started = await startTrackedEntityUnit(db, {
         companyId,
         userId,
         jobOperationId,
         materialId,
         trackedEntityId,
+        companyToday: datetime.today(timeZone),
         accounting
       });
 
