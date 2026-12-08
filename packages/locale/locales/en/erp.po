@@ -5622,6 +5622,9 @@ msgstr "Auto-create"
 msgid "Auto-create {dimensionName}"
 msgstr "Auto-create {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr "Auto-create jobs"
+
 msgid "Auto-generated QR Code"
 msgstr "Auto-generated QR Code"
 
@@ -9335,6 +9338,9 @@ msgstr "Create an issue"
 msgid "Create and approve purchase orders"
 msgstr "Create and approve purchase orders"
 
+msgid "Create and release"
+msgstr "Create and release"
+
 msgid "Create audit trail entries"
 msgstr "Create audit trail entries"
 
@@ -9486,6 +9492,9 @@ msgstr "Created by"
 
 msgid "Created By"
 msgstr "Created By"
+
+msgid "Created by mrp"
+msgstr "Created by mrp"
 
 msgid "Created change notice action"
 msgstr "Created change notice action"
@@ -17160,6 +17169,9 @@ msgstr "Jobs for {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Jobs in Production"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+
 msgid "Jobs Required"
 msgstr "Jobs Required"
 
@@ -18420,6 +18432,9 @@ msgstr "MACRS Property Class"
 
 msgid "Made"
 msgstr "Made"
+
+msgid "Made by MRP"
+msgstr "Made by MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Made parts are left off picking lists"

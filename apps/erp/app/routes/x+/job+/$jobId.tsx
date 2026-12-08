@@ -22,6 +22,7 @@ import { getPickingListsForJob } from "~/modules/inventory/inventory.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import {
   type getJob,
+  getJobCreatedByMrp,
   getJobMaterialsWithQuantityOnHand,
   getJobOrderStatusMap,
   getJobProjectCharge,
@@ -116,12 +117,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
 
-  const [job, tags, projectCharge, pickingLists] = await Promise.all([
-    api.production.getJob({ id: jobId }),
-    api.shared.getTagsList({ table: "job" }),
-    getJobProjectCharge(client, jobId, companyId),
-    getPickingListsForJob(client, jobId, companyId)
-  ]);
+  const [job, tags, projectCharge, createdByMrp, pickingLists] =
+    await Promise.all([
+      api.production.getJob({ id: jobId }),
+      api.shared.getTagsList({ table: "job" }),
+      getJobProjectCharge(client, jobId, companyId),
+      getJobCreatedByMrp(client, jobId, companyId),
+      getPickingListsForJob(client, jobId, companyId)
+    ]);
 
   if (companyId !== job.data?.companyId) {
     throw redirect(path.to.jobs);
@@ -165,6 +168,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     job: job.data,
     projectCharge: projectCharge.data ?? null,
+    createdByMrp: createdByMrp.data?.createdByMrp ?? false,
     // A failed read only hides the Pick List menu items; it is logged above.
     pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
       id,

@@ -5622,6 +5622,9 @@ msgstr "Автоматическое создание"
 msgid "Auto-create {dimensionName}"
 msgstr "Автоматически создавать {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Автоматически созданный QR-код"
 
@@ -9335,6 +9338,9 @@ msgstr "Создать проблему"
 msgid "Create and approve purchase orders"
 msgstr "Создать и утвердить заказы поставщикам"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Создать записи в журнале аудита"
 
@@ -9486,6 +9492,9 @@ msgstr "Создано кем"
 
 msgid "Created By"
 msgstr "Создано"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Создано действие извещения об изменении"
@@ -17160,6 +17169,9 @@ msgstr "Производственные заказы для {orderId}: {jobCoun
 msgid "Jobs in Production"
 msgstr "Производственные заказы в работе"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Необходимые производственные заказы"
 
@@ -18420,6 +18432,9 @@ msgstr "Класс имущества MACRS"
 
 msgid "Made"
 msgstr "Изготовлено"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"

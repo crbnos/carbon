@@ -5622,6 +5622,9 @@ msgstr "Automatisch erstellen"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} automatisch anlegen"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Automatisch generierter QR-Code"
 
@@ -9335,6 +9338,9 @@ msgstr "Problem erstellen"
 msgid "Create and approve purchase orders"
 msgstr "Bestellungen erstellen und genehmigen"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Audit-Trail-Einträge erstellen"
 
@@ -9486,6 +9492,9 @@ msgstr "Erstellt von"
 
 msgid "Created By"
 msgstr "Erstellt von"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Änderungsmitteilung-Aktion erstellt"
@@ -17160,6 +17169,9 @@ msgstr "Fertigungsaufträge für {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Fertigungsaufträge in Produktion"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Erforderliche Fertigungsaufträge"
 
@@ -18420,6 +18432,9 @@ msgstr "MACRS-Eigenschaftsklasse"
 
 msgid "Made"
 msgstr "Gefertigt"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Gefertigte Teile werden nicht in Kommissionierlisten aufgeführt"

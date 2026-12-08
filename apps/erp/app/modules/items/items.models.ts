@@ -62,6 +62,16 @@ export const itemReorderingPolicies = [
   "Maximum Quantity"
 ] as const;
 
+/**
+ * What MRP does with an item's Make suggestions at a location: nothing (they
+ * stay suggestions), make Planned jobs, or make them and release them.
+ */
+export const itemAutoCreateJobsTypes = [
+  "Off",
+  "Create",
+  "Create and release"
+] as const;
+
 export const itemReplenishmentSystems = [
   "Buy",
   "Make",
@@ -771,7 +781,10 @@ export const itemPlanningValidator = z
     responsibleEmployee: zfd.text(z.string().optional()),
     // Projects Phase 2b: whether a project segment may draw this item's
     // common true surplus at this location (MRP emits a Transfer action).
-    allowCommonSupplyForProjects: zfd.checkbox()
+    allowCommonSupplyForProjects: zfd.checkbox(),
+    // Whether MRP makes this item's Make suggestions into jobs here. Left out
+    // = keep the stored value; a form posts an empty field as left out.
+    autoCreateJobs: zfd.text(z.enum(itemAutoCreateJobsTypes).optional())
     // critical: zfd.checkbox(),
   })
   .refine(

@@ -224,6 +224,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.job.consumeToProject": msg`Consume to project`,
   "entity.job.createdAt": msg`Created at`,
   "entity.job.createdBy": msg`Created by`,
+  "entity.job.createdByMrp": msg`Created by mrp`,
   "entity.job.customerContractLineId": msg`Customer contract line`,
   "entity.job.customerId": msg`Customer`,
   "entity.job.deadlineType": msg`Deadline type`,

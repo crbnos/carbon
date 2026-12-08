@@ -5622,6 +5622,9 @@ msgstr "自动创建"
 msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
 
@@ -9335,6 +9338,9 @@ msgstr "创建问题"
 msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
 
@@ -9486,6 +9492,9 @@ msgstr "创建者"
 
 msgid "Created By"
 msgstr "由...创建"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -17160,6 +17169,9 @@ msgstr "订单{orderId}的工单: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生产中的工单"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "所需工单"
 
@@ -18420,6 +18432,9 @@ msgstr "MACRS资产类别"
 
 msgid "Made"
 msgstr "已生产"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"

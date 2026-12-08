@@ -46566,6 +46566,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
           },
           {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -46772,6 +46775,9 @@ export default {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
           },
           {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -46930,6 +46936,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.job.customerContractLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.job.createdByMrp"
           },
           {
             $ref: "#/parameters/body.job"
@@ -101139,6 +101148,9 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -101276,6 +101288,9 @@ export default {
             $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
           },
           {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -101365,6 +101380,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.itemPlanning.planningTimeFenceDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemPlanning.autoCreateJobs"
           },
           {
             $ref: "#/parameters/body.itemPlanning"
@@ -167220,7 +167238,8 @@ export default {
         "createdBy",
         "priority",
         "consumeToProject",
-        "receiveToProjectStock"
+        "receiveToProjectStock",
+        "createdByMrp"
       ],
       properties: {
         id: {
@@ -167474,6 +167493,11 @@ export default {
             "The project contract line (CLIN) whose part this job builds.",
           format: "text",
           type: "string"
+        },
+        createdByMrp: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -192973,7 +192997,8 @@ export default {
         "maximumInventoryQuantity",
         "demandAccumulationSafetyStock",
         "minimumReserveQuantity",
-        "allowCommonSupplyForProjects"
+        "allowCommonSupplyForProjects",
+        "autoCreateJobs"
       ],
       properties: {
         itemId: {
@@ -193114,6 +193139,12 @@ export default {
         planningTimeFenceDays: {
           format: "integer",
           type: "integer"
+        },
+        autoCreateJobs: {
+          default: "Off",
+          enum: ["Off", "Create", "Create and release"],
+          format: 'public."itemAutoCreateJobs"',
+          type: "string"
         }
       },
       type: "object"
@@ -229848,6 +229879,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.job.createdByMrp": {
+      name: "createdByMrp",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.changeOrderAffectedItem": {
       name: "changeOrderAffectedItem",
       description: "changeOrderAffectedItem",
@@ -258331,6 +258368,12 @@ export default {
     },
     "rowFilter.itemPlanning.planningTimeFenceDays": {
       name: "planningTimeFenceDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemPlanning.autoCreateJobs": {
+      name: "autoCreateJobs",
       required: false,
       in: "query",
       type: "string"
