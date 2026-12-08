@@ -75,7 +75,7 @@ export const terms = {
   },
   "operation-type": {
     term: msg`Operation Type`,
-    definition: msg`Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES — Assembly gets the guided assembly view and Inspection a quality check — while an Outside Processing operation is subcontracted to a supplier and creates a purchase order; the process carries the same type and defaults it on new operations.`
+    definition: msg`Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES. Assembly operations, and Process operations that have steps, open the guided step-by-step view, and Inspection runs a quality check. An Outside Processing operation is subcontracted to a supplier and creates a purchase order. The process carries the same type and defaults it on new operations.`
   },
   "change-order": {
     term: msg`Change notice`,

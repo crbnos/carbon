@@ -3,7 +3,7 @@ title: Assembly instructions
 description: Step-by-step 3D build guides for a made part, authored in the ERP from its CAD model and played to operators on the shop floor.
 ---
 
-An assembly instruction is a 3D build guide for a made part. It divides the part's CAD model into ordered steps that identify installed components and their motion paths. Operators follow these steps in the shop floor's [guided assembly view](/docs/reference/mes#the-guided-assembly-view).
+An assembly instruction is a 3D build guide for a made part. It divides the part's CAD model into ordered steps that identify installed components and their motion paths. Operators follow these steps in the shop floor's [guided view](/docs/reference/mes#the-guided-view).
 
 Create instructions under **Production → Assemblies**. Select **Add Assembly Instruction**, then choose a made-in-house **Part** with a STEP file on its **Model** tab. Carbon converts the model for 3D viewing when required, opens the editor, and begins generating draft steps.
 
@@ -104,12 +104,12 @@ The **BOM** tab links the step to what it consumes: parts from the item's bill o
 
 An **Assembly** [operation](/docs/reference/jobs#operation-type) picks its instruction on the item's bill of process. A job copies the instruction's steps when it is created. To bring a later edit into an existing job, use **"Sync Assembly Steps"** on the job operation: steps that came from the instruction are updated or removed to match, and steps someone wrote by hand on the job are kept.
 
-On the shop floor the operation opens the [guided assembly view](/docs/reference/mes#the-guided-assembly-view), which plays the same steps, hidden parts, and sub-assemblies. A sub-assembly itself is not a step the operator records; its steps are. The instruction's steps come after any steps the operation already has.
+On the shop floor the operation opens the [guided view](/docs/reference/mes#the-guided-view), which plays the same steps, hidden parts, and sub-assemblies. A sub-assembly itself is not a step the operator records; its steps are. The instruction's steps come after any steps the operation already has.
 
 ## Related
 
 <Cards>
-  <Card title="MES" href="/docs/reference/mes#the-guided-assembly-view">How operators play an instruction step by step, and the Build, Focus, and Full views.</Card>
+  <Card title="MES" href="/docs/reference/mes#the-guided-view">How operators play an instruction step by step, and the Build, Focus, and Full views.</Card>
   <Card title="Jobs" href="/docs/reference/jobs">The work orders whose Assembly operations use an instruction.</Card>
   <Card title="Methods" href="/docs/reference/methods">The bill of materials that step materials are picked from.</Card>
 </Cards>

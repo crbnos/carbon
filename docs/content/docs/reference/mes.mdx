@@ -63,9 +63,21 @@ A List / Flow chart switch in the header changes the view, and the device rememb
 
 Open an operation and the station panel is where the shift actually happens. A big control starts and stops the clock: **"Start"** opens a production event, **"Pause"** closes it. A toggle picks which kind of time is being logged, matching the three <Term id="production-event-type">production event types</Term>: **"Setup"**, **"Labor"**, or **"Machine"**. The panel is tabbed into **details**, **model** (the 3D part view), **procedure** (work instructions, with **attributes** and **parameters** sub-views), and **notes** (a per-operation note thread, with a count of its notes on the tab).
 
-### The guided assembly view
+### The guided view
 
-An operation whose type is **Assembly** opens a guided 3D view instead of a plain part model: the assembly plays back one step at a time, and each step lights up the components it installs.
+An **Assembly** operation, and a **Process** operation that has steps, open the guided view. The operator works one step at a time, with the parts, tools, and reference images for the step in front of them. The tabs are **Details**, **Model**, **Files**, and **Notes**, and the sidebar shows the operation's work instructions.
+
+<Screenshot label="MES guided view on a Process operation: the current step in the middle, its parts and the work instructions in the sidebar, and the Details, Model, Files and Notes tabs" caption="A Process operation with steps runs one step at a time." />
+
+A **Process** operation runs the same screen without the assembly behavior:
+
+- Recording every step does not log a unit. Report quantity with **"Complete"**, as on the operation view.
+- Recording a step never starts or stops a timer. The operator runs **"Setup"**, **"Labor"**, and **"Machine"** time with the timer controls.
+- Parts that are not linked to a step show on every step.
+
+A **Process** operation with no steps opens the operation view. So does one in a [released batch](/docs/reference/batching), because batch mode runs there.
+
+On an **Assembly** operation with an [assembly instruction](/docs/reference/assembly-instructions), the 3D model plays back one step at a time, and each step lights up the components it installs.
 
 The player toolbar provides three visibility modes for exposing the current step:
 
@@ -151,7 +163,7 @@ A process can require an ability (see [requiring an ability](/docs/reference/wor
 - **Warn**: a yellow banner, **"You don't have the … ability"**, and you can work as usual.
 - **Block**: a red banner, **"You can't work on this operation"**. Start, **"Log completed"**, Scrap, Rework, **"Mark as Done"**, recording steps, issuing material and inspection verdicts are disabled, and the timer does not start by itself. A timer that is already running can still be paused.
 
-The same applies in the guided assembly view and the inspection view.
+The same applies in the guided view and the inspection view.
 
 ### Clocking in and out
 
