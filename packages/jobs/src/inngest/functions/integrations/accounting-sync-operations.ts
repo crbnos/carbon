@@ -72,6 +72,7 @@ import {
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
+import { async } from "@carbon/utils/async";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1191,7 +1192,7 @@ export async function drainSyncOperations(args: {
         if (stopsBatch(error)) {
           // The group's unfinished rows go back to Pending for the retry
           // (`releaseOperation` leaves the closed ones alone).
-          for (const operation of operations) {
+          await async.map(operations, async (operation) => {
             const released = await releaseOperation(args.client, {
               id: operation.id,
               companyId: operation.companyId,
@@ -1203,7 +1204,7 @@ export async function drainSyncOperations(args: {
                 error: released.error
               });
             }
-          }
+          });
         }
         if (error instanceof AccountingAuthError) {
           throw error;
