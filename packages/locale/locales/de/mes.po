@@ -1870,6 +1870,9 @@ msgstr "Maximale Anzahl an Datensätzen erreicht"
 msgid "Message"
 msgstr "Nachricht"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "Metrisch"
 

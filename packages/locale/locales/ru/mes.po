@@ -1870,6 +1870,9 @@ msgstr "Достигнуто максимальное количество за�
 msgid "Message"
 msgstr "Сообщение"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "Метрическая"
 

@@ -102,6 +102,7 @@ import {
   LuClipboardCheck,
   LuDownload,
   LuEllipsisVertical,
+  LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
   LuLayers,
@@ -134,6 +135,7 @@ import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import type { productionEventType } from "#/services/models";
+import type { MethodVersion } from "#/services/operations.service";
 import type {
   AbilityShortfall,
   BatchMaterialTotal,
@@ -161,6 +163,7 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
+import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
@@ -231,6 +234,7 @@ type JobOperationProps = {
     trackedInputs: TrackedInput[];
   }>;
   method: JobMakeMethod | null;
+  methodVersion?: MethodVersion | null;
   nonConformanceActions: Promise<
     {
       id: string;
@@ -284,6 +288,7 @@ export const JobOperation = ({
   pickingLists = [],
   materials,
   method,
+  methodVersion = null,
   nonConformanceActions,
   operation: originalOperation,
   procedure,
@@ -1244,6 +1249,18 @@ export const JobOperation = ({
               </span>
             </HStack>
           )
+        )}
+        {scope !== "batch" && methodVersion && (
+          <HStack className="min-w-0 shrink-0 justify-start space-x-2 max-md:order-5">
+            <LuGitBranch
+              aria-hidden
+              className="text-muted-foreground shrink-0"
+            />
+            <span className="text-sm truncate">
+              <span className="sr-only">{t`Method version:`} </span>
+              {formatMethodVersion(methodVersion)}
+            </span>
+          </HStack>
         )}
         {/* Batch mode shows the batch's planned total (shared setup +
             summed work); a zero plan renders nothing rather than
