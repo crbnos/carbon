@@ -150,6 +150,10 @@ export type IsolatedStepOutcome<T> =
  * the failure is counted and the configurer is told), and a tenant that
  * exhausts its retries must not fail the run for every tenant after it
  * (`error` is returned and the loop continues).
+ *
+ * `countAuthFailure: false` leaves a dead grant out of the auto-disable count:
+ * for a run on every event, whose bursts would reach the threshold, sized for
+ * the crons, in minutes. The crons still count it and tell the configurer.
  */
 export async function runIsolatedCompanyStep<T>(args: {
   step: Pick<GetStepTools<typeof inngest>, "run">;
@@ -157,8 +161,9 @@ export async function runIsolatedCompanyStep<T>(args: {
   id: string;
   target: CompanySweepTarget;
   fn: () => Promise<T>;
+  countAuthFailure?: boolean;
 }): Promise<IsolatedStepOutcome<T>> {
-  const { step, client, id, target, fn } = args;
+  const { step, client, id, target, fn, countAuthFailure = true } = args;
   try {
     // Step output is JSON-serialised on replay; the summaries here are plain
     // JSON already, so the round-trip is the identity.
@@ -178,6 +183,7 @@ export async function runIsolatedCompanyStep<T>(args: {
         return result;
       } catch (error) {
         if (error instanceof AccountingAuthError) {
+          if (!countAuthFailure) return { authFailed: error.message };
           const outcome = await recordIntegrationAuthFailure(client, {
             companyId: target.companyId,
             providerId: target.providerId,

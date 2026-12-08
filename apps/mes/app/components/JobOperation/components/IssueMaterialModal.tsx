@@ -648,6 +648,8 @@ function IssueMaterialBody({
           ? suggestedAllocation
           : [];
   const hasSeededSuggestionRef = useRef(false);
+  // The operator typed a batch quantity: a suggestion that lands later keeps it.
+  const quantityTypedRef = useRef(false);
   const seedSelection = () => {
     if (issueBlocked || !seedAllocation.length) return;
     // Intersect the seed with what is actually still available before
@@ -686,7 +688,7 @@ function IssueMaterialBody({
         seededBatchRows({
           rows: selectedBatchNumbers,
           lots,
-          defaultQuantity: initialQuantity
+          typed: quantityTypedRef.current
         })
       );
       setActiveTab("select");
@@ -731,6 +733,7 @@ function IssueMaterialBody({
     hasSeededSuggestionRef.current = true;
     setActiveTab(tab);
     if (tab === "scan") {
+      quantityTypedRef.current = false;
       setSelectedBatchNumbers([
         { index: 0, id: "", quantity: initialQuantity }
       ]);
@@ -929,6 +932,13 @@ function IssueMaterialBody({
     },
     []
   );
+  const typeBatchQuantity = (
+    batch: { index: number; id: string; quantity: number },
+    quantity: number
+  ) => {
+    quantityTypedRef.current = true;
+    updateBatchNumber({ ...batch, quantity });
+  };
 
   const addBatchNumber = useCallback(() => {
     setSelectedBatchNumbers((prev) => {
@@ -2090,10 +2100,7 @@ function IssueMaterialBody({
                                 value={batch.quantity}
                                 formatOptions={INPUT_FORMAT.quantity}
                                 onChange={(value) =>
-                                  updateBatchNumber({
-                                    ...batch,
-                                    quantity: value
-                                  })
+                                  typeBatchQuantity(batch, value)
                                 }
                                 minValue={INPUT_STEP.quantity}
                                 maxValue={
@@ -2178,10 +2185,7 @@ function IssueMaterialBody({
                                 value={batch.quantity}
                                 formatOptions={INPUT_FORMAT.quantity}
                                 onChange={(value) =>
-                                  updateBatchNumber({
-                                    ...batch,
-                                    quantity: value
-                                  })
+                                  typeBatchQuantity(batch, value)
                                 }
                                 minValue={INPUT_STEP.quantity}
                                 maxValue={

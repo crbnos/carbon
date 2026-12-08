@@ -255,12 +255,13 @@ export const syncFunction = inngest.createFunction(
       // stale In Flight rows) and run the entity syncers. A throw re-runs
       // the step; claim/complete are idempotent so retries cannot
       // duplicate work. Isolated, so one integration's rate limit or dead
-      // grant never stops the drains after it.
+      // grant never stops the drains after it; the crons count a dead grant.
       const drained = await runIsolatedCompanyStep<DrainSummary>({
         step,
         client,
         id: `drain-${companyId}-${provider}`,
         target: { companyId, providerId: provider },
+        countAuthFailure: false,
         fn: async () => {
           const resolved = await resolveSyncProvider(
             client,

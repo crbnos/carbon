@@ -9,6 +9,7 @@ import {
   SyncOperationStatusSchema
 } from "./models";
 import {
+  countedAttempts,
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
   getSyncOperationsByIds,
@@ -362,5 +363,19 @@ describe("updateOperationMetadata", () => {
       metadata: { qbdPhase: "query" },
       updatedAt: null
     });
+  });
+});
+
+// A rate limit that lasts is not the operation's failure: its claims do not
+// bring it to the attempt cap.
+describe("countedAttempts", () => {
+  it("leaves out the claims a rate limit stopped", () => {
+    expect(
+      countedAttempts({ attemptCount: 11, metadata: { rateLimitedClaims: 9 } })
+    ).toBe(2);
+  });
+
+  it("counts every claim of an operation no rate limit stopped", () => {
+    expect(countedAttempts({ attemptCount: 3, metadata: null })).toBe(3);
   });
 });

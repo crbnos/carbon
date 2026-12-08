@@ -3,9 +3,12 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { type Database, fetchAllRecords } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import { isUniqueViolation } from "@carbon/utils/errors";
 import { quoteFilterValue } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sql } from "kysely";
 import { SYNC_OPERATION_ALLOWED_TRANSITIONS } from "./models";
 import type {
   SyncOperation,
@@ -761,29 +764,60 @@ export async function getAccountsBlockingSync(
 }
 
 /**
- * Hand a claimed operation back as Pending when a rate limit or dead grant
- * stopped it, so the drain's retry claims it at once instead of after
- * `SYNC_OPERATION_STALE_IN_FLIGHT_MS`. `attemptCount` stays: the attempt may
- * have created the remote document, and `getAttemptedEntityIds` reads it.
- * Only a row still In Flight is released, never one the drain already closed.
+ * Hand claimed operations back as Pending when a rate limit or dead grant
+ * stopped the drain, in one update, so its retry claims them at once instead
+ * of after `SYNC_OPERATION_STALE_IN_FLIGHT_MS`. `attemptCount` stays: the
+ * attempt may have created the remote document, and `getAttemptedEntityIds`
+ * reads it. A rate-limited claim is counted in `metadata.rateLimitedClaims`
+ * instead, which `countedAttempts` takes off before the attempt cap: a limit
+ * that lasts is not the operation's failure. Only a row still In Flight at the
+ * attempt the drain claimed is released, never one it already closed.
  */
-export async function releaseOperation(
-  client: SupabaseClient<Database>,
-  args: SyncOperationAttempt
-): Promise<{ data: SyncOperation | null; error: string | null }> {
-  const updated = await syncOperationTable(client)
-    .update({ status: "Pending", updatedAt: new Date().toISOString() })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .eq("attemptCount", args.attemptCount)
-    .eq("status", "In Flight")
-    .select("*");
+export async function releaseOperations(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    operations: Array<Pick<SyncOperation, "id" | "attemptCount">>;
+    rateLimited: boolean;
+  }
+): Promise<number> {
+  if (args.operations.length === 0) return 0;
+  const released = await db
+    .updateTable("accountingSyncOperation")
+    .set({
+      status: "Pending",
+      updatedAt: new Date().toISOString(),
+      ...(args.rateLimited
+        ? {
+            metadata: sql`coalesce("metadata", '{}'::jsonb) || jsonb_build_object('rateLimitedClaims', coalesce(("metadata"->>'rateLimitedClaims')::int, 0) + 1)`
+          }
+        : {})
+    })
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", accountingSyncOperationStatus.from("Pending"))
+    .where("status", "=", "In Flight")
+    .where((eb) =>
+      eb.or(
+        args.operations.map((operation) =>
+          eb.and([
+            eb("id", "=", operation.id),
+            eb("attemptCount", "=", operation.attemptCount)
+          ])
+        )
+      )
+    )
+    .executeTakeFirst();
+  return Number(released.numUpdatedRows);
+}
 
-  if (updated.error) return { data: null, error: updated.error.message };
-  return {
-    data: ((updated.data ?? []) as SyncOperation[])[0] ?? null,
-    error: null
-  };
+/** Claims that count toward the attempt cap: the rate-limited ones do not. */
+export function countedAttempts(
+  operation: Pick<SyncOperation, "attemptCount" | "metadata">
+): number {
+  const rateLimited = operation.metadata?.rateLimitedClaims;
+  return (
+    operation.attemptCount - (typeof rateLimited === "number" ? rateLimited : 0)
+  );
 }
 
 /**
