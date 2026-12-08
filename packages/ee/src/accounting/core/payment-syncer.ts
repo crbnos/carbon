@@ -21,7 +21,8 @@ import {
 import {
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "./types";
 import { withTriggersDisabled } from "./utils";
 
@@ -564,6 +565,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         remoteId: firstRemoteId ?? undefined
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",

@@ -12,7 +12,7 @@ import {
   type SyncContext,
   toSyncResultError
 } from "./types";
-import { RatelimitError } from "./utils";
+import { AccountingAuthError, RatelimitError } from "./utils";
 
 describe("getPushedVersion", () => {
   // The forms an `updatedAt` reaches a syncer in: PostgREST's ISO text, a
@@ -54,6 +54,8 @@ type Remote = { id: string };
  */
 class TestSyncer extends BaseEntitySyncer<Local, Remote, never> {
   answer: (localId: string) => string = (localId) => `remote-${localId}`;
+  /** Thrown by the step it names, standing in for a provider call there. */
+  throws: { at: "map" | "batch" | "pull"; error: unknown } | null = null;
   /** What `mayExistRemotely` said for each create. */
   lookedUp = new Map<string, boolean>();
 
@@ -66,6 +68,7 @@ class TestSyncer extends BaseEntitySyncer<Local, Remote, never> {
     );
   }
   protected async mapToRemote(local: Local) {
+    if (this.throws?.at === "map") throw this.throws.error;
     return { id: local.id };
   }
   protected async upsertRemote(_: Remote, localId: string) {
@@ -75,12 +78,14 @@ class TestSyncer extends BaseEntitySyncer<Local, Remote, never> {
   protected async upsertRemoteBatch(
     data: Array<{ localId: string; payload: Remote }>
   ): Promise<Map<string, RemoteUpsertOutcome>> {
+    if (this.throws?.at === "batch") throw this.throws.error;
     return this.upsertRemoteEach(data);
   }
   protected async fetchRemote() {
     return null;
   }
   protected async fetchRemoteBatch() {
+    if (this.throws?.at === "pull") throw this.throws.error;
     return new Map();
   }
   protected async mapToLocal() {
@@ -174,6 +179,45 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
       ["c", "success"]
     ]);
     expect(mappedIds(db)).toEqual(["a", "c"]);
+  });
+});
+
+// A rate limit or a dead grant is not the entity's fault: closed Failed, the
+// entity would wait for a person to retry it. The drain retries or counts it.
+describe.each([
+  [
+    "a rate limit",
+    () => new RatelimitError("Rate limit exceeded", { retryAfterSeconds: 60 })
+  ],
+  ["a dead grant", () => new AccountingAuthError("xero", 401, "invalid_grant")]
+])("%s", (_, error) => {
+  it.each(["map", "batch"] as const)(
+    "met in the batch push's %s step reaches the caller",
+    async (at) => {
+      const db = fakeDatabase();
+      const push = syncer(db);
+      const thrown = error();
+      push.throws = { at, error: thrown };
+
+      await expect(push.pushBatchToAccounting(["a", "b"])).rejects.toBe(thrown);
+      expect(mappedIds(db)).toEqual([]);
+    }
+  );
+
+  it("met in one push reaches the caller", async () => {
+    const push = syncer(fakeDatabase());
+    const thrown = error();
+    push.throws = { at: "map", error: thrown };
+
+    await expect(push.pushToAccounting("a")).rejects.toBe(thrown);
+  });
+
+  it("met in the batch pull reaches the caller", async () => {
+    const pull = syncer(fakeDatabase());
+    const thrown = error();
+    pull.throws = { at: "pull", error: thrown };
+
+    await expect(pull.pullBatchFromAccounting(["r1"])).rejects.toBe(thrown);
   });
 });
 

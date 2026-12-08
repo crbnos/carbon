@@ -33,7 +33,8 @@ import {
   type BatchSyncResult,
   type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
@@ -851,6 +852,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Journal entry pre-flight failure", {
           entityId,

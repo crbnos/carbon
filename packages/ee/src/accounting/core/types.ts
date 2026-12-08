@@ -485,6 +485,15 @@ export function toSyncResultError(err: unknown): unknown {
   return err instanceof Error ? err.message : String(err);
 }
 
+/**
+ * A rate limit or a dead grant says nothing about the entity being synced, so
+ * it must reach the drain (which retries, or counts the auth failure) instead
+ * of closing the entity Failed.
+ */
+export function stopsBatch(err: unknown): boolean {
+  return err instanceof RatelimitError || err instanceof AccountingAuthError;
+}
+
 export interface BatchSyncResult {
   results: SyncResult[];
   successCount: number;
@@ -748,12 +757,7 @@ export abstract class BaseEntitySyncer<
         outcomes.set(localId, await this.upsertRemote(payload, localId));
       } catch (error) {
         outcomes.set(localId, { error });
-        if (
-          error instanceof RatelimitError ||
-          error instanceof AccountingAuthError
-        ) {
-          stoppedBy = error;
-        }
+        if (stopsBatch(error)) stoppedBy = error;
       }
     }
     return outcomes;
@@ -868,6 +872,7 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("push", entityId, undefined, "error", err);
+      if (stopsBatch(err)) throw err;
       return {
         status: "error",
         action: "none",
@@ -976,6 +981,7 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("pull", undefined, remoteId, "error", err);
+      if (stopsBatch(err)) throw err;
       return {
         status: "error",
         action: "none",
@@ -1054,6 +1060,7 @@ export abstract class BaseEntitySyncer<
           const payload = await this.mapToRemote(entity);
           batchPayloads.push({ localId, payload });
         } catch (err) {
+          if (stopsBatch(err)) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -1084,12 +1091,7 @@ export abstract class BaseEntitySyncer<
         if (outcome !== undefined && typeof outcome !== "string") {
           // A rate limit or a dead grant stops the batch: the drain retries
           // it after the documents already created are linked below.
-          if (
-            outcome.error instanceof RatelimitError ||
-            outcome.error instanceof AccountingAuthError
-          ) {
-            stoppedBy ??= outcome.error;
-          }
+          if (stopsBatch(outcome.error)) stoppedBy ??= outcome.error;
           results.push({
             status: "error",
             action: "none",
@@ -1135,6 +1137,7 @@ export abstract class BaseEntitySyncer<
         });
       }
     } catch (err: any) {
+      if (stopsBatch(err)) stoppedBy ??= err;
       // If the whole batch fails, mark all as errors
       for (const id of entityIds) {
         if (!results.find((r) => r.localId === id)) {
@@ -1246,6 +1249,7 @@ export abstract class BaseEntitySyncer<
             remoteId
           });
         } catch (err) {
+          if (stopsBatch(err)) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -1255,6 +1259,7 @@ export abstract class BaseEntitySyncer<
         }
       }
     } catch (err: any) {
+      if (stopsBatch(err)) throw err;
       // If the whole batch fails, mark all as errors
       for (const id of remoteIds) {
         if (!results.find((r) => r.remoteId === id)) {

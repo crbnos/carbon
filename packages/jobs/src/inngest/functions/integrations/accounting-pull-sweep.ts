@@ -347,8 +347,8 @@ async function sweepCompanyProvider(args: {
     await enqueueChange(change.entityType, change.remoteId, change.updatedAt);
   }
 
-  // Drain through the shared machinery (a RatelimitError propagates so the
-  // step retries; claimed rows stay In Flight and become re-claimable once
+  // Drain through the shared machinery (a rate limit propagates so the
+  // step retries after the provider's Retry-After; claimed rows stay In Flight and become re-claimable once
   // stale)
   const drain = await drainSyncOperations({
     client,

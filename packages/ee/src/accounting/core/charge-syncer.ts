@@ -12,7 +12,8 @@ import {
   type BatchSyncResult,
   getPushedVersion,
   type SyncResult,
-  toSyncResultError
+  toSyncResultError,
+  stopsBatch
 } from "./types";
 import { withTriggersDisabled } from "./utils";
 
@@ -173,6 +174,7 @@ export abstract class ChargeSyncerBase<
   }
 
   private failedPush(entityId: string, error: unknown): SyncResult {
+    if (stopsBatch(error)) throw error;
     return {
       status: "error",
       action: "none",

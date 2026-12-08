@@ -35,7 +35,8 @@ import {
   type BatchSyncResult,
   type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseDotnetDate, type Xero } from "../models";
@@ -841,6 +842,7 @@ export class JournalEntrySyncer extends BaseEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Journal entry pre-flight failure", {
           entityId,

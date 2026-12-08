@@ -35,7 +35,8 @@ import {
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseRilletDate, type Rillet } from "../models";
@@ -749,6 +750,7 @@ export abstract class RilletEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",
@@ -1193,6 +1195,7 @@ export abstract class RilletTransactionSyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",

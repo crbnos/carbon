@@ -12,7 +12,8 @@ import {
   BaseEntitySyncer,
   type BatchSyncResult,
   getPushedVersion,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import {
@@ -551,6 +552,7 @@ export abstract class QboEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         logger.error("Structured push failure", {
           syncer: this.constructor.name,
