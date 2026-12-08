@@ -356,17 +356,24 @@ test("MRP keys a Monday company's worklist to its own weeks beside another compa
 
   await run(company);
 
-  const weekdays = async (table: "planningAction" | "plannedOrder") =>
-    (
-      await company.db
-        .selectFrom(`${table} as row`)
-        .innerJoin("period as p", "p.id", "row.periodId")
-        .select("p.startDate")
-        .where("row.companyId", "=", company.companyId)
-        .execute()
-    ).map((row) => getDayOfWeek(parseDate(String(row.startDate)), "en-GB"));
-  expect(new Set(await weekdays("planningAction"))).toEqual(new Set([0]));
-  expect(new Set(await weekdays("plannedOrder"))).toEqual(new Set([0]));
+  const weekdays = (rows: { startDate: string | null }[]) =>
+    new Set(
+      rows.map((row) => getDayOfWeek(parseDate(String(row.startDate)), "en-GB"))
+    );
+  const actionWeeks = await company.db
+    .selectFrom("planningAction as row")
+    .innerJoin("period as p", "p.id", "row.periodId")
+    .select("p.startDate")
+    .where("row.companyId", "=", company.companyId)
+    .execute();
+  const orderWeeks = await company.db
+    .selectFrom("plannedOrder as row")
+    .innerJoin("period as p", "p.id", "row.periodId")
+    .select("p.startDate")
+    .where("row.companyId", "=", company.companyId)
+    .execute();
+  expect(weekdays(actionWeeks)).toEqual(new Set([0]));
+  expect(weekdays(orderWeeks)).toEqual(new Set([0]));
   const farActions = await company.db
     .selectFrom("planningAction")
     .select("id")
