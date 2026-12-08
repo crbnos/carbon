@@ -16,6 +16,7 @@ import { NotificationEvent } from "@carbon/notifications";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GetStepTools } from "inngest";
 import type { inngest } from "../../client";
+import { toInngestRetry } from "./accounting-sync-operations";
 
 const logger = getLogger("jobs", "accounting-auth-failure");
 
@@ -184,7 +185,7 @@ export async function runIsolatedCompanyStep<T>(args: {
           });
           return { authFailed: `${outcome}: ${error.message}` };
         }
-        throw error;
+        throw toInngestRetry(error);
       }
     })) as IsolatedStepOutcome<T>;
   } catch (error) {

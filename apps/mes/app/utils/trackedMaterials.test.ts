@@ -11,6 +11,7 @@ import {
   type RequiredScanMaterial,
   requiredScanMessage,
   requiredScanShortfall,
+  seededBatchRows,
   unissuedTrackedMaterials
 } from "./trackedMaterials";
 
@@ -256,5 +257,37 @@ describe("batchRequiredScanMessage", () => {
     expect(
       batchRequiredScanMessage([{ label: "J000001", rows: [] }])
     ).toBeNull();
+  });
+});
+
+// The lots a picking list brought can arrive after the operator typed how much
+// to issue: the issue is what they typed, from the lot it brought.
+describe("seededBatchRows", () => {
+  const picked = [
+    { trackedEntityId: "lot-a", quantity: 2 },
+    { trackedEntityId: "lot-b", quantity: 1 }
+  ];
+
+  it("keeps a quantity typed before the lots arrived, on the first lot", () => {
+    expect(
+      seededBatchRows({
+        rows: [{ index: 0, id: "", quantity: 0.5 }],
+        lots: picked,
+        defaultQuantity: 3
+      })
+    ).toEqual([{ index: 0, id: "lot-a", quantity: 0.5 }]);
+  });
+
+  it("fills in every lot as brought when nothing was typed", () => {
+    expect(
+      seededBatchRows({
+        rows: [{ index: 0, id: "", quantity: 3 }],
+        lots: picked,
+        defaultQuantity: 3
+      })
+    ).toEqual([
+      { index: 0, id: "lot-a", quantity: 2 },
+      { index: 1, id: "lot-b", quantity: 1 }
+    ]);
   });
 });

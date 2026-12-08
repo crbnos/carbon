@@ -73,6 +73,7 @@ import { issueValidator } from "#/services/models";
 import type { JobMaterial, TrackedInput } from "#/services/types";
 import { useItems } from "#/stores";
 import { path } from "#/utils/path";
+import { seededBatchRows } from "#/utils/trackedMaterials";
 import { parseTravelerCode } from "#/utils/traveler";
 import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
@@ -682,11 +683,11 @@ function IssueMaterialBody({
       hasSeededSuggestionRef.current = true;
       if (!lots.length) return;
       setSelectedBatchNumbers(
-        lots.map((lot, index) => ({
-          index,
-          id: lot.trackedEntityId,
-          quantity: lot.quantity
-        }))
+        seededBatchRows({
+          rows: selectedBatchNumbers,
+          lots,
+          defaultQuantity: initialQuantity
+        })
       );
       setActiveTab("select");
     } else if (trackingType === "Serial") {
