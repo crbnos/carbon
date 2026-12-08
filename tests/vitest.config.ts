@@ -37,7 +37,9 @@ const DATABASE_WORKERS = getWorkerConcurrency("integration", {
 const ALONE = [
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
-  "integration/platform/event-attachments.test.ts"
+  "integration/platform/event-attachments.test.ts",
+  // Points the database's event API at a receiver of its own.
+  "integration/platform/database-events.test.ts"
 ];
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,

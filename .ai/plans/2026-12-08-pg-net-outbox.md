@@ -85,3 +85,33 @@ has the database and the Inngest client. A self-hosted fork runs ERP anyway, so
 no fork has to deploy anything new. The alternative is a new ECS service: it
 keeps background work out of the web process, but every deployment needs new
 infrastructure.
+
+## Step 2 results
+
+`tests/integration/platform/database-events.test.ts` holds the contract. It
+passes on pg_net, on a fresh test stack (8 of 8) and on the dev database.
+A receiver on the host stands in for the event API. The database reaches it at
+`inet_client_addr()`, the address the test's own connection comes from, so the
+test needs no Docker names. It runs alone, because it points the database's
+event API at its own receiver.
+
+It catches a broken transport. Two mutations of `util.send_inngest_event`, on
+the dev database, then restored:
+
+| Mutation | Tests that failed |
+|---|---|
+| Send `data` as given, with no `COALESCE` to `{}` | null data arrives as an empty object |
+| Send through `dblink` in a transaction of its own, which commits at once | is sent after the commit; a rolled-back event is never sent |
+
+The test does not cover C7 (retry after a refused send): pg_net does not retry.
+Step 3 adds that test with the outbox.
+
+Handlers against duplicates (C7). The database sends 9 event names. Doorbells and
+sweeps recompute their state, so a duplicate does nothing: `event-queue.process`,
+`embedding-queue.process`, `notification-digest.process`,
+`timesheet-missing-time.process`, `workflow-run-retention.process`,
+`kanban.level-check`. A reaper already sends `model-optimize` again.
+`pmi-inspection-plan` checks that the plan exists. `carbon/notify` is not
+idempotent: a duplicate is a second notification. A duplicate needs a resend after
+Inngest's 24-hour dedup window, so Inngest was unreachable for more than a day.
+In that case pg_net loses the notification.
