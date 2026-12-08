@@ -337,7 +337,9 @@ export function paymentJournal(args: {
       discountAccountId: null,
       writeOffAccountId: null,
       fxGainAccountId: null,
-      fxLossAccountId: null
+      fxLossAccountId: null,
+      // Every application stores no FX, so none leaves a rounding line.
+      roundingAccountId: null
     }
   });
   return {

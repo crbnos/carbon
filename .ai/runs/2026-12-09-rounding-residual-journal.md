@@ -1,0 +1,66 @@
+# Bugfix run: a same-currency payment books its rounding difference as realized FX
+
+- Date: 2026-12-09
+- Mode: fully-autonomous
+- Request: A payment in the same currency as its invoice can post a "Realized FX Gain" or "Realized FX Loss" line. No exchange rate changed, so the difference is rounding, not FX. Second symptom: when Account Defaults point Realized FX Gain and Realized FX Loss at the same account, a payment that books FX cannot be posted ("Payment account class does not match its posting role").
+- Phase plan: root-cause [skip — the brief is a proven diagnosis, confirmed against the code below] · instrument [skip — deterministic, no runtime state] · fix [run] · test [skip — the main agent runs the browser test] · commit [run — explicit ask]
+
+## Decisions
+
+- Entry point: Phase 3 (fix). The brief holds a proven root cause. The table below confirms each claim against the code.
+- Stored data: no change. `fxGainLossAmount` stays the carrying-value difference. The aging and refund SQL read it to compute cash base.
+- Rounding line sign: the line takes its side from the sign of the net (a gain credits, a loss debits), as the FX lines do. Its stored sign follows the Rounding Account's class, as the discount line follows `discountAccountClass`. The seeded Rounding Account (7050) is Expense, so a fixed `revenue` type for a gain would store a credit as a debit. The builder takes `roundingAccountClass` for this.
+- Rate comparison: `equals(sourceExchangeRate, targetExchangeRate)`, as `.claude/rules/numeric-precision.md` asks.
+- Class reader: `readDiscountAccountClasses` also reads the Rounding Account's class now, so it becomes `readPaymentAccountClasses`.
+- Processor fee read-back: `postedProcessorFee` finds the fee as the one line the builder does not describe. "Rounding" joins `PAYMENT_BUILDER_DESCRIPTIONS`. Without it, the void of a payment with a fee and a Rounding line fails before the cutover.
+- Browser test: skipped — the main agent runs it.
+
+## Brief confirmed against the code (6a5ca74333)
+
+| Claim | Where |
+| --- | --- |
+| A full payment releases the whole remaining base (50.8333) against cash 50.83 | `packages/utils/src/payment-funding.ts`: `principalBase = closesTarget ? availablePrincipalBase`, then `appliedAmount = units === remainingUnits ? remainingBase` |
+| The 0.0033 gap is stored as `fxGainLossAmount`, positive is a gain for AR and AP | `calculateSettlementFx`, `packages/database/src/accounting-currency.ts:73` |
+| Every application's FX goes into one `totalFxImpact` and one FX line | `packages/database/src/build-payment-journal.ts:393` and `:447-464` |
+| One account for both FX defaults fails one class pair | `expectedAccountClasses`, `apps/erp/app/modules/invoicing/invoicing.service.ts:16514`; it checks every id that is on a journal line |
+| A pulled payment is allocated again when it posts | `postPaymentTransaction` reads the Draft settlements and calls `allocatePaymentFunding` (`invoicing.service.ts:16391`); `planPaymentDraft` writes the Draft at `toBaseAmount(50.83)` with 0 FX |
+| A void reverses every stored payment line | `postPaymentTransaction` void branch negates every `journalLine` of the payment; before the cutover it negates `rebuildPaymentJournal`, which calls the same builder |
+
+## Phase log
+
+- fix: done. The red and green runs are below.
+
+### Red: the tests on main code, before the fix
+
+| Test | Failure on main |
+| --- | --- |
+| Builder, 12 new cases | The residual lands on `fxgain` or `fxloss`: `+ "fxgain", 0.0033, "Realized FX Gain"` |
+| I1 sub-cent bill | `+ fx-gain 0.0033 "Realized FX Gain"` where the test expects `rounding -0.0033 "Rounding"` |
+| I2 sub-cent sales invoice | `+ fx-loss 0.004 "Realized FX Loss"` |
+| I3 one account for both FX defaults | `Error: Payment account class does not match its posting role` |
+| I5 void | `+ fx-gain -0.0033 "VOID: Realized FX Gain"` |
+| I7 pulled payment | `+ fx-gain 0.0033 "Realized FX Gain"` |
+| I8 void before the cutover, with a fee | `+ loss -0.00303 "VOID: Realized FX Loss"` |
+
+3 tests pass on main and after the fix, as guards:
+
+- I4: a gain default of the wrong class still refuses an FX gain.
+- I6: the AP tie-out reads 0 after a sub-cent bill is paid.
+- The funding case: a 50.83 payment of a 50.8333 payable stores 0.0033 as `fxGainLossAmount` and leaves nothing on account.
+
+### Green: after the fix
+
+- `@carbon/database` unit tests: 70 files, 1271 tests pass.
+- `@carbon/utils` unit tests: 65 files, 1278 tests pass.
+- `tests/integration/invoicing/post-payment/` and `invoice-settlements.test.ts`: 11 files, 101 tests pass.
+- Every other integration file that reaches payment posting: 37 files, 226 tests pass.
+
+### Found, not fixed
+
+- The deposit-refund branch computes FX from gross cash and the refunded carrying value. A scratch build shows a same-rate final refund (100 EUR at 3, refunded as 50 + 50) books 0.00001 to Realized FX Loss.
+- 2 contract postings in `invoicing.service.ts` compute realized FX as a carrying difference, with no test that the rates differ: `planContractInvoiceLine` (`credits.fx`, from `movementCredits` in `packages/database/src/contract-position.ts`) and the contract credit legs (`fx`). This run did not prove that either one books a same-rate residual.
+
+## Outcome
+
+- Committed on `fix/eng-387-rounding-residual-journal` in 2 commits: the Rounding line and its wiring, then the FX class check.
+- The pre-commit dataset check ran its pure validation. Its database half skipped: this worktree has no `.env.local`.

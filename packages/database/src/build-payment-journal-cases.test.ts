@@ -14,7 +14,9 @@ const accounts = {
   discountAccountId: "discount",
   writeOffAccountId: "writeoff",
   fxGainAccountId: "fxgain",
-  fxLossAccountId: "fxloss"
+  fxLossAccountId: "fxloss",
+  roundingAccountId: "rounding",
+  roundingAccountClass: "Expense"
 };
 const app = (
   input: Partial<PaymentJournalApplicationInput> = {}

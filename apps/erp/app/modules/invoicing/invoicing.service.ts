@@ -15109,9 +15109,9 @@ export async function readPaymentParties(
   };
 }
 
-/** The classes of the payment discount accounts, for the discount line's
- *  natural-balance sign. */
-export async function readDiscountAccountClasses(
+/** The classes of the payment discount accounts and the rounding account,
+ *  for the natural-balance sign of the discount and Rounding lines. */
+export async function readPaymentAccountClasses(
   trx: Trx,
   companyGroupId: string,
   defaults: journalInputAccountDefaults
@@ -15120,7 +15120,8 @@ export async function readDiscountAccountClasses(
     ...new Set(
       [
         defaults.customerPaymentDiscountAccount,
-        defaults.supplierPaymentDiscountAccount
+        defaults.supplierPaymentDiscountAccount,
+        defaults.roundingAccount
       ].filter((id): id is string => !!id)
     )
   ];
@@ -15210,7 +15211,7 @@ export function assemblePaymentJournal(args: {
     accountId: string;
     accountDefaultRole: OptionalDefaultRole | null;
   };
-  discountClasses: Map<string, string | null>;
+  accountClasses: Map<string, string | null>;
   targets: TargetControls;
   sources: SourceControls;
   applications: PaymentApplication[];
@@ -15231,7 +15232,7 @@ export function assemblePaymentJournal(args: {
     companyId,
     defaults,
     control,
-    discountClasses,
+    accountClasses,
     targets,
     sources
   } = args;
@@ -15241,11 +15242,11 @@ export function assemblePaymentJournal(args: {
   // The discount account's class signs the discount line by its natural
   // balance (customer discount -> Revenue/contra-revenue; supplier discount
   // -> Expense/contra-COGS).
-  if (discountAccountId && !discountClasses.has(discountAccountId)) {
+  if (discountAccountId && !accountClasses.has(discountAccountId)) {
     throw new Error("Failed to fetch the payment discount account class");
   }
   const discountAccountClass = discountAccountId
-    ? (discountClasses.get(discountAccountId) ?? null)
+    ? (accountClasses.get(discountAccountId) ?? null)
     : null;
   const applications = args.applications.map((application) => {
     const target = application[kind.targetColumn];
@@ -15289,7 +15290,9 @@ export function assemblePaymentJournal(args: {
         ? defaults.customerWriteOffAccount
         : defaults.supplierWriteOffAccount,
       fxGainAccountId: defaults.realizedExchangeGainAccount,
-      fxLossAccountId: defaults.realizedExchangeLossAccount
+      fxLossAccountId: defaults.realizedExchangeLossAccount,
+      roundingAccountId: defaults.roundingAccount,
+      roundingAccountClass: accountClasses.get(defaults.roundingAccount) ?? null
     },
     isDeposit: kind.isDeposit,
     depositAccountId: kind.isAR
@@ -16495,7 +16498,7 @@ export function postPaymentTransaction(
       companyId,
       defaults,
       control: paymentControlAccount(kind, party, defaults, postingStatus),
-      discountClasses: await readDiscountAccountClasses(
+      accountClasses: await readPaymentAccountClasses(
         trx,
         company.companyGroupId,
         defaults
@@ -16778,7 +16781,7 @@ export async function rebuildPaymentJournals(
     throw new Error("Accounting defaults are required before posting");
   }
   const partyOf = await readPaymentParties(trx, companyId, kinds);
-  const discountClasses = await readDiscountAccountClasses(
+  const accountClasses = await readPaymentAccountClasses(
     trx,
     companyGroupId,
     defaults
@@ -16917,7 +16920,7 @@ export async function rebuildPaymentJournals(
       companyId,
       defaults,
       control: paymentControlAccount(kind, party, defaults, postingStatus),
-      discountClasses,
+      accountClasses,
       targets: foldTargetControls(
         kind,
         targetLines.filter((line) => ownTargets.has(line.documentId))
@@ -17004,6 +17007,7 @@ const PAYMENT_BUILDER_DESCRIPTIONS = new Set([
   "Accounts Payable (credit applied)",
   "Realized FX Gain",
   "Realized FX Loss",
+  "Rounding",
   onAccountCreditDescription(true),
   onAccountCreditDescription(false),
   CUSTOMER_DEPOSIT_DESCRIPTION,

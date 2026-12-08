@@ -34,7 +34,10 @@ const base = (overrides: Partial<Input> = {}): Input => ({
     discountAccountId: "discount",
     writeOffAccountId: "writeoff",
     fxGainAccountId: "fxgain",
-    fxLossAccountId: "fxloss"
+    fxLossAccountId: "fxloss",
+    // The seeded Rounding Account (7050) is an Expense account.
+    roundingAccountId: "rounding",
+    roundingAccountClass: "Expense"
   },
   ...overrides
 });
@@ -495,4 +498,331 @@ it("a supplier payment by credit card credits the card liability", () => {
       "today-control": "Liability"
     })
   ).toBe(0);
+});
+
+// An application at equal source and target rates realizes no exchange
+// difference. What it stores as `fxGainLossAmount` is rounding: cash in whole
+// cents against a carrying value with more decimals. It books to the
+// Rounding Account; only a difference between two rates books to realized FX.
+const linesOf = (result: ReturnType<typeof buildPaymentJournal>) =>
+  result.lines.map(({ accountId, amount, description }) => [
+    accountId,
+    amount,
+    description
+  ]);
+
+const settlement = (
+  overrides: Partial<PaymentJournalApplicationInput>
+): PaymentJournalApplicationInput => ({
+  sourcePaymentId: null,
+  sourceAmount: 0,
+  appliedAmount: 0,
+  discountAmount: 0,
+  writeOffAmount: 0,
+  sourceExchangeRate: 1,
+  targetExchangeRate: 1,
+  fxGainLossAmount: 0,
+  ...overrides
+});
+
+// A base-currency purchase invoice of 30.00 + 20.8333 (a 4-decimal unit
+// price) books payables at 50.8333 and shows 50.83. A 50.83 payment closes
+// it: payables release 50.8333, the bank pays 50.83, and the 0.0033 left is
+// a gain (AP: carrying 50.8333 − cash 50.83).
+const supplierPayment = (overrides: Partial<Input> = {}): Input =>
+  base({
+    isAR: false,
+    cashIn: false,
+    totalAmount: 50.83,
+    applications: [
+      settlement({
+        targetPurchaseInvoiceId: "invoice",
+        sourceAmount: 50.83,
+        appliedAmount: 50.8333,
+        fxGainLossAmount: 0.0033
+      })
+    ],
+    ...overrides
+  });
+
+it("a same-currency payment of a sub-cent payable credits the 0.0033 gain to the Rounding Account", () => {
+  const result = buildPaymentJournal(supplierPayment());
+  // Debit payables 50.8333; credit the bank 50.83 and Rounding 0.0033. A
+  // debit to a liability and a credit to an asset or an expense store
+  // negative.
+  expect(linesOf(result)).toEqual([
+    ["bank", -50.83, "Bank / Cash"],
+    ["today-control", -50.8333, "Accounts Payable"],
+    ["rounding", -0.0033, "Rounding"]
+  ]);
+  expect(result.totalFxImpact).toBe(0);
+  expect(result.totalRoundingImpact).toBe(0.0033);
+  expect(
+    decodedDebitTotal(result, {
+      bank: "Asset",
+      "today-control": "Liability",
+      rounding: "Expense"
+    })
+  ).toBe(0);
+});
+
+it("a same-currency receipt of a sub-cent receivable debits the 0.0033 loss to the Rounding Account", () => {
+  // The sales mirror: receivables booked at 50.8333 and shown as 50.83. The
+  // 50.83 receipt closes them, and the 0.0033 is a loss (AR: cash 50.83 −
+  // carrying 50.8333).
+  const result = buildPaymentJournal(
+    base({
+      totalAmount: 50.83,
+      applications: [
+        settlement({
+          targetSalesInvoiceId: "invoice",
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: -0.0033
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["bank", 50.83, "Bank / Cash"],
+    ["today-control", -50.8333, "Accounts Receivable"],
+    ["rounding", 0.0033, "Rounding"]
+  ]);
+  expect(result.totalFxImpact).toBe(0);
+  expect(result.totalRoundingImpact).toBe(-0.0033);
+  expect(
+    decodedDebitTotal(result, {
+      bank: "Asset",
+      "today-control": "Asset",
+      rounding: "Expense"
+    })
+  ).toBe(0);
+});
+
+it("the Rounding line is stored by its account's class, so a Revenue account takes the same credit as positive", () => {
+  const result = buildPaymentJournal(
+    supplierPayment({
+      accounts: {
+        ...base().accounts,
+        roundingAccountClass: "Revenue"
+      }
+    })
+  );
+  expect(result.lines.find((line) => line.accountId === "rounding")).toEqual(
+    expect.objectContaining({ amount: 0.0033, description: "Rounding" })
+  );
+  expect(
+    decodedDebitTotal(result, {
+      bank: "Asset",
+      "today-control": "Liability",
+      rounding: "Revenue"
+    })
+  ).toBe(0);
+});
+
+it("an application between two rates books its difference to realized FX and no Rounding line", () => {
+  // Invoice 110 EUR at 1.1 carries base 100. A 110 EUR receipt at 1.2 is base
+  // 91.66667: an 8.33333 exchange loss.
+  const result = buildPaymentJournal(
+    base({
+      totalAmount: 110,
+      exchangeRate: 1.2,
+      applications: [
+        settlement({
+          targetSalesInvoiceId: "invoice",
+          sourceAmount: 110,
+          appliedAmount: 100,
+          sourceExchangeRate: 1.2,
+          targetExchangeRate: 1.1,
+          fxGainLossAmount: -8.33333
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["bank", 91.66667, "Bank / Cash"],
+    ["today-control", -100, "Accounts Receivable"],
+    ["fxloss", 8.33333, "Realized FX Loss"]
+  ]);
+  expect(result.totalFxImpact).toBe(-8.33333);
+  expect(result.totalRoundingImpact).toBe(0);
+});
+
+it("one payment books the rounding of its equal-rate application and the FX of its other application apart", () => {
+  // A 160.83 EUR receipt at 1.2 (base 134.025) pays two EUR invoices:
+  // - A, at 1.2: lines of 50.83333 EUR carry base 42.36111 and show 50.83.
+  //   Its 50.83 is base 42.35833, so 0.00278 is a rounding loss.
+  // - B, at 1.1: 110 EUR carries base 100. Its 110 is base 91.66667, so
+  //   8.33333 is an exchange loss.
+  const result = buildPaymentJournal(
+    base({
+      totalAmount: 160.83,
+      exchangeRate: 1.2,
+      applications: [
+        settlement({
+          targetSalesInvoiceId: "a",
+          sourceAmount: 50.83,
+          appliedAmount: 42.36111,
+          sourceExchangeRate: 1.2,
+          targetExchangeRate: 1.2,
+          fxGainLossAmount: -0.00278
+        }),
+        settlement({
+          targetSalesInvoiceId: "b",
+          sourceAmount: 110,
+          appliedAmount: 100,
+          sourceExchangeRate: 1.2,
+          targetExchangeRate: 1.1,
+          fxGainLossAmount: -8.33333
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["bank", 134.025, "Bank / Cash"],
+    ["today-control", -42.36111, "Accounts Receivable"],
+    ["today-control", -100, "Accounts Receivable"],
+    ["fxloss", 8.33333, "Realized FX Loss"],
+    ["rounding", 0.00278, "Rounding"]
+  ]);
+  expect(result.totalFxImpact).toBe(-8.33333);
+  expect(result.totalRoundingImpact).toBe(-0.00278);
+  expect(
+    decodedDebitTotal(result, {
+      bank: "Asset",
+      "today-control": "Asset",
+      fxloss: "Expense",
+      rounding: "Expense"
+    })
+  ).toBe(0);
+});
+
+it("a foreign-currency payment at the invoice's own rate books its residual to Rounding, not FX", () => {
+  // Lines of 50.83333 EUR at 1.1 carry base 46.21212 and show 50.83. A 50.83
+  // EUR payment at the same 1.1 is base 46.20909: a 0.00303 rounding gain.
+  const result = buildPaymentJournal(
+    supplierPayment({
+      exchangeRate: 1.1,
+      applications: [
+        settlement({
+          targetPurchaseInvoiceId: "invoice",
+          sourceAmount: 50.83,
+          appliedAmount: 46.21212,
+          sourceExchangeRate: 1.1,
+          targetExchangeRate: 1.1,
+          fxGainLossAmount: 0.00303
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["bank", -46.20909, "Bank / Cash"],
+    ["today-control", -46.21212, "Accounts Payable"],
+    ["rounding", -0.00303, "Rounding"]
+  ]);
+  expect(result.totalFxImpact).toBe(0);
+  expect(result.totalRoundingImpact).toBe(0.00303);
+});
+
+it("a prior credit at the invoice's own rate books its residual to Rounding", () => {
+  // A 50.83 on-account credit, base 50.83, closes a receivable of 50.8333.
+  const result = buildPaymentJournal(
+    base({
+      applications: [
+        settlement({
+          targetSalesInvoiceId: "invoice",
+          sourcePaymentId: "prior",
+          sourceAmount: 50.83,
+          appliedAmount: 50.8333,
+          fxGainLossAmount: -0.0033
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["today-control", -50.8333, "Accounts Receivable"],
+    ["today-control", 50.83, "Accounts Receivable (credit applied)"],
+    ["rounding", 0.0033, "Rounding"]
+  ]);
+  expect(result.totalFxImpact).toBe(0);
+});
+
+it.each([
+  // Payables of 50.8333 and 20.8283 show 50.83 and 20.83: gains of 0.0033
+  // and −0.0017 net to one 0.0016 line.
+  [20.8283, -0.0017, [["rounding", -0.0016, "Rounding"]], 0.0016],
+  // 20.8267 leaves −0.0033 and cancels the first exactly: no line.
+  [20.8267, -0.0033, [], 0]
+] as const)(
+  "the rounding of two equal-rate applications nets to one line (second payable %s)",
+  (secondApplied, secondResidual, roundingLines, net) => {
+    const result = buildPaymentJournal(
+      supplierPayment({
+        totalAmount: 71.66,
+        applications: [
+          settlement({
+            targetPurchaseInvoiceId: "a",
+            sourceAmount: 50.83,
+            appliedAmount: 50.8333,
+            fxGainLossAmount: 0.0033
+          }),
+          settlement({
+            targetPurchaseInvoiceId: "b",
+            sourceAmount: 20.83,
+            appliedAmount: secondApplied,
+            fxGainLossAmount: secondResidual
+          })
+        ]
+      })
+    );
+    expect(linesOf(result)).toEqual([
+      ["bank", -71.66, "Bank / Cash"],
+      ["today-control", -50.8333, "Accounts Payable"],
+      ["today-control", -secondApplied, "Accounts Payable"],
+      ...roundingLines
+    ]);
+    expect(result.totalRoundingImpact).toBe(net);
+    expect(result.totalFxImpact).toBe(0);
+    expect(result.signedDebitTotal).toBeCloseTo(0, 9);
+  }
+);
+
+it("a payment that leaves no rounding difference books no Rounding line and needs no Rounding Account", () => {
+  const result = buildPaymentJournal(
+    supplierPayment({
+      accounts: { ...base().accounts, roundingAccountId: null },
+      applications: [
+        settlement({
+          targetPurchaseInvoiceId: "invoice",
+          sourceAmount: 50.83,
+          appliedAmount: 50.83
+        })
+      ]
+    })
+  );
+  expect(linesOf(result)).toEqual([
+    ["bank", -50.83, "Bank / Cash"],
+    ["today-control", -50.83, "Accounts Payable"]
+  ]);
+  expect(result.totalRoundingImpact).toBe(0);
+});
+
+it("a rounding difference with no Rounding Account refuses to build", () => {
+  expect(() =>
+    buildPaymentJournal(
+      supplierPayment({
+        accounts: { ...base().accounts, roundingAccountId: null }
+      })
+    )
+  ).toThrow("Set a Rounding Account in the account defaults first.");
+});
+
+it("a rounding difference on an account with no class refuses to build", () => {
+  expect(() =>
+    buildPaymentJournal(
+      supplierPayment({
+        accounts: { ...base().accounts, roundingAccountClass: null }
+      })
+    )
+  ).toThrow("The Rounding Account has no class.");
 });
