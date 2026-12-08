@@ -279,6 +279,67 @@ export async function startOperationTimer(
 }
 
 /**
+ * Starts the operator's timer the first time an operation is opened, so
+ * nobody has to remember to press Start. Does nothing once anyone has clocked
+ * time on the operation, once it is Done or Canceled, or for a batch member
+ * (the batch owns its timer).
+ * The type is the first the operation plans: Setup, then Labor, then Machine;
+ * Labor when none is planned. Every Start check still runs.
+ *
+ * Two operators opening a fresh operation together each start their own
+ * timer, as two Start presses would; one operator's repeat is absorbed by the
+ * open-event unique index.
+ */
+export async function autoStartOperationTimer(
+  deps: TimerDeps,
+  input: { companyId: string; employeeId: string; jobOperationId: string }
+) {
+  const { serviceRole } = deps;
+  const { companyId, jobOperationId } = input;
+  const [operation, clocked] = await Promise.all([
+    serviceRole
+      .from("jobOperation")
+      .select("status, setupTime, laborTime, machineTime, jobOperationBatchId")
+      .eq("id", jobOperationId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    serviceRole
+      .from("productionEvent")
+      .select("id")
+      .eq("jobOperationId", jobOperationId)
+      .eq("companyId", companyId)
+      .limit(1)
+  ]);
+  if (operation.error || clocked.error) {
+    return refuse("internal", "Failed to start event", {
+      cause: operation.error ?? clocked.error
+    });
+  }
+  if (!operation.data) return refuse("notFound", "Job operation not found");
+  const { status, jobOperationBatchId } = operation.data;
+  if (
+    jobOperationBatchId ||
+    status === "Done" ||
+    status === "Canceled" ||
+    clocked.data.length > 0
+  ) {
+    return { ok: true as const, started: false as const };
+  }
+
+  const { setupTime, laborTime, machineTime } = operation.data;
+  const type: ProductionEventType =
+    setupTime > 0
+      ? "Setup"
+      : laborTime > 0
+        ? "Labor"
+        : machineTime > 0
+          ? "Machine"
+          : "Labor";
+  const started = await startOperationTimer(deps, { ...input, type });
+  return started.ok ? { ...started, started: true as const, type } : started;
+}
+
+/**
  * Ends a running timer on the event's own work center and type. A Setup or
  * Labor event ends only for the operator it belongs to, as the service role,
  * so whoever may start their own time may always stop it. A Machine End is a

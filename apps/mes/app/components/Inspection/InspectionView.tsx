@@ -59,6 +59,7 @@ import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
+import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
 import type { AbilityShortfall } from "#/services/operations.service";
 import type {
@@ -81,6 +82,7 @@ import {
 } from "#/utils/inspectionOutcome";
 import { OriginInput, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { timerToggleColor } from "#/utils/timerColor";
 import type { UnitHolds } from "#/utils/unitHold";
 import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
@@ -190,6 +192,7 @@ export function InspectionView({
   // Block: the lot is read-only for them, as if closed. The routes refuse too.
   const abilityBlocked = abilityWarning?.policy === "Block";
   const isLocked = lotClosed || abilityBlocked;
+  useAutoStartTimer(operationId, !isLocked && events.length === 0);
 
   const lot = useInspectionLotState({
     inspection,
@@ -1249,7 +1252,10 @@ function TimerControl({
         }
         // The elapsed time, which the label above replaces as the name.
         aria-describedby={elapsedId}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] max-md:border-l-0 md:gap-2 md:px-4"
+        className={cn(
+          "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] max-md:border-l-0 md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
+          timerToggleColor(active)
+        )}
       >
         <span className="flex flex-col items-end leading-none">
           <span id={elapsedId} className="text-sm font-medium tabular-nums">
@@ -1263,7 +1269,7 @@ function TimerControl({
               {active ? t`, running` : t`, not running`}
             </span>
           </span>
-          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider text-muted-foreground">
+          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider opacity-80">
             {workTypeLabel}
           </span>
         </span>
