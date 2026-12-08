@@ -245,17 +245,74 @@ describe("startOperationTimer", () => {
     ]);
   });
 
-  it("refuses a Start on a unit without production.jobs Create, before anything is written", async () => {
-    const fake = fakeClient({
-      jobOperation: [
-        serialOperation({ id: op, jobMakeMethodId: "jmm", later: false })
-      ],
-      job: [{ id: "job", companyId: "co", status: "Ready" }],
-      trackedEntity: serialUnits("jmm", op, [{ id: "u1" }, { id: "u2" }])
+  it("starts the operator's own Labor on a unit without production.jobs Create", async () => {
+    // A console operator's own grants decide, and an operator's role need not
+    // hold Create on Jobs: their own time is theirs to clock.
+    const inserted: string[] = [];
+    const db = () => {
+      const chain: unknown = new Proxy(() => chain, {
+        get: (_, key) => {
+          if (key === "then") return undefined;
+          if (key === "insertInto")
+            return (table: string) => (inserted.push(table), chain);
+          if (key === "execute")
+            return async (fn?: (trx: unknown) => unknown) =>
+              typeof fn === "function" ? fn(chain) : [];
+          if (key === "executeTakeFirstOrThrow")
+            return async () => ({
+              id: "ev_new",
+              description: "Op",
+              jobId: "job"
+            });
+          return () => chain;
+        },
+        apply: () => chain
+      });
+      return chain;
+    };
+    const unitOperation = () =>
+      fakeClient({
+        jobOperation: [
+          serialOperation({ id: op, jobMakeMethodId: "jmm", later: false })
+        ],
+        job: [{ id: "job", companyId: "co", status: "Ready" }],
+        trackedEntity: serialUnits("jmm", op, [{ id: "u1" }, { id: "u2" }])
+      });
+    const caller = unitOperation();
+    const { deps } = depsOf(caller, {
+      permitted: false,
+      serviceRole: unitOperation()
     });
-    const started = await start(fake, "operator", {}, false);
-    expect(started).toMatchObject({ ok: false, category: "forbidden" });
-    expect(fake.writes()).toEqual([]);
+    const started = await startOperationTimer(
+      { ...deps, db: db as unknown as TimerDeps["db"] },
+      {
+        companyId: "co",
+        employeeId: "operator",
+        jobOperationId: op,
+        type: "Labor"
+      }
+    );
+    expect(started).toMatchObject({ ok: true, unitId: "u1" });
+    expect(inserted).toEqual([
+      "productionEvent",
+      "trackedActivity",
+      "trackedActivityOutput"
+    ]);
+  });
+
+  it("writes a Labor Start with no unit as the service role", async () => {
+    const caller = floor();
+    const system = floor();
+    const { deps } = depsOf(caller, { permitted: false, serviceRole: system });
+    const started = await startOperationTimer(deps, {
+      companyId: "co",
+      employeeId: "operator",
+      jobOperationId: op,
+      type: "Labor"
+    });
+    expect(started.ok).toBe(true);
+    expect(eventWrites(caller)).toEqual([]);
+    expect(eventWrites(system)).toHaveLength(1);
   });
 
   it("ends the operator's other open types in one update before an exclusive Start", async () => {
@@ -402,6 +459,29 @@ describe("endOperationTimer", () => {
     expect(await ended).toMatchObject({ ok: false, category: "forbidden" });
     expect(fake.writes()).toEqual([]);
     expect(posted).toEqual([]);
+  });
+
+  it("ends the operator's own Labor timer as the service role", async () => {
+    const event = {
+      id: "ev_1",
+      companyId: "co",
+      jobOperationId: op,
+      type: "Labor",
+      workCenterId: null,
+      employeeId: "operator",
+      endTime: null
+    };
+    const caller = floor();
+    const system = floor({ extra: { productionEvent: [event] } });
+    const { deps } = depsOf(caller, { permitted: false, serviceRole: system });
+    const ended = await endOperationTimer(deps, {
+      companyId: "co",
+      userId: "operator",
+      eventId: "ev_1"
+    });
+    expect(ended).toMatchObject({ ok: true, endedEventIds: ["ev_1"] });
+    expect(eventWrites(caller)).toEqual([]);
+    expect(eventWrites(system)).toHaveLength(1);
   });
 
   it("ends the operator's own Labor timer", async () => {
