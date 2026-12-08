@@ -6,7 +6,6 @@ import type { Result } from "@carbon/auth";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { round } from "@carbon/database/precision";
-import { convertKbToString } from "@carbon/files";
 import type { MaintenanceBlock } from "@carbon/lib/production/floor";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -44,7 +43,6 @@ import {
   Heading,
   HStack,
   IconButton,
-  MENU_ITEM_SHORTCUTS,
   ScrollArea,
   Separator,
   SidebarTrigger,
@@ -90,7 +88,6 @@ import {
 import { flushSync } from "react-dom";
 import { FaCheck, FaPlus, FaTrash } from "react-icons/fa6";
 import {
-  LuAxis3D,
   LuBarcode,
   LuCheck,
   LuChevronDown,
@@ -99,7 +96,6 @@ import {
   LuCirclePlay,
   LuCirclePlus,
   LuClipboardCheck,
-  LuDownload,
   LuEllipsisVertical,
   LuGitBranchPlus,
   LuGitPullRequest,
@@ -120,8 +116,6 @@ import { Await, Link, useFetcher, useNavigate, useParams } from "react-router";
 import {
   DateTime,
   DeadlineIcon,
-  FileIcon,
-  FilePreview,
   OperationStatusIcon,
   PrintButton
 } from "#/components";
@@ -154,7 +148,6 @@ import type {
 } from "#/services/types";
 import { useItems } from "#/stores";
 import { makeDurations } from "#/utils/durations";
-import { getFileType } from "#/utils/fileType";
 import {
   isKanbanCompleteScan,
   kanbanCompleteTarget,
@@ -185,6 +178,7 @@ import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
 import { NeedMaterialModal } from "./components/NeedMaterialModal";
+import { OperationFiles } from "./components/OperationFiles";
 import { ParametersListItem } from "./components/Parameter";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
@@ -435,7 +429,7 @@ export const JobOperation = ({
   } = useUser();
 
   const [items] = useItems();
-  const { downloadFile, downloadModel, getFilePath } = useFiles(job);
+  const { downloadFile } = useFiles(job);
 
   const attributeRecordModal = useDisclosure();
   const attributeRecordDeleteModal = useDisclosure();
@@ -2146,189 +2140,12 @@ export const JobOperation = ({
                         Files related to the job and the opportunity line.
                       </Trans>
                     </p>
-                    <Suspense
-                      key={`files-${operationId}`}
-                      fallback={<TableSkeleton />}
-                    >
-                      <Await resolve={files}>
-                        {(resolvedFiles) => (
-                          <div className="w-full overflow-hidden rounded-lg border bg-card">
-                            <Table className="w-full text-base">
-                              <Thead className="bg-muted/40">
-                                <Tr>
-                                  <Th className="text-sm">
-                                    <Trans>Name</Trans>
-                                  </Th>
-                                  <Th className="text-sm">
-                                    <Trans>Size</Trans>
-                                  </Th>
-                                  <Th></Th>
-                                </Tr>
-                              </Thead>
-                              <Tbody className="[&>tr]:border-b [&>tr:last-child]:border-0">
-                                {resolvedFiles.length === 0 && !modelUpload ? (
-                                  <Tr>
-                                    <Td
-                                      colSpan={24}
-                                      className="py-8 text-muted-foreground text-center"
-                                    >
-                                      <Trans>No files</Trans>
-                                    </Td>
-                                  </Tr>
-                                ) : (
-                                  <>
-                                    {modelUpload?.modelName && (
-                                      <Tr className="[&>td]:py-3">
-                                        <Td>
-                                          <HStack>
-                                            <LuAxis3D className="text-emerald-500 w-6 h-6" />
-                                            <span>{modelUpload.modelName}</span>
-                                          </HStack>
-                                        </Td>
-                                        <Td className="text-sm font-mono">
-                                          {modelUpload.modelSize
-                                            ? convertKbToString(
-                                                Math.floor(
-                                                  (modelUpload.modelSize ?? 0) /
-                                                    1024
-                                                )
-                                              )
-                                            : "--"}
-                                        </Td>
-                                        <Td>
-                                          <div className="flex justify-end w-full">
-                                            <DropdownMenu>
-                                              <DropdownMenuTrigger asChild>
-                                                <IconButton
-                                                  aria-label="More"
-                                                  icon={<LuEllipsisVertical />}
-                                                  variant="secondary"
-                                                />
-                                              </DropdownMenuTrigger>
-                                              <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                  shortcut={
-                                                    MENU_ITEM_SHORTCUTS.download
-                                                  }
-                                                  onClick={() =>
-                                                    downloadModel(modelUpload)
-                                                  }
-                                                >
-                                                  <DropdownMenuIcon
-                                                    icon={<LuDownload />}
-                                                  />
-                                                  <Trans>Download</Trans>
-                                                </DropdownMenuItem>
-                                              </DropdownMenuContent>
-                                            </DropdownMenu>
-                                          </div>
-                                        </Td>
-                                      </Tr>
-                                    )}
-                                    {resolvedFiles.map((file) => {
-                                      const type = getFileType(file.name);
-                                      const canPreview = [
-                                        "PDF",
-                                        "Image"
-                                      ].includes(type);
-                                      const openPreview = () =>
-                                        window.open(
-                                          path.to.file.previewFile(
-                                            `${"private"}/${getFilePath(file)}`
-                                          ),
-                                          "_blank"
-                                        );
-                                      return (
-                                        <Tr
-                                          key={`file-${file.id}`}
-                                          className="[&>td]:py-3"
-                                        >
-                                          <Td>
-                                            <HStack>
-                                              <FileIcon type={type} />
-                                              {canPreview ? (
-                                                <span
-                                                  className="font-medium"
-                                                  role="button"
-                                                  tabIndex={0}
-                                                  onClick={openPreview}
-                                                  onKeyDown={(event) => {
-                                                    if (
-                                                      event.key === "Enter" ||
-                                                      event.key === " "
-                                                    ) {
-                                                      event.preventDefault();
-                                                      openPreview();
-                                                    }
-                                                  }}
-                                                >
-                                                  <FilePreview
-                                                    bucket="private"
-                                                    pathToFile={getFilePath(
-                                                      file
-                                                    )}
-                                                    // @ts-expect-error
-                                                    type={type}
-                                                  >
-                                                    {file.name}
-                                                  </FilePreview>
-                                                </span>
-                                              ) : (
-                                                <span className="font-medium">
-                                                  {file.name}
-                                                </span>
-                                              )}
-                                            </HStack>
-                                          </Td>
-                                          <Td className="text-sm font-mono">
-                                            {convertKbToString(
-                                              Math.floor(
-                                                (file.metadata?.size ?? 0) /
-                                                  1024
-                                              )
-                                            )}
-                                          </Td>
-                                          <Td>
-                                            <div className="flex justify-end w-full">
-                                              <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                  <IconButton
-                                                    aria-label="More"
-                                                    icon={
-                                                      <LuEllipsisVertical />
-                                                    }
-                                                    variant="secondary"
-                                                  />
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                  <DropdownMenuItem
-                                                    shortcut={
-                                                      MENU_ITEM_SHORTCUTS.download
-                                                    }
-                                                    onClick={() =>
-                                                      downloadFile(file)
-                                                    }
-                                                  >
-                                                    <DropdownMenuIcon
-                                                      icon={<LuDownload />}
-                                                    />
-                                                    Download
-                                                  </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                              </DropdownMenu>
-                                            </div>
-                                          </Td>
-                                        </Tr>
-                                      );
-                                    })}
-                                  </>
-                                )}
-                              </Tbody>
-                            </Table>
-                          </div>
-                        )}
-                      </Await>
-                    </Suspense>
+                    <OperationFiles
+                      files={files}
+                      job={job}
+                      operationId={operationId}
+                      modelUpload={modelUpload}
+                    />
                   </div>
                 </div>
 
