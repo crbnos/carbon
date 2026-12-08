@@ -78,7 +78,6 @@ import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";
 import { useOptimizedModel } from "@carbon/viewer/use-optimized-model";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
-import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Suspense,
@@ -132,6 +131,7 @@ import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
+import { useBehindTargetLabel } from "#/hooks/useBehindTargetLabel";
 import type { productionEventType } from "#/services/models";
 import type {
   AbilityShortfall,
@@ -162,6 +162,7 @@ import {
 } from "#/utils/kanban";
 import { useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { behindTarget } from "#/utils/targetStatus";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import {
   operationUnits,
@@ -559,16 +560,8 @@ export const JobOperation = ({
     };
   }, [batch, operation]);
 
-  const projectedCompletionDate = operation.projectedCompletionAt
-    ? operation.projectedCompletionAt.slice(0, 10)
-    : null;
-  const daysBehindTarget =
-    projectedCompletionDate && operation.operationDueDate
-      ? parseDate(projectedCompletionDate).compare(
-          parseDate(operation.operationDueDate.slice(0, 10))
-        )
-      : 0;
-  const isBehindTarget = daysBehindTarget > 0;
+  const { projectedCompletionDate, daysBehindTarget, isBehindTarget } =
+    behindTarget(operation);
   const behindTargetLabel = useBehindTargetLabel(daysBehindTarget);
 
   // The status bar's quantity meter counts the whole run when batched.
@@ -3328,16 +3321,6 @@ export const JobOperation = ({
     </>
   );
 };
-
-// A function declaration, so Lingui folds `plural()` into the `t` message
-// (see .claude/rules/i18n-lingui-system.md → Plurals).
-function useBehindTargetLabel(days: number) {
-  const { t } = useLingui();
-  return t`${plural(days, {
-    one: "Behind target by # day",
-    other: "Behind target by # days"
-  })}`;
-}
 
 function recordSetIsStarted(
   attributes: JobOperationStep[],
