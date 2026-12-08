@@ -58,9 +58,13 @@ function writeRefusal(message: string, error: unknown): TimerRefusal {
   return refuse("internal", message, { cause: error });
 }
 
-/** `client` is the caller (RLS applies); `serviceRole` also reads the gates. */
+/**
+ * `client` is the caller (RLS applies); `serviceRole` reads the gates and
+ * writes the caller's own Setup and Labor time, whose owner is the caller by
+ * construction: the caller's entry point decides who may clock time.
+ */
 export type TimerDeps = EventWriteDeps & {
-  /** Whether the caller holds a gate (a Machine press, a Start on a unit). */
+  /** Whether the caller holds a gate (a Machine press). */
   permitted: (gate: PageGate) => boolean | Promise<boolean>;
   /** Numbers a unit on its first touch (`numberUnitOnFirstTouch`). */
   numberUnit: (args: {
@@ -90,8 +94,8 @@ export type StartTimerInput = {
 
 /**
  * Starts a timer: the checks a shop-floor Start runs, in order, then the
- * write. Refused before anything is written for a Machine press or a Start
- * on a unit without `production.jobs` Create, Outside Processing, an
+ * write. Refused before anything is written for a Machine press without
+ * `production.jobs` Create, Outside Processing, an
  * operation not on the floor, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
  * required ability (Block policy) or a unit the operation cannot run.
@@ -182,15 +186,6 @@ export async function startOperationTimer(
   // The unit the screen named is not open here: say what the timer runs on.
   const dropped = !!input.trackedEntityId && unitId !== input.trackedEntityId;
 
-  // A Start on a unit writes over Kysely, past RLS, like a Machine press.
-  if (
-    unitId &&
-    !machineWorkCenterId &&
-    !(await deps.permitted({ "production.jobs": "Create" }))
-  ) {
-    return refuse("forbidden", "You do not have permission to start a timer");
-  }
-
   // Single-phase (assembly) clocking: end any other open work type for this
   // operator on this operation before starting, so Setup and Labor can never
   // run simultaneously. One statement; each ended event is posted so its cost
@@ -240,7 +235,15 @@ export async function startOperationTimer(
         unitId,
         unitAt
       )
-    : await startProductionEvent(deps, event, unitId, unitAt);
+    : // The caller's own time: its owner is `employeeId`, never an input,
+      // so no page grant is asked of the operator, and a console operator's
+      // time does not hang on the terminal account's grants.
+      await startProductionEvent(
+        { ...deps, client: serviceRole },
+        event,
+        unitId,
+        unitAt
+      );
 
   if (startEvent.error) {
     // The ended timers stay ended: they are not in the Start's transaction.
@@ -277,7 +280,8 @@ export async function startOperationTimer(
 
 /**
  * Ends a running timer on the event's own work center and type. A Setup or
- * Labor event ends only for the operator it belongs to. A Machine End is a
+ * Labor event ends only for the operator it belongs to, as the service role,
+ * so whoever may start their own time may always stop it. A Machine End is a
  * press (`production.jobs` Edit), by anyone: it ends every open Machine event
  * on the work center. Never blocked by the floor rule: time already running
  * must always stop.
@@ -286,9 +290,9 @@ export async function endOperationTimer(
   deps: TimerDeps,
   input: { companyId: string; userId: string; eventId: string }
 ) {
-  const { client } = deps;
+  const { client, serviceRole } = deps;
   const { companyId, userId, eventId } = input;
-  const event = await client
+  const event = await serviceRole
     .from("productionEvent")
     .select("workCenterId, type, endTime, employeeId")
     .eq("id", eventId)
@@ -347,12 +351,16 @@ export async function endOperationTimer(
     };
   }
 
-  const endEvent = await endProductionEvent(client, {
-    id: eventId,
-    endTime: datetime.timestamp(),
-    employeeId: userId,
-    companyId
-  });
+  // A Machine event with no work center ends through RLS: no press, no gate.
+  const endEvent = await endProductionEvent(
+    type === "Machine" ? client : serviceRole,
+    {
+      id: eventId,
+      endTime: datetime.timestamp(),
+      employeeId: userId,
+      companyId
+    }
+  );
   if (endEvent.error) {
     return refuse("internal", "Failed to end event", { cause: endEvent.error });
   }
