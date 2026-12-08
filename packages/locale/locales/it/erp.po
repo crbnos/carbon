@@ -22143,8 +22143,8 @@ msgstr "Solo le unità serializzate capitalizzate come cespiti possono essere no
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Vengono riportate solo le ultime {RUN_LIMIT} esecuzioni."
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "Solo il punto di riordino e la quantità massima generano nuova copertura. Ordini di vendita, materiali dell'ordine e previsioni sono mostrati ma non pianificati. Il fabbisogno di progetto viene comunque pianificato."
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Solo il punto di riordino e la quantità massima generano nuovi ordini di approvvigionamento. Gli ordini di vendita, i materiali dell'ordine e il fabbisogno degli articoli padre sono mostrati ma non pianificati. Il fabbisogno di un progetto con una propria giacenza di progetto viene comunque pianificato."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Solo questi dipendenti possono addebitare il tempo al progetto nella registrazione oraria DCAA."

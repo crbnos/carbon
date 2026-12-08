@@ -22143,8 +22143,8 @@ msgstr "Nur als Anlagegüter aktivierte serialisierte Einheiten können vermiete
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Nur die neuesten {RUN_LIMIT} Läufe werden dargestellt."
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "Nur Meldebestand und Maximalmenge lösen neue Deckung aus. Kundenaufträge, Auftragsmaterial und Prognosen werden angezeigt, aber nicht geplant. Projektbedarf wird weiterhin geplant."
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Nur Meldebestand und Maximalbestand lösen neue Deckung aus. Kundenaufträge, Auftragsmaterialien und der Bedarf übergeordneter Artikel werden angezeigt, aber nicht eingeplant. Bedarf eines Projekts mit eigenem Projektbestand wird weiterhin eingeplant."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Nur diese Mitarbeiter können Zeit für das Projekt in der DCAA-Zeiterfassung berechnen."

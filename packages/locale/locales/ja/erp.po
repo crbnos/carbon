@@ -22143,8 +22143,8 @@ msgstr "シリアル化された個のうち、固定資産として資本化さ
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "グラフには直近の{RUN_LIMIT}件の実行のみを表示しています。"
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "新規の供給を発注するのは発注点と最大数量のみです。受注、指図材料および予測は表示されますが、計画はされません。プロジェクトの所要量は引き続き計画されます。"
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "発注点と最大量だけが新たな供給を発注します。受注、指図材料、親品目の所要量は表示されますが、計画はされません。独自のプロジェクト在庫を持つプロジェクトの所要量は、引き続き計画されます。"
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "これらの従業員のみDCAA給時で当プロジェクトに時間を請求できます。"

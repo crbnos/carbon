@@ -32,8 +32,9 @@ export function ReorderPointFromStockCard({
         detail: (
           <Trans>
             Only the reorder point and maximum order new supply. Sales orders,
-            job materials and forecasts are shown but not planned. Project
-            demand is still planned.
+            job materials and the demand of parent items are shown but not
+            planned. Demand for a project with its own project stock is still
+            planned.
           </Trans>
         ),
         saved: t`Reorder-point items plan from stock levels only`

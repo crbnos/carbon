@@ -16,7 +16,6 @@ import {
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useState } from "react";
 
 type SwitchState = {
   /** The headline beside the switch. */
@@ -54,19 +53,20 @@ export function SettingSwitchCard({
   off: SwitchState;
 }) {
   const { t } = useLingui();
-  const [enabled, setEnabled] = useState(value);
   const fetcher = useAction({
     onSuccess: ({ data }) => {
       toast.success(data?.[field] ? on.saved : off.saved);
     },
     onError: (result) => {
-      // the switch moved before the save: put it back
-      setEnabled(value);
       toast.error(
         serviceErrorMessage(result) ?? t`Failed to update the setting`
       );
     }
   });
+  // The switch shows the value being saved until the page reloads with the
+  // saved one, so a failed save falls back to the stored value by itself.
+  const pending = fetcher.pending?.get("enabled");
+  const enabled = pending == null ? value : pending === "true";
   const shown = enabled ? on : off;
 
   return (
@@ -88,7 +88,6 @@ export function SettingSwitchCard({
             checked={enabled}
             disabled={fetcher.state !== "idle"}
             onCheckedChange={(checked) => {
-              setEnabled(checked);
               fetcher.submit(
                 { intent, enabled: checked.toString() },
                 { method: "post" }

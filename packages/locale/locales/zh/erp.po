@@ -22143,8 +22143,8 @@ msgstr "仅具有序列号且已作为固定资产资本化的件才能出租。
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "仅绘制最近 {RUN_LIMIT} 次运行。"
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "仅再订货点和最大订货量会产生新的供应。销售订单、工单物料和预测会显示，但不纳入计划。项目需求仍会计划。"
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "只有再订货点和最高库存量会订购新的供应。销售订单、工单物料和父物料的需求会显示，但不参与计划。拥有独立项目库存的项目，其需求仍参与计划。"
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "只有这些员工可以在DCAA工时记录中向项目计工时。"

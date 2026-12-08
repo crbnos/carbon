@@ -22143,8 +22143,8 @@ msgstr "시리얼 번호가 있고 고정자산으로 계정처리된 개만 임
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "최근 {RUN_LIMIT}건의 실행만 표시됩니다."
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "재주문점과 최대 수량만 신규 공급을 발주합니다. 수주, 작업 지시 자재, 예측은 표시되지만 계획되지 않습니다. 프로젝트 소요량은 계속 계획됩니다."
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "재주문점과 최대 주문량만 신규 공급을 발주합니다. 수주, 작업 지시 자재 및 상위 품목의 소요량은 표시되지만 계획되지는 않습니다. 자체 프로젝트 재고가 있는 프로젝트의 소요량은 여전히 계획됩니다."
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "이 직원들만 DCAA 시간 추적에서 프로젝트에 시간을 청구할 수 있습니다."

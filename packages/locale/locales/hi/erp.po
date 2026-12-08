@@ -22143,8 +22143,8 @@ msgstr "केवल सीरियल नंबर वाली इकाइ�
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "केवल नवीनतम {RUN_LIMIT} रन प्लॉट किए गए हैं।"
 
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and forecasts are shown but not planned. Project demand is still planned."
-msgstr "केवल पुनः ऑर्डर बिंदु और अधिकतम स्तर नई आपूर्ति का ऑर्डर देते हैं। विक्रय आदेश, जॉब सामग्री और पूर्वानुमान दिखाए जाते हैं, पर उनकी योजना नहीं बनाई जाती। प्रोजेक्ट मांग की योजना अब भी बनाई जाती है।"
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "केवल पुनः ऑर्डर बिंदु और अधिकतम मात्रा ही नई आपूर्ति का ऑर्डर देते हैं। विक्रय आदेश, जॉब सामग्री और पैरेंट आइटमों की मांग दिखाई जाती है, लेकिन उनकी योजना नहीं बनाई जाती। जिस प्रोजेक्ट का अपना प्रोजेक्ट स्टॉक है, उसकी मांग की अब भी योजना बनाई जाती है।"
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "केवल ये कर्मचारी DCAA समयपत्रण में परियोजना के लिए समय प्रभारित कर सकते हैं।"
