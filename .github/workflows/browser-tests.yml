@@ -19,14 +19,17 @@ name: "E2E: browser"
 # No test job builds the apps. The `build` job builds them once (`apps/erp/build`
 # and `apps/mes/build`, as `crbn test --e2e` does on a laptop) and shares the
 # output through the Actions cache, keyed by the files the build reads. A
-# commit whose apps' files some earlier run built takes that build: a push to
-# main builds main's, which every pull request can read, so a change that
-# leaves the apps alone builds nothing.
+# commit whose apps' files some earlier run built takes that build: the
+# nightly run builds main's, which every pull request can read. The same job
+# builds the test database's images once (`crbn test --snapshot`), which the
+# test machines then find in Blacksmith's image cache.
 #
 # Nothing is tested unless someone asks: a `/e2e` comment on a pull request,
-# or Run workflow (Actions) for a commit of main. Run workflow with `images`
-# tests the images Build images published for a commit of main instead
-# (`crbn test --erp-image …`).
+# or Run workflow (Actions) for a commit of main. Each night every test runs
+# on main, unless nothing the tests read changed since the night before: it
+# catches what a pull request's selection of tests missed. Run workflow with
+# `images` tests the images Build images published for a commit of main
+# instead (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
 # too, to prove it, unless it comes from a fork.
@@ -37,23 +40,9 @@ on:
       - ".github/workflows/browser-tests.yml"
       # The suite's settings (workers, timeouts) are this workflow's too.
       - "tests/e2e/playwright.config.ts"
-  # Builds main's apps into the cache, and tests nothing. The paths are the
-  # build's inputs (`key` in the build job).
-  push:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "turbo.json"
-      - "lingui.config.js"
-      - ".nvmrc"
-      - "apps/erp/**"
-      - "apps/mes/**"
-      - "packages/**"
-      - "patches/**"
-      - "scripts/**"
-      - "docs/content/**"
+  # On Blacksmith's flex machines: 40% less, started within the day.
+  schedule:
+    - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       pr:
@@ -80,8 +69,8 @@ on:
 
 permissions: {}
 
-# One run per pull request: a new one cancels the one in progress. A push to
-# main cancels the build of the push before it, never a test run.
+# One run per pull request: a new one cancels the one in progress. A night's
+# run still waiting for a flex machine gives way to the next night's.
 concurrency:
   group: browser-tests-${{ inputs.pr || github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: true
@@ -98,8 +87,10 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
-      # The earlier run's report, for the files that failed in it.
+      # The earlier run's report, for the files that failed in it, and the
+      # commit the last night's run tested.
       actions: read
+      contents: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       pr: ${{ steps.target.outputs.pr }}
@@ -110,6 +101,8 @@ jobs:
       scope: ${{ steps.target.outputs.scope }}
       comment: ${{ steps.say.outputs.comment }}
       marked: ${{ steps.say.outputs.marked }}
+      # "false" for a night with nothing to test.
+      run: ${{ steps.nightly.outputs.run }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -120,6 +113,20 @@ jobs:
       INPUT_FOLDERS: ${{ inputs.folders }}
       INPUT_SHA: ${{ inputs.sha }}
     steps:
+      - name: Look for changes since the last night's run
+        if: github.event_name == 'schedule'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Is there anything to test tonight
+        id: nightly
+        if: github.event_name == 'schedule'
+        run: >-
+          .github/scripts/nightly-changed.sh browser-tests.yml
+          apps/erp/ apps/mes/ packages/ tests/e2e/ patches/ package.json pnpm-lock.yaml
+          pnpm-workspace.yaml turbo.json lingui.config.js .nvmrc .github/workflows/browser-tests.yml
+          >> "$GITHUB_OUTPUT"
       - name: Choose the commit and the folders
         id: target
         run: |
@@ -213,7 +220,7 @@ jobs:
       # "running".
       - name: Say the run started
         id: say
-        if: github.event_name != 'push'
+        if: steps.nightly.outputs.run != 'false'
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
@@ -250,16 +257,20 @@ jobs:
   # has a read-only token.
   #
   # A run on main can be testing a fork's commit (a fork has no branch here),
-  # and what main saves every pull request restores: only a push to main saves
-  # there. Any other run that builds hands its build to its shards as an
+  # and what main saves every pull request restores: only the nightly run
+  # saves there. Any other run that builds hands its build to its shards as an
   # artifact, which is the run's own, and saves it for its branch's later runs.
   build:
     name: Build the apps
     needs: start
-    if: ${{ !inputs.images }}
+    if: ${{ !inputs.images && needs.start.outputs.run != 'false' }}
     # Blacksmith (blacksmith.sh) bills by the minute; a pull request from a fork
-    # runs only on GitHub's free runners, so no stranger's code is billed.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-8vcpu-ubuntu-2404' }}
+    # runs only on GitHub's free runners, so no stranger's code is billed. The
+    # nightly run waits for a flex machine: 40% less, started within the day.
+    runs-on: >-
+      ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest'
+      || github.event_name == 'schedule' && 'blacksmith-8vcpu-ubuntu-2404;scheduling=flex'
+      || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -271,7 +282,7 @@ jobs:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
       # What the build reads: turbo's inputs for it, less what it leaves out
-      # (guides, tests). The push trigger's paths are these.
+      # (guides, tests). The nightly run's paths are these.
       - name: Key the build by its files
         id: key
         run: echo "key=e2e-test-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
@@ -282,35 +293,40 @@ jobs:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
-      - if: steps.cached.outputs.cache-hit != 'true'
-        uses: pnpm/action-setup@v6
-      - if: steps.cached.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - if: steps.cached.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
-      - name: Build the apps
-        if: steps.cached.outputs.cache-hit != 'true'
-        env:
-          # What the image build gives it (build-images.sh).
-          NODE_OPTIONS: --max-old-space-size=4096
-          # No brotli copies and no minifying: the tests serve it on localhost
-          # (packages/dev/vite.js). Its cache key says so.
-          CARBON_TEST_BUILD: "1"
-        run: |
-          pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
-          tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"
-          ls -l "$RUNNER_TEMP/e2e-apps.tar.zst"
+      - run: pnpm install --frozen-lockfile
+      # Side by side: the test database's images build in a fraction of the
+      # apps' time. The test machines start after this job, from the image
+      # cache it leaves (packages/dev/src/services/test-snapshot.ts); a fork's
+      # machines, on GitHub's runners, build their own.
+      - parallel:
+          - name: Build the apps
+            if: steps.cached.outputs.cache-hit != 'true'
+            env:
+              # What the image build gives it (build-images.sh).
+              NODE_OPTIONS: --max-old-space-size=4096
+              # No brotli copies and no minifying: the tests serve it on
+              # localhost (packages/dev/vite.js). Its cache key says so.
+              CARBON_TEST_BUILD: "1"
+            run: |
+              pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
+              tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"
+              ls -l "$RUNNER_TEMP/e2e-apps.tar.zst"
+          - name: Build the test database
+            if: ${{ !github.event.pull_request.head.repo.fork }}
+            run: packages/dev/bin/crbn test --snapshot
       - if: >-
           ${{ steps.cached.outputs.cache-hit != 'true'
-          && (github.event_name == 'push' || github.ref_name != github.event.repository.default_branch) }}
+          && (github.event_name == 'schedule' || github.ref_name != github.event.repository.default_branch) }}
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           key: ${{ steps.key.outputs.key }}
-      - if: steps.cached.outputs.cache-hit != 'true' && github.event_name != 'push'
+      - if: steps.cached.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: e2e-apps
@@ -321,13 +337,12 @@ jobs:
       # or main's. Read once per run and kept with it, so a machine run again
       # (/e2e failed) is dealt the same files.
       - name: Restore the test files' times
-        if: github.event_name != 'push'
         uses: actions/cache/restore@v6
         with:
           path: e2e-times.json
           key: e2e-times-${{ github.run_id }}
           restore-keys: e2e-times-
-      - if: github.event_name != 'push' && hashFiles('e2e-times.json') != ''
+      - if: hashFiles('e2e-times.json') != ''
         uses: actions/upload-artifact@v7
         with:
           name: e2e-times
@@ -339,10 +354,14 @@ jobs:
     needs: [start, build]
     # `build` is skipped for a run of published images.
     if: >-
-      ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success'
+      ${{ !cancelled() && needs.start.result == 'success' && needs.start.outputs.run != 'false'
       && needs.build.result != 'failure' }}
-    # 16 vCPUs on Blacksmith, a fork's on GitHub's free runners (see `build`).
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-16vcpu-ubuntu-2404' }}
+    # 16 vCPUs on Blacksmith, a fork's on GitHub's free runners, the nightly
+    # run's on flex machines (see `build`).
+    runs-on: >-
+      ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest'
+      || github.event_name == 'schedule' && 'blacksmith-16vcpu-ubuntu-2404;scheduling=flex'
+      || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -384,33 +403,20 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
             --filter=blob:none --unshallow origin "+refs/heads/$base:refs/remotes/origin/$base"
-      # The migrated database's snapshot image: loading it takes seconds,
-      # building it about a minute. Main saves one when a migration lands
-      # (test-snapshot.yml). A pull request that changes what it is made from
-      # has none there, so its own run saves one: GitHub lets a run restore
-      # only what its own branch or its base saved, so that image reaches this
-      # pull request's later runs and no other.
-      - name: Restore the database snapshot
-        id: snapshot
-        # While the tools and the workspace install; waited for before the load.
-        background: true
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/crbn-test-db.tar.zst
-          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
-      # While the workspace installs: the runner image of the Playwright the
-      # lockfile pins. crbn test pulls it itself when this has not finished.
+      # While the workspace installs: the runner image of the @playwright/test
+      # the lockfile pins, which crbn test runs. It pulls the image itself
+      # when this has not finished.
       - name: Pull the runner image
         background: true
         continue-on-error: true
         run: |
-          version=$(grep -o -m1 -E 'playwright-core@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml | cut -d@ -f2)
+          version=$(grep -o -m1 -E "'@playwright/test@[0-9]+\.[0-9]+\.[0-9]+'" pnpm-lock.yaml | tr -d "'" | cut -d@ -f3)
           docker pull --quiet "mcr.microsoft.com/playwright:v$version-noble"
       # The apps' build, from the cache, or from the build job's artifact when
       # that job could not save it there.
@@ -445,12 +451,6 @@ jobs:
         run: pnpm install --frozen-lockfile --prod --ignore-scripts --filter-prod "erp..." --filter-prod "mes..."
       - run: pnpm install --frozen-lockfile --filter "@carbon/dev..." --filter "@carbon/e2e-tests..."
 
-      - name: Wait for the database snapshot
-        wait: snapshot
-      - name: Load the database snapshot
-        if: steps.snapshot.outputs.cache-hit == 'true'
-        run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
-
       # crbn test brings its own stack (Postgres from a snapshot of the migrated
       # database, and the services the apps use), serves the build restored
       # above (`--built`: it does not build again), or the images, against it,
@@ -474,26 +474,6 @@ jobs:
           ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
           -- $FOLDERS $CHANGED $ALSO --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
-      # One shard saves the snapshot it built. Never a run on main: that one
-      # can be testing a fork's commit, and main's saved image is every pull
-      # request's.
-      - name: Save the database snapshot
-        id: save-snapshot
-        if: >-
-          ${{ !cancelled() && matrix.shard == 1 && steps.snapshot.outputs.cache-hit != 'true'
-          && github.ref_name != github.event.repository.default_branch }}
-        run: |
-          image=$(docker images crbn-test-db --format '{{.Repository}}:{{.Tag}}' | head -1)
-          if [ -n "$image" ]; then
-            docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
-            echo "saved=1" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/cache/save@v6
-        if: steps.save-snapshot.outputs.saved == '1'
-        with:
-          path: ${{ runner.temp }}/crbn-test-db.tar.zst
-          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
-
       - name: Keep the summary and the traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -511,8 +491,9 @@ jobs:
   result:
     name: Result
     needs: [start, test]
-    # A run whose start failed has no result; a push tests nothing.
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
+    # A run whose start failed has no result; a night with nothing to test
+    # tests nothing.
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.start.outputs.run != 'false' }}
     # On the test machines' kind: Blacksmith's machines keep a cache of their
     # own, and the test files' times saved here are read there.
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-2vcpu-ubuntu-2404' }}
@@ -576,7 +557,7 @@ jobs:
   report:
     name: Report
     needs: [start, test, result]
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.start.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
