@@ -15459,8 +15459,8 @@ msgstr "Metti in sospeso la prima nota come avviso da correggere."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Tieni in sospeso, rilascia, cancella o reprezzare articoli in <0>Progetti → Approvazioni</0>, nella scheda Fatturazione."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Contiene i kit assemblati. Un articolo la cui unità di stoccaggio predefinita è uno scaffale per kit è un kit sulla linea di alimentazione. Uno scaffale per kit non può trovarsi a bordo linea."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Contiene i kit assemblati, che attendono qui finché una postazione non li richiede. Un rack per kit non può essere a bordo linea."
 
 msgid "Holiday"
 msgstr "Festività"

@@ -15459,8 +15459,8 @@ msgstr "Удержать операцию как предупреждение д
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Удерживайте, запускайте, списывайте или переоценивайте элементы в <0>Проекты → Утверждения</0> на вкладке Выставление счетов."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Хранит собранные комплекты. Номенклатура, у которой единица хранения по умолчанию — стойка для комплектов, является комплектом на линии подачи. Стойка для комплектов не может быть прилинейным запасом."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Здесь хранятся собранные комплекты, которые ждут, пока они понадобятся рабочей станции. Стеллаж для комплектов не может быть прилинейным запасом."
 
 msgid "Holiday"
 msgstr "Праздник"

@@ -15459,8 +15459,8 @@ msgstr "Wstrzymaj dowód księgowy jako ostrzeżenie do naprawy."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Wstrzymaj, zwolnij, odpraw lub wycen znowu pozycje w <0>Projekty → Zatwierdzenia</0>, na karcie Rozliczenia."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Przechowuje gotowe zestawy. Artykuł, którego domyślną jednostką magazynową jest stojak na zestawy, to zestaw na zasilaniu linii. Stojak na zestawy nie może być magazynem przyliniowym."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Przechowuje gotowe zestawy, które czekają tutaj, aż stanowisko ich potrzebuje. Regał na zestawy nie może być magazynem przyliniowym."
 
 msgid "Holiday"
 msgstr "Święto"

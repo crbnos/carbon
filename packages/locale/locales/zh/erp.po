@@ -15459,8 +15459,8 @@ msgstr "保留凭证作为需要修正的警告"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "在 <0>项目 → 审批</0>的计费选项卡上暂停、下达、注销或重新定价物料。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "存放已组装的套件。默认存储单元为套件架的物料属于上线供料的套件。套件架不能设为线边。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "存放已组装好的套件，直到工位需要时再取用。套件架不能设为线边。"
 
 msgid "Holiday"
 msgstr "假期"

@@ -187,9 +187,8 @@ ALTER TABLE "storageUnit" ADD CONSTRAINT "storageUnit_kitRack_not_lineside"
 ```
 
 A **kit item** at a location is an item whose
-`pickMethod.defaultStorageUnitId` at that location is a kit rack. The lanes
-need no item column. (Scrap parts also takes an item with `item.looseKit` as a
-kit, whatever its shelf: `getScrappableParts`.) Configuring a kit is three steps:
+`pickMethod.defaultStorageUnitId` at that location is a kit rack. No item
+column is needed. Configuring a kit is three steps:
 
 1. Create the Make item, with a one-operation make method at a kitting work
    center and the raw parts as Pull-from-Inventory materials.

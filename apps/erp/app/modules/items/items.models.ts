@@ -1007,7 +1007,7 @@ export const partFields = itemValidator.merge(
       .checkbox()
       .optional()
       .describe(
-        "A kit: a container of loose parts whose parts are scrapped and replaced one by one at an operation, whatever shelf it sits on."
+        "A kit: a container of loose parts, such as a tote. The line feed shows it as a kit, and Scrap parts lists the parts inside it, wherever it is stored."
       )
   })
 );

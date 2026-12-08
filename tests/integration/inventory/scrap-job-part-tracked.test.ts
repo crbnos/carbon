@@ -388,10 +388,10 @@ describe("scrap tracked job parts", () => {
 
   /**
    * A kit serial with a tube serial inside, pulled into a unit on a job. The
-   * kit item is a kit by its shelf (`rack`: its default storage unit is a kit
-   * rack) or by its own flag (`flag`: `looseKit`, on an ordinary shelf).
+   * kit item is flagged `looseKit` and kept on a kit rack (`rack`) or on an
+   * ordinary shelf (`shelf`).
    */
-  async function jobWithKitSerial(key: string, kitBy: "rack" | "flag") {
+  async function jobWithKitSerial(key: string, kept: "rack" | "shelf") {
     const kitItemId = `${f.prefix}-kit-${key}`;
     const shelfId = `${f.prefix}-shelf-${key}`;
     const kitSerial = `${f.prefix}-kit-${key}-1`;
@@ -412,7 +412,7 @@ describe("scrap tracked job parts", () => {
           type: "Part",
           itemTrackingType: "Serial",
           replenishmentSystem: "Make",
-          looseKit: kitBy === "flag",
+          looseKit: true,
           companyId: f.companyId,
           createdBy: USER
         })
@@ -421,8 +421,8 @@ describe("scrap tracked job parts", () => {
         .insertInto("storageUnit")
         .values({
           id: shelfId,
-          name: kitBy === "rack" ? "Kit rack" : "Station shelf",
-          kitRack: kitBy === "rack",
+          name: kept === "rack" ? "Kit rack" : "Station shelf",
+          kitRack: kept === "rack",
           locationId: f.locationId,
           companyId: f.companyId,
           createdBy: USER
@@ -534,10 +534,10 @@ describe("scrap tracked job parts", () => {
     };
   }
 
-  test.for(["rack", "flag"] as const)(
-    "scraps a serial inside a kit serial and asks for its replacement (kit by %s)",
-    async (kitBy) => {
-      const job = await jobWithKitSerial(kitBy, kitBy);
+  test.for(["rack", "shelf"] as const)(
+    "scraps a serial inside a kit serial and asks for its replacement (kit on a %s)",
+    async (kept) => {
+      const job = await jobWithKitSerial(kept, kept);
 
       // The tube inside is offered, in its kit; the kit serial is not.
       const listed = await getScrappableParts(f.db, {
@@ -564,7 +564,7 @@ describe("scrap tracked job parts", () => {
             quantity: 1
           }
         ],
-        `${f.prefix}-k-${kitBy}`
+        `${f.prefix}-k-${kept}`
       );
       expect(result.error).toBeNull();
 

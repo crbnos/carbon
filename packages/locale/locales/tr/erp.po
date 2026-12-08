@@ -15459,8 +15459,8 @@ msgstr "Düzeltilmesi için uyarı olarak muhasebe fişini beklet."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Faturalama sekmesinde <0>Projeler → Onaylar</0>'da öğeleri bekletme, serbest bırakma, silme veya yeniden fiyatlandırma."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Üretilmiş setleri tutar. Varsayılan depolama birimi set rafı olan bir stok kartı, hat beslemesinde bir settir. Set rafı hat yanında tutulamaz."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Tamamlanmış setleri tutar; bunlar bir istasyon ihtiyaç duyana kadar burada bekler. Set rafı hat yanında olamaz."
 
 msgid "Holiday"
 msgstr "Tatil"

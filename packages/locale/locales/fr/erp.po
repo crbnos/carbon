@@ -15459,8 +15459,8 @@ msgstr "Mettre l'écriture en attente comme avertissement à corriger."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Retenir, Lancer, radier ou réévaluer le prix des Articles dans <0>Projets → Approbations</0>, sur l'onglet Facturation."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Contient les kits assemblés. Un article dont l'unité de stockage par défaut est un rack à kits est un kit sur l'alimentation de ligne. Un rack à kits ne peut pas être en bord de ligne."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Contient les kits assemblés, qui attendent ici qu’un poste en ait besoin. Un rack à kits ne peut pas être en bord de ligne."
 
 msgid "Holiday"
 msgstr "Jour férié"

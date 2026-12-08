@@ -24,9 +24,12 @@ import { invokePosting } from "~/modules/shared/shared.service";
 
 describe("scrap job part", () => {
   let f: Company;
+  /** A kit (`looseKit`) on the kit rack. */
   let kitItemId: string;
-  /** A kit by its own flag (`looseKit`), on the ordinary tube shelf. */
+  /** A kit on the ordinary tube shelf. */
   let flaggedKitItemId: string;
+  /** Built like a kit and kept on the kit rack, but not flagged. */
+  let rackItemId: string;
   let shelfId: string;
   let reasonId: string;
 
@@ -34,20 +37,21 @@ describe("scrap job part", () => {
     f = await createCompany(db);
     kitItemId = `${f.prefix}-kit`;
     flaggedKitItemId = `${f.prefix}-kit-flag`;
+    rackItemId = `${f.prefix}-kit-rack-only`;
     shelfId = `${f.prefix}-shelf`;
     const rackId = `${f.prefix}-rack`;
     await seed(f, async (trx) => {
       await trx
         .insertInto("item")
         .values(
-          [kitItemId, flaggedKitItemId].map((id) => ({
+          [kitItemId, flaggedKitItemId, rackItemId].map((id) => ({
             id,
             readableId: id.toUpperCase(),
             name: "Fuel injector kit",
             type: "Part" as const,
             itemTrackingType: "Inventory" as const,
             replenishmentSystem: "Make" as const,
-            looseKit: id === flaggedKitItemId,
+            looseKit: id !== rackItemId,
             companyId: f.companyId,
             createdBy: USER
           }))
@@ -76,13 +80,13 @@ describe("scrap job part", () => {
       await trx
         .insertInto("pickMethod")
         .values([
-          {
-            itemId: kitItemId,
+          ...[kitItemId, rackItemId].map((itemId) => ({
+            itemId,
             locationId: f.locationId,
             defaultStorageUnitId: rackId,
             companyId: f.companyId,
             createdBy: USER
-          },
+          })),
           ...[f.partId, flaggedKitItemId].map((itemId) => ({
             itemId,
             locationId: f.locationId,
@@ -106,7 +110,7 @@ describe("scrap job part", () => {
     });
 
     // Each kit holds five tubes.
-    for (const itemId of [kitItemId, flaggedKitItemId]) {
+    for (const itemId of [kitItemId, flaggedKitItemId, rackItemId]) {
       const method =
         (await f.db
           .selectFrom("makeMethod")
@@ -275,6 +279,21 @@ describe("scrap job part", () => {
     expect(rows.map((r) => [Number(r.quantity), r.storageUnitId])).toEqual([
       [-2, shelfId]
     ]);
+  });
+
+  test("a part kept on a kit rack without the Loose Kit flag is scrapped whole, not as a kit", async () => {
+    const job = await jobWithKit("rack-only", rackItemId);
+    const listed = await getScrappableParts(f.db, {
+      companyId: f.companyId,
+      jobOperationId: job.operationId
+    });
+    const material = listed?.materials.find((m) => m.id === job.kitMaterialId);
+    expect(
+      material && {
+        isKit: material.isKit,
+        parts: material.parts.map((p) => [p.itemId, p.perKit, p.quantity])
+      }
+    ).toEqual({ isKit: false, parts: [[rackItemId, null, 1]] });
   });
 
   test("asks the water spider for the replacements", async () => {

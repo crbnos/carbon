@@ -15459,8 +15459,8 @@ msgstr "Manter o diário como aviso para correção."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Reter, liberar, baixar ou reproçar itens em <0>Projetos → Aprovações</0>, na aba Faturamento."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Mantém kits montados. Um item cuja unidade de armazenamento padrão é um rack de kit é um kit na alimentação de linha. Um rack de kit não pode estar na borda de linha."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Armazena kits montados, que aguardam aqui até que uma estação os necessite. Um rack de kits não pode ficar na borda de linha."
 
 msgid "Holiday"
 msgstr "Feriado"

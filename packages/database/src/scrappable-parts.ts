@@ -4,8 +4,8 @@
 
 // What an operator can scrap at an operation and replace from the shelf: for
 // each material of the operation's make method (and the parts of a kit made
-// on the job), the material's own part, or, for a kit pulled from stock (a
-// `looseKit` item, or one whose shelf is a kit rack), the parts inside it. An
+// on the job), the material's own part, or, for a kit pulled from stock (an
+// item flagged `looseKit`, whatever its shelf), the parts inside it. An
 // untracked part is scrapped by count; a tracked one by the serial or batch
 // that was used: those consumed into the material, or into a kit serial
 // consumed into it. Every MES view lists these and the scrapJobPart posting
@@ -114,7 +114,7 @@ export async function getScrappableParts(
       ])
     )
     .where("jm.methodType", "<>", "Make to Order")
-    .select(({ eb, exists, or, selectFrom }) => [
+    .select([
       "jm.id",
       "jm.itemId",
       "jm.methodType",
@@ -123,20 +123,7 @@ export async function getScrappableParts(
       "i.name",
       "i.thumbnailPath",
       "i.itemTrackingType",
-      // A kit pulled from stock: the item says it is one, or its shelf slot
-      // at the location is a kit rack (line feed lanes).
-      or([
-        eb("i.looseKit", "=", true),
-        exists(
-          selectFrom("pickMethod as pm")
-            .innerJoin("storageUnit as su", "su.id", "pm.defaultStorageUnitId")
-            .whereRef("pm.itemId", "=", "jm.itemId")
-            .where("pm.locationId", "=", locationId)
-            .where("pm.companyId", "=", companyId)
-            .where("su.kitRack", "=", true)
-            .select("pm.itemId")
-        )
-      ]).as("isKit")
+      "i.looseKit as isKit"
     ])
     .orderBy("i.readableIdWithRevision")
     .execute();

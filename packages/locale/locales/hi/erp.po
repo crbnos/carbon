@@ -15459,8 +15459,8 @@ msgstr "जर्नल को ठीक करने के लिए एक �
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "होल्ड, रिलीज़, हटाएँ या <0>परियोजना → अनुमोदन</0> में आइटम को फिर से मूल्य दें, बिलिंग टैब पर।"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "बने हुए किट रखता है। जिस आइटम की डिफ़ॉल्ट भंडारण इकाई किट रैक है, वह लाइन फ़ीड पर एक किट है। किट रैक लाइनसाइड नहीं हो सकता।"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "यहाँ तैयार किट रखे जाते हैं, जो किसी स्टेशन को ज़रूरत पड़ने तक यहीं पड़े रहते हैं। किट रैक को लाइनसाइड पर नहीं रखा जा सकता।"
 
 msgid "Holiday"
 msgstr "छुट्टी"

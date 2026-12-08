@@ -55,11 +55,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
     },
     ref
   ) => {
-    const {
-      getInputProps,
-      error,
-      isOptional: fieldIsOptional
-    } = useField(name);
+    const { getInputProps, error } = useField(name);
     const formState = useFormStateContext();
     const isDisabled =
       formState.isDisabled || formState.isReadOnly || isDisabledProp;
@@ -121,11 +117,10 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
         isInvalid={!!error}
         className={cn("pt-2", className)}
       >
+        {/* A switch is always on or off, never blank: its checkbox validator
+            reads as optional, so the tag shows only when a form asks. */}
         {label && (
-          <FormLabel
-            htmlFor={name}
-            isOptional={isOptional ?? fieldIsOptional ?? false}
-          >
+          <FormLabel htmlFor={name} isOptional={isOptional ?? false}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}

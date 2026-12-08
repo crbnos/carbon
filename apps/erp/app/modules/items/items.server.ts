@@ -163,7 +163,7 @@ export const setItemFields = defineServiceFn({
       .boolean()
       .optional()
       .describe(
-        "A kit: a container of loose parts whose parts are scrapped and replaced one by one at an operation."
+        "A kit: a container of loose parts, such as a tote. The line feed shows it as a kit, and Scrap parts lists the parts inside it, wherever it is stored."
       )
   }),
   permission: service.itemRule("Edit", { id: "ids" }),
