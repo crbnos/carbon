@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "Talep edildi"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "Montaj referans görseli"
 
 msgid "Assembly view"
 msgstr "Montaj görünümü"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "Tablo düzeni"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "Yönlendirmeli adımlar"
 
 msgid "Guided view"
-msgstr ""
+msgstr "Yönlendirmeli görünüm"
 
 msgid "Hard deadline"
 msgstr "Kesin son tarih"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "Ürün Ana Veri"
 
 msgid "Item reference"
-msgstr ""
+msgstr "Stok kartı referans görseli"
 
 msgid "Items"
 msgstr "Stok kartları"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "Malzeme gerekli"
 
 msgid "Needed by"
-msgstr ""
+msgstr "İhtiyaç tarihi"
 
 msgid "New"
 msgstr "Yeni"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "Yazdır"
 
 msgid "Print all"
-msgstr ""
+msgstr "Tümünü yazdır"
 
 msgid "Print batch list"
 msgstr "Yazdır parti listesini"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "Proje"
 
 msgid "Projected"
-msgstr ""
+msgstr "Öngörülen"
 
 msgid "Projected completion:"
 msgstr "Tahmini tamamlanma:"

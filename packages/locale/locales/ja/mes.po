@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "依頼済み"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "組立品の参照画像"
 
 msgid "Assembly view"
 msgstr "組立ビュー"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "グリッドレイアウト"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "誘導ステップ"
 
 msgid "Guided view"
-msgstr ""
+msgstr "誘導表示"
 
 msgid "Hard deadline"
 msgstr "厳守納期"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "品目マスター"
 
 msgid "Item reference"
-msgstr ""
+msgstr "品目の参照画像"
 
 msgid "Items"
 msgstr "品目"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "資材が必要"
 
 msgid "Needed by"
-msgstr ""
+msgstr "必要期限"
 
 msgid "New"
 msgstr "新規"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "印刷"
 
 msgid "Print all"
-msgstr ""
+msgstr "すべて印刷"
 
 msgid "Print batch list"
 msgstr "バッチリストを印刷"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "プロジェクト"
 
 msgid "Projected"
-msgstr ""
+msgstr "予測"
 
 msgid "Projected completion:"
 msgstr "完了予定:"

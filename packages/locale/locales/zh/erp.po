@@ -7536,7 +7536,7 @@ msgid "Classification"
 msgstr "分类"
 
 msgid "Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES. Assembly operations, and Process operations that have steps, open the guided step-by-step view, and Inspection runs a quality check. An Outside Processing operation is subcontracted to a supplier and creates a purchase order. The process carries the same type and defaults it on new operations."
-msgstr ""
+msgstr "为工艺路线的工序分类：工艺、装配和检验工序在 MES 中于您自己的车间执行。装配工序，以及带有步骤的工艺工序，会打开分步引导视图；检验则执行质量检查。委外加工工序分包给供应商，并生成采购订单。工艺会将相同的类型及默认设置带入新工序。"
 
 msgid "Clean and approve the migrated data"
 msgstr "清理并审批迁移的数据"

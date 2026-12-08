@@ -7536,7 +7536,7 @@ msgid "Classification"
 msgstr "वर्गीकरण"
 
 msgid "Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES. Assembly operations, and Process operations that have steps, open the guided step-by-step view, and Inspection runs a quality check. An Outside Processing operation is subcontracted to a supplier and creates a purchase order. The process carries the same type and defaults it on new operations."
-msgstr ""
+msgstr "रूटिंग ऑपरेशन का वर्गीकरण करता है: प्रक्रिया, असेंबली और निरीक्षण ऑपरेशन MES में आपके अपने शॉप फ़्लोर पर चलते हैं। असेंबली ऑपरेशन, और चरणों वाले प्रक्रिया ऑपरेशन, चरण-दर-चरण निर्देशित दृश्य खोलते हैं, और निरीक्षण गुणवत्ता जाँच चलाता है। बाहरी प्रसंस्करण ऑपरेशन किसी आपूर्तिकर्ता को उप-ठेके पर दिया जाता है और क्रय आदेश बनाता है। प्रक्रिया नए ऑपरेशनों पर भी वही प्रकार और डिफ़ॉल्ट मान लागू करती है।"
 
 msgid "Clean and approve the migrated data"
 msgstr "माइग्रेट किए गए डेटा को साफ करें और अनुमोदित करें"

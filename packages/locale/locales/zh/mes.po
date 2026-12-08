@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "已请求"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "装配参考图"
 
 msgid "Assembly view"
 msgstr "装配视图"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "表格布局"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "引导步骤"
 
 msgid "Guided view"
-msgstr ""
+msgstr "引导视图"
 
 msgid "Hard deadline"
 msgstr "硬性截止日期"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "物料主数据"
 
 msgid "Item reference"
-msgstr ""
+msgstr "物料参考图"
 
 msgid "Items"
 msgstr "物料"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "需要物料"
 
 msgid "Needed by"
-msgstr ""
+msgstr "需求日期"
 
 msgid "New"
 msgstr "新建"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "打印"
 
 msgid "Print all"
-msgstr ""
+msgstr "全部打印"
 
 msgid "Print batch list"
 msgstr "打印生产批次列表"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "项目"
 
 msgid "Projected"
-msgstr ""
+msgstr "预计"
 
 msgid "Projected completion:"
 msgstr "预计完成:"

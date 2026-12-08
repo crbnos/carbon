@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "요청됨"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "조립품 참조 사진"
 
 msgid "Assembly view"
 msgstr "조립 보기"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "그리드 레이아웃"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "안내 단계"
 
 msgid "Guided view"
-msgstr ""
+msgstr "안내 보기"
 
 msgid "Hard deadline"
 msgstr "확정 기한"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "품목 마스터"
 
 msgid "Item reference"
-msgstr ""
+msgstr "품목 참조 사진"
 
 msgid "Items"
 msgstr "품목"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "자재 필요"
 
 msgid "Needed by"
-msgstr ""
+msgstr "필요일"
 
 msgid "New"
 msgstr "신규"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "인쇄"
 
 msgid "Print all"
-msgstr ""
+msgstr "모두 인쇄"
 
 msgid "Print batch list"
 msgstr "배치 목록 인쇄"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "프로젝트"
 
 msgid "Projected"
-msgstr ""
+msgstr "예상"
 
 msgid "Projected completion:"
 msgstr "예상 완료:"

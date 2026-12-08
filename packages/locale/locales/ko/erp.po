@@ -7536,7 +7536,7 @@ msgid "Classification"
 msgstr "분류"
 
 msgid "Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES. Assembly operations, and Process operations that have steps, open the guided step-by-step view, and Inspection runs a quality check. An Outside Processing operation is subcontracted to a supplier and creates a purchase order. The process carries the same type and defaults it on new operations."
-msgstr ""
+msgstr "라우팅 공정의 유형을 분류합니다. 공법, 조립, 검사 공정은 MES에서 사내 현장을 통해 실행됩니다. 조립 공정과 단계가 있는 공법 공정은 단계별 안내 보기를 열고, 검사 공정은 품질 검사를 실행합니다. 외주 가공 공정은 공급업체에 위탁되며 발주서를 생성합니다. 공법은 새 공정에도 같은 유형과 기본값을 적용합니다."
 
 msgid "Clean and approve the migrated data"
 msgstr "마이그레이션된 데이터를 정리하고 승인하세요"

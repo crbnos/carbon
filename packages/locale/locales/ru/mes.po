@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "Запрошено"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "Справочное фото сборки"
 
 msgid "Assembly view"
 msgstr "Вид сборки"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "Вид таблицы"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "Шаги с подсказками"
 
 msgid "Guided view"
-msgstr ""
+msgstr "Пошаговый режим"
 
 msgid "Hard deadline"
 msgstr "Жесткий срок"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "Карточка номенклатуры"
 
 msgid "Item reference"
-msgstr ""
+msgstr "Справочное фото номенклатуры"
 
 msgid "Items"
 msgstr "Номенклатура"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "Нужен материал"
 
 msgid "Needed by"
-msgstr ""
+msgstr "Нужно к"
 
 msgid "New"
 msgstr "Новое"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "Печать"
 
 msgid "Print all"
-msgstr ""
+msgstr "Напечатать все"
 
 msgid "Print batch list"
 msgstr "Печать списка серий"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "Проект"
 
 msgid "Projected"
-msgstr ""
+msgstr "Прогноз"
 
 msgid "Projected completion:"
 msgstr "Прогнозируемое завершение:"

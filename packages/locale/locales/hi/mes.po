@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "माँगा गया"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "असेंबली का संदर्भ चित्र"
 
 msgid "Assembly view"
 msgstr "असेंबली दृश्य"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "ग्रिड लेआउट"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "निर्देशित चरण"
 
 msgid "Guided view"
-msgstr ""
+msgstr "निर्देशित दृश्य"
 
 msgid "Hard deadline"
 msgstr "सख़्त समय-सीमा"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "आइटम मास्टर"
 
 msgid "Item reference"
-msgstr ""
+msgstr "आइटम का संदर्भ चित्र"
 
 msgid "Items"
 msgstr "आइटम"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "सामग्री की ज़रूरत"
 
 msgid "Needed by"
-msgstr ""
+msgstr "आवश्यक तिथि"
 
 msgid "New"
 msgstr "नया"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "प्रिंट करें"
 
 msgid "Print all"
-msgstr ""
+msgstr "सभी प्रिंट करें"
 
 msgid "Print batch list"
 msgstr "बैच सूची प्रिंट करें"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "प्रकल्प"
 
 msgid "Projected"
-msgstr ""
+msgstr "अनुमानित"
 
 msgid "Projected completion:"
 msgstr "अनुमानित पूर्णता:"

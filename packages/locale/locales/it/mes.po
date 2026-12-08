@@ -505,7 +505,7 @@ msgid "Asked"
 msgstr "Richiesto"
 
 msgid "Assembly reference"
-msgstr ""
+msgstr "Riferimento assemblaggio"
 
 msgid "Assembly view"
 msgstr "Vista assemblaggio"
@@ -1413,10 +1413,10 @@ msgid "Grid layout"
 msgstr "Layout della griglia"
 
 msgid "Guided steps"
-msgstr ""
+msgstr "Passi guidati"
 
 msgid "Guided view"
-msgstr ""
+msgstr "Vista guidata"
 
 msgid "Hard deadline"
 msgstr "Scadenza rigida"
@@ -1597,7 +1597,7 @@ msgid "Item Master"
 msgstr "Anagrafica Articolo"
 
 msgid "Item reference"
-msgstr ""
+msgstr "Riferimento articolo"
 
 msgid "Items"
 msgstr "Articoli"
@@ -1951,7 +1951,7 @@ msgid "Need material"
 msgstr "Serve materiale"
 
 msgid "Needed by"
-msgstr ""
+msgstr "Necessario entro"
 
 msgid "New"
 msgstr "Nuovo"
@@ -2641,7 +2641,7 @@ msgid "Print"
 msgstr "Stampa"
 
 msgid "Print all"
-msgstr ""
+msgstr "Stampa tutte"
 
 msgid "Print batch list"
 msgstr "Stampa elenco lotti di produzione"
@@ -2689,7 +2689,7 @@ msgid "Project"
 msgstr "Progetto"
 
 msgid "Projected"
-msgstr ""
+msgstr "Previsto"
 
 msgid "Projected completion:"
 msgstr "Completamento previsto:"

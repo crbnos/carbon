@@ -7536,7 +7536,7 @@ msgid "Classification"
 msgstr "分類"
 
 msgid "Classifies a routing operation: Process, Assembly, and Inspection operations run on your own shop floor in the MES. Assembly operations, and Process operations that have steps, open the guided step-by-step view, and Inspection runs a quality check. An Outside Processing operation is subcontracted to a supplier and creates a purchase order. The process carries the same type and defaults it on new operations."
-msgstr ""
+msgstr "工順の工程を分類します: 工法、組立、検査の工程は MES で自社の製造現場で実行されます。組立の工程と、ステップを持つ工法の工程はステップごとの誘導表示を開き、検査の工程では品質検査を実行します。外注加工の工程は仕入先に外注され、発注書を作成します。工法は同じ種類を持ち、新しい工程に同じ種類と既定値を設定します。"
 
 msgid "Clean and approve the migrated data"
 msgstr "移行されたデータをクリーンアップして承認する"
