@@ -178,12 +178,13 @@ export class Operation extends TestRecord<Made<typeof create>> {
       await this.ui.action("operation.showLabor").tap();
       await this.ui.form("job.operation").shows(this.made.entered);
     },
-    /** Its MES page shows the step's slide, which opens full size and closes. */
+    /** Its MES page shows the step's slide, which opens full size and closes.
+     *  An operation with steps opens the guided screen, one step at a time. */
     showsStepImageInMes: async (step: string) => {
       const { ui } = this;
       await this.openInMes();
       await ui.sees(step);
-      await ui.press("Reference image 1");
+      await ui.press("View image full screen");
       await ui.in("dialog").press("Close");
       await expect(ui.in("dialog").named("Close")).toHaveCount(0);
     },
