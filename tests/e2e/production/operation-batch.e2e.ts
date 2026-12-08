@@ -38,7 +38,7 @@ test.describe("production.operation-batch", () => {
 
     await batch.release();
     await batch.assert.hasStatus("Released");
-    await first.operation.start();
+    await first.operation.pressStart();
     await second.operation.completeBatch([
       { job: first.job, quantity: 5 },
       { job: second.job, quantity: 4 }
