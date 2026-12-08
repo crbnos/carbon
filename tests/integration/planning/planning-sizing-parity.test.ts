@@ -101,6 +101,16 @@ const WORKED: [Case, number][] = [
     },
     20
   ],
+  // a maximum below the reorder point fills to the reorder point
+  [
+    {
+      policy: "Maximum Quantity",
+      projections: [2],
+      reorderPoint: 10,
+      maximumInventoryQuantity: 6
+    },
+    8
+  ],
   [{ policy: "Manual Reorder", projections: [-50], reorderPoint: 10 }, 0]
 ];
 

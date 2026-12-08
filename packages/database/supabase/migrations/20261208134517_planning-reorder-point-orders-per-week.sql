@@ -8,7 +8,7 @@
 -- Fixed Reorder Quantity orders whole fixed quantities until the reorder
 -- point is covered, and stops on a quantity of 0 or less. Maximum Quantity,
 -- in a week under the reorder point, fills to the maximum inventory quantity
--- (a maximum below the reorder point keeps the old stop, the reorder point)
+-- (or to the reorder point, when the maximum is set below it)
 -- in as many orders as the maximum order quantity needs; it used to stop at
 -- the reorder point. A week
 -- stops at 10000 orders, only a guard against a step that never ends the
@@ -111,7 +111,7 @@ BEGIN
         remaining_needed := fill_to - (projected_quantity + ordered_quantity);
         iterations := 0;
         WHILE remaining_needed > 0 AND iterations < 10000 LOOP
-          required_qty := p_maximum_inventory_quantity - (projected_quantity + ordered_quantity);
+          required_qty := fill_to - (projected_quantity + ordered_quantity);
 
           order_qty := GREATEST(p_minimum_order_quantity, required_qty);
 

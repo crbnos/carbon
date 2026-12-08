@@ -457,6 +457,20 @@ describe("computePlanningOrders", () => {
       // 2 + 4 + 4 + 4 + 4 + 2 = 20
       expect(orders.map((o) => o.quantity)).toEqual([4, 4, 4, 4, 2]);
     });
+
+    // A maximum set below the reorder point must not leave the item short:
+    // the reorder point is the floor it fills to.
+    it("fills to the reorder point when the maximum is set below it", () => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: "Maximum Quantity",
+        periods: weeklyPeriods(["2026-10-05"]),
+        projections: [2],
+        todayDate: TODAY,
+        params: params({ reorderPoint: 10, maximumInventoryQuantity: 6 })
+      });
+      // 2 + 8 = 10
+      expect(orders.map((o) => o.quantity)).toEqual([8]);
+    });
   });
 
   describe("isASAP", () => {

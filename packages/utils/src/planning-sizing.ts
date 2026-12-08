@@ -509,7 +509,7 @@ export function computePlanningOrders(
         // It fills to the maximum, in as many orders as the maximum order
         // quantity splits that into: stopping at the reorder point left a
         // capped item there for good. A maximum set below the reorder point
-        // keeps the loop's old stop, the reorder point.
+        // fills to the reorder point instead.
         const fillTo = Math.max(reorderPoint, maximumInventoryQuantity);
         let ordersInPeriod = 0;
         while (
@@ -521,9 +521,8 @@ export function computePlanningOrders(
           });
           const startDate = dueDate.subtract({ days: leadTime });
 
-          // Calculate required quantity up to maximum inventory
           const requiredQuantity =
-            maximumInventoryQuantity - (projectedQuantity + orderedQuantity);
+            fillTo - (projectedQuantity + orderedQuantity);
 
           // Fill to the maximum; Reorder Quantity plays no part in this policy
           let orderQuantity = Math.max(minimumOrderQuantity, requiredQuantity);
