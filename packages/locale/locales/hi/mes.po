@@ -1950,6 +1950,9 @@ msgstr "{quantity} चाहिए"
 msgid "Need material"
 msgstr "सामग्री की ज़रूरत"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "New"
 msgstr "नया"
 
@@ -2681,6 +2684,9 @@ msgstr "प्रगति"
 
 msgid "Project"
 msgstr "प्रकल्प"
+
+msgid "Projected"
+msgstr ""
 
 msgid "Projected completion:"
 msgstr "अनुमानित पूर्णता:"

@@ -1950,6 +1950,9 @@ msgstr "Besoin : {quantity}"
 msgid "Need material"
 msgstr "Besoin de matière"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "New"
 msgstr "Nouveau"
 
@@ -2681,6 +2684,9 @@ msgstr "Progression"
 
 msgid "Project"
 msgstr "Projet"
+
+msgid "Projected"
+msgstr ""
 
 msgid "Projected completion:"
 msgstr "Fin prévue :"

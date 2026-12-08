@@ -12,6 +12,9 @@ import {
   AccordionItem,
   AccordionTrigger,
   Badge,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   BarProgress,
   BottomSheet,
   BottomSheetBody,
@@ -50,6 +53,7 @@ import {
   useShortcutKeys,
   useViewport
 } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { distinctItemText } from "@carbon/utils/items";
 import { documentHasImages } from "@carbon/utils/tiptap";
@@ -129,6 +133,7 @@ import { useMesBottomBar } from "#/components/MesBottomBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
+import { useBehindTargetLabel } from "#/hooks/useBehindTargetLabel";
 import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
 import type { AbilityShortfall } from "#/services/operations.service";
 import { ownsLooseMaterial } from "#/services/step-backflush";
@@ -150,6 +155,7 @@ import {
 } from "#/utils/kanban";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
+import { behindTarget } from "#/utils/targetStatus";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import { deriveUnits } from "#/utils/units";
 import {
@@ -597,6 +603,9 @@ export function AssemblyView({
   const isAssembly = operation?.operationType === "Assembly";
   const bottomBarRef = useMesBottomBar();
   const [items] = useItems();
+  const { projectedCompletionDate, daysBehindTarget, isBehindTarget } =
+    behindTarget(operation ?? {});
+  const behindTargetLabel = useBehindTargetLabel(daysBehindTarget);
   // The Item Master link in the More sheet.
   const item = items.find((it) => it.id === operation?.itemId);
   const user = useUser();
@@ -2371,6 +2380,9 @@ export function AssemblyView({
               {operation.jobReadableId && (
                 <StatusRow label="Job" value={operation.jobReadableId} mono />
               )}
+              {job?.customer?.name && (
+                <StatusRow label={t`Customer`} value={job.customer.name} />
+              )}
               {operation.description && (
                 <StatusRow label="Operation" value={operation.description} />
               )}
@@ -2392,6 +2404,46 @@ export function AssemblyView({
                 label="Deadline"
                 value={operation.jobDeadlineType ?? "—"}
               />
+              {operation.jobDueDate &&
+                !["ASAP", "No Deadline"].includes(
+                  operation.jobDeadlineType ?? ""
+                ) && (
+                  <StatusRow
+                    label={t`Due Date`}
+                    value={formatDate(operation.jobDueDate)}
+                  />
+                )}
+              {operation.operationDueDate &&
+                operation.operationDueDate.slice(0, 10) !==
+                  operation.jobDueDate?.slice(0, 10) && (
+                  <StatusRow
+                    label={t`Needed by`}
+                    value={formatDate(operation.operationDueDate)}
+                  />
+                )}
+              {projectedCompletionDate && (
+                <StatusRow
+                  label={t`Projected`}
+                  value={
+                    isBehindTarget ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="red">
+                            {formatDate(projectedCompletionDate)}
+                            <span className="sr-only">
+                              {", "}
+                              {behindTargetLabel}
+                            </span>
+                          </Badge>
+                        </TooltipTrigger>
+                        <TooltipContent>{behindTargetLabel}</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      formatDate(projectedCompletionDate)
+                    )
+                  }
+                />
+              )}
             </div>
           )}
         </aside>
@@ -4195,7 +4247,7 @@ function StatusRow({
   mono
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   mono?: boolean;
 }) {
   return (

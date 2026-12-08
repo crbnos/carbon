@@ -1950,6 +1950,9 @@ msgstr "Gereken {quantity}"
 msgid "Need material"
 msgstr "Malzeme gerekli"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "New"
 msgstr "Yeni"
 
@@ -2681,6 +2684,9 @@ msgstr "İlerleme"
 
 msgid "Project"
 msgstr "Proje"
+
+msgid "Projected"
+msgstr ""
 
 msgid "Projected completion:"
 msgstr "Tahmini tamamlanma:"
