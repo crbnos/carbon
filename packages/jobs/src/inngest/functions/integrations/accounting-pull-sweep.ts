@@ -348,8 +348,8 @@ async function sweepCompanyProvider(args: {
   }
 
   // Drain through the shared machinery (a rate limit propagates so the
-  // step retries after the provider's Retry-After; claimed rows stay In Flight and become re-claimable once
-  // stale)
+  // step retries after the provider's Retry-After, with the unfinished rows
+  // back to Pending)
   const drain = await drainSyncOperations({
     client,
     database,

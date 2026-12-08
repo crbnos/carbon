@@ -761,6 +761,32 @@ export async function getAccountsBlockingSync(
 }
 
 /**
+ * Hand a claimed operation back as Pending when a rate limit or dead grant
+ * stopped it, so the drain's retry claims it at once instead of after
+ * `SYNC_OPERATION_STALE_IN_FLIGHT_MS`. `attemptCount` stays: the attempt may
+ * have created the remote document, and `getAttemptedEntityIds` reads it.
+ * Only a row still In Flight is released, never one the drain already closed.
+ */
+export async function releaseOperation(
+  client: SupabaseClient<Database>,
+  args: SyncOperationAttempt
+): Promise<{ data: SyncOperation | null; error: string | null }> {
+  const updated = await syncOperationTable(client)
+    .update({ status: "Pending", updatedAt: new Date().toISOString() })
+    .eq("id", args.id)
+    .eq("companyId", args.companyId)
+    .eq("attemptCount", args.attemptCount)
+    .eq("status", "In Flight")
+    .select("*");
+
+  if (updated.error) return { data: null, error: updated.error.message };
+  return {
+    data: ((updated.data ?? []) as SyncOperation[])[0] ?? null,
+    error: null
+  };
+}
+
+/**
  * Mark an operation Skipped — the drain's close-out for a syncer no-op
  * with NO remote copy behind it (shouldSync gate, config-disabled entity,
  * parked payment). Truthful-ledger rule (v4 spec, Pillar C): such a no-op

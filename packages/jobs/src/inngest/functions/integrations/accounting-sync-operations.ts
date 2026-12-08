@@ -51,6 +51,7 @@ import {
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
   RatelimitError,
+  releaseOperation,
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
   resolveSyncConfig,
@@ -62,7 +63,8 @@ import {
   type SyncOperationTrigger,
   type SyncProvider,
   type SyncResult,
-  skipOperation
+  skipOperation,
+  stopsBatch
 } from "@carbon/ee/accounting";
 import {
   applyLedgerDelegation,
@@ -82,9 +84,10 @@ const RATE_LIMIT_MAX_WAIT_SECONDS = 300;
 
 /**
  * A provider's rate limit, as the error Inngest reschedules after the
- * provider's Retry-After instead of retrying on its own short backoff. Rows the
- * drain had claimed stay In Flight until stale (`SYNC_OPERATION_STALE_IN_FLIGHT_MS`),
- * never Failed. Any other error passes through unchanged.
+ * provider's Retry-After instead of retrying on its own short backoff. The
+ * drain has already put the group's unfinished rows back to Pending
+ * (`releaseOperation`), so the retry claims them. Any other error passes
+ * through unchanged.
  */
 export function toInngestRetry(error: unknown): unknown {
   if (!(error instanceof RatelimitError)) return error;
@@ -964,8 +967,9 @@ export function getSyncOperationCloseDecision(
  * per posting date. Individual-mode journal operations drain normally
  * through the JournalEntrySyncer.
  *
- * A rate limit propagates as Inngest's RetryAfterError (`toInngestRetry`);
- * claimed rows stay In Flight and become re-claimable once stale. An
+ * A rate limit propagates as Inngest's RetryAfterError (`toInngestRetry`),
+ * after the group's finished rows are closed and the rest released to
+ * Pending. An
  * AccountingAuthError propagates the same way — a dead grant fails every
  * group identically, and the cron's per-tenant handler must see it to count
  * it toward auto-disable. Any other group-level error marks that group's
@@ -1138,6 +1142,8 @@ export async function drainSyncOperations(args: {
               ? r.localId === operation.entityId
               : r.remoteId === operation.entityId
           );
+          // Not reached before the batch stopped: released below.
+          if (!syncResult && result.stoppedBy !== undefined) continue;
 
           const decision = getSyncOperationCloseDecision(operation, syncResult);
 
@@ -1179,7 +1185,26 @@ export async function drainSyncOperations(args: {
             summary[decision.outcome]++;
           }
         }
+
+        if (result.stoppedBy !== undefined) throw result.stoppedBy;
       } catch (error) {
+        if (stopsBatch(error)) {
+          // The group's unfinished rows go back to Pending for the retry
+          // (`releaseOperation` leaves the closed ones alone).
+          for (const operation of operations) {
+            const released = await releaseOperation(args.client, {
+              id: operation.id,
+              companyId: operation.companyId,
+              attemptCount: operation.attemptCount
+            });
+            if (released.error) {
+              logger.error("Could not release a sync operation", {
+                operationId: operation.id,
+                error: released.error
+              });
+            }
+          }
+        }
         if (error instanceof AccountingAuthError) {
           throw error;
         }

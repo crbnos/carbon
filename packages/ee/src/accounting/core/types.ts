@@ -499,6 +499,12 @@ export interface BatchSyncResult {
   successCount: number;
   errorCount: number;
   skippedCount: number;
+  /**
+   * The rate limit or dead grant (`stopsBatch`) that stopped the batch. The
+   * entities with a result were finished and close as usual; the ones without
+   * one were not, and go back to the drain to retry.
+   */
+  stoppedBy?: unknown;
 }
 
 /**
@@ -781,6 +787,10 @@ export abstract class BaseEntitySyncer<
   // 3. PUSH WORKFLOW (Carbon -> Accounting)
   // =================================================================
 
+  /**
+   * @throws A `RatelimitError` or `AccountingAuthError` (`stopsBatch`): neither
+   * is the entity's own failure, so neither comes back as an error result.
+   */
   async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
@@ -886,6 +896,10 @@ export abstract class BaseEntitySyncer<
   // 4. PULL WORKFLOW (Accounting -> Carbon)
   // =================================================================
 
+  /**
+   * @throws A `RatelimitError` or `AccountingAuthError` (`stopsBatch`), as
+   * `pushToAccounting` does.
+   */
   async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
@@ -995,6 +1009,10 @@ export abstract class BaseEntitySyncer<
   // 5. BATCH PUSH WORKFLOW (Carbon -> Accounting)
   // =================================================================
 
+  /**
+   * A rate limit or dead grant does not throw: it comes back as `stoppedBy`,
+   * with the results of the entities already finished.
+   */
   async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
     let stoppedBy: unknown;
@@ -1089,9 +1107,12 @@ export abstract class BaseEntitySyncer<
       for (const { localId } of batchPayloads) {
         const outcome = remoteIdMap.get(localId);
         if (outcome !== undefined && typeof outcome !== "string") {
-          // A rate limit or a dead grant stops the batch: the drain retries
-          // it after the documents already created are linked below.
-          if (stopsBatch(outcome.error)) stoppedBy ??= outcome.error;
+          // A rate limit or a dead grant stops the batch: the documents
+          // already created are linked below, and this one has no result.
+          if (stopsBatch(outcome.error)) {
+            stoppedBy ??= outcome.error;
+            continue;
+          }
           results.push({
             status: "error",
             action: "none",
@@ -1137,21 +1158,40 @@ export abstract class BaseEntitySyncer<
         });
       }
     } catch (err: any) {
-      if (stopsBatch(err)) stoppedBy ??= err;
-      // If the whole batch fails, mark all as errors
-      for (const id of entityIds) {
-        if (!results.find((r) => r.localId === id)) {
-          results.push({
-            status: "error",
-            action: "none",
-            localId: id,
-            error: toSyncResultError(err)
-          });
+      if (stopsBatch(err)) {
+        stoppedBy ??= err;
+      } else {
+        // If the whole batch fails, mark all as errors
+        for (const id of entityIds) {
+          if (!results.find((r) => r.localId === id)) {
+            results.push({
+              status: "error",
+              action: "none",
+              localId: id,
+              error: toSyncResultError(err)
+            });
+          }
         }
       }
     }
 
-    if (stoppedBy !== undefined) throw stoppedBy;
+    return this.summarizeBatchResults(results, stoppedBy);
+  }
+
+  /**
+   * `pushBatchToAccounting` for a syncer that pushes one entity at a time. A
+   * rate limit or dead grant stops it with the finished results kept.
+   */
+  protected async pushEach(entityIds: string[]): Promise<BatchSyncResult> {
+    const results: SyncResult[] = [];
+    for (const entityId of entityIds) {
+      try {
+        results.push(await this.pushToAccounting(entityId));
+      } catch (error) {
+        if (!stopsBatch(error)) throw error;
+        return this.summarizeBatchResults(results, error);
+      }
+    }
     return this.summarizeBatchResults(results);
   }
 
@@ -1159,8 +1199,10 @@ export abstract class BaseEntitySyncer<
   // 6. BATCH PULL WORKFLOW (Accounting -> Carbon)
   // =================================================================
 
+  /** A rate limit or dead grant comes back as `stoppedBy`, as in the batch push. */
   async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
+    let stoppedBy: unknown;
 
     if (!this.config.enabled) {
       for (const id of remoteIds) {
@@ -1259,29 +1301,36 @@ export abstract class BaseEntitySyncer<
         }
       }
     } catch (err: any) {
-      if (stopsBatch(err)) throw err;
-      // If the whole batch fails, mark all as errors
-      for (const id of remoteIds) {
-        if (!results.find((r) => r.remoteId === id)) {
-          results.push({
-            status: "error",
-            action: "none",
-            remoteId: id,
-            error: toSyncResultError(err)
-          });
+      if (stopsBatch(err)) {
+        stoppedBy = err;
+      } else {
+        // If the whole batch fails, mark all as errors
+        for (const id of remoteIds) {
+          if (!results.find((r) => r.remoteId === id)) {
+            results.push({
+              status: "error",
+              action: "none",
+              remoteId: id,
+              error: toSyncResultError(err)
+            });
+          }
         }
       }
     }
 
-    return this.summarizeBatchResults(results);
+    return this.summarizeBatchResults(results, stoppedBy);
   }
 
-  private summarizeBatchResults(results: SyncResult[]): BatchSyncResult {
+  private summarizeBatchResults(
+    results: SyncResult[],
+    stoppedBy?: unknown
+  ): BatchSyncResult {
     return {
       results,
       successCount: results.filter((r) => r.status === "success").length,
       errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
+      skippedCount: results.filter((r) => r.status === "skipped").length,
+      ...(stoppedBy !== undefined ? { stoppedBy } : {})
     };
   }
 

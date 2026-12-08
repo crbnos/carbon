@@ -142,7 +142,7 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
     expect(mappedIds(db)).toEqual([]);
   });
 
-  it("links the documents created before a rate limit, then hands the rate limit to the caller", async () => {
+  it("links the documents created before a rate limit and hands the rate limit back with them", async () => {
     const db = fakeDatabase();
     const push = syncer(db);
     push.answer = (localId) => {
@@ -154,9 +154,13 @@ describe("BaseEntitySyncer.pushBatchToAccounting", () => {
       return `remote-${localId}`;
     };
 
-    await expect(
-      push.pushBatchToAccounting(["a", "b", "c"])
-    ).rejects.toBeInstanceOf(RatelimitError);
+    const result = await push.pushBatchToAccounting(["a", "b", "c"]);
+
+    expect(result.stoppedBy).toBeInstanceOf(RatelimitError);
+    // b and c have no result: the drain hands them back to retry.
+    expect(
+      result.results.map(({ localId, status }) => [localId, status])
+    ).toEqual([["a", "success"]]);
     expect(mappedIds(db)).toEqual(["a"]);
     expect([...push.lookedUp.keys()]).toEqual(["a", "b"]);
   });
@@ -192,14 +196,17 @@ describe.each([
   ["a dead grant", () => new AccountingAuthError("xero", 401, "invalid_grant")]
 ])("%s", (_, error) => {
   it.each(["map", "batch"] as const)(
-    "met in the batch push's %s step reaches the caller",
+    "met in the batch push's %s step stops the batch with no entity closed",
     async (at) => {
       const db = fakeDatabase();
       const push = syncer(db);
       const thrown = error();
       push.throws = { at, error: thrown };
 
-      await expect(push.pushBatchToAccounting(["a", "b"])).rejects.toBe(thrown);
+      const result = await push.pushBatchToAccounting(["a", "b"]);
+
+      expect(result.stoppedBy).toBe(thrown);
+      expect(result.results).toEqual([]);
       expect(mappedIds(db)).toEqual([]);
     }
   );
@@ -212,12 +219,15 @@ describe.each([
     await expect(push.pushToAccounting("a")).rejects.toBe(thrown);
   });
 
-  it("met in the batch pull reaches the caller", async () => {
+  it("met in the batch pull stops the batch with no entity closed", async () => {
     const pull = syncer(fakeDatabase());
     const thrown = error();
     pull.throws = { at: "pull", error: thrown };
 
-    await expect(pull.pullBatchFromAccounting(["r1"])).rejects.toBe(thrown);
+    const result = await pull.pullBatchFromAccounting(["r1"]);
+
+    expect(result.stoppedBy).toBe(thrown);
+    expect(result.results).toEqual([]);
   });
 });
 
