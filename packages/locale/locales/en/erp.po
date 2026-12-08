@@ -19469,6 +19469,9 @@ msgstr "Movements"
 msgid "Moving {0} was cancelled"
 msgstr "Moving {0} was cancelled"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "Moving step {0} was cancelled"
@@ -36193,8 +36196,8 @@ msgstr "Weeks start on Sunday. Week 1 is the week of 1 January, so the weeks aro
 msgid "Weighted Average"
 msgstr "Weighted Average"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Weighted average cost over last year calculated when the invoice is posted"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
 
 msgid "Weighted-average discount rate"
 msgstr "Weighted-average discount rate"

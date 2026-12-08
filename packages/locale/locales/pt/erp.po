@@ -19469,6 +19469,9 @@ msgstr "Movimentações"
 msgid "Moving {0} was cancelled"
 msgstr "Movimentação de {0} foi cancelada"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr ""
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "A etapa em movimento {0} foi cancelada"
@@ -36193,8 +36196,8 @@ msgstr "As semanas começam no domingo. A semana 1 é a semana que contém 1º d
 msgid "Weighted Average"
 msgstr "Média Ponderada"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Custo médio ponderado do último ano calculado quando a fatura é lançada"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr ""
 
 msgid "Weighted-average discount rate"
 msgstr "Taxa de desconto média ponderada"
