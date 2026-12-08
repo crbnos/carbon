@@ -936,6 +936,36 @@ describe("accounting sync retries (Postgres)", () => {
     expect((await marker(scope.companyId)).status).toBe("Skipped");
   });
 
+  // Retry on a skipped marker sends the day again: the summary its members
+  // were completed against is the day's, so no second journal is made.
+  test("a skipped day's marker that is retried closes as the summary in Xero", async () => {
+    const { scope, consolidate } = await skippedDay("skip-retried");
+    await consolidate();
+    const { id } = await db
+      .selectFrom("accountingSyncOperation")
+      .select("id")
+      .where("companyId", "=", scope.companyId)
+      .where("entityId", "like", "daily:%")
+      .executeTakeFirstOrThrow();
+    fake.now += 10 * MINUTE;
+    await transitionOperation(client, {
+      id,
+      companyId: scope.companyId,
+      to: "Pending",
+      userId: "system"
+    });
+
+    await consolidate();
+
+    expect(fake.journals.map((j) => j.ManualJournalID)).toEqual([
+      "ManualJournals-1"
+    ]);
+    expect(await marker(scope.companyId)).toMatchObject({
+      status: "Completed",
+      externalId: "ManualJournals-1"
+    });
+  });
+
   // The first run recorded its push and is still sending it. A run that
   // claims only the marker must not close the day as empty: the summary may
   // land after it, and the members would then push again on their own.

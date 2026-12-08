@@ -35,11 +35,15 @@ const names = (b: ReturnType<typeof applyTableRenames>) => ({
 });
 
 // TABLE_RENAMES is a live constant the whole repo shares; mutate and restore.
+// Restore its real entries, not an empty map: test files share workers, and
+// schema.test.ts reads the real ones.
+const realRenames = { ...TABLE_RENAMES };
 const withRenames = (entries: Record<string, string | null>) => {
   Object.assign(TABLE_RENAMES, entries);
 };
 afterEach(() => {
   for (const k of Object.keys(TABLE_RENAMES)) delete TABLE_RENAMES[k];
+  Object.assign(TABLE_RENAMES, realRenames);
 });
 
 describe("applyTableRenames", () => {

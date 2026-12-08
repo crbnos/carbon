@@ -6,7 +6,7 @@
 // image of the migrated database, on ports of its own. Nothing here reads a
 // checkout's env files or a dev stack.
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { execa } from "execa";
@@ -33,8 +33,8 @@ import { waitForServiceMigrations, withAdmin } from "./service-schemas.js";
 /** The repository of the snapshot images on this machine. */
 export const SNAPSHOT_REPO = "crbn-test-db";
 
-/** The user the browser tests sign in as. It has no company until the
- *  onboarding setup test makes one. */
+/** The browser tests' user. Each worker signs up a plus alias of it, and
+ *  another instance's run signs in as it. */
 export const TEST_USER_EMAIL = "test@carbon.ms";
 
 /** What the snapshot image is made from, from the repository root. A change to
@@ -89,6 +89,10 @@ export type StackAddresses = {
   redisPort: number;
   /** The run's Inngest; absent when the run started none. */
   inngestPort?: number;
+  /** The run's mailbox server (Inbucket): its SMTP port and its web API's.
+   *  Absent when the run started none. */
+  smtpPort?: number;
+  mailPort?: number;
 };
 
 const localhost = (port: number) => `http://127.0.0.1:${port}`;
@@ -140,20 +144,31 @@ export function appEnv(
     // No cookie domain: the session cookie is this host's alone.
     DOMAIN: "",
     BOT_PROTECTION: "none",
-    // No mail leaves a run.
+    // Every worker's browser signs in from this machine, one IP: the per-IP
+    // sign-in limit (10 in 5 minutes) would refuse a machine's workers.
+    RATE_LIMIT: "100000",
+    // No mail leaves a run: it goes to the run's own mailbox server, where a
+    // test reads it as a person reads their inbox.
     RESEND_API_KEY: "",
-    SMTP_HOST: "",
+    ...(stack.smtpPort
+      ? { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(stack.smtpPort) }
+      : { SMTP_HOST: "" }),
     ASSEMBLER_SERVICE_URL: "",
     DEV_BYPASS_EMAIL: TEST_USER_EMAIL,
     CARBON_TEST_SIGN_IN: "1",
     SESSION_SECRET: randomBytes(32).toString("hex"),
     CARBON_EDITION: "enterprise",
+    // SAML single sign-on, as an Enterprise deployment offers it: the auth
+    // service of a browser stack runs SAML (`startTestStack`).
+    AUTH_PROVIDERS: "email,sso",
     // The dev server needs no keys.
     INNGEST_DEV: "1",
     ...(stack.inngestPort
       ? { INNGEST_BASE_URL: localhost(stack.inngestPort) }
       : {}),
-    INNGEST_SERVE_HOST: erpUrl
+    // Where Inngest calls the ERP's functions, as its container reaches the
+    // host: the ERP registers this address, and 127.0.0.1 there is Inngest's own.
+    INNGEST_SERVE_HOST: `http://host.docker.internal:${ports.erp}`
   };
 }
 
@@ -237,13 +252,26 @@ async function freePorts(count: number): Promise<number[]> {
   return ports;
 }
 
-/** A container for compose service `name`, on `network`, known there by its
- *  service name and its compose aliases. A file it mounts is copied in; a
- *  named volume becomes the container's own disk. */
+/**
+ * The name one run's containers and network share, by suite and process:
+ * `<project>-<service>` names each container, and the compose project label
+ * groups them, so `docker ps`, OrbStack and Docker Desktop show a run as one
+ * project apart from any other.
+ */
+export function stackProject(services: StackServices, pid = process.pid) {
+  return `crbn-test-${services}-${pid}`;
+}
+
+/** The network a run's containers share, and the project they belong to. */
+type Run = { network: StartedNetwork; project: string };
+
+/** A container for compose service `name`, on the run's network, known there
+ *  by its service name and its compose aliases. A file it mounts is copied
+ *  in; a named volume becomes the container's own disk. */
 function containerOf(
   name: string,
   service: ComposeService,
-  network: StartedNetwork,
+  { network, project }: Run,
   image = service.image
 ): GenericContainer {
   const aliases = Object.values(service.networks ?? {}).flatMap(
@@ -273,6 +301,11 @@ function containerOf(
         ipAddress
       }));
   let container = new GenericContainer(image)
+    .withName(`${project}-${name}`)
+    .withLabels({
+      "com.docker.compose.project": project,
+      "com.docker.compose.service": name
+    })
     .withNetwork(network)
     .withNetworkAliases(name, ...aliases)
     .withEnvironment(environment)
@@ -325,30 +358,83 @@ export async function startTestStack({
   log: Log;
 }): Promise<TestStack> {
   const started: StartedTestContainer[] = [];
-  const network = await new Network().start();
+  const project = stackProject(services);
+  const network = await new Network({ nextUuid: () => project }).start();
+  const removeContainers = async () => {
+    await Promise.allSettled(
+      started.splice(0).map((c) => c.stop({ timeout: 0 }))
+    );
+    // One created but never started (its port was taken) holds its name.
+    const { stdout } = await execa("docker", [
+      "ps",
+      "--all",
+      "--quiet",
+      "--filter",
+      `label=com.docker.compose.project=${project}`
+    ]);
+    const left = stdout.split("\n").filter(Boolean);
+    if (left.length) await execa("docker", ["rm", "--force", ...left]);
+  };
   const stop = async () => {
-    await Promise.allSettled(started.map((c) => c.stop({ timeout: 0 })));
+    await removeContainers();
     await network.stop().catch(() => undefined);
   };
-  try {
-    return await startOn(network, started, stop, { root, services, log });
-  } catch (error) {
-    await stop();
-    throw error;
+  // The ports are chosen free before the containers that bind them start,
+  // and another process (another run's stack) can take one in between: the
+  // stack then starts again on new ones.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startOn({ network, project }, started, stop, {
+        root,
+        services,
+        log
+      });
+    } catch (error) {
+      if (attempt < 3 && isPortTaken(error)) {
+        log(`another process took one of the stack's ports; starting again`);
+        await removeContainers();
+        continue;
+      }
+      await stop();
+      throw error;
+    }
   }
 }
 
+/** Docker's answer when a container's host port is already bound. */
+export function isPortTaken(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /address already in use|port is already allocated/i.test(message);
+}
+
 async function startOn(
-  network: StartedNetwork,
+  where: Run,
   started: StartedTestContainer[],
   stop: () => Promise<void>,
   { root, services, log }: { root: string; services: StackServices; log: Log }
 ): Promise<TestStack> {
   const browser = services === "e2e";
   const jwt = generateJwtCreds();
-  const [dbPort, apiPort, redisPort, inngestPort, erp, mes] =
-    await freePorts(6);
-  if (!dbPort || !apiPort || !redisPort || !inngestPort || !erp || !mes) {
+  const [
+    dbPort,
+    apiPort,
+    redisPort,
+    inngestPort,
+    erp,
+    mes,
+    smtpPort,
+    mailPort
+  ] = await freePorts(8);
+  if (
+    !dbPort ||
+    !apiPort ||
+    !redisPort ||
+    !inngestPort ||
+    !erp ||
+    !mes ||
+    !smtpPort ||
+    !mailPort
+  ) {
     throw new Error("no free ports");
   }
   const env = {
@@ -366,12 +452,18 @@ async function startOn(
     SUPABASE_SERVICE_ROLE_KEY: jwt.serviceKey,
     PORT_API: String(apiPort),
     PORT_INNGEST: String(inngestPort),
+    PORT_INBUCKET: String(mailPort),
+    // The mailbox server is in the compose files' "mail" profile.
+    COMPOSE_PROFILES: "mail",
     STORAGE_HOST: "local-storage",
     STORAGE_TENANT: "stub",
     STORAGE_PUBLIC_HOST: "127.0.0.1",
     STORAGE_PUBLIC_PROTO: "http",
     STORAGE_PUBLIC_PORT: String(apiPort),
-    SMTP_HOST: ""
+    SMTP_HOST: "",
+    // The browser tests set up SAML connections; the auth service signs its
+    // requests to an identity provider with a key of the run's own.
+    ...(browser ? { SAML_ENABLED: "true", SAML_PRIVATE_KEY: samlKey() } : {})
   };
   const docker = join(root, "packages/dev/docker");
   const [shared, dev] = await Promise.all([
@@ -404,7 +496,7 @@ async function startOn(
   });
   const snapshot = `${SNAPSHOT_REPO}:${key}`;
   const startPostgres = async (image: string, fresh: boolean) => {
-    let container = containerOf("postgres", postgres, network, image)
+    let container = containerOf("postgres", postgres, where, image)
       .withNetworkAliases("postgres", "db")
       .withExposedPorts({ container: 5432, host: dbPort });
     // The data directory lives in the container, so a commit keeps it.
@@ -442,7 +534,7 @@ async function startOn(
     // migrations, as on any stack. Carbon's migrations write into them.
     const builders = await Promise.all(
       ["gotrue", "storage", "realtime"].map(async (name) => {
-        let container = containerOf(name, service(dev, name), network);
+        let container = containerOf(name, service(dev, name), where);
         if (name === "gotrue") container = container.withExposedPorts(9999);
         const c = await container.start();
         started.push(c);
@@ -518,13 +610,15 @@ async function startOn(
     from: Record<string, ComposeService>,
     ports: (number | { container: number; host: number })[] = []
   ) => {
-    let container = containerOf(name, service(from, name), network);
+    let container = containerOf(name, service(from, name), where);
     if (ports.length) container = container.withExposedPorts(...ports);
     const c = await container.start();
     started.push(c);
     return c;
   };
-  await Promise.all([
+  // Every start settles before a failure is thrown, so the ones that started
+  // are in `started` when the stack is stopped, not after.
+  const starts = await Promise.allSettled([
     run("postgrest", dev),
     run("redis", shared, [{ container: 6379, host: redisPort }]),
     ...(browser
@@ -533,10 +627,16 @@ async function startOn(
           run("realtime", dev),
           run("imgproxy", shared),
           run("storage", dev),
-          run("inngest", dev, [{ container: 8288, host: inngestPort }])
+          run("inngest", dev, [{ container: 8288, host: inngestPort }]),
+          run("inbucket", dev, [
+            { container: 2500, host: smtpPort },
+            { container: 9000, host: mailPort }
+          ])
         ]
       : [])
   ]);
+  const failed = starts.find((start) => start.status === "rejected");
+  if (failed) throw failed.reason;
   await run("api-gw", dev, [{ container: 8000, host: apiPort }]);
   await waitForApi(apiPort, jwt.serviceKey, { auth: browser });
   if (browser) {
@@ -552,7 +652,7 @@ async function startOn(
       dbPort,
       apiPort,
       redisPort,
-      ...(browser ? { inngestPort } : {})
+      ...(browser ? { inngestPort, smtpPort, mailPort } : {})
     },
     jwt,
     postgresContainer,
@@ -571,4 +671,10 @@ async function waitUntilOk(url: string, timeoutMs = 60_000) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`${url} did not answer within ${timeoutMs} ms`);
+}
+
+/** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
+function samlKey(): string {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return privateKey.export({ type: "pkcs1", format: "der" }).toString("base64");
 }

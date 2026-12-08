@@ -456,6 +456,9 @@ msgstr "分配不合格单位"
 msgid "Allocate units"
 msgstr "分配单位"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
+
 msgid "Any part"
 msgstr "任意零件"
 
@@ -920,6 +923,9 @@ msgstr "无法加载生产线"
 
 msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
+
+msgid "Could not take the photo"
+msgstr "无法拍照"
 
 msgid "Couldn't load the details"
 msgstr "无法加载详细信息"
@@ -1989,6 +1995,9 @@ msgstr "未找到可用的序列号"
 msgid "No available tracked entities found"
 msgstr "未找到可用的追踪实体"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "未找到摄像头。请改为选择文件。"
+
 msgid "No cell could take the pasted values"
 msgstr "没有单元格可以接收粘贴的值"
 
@@ -2485,6 +2494,9 @@ msgstr "照片"
 msgid "Photo (optional)"
 msgstr "照片（可选）"
 
+msgid "Photo {number}: {label}"
+msgstr "照片 {number}：{label}"
+
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "照片 {tileNumber}：{tileLabel}，{tileState}"
 
@@ -2515,6 +2527,9 @@ msgstr "选择一个未完成的件以领料。"
 
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "选择一个未完成的件以领料。该件中已有的零件仍可撤销消耗。"
+
+msgid "Pick List"
+msgstr "拣货单"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "选择工单。在您添加一些时间前，它显示零小时。"
@@ -2981,6 +2996,9 @@ msgstr "已收到扫码"
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
 
+msgid "Scan this label to start a unit for it"
+msgstr ""
+
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "使用身份验证应用（如 Google Authenticator 或 1Password）扫码此 QR 代码，然后输入它显示的6位数代码。"
 
@@ -3387,6 +3405,9 @@ msgstr "开始或暂停工序"
 msgid "Start work"
 msgstr "开工"
 
+msgid "Starting camera"
+msgstr "正在启动摄像头"
+
 msgid "Station"
 msgstr "工位"
 
@@ -3514,6 +3535,9 @@ msgstr "文本大小"
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "浏览器已阻止摄像头。请在地址栏中允许摄像头访问后重试，或改为选择文件。"
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"
 
@@ -3636,6 +3660,9 @@ msgstr "此批次已过期，无法拣货。"
 
 msgid "This marks the dispatch as completed."
 msgstr "这将标记维护工单为已完成。"
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "此零件是按订单制造的。将其报废可重新打开其工艺路线以制造替换件。"

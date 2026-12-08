@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -392,12 +393,52 @@ export const SHIFTS: ShiftEventSpec[][] = [
  * and how many of that lot went in.
  */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-AL7075-PLT", readableId: "LOT-AL7075-2607", quantity: 4.5 },
-  { item: "BAT-SMART-11AH", readableId: "LOT-BAT-2606", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0041", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0042", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0043", quantity: 1 },
-  { item: "ESC-80A-NDAA", readableId: "ESC80-SN-0044", quantity: 1 }
+  {
+    item: "MAT-AL7075-PLT",
+    readableId: "LOT-AL7075-2607",
+    quantity: 4.5,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "BAT-SMART-11AH",
+    readableId: "LOT-BAT-2606",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0041",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0042",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0043",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ESC-80A-NDAA",
+    readableId: "ESC80-SN-0044",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Two boards at an eighth of a bottle each. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-CONFCOAT",
+    readableId: "LOT-CONFCOAT-2606",
+    quantity: 0.25,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -497,8 +538,10 @@ export const defenseProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-adcs-pcb",
   genealogyJobKey: "in-progress",
   // Must match the operation overridden to In Progress.
   openEvent: { operationOrder: 2 },

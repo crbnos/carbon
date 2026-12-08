@@ -860,6 +860,14 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (job.estimateStatus === "Accepted") {
       return ctx.error("rule", "The estimate was already accepted");
     }
+    // A job's first estimate has no status yet: it is a Draft.
+    const estimate = job.estimateStatus ?? "Draft";
+    if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
+      return ctx.error(
+        "rule",
+        serviceJobEstimateStatus.refusal(estimate, "Sent")
+      );
+    }
     if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
       return ctx.error(
         "rule",
@@ -905,7 +913,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (filed instanceof CarbonError) return filed;
 
     const now = datetime.timestamp();
-    const update = await ctx.asCaller.supabase
+    const sending = ctx.asCaller.supabase
       .from("serviceJob")
       .update({
         estimateStatus: "Sent",
@@ -919,9 +927,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
-      .in("status", serviceJobStatus.from("Awaiting Approval"))
-      .in("estimateStatus", serviceJobEstimateStatus.from("Sent"))
-      .select("id");
+      .in("status", serviceJobStatus.from("Awaiting Approval"));
+    // Only while the estimate is still as it was read.
+    const update = await (
+      job.estimateStatus === null
+        ? sending.is("estimateStatus", null)
+        : sending.eq("estimateStatus", job.estimateStatus)
+    ).select("id");
     if (update.error) {
       return ctx.error("internal", "Failed to send the estimate", update.error);
     }

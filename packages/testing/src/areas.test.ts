@@ -128,6 +128,15 @@ describe("reachedTests", () => {
     });
   });
 
+  it("reaches no test for a change to CI's workflows, the browser tests' own included", () => {
+    expect(
+      run([
+        ".github/workflows/browser-tests.yml",
+        ".github/workflows/check.yml"
+      ])
+    ).toEqual({ files: [], note: "modules changed: none" });
+  });
+
   it("runs every test for a change in no one module", () => {
     expect(run(["packages/react/src/Button.tsx"])).toEqual({
       note: "packages/react/src/Button.tsx is in no one module, so every test runs"

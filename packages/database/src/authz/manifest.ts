@@ -141,6 +141,10 @@ const documentEditReader = or(
   and(
     where<"documentEdit">((eb) => eb("documentType", "=", "issue")),
     inCompany("companyId", anyPageOf("quality"))
+  ),
+  and(
+    where<"documentEdit">((eb) => eb("documentType", "=", "productionRecord")),
+    inCompany("companyId", anyPageOf("production"))
   )
 );
 
@@ -1246,6 +1250,12 @@ export const manifest = {
   process: company({ read: "employee" }),
   productionEvent: company(),
   productionQuantity: company({ read: "employee" }),
+  // Written only by the production record service functions (system connection).
+  productionRecord: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
   project: company({ read: "employee" }),
   projectBaseline: company({ read: "employee", update: false, delete: false }),
   projectChangeRequest: company({ read: "employee" }),

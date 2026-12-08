@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# 天的松弛} other {# 天的松弛}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {缺# 天} other {缺# 天}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# 天} other {# 天}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {逾期 # 天} other {逾期 # 天}}（相对于 {due}）"
@@ -902,6 +906,9 @@ msgstr "{assigned, plural, one {已分配 # 个工作日} other {已分配 # 个
 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {已分配 # 个工作日} other {已分配 # 个工作日}}；{skipped, plural, one {# 个已预订或休息日被保留} other {# 个已预订或休息日被保留}}"
+
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目标延后 # 天} other {目标延后 # 天}}"
@@ -1879,6 +1886,9 @@ msgstr "已完成工单的产出，按工单实际累计在制品成本收入库
 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "耗材是用来制造零件的物理物料，可以在多个工单中使用。"
+
+msgid "A container of loose parts, scrapped one by one"
+msgstr "装有散装零件的容器，逐个报废"
 
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "合同行的合同行项目号 (CLIN)：4 位数字，如 0001。项目计费发票为每个 CLIN 显示单独的金额。"
@@ -3141,6 +3151,10 @@ msgstr "ACWP"
 
 msgid "Add"
 msgstr "添加"
+
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "添加{0}"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -5608,6 +5622,9 @@ msgstr "自动创建"
 msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
 
@@ -5686,6 +5703,9 @@ msgstr "在商业计划中可用"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "可用或搁置状态的序列号与生产批次。可用项在检验处置前将转为搁置。"
+
+msgid "Available to promise"
+msgstr "可用承诺量"
 
 msgid "Avatar style"
 msgstr "头像风格"
@@ -5906,6 +5926,9 @@ msgstr "生产批次号手动输入"
 
 msgid "Batch numbers are generated"
 msgstr "生产批次号自动生成"
+
+msgid "Batch or Serial"
+msgstr "生产批次或序列号"
 
 msgid "Batch or Serial Number"
 msgstr "批号或序列号"
@@ -7106,6 +7129,9 @@ msgstr "更改状态"
 msgid "Change status"
 msgstr "更改状态"
 
+msgid "Change status of {taskName}"
+msgstr "更改{taskName}的状态"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "更改物料类型（例如零件、原材料、刀具等）"
 
@@ -7348,6 +7374,9 @@ msgstr "选择批号"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "选择可批处理的工序以查看可以一起运行的操作。"
+
+msgid "Choose a CSV file"
+msgstr "选择 CSV 文件"
 
 msgid "Choose a customer"
 msgstr "选择客户"
@@ -7859,6 +7888,9 @@ msgstr "公司默认值 ({companyLabel})"
 msgid "Company default updated"
 msgstr "公司默认值已更新"
 
+msgid "Company details"
+msgstr "公司信息"
+
 msgid "Company Email"
 msgstr "公司电子邮件"
 
@@ -8201,6 +8233,9 @@ msgstr "确认删除"
 msgid "Confirm disconnect"
 msgstr "确认断开连接"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "确认后将冻结此版本，之后任何人都无法更改或删除。"
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "确认您的公司如何运营并锁定范围。"
 
@@ -8218,6 +8253,18 @@ msgstr "确认映射"
 
 msgid "Confirm Skip"
 msgstr "确认跳过"
+
+msgid "Confirm version {version}"
+msgstr "确认版本 {version}"
+
+msgid "Confirmation Date"
+msgstr "确认日期"
+
+msgid "Confirmed"
+msgstr "已确认"
+
+msgid "Confirmed By"
+msgstr "确认人"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "已确认进货 — 采购单和生产订单（上方条形）"
@@ -8881,6 +8928,9 @@ msgstr "纠正"
 msgid "Correction {correctionNumber}"
 msgstr "修正 {correctionNumber}"
 
+msgid "Correction reason"
+msgstr "更正原因"
+
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
 msgstr "修正：{0}"
@@ -9288,6 +9338,9 @@ msgstr "创建问题"
 msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
 
@@ -9439,6 +9492,9 @@ msgstr "创建者"
 
 msgid "Created By"
 msgstr "由...创建"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -9665,6 +9721,9 @@ msgstr "裁剪区域：距左侧 {0}%，距顶部 {1}%。使用方向键移动�
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "裁剪尺寸：宽 {0}%，高 {1}%。使用方向键调整大小。"
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV 列"
@@ -13020,6 +13079,9 @@ msgstr "条目已更新"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "设备"
+
 msgid "Equity"
 msgstr "所有者权益"
 
@@ -14349,6 +14411,9 @@ msgstr "确认"
 msgid "First {count}"
 msgstr "前 {count} 个"
 
+msgid "First Date"
+msgstr "首个日期"
+
 msgid "First invoice"
 msgstr "第一份发票"
 
@@ -14607,6 +14672,9 @@ msgstr "四眼原则强制执行已启用"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "截至 {promised} 的可用库存仅为 {free}。"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "每周可用于承诺给新销售订单的可用库存，仅计入实际订单和工单——即虚线阶梯线。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"
@@ -15400,8 +15468,8 @@ msgstr "保留凭证作为需要修正的警告"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "在 <0>项目 → 审批</0>的计费选项卡上暂停、下达、注销或重新定价物料。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "存放已组装的套件。默认存储单元为套件架的物料属于上线供料的套件。套件架不能设为线边。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "存放已组装好的套件，直到工位需要时再取用。套件架不能设为线边。"
 
 msgid "Holiday"
 msgstr "假期"
@@ -17101,6 +17169,9 @@ msgstr "订单{orderId}的工单: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生产中的工单"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "所需工单"
 
@@ -17143,6 +17214,9 @@ msgstr "凭证"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "在此日期或之前日期的凭证被视为已锁定。当两者都存在时，与提供商报告的锁定日期合并。"
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "仅一个"
@@ -18045,8 +18119,14 @@ msgstr "列表视图"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "列表同时连接到{0}和{1}，因此此步骤无法判断要在哪一个上重复。仅在其中一个上保留列表。"
 
+msgid "Live"
+msgstr "生效中"
+
 msgid "Live on Carbon"
 msgstr "在 Carbon 上线"
+
+msgid "Live record"
+msgstr "生效中的记录"
 
 msgid "Live reloading"
 msgstr "实时重新加载"
@@ -18217,6 +18297,12 @@ msgstr "前瞻（周）"
 msgid "Look back (weeks)"
 msgstr "回顾（周）"
 
+msgid "Loose kit"
+msgstr "散装套件"
+
+msgid "Loose Kit"
+msgstr "散装套件"
+
 msgid "Loss on Disposal"
 msgstr "处置亏损"
 
@@ -18346,6 +18432,9 @@ msgstr "MACRS资产类别"
 
 msgid "Made"
 msgstr "已生产"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
@@ -18819,6 +18908,9 @@ msgstr "原材料预选已启用"
 
 msgid "Material Properties"
 msgstr "原材料属性"
+
+msgid "Material Purchases"
+msgstr "物料采购"
 
 msgid "Material Quantity"
 msgstr "原材料数量"
@@ -21678,6 +21770,9 @@ msgstr "没有需要库存的物料"
 msgid "Nothing owed"
 msgstr "没有欠任何东西"
 
+msgid "Nothing recorded."
+msgstr "暂无记录。"
+
 msgid "Nothing scheduled — add a station below."
 msgstr "未安排任何事项——在下方添加工位。"
 
@@ -23668,6 +23763,9 @@ msgstr "固定"
 msgid "Pin {0}"
 msgstr "固定{0}"
 
+msgid "Pin {label}"
+msgstr "固定{label}"
+
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
 
@@ -24428,6 +24526,9 @@ msgstr "生产数量"
 msgid "Production Quantity"
 msgstr "生产数量"
 
+msgid "Production Record"
+msgstr "生产记录"
+
 msgid "Production settings updated"
 msgstr "生产设置已更新"
 
@@ -24499,6 +24600,9 @@ msgid "Project Control"
 msgstr "项目控制"
 
 msgid "Project element"
+msgstr "项目要素"
+
+msgid "Project Element"
 msgstr "项目要素"
 
 msgid "Project elements"
@@ -25752,6 +25856,9 @@ msgstr "记录在此校准期间调整了量具；影响校准周期的重新计
 msgid "Recorded the customer's answer"
 msgstr "已记录客户的答复"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "记录的值按记录内容打印，无法编辑。"
+
 msgid "Records"
 msgstr "记录"
 
@@ -26396,6 +26503,9 @@ msgstr "重新排序{itemName}"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "在{listLabel}中重新排序{itemName}"
 
+msgid "Reorder {label}"
+msgstr "重新排序{label}"
+
 msgid "Reorder Group"
 msgstr "重新排序组"
 
@@ -26488,6 +26598,9 @@ msgstr "替换订单"
 
 msgid "replacement parts"
 msgstr "替换零件"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "用工单的当前数据替换已评审的快照。"
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "替换PDF将移除此文件上的所有气泡位置。特性行及其值保持不变；您可以在新绘图上重新放置气泡。"
@@ -27222,8 +27335,23 @@ msgstr "评审"
 msgid "Review & create"
 msgstr "查看和创建"
 
+msgid "Review a correction"
+msgstr "评审更正"
+
+msgid "Review again"
+msgstr "再次评审"
+
+msgid "Review Date"
+msgstr "评审日期"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "评审每个物料的更改，然后确认——发布无法撤销。"
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "工单完成后，评审将重新打开，以便在下一版本中进行修正。"
+
+msgid "Review opens when the Job is completed."
+msgstr "工单完成后即开启评审。"
 
 msgid "Review Status"
 msgstr "评审状态"
@@ -27234,11 +27362,20 @@ msgstr "请先评审您工时表的变更"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "评审期间的资产负债表和利润表，并确认数字正确。这是手动签核——一旦您评审完毕即标记为完成。"
 
+msgid "Review the record to make a correction as the next version."
+msgstr "评审记录，以下一版本的形式进行更正。"
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "应用前评审建议的匹配。这些是最佳猜测——确认每个匹配正确。"
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "评审下方的警告，然后过账计数以应用调整。"
+
+msgid "Reviewed"
+msgstr "已评审"
+
+msgid "Reviewed By"
+msgstr "评审人"
 
 msgid "Reviewer"
 msgstr "评审人"
@@ -27874,6 +28011,9 @@ msgstr "已保存的视图"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "已保存。留空则保留原值"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "将记录保存为等待确认的版本。"
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29524,6 +29664,9 @@ msgstr "显示每月收入"
 msgid "Show more"
 msgstr "显示更多"
 
+msgid "Show on this document"
+msgstr "在此文件中显示"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "显示一个楼层和办公室都信任的库存数字"
 
@@ -29640,6 +29783,9 @@ msgstr "登录代码"
 
 msgid "Sign-in failed. Try again."
 msgstr "登录失败。请重试。"
+
+msgid "Sign-off"
+msgstr "签核"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "在进入下一步骤前进行签署评审"
@@ -30684,8 +30830,15 @@ msgstr "摘要"
 msgid "Sunday"
 msgstr "星期日"
 
+msgid "Superseded"
+msgstr "已被取代"
+
 msgid "Superseded By"
 msgstr "被替代为"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "已被版本 {0} 取代，取代日期 {supersededOn}"
 
 msgid "Supersedes"
 msgstr "取代"
@@ -30983,8 +31136,8 @@ msgstr "供应/需求"
 msgid "Supply & Demand"
 msgstr "供应与需求"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} 周供需图表：预计库存起始为 {start}，结束为 {end}，最低为 {lowest}。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "供需图，覆盖 {weeks} 周：预计现有库存从 {start} 开始，到 {end} 结束，最低为 {lowest}；本周可用承诺量为 {free}。"
 
 msgid "Supply and demand chart: no data."
 msgstr "供需图表：暂无数据。"
@@ -31877,6 +32030,9 @@ msgstr "承包商的预计每周可用时间，仅供参考。排程不会将承
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "此批次/序列号的修正有效期；更改后，现有库存会根据保质期政策重新评估。"
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "更正将成为下一版本。已确认的版本保持不变。"
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "项目小时的成本等级，例如工程师 II，具有有效期的按小时成本率，在过账时对时间进行定价。"
 
@@ -32259,6 +32415,10 @@ msgstr "该列表中的物料没有可提取的字段。"
 msgid "The items in that list have no reading as text."
 msgstr "该列表中的项目无法读取为文本。"
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "版本 {0} 确认后，工单发生了变更"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "工单在没有工作的情况下关闭。已有工作时数或已发出零件的工单无法取消。"
 
@@ -32615,6 +32775,9 @@ msgstr "计划行动被分配给的个人：该地点的物料负责人，否则
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "合同的计划发票，从其行按计费频率、对齐和时间切割；当合同处于草稿状态时，您可以更改、添加和删除发票，只要每行仍然计费其全额。"
+
+msgid "The planning data could not be loaded"
+msgstr "无法加载计划数据"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "计划组对此物料没有未结采购订单或工单。"
@@ -33358,6 +33521,9 @@ msgstr "此部门在 {locationName} 没有工作中心。选择另一个部门�
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "此部门在此地点没有工作中心。选择另一个部门或地点。"
 
+msgid "This document cannot print this layout."
+msgstr "此文件无法打印此布局。"
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "此下载链接已过期。请索取新链接。"
 
@@ -33698,6 +33864,9 @@ msgstr "无法打开此版本"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "此版本为草稿。发布后将其设为启用，并归档当前启用的版本。"
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "此版本保留用于历史记录，不是有效记录。"
 
 msgid "This version is published"
 msgstr "此版本已发布"
@@ -34040,9 +34209,6 @@ msgstr "切换"
 
 msgid "Toggle break active"
 msgstr "切换休息启用"
-
-msgid "Toggle column"
-msgstr "切换列"
 
 msgid "Toggle dark/light mode"
 msgstr "切换深色/浅色模式"
@@ -34929,6 +35095,9 @@ msgstr "取消拣选 {0}"
 msgid "Unpin {0}"
 msgstr "取消固定{0}"
 
+msgid "Unpin {label}"
+msgstr "取消固定{label}"
+
 msgid "Unposted Documents"
 msgstr "未过账文档"
 
@@ -35557,6 +35726,9 @@ msgstr "版本 {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "版本{0}现已发布，将被替换。"
+
+msgid "Version {version} confirmed"
+msgstr "版本 {version} 已确认"
 
 msgid "Version published"
 msgstr "版本已发布"

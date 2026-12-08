@@ -11,8 +11,10 @@ test.describe("purchasing.planning", () => {
     const part = await carbon.part.create();
     await part.reorderAt({ point: 10, quantity: 25 });
 
+    await part.recalculatePlanning();
+
     // None in stock is under the reorder point of 10, and one order of 25
     // lifts it above.
-    await part.assert.isSuggestedAnOrderOf(25);
+    await part.assert.isPlanned("purchasing", /^Order 25$/);
   });
 });

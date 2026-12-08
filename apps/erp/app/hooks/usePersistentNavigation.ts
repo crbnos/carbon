@@ -102,7 +102,9 @@ export function usePersistentNavigation(
     if (!enabled || !identity) return;
     if (restoredFor.current !== identity) {
       restoredFor.current = identity;
-      if (location.pathname === path.to.authenticatedRoot) {
+      // Only a bare home: a link with a query asks for something there (an
+      // email's ?account=notifications opens account settings over it).
+      if (location.pathname === path.to.authenticatedRoot && !location.search) {
         const saved = readLastPage(identity);
         if (saved && saved !== path.to.authenticatedRoot) {
           navigate(saved, { replace: true });

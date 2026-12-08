@@ -34,6 +34,8 @@ export const TestRegistry = {
     "salesOrder.addLine",
     "salesOrder.confirm",
     "salesOrder.ship",
+    "serviceJob.addEstimateLine",
+    "serviceJob.logTime",
     "shipment.invoice",
     "shipment.post",
     "submit",
@@ -55,37 +57,57 @@ export const TestRegistry = {
   /** A `ValidatedForm`. */
   form: [
     "accounting.activation",
+    "apiKey",
     "approvalRule",
+    "changeNotice",
+    "changeNotice.affectedItem",
     "contract",
+    "contract.cancel",
+    "contractLine.build",
     "customer",
     "customer.contact",
     "customer.location",
+    "customerPortal",
     "customerType",
+    "demandForecast",
+    "employee",
+    "employee.access",
+    "employeeType",
     "fixedAsset",
     "fixedAsset.capitalize",
     "fixedAsset.register",
+    "group",
     "inspectionPlan",
+    "inventoryAdjustment",
+    "issue.association",
     "itemPostingGroup",
     "job",
     "job.bulk",
     "job.complete",
     "job.material",
     "job.operation",
+    "kanban",
     "lease",
     "lease.asset",
     "location",
     "login",
+    "maintenanceDispatch",
     "memo",
+    "method.material",
     "onboarding.company",
     "onboarding.user",
+    "operation.issue",
     "operation.quantity",
+    "operation.step",
     "part",
     "part.costing",
     "part.inspection",
     "part.planning",
     "part.purchasing",
+    "part.supersession",
     "payment",
     "process",
+    "project",
     "purchaseInvoice",
     "purchaseInvoice.delivery",
     "purchaseInvoice.line",
@@ -94,9 +116,22 @@ export const TestRegistry = {
     "quote",
     "quote.line",
     "rentalAgreement",
+    "salesInvoice",
+    "salesInvoice.line",
     "salesOrder",
     "salesOrder.line",
     "service",
+    "settings.deliveryDateControl",
+    "settings.incompletePickingListPolicy",
+    "settings.leasePolicy",
+    "settings.returnPickedMaterialTiming",
+    "serviceJob",
+    "serviceJob.estimateLine",
+    "serviceJob.time",
+    "sso.connection",
+    "sso.domain",
+    "stockTransfer.line",
+    "storageType",
     "storageUnit",
     "supplier",
     "supplier.contact",
@@ -104,6 +139,7 @@ export const TestRegistry = {
     "supplierQuote",
     "supplierQuote.line",
     "supplierType",
+    "training",
     "warehouseTransfer",
     "warehouseTransfer.line",
     "workCenter"
@@ -135,9 +171,14 @@ export function getTestId<
 
 /**
  * Set on `<html>` by `AppState` in @carbon/react. `hydrated` is there once the
- * page is hydrated. A test reads whether the app is idle from React Router's
- * own state, and whether a save ended from `aria-busy` (`ui.ts`).
+ * page is hydrated. `location` holds the key of the location React last put on
+ * screen: React Router changes the URL and goes idle before React commits the
+ * page, which it renders in a transition, so until the two keys match the page
+ * still shows the last one. A test reads whether the app is idle from React
+ * Router's own state and this, and whether a save ended from `aria-busy`
+ * (`ui.ts`).
  */
 export const appStateAttributes = {
-  hydrated: "data-app-hydrated"
+  hydrated: "data-app-hydrated",
+  location: "data-app-location"
 } as const;

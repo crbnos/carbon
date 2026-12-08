@@ -109,6 +109,12 @@ export default function TravelerRoute() {
             auto={result.auto}
           />
         )}
+        {result.kind === "start" && (
+          <MesEmptyState
+            className="h-full"
+            title={t`Scan this label to start a unit for it`}
+          />
+        )}
         {result.kind === "refuse" && (
           <MesEmptyState className="h-full" title={result.message} />
         )}

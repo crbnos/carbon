@@ -7,7 +7,6 @@ Working files for agents. The code and the schema are the source of truth. These
 | `ds-rules.md`, `docs/` | Design system rules, domain and system docs | The thing they describe exists |
 | `specs/` | Live designs. `implemented/` holds shipped designs, `archived/` superseded ones (see `specs/AGENTS.md`) | Always |
 | `research/` | Competitor and industry surveys | Always |
-| `playbooks/` | Old notes on flows that no test covers whole. Add none | No test replaces it yet |
 | `plans/` | Implementation plans. Working file: commit it on the branch, delete it before the PR is ready (CI checks) | The PR is a draft. An older plan: something names it |
 | `runs/` | Run logs (`runs/*.md`). Working file: commit it on the branch, delete it before the PR is ready (CI checks). `runs/<id>/` holds harness run artifacts (`packages/harness/src/layout.ts`) | The PR is a draft. An older run log: something names it |
 | `reviews/` | Point-in-time reviews. Working file: commit it on the branch, delete it before the PR is ready (CI checks) | The PR is a draft. An older review: something names it |

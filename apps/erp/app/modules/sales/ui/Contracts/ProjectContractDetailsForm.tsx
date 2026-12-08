@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
+import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -136,6 +137,7 @@ const ProjectContractDetailsForm = ({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "contract")}
       method="post"
       action={action}
       validator={customerContractValidator}

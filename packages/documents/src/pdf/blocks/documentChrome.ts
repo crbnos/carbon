@@ -51,7 +51,9 @@ export function documentChrome<E extends readonly TextEntry[]>({
     footerText: { pageLabel: words("page"), ofLabel: words("of") },
     headerOptions: {
       ...DEFAULT_HEADER_OPTIONS,
-      ...(headerSectionId ? (sections[headerSectionId]?.config ?? {}) : {})
+      ...(headerSectionId ? (sections[headerSectionId]?.config ?? {}) : {}),
+      // One document's header parts (Edit document) win over the company's header.
+      ...settings.headerOptions
     },
     headerContent: sectionContent(headerSectionId),
     footerContent: sectionContent(footerSectionId),

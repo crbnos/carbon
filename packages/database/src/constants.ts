@@ -420,6 +420,7 @@ export const Constants = {
         "Post and Email",
         "Post and Send via Stripe"
       ],
+      itemAutoCreateJobs: ["Off", "Create", "Create and release"],
       itemCostingMethod: ["Standard", "Average", "LIFO", "FIFO"],
       itemLedgerDocumentType: [
         "Sales Shipment",
@@ -794,6 +795,7 @@ export const Constants = {
       processAbilityPolicy: ["Warn", "Block"],
       productionEventType: ["Setup", "Labor", "Machine"],
       productionQuantityType: ["Rework", "Scrap", "Production"],
+      productionRecordStatus: ["Reviewed", "Confirmed", "Superseded"],
       projectBaselineSource: ["Manual", "Milestone", "Change Request"],
       projectBillableItemStatus: [
         "Unbilled",

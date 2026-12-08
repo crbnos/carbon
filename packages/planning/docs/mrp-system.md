@@ -22,7 +22,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- One browser test recalculates Material Planning (`tests/e2e/purchasing/planning.e2e.ts`). None covers the drawers, Apply or Order.
+- Browser tests recalculate Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order) and `tests/e2e/items/supersession.e2e.ts`. None covers the drawers, Apply or Order.
 
 ## Rules no test proves yet
 
@@ -70,7 +70,7 @@ cd tests && pnpm exec vitest list integration/planning
 - purchasing — one PO per supplier per week (`findPlanningPurchaseOrder`).
 - projects — a Transfer action becomes a Draft transfer (`applyTransferPlanningActions`); pegs follow the order (`moveActionPegsToSupply`).
 - inventory — on-hand is `itemStockQuantities` less `quantityNonNettable`.
-- items — the item chart reads the live open lines (`bucketSupplyByPeriod`).
+- items — the item chart reads the live open lines (`bucketSupplyByPeriod`) and the free stock per week (`freeStockByWeek`, from `@carbon/planning`'s promising reads).
 - @carbon/ee — pegging, injected as `planningGroupMrpDeps`.
 - @carbon/jobs — the cron (`mrpFunction`).
 

@@ -851,6 +851,7 @@ export async function carbon({
   if (precompress && !(command && mode)) {
     throw new Error("carbon({ precompress }) needs the config's command and mode");
   }
+  const testBuild = process.env.CARBON_TEST_BUILD === "1";
   const { lingui } = await import("@lingui/vite-plugin");
   return [
     stackActivity(),
@@ -860,13 +861,32 @@ export async function carbon({
     dropStalledHmrClients(),
     linguiWithoutIdQuery(lingui({ macroTransform: true })),
     splitServer && splitServerByPackage(),
-    precompress && precompressedAssets({ command, mode }),
+    precompress && !testBuild && precompressedAssets({ command, mode }),
+    testBuild && testBuildOptions(),
     locales && ariaLocales(),
     ...Object.entries(clientOnly).map(([specifier, file]) =>
       clientOnlyAlias(specifier, file)
     ),
     serverOnly(SERVER_ONLY),
   ].filter(Boolean);
+}
+
+/**
+ * A build only the browser tests serve (CARBON_TEST_BUILD=1, which `crbn test`
+ * and CI's browser tests set): no brotli copies, no minifying and no gzip
+ * sizes in the report, none of which a test on localhost uses. The ERP built
+ * in 36 s this way and 67 s for production; brotli at quality 11 was most of
+ * the difference.
+ *
+ * @returns {import("vite").Plugin}
+ */
+function testBuildOptions() {
+  return {
+    name: "carbon:test-build",
+    config: () => ({
+      build: { minify: false, reportCompressedSize: false }
+    })
+  };
 }
 
 // react-aria ships strings for ~34 locales; keep the ones the app translates.

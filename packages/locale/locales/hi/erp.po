@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# दिन का अतिरिक्त समय} 
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# दिन की कमी} other {# दिन की कमी}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# दिन} other {# दिन}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# दिन} other {# दिन}} गुजरे {due}"
@@ -902,6 +906,9 @@ msgstr "{assigned, plural, one {# कार्य दिवस के लिए 
 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {# कार्य दिवस के लिए असाइन किया गया} other {# कार्य दिवस के लिए असाइन किए गए}}; {skipped, plural, one {# दिन पहले से ही बुक या बंद रखा गया था} other {# दिन पहले से ही बुक या बंद रखे गए थे}}"
+
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
@@ -1879,6 +1886,9 @@ msgstr "एक पूर्ण नौकरी का आउटपुट, नौ
 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "एक उपभोग्य सामग्री एक भौतिक आइटम है जो एक पार्ट बनाने के लिए उपयोग की जाती है जिसे कई जॉब में उपयोग किया जा सकता है"
+
+msgid "A container of loose parts, scrapped one by one"
+msgstr "लूज़ पार्ट्स का कंटेनर, जिन्हें एक-एक करके स्क्रैप किया जाता है"
 
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "एक अनुबंध पंक्ति पर एक अनुबंध पंक्ति आइटम संख्या: 4 अंक, जैसे 0001। एक परियोजना बिलिंग चालान प्रति CLIN एक अलग राशि दिखाता है।"
@@ -3141,6 +3151,10 @@ msgstr "ACWP"
 
 msgid "Add"
 msgstr "जोड़ें"
+
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0} जोड़ें"
 
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
@@ -5608,6 +5622,9 @@ msgstr "स्वचालित-निर्माण"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} स्वतः बनाएँ"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "स्वचालित रूप से उत्पन्न QR कोड"
 
@@ -5686,6 +5703,9 @@ msgstr "बिज़नेस प्लान पर उपलब्ध"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "उपलब्ध या होल्ड पर सीरियल और बैच। उपलब्ध वाले निरीक्षण का निपटारा होने तक होल्ड पर चले जाते हैं।"
+
+msgid "Available to promise"
+msgstr "वादे हेतु उपलब्ध"
 
 msgid "Avatar style"
 msgstr "अवतार शैली"
@@ -5906,6 +5926,9 @@ msgstr "बैच नंबर हाथ से दर्ज किए जात
 
 msgid "Batch numbers are generated"
 msgstr "बैच नंबर स्वतः जनरेट होते हैं"
+
+msgid "Batch or Serial"
+msgstr "बैच या सीरियल"
 
 msgid "Batch or Serial Number"
 msgstr "बैच या सीरियल नंबर"
@@ -7106,6 +7129,9 @@ msgstr "स्थिति बदलें"
 msgid "Change status"
 msgstr "स्थिति बदलें"
 
+msgid "Change status of {taskName}"
+msgstr "{taskName} की स्थिति बदलें"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "आइटम प्रकार बदलें (जैसे भाग, सामग्री, उपकरण, आदि)"
 
@@ -7348,6 +7374,9 @@ msgstr "एक बैच नंबर चुनें"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "एक साथ चल सकने वाले ऑपरेशन देखने के लिए एक बैच योग्य प्रक्रिया चुनें।"
+
+msgid "Choose a CSV file"
+msgstr "CSV फ़ाइल चुनें"
 
 msgid "Choose a customer"
 msgstr "एक ग्राहक चुनें"
@@ -7859,6 +7888,9 @@ msgstr "कंपनी डिफ़ॉल्ट ({companyLabel})"
 msgid "Company default updated"
 msgstr "कंपनी डिफ़ॉल्ट अपडेट किया गया"
 
+msgid "Company details"
+msgstr "कंपनी विवरण"
+
 msgid "Company Email"
 msgstr "कंपनी का ईमेल"
 
@@ -8201,6 +8233,9 @@ msgstr "हटाने की पुष्टि करें"
 msgid "Confirm disconnect"
 msgstr "डिस्कनेक्ट की पुष्टि करें"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "पुष्टि करने पर यह संस्करण फ़्रीज़ हो जाता है। इसके बाद कोई इसे बदल या हटा नहीं सकता।"
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "अपनी कंपनी कैसे चलती है यह पुष्टि करें और स्कोप को लॉक करें।"
 
@@ -8218,6 +8253,18 @@ msgstr "मैपिंग की पुष्टि करें"
 
 msgid "Confirm Skip"
 msgstr "छोड़ने की पुष्टि करें"
+
+msgid "Confirm version {version}"
+msgstr "संस्करण {version} की पुष्टि करें"
+
+msgid "Confirmation Date"
+msgstr "पुष्टि तिथि"
+
+msgid "Confirmed"
+msgstr "पुष्टि की गई"
+
+msgid "Confirmed By"
+msgstr "पुष्टिकर्ता"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "पुष्टि की गई आने वाली स्टॉक — खरीद और उत्पादन आदेश (बार शून्य से ऊपर)।"
@@ -8881,6 +8928,9 @@ msgstr "सुधार"
 msgid "Correction {correctionNumber}"
 msgstr "सुधार {correctionNumber}"
 
+msgid "Correction reason"
+msgstr "सुधार का कारण"
+
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
 msgstr "सुधार: {0}"
@@ -9288,6 +9338,9 @@ msgstr "एक समस्या बनाएँ"
 msgid "Create and approve purchase orders"
 msgstr "क्रय आदेश बनाएँ और अनुमोदित करें"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "ऑडिट ट्रेल प्रविष्टियां बनाएं"
 
@@ -9439,6 +9492,9 @@ msgstr "द्वारा बनाया गया"
 
 msgid "Created By"
 msgstr "द्वारा बनाया गया"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "परिवर्तन सूचना कार्रवाई बनाई गई"
@@ -9665,6 +9721,9 @@ msgstr "क्रॉप क्षेत्र: बाएँ से {0}%, ऊप�
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "क्रॉप आकार: चौड़ाई {0}%, ऊँचाई {1}%। तीर कुंजियों से इसका आकार बदलें।"
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV कॉलम"
@@ -13020,6 +13079,9 @@ msgstr "पर्यावरणीय"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "उपकरण"
+
 msgid "Equity"
 msgstr "इक्विटी"
 
@@ -14349,6 +14411,9 @@ msgstr "पक्का करें"
 msgid "First {count}"
 msgstr "पहले {count}"
 
+msgid "First Date"
+msgstr "पहली तिथि"
+
 msgid "First invoice"
 msgstr "पहला चालान"
 
@@ -14607,6 +14672,9 @@ msgstr "चार-आंखें प्रवर्तन सक्षम क�
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} तक मुक्त स्टॉक केवल {free} है।"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "हर सप्ताह का वह उपलब्ध स्टॉक जिसे किसी नए विक्रय आदेश के लिए देने का वादा किया जा सकता है, जिसमें केवल असली ऑर्डर और जॉब गिने जाते हैं — डैश वाली स्टेप लाइन।"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "पुरानी प्रणाली को फ्रीज करें, कोई नया लेनदेन नहीं"
@@ -15400,8 +15468,8 @@ msgstr "जर्नल को ठीक करने के लिए एक �
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "होल्ड, रिलीज़, हटाएँ या <0>परियोजना → अनुमोदन</0> में आइटम को फिर से मूल्य दें, बिलिंग टैब पर।"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "बने हुए किट रखता है। जिस आइटम की डिफ़ॉल्ट भंडारण इकाई किट रैक है, वह लाइन फ़ीड पर एक किट है। किट रैक लाइनसाइड नहीं हो सकता।"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "यहाँ तैयार किट रखे जाते हैं, जो किसी स्टेशन को ज़रूरत पड़ने तक यहीं पड़े रहते हैं। किट रैक को लाइनसाइड पर नहीं रखा जा सकता।"
 
 msgid "Holiday"
 msgstr "छुट्टी"
@@ -17101,6 +17169,9 @@ msgstr "{orderId} के लिए जॉब: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "आवश्यक जॉब"
 
@@ -17143,6 +17214,9 @@ msgstr "जर्नल"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "इस तारीख को या इससे पहले दिनांकित जर्नल को लॉक माना जाता है। दोनों मौजूद होने पर प्रदाता द्वारा रिपोर्ट की गई लॉक तारीख के साथ मर्ज किया जाता है।"
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "बस एक"
@@ -18045,8 +18119,14 @@ msgstr "सूची दृश्य"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "सूचियां दोनों {0} और {1} में वायर्ड हैं, इसलिए यह चरण नहीं बता सकता कि किस पर दोहराना है। एक सूची को केवल एक पर छोड़ें।"
 
+msgid "Live"
+msgstr "लाइव"
+
 msgid "Live on Carbon"
 msgstr "Carbon पर लाइव"
+
+msgid "Live record"
+msgstr "लाइव रिकॉर्ड"
 
 msgid "Live reloading"
 msgstr "लाइव रीलोडिंग"
@@ -18217,6 +18297,12 @@ msgstr "आगे देखें (सप्ताह)"
 msgid "Look back (weeks)"
 msgstr "पीछे देखें (सप्ताह)"
 
+msgid "Loose kit"
+msgstr "लूज़ किट"
+
+msgid "Loose Kit"
+msgstr "लूज़ किट"
+
 msgid "Loss on Disposal"
 msgstr "निपटान पर हानि"
 
@@ -18346,6 +18432,9 @@ msgstr "MACRS संपत्ति वर्ग"
 
 msgid "Made"
 msgstr "बनाया गया"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"
@@ -18819,6 +18908,9 @@ msgstr "सामग्री पूर्व-चयन सक्षम कि�
 
 msgid "Material Properties"
 msgstr "सामग्री गुण"
+
+msgid "Material Purchases"
+msgstr "सामग्री की खरीद"
 
 msgid "Material Quantity"
 msgstr "सामग्री की मात्रा"
@@ -21678,6 +21770,9 @@ msgstr "किसी को स्टॉक की आवश्यकता न�
 msgid "Nothing owed"
 msgstr "कुछ भी बकाया नहीं"
 
+msgid "Nothing recorded."
+msgstr "कुछ भी दर्ज नहीं।"
+
 msgid "Nothing scheduled — add a station below."
 msgstr "कुछ भी शेड्यूल नहीं किया गया — नीचे एक स्टेशन जोड़ें।"
 
@@ -23668,6 +23763,9 @@ msgstr "पिन"
 msgid "Pin {0}"
 msgstr "{0} को पिन करें"
 
+msgid "Pin {label}"
+msgstr "{label} को पिन करें"
+
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
 
@@ -24428,6 +24526,9 @@ msgstr "उत्पादन मात्रा"
 msgid "Production Quantity"
 msgstr "उत्पादन मात्रा"
 
+msgid "Production Record"
+msgstr "उत्पादन रिकॉर्ड"
+
 msgid "Production settings updated"
 msgstr "उत्पादन सेटिंग्स अपडेट की गई"
 
@@ -24499,6 +24600,9 @@ msgid "Project Control"
 msgstr "प्रोजेक्ट नियंत्रण"
 
 msgid "Project element"
+msgstr "प्रोजेक्ट तत्व"
+
+msgid "Project Element"
 msgstr "प्रोजेक्ट तत्व"
 
 msgid "Project elements"
@@ -25752,6 +25856,9 @@ msgstr "दर्ज किया गया कि इस अंशांकन 
 msgid "Recorded the customer's answer"
 msgstr "ग्राहक के उत्तर को दर्ज किया गया"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "दर्ज किए गए मान वैसे ही प्रिंट होते हैं जैसे लॉग किए गए थे और उन्हें संपादित नहीं किया जा सकता।"
+
 msgid "Records"
 msgstr "रिकॉर्ड"
 
@@ -26396,6 +26503,9 @@ msgstr "{itemName} का क्रम बदलें"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "{listLabel} में {itemName} का क्रम बदलें"
 
+msgid "Reorder {label}"
+msgstr "{label} का क्रम बदलें"
+
 msgid "Reorder Group"
 msgstr "समूह को पुनः क्रमित करें"
 
@@ -26488,6 +26598,9 @@ msgstr "प्रतिस्थापन आदेश"
 
 msgid "replacement parts"
 msgstr "प्रतिस्थापन पार्ट्स"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "समीक्षित स्नैपशॉट को जॉब के वर्तमान डेटा से बदल देता है।"
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF को बदलने से इस दस्तावेज़ पर सभी बैलून प्लेसमेंट हटा दिए जाते हैं। विशेषता पंक्तियां और उनके मान रहते हैं; आप नए चित्र पर फिर से बैलून रख सकते हैं।"
@@ -27222,8 +27335,23 @@ msgstr "समीक्षा"
 msgid "Review & create"
 msgstr "समीक्षा और बनाएं"
 
+msgid "Review a correction"
+msgstr "सुधार की समीक्षा करें"
+
+msgid "Review again"
+msgstr "फिर से समीक्षा करें"
+
+msgid "Review Date"
+msgstr "समीक्षा तिथि"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "प्रत्येक आइटम के परिवर्तनों की समीक्षा करें, फिर पुष्टि करें — जारी करना वापस नहीं किया जा सकता।"
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "जॉब पूरा होने पर समीक्षा फिर से खुल जाती है, ताकि अगले संस्करण में सुधार किया जा सके।"
+
+msgid "Review opens when the Job is completed."
+msgstr "जॉब पूर्ण होने पर समीक्षा खुलती है।"
 
 msgid "Review Status"
 msgstr "समीक्षा स्थिति"
@@ -27234,11 +27362,20 @@ msgstr "पहले अपने समय पत्र के परिवर�
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "अवधि के तुलन पत्र और आय विवरण की समीक्षा करें और पुष्टि करें कि आंकड़े सही दिखते हैं। यह एक मैनुअल हस्ताक्षर बंद है — समीक्षा के बाद इसे पूरा करें।"
 
+msgid "Review the record to make a correction as the next version."
+msgstr "अगले संस्करण के रूप में सुधार करने के लिए रिकॉर्ड की समीक्षा करें।"
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "लागू करने से पहले सुझाए गए मिलानों की समीक्षा करें। ये एक सर्वोत्तम अनुमान हैं — प्रत्येक की पुष्टि करें कि यह सही है।"
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "नीचे दी गई चेतावनियों की समीक्षा करें, फिर समायोजन लागू करने के लिए गणना पोस्ट करें।"
+
+msgid "Reviewed"
+msgstr "समीक्षित"
+
+msgid "Reviewed By"
+msgstr "समीक्षक"
 
 msgid "Reviewer"
 msgstr "समीक्षक"
@@ -27874,6 +28011,9 @@ msgstr "सहेजे गए दृश्य"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "सहेजा गया। रखने के लिए खाली छोड़ें"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "रिकॉर्ड को एक ऐसे संस्करण के रूप में सहेजता है जो पुष्टि की प्रतीक्षा करता है।"
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -29524,6 +29664,9 @@ msgstr "मासिक राजस्व दिखाएं"
 msgid "Show more"
 msgstr "और दिखाएँ"
 
+msgid "Show on this document"
+msgstr "इस दस्तावेज़ पर दिखाएँ"
+
 msgid "Show one inventory number the floor and office both trust"
 msgstr "एक इन्वेंटरी नंबर दिखाएं जिस पर फ्लोर और ऑफिस दोनों को विश्वास है"
 
@@ -29640,6 +29783,9 @@ msgstr "साइन-इन कोड"
 
 msgid "Sign-in failed. Try again."
 msgstr "साइन-इन विफल। फिर से कोशिश करें।"
+
+msgid "Sign-off"
+msgstr "अनुमोदन"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "अगले चरण में जाने से पहले साइन-ऑफ समीक्षा"
@@ -30684,8 +30830,15 @@ msgstr "सारांश"
 msgid "Sunday"
 msgstr "रविवार"
 
+msgid "Superseded"
+msgstr "प्रतिस्थापित"
+
 msgid "Superseded By"
 msgstr "द्वारा प्रतिस्थापित"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn} को संस्करण {0} द्वारा प्रतिस्थापित"
 
 msgid "Supersedes"
 msgstr "अधिक्रमण करता है"
@@ -30983,8 +31136,8 @@ msgstr "आपूर्ति / मांग"
 msgid "Supply & Demand"
 msgstr "आपूर्ति और मांग"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} सप्ताहों पर आपूर्ति और मांग चार्ट: अनुमानित हाथ में स्टॉक {start} से शुरू होकर {end} पर समाप्त, न्यूनतम {lowest}।"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} सप्ताह का आपूर्ति और मांग चार्ट: हाथ में अनुमानित स्टॉक {start} से शुरू होकर {end} पर समाप्त होता है, सबसे कम {lowest}; इस सप्ताह {free} वादे हेतु उपलब्ध।"
 
 msgid "Supply and demand chart: no data."
 msgstr "आपूर्ति और मांग चार्ट: कोई डेटा नहीं।"
@@ -31877,6 +32030,9 @@ msgstr "ठेकेदार की अपेक्षित साप्ता
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "इस लॉट/सीरीज़ के लिए सही की गई समाप्ति तिथि; परिवर्तन के बाद मौजूदा ऑन-हैंड स्टॉक को शेल्फ-लाइफ नीति के विरुद्ध पुनः मूल्यांकन किया जाता है।"
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "सुधार अगला संस्करण बन जाता है। पुष्टि किया गया संस्करण जैसा है वैसा ही रहता है।"
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "एक परियोजना घंटे की लागत वर्ग, जैसे इंजीनियर II, एक प्रभावी-तारीख वाली लागत दर प्रति घंटे के साथ जो समय को मूल्य देता है जब यह पोस्ट होता है।"
 
@@ -32259,6 +32415,10 @@ msgstr "उस सूची में आइटम्स के पास ले
 msgid "The items in that list have no reading as text."
 msgstr "उस सूची के आइटम को टेक्स्ट के रूप में नहीं पढ़ा जा सकता।"
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "संस्करण {0} की पुष्टि होने के बाद जॉब बदल गया"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "यह जॉब बिना कार्य के बंद हो जाता है। समय प्रविष्टियों या जारी किए गए पार्ट्स वाली जॉब को रद्द नहीं किया जा सकता है।"
 
@@ -32615,6 +32775,9 @@ msgstr "वह व्यक्ति जिसे योजना कार्�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "अनुबंध के योजनाबद्ध चालान, बिलिंग आवृत्ति, संरेखण और समय द्वारा इसकी पंक्तियों से काटे गए; जबकि अनुबंध एक ड्राफ्ट है, आप चालान बदल सकते हैं, जोड़ सकते हैं और हटा सकते हैं, जब तक प्रत्येक पंक्ति अभी भी अपनी पूर्ण राशि को बिल करती है।"
+
+msgid "The planning data could not be loaded"
+msgstr "योजना का डेटा लोड नहीं हो सका"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "योजना समूह के पास इस आइटम के लिए कोई खुला क्रय आदेश या जॉब नहीं है।"
@@ -33358,6 +33521,9 @@ msgstr "इस विभाग के पास {locationName} पर कोई 
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "इस विभाग के पास इस स्थान पर कोई वर्क सेंटर नहीं है। किसी अन्य विभाग या स्थान को चुनें।"
 
+msgid "This document cannot print this layout."
+msgstr "यह दस्तावेज़ यह लेआउट प्रिंट नहीं कर सकता।"
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "यह डाउनलोड लिंक समाप्त हो गया है। नया लिंक माँगें।"
 
@@ -33698,6 +33864,9 @@ msgstr "यह version खोला नहीं जा सकता"
 
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "यह संस्करण एक ड्राफ्ट है। प्रकाशित करने पर यह सक्रिय हो जाता है और सक्रिय संस्करण संग्रहीत कर दिया जाता है।"
+
+msgid "This version is kept for history. It is not the valid record."
+msgstr "यह संस्करण इतिहास के लिए रखा गया है। यह मान्य रिकॉर्ड नहीं है।"
 
 msgid "This version is published"
 msgstr "यह संस्करण प्रकाशित है"
@@ -34040,9 +34209,6 @@ msgstr "टॉगल करें"
 
 msgid "Toggle break active"
 msgstr "ब्रेक सक्रिय करें/निष्क्रिय करें"
-
-msgid "Toggle column"
-msgstr "कॉलम टॉगल करें"
 
 msgid "Toggle dark/light mode"
 msgstr "डार्क/लाइट मोड टॉगल करें"
@@ -34929,6 +35095,9 @@ msgstr "अनपिक {0}"
 msgid "Unpin {0}"
 msgstr "{0} को अनपिन करें"
 
+msgid "Unpin {label}"
+msgstr "{label} को अनपिन करें"
+
 msgid "Unposted Documents"
 msgstr "अपोस्ट किए गए दस्तावेज़"
 
@@ -35557,6 +35726,9 @@ msgstr "संस्करण {0}"
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "संस्करण {0} अभी प्रकाशित है और प्रतिस्थापित किया जाएगा।"
+
+msgid "Version {version} confirmed"
+msgstr "संस्करण {version} की पुष्टि की गई"
 
 msgid "Version published"
 msgstr "संस्करण प्रकाशित हुआ"

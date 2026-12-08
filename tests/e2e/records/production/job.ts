@@ -3,9 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   expect,
   form,
+  type Made,
+  type RecordContext,
+  TestRecord,
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type {
@@ -16,7 +18,7 @@ import type {
 } from "~/modules/production/production.models";
 import { laterDate } from "../made-up.ts";
 
-const newJob = form<TestFormInput<typeof jobValidator>>("job");
+export const newJob = form<TestFormInput<typeof jobValidator>>("job");
 const newMaterial =
   form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
@@ -26,121 +28,169 @@ export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
   part: { readableId: string };
   quantity: number;
+  /** The day it must be done by; a later date if not said. */
+  dueDate?: string;
 }
 
-export const job = defineRecord({
-  name: "job",
+async function create({ app, ui }: RecordContext, input: JobInput) {
+  await app.goto("/x/job/new");
+  const entered = await ui.save(newJob, {
+    itemId: input.part.readableId,
+    quantity: input.quantity,
+    deadlineType: "Soft Deadline",
+    dueDate: input.dueDate ?? laterDate()
+  });
+  return {
+    id: await ui.recordId("job"),
+    /** As lists name it. */
+    readableId: await ui.title(),
+    entered
+  };
+}
 
-  async create({ app, ui }, input: JobInput) {
-    await app.goto("/x/job/new");
-    const entered = await ui.save(newJob, {
+export class Job extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "job";
+  static readonly create = create;
+
+  private get page() {
+    return `/x/job/${this.made.id}/details`;
+  }
+
+  /** Adds `quantity` of a part from stock to what one of the job takes,
+   *  used at its first operation or at the one described `operation`. */
+  async addMaterial(input: {
+    part: { readableId: string };
+    quantity: number;
+    operation?: string;
+  }) {
+    await this.app.goto(this.page);
+    await this.ui.press("Add Item");
+    if (input.operation) await this.ui.press("Expand Operation");
+    await this.ui.save(newMaterial, {
       itemId: input.part.readableId,
       quantity: input.quantity,
-      deadlineType: "Soft Deadline",
-      dueDate: laterDate()
+      jobOperationId: input.operation
     });
-    return {
-      id: await ui.recordId("job"),
-      /** As lists name it. */
-      readableId: await ui.title(),
-      entered
-    };
-  },
-
-  actions: (job, { app, ui }) => {
-    const page = `/x/job/${job.id}/details`;
-    return {
-      /** Adds `quantity` of a part from stock to what one of the job takes. */
-      async addMaterial(input: {
-        part: { readableId: string };
-        quantity: number;
-      }) {
-        await app.goto(page);
-        await ui.press("Add Item");
-        await ui.save(newMaterial, {
-          itemId: input.part.readableId,
-          quantity: input.quantity
-        });
-      },
-      /** Releases the job to the shop floor. A job needs an operation first. */
-      async release() {
-        await app.goto(page);
-        await ui.action("job.release").tap();
-        await ui.dialog("job.release").submit();
-      },
-      /** Completes the job, putting `quantity` of the part in stock. */
-      async complete(quantity: number) {
-        await app.goto(page);
-        await ui.action("job.complete").tap();
-        await ui.save(completion, { quantityComplete: quantity });
-      },
-      async cancel() {
-        await app.goto(page);
-        await ui.action("job.cancel").tap();
-        await ui.dialog("job.cancel").submit();
-      },
-      /** What its pages must show. */
-      assert: {
-        /** The job's page shows what was `entered`. */
-        async matchesEntered() {
-          await app.goto(page);
-          const { itemId, quantity, deadlineType, dueDate } = job.entered;
-          await ui
-            .properties()
-            .sees(itemId, String(quantity), deadlineType, dueDate);
-        },
-        /** The Forecast, regenerated, has a bar for it. */
-        async isOnTheForecast() {
-          await app.goto("/x/scheduling/forecast");
-          await ui.press("Regenerate", { saves: true });
-          await expect(ui.named(job.readableId)).toBeVisible();
-        },
-        async hasStatus(status: string) {
-          await app.goto(page);
-          await ui.status().sees(status);
-        }
-      }
-    };
   }
-});
+
+  /** Releases the job to the shop floor. A job needs an operation first. */
+  async release() {
+    await this.app.goto(this.page);
+    await this.ui.action("job.release").tap();
+    await this.ui.dialog("job.release").submit();
+  }
+
+  /** Completes the job, putting `quantity` of the part in stock. */
+  async complete(quantity: number) {
+    await this.app.goto(this.page);
+    await this.ui.action("job.complete").tap();
+    await this.ui.save(completion, { quantityComplete: quantity });
+  }
+
+  async cancel() {
+    await this.app.goto(this.page);
+    await this.ui.action("job.cancel").tap();
+    await this.ui.dialog("job.cancel").submit();
+  }
+
+  /** What its pages must show. */
+  readonly assert = {
+    /** The job's page shows what was `entered`. */
+    matchesEntered: async () => {
+      await this.app.goto(this.page);
+      const { itemId, quantity, deadlineType, dueDate } = this.made.entered;
+      await this.ui
+        .properties()
+        .sees(itemId, String(quantity), deadlineType, dueDate);
+    },
+    /** Its materials list `part`, with what it was swapped in for. */
+    takes: async (
+      part: { readableId: string },
+      substitutedFor?: { readableId: string }
+    ) => {
+      await this.app.goto(`/x/job/${this.made.id}/materials`);
+      await this.ui.sees(
+        part.readableId,
+        substitutedFor &&
+          new RegExp(`substituted from ${substitutedFor.readableId}$`)
+      );
+    },
+    hasStatus: async (status: string) => {
+      await this.app.goto(this.page);
+      await this.ui.status().sees(status);
+    },
+    /** The Forecast, regenerated, has a bar for it. */
+    isOnTheForecast: async () => {
+      await this.app.goto("/x/scheduling/forecast");
+      await this.ui.press("Regenerate", { saves: true });
+      await expect(this.ui.named(this.made.readableId)).toBeVisible();
+    },
+    /** Its best case, were it put first in its location's schedule,
+     *  gives the day it would finish. */
+    hasBestCase: async () => {
+      const { ui } = this;
+      await this.app.goto(this.page);
+      await ui.press(`Actions for ${this.made.readableId}`);
+      await ui.press("Best case…");
+      await ui
+        .in("dialog")
+        .sees("Best case projection", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    },
+    /** Its page offers no way to complete it. */
+    cannotBeCompleted: async () => {
+      await this.app.goto(this.page);
+      await expect(this.ui.action("job.complete").locator).toBeDisabled();
+    },
+    /** Its release is held back, naming the materials with no storage
+     *  unit to draw them from. */
+    cannotReleaseWithout: async (materials: string[]) => {
+      await this.app.goto(this.page);
+      await this.ui.action("job.release").tap();
+      const dialog = this.ui.dialog("job.release");
+      await dialog.sees("Missing Storage Units", ...materials);
+      await expect(dialog.action("submit").locator).toBeDisabled();
+    }
+  };
+}
 
 const newJobs = form<TestFormInput<typeof bulkJobValidator>>("job.bulk");
 
+async function createBulkJobs(
+  { app, ui }: RecordContext,
+  {
+    part,
+    ...input
+  }: {
+    part: { id: string; readableId: string };
+    totalQuantity: number;
+    quantityPerJob: number;
+    dueDateOfFirstJob: string;
+    dueDateOfLastJob: string;
+  }
+) {
+  await app.goto("/x/job/new");
+  await ui.press("Many Jobs");
+  await ui.save(newJobs, {
+    itemId: part.readableId,
+    // A job with no deadline has no due date to give.
+    deadlineType: "Soft Deadline",
+    ...input
+  });
+  return { part };
+}
+
 /** Several jobs for one part, made at once. */
-export const bulkJobs = defineRecord({
-  name: "bulkJobs",
+export class BulkJobs extends TestRecord<Made<typeof createBulkJobs>> {
+  static readonly recordName = "bulkJobs";
+  static readonly create = createBulkJobs;
 
-  async create(
-    { app, ui },
-    {
-      part,
-      ...input
-    }: {
-      part: { id: string; readableId: string };
-      totalQuantity: number;
-      quantityPerJob: number;
-      dueDateOfFirstJob: string;
-      dueDateOfLastJob: string;
+  readonly assert = {
+    /** The list shows one job due on each date for the part. */
+    areDue: async (dates: string[]) => {
+      await this.app.goto(
+        `/x/production/jobs?filter=itemId:eq:${this.made.part.id}`
+      );
+      await this.ui.sees(...dates);
     }
-  ) {
-    await app.goto("/x/job/new");
-    await ui.press("Many Jobs");
-    await ui.save(newJobs, {
-      itemId: part.readableId,
-      // A job with no deadline has no due date to give.
-      deadlineType: "Soft Deadline",
-      ...input
-    });
-    return { part };
-  },
-
-  actions: (jobs, { app, ui }) => ({
-    assert: {
-      /** The list shows one job due on each date for the part. */
-      async areDue(dates: string[]) {
-        await app.goto(`/x/production/jobs?filter=itemId:eq:${jobs.part.id}`);
-        await ui.sees(...dates);
-      }
-    }
-  })
-});
+  };
+}

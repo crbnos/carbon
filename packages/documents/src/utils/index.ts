@@ -25,7 +25,10 @@ export {
 export { getQuoteDisplayId } from "./quote";
 export { withRevisionSuffix } from "./revision";
 export { getTaxTotal as getSalesInvoiceTaxTotal } from "./sales-invoice";
-export { getLineTotal as getSalesOrderLineTotal } from "./sales-order";
+export {
+  getLinePartNumber as getSalesOrderLinePartNumber,
+  getLineTotal as getSalesOrderLineTotal
+} from "./sales-order";
 export {
   buildTaxSummary,
   getInvoiceMessages,

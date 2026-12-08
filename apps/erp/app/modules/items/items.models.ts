@@ -62,6 +62,16 @@ export const itemReorderingPolicies = [
   "Maximum Quantity"
 ] as const;
 
+/**
+ * What MRP does with an item's Make suggestions at a location: nothing (they
+ * stay suggestions), make Planned jobs, or make them and release them.
+ */
+export const itemAutoCreateJobsTypes = [
+  "Off",
+  "Create",
+  "Create and release"
+] as const;
+
 export const itemReplenishmentSystems = [
   "Buy",
   "Make",
@@ -759,15 +769,22 @@ export const itemPlanningValidator = z
     planningTimeFenceDays: zfd.numeric(
       z.number().int().min(0).nullable().optional()
     ),
-    // The delivery date check level of this item at this location. Empty =
-    // the company's level (Settings → Sales).
-    deliveryDateControl: zfd.text(z.enum(deliveryDateControlTypes).optional()),
+    // The delivery date check level of this item at this location. null =
+    // the company's level (Settings → Sales); left out = keep the stored
+    // value. A form posts an empty field as left out, so the planning routes
+    // send it as null.
+    deliveryDateControl: zfd.text(
+      z.enum(deliveryDateControlTypes).nullable().optional()
+    ),
     // the ownership ladder's leaf override (spec §P1.3): this item at this
     // location; empty = inherit item group → location → company default
     responsibleEmployee: zfd.text(z.string().optional()),
     // Projects Phase 2b: whether a project segment may draw this item's
     // common true surplus at this location (MRP emits a Transfer action).
-    allowCommonSupplyForProjects: zfd.checkbox()
+    allowCommonSupplyForProjects: zfd.checkbox(),
+    // Whether MRP makes this item's Make suggestions into jobs here. Left out
+    // = keep the stored value; a form posts an empty field as left out.
+    autoCreateJobs: zfd.text(z.enum(itemAutoCreateJobsTypes).optional())
     // critical: zfd.checkbox(),
   })
   .refine(
@@ -997,7 +1014,14 @@ export const partFields = itemValidator.merge(
     id: z.string().min(1, { message: "Part ID is required" }).max(255),
     revision: z.string().min(1, { message: "Revision is required" }),
     modelUploadId: zfd.text(z.string().optional()),
-    lotSize: zfd.numeric(z.number().min(0).optional())
+    lotSize: zfd.numeric(z.number().min(0).optional()),
+    // Not a Make to Order kit line (`jobMaterial.kit`).
+    looseKit: zfd
+      .checkbox()
+      .optional()
+      .describe(
+        "A kit: a container of loose parts, such as a tote. The line feed shows it as a kit, and Scrap parts lists the parts inside it, wherever it is stored."
+      )
   })
 );
 

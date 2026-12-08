@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  fileTimes,
   mergeReports,
   renderResultsTable,
+  type TableReport,
   type TableResult
 } from "./results-table";
 
@@ -219,5 +221,43 @@ describe("a run that did not finish", () => {
     expect(table).toContain(
       "> 2 of its machines sent no report: their tests are not counted."
     );
+  });
+});
+
+describe("fileTimes", () => {
+  // What the next run deals files to machines by (`crbn test`, --shard).
+  it("is the time each file's tests took, every try, over the earlier times of the files this run left out", () => {
+    const run: TableReport = {
+      run: {
+        summary: { passed: 3 },
+        results: [
+          {
+            ...passed,
+            file: "sales/quote.e2e.ts",
+            attempts: [{ durationMs: 40_000 }]
+          },
+          {
+            ...passed,
+            file: "sales/quote.e2e.ts",
+            attempts: [{ durationMs: 90_000 }, { durationMs: 20_000 }]
+          },
+          {
+            ...passed,
+            file: "items/part.e2e.ts",
+            attempts: [{ durationMs: 15_000 }]
+          }
+        ]
+      }
+    };
+    expect(
+      fileTimes(run, {
+        "sales/quote.e2e.ts": 10_000,
+        "inventory/receipt.e2e.ts": 50_000
+      })
+    ).toEqual({
+      "inventory/receipt.e2e.ts": 50_000,
+      "items/part.e2e.ts": 15_000,
+      "sales/quote.e2e.ts": 150_000
+    });
   });
 });

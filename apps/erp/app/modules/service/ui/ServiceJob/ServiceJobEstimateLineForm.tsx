@@ -19,6 +19,7 @@ import {
   ToggleGroupItem,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -112,6 +113,7 @@ const ServiceJobEstimateLineForm = ({
       <DrawerContent>
         <ValidatedForm
           defaultValues={initialValues}
+          data-testid={getTestId("form", "serviceJob.estimateLine")}
           validator={serviceJobEstimateLineValidator}
           method="post"
           action={
@@ -158,7 +160,7 @@ const ServiceJobEstimateLineForm = ({
                       key={option.value}
                       value={option.value}
                       className={cn(
-                        "rounded-full bg-transparent text-muted-foreground transition-all duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
+                        "rounded-full bg-transparent text-muted-foreground transition-[background-color,color,box-shadow] duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
                         "h-7 px-4 text-sm",
                         "data-[state=on]:bg-background data-[state=on]:text-foreground hover:data-[state=on]:bg-background hover:data-[state=on]:text-foreground"
                       )}

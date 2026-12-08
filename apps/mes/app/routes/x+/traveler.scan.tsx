@@ -86,7 +86,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return reply(409, null, scan.error, scan.pickUnit);
   }
 
-  const { resolution, claimed } = scan;
+  const { resolution, claimed, started } = scan;
+  // A start opens the unit it created.
+  if (started && resolution.kind === "start") {
+    return openOperation(
+      started.operationId,
+      started.trackedEntityId,
+      `${resolution.unit.readableId} → ${started.readableId ?? started.trackedEntityId}`,
+      false
+    );
+  }
   // A claim's unit may be the server's pick, so it is never marked scanned.
   if (claimed && resolution.kind === "claim") {
     return openOperation(

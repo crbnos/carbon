@@ -213,6 +213,10 @@ const columns = {
     "planningActionStatus"
   ],
   "procedure.status": [lifecycle.procedureStatus, "procedureStatus"],
+  "productionRecord.status": [
+    lifecycle.productionRecordStatus,
+    "productionRecordStatus"
+  ],
   "project.status": [lifecycle.projectStatus, "projectStatus"],
   "projectBillableItem.status": [
     lifecycle.projectBillableItemStatus,

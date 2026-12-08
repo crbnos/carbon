@@ -456,6 +456,9 @@ msgstr "Allouer les unités défaillantes"
 msgid "Allocate units"
 msgstr "Allouer les unités"
 
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Une autre application utilise la caméra. Fermez-la et réessayez, ou choisissez plutôt un fichier."
+
 msgid "Any part"
 msgstr "Toute pièce"
 
@@ -920,6 +923,9 @@ msgstr "Impossible de charger l'alimentation de ligne"
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossible de rechercher cette étiquette. Réessayez."
+
+msgid "Could not take the photo"
+msgstr "Impossible de prendre la photo"
 
 msgid "Couldn't load the details"
 msgstr "Impossible de charger les détails"
@@ -1989,6 +1995,9 @@ msgstr "Aucun numéro de série disponible trouvé"
 msgid "No available tracked entities found"
 msgstr "Aucune entité suivie disponible trouvée"
 
+msgid "No camera was found. Choose a file instead."
+msgstr "Aucune caméra trouvée. Choisissez plutôt un fichier."
+
 msgid "No cell could take the pasted values"
 msgstr "Aucune cellule ne peut recevoir les valeurs collées"
 
@@ -2485,6 +2494,9 @@ msgstr "Photo"
 msgid "Photo (optional)"
 msgstr "Photo (facultatif)"
 
+msgid "Photo {number}: {label}"
+msgstr "Photo {number} : {label}"
+
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Photo {tileNumber} : {tileLabel}, {tileState}"
 
@@ -2515,6 +2527,9 @@ msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces."
 
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces. Les pièces déjà dans cette unité peuvent encore être retirées de la consommation."
+
+msgid "Pick List"
+msgstr "Liste de prélèvement"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Sélectionnez l'ordre de fabrication. Il s'affiche sans heures jusqu'à ce que vous en ajoutiez."
@@ -2981,6 +2996,9 @@ msgstr "Scan reçu"
 msgid "Scan the replacement serials and batches in."
 msgstr "Scannez les numéros de série et les lots de production de remplacement."
 
+msgid "Scan this label to start a unit for it"
+msgstr ""
+
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "Scanner ce code QR avec votre application d'authentification (p. ex. Google Authenticator ou 1Password), puis entrez le code à 6 chiffres qu'il affiche."
 
@@ -3387,6 +3405,9 @@ msgstr "Démarrer ou mettre en pause l'opération"
 msgid "Start work"
 msgstr "Commencer le travail"
 
+msgid "Starting camera"
+msgstr "Démarrage de la caméra"
+
 msgid "Station"
 msgstr "Poste"
 
@@ -3514,6 +3535,9 @@ msgstr "Taille du texte"
 msgid "The accent color used across Carbon."
 msgstr "Couleur d'accent utilisée dans Carbon."
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Le navigateur a bloqué la caméra. Autorisez l’accès à la caméra dans la barre d’adresse et réessayez, ou choisissez plutôt un fichier."
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "La modification et sa raison sont conservées dans l'historique de la feuille de temps."
 
@@ -3636,6 +3660,9 @@ msgstr "Ce lot est expiré et ne peut pas être prélevé."
 
 msgid "This marks the dispatch as completed."
 msgstr "Ceci marque l'intervention de maintenance comme terminée."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Cette page ne peut pas utiliser la caméra. Elle doit être servie en HTTPS. Choisissez plutôt un fichier."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Cette pièce a été fabriquée sur commande. La mettre au rebut peut rouvrir sa gamme pour en fabriquer un remplacement."
