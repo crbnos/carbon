@@ -2601,8 +2601,8 @@ msgstr "Uma reserva armazenada de um centro de trabalho ou operador para o inter
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Um SubCLIN: os 4 dígitos de seu CLIN pai no mesmo contrato, mais 2 letras ou dígitos, como 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Uma sugestão que o MRP gera após cada execução: Pedir ou Fabricar novo suprimento, ou Antecipar, Adiar, Aumentar, Reduzir ou Cancelar uma linha de pedido de compra em aberto, uma ordem de produção ou uma ordem planejada. Aplique-a na página de planejamento, descarte-a ou atribua-a."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Uma sugestão que o MRP gera após cada execução: Comprar ou fabricar novo suprimento; Acelerar, Adiar, Aumentar, Reduzir ou Cancelar uma linha de pedido de compra aberta, uma ordem de produção aberta ou uma ordem planejada; Atrasado para um pedido aberto que está em atraso e ainda é necessário; Liberar um documento planejado; Transferir ou Emprestar estoque entre proprietários. Aplique-a pela página de planejamento, dispense-a ou atribua-a."
 
 msgid "A supplier contact and location are optional"
 msgstr "Um contato do fornecedor e um local são opcionais"
@@ -13763,37 +13763,22 @@ msgstr "Não foi possível verificar as ordens de produção do lote de produç�
 msgid "Failed to convert image"
 msgstr "Falha ao converter imagem"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Falha ao criar classe de ativo: {0}"
+msgid "Failed to create asset class"
+msgstr "Falha ao criar classe de ativo"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "Falha ao criar consumível: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Falha ao criar centro de custo: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Falha ao criar portal do cliente: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Falha ao criar status do cliente: {0}"
+msgid "Failed to create customer status"
+msgstr "Falha ao criar status de cliente"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Falha ao criar tipo de cliente: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Falha ao criar cliente: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Falha ao criar departamento: {0}"
+msgid "Failed to create customer type"
+msgstr "Falha ao criar tipo de cliente"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13802,37 +13787,6 @@ msgstr "Falha ao criar modo de falha: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "Falha ao criar tipo de instrumento: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Falha ao criar grupo de itens: {0}"
-
-msgid "Failed to create location"
-msgstr "Falha ao criar local"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Falha ao criar dimensão de material: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Falha ao criar acabamento de material: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Falha ao criar formulário de material: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Falha ao criar grau de material: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Falha ao criar material base: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Falha ao criar tipo de material: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13846,13 +13800,6 @@ msgid "Failed to create part"
 msgstr "Falha ao criar peça"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Falha ao criar condição de pagamento: {0}"
-
-msgid "Failed to create process"
-msgstr "Falha ao criar processo"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Falha ao criar motivo de devolução: {0}"
 
@@ -13860,17 +13807,14 @@ msgstr "Falha ao criar motivo de devolução: {0}"
 msgid "Failed to create service: {0}"
 msgstr "Falha ao criar serviço: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Falha ao criar etapa do fornecedor: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Falha ao criar contato de fornecedor"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Falha ao criar fornecedor: {0}"
+msgid "Failed to create supplier location"
+msgstr "Falha ao criar local de fornecedor"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Falha ao criar autoridade fiscal: {0}"
+msgid "Failed to create supplier type"
+msgstr "Falha ao criar tipo de fornecedor"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,9 +13833,6 @@ msgstr "Falha ao criar ferramenta: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Falha ao criar webhook: {0}"
-
-msgid "Failed to create work center"
-msgstr "Falha ao criar centro de trabalho"
 
 msgid "Failed to delete file from old location"
 msgstr "Falha ao excluir arquivo do local anterior"
@@ -17090,6 +17031,9 @@ msgstr "Ordem de produção · {itemReadableId}"
 #. placeholder {0}: firstJob.jobId
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Ordem de produção {0} para {orderId}, {jobsStatusLabel}"
+
+msgid "Job {target} was due {date} and is still needed"
+msgstr "A ordem de produção {target} venceu em {date} e ainda é necessária."
 
 msgid "Job cancelled"
 msgstr "Ordem de Produção cancelada"
@@ -24895,6 +24839,9 @@ msgstr "Pedido de compra"
 
 msgid "Purchase Order"
 msgstr "Pedido de compra"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "O pedido de compra {target} venceu em {date} e ainda é necessário."
 
 msgid "Purchase Order Amount"
 msgstr "Valor do Pedido de Compra"

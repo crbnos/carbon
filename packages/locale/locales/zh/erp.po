@@ -2601,8 +2601,8 @@ msgstr "工作中心或操作员在某个工序预定时间段内的预约记录
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "子 CLIN：同一合同中其父 CLIN 的 4 位数字加上 2 个字母或数字，如 0001AA。"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRP 每次运行后生成的建议：新增采购或自制供应，或对未结采购订单行、工单或计划订单进行提前、推迟、增加、减少或取消。可在计划页面应用、忽略或分配该建议。"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP 每次运行后生成的建议：新增采购或自制供应；对未结采购订单行、工单或已计划订单进行加急、推迟、增加、减少或取消；已逾期：未结订单已过期但仍被需要；下达已计划单据；在不同所有者之间调拨或借用库存。可在计划页面应用该建议、忽略它，或将其分配。"
 
 msgid "A supplier contact and location are optional"
 msgstr "供应商联系人和地点是可选的"
@@ -13763,37 +13763,22 @@ msgstr "无法检查生产批次的工单"
 msgid "Failed to convert image"
 msgstr "图像转换失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "创建资产类别失败：{0}"
+msgid "Failed to create asset class"
+msgstr "创建资产类别失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "创建耗材失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "创建成本中心失败: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "创建客户门户失败：{0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "创建客户状态失败：{0}"
+msgid "Failed to create customer status"
+msgstr "创建客户状态失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "创建客户类型失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "创建客户失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "创建部门失败：{0}"
+msgid "Failed to create customer type"
+msgstr "创建客户类型失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13802,37 +13787,6 @@ msgstr "创建故障模式失败：{0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "创建量具类型失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "创建项目组失败：{0}"
-
-msgid "Failed to create location"
-msgstr "创建地点失败"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "创建原材料维度失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "创建材料表面处理失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "创建原材料表单失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "创建牌号失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "创建材质失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "创建原材料类型失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13846,13 +13800,6 @@ msgid "Failed to create part"
 msgstr "创建零件失败"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "创建付款条件失败：{0}"
-
-msgid "Failed to create process"
-msgstr "创建工艺失败"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "创建返回原因失败：{0}"
 
@@ -13860,17 +13807,14 @@ msgstr "创建返回原因失败：{0}"
 msgid "Failed to create service: {0}"
 msgstr "创建服务失败：{0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "新建供应商阶段失败：{0}"
+msgid "Failed to create supplier contact"
+msgstr "创建供应商联系人失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "创建供应商失败：{0}"
+msgid "Failed to create supplier location"
+msgstr "创建供应商地点失败"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "创建税收机构失败：{0}"
+msgid "Failed to create supplier type"
+msgstr "创建供应商类型失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,9 +13833,6 @@ msgstr "创建工具失败：{0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "创建webhook失败: {0}"
-
-msgid "Failed to create work center"
-msgstr "创建工作中心失败"
 
 msgid "Failed to delete file from old location"
 msgstr "删除旧位置的文件失败"
@@ -17090,6 +17031,9 @@ msgstr "工单 · {itemReadableId}"
 #. placeholder {0}: firstJob.jobId
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} 的工单 {0}，{jobsStatusLabel}"
+
+msgid "Job {target} was due {date} and is still needed"
+msgstr "工单 {target} 原定于 {date} 到期，但仍有需求。"
 
 msgid "Job cancelled"
 msgstr "工单已取消"
@@ -24895,6 +24839,9 @@ msgstr "采购订单"
 
 msgid "Purchase Order"
 msgstr "采购订单"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "采购订单 {target} 原定于 {date} 到期，但仍有需求。"
 
 msgid "Purchase Order Amount"
 msgstr "采购订单金额"
