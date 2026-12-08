@@ -293,15 +293,7 @@ export type TravelerStartMaterial = TravelerMaterial & {
   quantity: number;
 };
 
-/**
- * Where a free serial unit starts a new unit when no unit of a job is
- * waiting for it: the first operation of a root make method that uses the
- * item and still has units to start. `operations` are the candidates; a
- * candidate counts only when its make method is in `roomMakeMethodIds`. The
- * best candidate is chosen as a claim is (`travelerIssueCandidates`), and the
- * material it fills is the one a unit holding nothing yet still needs
- * (`pickTravelerMaterial`).
- */
+/** The first operation a free serial unit starts at, and the material it fills; null when no job has room. */
 export function pickTravelerStart({
   operations,
   materials,

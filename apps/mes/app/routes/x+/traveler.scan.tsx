@@ -87,7 +87,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
   }
 
   const { resolution, claimed, started } = scan;
-  // A unit the scan started: the kit goes in and the operator opens it.
+  // A start opens the unit it created.
   if (started && resolution.kind === "start") {
     return openOperation(
       started.operationId,

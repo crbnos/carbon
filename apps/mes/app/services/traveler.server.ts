@@ -925,12 +925,7 @@ export async function issueTravelerUnit(
   return { error: null };
 }
 
-/**
- * Starts a new unit of the job for a free serial unit that no unit is waiting
- * for, and issues the unit into it, in one ERP posting: the unit is created,
- * numbered and the kit consumed, or none of it is. A retry after a lost
- * response finds the kit consumed, and the scan opens the unit it went into.
- */
+/** One ERP posting creates, numbers and consumes the unit, or none of it. A retry after a lost response opens the unit the kit went into. */
 async function startTravelerUnit(
   client: ServiceRole,
   args: {
@@ -1178,13 +1173,7 @@ async function getClaimOptions(
   return { ...found, options };
 }
 
-/**
- * The first operation a free serial unit starts a new unit at, when no unit
- * of a job is waiting for it (`pickTravelerStart`). Only a job's own make
- * method starts units, and only while the job has fewer units than its
- * quantity. `error` when a read failed: the caller refuses rather than
- * guesses.
- */
+/** The first operation a free serial unit can start at, if a job has room; `error` on a failed read. */
 async function getStartOption(
   client: ServiceRole,
   args: {
@@ -1260,7 +1249,7 @@ async function getStartOption(
     });
     return { error: true };
   }
-  // A scrapped unit is replaced, so it is not counted; every other unit is.
+  // Scrapped units are replaced, so they do not count.
   const built = new Map<string, number>();
   for (const unit of units.data) {
     const makeMethodId = (unit.attributes as Record<string, unknown> | null)?.[

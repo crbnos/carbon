@@ -31211,13 +31211,7 @@ async function assertTravelerRequirementOpen(
 
 const FLOOR_JOB_STATUSES = new Set(["Ready", "In Progress", "Paused"]);
 
-/**
- * A traveler scan of a free serial unit that no unit of the job is waiting
- * for. In one transaction: starts a new unit of the job's root make method at
- * its first operation, numbers it, and issues the scanned unit into it. The
- * job row lock serializes starts on one job, so its units never exceed its
- * quantity; a refused issue rolls the new unit back with it.
- */
+/** Starts a unit for a free serial unit and issues it there, in one transaction. */
 async function startTrackedEntityUnit(
   db: Kysely<KyselyDatabase>,
   args: {
@@ -31255,8 +31249,7 @@ async function startTrackedEntityUnit(
     if (!operation?.jobMakeMethodId) {
       throw new NotFoundError("Job operation not found");
     }
-    // Units start on a job's own make method only; a sub-assembly's units
-    // are spawned by its parent's routing.
+    // Only the job's own make method starts units: its quantity caps them.
     if (operation.parentMaterialId) {
       throw new InvalidInputError("Only the job's own units start from a scan");
     }
@@ -31291,7 +31284,7 @@ async function startTrackedEntityUnit(
       throw new InvalidInputError("This job is not released to the shop floor");
     }
 
-    // Live and finished units count; a scrapped one is replaced, so it does not.
+    // Scrapped units are replaced, so they do not count toward the quantity.
     const onMakeMethod = trx
       .selectFrom("trackedEntity")
       .where("companyId", "=", companyId)
@@ -31326,8 +31319,7 @@ async function startTrackedEntityUnit(
       .returning(["id"])
       .executeTakeFirstOrThrow();
 
-    // Numbered now, whatever the item's serial number timing: this is the
-    // unit's first touch.
+    // A new unit is numbered here under any serial number timing.
     const readableId = await sequence.assignSerialNumberIfMissing(trx, {
       trackedEntityId: unit.id,
       companyId,

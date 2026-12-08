@@ -2,21 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A free serial kit that no unit of a job is waiting for resolves to a start
-// at the first operation of a released job with room for a unit. A unit that
-// is waiting for the kit still gets it first, and a planned job is never picked.
+// A free serial kit resolves to a start at the first operation of a released job with room.
 
 import { resolveTravelerScan } from "@mes/services/traveler.server";
 import { jobNeedingKit, materialIdOf } from "@tests/helpers/serial-kit";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 
-test("a free kit starts a unit on a released job with room for one", async ({
+test("a free kit starts a unit on a released job with room", async ({
   client,
   company
 }) => {
   const job = await jobNeedingKit(company, 2);
-  // Remove the units so none is waiting for the kit; the job now has room.
+  // No unit left waiting for the kit, so the job has room.
   await company.db
     .deleteFrom("trackedEntity")
     .where("companyId", "=", company.companyId)
@@ -61,8 +59,7 @@ test("a planned job is never started from a kit scan", async ({
     trackedEntityId: job.kitId
   });
 
-  expect(resolution.kind).not.toBe("start");
-  expect(resolution.kind).not.toBe("claim");
+  expect(resolution.kind).toBe("info");
 });
 
 test("a unit already waiting for the kit takes it before a new unit starts", async ({

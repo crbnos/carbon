@@ -193,10 +193,7 @@ export const issueInput = z.discriminatedUnion("type", [
     // `overIssue: true` in the error body.
     allowOverIssue: z.boolean().optional()
   }),
-  // A traveler scan of a free serial unit that no unit of the job is waiting
-  // for: starts a new unit of the job's root make method at this first
-  // operation and issues the unit into it, in one posting. Returns the new
-  // unit's id and serial number.
+  // Starts a unit of the job for a free serial unit, and issues the unit into it, in one posting.
   z.object({
     type: z.literal("trackedEntityToNewUnit"),
     jobOperationId: z.string(),

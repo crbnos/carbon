@@ -2,9 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// A free serial kit that no unit of a released job is waiting for starts a new
-// unit on that job and goes into it, in one posting. The job never gets more
-// units than its quantity, and the kit cannot start a second unit.
+// A free serial kit starts a unit on a released job with room, and cannot start a second.
 
 import { type Company, createCompany } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
@@ -49,7 +47,6 @@ test("a free kit starts a unit on a released job with room, and cannot start a s
   expect(full.error).toMatchObject({ status: 400 });
   expect(await unitsOf(f, job.makeMethodId)).toHaveLength(2);
 
-  // With room, the kit starts a unit and goes into it.
   await f.db
     .updateTable("job")
     .set({ quantity: 3 })
@@ -70,7 +67,6 @@ test("a free kit starts a unit on a released job with room, and cannot start a s
     .executeTakeFirstOrThrow();
   expect(kit.status).not.toBe("Available");
 
-  // Scanning the same kit again does not start a second unit.
   const again = await start(job.kitId);
   expect(again.error).toMatchObject({ status: 400 });
   expect(await unitsOf(f, job.makeMethodId)).toHaveLength(3);
