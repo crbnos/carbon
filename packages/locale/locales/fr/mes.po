@@ -504,8 +504,8 @@ msgstr "Demander au water spider"
 msgid "Asked"
 msgstr "Demandé"
 
-msgid "Assembly steps"
-msgstr "Étapes d'assemblage"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Vue d'assemblage"
@@ -1412,6 +1412,12 @@ msgstr "Dégradé"
 msgid "Grid layout"
 msgstr "Disposition de la grille"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Échéance ferme"
 
@@ -1589,6 +1595,9 @@ msgstr "Article"
 
 msgid "Item Master"
 msgstr "Fiche article"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Articles"

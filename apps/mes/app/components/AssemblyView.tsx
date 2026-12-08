@@ -2383,7 +2383,7 @@ export function AssemblyView({
           {/* Phones: 44px underline tabs, as on the operation page. */}
           <div
             role="group"
-            aria-label={t`Assembly view`}
+            aria-label={isAssembly ? t`Assembly view` : t`Guided view`}
             className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5 max-md:gap-5 max-md:px-4 max-md:py-0 max-md:[&>*]:flex-1"
           >
             <TabButton
@@ -2503,7 +2503,9 @@ export function AssemblyView({
                     <div className="relative mx-auto w-full max-w-full overflow-hidden rounded-lg border border-border bg-muted/40">
                       <img
                         src={mainImage}
-                        alt="Assembly reference"
+                        alt={
+                          isAssembly ? t`Assembly reference` : t`Item reference`
+                        }
                         className="block h-auto max-h-[65vh] w-full object-contain"
                       />
                       {showPins && (

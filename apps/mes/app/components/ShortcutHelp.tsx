@@ -18,7 +18,7 @@ const ShortcutHelp = () => {
   const entries = useMemo<ShortcutHelpEntry[]>(() => {
     const general = t`General`;
     const navigation = t`Navigation`;
-    const assembly = t`Assembly steps`;
+    const guided = t`Guided steps`;
 
     return [
       {
@@ -91,17 +91,17 @@ const ShortcutHelp = () => {
       {
         shortcut: "enter",
         description: t`Mark the step done / record`,
-        group: assembly
+        group: guided
       },
       {
         shortcut: "arrowright",
         description: t`Next step`,
-        group: assembly
+        group: guided
       },
       {
         shortcut: "arrowleft",
         description: t`Previous step`,
-        group: assembly
+        group: guided
       }
     ];
   }, [t]);

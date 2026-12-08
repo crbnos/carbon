@@ -504,8 +504,8 @@ msgstr "水すましに確認"
 msgid "Asked"
 msgstr "依頼済み"
 
-msgid "Assembly steps"
-msgstr "組立ステップ"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "組立ビュー"
@@ -1412,6 +1412,12 @@ msgstr "グラデーション"
 msgid "Grid layout"
 msgstr "グリッドレイアウト"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "厳守納期"
 
@@ -1589,6 +1595,9 @@ msgstr "品目"
 
 msgid "Item Master"
 msgstr "品目マスター"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "品目"

@@ -504,8 +504,8 @@ msgstr "Zapytaj osobę zaopatrującą linię"
 msgid "Asked"
 msgstr "Zapytano"
 
-msgid "Assembly steps"
-msgstr "Kroki montażu"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Widok montażu"
@@ -1412,6 +1412,12 @@ msgstr "Gradient"
 msgid "Grid layout"
 msgstr "Układ siatki"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Twardy termin"
 
@@ -1589,6 +1595,9 @@ msgstr "Pozycja"
 
 msgid "Item Master"
 msgstr "Kartoteka pozycji"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Artykuły"

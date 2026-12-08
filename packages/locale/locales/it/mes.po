@@ -504,8 +504,8 @@ msgstr "Chiedi al rifornitore di linea"
 msgid "Asked"
 msgstr "Richiesto"
 
-msgid "Assembly steps"
-msgstr "Passi di assemblaggio"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Vista assemblaggio"
@@ -1412,6 +1412,12 @@ msgstr "Sfumatura"
 msgid "Grid layout"
 msgstr "Layout della griglia"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Scadenza rigida"
 
@@ -1589,6 +1595,9 @@ msgstr "Articolo"
 
 msgid "Item Master"
 msgstr "Anagrafica Articolo"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Articoli"

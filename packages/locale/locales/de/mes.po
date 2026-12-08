@@ -504,8 +504,8 @@ msgstr "Den Materialversorger fragen"
 msgid "Asked"
 msgstr "Angefragt"
 
-msgid "Assembly steps"
-msgstr "Montageschritte"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Montageansicht"
@@ -1412,6 +1412,12 @@ msgstr "Verlauf"
 msgid "Grid layout"
 msgstr "Rasterlayout"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Harte Frist"
 
@@ -1589,6 +1595,9 @@ msgstr "Artikel"
 
 msgid "Item Master"
 msgstr "Artikelstamm"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Artikel"

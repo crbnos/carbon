@@ -504,8 +504,8 @@ msgstr "자재 공급 담당자에게 문의"
 msgid "Asked"
 msgstr "요청됨"
 
-msgid "Assembly steps"
-msgstr "조립 단계"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "조립 보기"
@@ -1412,6 +1412,12 @@ msgstr "그라데이션"
 msgid "Grid layout"
 msgstr "그리드 레이아웃"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "확정 기한"
 
@@ -1589,6 +1595,9 @@ msgstr "품목"
 
 msgid "Item Master"
 msgstr "품목 마스터"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "품목"

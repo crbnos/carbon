@@ -504,8 +504,8 @@ msgstr "वॉटर स्पाइडर से पूछें"
 msgid "Asked"
 msgstr "माँगा गया"
 
-msgid "Assembly steps"
-msgstr "असेंबली चरण"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "असेंबली दृश्य"
@@ -1412,6 +1412,12 @@ msgstr "ग्रेडिएंट"
 msgid "Grid layout"
 msgstr "ग्रिड लेआउट"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "सख़्त समय-सीमा"
 
@@ -1589,6 +1595,9 @@ msgstr "वस्तु"
 
 msgid "Item Master"
 msgstr "आइटम मास्टर"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "आइटम"

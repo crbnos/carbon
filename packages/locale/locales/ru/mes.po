@@ -504,8 +504,8 @@ msgstr "Спросите раздатчика"
 msgid "Asked"
 msgstr "Запрошено"
 
-msgid "Assembly steps"
-msgstr "Шаги сборки"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Вид сборки"
@@ -1412,6 +1412,12 @@ msgstr "Градиент"
 msgid "Grid layout"
 msgstr "Вид таблицы"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Жесткий срок"
 
@@ -1589,6 +1595,9 @@ msgstr "Номенклатура"
 
 msgid "Item Master"
 msgstr "Карточка номенклатуры"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Номенклатура"

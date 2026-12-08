@@ -504,8 +504,8 @@ msgstr "Malzeme taşıyıcıya sorun"
 msgid "Asked"
 msgstr "Talep edildi"
 
-msgid "Assembly steps"
-msgstr "Montaj adımları"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "Montaj görünümü"
@@ -1412,6 +1412,12 @@ msgstr "Gradyan"
 msgid "Grid layout"
 msgstr "Tablo düzeni"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "Kesin son tarih"
 
@@ -1589,6 +1595,9 @@ msgstr "Ürün"
 
 msgid "Item Master"
 msgstr "Ürün Ana Veri"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "Stok kartları"

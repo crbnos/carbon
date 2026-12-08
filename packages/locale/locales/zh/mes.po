@@ -504,8 +504,8 @@ msgstr "请询问物料配送员"
 msgid "Asked"
 msgstr "已请求"
 
-msgid "Assembly steps"
-msgstr "装配步骤"
+msgid "Assembly reference"
+msgstr ""
 
 msgid "Assembly view"
 msgstr "装配视图"
@@ -1412,6 +1412,12 @@ msgstr "渐变"
 msgid "Grid layout"
 msgstr "表格布局"
 
+msgid "Guided steps"
+msgstr ""
+
+msgid "Guided view"
+msgstr ""
+
 msgid "Hard deadline"
 msgstr "硬性截止日期"
 
@@ -1589,6 +1595,9 @@ msgstr "物料"
 
 msgid "Item Master"
 msgstr "物料主数据"
+
+msgid "Item reference"
+msgstr ""
 
 msgid "Items"
 msgstr "物料"

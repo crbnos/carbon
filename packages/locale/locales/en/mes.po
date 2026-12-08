@@ -504,8 +504,8 @@ msgstr "Ask the water spider"
 msgid "Asked"
 msgstr "Asked"
 
-msgid "Assembly steps"
-msgstr "Assembly steps"
+msgid "Assembly reference"
+msgstr "Assembly reference"
 
 msgid "Assembly view"
 msgstr "Assembly view"
@@ -1412,6 +1412,12 @@ msgstr "Gradient"
 msgid "Grid layout"
 msgstr "Grid layout"
 
+msgid "Guided steps"
+msgstr "Guided steps"
+
+msgid "Guided view"
+msgstr "Guided view"
+
 msgid "Hard deadline"
 msgstr "Hard deadline"
 
@@ -1589,6 +1595,9 @@ msgstr "Item"
 
 msgid "Item Master"
 msgstr "Item Master"
+
+msgid "Item reference"
+msgstr "Item reference"
 
 msgid "Items"
 msgstr "Items"
