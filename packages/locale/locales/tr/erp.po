@@ -5619,6 +5619,9 @@ msgstr "Otomatik oluştur"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} otomatik oluştur"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Otomatik oluşturulan QR kodu"
 
@@ -9331,6 +9334,9 @@ msgstr "Sorun oluştur"
 
 msgid "Create and approve purchase orders"
 msgstr "Satın alma siparişleri oluşturun ve onaylayın"
+
+msgid "Create and release"
+msgstr ""
 
 msgid "Create audit trail entries"
 msgstr "Denetim izi girdileri oluştur"
@@ -17157,6 +17163,9 @@ msgstr "{orderId} için iş emirleri: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
 
@@ -18411,6 +18420,9 @@ msgstr "MACRS Mülk Sınıfı"
 
 msgid "Made"
 msgstr "Üretilen"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"

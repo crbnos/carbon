@@ -5619,6 +5619,9 @@ msgstr "स्वचालित-निर्माण"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} स्वतः बनाएँ"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "स्वचालित रूप से उत्पन्न QR कोड"
 
@@ -9331,6 +9334,9 @@ msgstr "एक समस्या बनाएँ"
 
 msgid "Create and approve purchase orders"
 msgstr "क्रय आदेश बनाएँ और अनुमोदित करें"
+
+msgid "Create and release"
+msgstr ""
 
 msgid "Create audit trail entries"
 msgstr "ऑडिट ट्रेल प्रविष्टियां बनाएं"
@@ -17157,6 +17163,9 @@ msgstr "{orderId} के लिए जॉब: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "आवश्यक जॉब"
 
@@ -18411,6 +18420,9 @@ msgstr "MACRS संपत्ति वर्ग"
 
 msgid "Made"
 msgstr "बनाया गया"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"

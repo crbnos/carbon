@@ -5619,6 +5619,9 @@ msgstr "自動作成"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName}を自動作成"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自動生成されたQRコード"
 
@@ -9331,6 +9334,9 @@ msgstr "問題を作成"
 
 msgid "Create and approve purchase orders"
 msgstr "発注書を作成して承認"
+
+msgid "Create and release"
+msgstr ""
 
 msgid "Create audit trail entries"
 msgstr "監査証跡エントリを作成"
@@ -17157,6 +17163,9 @@ msgstr "{orderId}の製造指図: {jobCount}件, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生産中の製造指図"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "必要な製造指図"
 
@@ -18411,6 +18420,9 @@ msgstr "MACRS資産クラス"
 
 msgid "Made"
 msgstr "製造数"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "製造部品はピッキングリストから除外されます"

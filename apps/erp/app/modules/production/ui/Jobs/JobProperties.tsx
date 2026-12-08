@@ -79,6 +79,7 @@ const JobProperties = () => {
   const routeData = useRouteData<{
     job: Job;
     projectCharge?: JobProjectCharge | null;
+    createdByMrp?: boolean;
     tags: { name: string }[];
     trackedEntities: Promise<{
       data: TrackedEntity[] | null;
@@ -691,6 +692,11 @@ const JobProperties = () => {
           Created By
         </span>
         <EmployeeAvatar employeeId={routeData?.job?.createdBy ?? null} />
+        {routeData?.createdByMrp && (
+          <span className="text-xs text-muted-foreground">
+            {t`Made by MRP`}
+          </span>
+        )}
       </VStack>
 
       <CustomFormInlineFields

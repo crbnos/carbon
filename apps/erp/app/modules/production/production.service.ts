@@ -17,9 +17,9 @@ import {
   triggerCorrectionInput,
   triggerReworkInput
 } from "@carbon/api/postings";
-import type {
+import {
   CarbonError,
-  ServiceContext
+  type ServiceContext
 } from "@carbon/api/service-fn.server";
 import {
   type Database,
@@ -40,6 +40,7 @@ import {
   runConfigurationRule,
   transpileRule
 } from "@carbon/database/configuration-rule";
+import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -138,6 +139,7 @@ import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
+import { inngest } from "@carbon/lib/inngest";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -219,12 +221,19 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
 import {
+  getUnreleasedChangeOrderItems,
+  unreleasedChangeOrderItemsMessage
+} from "~/modules/items/items.service";
+import {
   chargeNumberError,
   checkProjectBudget,
   insertTimesheetDraft,
   buildProjectLedgerRow,
+  getPlanningSegmentOwners,
   insertProjectLedgerRows,
-  loadJobProjectCharge
+  loadJobProjectCharge,
+  moveActionPegsToSupply,
+  pegMovesForSettledActions
 } from "~/modules/projects/projects.service";
 import { copyDocumentEdit } from "~/modules/settings/settings.service";
 import {
@@ -236,6 +245,7 @@ import {
   getLocationTimeZone,
   getOrCreatePeriods,
   getStorageUnitId,
+  PLANNING_WEEKS,
   refuseUnlessOwned,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   invokePosting,
@@ -303,7 +313,20 @@ import {
   type timeTypes,
   timeAnalysisRunLimit
 } from "./production.models";
+import type {
+  ProductionOrder,
+  RefusedPlanningOrder
+} from "./production.models";
 import {
+  classifyPlanningOrders,
+  invalidOrderDateMessage,
+  nothingOrderedMessage,
+  pastStartRefusalMessages,
+  planningOrderStart
+} from "./production.models";
+import {
+  type DrawerPlannedOrder,
+  getRowPlannedOrders,
   isInDrawScope,
   plannedOrderChangePages,
   plannedOrderDrawScope
@@ -317,6 +340,7 @@ import type {
   JobReceiptTracking
 } from "./types";
 import {
+  jobReleaseProblems,
   makeMethodsMissingOperations,
   materialsWithoutStorageUnit,
   outsideOperationsNeedingPurchaseOrders,
@@ -326,6 +350,10 @@ import {
   type MachineTimeListFilters,
   machineTimeQueueKeyset
 } from "./ui/MachineTime/machine-time-filters.ee";
+import {
+  openNewSupplyActions,
+  productionOrdersFromActions
+} from "./ui/Planning/planned-orders-from-actions";
 import { planningSegmentFilter } from "./ui/Planning/planning-action-scope";
 
 const logger = getLogger("erp", "production");
@@ -1365,6 +1393,23 @@ export async function getJobDocumentsWithItemId(
 
 export async function getJob(client: SupabaseClient<Database>, id: string) {
   return client.from("jobs").select("*").eq("id", id).single();
+}
+
+/**
+ * Whether MRP made the job from its suggestion. The `jobs` view predates the
+ * column, so it is read from `job`, as the charge number is.
+ */
+export async function getJobCreatedByMrp(
+  client: SupabaseClient<Database>,
+  id: string,
+  companyId: string
+) {
+  return client
+    .from("job")
+    .select("createdByMrp")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .single();
 }
 
 /**
@@ -3757,6 +3802,26 @@ export async function recalculateJobMakeMethodRequirements(
   );
 }
 
+/**
+ * Tells the auto-create function a run committed, so the jobs of the items
+ * set to create their own follow it (`mrp-auto-create.server.ts`). Sent once
+ * the run's writes are saved: it is queued work, so it is retried there, and
+ * a failure to send never fails the run.
+ */
+async function announceMrpCompleted(companyId: string, userId: string) {
+  try {
+    await inngest.send({
+      name: "carbon/mrp.completed",
+      data: { companyId, userId }
+    });
+  } catch (error) {
+    logger.error("Failed to announce a committed MRP run", {
+      companyId,
+      error
+    });
+  }
+}
+
 export async function runMRP(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -3783,6 +3848,11 @@ export async function runMRP(
   try {
     const { runMrp } = await import("@carbon/planning");
     const data = await runMrp(client, db, params, planningGroupMrpDeps);
+    // A job's own re-plan runs inside its release, which can itself create
+    // jobs: announcing it would let that loop back into job creation.
+    if (params.type !== "job") {
+      await announceMrpCompleted(params.companyId, params.userId);
+    }
     return { data, error: null };
   } catch (err) {
     return {
@@ -4577,7 +4647,9 @@ export async function upsertProductionQuantity(
 }
 
 /**
- * `options.source` is telemetry-only: which surface raised the job. Five
+ * `options.createdByMrp` marks a job MRP made from its suggestion, which the
+ * job page shows. `options.source` is telemetry-only: which surface raised
+ * the job. Five
  * routes, MRP, the MCP tools and the workflow engine all funnel through here
  * and the `job` row cannot tell them apart, so the caller has to say.
  *
@@ -4630,6 +4702,7 @@ export async function insertJob(
   options?: {
     skipMethod?: boolean;
     skipRecalculate?: boolean;
+    createdByMrp?: boolean;
     methodSource?: "item" | "quoteLine";
     source?: JobSource;
   }
@@ -4756,6 +4829,7 @@ export async function insertJob(
       planningGroupId: input.planningGroupId ?? null,
       customerContractLineId: input.customerContractLineId ?? null,
       configuration: (input.configuration as Json | undefined) ?? null,
+      createdByMrp: options?.createdByMrp ?? false,
       companyId: input.companyId,
       createdBy: input.createdBy,
       updatedBy: input.createdBy
@@ -33033,4 +33107,704 @@ export async function releasePlanningActionClaims(
       .where("status", "=", "Actioned")
       .execute();
   }
+}
+
+/** The items of a planned-jobs call: each with its netting segment and orders. */
+type PlannedJobItem = {
+  id: string;
+  planningSegmentId: string;
+  orders: ProductionOrder[];
+};
+
+/**
+ * The body of `orderPlannedJobs`, shared with MRP's automatic creation
+ * (`createdByMrp`). Takes a context rather than gating one: a caller checks
+ * its own permission first.
+ */
+export async function createPlannedJobs(
+  ctx: ServiceContext,
+  {
+    locationId,
+    items,
+    createdByMrp
+  }: {
+    locationId: string;
+    items: PlannedJobItem[];
+    createdByMrp: boolean;
+  }
+) {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const client = ctx.asSystem.supabase;
+  const db = ctx.asSystem.pg;
+
+  if (items.some((item) => item.orders.some((o) => o.existingId))) {
+    return ctx.error(
+      "validation",
+      "Existing jobs are changed from the Open Jobs list"
+    );
+  }
+
+  // Every id comes from the caller and the writes use the service role.
+  const itemIds = [...new Set(items.map((item) => item.id))];
+  const [ownedLocation, ownedItems] = await Promise.all([
+    client
+      .from("location")
+      .select("id")
+      .eq("id", locationId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("item")
+      .select("id, readableId, readableIdWithRevision")
+      .in("id", itemIds)
+      .eq("companyId", companyId)
+  ]);
+  if (
+    ownedLocation.error ||
+    !ownedLocation.data ||
+    ownedItems.error ||
+    ownedItems.data.length !== itemIds.length
+  ) {
+    logger.error("Planning order references records outside the company", {
+      companyId,
+      locationId,
+      itemIds,
+      error: ownedLocation.error ?? ownedItems.error
+    });
+    return ctx.error("notFound", "Not found");
+  }
+  const readableIdByItem = new Map(
+    ownedItems.data.map((item) => [
+      item.id,
+      item.readableIdWithRevision ?? item.readableId
+    ])
+  );
+  const readableIdOf = (itemId: string) =>
+    readableIdByItem.get(itemId) ?? itemId;
+  const today = datetime
+    .today(await getLocationTimeZone(client, locationId, companyId))
+    .toString();
+  const refusedOrders: RefusedPlanningOrder[] = [];
+
+  // A job in a project segment is charged to that project and receives
+  // its output into the project's stock. A job in a planning group
+  // segment is the group's: it carries the group and no project, and its
+  // output splits by the pegs. The segment must be a project of this
+  // company with project stock, or a planning group of this company.
+  const segments = await getPlanningSegmentOwners(
+    client,
+    companyId,
+    items.map((item) => item.planningSegmentId)
+  );
+  if (segments.error || segments.unknownIds.length > 0) {
+    logger.error("Planning order names an unknown segment", {
+      companyId,
+      locationId,
+      segmentIds: segments.unknownIds,
+      error: segments.error
+    });
+    return ctx.error("notFound", "Project not found");
+  }
+
+  const createdJobs: { itemId: string; id: string; readableId: string }[] = [];
+  const itemsWithoutOrders: string[] = [];
+  const supplyByKey = new Map<
+    string,
+    {
+      itemId: string;
+      locationId: string;
+      sourceType: "Production Order";
+      forecastQuantity: number;
+      periodId: string;
+      planningSegmentId: string;
+      companyId: string;
+      createdBy: string;
+      updatedBy: string;
+    }
+  >();
+  // The (item, week, segment) of every order that became a job, so the
+  // Make suggestions it answers leave the worklist now, not at the next run.
+  const ordered: {
+    itemId: string;
+    periodId: string;
+    planningSegmentId: string;
+    jobId: string;
+    quantity: number;
+    dueDate: string | null;
+    planningActionId?: string;
+    plannedOrderId?: string;
+  }[] = [];
+  const errors: string[] = [];
+  // A job kept without its method: the planner must Get Method on it.
+  const warnings: string[] = [];
+
+  const manufacturingRows = await client
+    .from("itemReplenishment")
+    .select("itemId, manufacturingBlocked, requiresConfiguration, leadTime")
+    .in(
+      "itemId",
+      items.flatMap((item) => (item.orders.length > 0 ? [item.id] : []))
+    )
+    .eq("companyId", companyId);
+  const manufacturingByItem = new Map(
+    (manufacturingRows.data ?? []).map((row) => [row.itemId, row])
+  );
+
+  const unreleased = await getUnreleasedChangeOrderItems(client, {
+    itemIds: items.flatMap((item) => (item.orders.length > 0 ? [item.id] : [])),
+    companyId
+  });
+  if (unreleased.error) return ctx.error("internal", unreleased.error);
+  const heldByChangeNotice = new Map(
+    unreleased.data.map((held) => [held.itemId, held])
+  );
+
+  for (const item of items) {
+    if (item.orders.length === 0) {
+      // Nothing to make: existing supply already covers demand.
+      itemsWithoutOrders.push(item.id);
+      continue;
+    }
+
+    const held = heldByChangeNotice.get(item.id);
+    if (held) {
+      errors.push(
+        `${unreleasedChangeOrderItemsMessage([held])} A job cannot be made for it.`
+      );
+      continue;
+    }
+
+    const manufacturing = manufacturingByItem.get(item.id);
+    if (manufacturingRows.error || !manufacturing) {
+      errors.push(
+        `Failed to retrieve manufacturing data for ${readableIdOf(item.id)}: ${
+          manufacturingRows.error?.message ?? "No replenishment record"
+        }`
+      );
+      continue;
+    }
+    if (manufacturing.manufacturingBlocked) {
+      errors.push(`Manufacturing is blocked for ${readableIdOf(item.id)}`);
+      continue;
+    }
+    if (manufacturing.requiresConfiguration) {
+      errors.push(
+        `Manufacturing requires configuration for ${readableIdOf(item.id)}`
+      );
+      continue;
+    }
+
+    const leadTime = manufacturing.leadTime;
+    const { invalid, past, placeable } = classifyPlanningOrders(
+      item.orders,
+      today,
+      leadTime
+    );
+    const readableId = readableIdOf(item.id);
+    if (invalid.length > 0) {
+      errors.push(invalidOrderDateMessage(readableId, invalid.length));
+    }
+    if (past.length > 0) {
+      refusedOrders.push(
+        ...past.map((index) => ({
+          itemId: item.id,
+          planningSegmentId: item.planningSegmentId,
+          index
+        }))
+      );
+    }
+
+    for (const index of placeable) {
+      const order = item.orders[index]!;
+      const created = await insertJob(
+        client,
+        db,
+        {
+          itemId: item.id,
+          quantity: order.quantity,
+          startDate: planningOrderStart(order, leadTime) ?? undefined,
+          dueDate: order.dueDate ?? undefined,
+          deadlineType: order.isASAP ? "ASAP" : "Soft Deadline",
+          status: "Planned",
+          locationId,
+          companyId,
+          createdBy: userId,
+          unitOfMeasureCode: "EA",
+          ...(segments.planningGroupIds.has(item.planningSegmentId)
+            ? { planningGroupId: item.planningSegmentId }
+            : item.planningSegmentId
+              ? {
+                  projectId: item.planningSegmentId,
+                  receiveToProjectStock: true
+                }
+              : {})
+        },
+        {
+          skipMethod: true,
+          skipRecalculate: true,
+          source: "mrp",
+          createdByMrp
+        }
+      );
+      if (created.error || !created.data?.id) {
+        errors.push(
+          created.error
+            ? `Failed to create job for ${readableIdOf(item.id)}: ${created.error.message}`
+            : `Job was not returned after creation for ${readableIdOf(item.id)}`
+        );
+        continue;
+      }
+      const id = created.data.id;
+      const readableId = created.data.jobId ?? "";
+      createdJobs.push({ itemId: item.id, id, readableId });
+      // the job is supply from here on, with or without its method
+      ordered.push({
+        itemId: item.id,
+        periodId: order.periodId,
+        planningSegmentId: item.planningSegmentId,
+        jobId: id,
+        quantity: order.quantity,
+        dueDate: order.dueDate ?? null,
+        planningActionId: order.planningActionId,
+        plannedOrderId: order.plannedOrderId
+      });
+      const key = [item.id, order.periodId, item.planningSegmentId].join(
+        "\u001f"
+      );
+      const supply = supplyByKey.get(key);
+      if (supply) supply.forecastQuantity += order.quantity;
+      else {
+        supplyByKey.set(key, {
+          itemId: item.id,
+          locationId,
+          sourceType: "Production Order",
+          forecastQuantity: order.quantity,
+          periodId: order.periodId,
+          planningSegmentId: item.planningSegmentId,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        });
+      }
+    }
+  }
+
+  // Settled as soon as the jobs exist, before their methods, to keep short
+  // the window in which an MRP run could net a job and the settle then take
+  // it off the suggestion a second time. The same transaction converts the
+  // settled actions' planned orders to these jobs (`jobId` in `ordered`).
+  const settled = await settleNewSupplyPlanningActions(db, {
+    companyId,
+    locationId,
+    userId,
+    type: "Make",
+    asOf: today,
+    ordered
+  });
+  if (settled.error) {
+    // The jobs stand; the suggestions clear on the next MRP run.
+    logger.error("Failed to settle ordered planning actions", {
+      companyId,
+      locationId,
+      error: settled.error
+    });
+    warnings.push(
+      "The jobs were created, but their suggestions and planned orders were not updated. Recalculate before making them again, and unfirm any Firm planned order a new job replaces: MRP keeps Firm orders as supply."
+    );
+  } else if (segments.planningGroupIds.size > 0) {
+    // A grouped Make's pegs move to the jobs that answered it. A failure
+    // leaves them on the action; the next MRP run re-pegs.
+    await moveActionPegsToSupply(db, {
+      companyId,
+      userId,
+      moves: pegMovesForSettledActions(
+        settled.data ?? [],
+        ordered.map((entry) => ({
+          supplyId: entry.jobId,
+          quantity: entry.quantity,
+          dueDate: entry.dueDate
+        })),
+        "Job",
+        segments.planningGroupIds
+      )
+    });
+  }
+
+  // A job is made once it exists: one whose method fails stays, named in
+  // `warnings`, so a retry cannot make it a second time. This also
+  // recalculates each job's requirements.
+  for (const job of createdJobs) {
+    const method = await upsertJobMethod(client, db, "itemToJob", {
+      sourceId: job.itemId,
+      targetId: job.id,
+      companyId,
+      userId
+    });
+    if (method.error) {
+      logger.error("Failed to create a planned job's method", {
+        companyId,
+        jobId: job.id,
+        error: method.error
+      });
+      warnings.push(
+        `${job.readableId} was created, but its method or requirements could not be completed. Open it and use Get Method.`
+      );
+    }
+  }
+  const processedItems = new Set(createdJobs.map((job) => job.itemId)).size;
+  for (const reason of errors)
+    logger.error("Planning could not create a job: {reason}", {
+      reason,
+      companyId,
+      locationId
+    });
+
+  if (supplyByKey.size > 0) {
+    const forecasts = await client
+      .from("supplyForecast")
+      .upsert([...supplyByKey.values()], {
+        onConflict: "itemId,locationId,periodId,planningSegmentId",
+        ignoreDuplicates: false
+      });
+    if (forecasts.error) {
+      warnings.push(
+        `Failed to insert supply forecasts: ${forecasts.error.message}`
+      );
+    }
+  }
+
+  // A skipped item: a job already covers it, or there is nothing to make.
+  const alreadyPlannedItemIds = new Set<string>();
+  if (itemsWithoutOrders.length > 0) {
+    const openJobs = await client
+      .from("job")
+      .select("itemId")
+      .eq("companyId", companyId)
+      .eq("locationId", locationId)
+      .in("itemId", itemsWithoutOrders)
+      .in("status", ["Draft", "Planned", "Ready", "In Progress", "Paused"]);
+    // The jobs above are made already, so a failed read only costs the counts.
+    if (openJobs.error) {
+      logger.error("Failed to read open jobs for skipped items", {
+        companyId,
+        locationId,
+        error: openJobs.error
+      });
+    }
+    for (const job of openJobs.data ?? []) {
+      if (job.itemId) alreadyPlannedItemIds.add(job.itemId);
+    }
+  }
+
+  const problems = [
+    ...errors,
+    ...pastStartRefusalMessages(refusedOrders, readableIdOf, today)
+  ];
+  if (problems.length > 0 && processedItems === 0) {
+    return ctx.error(
+      "rule",
+      nothingOrderedMessage("jobs", problems, errors.length === 0)
+    );
+  }
+
+  return {
+    jobs: createdJobs.map(({ id, readableId }) => ({ id, readableId })),
+    alreadyPlannedItemCount: alreadyPlannedItemIds.size,
+    noDemandItemCount: itemsWithoutOrders.length - alreadyPlannedItemIds.size,
+    processedItems,
+    totalItems: items.length,
+    refusedOrders,
+    warnings,
+    errors
+  };
+}
+
+const AUTO_CREATE_ID_CHUNK_SIZE = 200;
+
+const AUTO_CREATE_ACTION_COLUMNS =
+  "id, itemId, planningSegmentId, type, status, periodId, suggestedQuantity, suggestedDate, latestOrderDate, isASAP, supplierId, policyName, reason, triggerValues, jobId, plannedOrderId, purchaseOrderLineId";
+
+type AutoCreateSetting = {
+  itemId: string;
+  autoCreateJobs: "Create" | "Create and release";
+  reorderPoint: number;
+  reorderQuantity: number;
+  minimumOrderQuantity: number;
+  maximumOrderQuantity: number;
+  orderMultiple: number;
+};
+
+/** The planning action columns the automatic creation reads. */
+type AutoCreateActionRow = Pick<
+  Database["public"]["Tables"]["planningAction"]["Row"],
+  | "id"
+  | "itemId"
+  | "planningSegmentId"
+  | "type"
+  | "status"
+  | "periodId"
+  | "suggestedQuantity"
+  | "suggestedDate"
+  | "latestOrderDate"
+  | "isASAP"
+  | "supplierId"
+  | "policyName"
+  | "reason"
+  | "triggerValues"
+  | "jobId"
+  | "plannedOrderId"
+  | "purchaseOrderLineId"
+>;
+
+/** The locations where an item is set to make its own jobs. */
+export async function getAutoCreateLocationIds(ctx: ServiceContext) {
+  const rows = await fetchAllFromTable<{ locationId: string }>(
+    ctx.asSystem.supabase,
+    "itemPlanning",
+    "locationId",
+    (query) =>
+      query.eq("companyId", ctx.company.id).neq("autoCreateJobs", "Off")
+  );
+  if (rows.error) throw rows.error;
+  return [...new Set(rows.data.map((row) => row.locationId))];
+}
+
+/**
+ * Makes the Planned jobs MRP suggests at a location for the items set to make
+ * their own. Each item's open Make suggestions are sized as Create Jobs sizes
+ * them and made through `createPlannedJobs`, which settles the suggestions, so
+ * a run with nothing changed makes nothing. Returns the new jobs of the items
+ * set to create and release. Throws only on a failed read, before any write.
+ */
+export async function createAutoJobs(
+  ctx: ServiceContext,
+  { locationId }: { locationId: string }
+): Promise<{ releaseJobIds: string[] }> {
+  const companyId = ctx.company.id;
+  const client = ctx.asSystem.supabase;
+  const noJobs = { releaseJobIds: [] };
+
+  const planning = await fetchAllFromTable<AutoCreateSetting>(
+    client,
+    "itemPlanning",
+    "itemId, autoCreateJobs, reorderPoint, reorderQuantity, minimumOrderQuantity, maximumOrderQuantity, orderMultiple",
+    (query) =>
+      query
+        .eq("companyId", companyId)
+        .eq("locationId", locationId)
+        .neq("autoCreateJobs", "Off")
+  );
+  if (planning.error) throw planning.error;
+  if (planning.data.length === 0) return noJobs;
+
+  const settingByItem = new Map(planning.data.map((row) => [row.itemId, row]));
+  const itemIds = [...settingByItem.keys()];
+
+  const [replenishment, actions, plannedOrders, timeZone] = await Promise.all([
+    readInChunks<{ itemId: string; lotSize: number | null }>(
+      itemIds,
+      (chunk) => () =>
+        client
+          .from("itemReplenishment")
+          .select("itemId, lotSize")
+          .eq("companyId", companyId)
+          .in("itemId", chunk)
+          .order("itemId", { ascending: true })
+    ),
+    readInChunks<AutoCreateActionRow>(
+      itemIds,
+      (chunk) => () =>
+        client
+          .from("planningAction")
+          .select(AUTO_CREATE_ACTION_COLUMNS)
+          .eq("companyId", companyId)
+          .eq("locationId", locationId)
+          .neq("status", "Actioned")
+          .in("itemId", chunk)
+          .order("id", { ascending: true })
+    ),
+    getRowPlannedOrders(client, {
+      companyId,
+      locationId,
+      orderType: "Make",
+      itemIds
+    }),
+    getLocationTimeZone(client, locationId, companyId)
+  ]);
+  if (plannedOrders.error) throw plannedOrders.error;
+
+  const lotSizeByItem = new Map(
+    replenishment.map((row) => [row.itemId, row.lotSize ?? 0])
+  );
+  const today = datetime.today(timeZone);
+  const weeks = await getOrCreatePeriods(
+    ctx.asSystem.pg,
+    today,
+    PLANNING_WEEKS
+  );
+
+  // The planning grid's rows: one per item and segment.
+  const rows = new Map<
+    string,
+    { itemId: string; segment: string; actions: AutoCreateActionRow[] }
+  >();
+  for (const action of actions) {
+    const key = `${action.itemId}\u001f${action.planningSegmentId}`;
+    const row = rows.get(key) ?? {
+      itemId: action.itemId,
+      segment: action.planningSegmentId,
+      actions: []
+    };
+    row.actions.push(action);
+    rows.set(key, row);
+  }
+
+  const plannedByItem = new Map<string, DrawerPlannedOrder[]>();
+  for (const order of plannedOrders.data) {
+    const list = plannedByItem.get(order.itemId) ?? [];
+    list.push(order);
+    plannedByItem.set(order.itemId, list);
+  }
+
+  const items: {
+    id: string;
+    planningSegmentId: string;
+    orders: ProductionOrder[];
+  }[] = [];
+  for (const row of rows.values()) {
+    const setting = settingByItem.get(row.itemId);
+    if (!setting) continue;
+    const open = openNewSupplyActions(row.actions, "Make");
+    if (open.length === 0) continue;
+
+    const orders = productionOrdersFromActions(open, {
+      item: { ...setting, lotSize: lotSizeByItem.get(row.itemId) ?? 0 },
+      todayDate: today.toString(),
+      // Planned orders exist in the common segment only.
+      plannedOrders:
+        row.segment === "" ? (plannedByItem.get(row.itemId) ?? []) : [],
+      rowActions: row.actions,
+      weeks
+    });
+    if (orders.length > 0) {
+      items.push({ id: row.itemId, planningSegmentId: row.segment, orders });
+    }
+  }
+  if (items.length === 0) return noJobs;
+
+  const made = await createPlannedJobs(ctx, {
+    locationId,
+    items,
+    createdByMrp: true
+  });
+  if (made instanceof CarbonError) {
+    logger.info("MRP made no jobs at a location", {
+      companyId,
+      locationId,
+      reason: made.message
+    });
+    return noJobs;
+  }
+  if (made.jobs.length === 0) return noJobs;
+
+  // The planner's result carries job ids only; the item decides the release.
+  const created = await client
+    .from("job")
+    .select("id, itemId")
+    .eq("companyId", companyId)
+    .in(
+      "id",
+      made.jobs.map((job) => job.id)
+    );
+  if (created.error) {
+    // The jobs exist already: a retry would make nothing, so log and leave them Planned.
+    logger.error("Failed to read the jobs MRP made for release", {
+      companyId,
+      locationId,
+      error: created.error
+    });
+    return noJobs;
+  }
+
+  return {
+    releaseJobIds: created.data
+      .filter(
+        (job) =>
+          settingByItem.get(job.itemId)?.autoCreateJobs === "Create and release"
+      )
+      .map((job) => job.id)
+  };
+}
+
+/**
+ * The MRP-made jobs that pass the release checks, and the purchase order each
+ * supplier's outside operations go on. Follows the kanban card's release: there
+ * is no PO picker, so a supplier's newest Draft PO is reused, else a new one is
+ * made. A job that fails a check stays Planned, and its problems are logged.
+ * Returns null when no job is ready. Throws on a failed read, so a retry is safe.
+ */
+export async function planAutoReleases(
+  ctx: ServiceContext,
+  { jobIds }: { jobIds: string[] }
+): Promise<{
+  jobIds: string[];
+  purchaseOrdersBySupplierId: Record<string, string>;
+} | null> {
+  const companyId = ctx.company.id;
+  const readiness = await getJobReleaseReadiness(
+    ctx.asSystem.supabase,
+    jobIds,
+    companyId
+  );
+  if (readiness.error || !readiness.data) {
+    throw readiness.error ?? new Error("Job release readiness not returned");
+  }
+
+  const ready = readiness.data.jobs.filter((job) => {
+    const problems = jobReleaseProblems(job);
+    if (problems.length > 0) {
+      logger.info("MRP-made job stays Planned", {
+        companyId,
+        jobId: job.jobId,
+        problems: problems.join("; ")
+      });
+    }
+    return problems.length === 0;
+  });
+  if (ready.length === 0) return null;
+
+  const supplierIds = new Set(ready.flatMap((job) => job.supplierIds));
+  const purchaseOrdersBySupplierId = Object.fromEntries(
+    readiness.data.suppliers
+      .filter((supplier) => supplierIds.has(supplier.supplierId))
+      .map((supplier) => [
+        supplier.supplierId,
+        [...supplier.draftPurchaseOrders].sort((a, b) =>
+          b.purchaseOrderId.localeCompare(a.purchaseOrderId)
+        )[0]?.id ?? "new"
+      ])
+  );
+
+  return { jobIds: ready.map((job) => job.id), purchaseOrdersBySupplierId };
+}
+
+/**
+ * Reads the rows of `ids` in chunks, every page of each chunk. `build` returns
+ * a fresh query for a page (`fetchAll` pages by calling it again), so the query
+ * must end in a stable order.
+ */
+async function readInChunks<T>(
+  ids: string[],
+  build: (chunk: string[]) => () => unknown
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let i = 0; i < ids.length; i += AUTO_CREATE_ID_CHUNK_SIZE) {
+    const page = await fetchAll<T>(
+      build(ids.slice(i, i + AUTO_CREATE_ID_CHUNK_SIZE))
+    );
+    if (page.error) throw page.error;
+    rows.push(...(page.data ?? []));
+  }
+  return rows;
 }

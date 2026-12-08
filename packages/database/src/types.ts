@@ -29916,6 +29916,7 @@ export type Database = {
       itemPlanning: {
         Row: {
           allowCommonSupplyForProjects: boolean;
+          autoCreateJobs: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId: string;
           createdAt: string;
           createdBy: string;
@@ -29947,6 +29948,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           allowCommonSupplyForProjects?: boolean;
+          autoCreateJobs?: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId: string;
           createdAt?: string;
           createdBy: string;
@@ -29977,6 +29979,7 @@ export type Database = {
         };
         Update: {
           allowCommonSupplyForProjects?: boolean;
+          autoCreateJobs?: Database["public"]["Enums"]["itemAutoCreateJobs"];
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
@@ -31802,6 +31805,7 @@ export type Database = {
           consumeToProject: boolean;
           createdAt: string;
           createdBy: string;
+          createdByMrp: boolean;
           customerContractLineId: string | null;
           customerId: string | null;
           customFields: Json | null;
@@ -31854,6 +31858,7 @@ export type Database = {
           consumeToProject?: boolean;
           createdAt?: string;
           createdBy: string;
+          createdByMrp?: boolean;
           customerContractLineId?: string | null;
           customerId?: string | null;
           customFields?: Json | null;
@@ -31905,6 +31910,7 @@ export type Database = {
           consumeToProject?: boolean;
           createdAt?: string;
           createdBy?: string;
+          createdByMrp?: boolean;
           customerContractLineId?: string | null;
           customerId?: string | null;
           customFields?: Json | null;
@@ -116710,6 +116716,7 @@ export type Database = {
         | "Project Issue"
         | "Project Transfer"
         | "Service Job Consumption";
+      itemAutoCreateJobs: "Off" | "Create" | "Create and release";
       itemLedgerType:
         | "Purchase"
         | "Sale"

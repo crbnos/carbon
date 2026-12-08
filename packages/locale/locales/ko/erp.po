@@ -5619,6 +5619,9 @@ msgstr "자동 생성"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} 자동 생성"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "자동 생성된 QR 코드"
 
@@ -9331,6 +9334,9 @@ msgstr "문제 생성"
 
 msgid "Create and approve purchase orders"
 msgstr "발주서를 생성하고 승인합니다."
+
+msgid "Create and release"
+msgstr ""
 
 msgid "Create audit trail entries"
 msgstr "감사 추적 항목 생성"
@@ -17157,6 +17163,9 @@ msgstr "{orderId}의 작업 지시: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "생산 중인 작업 지시"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "필요한 작업 지시"
 
@@ -18411,6 +18420,9 @@ msgstr "MACRS 자산 분류"
 
 msgid "Made"
 msgstr "생산됨"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "제작 부품은 피킹 리스트에서 제외됩니다"

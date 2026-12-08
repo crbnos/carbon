@@ -187,6 +187,19 @@ export const mrpFunction = inngest.createFunction(
             },
             planningGroupMrpDeps
           );
+          // Once the plan is saved, so the jobs of items set to create their
+          // own follow it. A failed send is logged: the plan itself stands.
+          await inngest
+            .send({
+              name: "carbon/mrp.completed",
+              data: { companyId: company.id, userId: "system" }
+            })
+            .catch((error) =>
+              logger.error("Failed to announce a committed MRP run", {
+                companyId: company.id,
+                error
+              })
+            );
           logger.info("Ran MRP for the company", {
             companyId: company.id,
             skipped: result.skipped

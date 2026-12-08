@@ -20,6 +20,7 @@ import { flattenTree } from "~/components/TreeView";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import {
   type getJob,
+  getJobCreatedByMrp,
   getJobMaterialsWithQuantityOnHand,
   getJobOrderStatusMap,
   getJobProjectCharge,
@@ -112,10 +113,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
 
-  const [job, tags, projectCharge] = await Promise.all([
+  const [job, tags, projectCharge, createdByMrp] = await Promise.all([
     api.production.getJob({ id: jobId }),
     api.shared.getTagsList({ table: "job" }),
-    getJobProjectCharge(client, jobId, companyId)
+    getJobProjectCharge(client, jobId, companyId),
+    getJobCreatedByMrp(client, jobId, companyId)
   ]);
 
   if (companyId !== job.data?.companyId) {
@@ -152,6 +154,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     job: job.data,
     projectCharge: projectCharge.data ?? null,
+    createdByMrp: createdByMrp.data?.createdByMrp ?? false,
     receiptHolds:
       job.data.status === "Completed" &&
       !job.data.fixedAssetId &&
