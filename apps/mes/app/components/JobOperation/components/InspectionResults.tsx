@@ -352,12 +352,15 @@ function ResultEntry({
             <Label>
               <Trans>Position</Trans>
             </Label>
-            <div className="flex flex-wrap gap-2" role="radiogroup">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label={t`Position`}
+            >
               {spec.positions.map((p) => (
                 <Button
                   key={p.key}
-                  role="radio"
-                  aria-checked={position === p.key}
+                  aria-pressed={position === p.key}
                   variant={position === p.key ? "primary" : "secondary"}
                   onClick={() => setPosition(p.key)}
                 >
@@ -372,6 +375,7 @@ function ResultEntry({
             {spec.metrics.map((m) => (
               <NumberField
                 key={m.key}
+                aria-label={m.unit ? `${m.label} (${m.unit})` : m.label}
                 value={metrics[m.key] ?? Number.NaN}
                 onChange={(value) =>
                   setMetrics(({ [m.key]: _, ...rest }) =>

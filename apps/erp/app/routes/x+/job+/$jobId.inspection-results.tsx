@@ -17,6 +17,7 @@ import {
   Th,
   Thead,
   Tr,
+  useMount,
   VStack
 } from "@carbon/react";
 import { inLimits, type MetricReading } from "@carbon/utils/inspection-spec";
@@ -25,6 +26,7 @@ import { LuDownload } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { DateTime } from "~/components";
+import { usePanels } from "~/components/Layout";
 import { getPrivateUrl, path } from "~/utils/path";
 
 const PAGE = 100;
@@ -47,6 +49,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export default function JobInspectionResultsRoute() {
   const { jobId, cursor, data, nextCursor } = useLoaderData<typeof loader>();
+  const { setIsExplorerCollapsed } = usePanels();
+  useMount(() => {
+    setIsExplorerCollapsed(true);
+  });
 
   return (
     <VStack spacing={0} className="h-full w-full overflow-auto p-4">
@@ -60,90 +66,92 @@ export default function JobInspectionResultsRoute() {
           </a>
         </Button>
       </HStack>
-      <Table>
-        <Thead>
-          <Tr>
-            <Th>
-              <Trans>Occurred</Trans>
-            </Th>
-            <Th>
-              <Trans>Serial</Trans>
-            </Th>
-            <Th>
-              <Trans>Step</Trans>
-            </Th>
-            <Th>
-              <Trans>Position</Trans>
-            </Th>
-            <Th>
-              <Trans>Attempt</Trans>
-            </Th>
-            <Th>
-              <Trans>Verdict</Trans>
-            </Th>
-            <Th>
-              <Trans>Metrics</Trans>
-            </Th>
-            <Th>
-              <Trans>Files</Trans>
-            </Th>
-            <Th>
-              <Trans>Source</Trans>
-            </Th>
-          </Tr>
-        </Thead>
-        <Tbody>
-          {data.length === 0 && (
+      <div className="w-full overflow-x-auto">
+        <Table className="whitespace-nowrap">
+          <Thead>
             <Tr>
-              <Td colSpan={9} className="text-center text-muted-foreground">
-                <Trans>No results yet</Trans>
-              </Td>
+              <Th>
+                <Trans>Occurred</Trans>
+              </Th>
+              <Th>
+                <Trans>Serial</Trans>
+              </Th>
+              <Th>
+                <Trans>Step</Trans>
+              </Th>
+              <Th>
+                <Trans>Position</Trans>
+              </Th>
+              <Th>
+                <Trans>Attempt</Trans>
+              </Th>
+              <Th>
+                <Trans>Verdict</Trans>
+              </Th>
+              <Th>
+                <Trans>Metrics</Trans>
+              </Th>
+              <Th>
+                <Trans>Files</Trans>
+              </Th>
+              <Th>
+                <Trans>Source</Trans>
+              </Th>
             </Tr>
-          )}
-          {data.map((r) => (
-            <Tr key={r.id}>
-              <Td>
-                <DateTime value={r.occurredAt} variant="absolute" />
-              </Td>
-              <Td className="font-mono">{r.serialNumber}</Td>
-              <Td>
-                {r.stepName}
-                {r.stepKey && (
-                  <span className="ml-1 text-xs text-muted-foreground">
-                    {r.stepKey}
-                  </span>
-                )}
-              </Td>
-              <Td>{r.position}</Td>
-              <Td className="tabular-nums">{r.attempt}</Td>
-              <Td>
-                <Badge variant={r.verdict === "Pass" ? "green" : "red"}>
-                  {r.verdict}
-                </Badge>
-              </Td>
-              <Td>
-                <MetricList metrics={r.metrics ?? {}} />
-              </Td>
-              <Td>
-                <div className="flex flex-col gap-0.5">
-                  {(r.files ?? []).map((f) => (
-                    <a
-                      key={f.id}
-                      href={getPrivateUrl(f.path)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm underline"
-                    >
-                      {f.label}
-                    </a>
-                  ))}
-                </div>
-              </Td>
-              <Td className="text-muted-foreground">{r.source}</Td>
-            </Tr>
-          ))}
-        </Tbody>
-      </Table>
+          </Thead>
+          <Tbody>
+            {data.length === 0 && (
+              <Tr>
+                <Td colSpan={9} className="text-center text-muted-foreground">
+                  <Trans>No results yet</Trans>
+                </Td>
+              </Tr>
+            )}
+            {data.map((r) => (
+              <Tr key={r.id}>
+                <Td>
+                  <DateTime value={r.occurredAt} variant="absolute" />
+                </Td>
+                <Td className="font-mono">{r.serialNumber}</Td>
+                <Td>
+                  {r.stepName}
+                  {r.stepKey && (
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      {r.stepKey}
+                    </span>
+                  )}
+                </Td>
+                <Td>{r.position}</Td>
+                <Td className="tabular-nums">{r.attempt}</Td>
+                <Td>
+                  <Badge variant={r.verdict === "Pass" ? "green" : "red"}>
+                    {r.verdict}
+                  </Badge>
+                </Td>
+                <Td>
+                  <MetricList metrics={r.metrics ?? {}} />
+                </Td>
+                <Td>
+                  <div className="flex flex-col gap-0.5">
+                    {(r.files ?? []).map((f) => (
+                      <a
+                        key={f.id}
+                        href={getPrivateUrl(f.path)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm underline"
+                      >
+                        {f.label}
+                      </a>
+                    ))}
+                  </div>
+                </Td>
+                <Td className="text-muted-foreground">{r.source}</Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
+      </div>
       <HStack className="w-full justify-end gap-2 pt-2">
         {cursor && (
           <Button asChild variant="secondary">

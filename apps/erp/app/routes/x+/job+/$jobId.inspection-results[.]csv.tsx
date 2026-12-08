@@ -65,7 +65,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      controller.enqueue(encoder.encode(encodeCsvTable(header, [])));
+      // With no rows the encoder still ends the header with a line break;
+      // each page starts with its own.
+      controller.enqueue(
+        encoder.encode(encodeCsvTable(header, []).replace(/\r?\n$/, ""))
+      );
       let page = first.data;
       let written = 0;
       while (true) {
