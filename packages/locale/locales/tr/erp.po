@@ -1887,6 +1887,9 @@ msgstr "Tamamlanan iş emrinin çıktısı, iş emrinin gerçek birikmiş yarı 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Sarf malzemesi, bir Parça yapmak için kullanılan ve birden fazla İş emirlerine göre kullanılabilen fiziksel bir Stok kartıdır."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Gevşek parçalar içeren, tek tek hurdaya ayrılan bir kap"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Bir sözleşme satırında bir sözleşme satır öğesi numarası: 0001 gibi 4 hane. Bir proje faturalandırma faturası CLIN başına ayrı bir tutarı gösterir."
 
@@ -15456,8 +15459,8 @@ msgstr "Düzeltilmesi için uyarı olarak muhasebe fişini beklet."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Faturalama sekmesinde <0>Projeler → Onaylar</0>'da öğeleri bekletme, serbest bırakma, silme veya yeniden fiyatlandırma."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Üretilmiş setleri tutar. Varsayılan depolama birimi set rafı olan bir stok kartı, hat beslemesinde bir settir. Set rafı hat yanında tutulamaz."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Tamamlanmış setleri tutar; bunlar bir istasyon ihtiyaç duyana kadar burada bekler. Set rafı hat yanında olamaz."
 
 msgid "Holiday"
 msgstr "Tatil"
@@ -18281,6 +18284,12 @@ msgstr "İleri Görüş (haftalar)"
 
 msgid "Look back (weeks)"
 msgstr "Geriye Görüş (haftalar)"
+
+msgid "Loose kit"
+msgstr "Gevşek set"
+
+msgid "Loose Kit"
+msgstr "Gevşek Set"
 
 msgid "Loss on Disposal"
 msgstr "Elden Çıkarmada Zarar"

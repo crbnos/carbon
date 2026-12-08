@@ -1887,6 +1887,9 @@ msgstr "Продукция завершенного производственн
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Расходный материал — это физическая номенклатура, используемая для производства детали, которая может быть использована в нескольких производственных заказах."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Контейнер с деталями россыпью, списываемыми в брак поштучно"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Номер строкового элемента контракта на строке контракта: 4 цифры, такие как 0001. Счет-фактура проекта показывает отдельную сумму на CLIN."
 
@@ -15456,8 +15459,8 @@ msgstr "Удержать операцию как предупреждение д
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Удерживайте, запускайте, списывайте или переоценивайте элементы в <0>Проекты → Утверждения</0> на вкладке Выставление счетов."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Хранит собранные комплекты. Номенклатура, у которой единица хранения по умолчанию — стойка для комплектов, является комплектом на линии подачи. Стойка для комплектов не может быть прилинейным запасом."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Здесь хранятся собранные комплекты, которые ждут, пока они понадобятся рабочей станции. Стеллаж для комплектов не может быть прилинейным запасом."
 
 msgid "Holiday"
 msgstr "Праздник"
@@ -18281,6 +18284,12 @@ msgstr "Смотреть вперед (недели)"
 
 msgid "Look back (weeks)"
 msgstr "Смотреть назад (недели)"
+
+msgid "Loose kit"
+msgstr "Комплект россыпью"
+
+msgid "Loose Kit"
+msgstr "Комплект россыпью"
 
 msgid "Loss on Disposal"
 msgstr "Убыток от выбытия"
