@@ -33522,6 +33522,9 @@ export async function createPlannedJobs(
 
 const AUTO_CREATE_ID_CHUNK_SIZE = 200;
 
+/** Items per `createPlannedJobs` call: each call settles before the next. */
+const AUTO_CREATE_ITEM_BATCH_SIZE = 25;
+
 const AUTO_CREATE_ACTION_COLUMNS =
   "id, itemId, planningSegmentId, type, status, periodId, suggestedQuantity, suggestedDate, latestOrderDate, isASAP, supplierId, policyName, reason, triggerValues, jobId, plannedOrderId, purchaseOrderLineId";
 
@@ -33559,15 +33562,14 @@ type AutoCreateActionRow = Pick<
 
 /** The locations where an item is set to make its own jobs. */
 export async function getAutoCreateLocationIds(ctx: ServiceContext) {
-  const rows = await fetchAllFromTable<{ locationId: string }>(
-    ctx.asSystem.supabase,
-    "itemPlanning",
-    "locationId",
-    (query) =>
-      query.eq("companyId", ctx.company.id).neq("autoCreateJobs", "Off")
-  );
-  if (rows.error) throw rows.error;
-  return [...new Set(rows.data.map((row) => row.locationId))];
+  const rows = await ctx.asSystem.pg
+    .selectFrom("itemPlanning")
+    .select("locationId")
+    .distinct()
+    .where("companyId", "=", ctx.company.id)
+    .where("autoCreateJobs", "!=", "Off")
+    .execute();
+  return rows.map((row) => row.locationId);
 }
 
 /**
@@ -33693,48 +33695,47 @@ export async function createAutoJobs(
   }
   if (items.length === 0) return noJobs;
 
-  const made = await createPlannedJobs(ctx, {
-    locationId,
-    items,
-    createdByMrp: true
-  });
-  if (made instanceof CarbonError) {
-    logger.info("MRP made no jobs at a location", {
-      companyId,
-      locationId,
-      reason: made.message
-    });
-    return noJobs;
-  }
-  if (made.jobs.length === 0) return noJobs;
-
-  // The planner's result carries job ids only; the item decides the release.
-  const created = await client
-    .from("job")
-    .select("id, itemId")
-    .eq("companyId", companyId)
-    .in(
-      "id",
-      made.jobs.map((job) => job.id)
+  // In batches, each settled before the next is made: an interrupted step can
+  // make again only the batch in flight, and every id list stays short. A
+  // batch holds one release setting, so its jobs are all released or none.
+  const releaseJobIds: string[] = [];
+  for (const release of [false, true]) {
+    const group = items.filter(
+      (item) =>
+        (settingByItem.get(item.id)?.autoCreateJobs ===
+          "Create and release") ===
+        release
     );
-  if (created.error) {
-    // The jobs exist already: a retry would make nothing, so log and leave them Planned.
-    logger.error("Failed to read the jobs MRP made for release", {
-      companyId,
-      locationId,
-      error: created.error
-    });
-    return noJobs;
+    for (let i = 0; i < group.length; i += AUTO_CREATE_ITEM_BATCH_SIZE) {
+      const made = await createPlannedJobs(ctx, {
+        locationId,
+        items: group.slice(i, i + AUTO_CREATE_ITEM_BATCH_SIZE),
+        createdByMrp: true
+      });
+      if (made instanceof CarbonError) {
+        logger.info("MRP made no jobs for a batch of items", {
+          companyId,
+          locationId,
+          reason: made.message
+        });
+        continue;
+      }
+      // Logged here: `createPlannedJobs` reports them only when it made nothing.
+      for (const reason of pastStartRefusalMessages(
+        made.refusedOrders,
+        (itemId) => itemId,
+        today.toString()
+      )) {
+        logger.info("MRP made no job for a suggestion: {reason}", {
+          companyId,
+          locationId,
+          reason
+        });
+      }
+      if (release) releaseJobIds.push(...made.jobs.map((job) => job.id));
+    }
   }
-
-  return {
-    releaseJobIds: created.data
-      .filter(
-        (job) =>
-          settingByItem.get(job.itemId)?.autoCreateJobs === "Create and release"
-      )
-      .map((job) => job.id)
-  };
+  return { releaseJobIds };
 }
 
 /**
@@ -33742,7 +33743,8 @@ export async function createAutoJobs(
  * supplier's outside operations go on. Follows the kanban card's release: there
  * is no PO picker, so a supplier's newest Draft PO is reused, else a new one is
  * made. A job that fails a check stays Planned, and its problems are logged.
- * Returns null when no job is ready. Throws on a failed read, so a retry is safe.
+ * Returns null when no job is ready. Throws on a failed read, so a retry is
+ * safe.
  */
 export async function planAutoReleases(
   ctx: ServiceContext,
@@ -33761,7 +33763,9 @@ export async function planAutoReleases(
     throw readiness.error ?? new Error("Job release readiness not returned");
   }
 
+  // Only a job still Planned: a retried release skips the ones already done.
   const ready = readiness.data.jobs.filter((job) => {
+    if (job.status !== "Planned") return false;
     const problems = jobReleaseProblems(job);
     if (problems.length > 0) {
       logger.info("MRP-made job stays Planned", {

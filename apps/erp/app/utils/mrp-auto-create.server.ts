@@ -23,6 +23,8 @@ export const mrpAutoCreateJobsFunction = inngest.createFunction(
   {
     id: "mrp-auto-create-jobs",
     retries: 2,
+    // A burst of MRP runs (item edits, confirmed orders) is one sweep.
+    debounce: { key: "event.data.companyId", period: "30s", timeout: "10m" },
     // Two runs of one company must not both make the same suggestion a job.
     concurrency: { limit: 1, key: "event.data.companyId" }
   },
@@ -36,14 +38,23 @@ export const mrpAutoCreateJobsFunction = inngest.createFunction(
       )
     );
 
+    // A location whose steps fail costs only itself, as in the MRP cron.
     for (const locationId of locationIds) {
-      const jobIds = await step.run(`make-${locationId}`, () =>
-        makeAutoJobs({ companyId, locationId, userId })
-      );
-      if (jobIds.length > 0) {
-        await step.run(`release-${locationId}`, () =>
-          releaseAutoJobs({ companyId, locationId, userId, jobIds })
+      try {
+        const jobIds = await step.run(`make-${locationId}`, () =>
+          makeAutoJobs({ companyId, locationId, userId })
         );
+        if (jobIds.length > 0) {
+          await step.run(`release-${locationId}`, () =>
+            releaseAutoJobs({ companyId, locationId, userId, jobIds })
+          );
+        }
+      } catch (error) {
+        logger.error("MRP could not make or release jobs at a location", {
+          companyId,
+          locationId,
+          error
+        });
       }
     }
 
@@ -91,6 +102,8 @@ export async function autoCreateContext(
  * Releases the jobs MRP just made where the release checks pass, then schedules
  * the location. The scheduler is run after the status is saved: it places only
  * released jobs. A failed schedule is logged, not thrown, so the release stands.
+ * A failed release throws once what was released is scheduled, so the step is
+ * retried, and the retry releases only the jobs still Planned.
  */
 export async function releaseAutoJobs({
   companyId,
@@ -112,29 +125,26 @@ export async function releaseAutoJobs({
     purchaseOrdersBySupplierId: plan.purchaseOrdersBySupplierId,
     source: "mrp"
   });
+  if (released.data && released.data.releasedJobIds.length > 0) {
+    try {
+      await runLocationSchedule({
+        db: ctx.asSystem.pg,
+        client: ctx.asSystem.supabase,
+        locationId,
+        companyId,
+        userId
+      });
+    } catch (error) {
+      logger.error("Failed to schedule MRP-made jobs", {
+        companyId,
+        locationId,
+        error
+      });
+    }
+  }
+
   const failure = released.error ?? released.data.failure;
   if (failure) {
-    logger.error("Failed to release MRP-made jobs", {
-      companyId,
-      locationId,
-      error: failure
-    });
-  }
-  if (!released.data || released.data.releasedJobIds.length === 0) return;
-
-  try {
-    await runLocationSchedule({
-      db: ctx.asSystem.pg,
-      client: ctx.asSystem.supabase,
-      locationId,
-      companyId,
-      userId
-    });
-  } catch (error) {
-    logger.error("Failed to schedule MRP-made jobs", {
-      companyId,
-      locationId,
-      error
-    });
+    throw new Error(`Failed to release MRP-made jobs: ${failure.message}`);
   }
 }

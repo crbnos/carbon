@@ -11,3 +11,8 @@ ALTER TABLE "itemPlanning"
 
 ALTER TABLE "job"
   ADD COLUMN IF NOT EXISTS "createdByMrp" BOOLEAN NOT NULL DEFAULT false;
+
+-- Every MRP run looks up the locations with an item set to make its jobs.
+CREATE INDEX IF NOT EXISTS "itemPlanning_autoCreateJobs_idx"
+  ON "itemPlanning" ("companyId", "locationId")
+  WHERE "autoCreateJobs" <> 'Off';

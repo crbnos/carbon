@@ -160,3 +160,44 @@ test("create and release releases the job it makes", async ({ company }) => {
   const [job] = await jobsOf(company);
   expect(job).toMatchObject({ status: "Ready", createdByMrp: true });
 });
+
+test("an item that requires configuration gets no job, and its suggestion stays", async ({
+  company
+}) => {
+  await madeAssembly(company);
+  const actionId = await suggestMake(company);
+  await setAutoCreate(company, "Create");
+  await seed(company, (trx) =>
+    trx
+      .updateTable("itemReplenishment")
+      .set({ requiresConfiguration: true })
+      .where("itemId", "=", company.assemblyId)
+      .execute()
+  );
+
+  await run(company);
+
+  expect(await jobsOf(company)).toEqual([]);
+  expect(await actionStatus(company, actionId)).toEqual({ status: "Open" });
+});
+
+test("a release run again skips the jobs it already released", async ({
+  company
+}) => {
+  await madeAssembly(company);
+  await suggestMake(company);
+  await setAutoCreate(company, "Create and release");
+  const input = {
+    companyId: company.companyId,
+    locationId: company.locationId,
+    userId: USER
+  };
+  const jobIds = await makeAutoJobs(input);
+
+  await releaseAutoJobs({ ...input, jobIds });
+  // As an Inngest retry of the release step would.
+  await releaseAutoJobs({ ...input, jobIds });
+
+  const [job] = await jobsOf(company);
+  expect(job).toMatchObject({ status: "Ready" });
+});
