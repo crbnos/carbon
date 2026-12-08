@@ -4024,6 +4024,9 @@ msgstr "Wir haben Ihnen einen Anmeldungslink und einen 6-stelligen Code per E-Ma
 msgid "What do you need?"
 msgstr "Was benötigen Sie?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} ist was?"
 

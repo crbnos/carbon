@@ -24,6 +24,7 @@ const FIXED = [
   "Attempt",
   "Verdict",
   "Verdict Source",
+  "Failure Reason",
   "Source"
 ];
 
@@ -85,6 +86,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             r.attempt,
             r.verdict,
             r.verdictSource,
+            r.failureReason,
             r.source,
             ...metricKeys.map((key) => metrics[key]?.value ?? null),
             JSON.stringify(metrics),

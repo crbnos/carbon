@@ -84,6 +84,7 @@ sequenceDiagram
 | 4 | Once every position has a result, the service writes the unit's step record with `booleanValue` = every latest attempt passed, in the result's transaction. Until then there is no step record, so the MES does not show the step as done. A later attempt rewrites `booleanValue`. |
 | 5 | If the caller sends a verdict, it is the verdict (`verdictSource = 'Caller'`). If not, every metric with limits must be sent, and the result passes only if every one is in limits (`verdictSource = 'Limits'`). |
 | 6 | Carbon stores each metric with the min, max and unit in force when the result was recorded. A later spec change does not alter history. |
+| 6a | A failed result may carry a `failureReason` (up to 500 characters) that the operator reads. A passing result with one is refused. When the limits fail a result and the caller sent no reason, Carbon names the metrics outside their limits ("Max Torque 1.31 N·m is above 1.26"). |
 | 7 | A metric key the spec does not define is refused. Anything else the device sends goes in `data`, which holds at most 64 KB. |
 | 8 | A required result file must be on every result. A result with a missing required file is refused. |
 | 9 | Every result has an idempotency key. The same key with the same request returns the stored result. The same key with a different request is refused with 409. The MES prefixes its keys with `mes:`. |
@@ -107,6 +108,7 @@ sequenceDiagram
 | Result key | `(jobOperationStepId, unitIndex)`, not a step record id | The step record means "done" to the MES. Results arrive before the unit is decided (rule 4). |
 | Result files | Their own table, `jobOperationStepResultFile` | A step record's files are 1 per photo capture. A result's files belong to 1 attempt. |
 | Metrics shape | `metrics` JSONB `{ "<key>": { "value": 1.21, "min": 1.14, "max": 1.26, "unit": "N·m" } }` | 1 read returns everything needed to show or export a result. No GIN index until a real query filters on a metric value. |
+| Failure reason | A `failureReason` column, not a key inside `data` | The MES shows it without loading `data` (up to 64 KB a result), and no screen depends on 1 vendor's key names. |
 | Raw device data | `data` JSONB, plus the files | The analysis JSON is kept whole as a file. `data` holds the fields worth querying, such as `failure_mode`. |
 | Pass/fail rules | 1 pure `inspectionOutcome(spec, results)` and `checkInspectionResult` in `@carbon/utils` | The MES uses them for hints, the server as the truth. Unit tested. |
 | Concurrency | `READ COMMITTED` and a transaction-scoped advisory lock on `(step, unitIndex)` before reading prior attempts | 2 screws on 1 unit fire seconds apart. No row exists to lock before the step record is written. Different units never wait on each other. |
@@ -144,6 +146,7 @@ CREATE TABLE "jobOperationStepResult" (
   "verdictSource" "inspectionResultVerdictSource" NOT NULL,
   "metrics" JSONB NOT NULL DEFAULT '{}',
   "data" JSONB,
+  "failureReason" TEXT CHECK (char_length("failureReason") <= 500),
   "source" TEXT NOT NULL,
   "idempotencyKey" TEXT NOT NULL,
   "requestHash" TEXT NOT NULL,
@@ -205,6 +208,7 @@ Input:
   "verdict": "Pass",
   "metrics": { "max_torque": 1.2026, "clamp_torque": 1.18, "friction_integral": 0.41 },
   "data": { "failure_mode": null, "algorithm": "seating-v3" },
+  "failureReason": null,
   "files": [{ "captureId": "raw", "path": "…" }, { "captureId": "analysis", "path": "…" }, { "captureId": "curve", "path": "…" }],
   "source": "kolver-seating"
 }
@@ -232,7 +236,7 @@ Keyset cursor on `(occurredAt, id)`, up to 500 a page. Filters: `stepKey`, `jobI
 
 - **ERP step editor (Inspection), in the 5 editors:** a **Step key** field and a **Record results** switch. On, it shows **Results from** (operator, device, or both), **Positions** (comma-separated, `key=Label`), and **Metrics** and **Files** rows. The server validates the spec.
 - **MES step row:** a result step shows a chip per position (Waiting, Pass, Fail) and a **Results** button in place of Record.
-- **MES record window:** each position's latest attempt, with its displayed metrics against the limits it was judged by, inline images and file links. Unless the source is `device`, a form takes the position, the metrics, the files and an optional verdict. Data comes from the operation loader, which embeds the results. No `useEffect`.
+- **MES record window:** each position's latest attempt, with its failure reason, its displayed metrics against the limits it was judged by, inline images and file links. Unless the source is `device`, a form takes the position, the metrics, the files and an optional verdict, and a reason once the operator chooses Fail. Data comes from the operation loader, which embeds the results. No `useEffect`.
 - **ERP job Inspection Results page:** every attempt, with its metrics and files, paged, with **Export CSV**.
 
 ## Acceptance Criteria
@@ -263,6 +267,7 @@ None. Resolved 2026-12-08: extend Inspection; serial number plus step key; API a
 
 - 2026-12-08: Draft.
 - 2026-12-08: Implemented in 1 PR. Changes from the draft: `photoCaptures` kept beside a new `inspectionSpec`; results keyed by unit index and the step record written only once every position is decided; result files in their own table; an advisory lock instead of a row lock; realtime sent by the service; step keys not unique by index; CSV from a streaming route.
+- 2026-12-08: `failureReason` on a result (rule 6a), shown in the MES and the ERP and exported.
 
 ## Notes for the Kolver integration (not Carbon work)
 

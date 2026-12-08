@@ -127,6 +127,11 @@ export default function JobInspectionResultsRoute() {
                   <Badge variant={r.verdict === "Pass" ? "green" : "red"}>
                     {r.verdict}
                   </Badge>
+                  {r.failureReason && (
+                    <p className="mt-1 max-w-xs whitespace-normal text-xs text-red-600 dark:text-red-400">
+                      {r.failureReason}
+                    </p>
+                  )}
                 </Td>
                 <Td>
                   <MetricList metrics={r.metrics ?? {}} />

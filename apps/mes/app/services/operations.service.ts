@@ -1212,7 +1212,7 @@ export async function getJobOperationProcedure(
     client
       .from("jobOperationStep")
       .select(
-        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(id, unitIndex, position, attempt, verdict, verdictSource, metrics, source, occurredAt, jobOperationStepResultFile(id, captureId, label, path, contentType, sortOrder))"
+        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(id, unitIndex, position, attempt, verdict, verdictSource, metrics, failureReason, source, occurredAt, jobOperationStepResultFile(id, captureId, label, path, contentType, sortOrder))"
       )
       .eq("operationId", operationId)
       // Newest attempt first, so a position's first result is its latest.

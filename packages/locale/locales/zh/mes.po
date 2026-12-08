@@ -4024,6 +4024,9 @@ msgstr "我们已向您发送了登录链接和6位代码。点击该链接或�
 msgid "What do you need?"
 msgstr "您需要什么？"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}是什么?"
 

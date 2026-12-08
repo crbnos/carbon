@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS "jobOperationStepResult" (
   -- when the result was recorded.
   "metrics" JSONB NOT NULL DEFAULT '{}',
   "data" JSONB,
+  -- Why a failed result failed, for the operator: the caller's words, or the
+  -- metrics outside their limits. Null on a pass.
+  "failureReason" TEXT CHECK (char_length("failureReason") <= 500),
   "source" TEXT NOT NULL,
   "idempotencyKey" TEXT NOT NULL,
   "requestHash" TEXT NOT NULL,

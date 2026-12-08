@@ -7689,6 +7689,7 @@ export const createInspectionResultUploads = defineServiceFn({
  * @param attempt - The attempt number at this position; left out, the next one.
  * @param metrics - Metric key to number; only keys the step defines.
  * @param data - Anything else worth keeping (failure mode, settings), up to 64 KB.
+ * @param failureReason - Why a failed result failed, shown to the operator, up to 500 characters. Only on a Fail; left out when the limits fail a result, Carbon names the metrics outside them.
  * @param files - `{ captureId, path }` per uploaded file, from `production_createInspectionResultUploads`.
  * @returns The result, its files, and the step's `outcome` for the unit.
  *
@@ -7704,6 +7705,7 @@ export const recordInspectionResult = defineServiceFn({
     verdict: z.enum(["Pass", "Fail"]).nullable().optional(),
     metrics: z.record(z.string(), z.number().finite()).optional(),
     data: z.record(z.string(), z.unknown()).nullable().optional(),
+    failureReason: z.string().trim().min(1).max(500).nullable().optional(),
     files: z
       .array(
         z.object({ captureId: z.string().min(1), path: z.string().min(1) })

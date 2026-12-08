@@ -322,7 +322,9 @@ test("without a verdict the limits decide, and a later limit change leaves the s
   } as never);
   expect(out.data?.result).toMatchObject({
     verdict: "Fail",
-    verdictSource: "Limits"
+    verdictSource: "Limits",
+    // The operator reads which metric failed the result.
+    failureReason: "Max Torque 1.3 N·m is above 1.26"
   });
 
   await seed(company, (trx) =>
@@ -339,6 +341,41 @@ test("without a verdict the limits decide, and a later limit change leaves the s
   });
   expect(await step.records()).toEqual([
     expect.objectContaining({ booleanValue: false })
+  ]);
+});
+
+test("a failed result keeps the station's reason, and a pass refuses one", async ({
+  as,
+  company
+}) => {
+  const spec: InspectionSpec = { ...SEATING, files: [], positions: [] };
+  await seatingStep(company, spec);
+  const caller = as.apiKey({ "production.jobs": ["view", "create", "update"] });
+  const reason = "cross_thread: once-per-rev oscillation 7.11% > 2%";
+
+  const failed = await recordInspectionResult(caller, {
+    ...fire("SN-001", "1"),
+    position: null,
+    verdict: "Fail",
+    failureReason: reason
+  } as never);
+  expect(failed.data?.result.failureReason).toBe(reason);
+
+  const passed = await recordInspectionResult(caller, {
+    ...fire("SN-001", "1"),
+    idempotencyKey: "SN-001_pass",
+    position: null,
+    verdict: "Pass",
+    failureReason: "nothing failed"
+  } as never);
+  expect(passed.error).toMatchObject({
+    category: "validation",
+    message: "Only a failed result takes a failureReason"
+  });
+
+  const read = await getInspectionResults(caller, { stepKey: "seating" });
+  expect(read.data?.data.map((r) => [r.verdict, r.failureReason])).toEqual([
+    ["Fail", reason]
   ]);
 });
 

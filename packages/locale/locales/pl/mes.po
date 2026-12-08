@@ -4024,6 +4024,9 @@ msgstr "Wysłaliśmy Ci link logowania i 6-cyfrowy kod. Kliknij link lub wpisz k
 msgid "What do you need?"
 msgstr "Czego potrzebujesz?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "Co to jest {translatedTerm}?"
 

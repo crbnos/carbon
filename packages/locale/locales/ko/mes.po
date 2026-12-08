@@ -4024,6 +4024,9 @@ msgstr "로그인 링크와 6자리 코드를 이메일로 보냈습니다. 링�
 msgid "What do you need?"
 msgstr "무엇이 필요하신가요?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}란 무엇인가요?"
 

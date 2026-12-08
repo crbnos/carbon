@@ -62,6 +62,8 @@ export const INSPECTION_SPEC_LIMITS = {
   positions: 100,
   /** Bytes of a result's `data` as JSON. */
   data: 64 * 1024,
+  /** Characters of a failed result's reason. */
+  failureReason: 500,
   /** Bytes of one result file. */
   fileSize: 50 * 1024 * 1024
 } as const;
@@ -256,6 +258,8 @@ export type ResultInput = {
   verdict?: InspectionVerdict | null;
   metrics?: Record<string, number>;
   data?: Record<string, unknown> | null;
+  /** Why the result failed, in words an operator reads. Only on a Fail. */
+  failureReason?: string | null;
   files?: ResultFileInput[];
 };
 
@@ -264,6 +268,7 @@ export type CheckedResult = {
   verdict: InspectionVerdict;
   verdictSource: InspectionVerdictSource;
   metrics: Record<string, MetricReading>;
+  failureReason: string | null;
   files: ResultFileToStore[];
 };
 
@@ -423,6 +428,22 @@ export function checkInspectionResult(args: {
     verdictSource = "Limits";
   }
 
+  const sentReason = input.failureReason?.trim() || null;
+  if (sentReason && verdict === "Pass") {
+    return refuse("Only a failed result takes a failureReason");
+  }
+  if (sentReason && sentReason.length > INSPECTION_SPEC_LIMITS.failureReason) {
+    return refuse(
+      `failureReason is longer than ${INSPECTION_SPEC_LIMITS.failureReason} characters`
+    );
+  }
+  // A result the limits failed says which metric failed it.
+  const failureReason =
+    sentReason ??
+    (verdict === "Fail" && verdictSource === "Limits"
+      ? limitsFailureReason(spec, metrics)
+      : null);
+
   const files = spec.files.flatMap((capture, sortOrder) => {
     const file = byCapture.get(capture.id);
     if (!file) return [];
@@ -442,8 +463,26 @@ export function checkInspectionResult(args: {
 
   return {
     ok: true,
-    result: { position, verdict, verdictSource, metrics, files }
+    result: { position, verdict, verdictSource, metrics, failureReason, files }
   };
+}
+
+/** "Max Torque 1.31 N·m is above 1.26; …" for each metric outside its limits. */
+export function limitsFailureReason(
+  spec: Pick<InspectionSpec, "metrics">,
+  metrics: Record<string, MetricReading>
+): string {
+  const label = new Map(spec.metrics.map((m) => [m.key, m.label]));
+  return Object.entries(metrics)
+    .filter(([, reading]) => !inLimits(reading))
+    .map(([key, r]) => {
+      const value = r.unit ? `${r.value} ${r.unit}` : `${r.value}`;
+      const limit =
+        r.min !== null && r.value < r.min ? `below ${r.min}` : `above ${r.max}`;
+      return `${label.get(key) ?? key} ${value} is ${limit}`;
+    })
+    .join("; ")
+    .slice(0, INSPECTION_SPEC_LIMITS.failureReason);
 }
 
 // --- The step's outcome for a unit ----------------------------------------

@@ -4024,6 +4024,9 @@ msgstr "हमने आपको एक साइन-इन लिंक और
 msgid "What do you need?"
 msgstr "आपको किस चीज़ की ज़रूरत है?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} क्या है?"
 

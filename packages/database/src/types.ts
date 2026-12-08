@@ -35176,6 +35176,7 @@ export type Database = {
           createdAt: string;
           createdBy: string;
           data: Json | null;
+          failureReason: string | null;
           id: string;
           idempotencyKey: string;
           jobId: string;
@@ -35200,6 +35201,7 @@ export type Database = {
           createdAt?: string;
           createdBy: string;
           data?: Json | null;
+          failureReason?: string | null;
           id?: string;
           idempotencyKey: string;
           jobId: string;
@@ -35223,6 +35225,7 @@ export type Database = {
           createdAt?: string;
           createdBy?: string;
           data?: Json | null;
+          failureReason?: string | null;
           id?: string;
           idempotencyKey?: string;
           jobId?: string;

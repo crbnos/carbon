@@ -62,6 +62,8 @@ export type RecordInspectionResultInput = {
   verdict?: InspectionVerdict | null;
   metrics?: Record<string, number>;
   data?: Record<string, unknown> | null;
+  /** Why a failed result failed, for the operator. Only on a Fail. */
+  failureReason?: string | null;
   files?: ResultFileInput[];
   /** Who sent it: 'mes', or the station's name such as 'kolver-seating'. */
   source: string;
@@ -85,6 +87,7 @@ export type InspectionResultRow = {
   verdictSource: "Caller" | "Limits";
   metrics: unknown;
   data: unknown;
+  failureReason: string | null;
   source: string;
   idempotencyKey: string;
   occurredAt: string;
@@ -156,6 +159,7 @@ const RESULT_COLUMNS = [
   "verdictSource",
   "metrics",
   "data",
+  "failureReason",
   "source",
   "idempotencyKey",
   "requestHash",
@@ -511,6 +515,7 @@ export async function recordInspectionResult(
           verdictSource: result.verdictSource,
           metrics: JSON.stringify(result.metrics),
           data: input.data == null ? null : JSON.stringify(input.data),
+          failureReason: result.failureReason,
           source: input.source,
           idempotencyKey: input.idempotencyKey,
           requestHash,
@@ -654,6 +659,7 @@ export type UnitInspectionResult = {
     }
   >;
   data: Record<string, unknown> | null;
+  failureReason: string | null;
   source: string;
   occurredAt: string;
   createdBy: string;
@@ -688,6 +694,7 @@ export async function getUnitInspectionResults(
       "verdictSource",
       "metrics",
       "data",
+      "failureReason",
       "source",
       "occurredAt",
       "createdBy"
@@ -804,6 +811,7 @@ export type ListedInspectionResult = {
     }
   >;
   data: Record<string, unknown> | null;
+  failureReason: string | null;
   source: string;
   occurredAt: string;
   createdBy: string;
@@ -889,6 +897,7 @@ export async function listInspectionResults(
       "r.verdictSource",
       "r.metrics",
       "r.data",
+      "r.failureReason",
       "r.source",
       "r.occurredAt",
       "r.createdBy"

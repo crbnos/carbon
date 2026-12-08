@@ -4024,6 +4024,9 @@ msgstr "Мы отправили вам по электронной почте с
 msgid "What do you need?"
 msgstr "Что вам нужно?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "Что такое {translatedTerm}?"
 

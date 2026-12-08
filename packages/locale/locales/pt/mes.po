@@ -4024,6 +4024,9 @@ msgstr "Enviamos um link de login e um código de 6 dígitos por email. Siga o l
 msgid "What do you need?"
 msgstr "De que você precisa?"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "O que é {translatedTerm}?"
 

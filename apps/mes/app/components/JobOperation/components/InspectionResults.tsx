@@ -26,6 +26,7 @@ import {
 } from "@carbon/react";
 import {
   acceptsFile,
+  INSPECTION_SPEC_LIMITS,
   type InspectionFileType,
   type InspectionSpec,
   type InspectionVerdict,
@@ -195,6 +196,11 @@ function PositionRow({
           {attempts > 1 && ` · ${attempts}`}
         </span>
       </div>
+      {result?.verdict === "Fail" && result.failureReason && (
+        <p className="rounded bg-red-500/10 px-2 py-1 text-sm text-red-600 dark:text-red-400">
+          {result.failureReason}
+        </p>
+      )}
       {result && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
           {spec.metrics
@@ -275,6 +281,7 @@ function ResultEntry({
   const [position, setPosition] = useState(defaultPosition);
   const [metrics, setMetrics] = useState<Record<string, number>>({});
   const [verdict, setVerdict] = useState<InspectionVerdict | null>(null);
+  const [failureReason, setFailureReason] = useState("");
   const [files, setFiles] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
 
@@ -332,6 +339,9 @@ function ResultEntry({
     if (unitId) form.set("trackedEntityId", unitId);
     if (position) form.set("position", position);
     if (verdict) form.set("verdict", verdict);
+    // Kept while the operator flips Pass and Fail; sent only with a Fail.
+    if (verdict === "Fail" && failureReason.trim())
+      form.set("failureReason", failureReason.trim());
     if (Object.keys(metrics).length > 0)
       form.set("metrics", JSON.stringify(metrics));
     const sent = Object.entries(files).map(([captureId, p]) => ({
@@ -432,6 +442,21 @@ function ResultEntry({
                 : null)}
           </p>
         </div>
+        {verdict === "Fail" && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="result-failure-reason">
+              <Trans>Reason</Trans>
+            </Label>
+            <Input
+              id="result-failure-reason"
+              value={failureReason}
+              maxLength={INSPECTION_SPEC_LIMITS.failureReason}
+              placeholder={t`What failed, e.g. screw cross-threaded`}
+              disabled={busy}
+              onChange={(event) => setFailureReason(event.target.value)}
+            />
+          </div>
+        )}
       </div>
       <ModalFooter>
         <Button variant="secondary" size="lg" onClick={onClose}>

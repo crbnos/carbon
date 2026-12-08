@@ -4024,6 +4024,9 @@ msgstr "サインインリンクと6桁コードをメールで送信しまし�
 msgid "What do you need?"
 msgstr "何をお探しですか？"
 
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
+
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}とは何ですか?"
 

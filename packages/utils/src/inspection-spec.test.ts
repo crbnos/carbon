@@ -165,6 +165,7 @@ describe("checkInspectionResult", () => {
         position: "2",
         verdict: "Fail",
         verdictSource: "Caller",
+        failureReason: null,
         metrics: {
           max_torque: { value: 1.2026, min: 1.14, max: 1.26, unit: "N·m" }
         },
@@ -197,7 +198,33 @@ describe("checkInspectionResult", () => {
       metrics: { max_torque: 1.2, friction_integral: 0.57 },
       files
     });
-    expect(fail.ok && fail.result.verdict).toBe("Fail");
+    expect(fail.ok && fail.result).toMatchObject({
+      verdict: "Fail",
+      // The limits name the metric that failed the result.
+      failureReason: "Friction 0.57 is above 0.5"
+    });
+    expect(pass.ok && pass.result.failureReason).toBeNull();
+  });
+
+  it("keeps the caller's failure reason on a failed result", () => {
+    const fail = check({
+      position: "2",
+      verdict: "Fail",
+      failureReason: "  cross_thread: once-per-rev oscillation 7.11% > 2%  ",
+      files
+    });
+    expect(fail.ok && fail.result.failureReason).toBe(
+      "cross_thread: once-per-rev oscillation 7.11% > 2%"
+    );
+  });
+
+  it("refuses a failure reason on a passing result", () => {
+    expect(
+      check({ position: "1", verdict: "Pass", failureReason: "no", files })
+    ).toEqual({
+      ok: false,
+      refusal: "Only a failed result takes a failureReason"
+    });
   });
 
   it("refuses a limits verdict while a limited metric is missing", () => {

@@ -33,6 +33,7 @@ const resultEntryValidator = z.object({
   trackedEntityId: z.string().min(1).optional(),
   position: z.string().min(1).optional(),
   verdict: z.enum(["Pass", "Fail"]).optional(),
+  failureReason: z.string().trim().min(1).max(500).optional(),
   metrics: json(z.record(z.string(), z.number().finite()).optional()),
   files: json(
     z
