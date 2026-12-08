@@ -1887,6 +1887,9 @@ msgstr "已完成工单的产出，按工单实际累计在制品成本收入库
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "耗材是用来制造零件的物理物料，可以在多个工单中使用。"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "装有散装零件的容器，逐个报废"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "合同行的合同行项目号 (CLIN)：4 位数字，如 0001。项目计费发票为每个 CLIN 显示单独的金额。"
 
@@ -5619,6 +5622,9 @@ msgstr "自动创建"
 msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
 
@@ -5697,6 +5703,9 @@ msgstr "在商业计划中可用"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "可用或搁置状态的序列号与生产批次。可用项在检验处置前将转为搁置。"
+
+msgid "Available to promise"
+msgstr "可用承诺量"
 
 msgid "Avatar style"
 msgstr "头像风格"
@@ -9329,6 +9338,9 @@ msgstr "创建问题"
 msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
 
@@ -9480,6 +9492,9 @@ msgstr "创建者"
 
 msgid "Created By"
 msgstr "由...创建"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -14658,6 +14673,9 @@ msgstr "四眼原则强制执行已启用"
 msgid "Free stock by {promised} is only {free}."
 msgstr "截至 {promised} 的可用库存仅为 {free}。"
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "每周可用于承诺给新销售订单的可用库存，仅计入实际订单和工单——即虚线阶梯线。"
+
 msgid "Freeze the old system, no new transactions"
 msgstr "冻结旧系统，禁止新交易"
 
@@ -15450,8 +15468,8 @@ msgstr "保留凭证作为需要修正的警告"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "在 <0>项目 → 审批</0>的计费选项卡上暂停、下达、注销或重新定价物料。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "存放已组装的套件。默认存储单元为套件架的物料属于上线供料的套件。套件架不能设为线边。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "存放已组装好的套件，直到工位需要时再取用。套件架不能设为线边。"
 
 msgid "Holiday"
 msgstr "假期"
@@ -17154,6 +17172,9 @@ msgstr "订单{orderId}的工单: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生产中的工单"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "所需工单"
 
@@ -18279,6 +18300,12 @@ msgstr "前瞻（周）"
 msgid "Look back (weeks)"
 msgstr "回顾（周）"
 
+msgid "Loose kit"
+msgstr "散装套件"
+
+msgid "Loose Kit"
+msgstr "散装套件"
+
 msgid "Loss on Disposal"
 msgstr "处置亏损"
 
@@ -18408,6 +18435,9 @@ msgstr "MACRS资产类别"
 
 msgid "Made"
 msgstr "已生产"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
@@ -31112,8 +31142,8 @@ msgstr "供应/需求"
 msgid "Supply & Demand"
 msgstr "供应与需求"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} 周供需图表：预计库存起始为 {start}，结束为 {end}，最低为 {lowest}。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "供需图，覆盖 {weeks} 周：预计现有库存从 {start} 开始，到 {end} 结束，最低为 {lowest}；本周可用承诺量为 {free}。"
 
 msgid "Supply and demand chart: no data."
 msgstr "供需图表：暂无数据。"
@@ -32751,6 +32781,9 @@ msgstr "计划行动被分配给的个人：该地点的物料负责人，否则
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "合同的计划发票，从其行按计费频率、对齐和时间切割；当合同处于草稿状态时，您可以更改、添加和删除发票，只要每行仍然计费其全额。"
+
+msgid "The planning data could not be loaded"
+msgstr "无法加载计划数据"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "计划组对此物料没有未结采购订单或工单。"

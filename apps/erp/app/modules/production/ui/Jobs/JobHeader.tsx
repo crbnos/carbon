@@ -61,6 +61,7 @@ import {
   LuFileCheck,
   LuFolderKanban,
   LuList,
+  LuListChecks,
   LuLoaderCircle,
   LuQrCode,
   LuSettings,
@@ -173,6 +174,7 @@ const JobHeader = () => {
     job: Job;
     receiptHolds: JobReceiptSnapshot["holds"];
     projectCharge?: JobProjectCharge | null;
+    pickingLists?: { id: string; pickingListId: string }[];
     unbatchedBatchableOperations?: number;
   }>(path.to.job(jobId));
   const projectCharge = routeData?.projectCharge;
@@ -467,6 +469,15 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
+                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                    routeData?.pickingLists?.map((list) => (
+                      <DropdownMenuItem asChild key={list.id}>
+                        <Link to={path.to.pickingList(list.id)}>
+                          <DropdownMenuIcon icon={<LuListChecks />} />
+                          <Trans>Pick List</Trans> {list.pickingListId}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
                   {documentEdit.canEdit && (
                     <EditDocumentMenuItem onSelect={documentEdit.openEditor} />
                   )}

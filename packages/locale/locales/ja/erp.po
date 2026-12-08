@@ -1887,6 +1887,9 @@ msgstr "完了した製造指図の出力で、その製造指図の実績累積
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "消耗品は、部品を製造するために使用される物理的な品目で、複数の製造指図で使用できます。"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "ばら部品を入れた容器。1個ずつスクラップ処理する"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "契約明細のCLIN（契約明細番号）：0001などの4桁。プロジェクト請求発票はCLINごとに別の金額を表示します。"
 
@@ -5619,6 +5622,9 @@ msgstr "自動作成"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName}を自動作成"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自動生成されたQRコード"
 
@@ -5697,6 +5703,9 @@ msgstr "ビジネスプランで利用可能"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "利用可能または保留中のシリアル番号とバッチ。利用可能なものは、検査の処分が決まるまで保留中になります。"
+
+msgid "Available to promise"
+msgstr "約束可能数（ATP）"
 
 msgid "Avatar style"
 msgstr "アバターのスタイル"
@@ -9329,6 +9338,9 @@ msgstr "問題を作成"
 msgid "Create and approve purchase orders"
 msgstr "発注書を作成して承認"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "監査証跡エントリを作成"
 
@@ -9480,6 +9492,9 @@ msgstr "作成者"
 
 msgid "Created By"
 msgstr "作成者"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "変更通知アクションを作成しました"
@@ -14658,6 +14673,9 @@ msgstr "四眼チェック制御を有効化"
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} までの空き在庫は {free} のみです。"
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "実際の受注と製造指図のみを集計した、週ごとの新規受注に引き当て可能な利用可能在庫 — 破線のステップ線。"
+
 msgid "Freeze the old system, no new transactions"
 msgstr "古いシステムをフリーズし、新しいトランザクションを禁止"
 
@@ -15450,8 +15468,8 @@ msgstr "修正が必要な警告として仕訳を保留"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "ホールド、リリース、償却、または品目を再価格設定 <0>プロジェクト → 承認</0>の請求タブで。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "組立済みキットを保管します。デフォルトの保管ユニットがキットラックの品目は、ライン供給のキットになります。キットラックはラインサイドに置くことはできません。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "組み立て済みキットを保管します。ステーションで必要になるまでここで待機します。キットラックはラインサイドに設定できません。"
 
 msgid "Holiday"
 msgstr "祝日"
@@ -17154,6 +17172,9 @@ msgstr "{orderId}の製造指図: {jobCount}件, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生産中の製造指図"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "必要な製造指図"
 
@@ -18279,6 +18300,12 @@ msgstr "先を見る(週)"
 msgid "Look back (weeks)"
 msgstr "遡る(週)"
 
+msgid "Loose kit"
+msgstr "ばらキット"
+
+msgid "Loose Kit"
+msgstr "ばらキット"
+
 msgid "Loss on Disposal"
 msgstr "除却損"
 
@@ -18408,6 +18435,9 @@ msgstr "MACRS資産クラス"
 
 msgid "Made"
 msgstr "製造数"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "製造部品はピッキングリストから除外されます"
@@ -31112,8 +31142,8 @@ msgstr "供給 / 所要量"
 msgid "Supply & Demand"
 msgstr "供給と所要量"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "需給グラフ（{weeks} 週間）: 予測在庫は {start} から始まり {end} で終わります。最低値は {lowest} です。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} 週間の供給と所要量のチャート：手持在庫の予測は {start} で始まり、{end} で終わり、最低は {lowest} です。今週の約束可能数は {free} です。"
 
 msgid "Supply and demand chart: no data."
 msgstr "需給グラフ: データがありません。"
@@ -32751,6 +32781,9 @@ msgstr "計画提案が割り当てられる個人：その拠点での品目の
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "契約の計画請求書。契約の明細から請求頻度、調整、タイミングに基づいて作成されます。契約が下書きの間、各明細が全額を請求する限り、請求書を変更、追加、削除できます。"
+
+msgid "The planning data could not be loaded"
+msgstr "計画データを読み込めませんでした"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "計画グループにはこの品目のオープンな発注書または製造指図がありません。"

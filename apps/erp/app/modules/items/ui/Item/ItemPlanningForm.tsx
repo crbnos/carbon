@@ -247,6 +247,17 @@ const ItemPlanningForm = ({
                 helperText={t`Leave empty to use the check in Settings → Sales.`}
               />
 
+              <SelectForm
+                name="autoCreateJobs"
+                label={t`Auto-create jobs`}
+                helperText={t`Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor.`}
+                options={[
+                  { label: t`Off`, value: "Off" },
+                  { label: t`Create`, value: "Create" },
+                  { label: t`Create and release`, value: "Create and release" }
+                ]}
+              />
+
               <Employee
                 name="responsibleEmployee"
                 label={t`Responsible Employee`}

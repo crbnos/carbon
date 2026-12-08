@@ -55,7 +55,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/jobs — the MRP cron and the schedule recalculation call `runMrp` and `runLocationSchedule`.
-- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler.
+- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler. The item planning chart reads `freeStockByWeek` through `loadSupplyAndDemand`, the flows and rule of the delivery date check, over every charted week where the check looks only to the item's lead time.
 - @carbon/database — the shared engine code (`explodeBom`, the planning lock, precision). Import its subpaths, never a file path.
 - @carbon/utils — date maths, planning sizing and the time fence (`isPlannedOrderHeld`), shared with the planning drawers.
 - @carbon/ee — depends on nothing here at run time except types; this package imports only its pure `pegging` module.

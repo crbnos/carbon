@@ -1887,6 +1887,9 @@ msgstr "Tamamlanan iş emrinin çıktısı, iş emrinin gerçek birikmiş yarı 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Sarf malzemesi, bir Parça yapmak için kullanılan ve birden fazla İş emirlerine göre kullanılabilen fiziksel bir Stok kartıdır."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Gevşek parçalar içeren, tek tek hurdaya ayrılan bir kap"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Bir sözleşme satırında bir sözleşme satır öğesi numarası: 0001 gibi 4 hane. Bir proje faturalandırma faturası CLIN başına ayrı bir tutarı gösterir."
 
@@ -5619,6 +5622,9 @@ msgstr "Otomatik oluştur"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} otomatik oluştur"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Otomatik oluşturulan QR kodu"
 
@@ -5697,6 +5703,9 @@ msgstr "Business planında kullanılabilir"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Kullanılabilir veya askıdaki seri numaraları ve partiler. Kullanılabilir olanlar, muayene karara bağlanana kadar askıya alınır."
+
+msgid "Available to promise"
+msgstr "Taahhüt edilebilir kullanılabilir"
 
 msgid "Avatar style"
 msgstr "Avatar stili"
@@ -9329,6 +9338,9 @@ msgstr "Sorun oluştur"
 msgid "Create and approve purchase orders"
 msgstr "Satın alma siparişleri oluşturun ve onaylayın"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Denetim izi girdileri oluştur"
 
@@ -9480,6 +9492,9 @@ msgstr "Oluşturan:"
 
 msgid "Created By"
 msgstr "Oluşturan"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Oluşturulan değişiklik bildirisi işlemi"
@@ -14658,6 +14673,9 @@ msgstr "İki imzalı onay etkinleştirildi"
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} tarihine kadar serbest stok yalnızca {free}."
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Yeni bir satış siparişine taahhüt edilebilecek her haftanın serbest stoku; yalnızca gerçek siparişler ve iş emirleri sayılır — kesikli adım çizgisi."
+
 msgid "Freeze the old system, no new transactions"
 msgstr "Eski sistemi dondur, yeni işlem yok"
 
@@ -15450,8 +15468,8 @@ msgstr "Düzeltilmesi için uyarı olarak muhasebe fişini beklet."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Faturalama sekmesinde <0>Projeler → Onaylar</0>'da öğeleri bekletme, serbest bırakma, silme veya yeniden fiyatlandırma."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Üretilmiş setleri tutar. Varsayılan depolama birimi set rafı olan bir stok kartı, hat beslemesinde bir settir. Set rafı hat yanında tutulamaz."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Tamamlanmış setleri tutar; bunlar bir istasyon ihtiyaç duyana kadar burada bekler. Set rafı hat yanında olamaz."
 
 msgid "Holiday"
 msgstr "Tatil"
@@ -17154,6 +17172,9 @@ msgstr "{orderId} için iş emirleri: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
 
@@ -18279,6 +18300,12 @@ msgstr "İleri Görüş (haftalar)"
 msgid "Look back (weeks)"
 msgstr "Geriye Görüş (haftalar)"
 
+msgid "Loose kit"
+msgstr "Gevşek set"
+
+msgid "Loose Kit"
+msgstr "Gevşek Set"
+
 msgid "Loss on Disposal"
 msgstr "Elden Çıkarmada Zarar"
 
@@ -18408,6 +18435,9 @@ msgstr "MACRS Mülk Sınıfı"
 
 msgid "Made"
 msgstr "Üretilen"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"
@@ -31112,8 +31142,8 @@ msgstr "Arz / Talep"
 msgid "Supply & Demand"
 msgstr "Arzû ve Talep"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlıyor, {end} ile bitiyor, en düşük {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlar, {end} ile biter, en düşük {lowest}; bu hafta {free} taahhüt edilebilir kullanılabilir."
 
 msgid "Supply and demand chart: no data."
 msgstr "Arz ve talep grafiği: veri yok."
@@ -32751,6 +32781,9 @@ msgstr "Planlama aksiyonunun atandığı kişi: o lokasyondaki stok kartının s
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Bir sözleşmenin planlanan faturaları, satırlarından faturalandırma sıklığı, hizalama ve zamanlama ile kesilen; sözleşme taslak iken faturaları değiştirebilir, ekleyebilir ve silebilirsiniz, her satır yine de tam tutarını faturalandırması koşuluyla."
+
+msgid "The planning data could not be loaded"
+msgstr "Planlama verileri yüklenemedi"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Planlama grubu bu stok kartı için açık bir satın alma siparişi veya iş emri yok."

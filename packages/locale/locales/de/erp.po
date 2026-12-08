@@ -1887,6 +1887,9 @@ msgstr "Die Ausgabe eines abgeschlossenen Auftrags, der in Bestand zu den tatsä
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Ein Verbrauchsmaterial ist ein physischer Artikel, der zur Herstellung eines Teils verwendet wird und der über mehrere Fertigungsaufträge hinweg verwendet werden kann."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Ein Behälter mit losen Teilen, die einzeln als Ausschuss gebucht werden"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Eine Vertragspositionsnummer auf einer Vertragsposition: 4 Ziffern, wie z. B. 0001. Eine Projektabrechnung zeigt einen separaten Betrag pro CLIN."
 
@@ -5619,6 +5622,9 @@ msgstr "Automatisch erstellen"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} automatisch anlegen"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Automatisch generierter QR-Code"
 
@@ -5697,6 +5703,9 @@ msgstr "Im Business-Plan verfügbar"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Verfügbare oder angehaltene Seriennummern und Lose. Verfügbare werden angehalten, bis über die Prüfung entschieden ist."
+
+msgid "Available to promise"
+msgstr "Verfügbar zur Zusage"
 
 msgid "Avatar style"
 msgstr "Avatar-Stil"
@@ -9329,6 +9338,9 @@ msgstr "Problem erstellen"
 msgid "Create and approve purchase orders"
 msgstr "Bestellungen erstellen und genehmigen"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Audit-Trail-Einträge erstellen"
 
@@ -9480,6 +9492,9 @@ msgstr "Erstellt von"
 
 msgid "Created By"
 msgstr "Erstellt von"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Änderungsmitteilung-Aktion erstellt"
@@ -14658,6 +14673,9 @@ msgstr "Vier-Augen-Prinzip aktiviert"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Freier Bestand bis {promised}: nur {free}."
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Freier Bestand je Woche, der einem neuen Kundenauftrag zugesagt werden könnte, wobei nur echte Kundenaufträge und Fertigungsaufträge berücksichtigt werden – die gestrichelte Schrittlinie."
+
 msgid "Freeze the old system, no new transactions"
 msgstr "Altes System einfrieren, keine neuen Transaktionen"
 
@@ -15450,8 +15468,8 @@ msgstr "Den Buchungssatz als Warnung zum Beheben speichern."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Halten Sie, geben Sie frei, schreiben Sie ab oder bewerten Sie Artikel in <0>Projekte → Genehmigungen</0> auf der Registerkarte Abrechnung neu."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Hält fertige Sets. Ein Artikel, dessen Standard-Lagereinheit ein Setregal ist, ist ein Set an der Linienversorgung. Ein Setregal kann kein Linienlager sein."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Hält fertige Sets, die hier warten, bis eine Station sie benötigt. Ein Set-Regal kann kein Linienlager sein."
 
 msgid "Holiday"
 msgstr "Feiertag"
@@ -17154,6 +17172,9 @@ msgstr "Fertigungsaufträge für {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Fertigungsaufträge in Produktion"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Erforderliche Fertigungsaufträge"
 
@@ -18279,6 +18300,12 @@ msgstr "Vorausschau (Wochen)"
 msgid "Look back (weeks)"
 msgstr "Rückblick (Wochen)"
 
+msgid "Loose kit"
+msgstr "Loses Set"
+
+msgid "Loose Kit"
+msgstr "Loses Set"
+
 msgid "Loss on Disposal"
 msgstr "Verlust bei Abgang"
 
@@ -18408,6 +18435,9 @@ msgstr "MACRS-Eigenschaftsklasse"
 
 msgid "Made"
 msgstr "Gefertigt"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Gefertigte Teile werden nicht in Kommissionierlisten aufgeführt"
@@ -31112,8 +31142,8 @@ msgstr "Deckung / Bedarf"
 msgid "Supply & Demand"
 msgstr "Deckung & Bedarf"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Deckungs- und Bedarfsdiagramm über {weeks} Wochen: Der prognostizierte Bestand beginnt bei {start}, endet bei {end}, niedrigster Stand {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Deckungs- und Bedarfsdiagramm über {weeks} Wochen: prognostizierter Bestand beginnt bei {start}, endet bei {end}, niedrigster Wert {lowest}; {free} verfügbar zur Zusage in dieser Woche."
 
 msgid "Supply and demand chart: no data."
 msgstr "Deckungs- und Bedarfsdiagramm: keine Daten."
@@ -32751,6 +32781,9 @@ msgstr "Die Person, der eine Planungsaktion zugewiesen ist: der Verantwortliche 
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Die geplanten Rechnungen eines Vertrags, die aus seinen Positionen nach Abrechnungshäufigkeit, Ausrichtung und Zeitpunkt erstellt werden; während der Vertrag ein Entwurf ist, können Sie Rechnungen ändern, hinzufügen und löschen, solange jede Position ihren vollen Betrag abrechnet."
+
+msgid "The planning data could not be loaded"
+msgstr "Die Planungsdaten konnten nicht geladen werden."
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Die Planungsgruppe hat keine offene Bestellung oder keinen offenen Fertigungsauftrag für diesen Artikel."

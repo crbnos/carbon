@@ -1887,6 +1887,9 @@ msgstr "Продукция завершенного производственн
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Расходный материал — это физическая номенклатура, используемая для производства детали, которая может быть использована в нескольких производственных заказах."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Контейнер с деталями россыпью, списываемыми в брак поштучно"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Номер строкового элемента контракта на строке контракта: 4 цифры, такие как 0001. Счет-фактура проекта показывает отдельную сумму на CLIN."
 
@@ -5619,6 +5622,9 @@ msgstr "Автоматическое создание"
 msgid "Auto-create {dimensionName}"
 msgstr "Автоматически создавать {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Автоматически созданный QR-код"
 
@@ -5697,6 +5703,9 @@ msgstr "Доступно в плане Business"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Доступные или приостановленные серийные номера и серии. Доступные переходят в статус «Приостановлено» до вынесения решения по контролю."
+
+msgid "Available to promise"
+msgstr "Доступно для обещания"
 
 msgid "Avatar style"
 msgstr "Стиль аватара"
@@ -9329,6 +9338,9 @@ msgstr "Создать проблему"
 msgid "Create and approve purchase orders"
 msgstr "Создать и утвердить заказы поставщикам"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Создать записи в журнале аудита"
 
@@ -9480,6 +9492,9 @@ msgstr "Создано кем"
 
 msgid "Created By"
 msgstr "Создано"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Создано действие извещения об изменении"
@@ -14658,6 +14673,9 @@ msgstr "Контроль четырех глаз включен"
 msgid "Free stock by {promised} is only {free}."
 msgstr "Свободный запас на {promised} составляет всего {free}."
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Свободный запас по неделям, который можно обещать новому заказу покупателя, с учётом только фактических заказов и производственных заказов — пунктирная ступенчатая линия."
+
 msgid "Freeze the old system, no new transactions"
 msgstr "Заморозить старую систему, новых транзакций нет"
 
@@ -15450,8 +15468,8 @@ msgstr "Удержать операцию как предупреждение д
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Удерживайте, запускайте, списывайте или переоценивайте элементы в <0>Проекты → Утверждения</0> на вкладке Выставление счетов."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Хранит собранные комплекты. Номенклатура, у которой единица хранения по умолчанию — стойка для комплектов, является комплектом на линии подачи. Стойка для комплектов не может быть прилинейным запасом."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Здесь хранятся собранные комплекты, которые ждут, пока они понадобятся рабочей станции. Стеллаж для комплектов не может быть прилинейным запасом."
 
 msgid "Holiday"
 msgstr "Праздник"
@@ -17154,6 +17172,9 @@ msgstr "Производственные заказы для {orderId}: {jobCoun
 msgid "Jobs in Production"
 msgstr "Производственные заказы в работе"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Необходимые производственные заказы"
 
@@ -18279,6 +18300,12 @@ msgstr "Смотреть вперед (недели)"
 msgid "Look back (weeks)"
 msgstr "Смотреть назад (недели)"
 
+msgid "Loose kit"
+msgstr "Комплект россыпью"
+
+msgid "Loose Kit"
+msgstr "Комплект россыпью"
+
 msgid "Loss on Disposal"
 msgstr "Убыток от выбытия"
 
@@ -18408,6 +18435,9 @@ msgstr "Класс имущества MACRS"
 
 msgid "Made"
 msgstr "Изготовлено"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"
@@ -31112,8 +31142,8 @@ msgstr "Обеспечение / потребность"
 msgid "Supply & Demand"
 msgstr "Обеспечение и потребность"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый остаток начинается с {start}, заканчивается на {end}, минимум {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "График обеспечения и потребности за {weeks} нед.: прогнозируемый запас на начало — {start}, на конец — {end}, минимум — {lowest}; {free} доступно для обещания на этой неделе."
 
 msgid "Supply and demand chart: no data."
 msgstr "График обеспечения и потребности: нет данных."
@@ -32751,6 +32781,9 @@ msgstr "Лицо, которому назначено действие план�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Запланированные счета-фактуры контракта, вырезанные из его строк по частоте выставления счетов, выравниванию и времени; пока контракт является черновиком, вы можете изменять, добавлять и удалять счета-фактуры, если каждая строка по-прежнему выставляет счет на полную сумму."
+
+msgid "The planning data could not be loaded"
+msgstr "Не удалось загрузить данные планирования"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Группа планирования не имеет открытого заказа поставщику или производственного заказа для этой номенклатуры."

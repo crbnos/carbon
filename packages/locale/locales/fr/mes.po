@@ -2528,6 +2528,9 @@ msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces."
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Choisissez une unité ouverte pour effectuer la sortie de pièces. Les pièces déjà dans cette unité peuvent encore être retirées de la consommation."
 
+msgid "Pick List"
+msgstr "Liste de prélèvement"
+
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Sélectionnez l'ordre de fabrication. Il s'affiche sans heures jusqu'à ce que vous en ajoutiez."
 
@@ -2992,6 +2995,9 @@ msgstr "Scan reçu"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scannez les numéros de série et les lots de production de remplacement."
+
+msgid "Scan this label to start a unit for it"
+msgstr ""
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "Scanner ce code QR avec votre application d'authentification (p. ex. Google Authenticator ou 1Password), puis entrez le code à 6 chiffres qu'il affiche."

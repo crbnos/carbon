@@ -1887,6 +1887,9 @@ msgstr "완료된 작업의 산출물로, 해당 작업에 누적된 실제 재�
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "소모품은 여러 작업 지시에 걸쳐 사용할 수 있는 부품을 만드는 데 사용되는 물리적 항목입니다."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "낱개 부품이 담긴 용기, 하나씩 스크랩 처리"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "계약 라인의 계약 라인 항목 번호: 0001과 같은 4자리 번호입니다. 프로젝트 청구 송장에는 CLIN당 별도의 금액이 표시됩니다."
 
@@ -5619,6 +5622,9 @@ msgstr "자동 생성"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} 자동 생성"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "자동 생성된 QR 코드"
 
@@ -5697,6 +5703,9 @@ msgstr "Business 플랜에서 사용 가능"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "가용 또는 보류 상태의 시리얼 및 배치입니다. 가용 상태의 항목은 검사 처리가 끝날 때까지 보류 상태가 됩니다."
+
+msgid "Available to promise"
+msgstr "가용 약속량"
 
 msgid "Avatar style"
 msgstr "아바타 스타일"
@@ -9329,6 +9338,9 @@ msgstr "문제 생성"
 msgid "Create and approve purchase orders"
 msgstr "발주서를 생성하고 승인합니다."
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "감사 추적 항목 생성"
 
@@ -9480,6 +9492,9 @@ msgstr "생성자"
 
 msgid "Created By"
 msgstr "생성자"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "변경 통지 조치가 생성되었습니다."
@@ -14658,6 +14673,9 @@ msgstr "이중 승인 강제 활성화"
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised}까지의 가용 재고는 {free}뿐입니다."
 
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "신규 수주에 약속할 수 있는 주별 가용 재고 — 실제 수주와 작업 지시만 집계한 점선 계단형 선."
+
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"
 
@@ -15450,8 +15468,8 @@ msgstr "수정할 경고로 전표를 보류하세요."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "항목을 <0>프로젝트 → 승인</0>의 청구 탭에서 보류, 릴리스, 제거 또는 재가격 설정합니다."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "조립된 키트를 보관합니다. 기본 보관 단위가 키트 랙인 품목은 라인 피드의 키트입니다. 키트 랙은 라인사이드로 지정할 수 없습니다."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "완성된 키트를 보관하며, 스테이션에서 필요할 때까지 여기서 대기합니다. 키트 랙은 라인사이드가 될 수 없습니다."
 
 msgid "Holiday"
 msgstr "휴일"
@@ -17154,6 +17172,9 @@ msgstr "{orderId}의 작업 지시: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "생산 중인 작업 지시"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "필요한 작업 지시"
 
@@ -18279,6 +18300,12 @@ msgstr "향후 조회 (주)"
 msgid "Look back (weeks)"
 msgstr "이전 조회 (주)"
 
+msgid "Loose kit"
+msgstr "낱개 키트"
+
+msgid "Loose Kit"
+msgstr "낱개 키트"
+
 msgid "Loss on Disposal"
 msgstr "처분 손실"
 
@@ -18408,6 +18435,9 @@ msgstr "MACRS 자산 분류"
 
 msgid "Made"
 msgstr "생산됨"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
@@ -31112,8 +31142,8 @@ msgstr "공급 / 소요량"
 msgid "Supply & Demand"
 msgstr "공급 & 소요량"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "공급 및 소요량 차트({weeks}주): 예상 재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks}주 공급·소요량 차트: 예상 현재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다. 이번 주 가용 약속량은 {free}입니다."
 
 msgid "Supply and demand chart: no data."
 msgstr "공급 및 소요량 차트: 데이터가 없습니다."
@@ -32751,6 +32781,9 @@ msgstr "계획 조치가 할당되는 사람입니다: 해당 사업장의 품�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "계약의 계획된 송장으로, 청구 빈도, 정렬 및 타이밍에 따라 라인에서 분할됩니다. 계약이 초안인 동안 각 라인이 전체 금액을 청구하는 한, 송장을 변경, 추가, 삭제할 수 있습니다."
+
+msgid "The planning data could not be loaded"
+msgstr "계획 데이터를 불러올 수 없습니다."
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "계획 그룹에는 이 품목에 대한 미결 발주서 또는 작업 지시가 없습니다."
