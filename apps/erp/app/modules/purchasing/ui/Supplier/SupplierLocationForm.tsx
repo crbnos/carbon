@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -14,13 +15,12 @@ import {
   ModalDrawerProvider,
   ModalDrawerTitle,
   toast,
+  toastError,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import AddressAutocomplete from "~/components/Form/AddressAutocomplete";
@@ -43,22 +43,21 @@ const SupplierLocationForm = ({
   type = "drawer",
   onClose
 }: SupplierLocationFormProps) => {
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
-
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  const { t } = useLingui();
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(`Created supplier location`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(
-        `Failed to create supplier location: ${fetcher.data.error.message}`
-      );
+    },
+    onError: (data) => {
+      if (type !== "modal" || !open) return;
+      toastError(t`Failed to create supplier location`, data.error);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type]);
+  });
 
-  const { t } = useLingui();
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing

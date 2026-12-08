@@ -212,6 +212,34 @@ describe("writePlanningActions", () => {
     expect(await actionsOf(other.companyId)).toEqual([]);
   });
 
+  test("writes an Overdue on a purchase order line with its flags", async () => {
+    const purchaseOrderLineId = await purchaseOrderLine(f, "overdue");
+    await write([
+      candidate({
+        purchaseOrderLineId,
+        type: "Overdue",
+        isASAP: true,
+        requiresManualAction: true
+      })
+    ]);
+
+    const stored = await f.db
+      .selectFrom("planningAction")
+      .select(["type", "isASAP", "requiresManualAction"])
+      .where("companyId", "=", f.companyId)
+      .where("purchaseOrderLineId", "=", purchaseOrderLineId)
+      .execute();
+    expect(stored).toEqual([
+      { type: "Overdue", isASAP: true, requiresManualAction: true }
+    ]);
+  });
+
+  // A change action names exactly one order (planningAction_change_target_chk).
+  test("refuses an Overdue that names no order", async () => {
+    await expect(write([candidate({ type: "Overdue" })])).rejects.toThrow();
+    expect(await actionsOf(f.companyId)).toEqual([]);
+  });
+
   // Its insert would fail on the foreign key and the whole run with it.
   test("waits for a person deleting the order an action names, then writes the rest without it", async ({
     connect

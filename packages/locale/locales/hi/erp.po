@@ -2601,8 +2601,8 @@ msgstr "एक वर्क सेंटर या ऑपरेटर की ए
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "एक SubCLIN: एक ही अनुबंध पर इसके मूल CLIN के 4 अंक, प्लस 2 अक्षर या अंक, जैसे 0001AA।"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "हर रन के बाद MRP एक सुझाव लिखता है: नई आपूर्ति का ऑर्डर दें या निर्माण करें, या किसी खुली क्रय आदेश पंक्ति, जॉब या योजनाबद्ध ऑर्डर को जल्दी करें, स्थगित करें, बढ़ाएँ, घटाएँ या रद्द करें। इसे योजना पेज से लागू करें, खारिज करें, या असाइन करें।"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP हर रन के बाद यह सुझाव लिखता है: नई आपूर्ति का ऑर्डर करें या निर्माण करें; खुली क्रय आदेश पंक्ति, खुले जॉब या योजनाबद्ध ऑर्डर को तेज़ करें, टालें, बढ़ाएँ, घटाएँ या रद्द करें; देर से चल रहे और अब भी ज़रूरत वाले खुले ऑर्डर पर अतिदेय; योजनाबद्ध दस्तावेज़ जारी करें; मालिकों के बीच स्टॉक का स्थानांतरण या उधार लें। इसे योजना पृष्ठ से लागू करें, खारिज करें या असाइन करें।"
 
 msgid "A supplier contact and location are optional"
 msgstr "आपूर्तिकर्ता संपर्क और स्थान वैकल्पिक हैं"
@@ -13763,37 +13763,22 @@ msgstr "बैच की जॉब्स की जाँच नहीं हो
 msgid "Failed to convert image"
 msgstr "छवि परिवर्तित करने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "परिसंपत्ति वर्ग बनाने में विफल: {0}"
+msgid "Failed to create asset class"
+msgstr "परिसंपत्ति वर्ग बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create consumable: {0}"
 msgstr "उपभोग्य सामग्री बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "लागत केंद्र बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "ग्राहक पोर्टल बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "ग्राहक स्थिति बनाने में विफल: {0}"
+msgid "Failed to create customer status"
+msgstr "ग्राहक स्थिति बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "ग्राहक प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "ग्राहक बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "विभाग बनाने में विफल: {0}"
+msgid "Failed to create customer type"
+msgstr "ग्राहक प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13802,37 +13787,6 @@ msgstr "विफलता मोड बनाने में विफल: {0}
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create gauge type: {0}"
 msgstr "गेज प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "आइटम समूह बनाने में विफल: {0}"
-
-msgid "Failed to create location"
-msgstr "स्थान बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "सामग्री आयाम बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "सामग्री फिनिश बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "सामग्री रूप बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "सामग्री ग्रेड बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "सामग्री पदार्थ बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "सामग्री प्रकार बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create material: {0}"
@@ -13846,13 +13800,6 @@ msgid "Failed to create part"
 msgstr "पार्ट बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "भुगतान शर्तें बनाने में विफल: {0}"
-
-msgid "Failed to create process"
-msgstr "प्रक्रिया बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "रिटर्न कारण बनाने में विफल: {0}"
 
@@ -13860,17 +13807,14 @@ msgstr "रिटर्न कारण बनाने में विफल: 
 msgid "Failed to create service: {0}"
 msgstr "सेवा बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "आपूर्तिकर्ता चरण बनाने में विफल: {0}"
+msgid "Failed to create supplier contact"
+msgstr "आपूर्तिकर्ता संपर्क बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "आपूर्तिकर्ता बनाने में विफल: {0}"
+msgid "Failed to create supplier location"
+msgstr "आपूर्तिकर्ता स्थान बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "कर प्राधिकरण बनाने में विफल: {0}"
+msgid "Failed to create supplier type"
+msgstr "आपूर्तिकर्ता प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,9 +13833,6 @@ msgstr "टूल बनाने में विफल: {0}"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "वेबहुक बनाने में विफल: {0}"
-
-msgid "Failed to create work center"
-msgstr "वर्क सेंटर बनाने में विफल"
 
 msgid "Failed to delete file from old location"
 msgstr "पुराने स्थान से फ़ाइल हटाने में विफल"
@@ -17090,6 +17031,9 @@ msgstr "जॉब · {itemReadableId}"
 #. placeholder {0}: firstJob.jobId
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} के लिए जॉब {0}, {jobsStatusLabel}"
+
+msgid "Job {target} was due {date} and is still needed"
+msgstr "जॉब {target} की नियत तिथि {date} थी और इसकी अब भी ज़रूरत है"
 
 msgid "Job cancelled"
 msgstr "जॉब रद्द किया गया"
@@ -24895,6 +24839,9 @@ msgstr "क्रय आदेश"
 
 msgid "Purchase Order"
 msgstr "क्रय आदेश"
+
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "क्रय आदेश {target} की नियत तिथि {date} थी और इसकी अब भी ज़रूरत है"
 
 msgid "Purchase Order Amount"
 msgstr "क्रय आदेश राशि"
