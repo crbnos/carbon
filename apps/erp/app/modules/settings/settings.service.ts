@@ -132,6 +132,7 @@ import {
   getAccountingIntegration,
   getProviderIntegration,
   isAccountingSyncEnabled,
+  planSyncOperationRetry,
   ProviderID,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
@@ -3072,19 +3073,35 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
+  // Back to Pending only for a record not already queued: the update would
+  // otherwise break the one-live-row index and move nothing at all.
+  const queued =
+    to === "Pending"
+      ? await alreadyQueuedSyncOperations(client, { ids, companyId })
+      : { data: new Set<string>(), error: null };
+  if (queued.error) return { moved: 0, failures: [], error: queued.error };
+  const toMove = ids.filter((id) => !queued.data.has(id));
+
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
-    .in("id", ids)
+    .in("id", toMove)
     .in("status", accountingSyncOperationStatus.from(to))
+    // Only the drain moves a row it holds: a person retries or skips the
+    // rest, never an operation being pushed.
+    .neq("status", "In Flight")
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
   const moved = new Set(updated.data.map((row) => row.id));
-  const missed = [...new Set(ids)].filter((id) => !moved.has(id));
+  const missed = [...new Set(toMove)].filter((id) => !moved.has(id));
+  const queuedFailures = [...queued.data].map((id) => ({
+    id,
+    reason: `Sync operation ${id} is already queued: a newer sync of its record is pending`
+  }));
   if (missed.length === 0) {
-    return { moved: moved.size, failures: [], error: null };
+    return { moved: moved.size, failures: queuedFailures, error: null };
   }
 
   const current = await client
@@ -3103,12 +3120,50 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : accountingSyncOperationStatus.can(status, to)
-            ? `Sync operation ${id} changed while it was being updated`
-            : accountingSyncOperationStatus.refusal(status, to)
+          : status === "In Flight"
+            ? `Sync operation ${id} is being synced right now`
+            : accountingSyncOperationStatus.can(status, to)
+              ? `Sync operation ${id} changed while it was being updated`
+              : accountingSyncOperationStatus.refusal(status, to)
     };
   });
-  return { moved: moved.size, failures, error: null };
+  return {
+    moved: moved.size,
+    failures: [...queuedFailures, ...failures],
+    error: null
+  };
+}
+
+/**
+ * The selected operations whose record a retry must not queue again: one
+ * already live, or an older row of a record selected twice.
+ */
+async function alreadyQueuedSyncOperations(
+  client: SupabaseClient<Database>,
+  args: { ids: string[]; companyId: string }
+): Promise<{ data: Set<string>; error: PostgrestError | null }> {
+  const columns = "id, createdAt, integration, entityType, entityId, direction";
+  const selected = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("id", args.ids);
+  if (selected.error) return { data: new Set(), error: selected.error };
+  if (selected.data.length === 0) return { data: new Set(), error: null };
+
+  const live = await client
+    .from("accountingSyncOperation")
+    .select(columns)
+    .eq("companyId", args.companyId)
+    .in("entityId", [...new Set(selected.data.map((row) => row.entityId))])
+    .in("status", ["Pending", "In Flight"]);
+  if (live.error) return { data: new Set(), error: live.error };
+
+  const { alreadyQueued } = planSyncOperationRetry({
+    selected: selected.data,
+    live: live.data
+  });
+  return { data: new Set(alreadyQueued), error: null };
 }
 
 export async function deactivateIntegration(
