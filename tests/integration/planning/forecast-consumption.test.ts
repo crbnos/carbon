@@ -5,11 +5,13 @@
 // Sales orders use up the forecast that foresaw them, so a run plans for each
 // customer once. How far an order reaches for forecast is the company's window.
 
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { updatePlanningSettings } from "~/modules/settings/settings.server";
 
 type Client = Parameters<typeof runMrp>[0];
 
@@ -282,12 +284,13 @@ test("a Maximum Quantity item plans from its orders, not its forecast, and still
   );
 });
 
-const planFromStock = (company: Company, enabled: boolean) =>
-  company.db
-    .updateTable("companySettings")
-    .set({ planReorderPointItemsFromStock: enabled })
-    .where("id", "=", company.companyId)
-    .execute();
+/** Turns planning from stock levels on or off, as Settings → Planning does. */
+const planFromStock = async (ctx: ServiceContext, enabled: boolean) => {
+  const result = await updatePlanningSettings(ctx, {
+    planReorderPointItemsFromStock: enabled
+  });
+  expect(result.error).toBeNull();
+};
 
 /** The part's Order actions on the worklist: how many, the first week's first. */
 const orderActions = async (company: Company) =>
@@ -304,6 +307,7 @@ const orderActions = async (company: Company) =>
   ).map((row) => row.suggestedQuantity);
 
 test("a company planning from stock levels buys a Maximum Quantity item to its maximum, whatever it has sold", async ({
+  as,
   client,
   company,
   otherCompany
@@ -315,13 +319,13 @@ test("a company planning from stock levels buys a Maximum Quantity item to its m
     maximumInventoryQuantity: 8
   });
   await order(company, { 3: 10 });
-  await planFromStock(company, true);
   await maximumQuantity(otherCompany, {
     reorderPoint: 2,
     maximumInventoryQuantity: 8
   });
-
-  await run(company, client);
+  // A settings admin who may not run MRP turns it on: saving it re-plans.
+  const admin = as.employee({ "settings.planning": "all" });
+  await planFromStock(admin, true);
   await run(otherCompany, client);
 
   // Stock 0 is under the reorder point: buy 8 to the maximum, and nothing
@@ -344,8 +348,7 @@ test("a company planning from stock levels buys a Maximum Quantity item to its m
 
   // Switched back, the next run buys for the sale again: 8 now, and in week
   // 3 the sale takes stock to 8 - 10 = -2, so 10 more fill it to the maximum.
-  await planFromStock(company, false);
-  await run(company, client);
+  await planFromStock(admin, false);
   expect(await planned(company)).toBe(18);
   expect(await purchasingRow(company)).not.toEqual(
     await purchasingRow(otherCompany)

@@ -108,7 +108,10 @@ import { parseTime } from "@internationalized/date";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { plmReleaseControl } from "~/modules/items/items.models";
-import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
+import {
+  notifyScheduleInputsChanged,
+  replanAfterChange
+} from "~/modules/production/production.service";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import {
   getCompanyTimeZone,
@@ -1094,6 +1097,8 @@ const employeeOrNone = z.string().min(1).nullable();
  * their weeks by calendar week (ISO 8601 week of the year) rather than
  * counting from the present week, and whether Fixed Reorder Quantity and
  * Maximum Quantity items plan from stock levels alone, counting no demand.
+ * Changing that last one runs MRP for the company once it is saved; a failed
+ * run leaves the setting saved for the next scheduled run.
  *
  * @mcp
  */
@@ -1228,6 +1233,12 @@ export const updatePlanningSettings = defineServiceFn({
           result.error
         );
       }
+    }
+
+    // The grids read this setting live, but the worklist and planned orders
+    // only change on a run: re-plan now, not at the next scheduled run.
+    if (settings.planReorderPointItemsFromStock !== undefined) {
+      await replanAfterChange(ctx, "planning from stock levels changed");
     }
     return input;
   }
