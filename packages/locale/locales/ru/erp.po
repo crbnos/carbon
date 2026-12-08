@@ -13767,10 +13767,6 @@ msgid "Failed to create asset class"
 msgstr "Не удалось создать класс основных средств"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Не удалось создать расходный материал: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Не удалось создать портал клиента: {0}"
 
@@ -13789,23 +13785,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Ошибка при создании типа средства измерения: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Ошибка при создании материала: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Ошибка при создании причины отказа от предложения: {0}"
-
-msgid "Failed to create part"
-msgstr "Не удалось создать деталь"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Ошибка при создании причины возврата: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Ошибка при создании услуги: {0}"
 
 msgid "Failed to create supplier contact"
 msgstr "Не удалось создать контактное лицо поставщика"
@@ -13825,10 +13810,6 @@ msgstr "Не удалось создать элемент"
 
 msgid "Failed to create the label"
 msgstr "Не удалось создать метку"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Не удалось создать инструмент: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

@@ -13767,10 +13767,6 @@ msgid "Failed to create asset class"
 msgstr "创建资产类别失败"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "创建耗材失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "创建客户门户失败：{0}"
 
@@ -13789,23 +13785,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "创建量具类型失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "创建原材料失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "创建不报价原因失败：{0}"
-
-msgid "Failed to create part"
-msgstr "创建零件失败"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "创建返回原因失败：{0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "创建服务失败：{0}"
 
 msgid "Failed to create supplier contact"
 msgstr "创建供应商联系人失败"
@@ -13825,10 +13810,6 @@ msgstr "创建元素失败"
 
 msgid "Failed to create the label"
 msgstr "无法创建标签"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "创建工具失败：{0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

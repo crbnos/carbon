@@ -13767,10 +13767,6 @@ msgid "Failed to create asset class"
 msgstr "Impossibile creare la classe di cespiti"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Impossibile creare il materiale di consumo: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Impossibile creare il portale clienti: {0}"
 
@@ -13789,23 +13785,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Impossibile creare il tipo di strumento: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Impossibile creare il materiale: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Impossibile creare il motivo di nessuna offerta: {0}"
-
-msgid "Failed to create part"
-msgstr "Impossibile creare il componente"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Impossibile creare motivo del reso: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Impossibile creare il servizio: {0}"
 
 msgid "Failed to create supplier contact"
 msgstr "Impossibile creare il contatto fornitore"
@@ -13825,10 +13810,6 @@ msgstr "Impossibile creare l'elemento"
 
 msgid "Failed to create the label"
 msgstr "Impossibile creare l'etichetta"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Impossibile creare lo strumento: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

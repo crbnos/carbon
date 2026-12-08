@@ -13767,10 +13767,6 @@ msgid "Failed to create asset class"
 msgstr "Varlık sınıfı oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Sarf malzemesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Müşteri portalı oluşturulamadı: {0}"
 
@@ -13789,23 +13785,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Ölçüm aleti türü oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Teklif yok nedeni oluşturulamadı: {0}"
-
-msgid "Failed to create part"
-msgstr "Parça oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "İade sebebi oluşturma başarısız oldu: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Hizmet oluşturma başarısız: {0}"
 
 msgid "Failed to create supplier contact"
 msgstr "Tedarikçi ilgili kişisi oluşturulamadı"
@@ -13825,10 +13810,6 @@ msgstr "Element oluşturulamadı"
 
 msgid "Failed to create the label"
 msgstr "Etiket oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Araç oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

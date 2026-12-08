@@ -13767,10 +13767,6 @@ msgid "Failed to create asset class"
 msgstr "परिसंपत्ति वर्ग बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "उपभोग्य सामग्री बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "ग्राहक पोर्टल बनाने में विफल: {0}"
 
@@ -13789,23 +13785,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "गेज प्रकार बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "सामग्री बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "कोई कोटेशन नहीं कारण बनाने में विफल: {0}"
-
-msgid "Failed to create part"
-msgstr "पार्ट बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "रिटर्न कारण बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "सेवा बनाने में विफल: {0}"
 
 msgid "Failed to create supplier contact"
 msgstr "आपूर्तिकर्ता संपर्क बनाने में विफल"
@@ -13825,10 +13810,6 @@ msgstr "तत्व बनाने में विफल"
 
 msgid "Failed to create the label"
 msgstr "लेबल बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "टूल बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
