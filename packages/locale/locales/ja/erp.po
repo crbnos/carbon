@@ -13749,10 +13749,6 @@ msgstr "画像の変換に失敗しました"
 msgid "Failed to create asset class: {0}"
 msgstr "資産クラスの作成に失敗しました: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create consumable: {0}"
-msgstr "消耗品の作成に失敗しました: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create cost center: {0}"
 msgstr "原価センターの作成に失敗しました: {0}"
@@ -13816,16 +13812,9 @@ msgstr "素材の作成に失敗しました: {0}"
 msgid "Failed to create material type: {0}"
 msgstr "マテリアルタイプの作成に失敗しました: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create material: {0}"
-msgstr "材料の作成に失敗しました: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "見積辞退理由を作成できませんでした: {0}"
-
-msgid "Failed to create part"
-msgstr "部品の作成に失敗"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create payment term: {0}"
@@ -13837,10 +13826,6 @@ msgstr "工法の作成に失敗"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "返品理由 {0} を作成できませんでした"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create service: {0}"
-msgstr "サービスの作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create supplier stage: {0}"
@@ -13863,10 +13848,6 @@ msgstr "要素の作成に失敗しました"
 
 msgid "Failed to create the label"
 msgstr "ラベルの作成に失敗しました"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create tool: {0}"
-msgstr "ツール作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

@@ -13749,10 +13749,6 @@ msgstr "Conversione immagine non riuscita"
 msgid "Failed to create asset class: {0}"
 msgstr "Impossibile creare la classe di cespiti: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create consumable: {0}"
-msgstr "Impossibile creare il materiale di consumo: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create cost center: {0}"
 msgstr "Impossibile creare il centro di costo: {0}"
@@ -13816,16 +13812,9 @@ msgstr "Impossibile creare il materiale base: {0}"
 msgid "Failed to create material type: {0}"
 msgstr "Impossibile creare il tipo di materiale: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create material: {0}"
-msgstr "Impossibile creare il materiale: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Impossibile creare il motivo di nessuna offerta: {0}"
-
-msgid "Failed to create part"
-msgstr "Impossibile creare il componente"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create payment term: {0}"
@@ -13837,10 +13826,6 @@ msgstr "Impossibile creare il processo"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Impossibile creare motivo del reso: {0}"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create service: {0}"
-msgstr "Impossibile creare il servizio: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create supplier stage: {0}"
@@ -13863,10 +13848,6 @@ msgstr "Impossibile creare l'elemento"
 
 msgid "Failed to create the label"
 msgstr "Impossibile creare l'etichetta"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create tool: {0}"
-msgstr "Impossibile creare lo strumento: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"

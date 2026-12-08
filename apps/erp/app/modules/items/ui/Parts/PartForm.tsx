@@ -6,7 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { convertKbToString } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { toastServiceError, useAction } from "@carbon/query";
 import {
   Button,
   cn,
@@ -102,7 +102,7 @@ const PartForm = ({
     },
     onError: (data) => {
       if (type !== "modal" || !open) return;
-      toastError(t`Failed to create part`, data.error);
+      toastServiceError(data);
     }
   });
 

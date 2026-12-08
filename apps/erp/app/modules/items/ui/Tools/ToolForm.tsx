@@ -92,15 +92,12 @@ const ToolForm = ({
 
   // Only a modal reacts here: the page form's route handles its own result.
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
   const fetcher = useAction<PostgrestResponse<{ id: string }>>({
     onSuccess: () => {
       if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(t`Created tool`);
-    },
-    onError: (data) => {
-      if (type !== "modal" || !open) return;
-      toast.error(t`Failed to create tool: ${data.error?.message}`);
     }
   });
 

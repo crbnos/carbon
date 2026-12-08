@@ -13749,10 +13749,6 @@ msgstr "छवि परिवर्तित करने में विफ�
 msgid "Failed to create asset class: {0}"
 msgstr "परिसंपत्ति वर्ग बनाने में विफल: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create consumable: {0}"
-msgstr "उपभोग्य सामग्री बनाने में विफल: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create cost center: {0}"
 msgstr "लागत केंद्र बनाने में विफल: {0}"
@@ -13816,16 +13812,9 @@ msgstr "सामग्री पदार्थ बनाने में व�
 msgid "Failed to create material type: {0}"
 msgstr "सामग्री प्रकार बनाने में विफल: {0}"
 
-#. placeholder {0}: data.error?.message
-msgid "Failed to create material: {0}"
-msgstr "सामग्री बनाने में विफल: {0}"
-
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "कोई कोटेशन नहीं कारण बनाने में विफल: {0}"
-
-msgid "Failed to create part"
-msgstr "पार्ट बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create payment term: {0}"
@@ -13837,10 +13826,6 @@ msgstr "प्रक्रिया बनाने में विफल"
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "रिटर्न कारण बनाने में विफल: {0}"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create service: {0}"
-msgstr "सेवा बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create supplier stage: {0}"
@@ -13863,10 +13848,6 @@ msgstr "तत्व बनाने में विफल"
 
 msgid "Failed to create the label"
 msgstr "लेबल बनाने में विफल"
-
-#. placeholder {0}: data.error?.message
-msgid "Failed to create tool: {0}"
-msgstr "टूल बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
