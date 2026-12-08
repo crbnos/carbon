@@ -6,11 +6,11 @@
 // image of the migrated database, on ports of its own. Nothing here reads a
 // checkout's env files or a dev stack.
 
-import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { execa } from "execa";
-import { join, relative } from "pathe";
+import { join } from "pathe";
 import {
   GenericContainer,
   Network,
@@ -20,67 +20,12 @@ import {
 } from "testcontainers";
 import type { DbTarget } from "../stack.js";
 import { generateJwtCreds, type JwtCreds } from "../worktree.js";
+import { ensureConfigRow, waitForApi, waitForPostgres } from "./migrations.js";
 import {
-  applyMigrations,
-  ensureConfigRow,
-  syncAuthz,
-  waitForApi,
-  waitForPostgres,
-  waitForServiceSchemas
-} from "./migrations.js";
-import { waitForServiceMigrations, withAdmin } from "./service-schemas.js";
-
-/** The repository of the snapshot images on this machine. */
-export const SNAPSHOT_REPO = "crbn-test-db";
-
-/** The browser tests' user. Each worker signs up a plus alias of it, and
- *  another instance's run signs in as it. */
-export const TEST_USER_EMAIL = "test@carbon.ms";
-
-/** What the snapshot image is made from, from the repository root. A change to
- *  any of them makes a new snapshot image. This file is one: it holds the
- *  Postgres command and the test user. CI's cache key for the saved image
- *  hashes the same paths (`test-stack.test.ts` holds the workflows to it). */
-export const SNAPSHOT_INPUTS = [
-  "packages/database/supabase/migrations",
-  "packages/database/src/authz",
-  "packages/dev/docker/init.sql",
-  "packages/dev/src/services/test-stack.ts"
-];
-
-function filesUnder(path: string): string[] {
-  if (!statSync(path).isDirectory()) return [path];
-  return readdirSync(path, { withFileTypes: true })
-    .toSorted((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => filesUnder(join(path, entry.name)));
-}
-
-/** The tag of the snapshot image for this checkout: a hash of every file the
- *  snapshot image is made from, and of the images that build its schemas. */
-export function snapshotKey(
-  root: string,
-  images: {
-    postgres: string;
-    gotrue: string;
-    storage: string;
-    realtime: string;
-  }
-): string {
-  const hash = createHash("sha256");
-  for (const input of SNAPSHOT_INPUTS) {
-    for (const file of filesUnder(join(root, input))) {
-      hash.update(relative(root, file));
-      hash.update("\0");
-      hash.update(readFileSync(file));
-      hash.update("\0");
-    }
-  }
-  for (const image of Object.values(images).toSorted()) {
-    hash.update(image);
-    hash.update("\0");
-  }
-  return hash.digest("hex").slice(0, 16);
-}
+  ensureSnapshot,
+  snapshotChain,
+  TEST_USER_EMAIL
+} from "./test-snapshot.js";
 
 /** Where a run's containers answer on this machine. */
 export type StackAddresses = {
@@ -170,17 +115,6 @@ export function appEnv(
     // host: the ERP registers this address, and 127.0.0.1 there is Inngest's own.
     INNGEST_SERVE_HOST: `http://host.docker.internal:${ports.erp}`
   };
-}
-
-/** The snapshot images to remove: all but the `keep` newest, and never the
- *  run's own. `tags` is Docker's list, newest first. */
-export function snapshotsToRemove(
-  tags: readonly string[],
-  current: string,
-  keep = 3
-): string[] {
-  const others = tags.filter((tag) => tag !== current);
-  return others.slice(Math.max(0, keep - 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -488,13 +422,12 @@ async function startOn(
   // The Supabase CLI asks for TLS whatever the URL says.
   process.env.PGSSLMODE = "disable";
 
-  const key = snapshotKey(root, {
+  const images = {
     postgres: postgres.image,
     gotrue: gotrue.image,
     storage: service(dev, "storage").image,
     realtime: service(dev, "realtime").image
-  });
-  const snapshot = `${SNAPSHOT_REPO}:${key}`;
+  };
   const startPostgres = async (image: string, fresh: boolean) => {
     let container = containerOf("postgres", postgres, where, image)
       .withNetworkAliases("postgres", "db")
@@ -522,84 +455,24 @@ async function startOn(
     await waitForPostgres(db);
     return c;
   };
-
-  const hasSnapshot =
-    (await execa("docker", ["image", "inspect", snapshot], { reject: false }))
-      .exitCode === 0;
-  if (!hasSnapshot) {
-    const start = performance.now();
-    log(`building the snapshot image ${snapshot}`);
-    const building = await startPostgres(postgres.image, true);
-    // GoTrue, Storage and Realtime build their schemas with their own
-    // migrations, as on any stack. Carbon's migrations write into them.
-    const builders = await Promise.all(
-      ["gotrue", "storage", "realtime"].map(async (name) => {
-        let container = containerOf(name, service(dev, name), where);
-        if (name === "gotrue") container = container.withExposedPorts(9999);
-        const c = await container.start();
-        started.push(c);
-        return c;
-      })
-    );
-    await waitForServiceSchemas(db);
-    await waitForServiceMigrations(db);
-    await applyMigrations(root, db);
-    await syncAuthz(root, db);
-    const [auth] = builders;
-    if (!auth) throw new Error("GoTrue did not start");
-    const gotrueUrl = `http://127.0.0.1:${auth.getMappedPort(9999)}`;
-    await waitUntilOk(`${gotrueUrl}/health`);
-    const created = await fetch(`${gotrueUrl}/admin/users`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${jwt.serviceKey}`,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        email: TEST_USER_EMAIL,
-        password: "password",
-        email_confirm: true,
-        app_metadata: {
-          role: "employee",
-          provider: "email",
-          providers: ["email"]
-        }
-      })
-    });
-    if (!created.ok) {
-      throw new Error(
-        `GoTrue did not add the test user: ${created.status} ${await created.text()}`
-      );
-    }
-    await withAdmin(db, (c) => c.query("ANALYZE"));
-    for (const builder of builders) {
-      await builder.stop({ timeout: 0 });
-      started.splice(started.indexOf(builder), 1);
-    }
-    await building.stop({ remove: false, timeout: 60_000 });
-    started.splice(started.indexOf(building), 1);
-    await building.commit({
-      repo: SNAPSHOT_REPO,
-      tag: key,
-      deleteOnExit: false
-    });
-    await execa("docker", ["rm", "-f", building.getId()], { reject: false });
-    const { stdout: tags } = await execa("docker", [
-      "images",
-      SNAPSHOT_REPO,
-      "--format",
-      "{{.Tag}}"
-    ]);
-    for (const tag of snapshotsToRemove(
-      tags.split("\n").filter(Boolean),
-      key
-    )) {
-      await execa("docker", ["image", "rm", `${SNAPSHOT_REPO}:${tag}`], {
-        reject: false
-      });
-    }
-    log(`built the snapshot image in ${seconds(start)}`);
-  }
+  const snapshot = await ensureSnapshot(snapshotChain(root, images), images, {
+    root,
+    db,
+    startPostgres,
+    startService: async (name) => {
+      let container = containerOf(name, service(dev, name), where);
+      if (name === "gotrue") container = container.withExposedPorts(9999);
+      const c = await container.start();
+      started.push(c);
+      return c;
+    },
+    release: (container) => {
+      const at = started.indexOf(container);
+      if (at >= 0) started.splice(at, 1);
+    },
+    serviceKey: jwt.serviceKey,
+    log
+  });
 
   const start = performance.now();
   const postgresContainer = (await startPostgres(snapshot, false)).getId();
@@ -659,18 +532,6 @@ async function startOn(
     ...(browser ? { appPorts: { erp, mes } } : {}),
     stop
   };
-}
-
-async function waitUntilOk(url: string, timeoutMs = 60_000) {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    const ok = await fetch(url, { signal: AbortSignal.timeout(2000) })
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (ok) return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`${url} did not answer within ${timeoutMs} ms`);
 }
 
 /** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
