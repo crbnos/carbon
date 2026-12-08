@@ -32,7 +32,8 @@ name: "E2E: browser"
 # instead (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
-# too, to prove it, unless it comes from a fork.
+# too, to prove it, unless it comes from a fork: every test once, and again
+# only after a push that changes them again.
 on:
   pull_request:
     branches: [main]
@@ -101,8 +102,8 @@ jobs:
       scope: ${{ steps.target.outputs.scope }}
       comment: ${{ steps.say.outputs.comment }}
       marked: ${{ steps.say.outputs.marked }}
-      # "false" for a night with nothing to test.
-      run: ${{ steps.nightly.outputs.run }}
+      # "false" for a night, or a push, with nothing to test.
+      run: ${{ steps.nightly.outputs.run || steps.target.outputs.run }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -205,6 +206,27 @@ jobs:
               break
             done
           fi
+          # A pull request that changes this workflow or the suite's settings
+          # runs every test for that change, not for each push after it: a push
+          # that changed neither since this pull request's last finished run
+          # starts no machine. That run is found by its commit status.
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            for commit in $(gh api "repos/$GH_REPO/pulls/$pr/commits" --paginate --jq '.[].sha' | tac); do
+              [ "$commit" = "$sha" ] && continue
+              description=$(gh api "repos/$GH_REPO/commits/$commit/statuses" \
+                --jq '[.[] | select(.context == "E2E: browser")][0].description // empty')
+              case "$description" in Passed | Failed) ;; *) continue ;; esac
+              changed=$(gh api "repos/$GH_REPO/compare/$commit...$sha" \
+                --jq '[.files[].filename | select(. == ".github/workflows/browser-tests.yml" or . == "tests/e2e/playwright.config.ts")] | length')
+              if [ "$changed" = 0 ]; then
+                run=false
+                echo "::notice::Nothing to test: neither this workflow nor the suite's settings changed since ${commit:0:10}, which a run tested." >&2
+              fi
+              break
+            done
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
@@ -220,7 +242,7 @@ jobs:
       # "running".
       - name: Say the run started
         id: say
-        if: steps.nightly.outputs.run != 'false'
+        if: steps.nightly.outputs.run != 'false' && steps.target.outputs.run != 'false'
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}

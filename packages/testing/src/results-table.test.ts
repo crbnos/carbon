@@ -226,7 +226,7 @@ describe("a run that did not finish", () => {
 
 describe("fileTimes", () => {
   // What the next run deals files to machines by (`crbn test`, --shard).
-  it("is the time each file's tests took, every try, over the earlier times of the files this run left out", () => {
+  it("is the time each file's tests took, every try, halfway from its earlier time, and the earlier times of the files this run left out", () => {
     const run: TableReport = {
       run: {
         summary: { passed: 3 },
@@ -257,7 +257,8 @@ describe("fileTimes", () => {
     ).toEqual({
       "inventory/receipt.e2e.ts": 50_000,
       "items/part.e2e.ts": 15_000,
-      "sales/quote.e2e.ts": 150_000
+      // 150 s this run, 10 s before.
+      "sales/quote.e2e.ts": 80_000
     });
   });
 });
