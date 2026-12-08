@@ -11,7 +11,7 @@ description: 'Use to design a feature, module or data-model change ("write a spe
 
 Input: a feature request. Output: a complete spec at `.ai/specs/{YYYY-MM-DD}-{slug}.md` written **after** every open question has been resolved with the user. The interview happens before the document exists, so the spec is written once, around real answers — not written around guesses and reworked after the fact.
 
-The spec is the single design artifact. Do not write separate "design docs" in other locations.
+The spec is the build document. A large project starts with a design doc in Linear, made from the workspace's Design Doc template: it settles why, the scope and the approach. When one exists, read it in Step 1, build the spec on its decisions and link it from the spec's TLDR. Write no other design document.
 
 **Announce at start:** "Using the spec-writing skill — designing {feature}; I'll bring you the open questions before writing the spec."
 
@@ -169,7 +169,7 @@ Then offer the reviewer view in one line: "Want an HTML explainer of this spec? 
 ## Anti-patterns
 
 - Writing the spec first and interviewing the user afterward (the old flow — it produces rework: the document gets written around guesses, then edited around answers)
-- Writing a design doc anywhere other than `.ai/specs/`
+- Writing a spec anywhere other than `.ai/specs/`, or a design doc anywhere other than Linear
 - Dumping all open questions in one message and accepting batch answers you assumed rather than the user chose
 - Accepting an answer without checking it against the code
 - Marking questions resolved without human input

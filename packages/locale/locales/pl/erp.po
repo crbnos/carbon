@@ -1887,6 +1887,9 @@ msgstr "Wyjście ukończonego zlecenia produkcyjnego, przyjęte do zapasów w rz
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał eksploatacyjny to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Pojemnik luźnych części, odpisywanych jako braki pojedynczo"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Numer pozycji linii umowy na linii umowy: 4 cyfry, takie jak 0001. Faktura rozliczeniowa projektu pokazuje oddzielną kwotę na CLIN."
 
@@ -2598,8 +2601,8 @@ msgstr "Zapisana rezerwacja stanowiska roboczego lub operatora dla przedziału c
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN: 4 cyfry jego macierzystego CLIN na tej samej umowie, plus 2 litery lub cyfry, takie jak 0001AA."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Propozycja, którą MRP zapisuje po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia albo Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne lub zlecenie planowane. Zastosuj ją na stronie planowania, odrzuć lub przypisz."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "Propozycja, którą MRP tworzy po każdym przebiegu: Zamów lub uruchom produkcję nowego pokrycia; Przyspiesz, Przesuń, Zwiększ, Zmniejsz lub Anuluj otwartą pozycję zamówienia zakupu, zlecenie produkcyjne albo zaplanowane zamówienie; Po terminie dla otwartego zamówienia, które się spóźnia i nadal jest potrzebne; Zwolnij zaplanowany dokument; Przesunięcie lub pożyczenie zapasu między właścicielami. Zastosuj ją ze strony planowania, odrzuć ją lub przypisz ją."
 
 msgid "A supplier contact and location are optional"
 msgstr "Kontakt dostawcy i lokalizacja są opcjonalne"
@@ -5619,6 +5622,9 @@ msgstr "Automatyczne tworzenie"
 msgid "Auto-create {dimensionName}"
 msgstr "Automatycznie utwórz {dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Automatycznie generowany kod QR"
 
@@ -5697,6 +5703,9 @@ msgstr "Dostępne w planie Business"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Dostępne lub wstrzymane numery seryjne i partie produkcyjne. Dostępne zostaną wstrzymane do czasu rozstrzygnięcia kontroli."
+
+msgid "Available to promise"
+msgstr "Dostępny do realizacji"
 
 msgid "Avatar style"
 msgstr "Styl awatara"
@@ -9329,6 +9338,9 @@ msgstr "Utwórz problem"
 msgid "Create and approve purchase orders"
 msgstr "Utwórz i zatwierdź zamówienia zakupu"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Utwórz wpisy dziennika audytu"
 
@@ -9480,6 +9492,9 @@ msgstr "Utworzono przez"
 
 msgid "Created By"
 msgstr "Utworzono przez"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Utworzono działanie zawiadomienia o zmianie"
@@ -13748,37 +13763,18 @@ msgstr "Nie udało się sprawdzić zleceń partii produkcyjnej"
 msgid "Failed to convert image"
 msgstr "Nie udało się przekonwertować obrazu."
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Nie udało się utworzyć klasy środków trwałych: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Nie udało się utworzyć materiału eksploatacyjnego: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Nie udało się utworzyć miejsca powstawania kosztów: {0}"
+msgid "Failed to create asset class"
+msgstr "Nie udało się utworzyć klasy środków trwałych"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Nie udało się utworzyć portalu klienta: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Nie udało się utworzyć statusu klienta: {0}"
+msgid "Failed to create customer status"
+msgstr "Nie udało się utworzyć statusu klienta"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Nie udało się utworzyć typu klienta: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Nie udało się utworzyć klienta: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Nie udało się utworzyć działu: {0}"
+msgid "Failed to create customer type"
+msgstr "Nie udało się utworzyć typu klienta"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13789,73 +13785,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Nie udało się utworzyć typu przyrządu: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Nie udało się utworzyć grupy pozycji: {0}"
-
-msgid "Failed to create location"
-msgstr "Nie udało się utworzyć lokalizacji"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Nie udało się utworzyć wymiaru materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Nie udało się utworzyć wykończenia materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Nie udało się utworzyć formularza materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Nie udało się utworzyć gatunku: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Nie udało się utworzyć substancji materiałowej: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Nie udało się utworzyć typu materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Nie udało się utworzyć materiału: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Nie udało się utworzyć przyczyny odmowy oferty: {0}"
-
-msgid "Failed to create part"
-msgstr "Nie udało się utworzyć części"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Nie udało się utworzyć warunku płatności: {0}"
-
-msgid "Failed to create process"
-msgstr "Nie udało się utworzyć procesu"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Nie udało się utworzyć przyczyny zwrotu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Nie udało się utworzyć usługi: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Nie udało się utworzyć kontaktu dostawcy"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Nie udało się utworzyć etapu dostawcy: {0}"
+msgid "Failed to create supplier location"
+msgstr "Nie udało się utworzyć lokalizacji dostawcy"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Nie udało się utworzyć dostawcy: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Nie udało się Utwórz urząd podatkowy: {0}"
+msgid "Failed to create supplier type"
+msgstr "Nie udało się utworzyć typu dostawcy"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13868,15 +13812,8 @@ msgid "Failed to create the label"
 msgstr "Nie udało się utworzyć etykiety"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Nie udało się utworzyć narzędzia: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Nie udało się utworzyć webhook: {0}"
-
-msgid "Failed to create work center"
-msgstr "Nie udało się utworzyć stanowiska roboczego"
 
 msgid "Failed to delete file from old location"
 msgstr "Nie udało się usunąć pliku ze starej lokalizacji"
@@ -14660,6 +14597,9 @@ msgstr "Zasada czterech oczu włączona"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "Wolny zapas na {promised} to tylko {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Wolny zapas w każdym tygodniu, w którym można obiecać nowe zamówienie sprzedaży, liczony wyłącznie z rzeczywistych zamówień i zleceń produkcyjnych — przerywana linia schodkowa."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Zamroź stary system, brak nowych transakcji"
@@ -15453,8 +15393,8 @@ msgstr "Wstrzymaj dowód księgowy jako ostrzeżenie do naprawy."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Wstrzymaj, zwolnij, odpraw lub wycen znowu pozycje w <0>Projekty → Zatwierdzenia</0>, na karcie Rozliczenia."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Przechowuje gotowe zestawy. Artykuł, którego domyślną jednostką magazynową jest stojak na zestawy, to zestaw na zasilaniu linii. Stojak na zestawy nie może być magazynem przyliniowym."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Przechowuje gotowe zestawy, które czekają tutaj, aż stanowisko ich potrzebuje. Regał na zestawy nie może być magazynem przyliniowym."
 
 msgid "Holiday"
 msgstr "Święto"
@@ -17070,6 +17010,9 @@ msgstr "Zlecenie produkcyjne · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "Zlecenie produkcyjne {0} dla {orderId}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "Zlecenie produkcyjne {target} miało termin {date} i nadal jest potrzebne"
+
 msgid "Job cancelled"
 msgstr "Zlecenie produkcyjne anulowane"
 
@@ -17153,6 +17096,9 @@ msgstr "Zlecenia produkcyjne dla {orderId}: {jobCount}, {jobsStatusLabel}"
 
 msgid "Jobs in Production"
 msgstr "Zlecenia produkcyjne w produkcji"
+
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
 
 msgid "Jobs Required"
 msgstr "Wymagane zlecenia produkcyjne"
@@ -18279,6 +18225,12 @@ msgstr "Zajrzyj w przód (tygodnie)"
 msgid "Look back (weeks)"
 msgstr "Zajrzyj wstecz (tygodnie)"
 
+msgid "Loose kit"
+msgstr "Zestaw luzem"
+
+msgid "Loose Kit"
+msgstr "Zestaw luzem"
+
 msgid "Loss on Disposal"
 msgstr "Strata na likwidacji"
 
@@ -18408,6 +18360,9 @@ msgstr "Klasa Właściwości MACRS"
 
 msgid "Made"
 msgstr "Wytworzono"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Wytworzone części są pomijane na listach kompletacyjnych"
@@ -24869,6 +24824,9 @@ msgstr "Zamówienie zakupu"
 msgid "Purchase Order"
 msgstr "Zamówienie Zakupu"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Zamówienie zakupu {target} miało termin {date} i nadal jest potrzebne"
+
 msgid "Purchase Order Amount"
 msgstr "Kwota Zamówienia Zakupu"
 
@@ -31115,8 +31073,8 @@ msgstr "Pokrycie / Zapotrzebowanie"
 msgid "Supply & Demand"
 msgstr "Pokrycie i zapotrzebowanie"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany stan na magazynie zaczyna się od {start}, kończy na {end}, najniższy {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "Wykres pokrycia i zapotrzebowania w ciągu {weeks} tygodni: prognozowany zapas na stanie zaczyna się od {start}, kończy na {end}, najniżej {lowest}; {free} dostępne do realizacji w tym tygodniu."
 
 msgid "Supply and demand chart: no data."
 msgstr "Wykres pokrycia i zapotrzebowania: brak danych."
@@ -32757,6 +32715,9 @@ msgstr "Osoba, do której przypisana jest akcja planowania: właściciel artyku�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Zaplanowane faktury umowy, podzielone na jej pozycje według częstotliwości rozliczeń, wyrównania i harmonogramu; dopóki umowa jest wersją roboczą, możesz zmieniać, dodawać i usuwać faktury, o ile każda pozycja nadal rozlicza swoją pełną kwotę."
+
+msgid "The planning data could not be loaded"
+msgstr "Nie udało się wczytać danych planowania"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Grupa planowania nie ma otwartego zamówienia zakupu ani zlecenia produkcyjnego dla tego artykułu."

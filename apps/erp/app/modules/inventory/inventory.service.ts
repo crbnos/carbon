@@ -5340,6 +5340,29 @@ export async function getPickingList(
     .single();
 }
 
+/**
+ * The job's picking lists that are not cancelled, newest first. One read: the inner
+ * join keeps a list once however many of the job's lines it holds, and the
+ * `pickingListLine_jobId_idx` index serves the filter.
+ */
+export async function getPickingListsForJob(
+  client: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+) {
+  return (
+    client
+      .from("pickingList")
+      .select("id, pickingListId, pickingListLine!inner(jobId)")
+      .eq("companyId", companyId)
+      .eq("pickingListLine.jobId", jobId)
+      .neq("status", "Cancelled")
+      .order("createdAt", { ascending: false })
+      // Lists made in one transaction share a createdAt; keep their order fixed.
+      .order("pickingListId", { ascending: false })
+  );
+}
+
 export async function getPicksByJobMaterial(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -31209,6 +31232,188 @@ async function assertTravelerRequirementOpen(
   }
 }
 
+const FLOOR_JOB_STATUSES = new Set(["Ready", "In Progress", "Paused"]);
+
+/** Starts a unit for a free serial unit and issues it there, in one transaction. */
+async function startTrackedEntityUnit(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    jobOperationId: string;
+    materialId: string;
+    trackedEntityId: string;
+    companyToday: CalendarDate;
+    accounting: Awaited<ReturnType<typeof loadConsumeAccountingContext>>;
+  }
+): Promise<{
+  trackedEntityId: string;
+  readableId: string | null;
+  warning: string | undefined;
+}> {
+  const { companyId, userId, jobOperationId, companyToday, accounting } = args;
+
+  return db.transaction().execute(async (trx) => {
+    const operation = await trx
+      .selectFrom("jobOperation")
+      .innerJoin(
+        "jobMakeMethod",
+        "jobMakeMethod.id",
+        "jobOperation.jobMakeMethodId"
+      )
+      .select([
+        "jobOperation.jobId",
+        "jobOperation.jobMakeMethodId",
+        "jobOperation.status",
+        "jobMakeMethod.parentMaterialId",
+        "jobMakeMethod.requiresSerialTracking"
+      ])
+      .where("jobOperation.id", "=", jobOperationId)
+      .where("jobOperation.companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!operation?.jobMakeMethodId) {
+      throw new NotFoundError("Job operation not found");
+    }
+    // Only the job's own make method starts units: its quantity caps them.
+    if (operation.parentMaterialId) {
+      throw new InvalidInputError("Only the job's own units start from a scan");
+    }
+    if (!operation.requiresSerialTracking) {
+      throw new InvalidInputError(
+        "Only a serial job starts a unit from a scan"
+      );
+    }
+    if (operation.status === "Done" || operation.status === "Canceled") {
+      throw new InvalidInputError("This operation is already closed");
+    }
+
+    // A new unit has no work done, so it starts at the first operation.
+    const earlier = await trx
+      .selectFrom("jobOperationDependency")
+      .innerJoin(
+        "jobOperation",
+        "jobOperation.id",
+        "jobOperationDependency.dependsOnId"
+      )
+      .select("jobOperationDependency.dependsOnId")
+      .where("jobOperationDependency.operationId", "=", jobOperationId)
+      .where("jobOperation.jobMakeMethodId", "=", operation.jobMakeMethodId)
+      .limit(1)
+      .executeTakeFirst();
+    if (earlier) {
+      throw new InvalidInputError("Only the first operation starts a unit");
+    }
+
+    // The requirement is this operation's, or its make method's with no
+    // operation, as a scan picks it; and it takes the scanned serial item.
+    const requirement = await trx
+      .selectFrom("jobMaterial")
+      .innerJoin("item", "item.id", "jobMaterial.itemId")
+      .select("jobMaterial.id")
+      .where("jobMaterial.id", "=", args.materialId)
+      .where("jobMaterial.companyId", "=", companyId)
+      .where("jobMaterial.jobMakeMethodId", "=", operation.jobMakeMethodId)
+      .where((eb) =>
+        eb.or([
+          eb("jobMaterial.jobOperationId", "=", jobOperationId),
+          eb("jobMaterial.jobOperationId", "is", null)
+        ])
+      )
+      .where("item.itemTrackingType", "=", "Serial")
+      // A received unit may name its item as its source document only.
+      .where(
+        sql<boolean>`"jobMaterial"."itemId" = (
+          SELECT coalesce(te."itemId", CASE WHEN te."sourceDocument" = 'Item' THEN te."sourceDocumentId" END)
+          FROM "trackedEntity" te
+          WHERE te."id" = ${args.trackedEntityId} AND te."companyId" = ${companyId}
+        )`
+      )
+      .executeTakeFirst();
+    if (!requirement) {
+      throw new InvalidInputError(
+        "This operation does not take this unit's item"
+      );
+    }
+
+    // Locked first, so every start on this job runs one after the other.
+    const job = await trx
+      .selectFrom("job")
+      .select(["id", "jobId", "quantity", "itemId", "status"])
+      .where("id", "=", operation.jobId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) throw new NotFoundError("Job not found");
+    if (!FLOOR_JOB_STATUSES.has(job.status)) {
+      throw new InvalidInputError("This job is not released to the shop floor");
+    }
+
+    // Scrapped units are replaced, so they do not count toward the quantity.
+    const onMakeMethod = trx
+      .selectFrom("trackedEntity")
+      .where("companyId", "=", companyId)
+      .where(
+        sql<boolean>`attributes->>'Job Make Method' = ${operation.jobMakeMethodId}`
+      )
+      .where("status", "!=", "Scrapped");
+
+    const built = await onMakeMethod
+      .select(sql<string>`coalesce(sum(quantity), 0)`.as("built"))
+      .executeTakeFirstOrThrow();
+    if (Number(built.built) >= Number(job.quantity)) {
+      throw new InvalidInputError("This job already has all its units");
+    }
+
+    const unit = await trx
+      .insertInto("trackedEntity")
+      .values({
+        sourceDocument: "Job",
+        sourceDocumentId: job.id,
+        sourceDocumentReadableId: job.jobId,
+        quantity: 1,
+        status: "Reserved",
+        attributes: {
+          Job: operation.jobId,
+          "Job Make Method": operation.jobMakeMethodId
+        },
+        itemId: job.itemId,
+        companyId,
+        createdBy: userId
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    // A new unit is numbered here under any serial number timing.
+    const readableId = await sequence.assignSerialNumberIfMissing(trx, {
+      trackedEntityId: unit.id,
+      companyId,
+      onlyIfSingleUnit: true,
+      jobMakeMethodId: operation.jobMakeMethodId
+    });
+
+    const consumed = await consumeTrackedEntitiesIntoOperation(trx, {
+      db,
+      materialId: args.materialId,
+      jobOperationId,
+      parentTrackedEntityId: unit.id,
+      children: [{ trackedEntityId: args.trackedEntityId, quantity: 1 }],
+      travelerScan: true,
+      companyId,
+      userId,
+      companyToday,
+      // Provisional before the company's accounting cutover, Posted after it.
+      postingStatus: await journalPostingStatus(trx, companyId),
+      ...accounting
+    });
+
+    return {
+      trackedEntityId: unit.id,
+      readableId,
+      warning: consumed.warning
+    };
+  });
+}
+
 // The per-operation tracked-consumption write sequence, extracted verbatim from
 // the trackedEntitiesToOperation case so trackedEntitiesToBatch can run it once
 // per member inside ONE transaction. Reads run against `trx`, so sequential
@@ -32099,6 +32304,7 @@ export const issueMaterialPermission = {
     mergeTrackedEntities: { "inventory.trackedEntities": "Edit" },
     trackedEntitiesToBatch: { "production.batches": "Edit" },
     trackedEntitiesToOperation: { "production.jobs": "Edit" },
+    trackedEntityToNewUnit: { "production.jobs": "Edit" },
     unconsumeTrackedEntities: { "production.jobs": "Edit" },
     maintenanceDispatchInventory: { "resources.dispatches": "Edit" },
     maintenanceDispatchTrackedEntities: { "resources.dispatches": "Edit" },
@@ -35225,6 +35431,31 @@ export async function issueMaterial(
         success: true,
         splitEntities: result.splitEntities,
         warning: result.warning
+      };
+    }
+    case "trackedEntityToNewUnit": {
+      const { jobOperationId, materialId, trackedEntityId, companyId, userId } =
+        validatedPayload;
+
+      const [timeZone, accounting] = await Promise.all([
+        getCompanyTimeZone(db, companyId),
+        loadConsumeAccountingContext(db, companyId)
+      ]);
+      const started = await startTrackedEntityUnit(db, {
+        companyId,
+        userId,
+        jobOperationId,
+        materialId,
+        trackedEntityId,
+        companyToday: datetime.today(timeZone),
+        accounting
+      });
+
+      return {
+        success: true,
+        trackedEntityId: started.trackedEntityId,
+        readableId: started.readableId,
+        warning: started.warning
       };
     }
     case "trackedEntitiesToBatch": {

@@ -4,13 +4,17 @@
 
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { consumableInWholeAssemblies } from "@carbon/database/supersession-pick";
 import {
+  freeStockByWeek,
   jobCompletionDate,
-  purchaseOrderLineArrivalDate
+  loadSupplyAndDemand,
+  purchaseOrderLineArrivalDate,
+  supplyAndDemandKey
 } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
@@ -34,6 +38,7 @@ const defaultResponse = {
   demandForecast: [],
   demandForecastSources: [],
   supply: [],
+  availableToPromise: [],
   periods: [],
   quantityOnHand: 0,
   quantityNonNettable: 0,
@@ -184,6 +189,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     today,
     PLANNING_WEEKS
   );
+  const todayIso = today.toString();
 
   const [
     demand,
@@ -193,7 +199,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     openJobMaterials,
     openProductionOrders,
     openPurchaseOrderLines,
-    demandForecastSources
+    demandForecastSources,
+    freeStock
   ] = await Promise.all([
     getItemDemand(client, {
       itemId,
@@ -212,7 +219,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       locationId,
       periods: periods.map((p) => p.id ?? ""),
       companyId
-    })
+    }),
+    // The flows the delivery date check promises against (real orders and
+    // jobs only; a planned or suggested order is not a commitment). Read as
+    // the service role, as `checkDeliveryDates` reads them: every stock stripe
+    // and project must count, and the route has already authorized the item.
+    loadSupplyAndDemand({
+      client: getCarbonServiceRole(),
+      companyId,
+      keys: [{ itemId, locationId }],
+      todayByLocation: new Map([[locationId, todayIso]]),
+      excludeSalesOrderLineIds: []
+    }).then(
+      (flows) => {
+        const data = flows.get(supplyAndDemandKey(itemId, locationId));
+        // every requested key is seeded, so a missing one is a read gone wrong
+        return data
+          ? { data, error: null as unknown }
+          : { data: null, error: new Error("No free stock entry was read") };
+      },
+      (error: unknown) => ({ data: null, error })
+    )
   ]);
 
   // Merge planner-authored projections into the forecast series, NET of MRP
@@ -235,33 +262,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     periods.map((p) => p.id ?? "")
   );
 
+  // A failed read answers 500: a 200 with empty data would chart as "nothing
+  // planned" and the query would cache it as an answer.
+  const failed = async (cause: unknown, message: string) =>
+    data(defaultResponse, {
+      status: 500,
+      ...(await flash(request, error(cause, message)))
+    });
   // An item with no demand yet is not a failure: it still has stock and
   // supply to chart.
-  if (demand.error) {
-    return data(
-      defaultResponse,
-      await flash(request, error(demand.error, "Failed to load demand"))
-    );
-  }
+  if (demand.error) return failed(demand.error, "Failed to load demand");
   // A failed stock read must not chart quarantined stock as supply.
-  if (stock.error) {
-    return data(
-      defaultResponse,
-      await flash(request, error(stock.error, "Failed to load stock"))
-    );
-  }
+  if (stock.error) return failed(stock.error, "Failed to load stock");
   // A failed supply read must not chart as "no supply".
   if (openPurchaseOrderLines.error || openProductionOrders.error) {
-    return data(
-      defaultResponse,
-      await flash(
-        request,
-        error(
-          openPurchaseOrderLines.error ?? openProductionOrders.error,
-          "Failed to load supply"
-        )
-      )
+    return failed(
+      openPurchaseOrderLines.error ?? openProductionOrders.error,
+      "Failed to load supply"
     );
+  }
+  // A failed read must not chart as "nothing free to promise".
+  if (freeStock.error || !freeStock.data) {
+    return failed(freeStock.error, "Failed to load free stock");
   }
 
   // The card shows physical on-hand; the projection starts from nettable
@@ -282,8 +304,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       lines: openJobMaterials.data ?? []
     }
   );
-
-  const todayIso = today.toString();
 
   const purchaseOrderLines = (openPurchaseOrderLines.data ?? []).map(
     (line) => ({
@@ -317,11 +337,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ]
   );
 
+  // Available to promise per chart week: the smallest projected balance from
+  // that week on, never below 0, so a later order's stock is never promised
+  // twice. The look-ahead runs over every charted week, where the delivery
+  // date check looks only to the item's lead time, so the chart can show
+  // less free stock than the check would still promise: a shortage far out
+  // reserves stock here that the check does not see. The weeks are the
+  // company's planning weeks, as `getOrCreatePeriods` makes them.
+  const weeks = periods.map((p) => p.startDate ?? "");
+  const free = freeStockByWeek({ ...freeStock.data, weeks, todayIso });
+  const availableToPromise = periods.map((p, index) => ({
+    periodId: p.id ?? "",
+    quantity: free[index] ?? 0
+  }));
+
   return {
     demand: demand.actuals,
     demandForecast,
     demandForecastSources: demandForecastSources.data ?? [],
     supply,
+    availableToPromise,
     periods,
     quantityOnHand,
     quantityNonNettable,

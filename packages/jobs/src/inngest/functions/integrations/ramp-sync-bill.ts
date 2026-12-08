@@ -19,6 +19,7 @@ import {
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   isPostedRampBill,
   type RampBillLine,
@@ -51,7 +52,6 @@ import {
   recordRampSyncFailures,
   resolveRampSyncOperations,
   type SyncItem,
-  stripSpecialCharacters,
   verifyCostCenters,
   verifyProjects
 } from "./ramp-sync-shared";

@@ -13,6 +13,7 @@ import { initNodeImageCodecs } from "@carbon/files/media/node";
 import { getLogger } from "@carbon/logger";
 import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
 import { openAiCategorizationModel } from "@carbon/utils/llm";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateText, Output } from "ai";
 import { nanoid } from "nanoid";
@@ -77,14 +78,6 @@ async function createPaperlessMapping(
     companyId,
     allowDuplicateExternalId: false
   });
-}
-
-/**
- * Strip special characters from filename for safe storage
- */
-function stripSpecialCharacters(inputString: string): string {
-  // Keep only characters that are valid for S3 keys
-  return inputString?.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }
 
 /**
@@ -2251,7 +2244,7 @@ export async function createPartFromComponent(
       : undefined) ||
     component.description ||
     `Part ${component.id}`;
-  const name = stripSpecialCharacters(String(rawName).trim());
+  const name = String(rawName).trim();
 
   // Check if part already exists by partId (readableId)
   const existingItem = await carbon

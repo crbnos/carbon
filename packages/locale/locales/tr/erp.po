@@ -1887,6 +1887,9 @@ msgstr "Tamamlanan iş emrinin çıktısı, iş emrinin gerçek birikmiş yarı 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Sarf malzemesi, bir Parça yapmak için kullanılan ve birden fazla İş emirlerine göre kullanılabilen fiziksel bir Stok kartıdır."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Gevşek parçalar içeren, tek tek hurdaya ayrılan bir kap"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Bir sözleşme satırında bir sözleşme satır öğesi numarası: 0001 gibi 4 hane. Bir proje faturalandırma faturası CLIN başına ayrı bir tutarı gösterir."
 
@@ -2598,8 +2601,8 @@ msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi vey
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "Bir AltCLIN: aynı sözleşmede ana CLIN'inin 4 hanesi, artı 0001AA gibi 2 harf veya hane."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "Her çalıştırmadan sonra MRP'nin oluşturduğu bir öneri: yeni arz için Sipariş ver veya Üret ya da açık bir satın alma siparişi satırını, iş emrini veya planlanan siparişi Öne al, Ertele, Artır, Azalt veya İptal et. Planlama sayfasından uygula, kapat veya ata."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP her çalıştırmadan sonra bir öneri yazar: yeni arz için Sipariş ver veya Üretim yap; açık bir satın alma siparişi satırını, iş emrini ya da Planlandı durumundaki siparişi Öne al, Ertele, Artır, Azalt veya İptal et; açık ama gecikmiş ve hâlâ ihtiyaç duyulan bir sipariş için Gecikmiş olarak işaretle; Planlandı durumundaki bir belgeyi Serbest bırak; sahipler arasında stok Transfer et veya Ödünç al. Öneriyi planlama sayfasından uygula, kapat ya da ata."
 
 msgid "A supplier contact and location are optional"
 msgstr "Bir tedarikçi ilgili kişisi ve lokasyonu isteğe bağlıdır"
@@ -5619,6 +5622,9 @@ msgstr "Otomatik oluştur"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} otomatik oluştur"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Otomatik oluşturulan QR kodu"
 
@@ -5697,6 +5703,9 @@ msgstr "Business planında kullanılabilir"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "Kullanılabilir veya askıdaki seri numaraları ve partiler. Kullanılabilir olanlar, muayene karara bağlanana kadar askıya alınır."
+
+msgid "Available to promise"
+msgstr "Taahhüt edilebilir kullanılabilir"
 
 msgid "Avatar style"
 msgstr "Avatar stili"
@@ -9329,6 +9338,9 @@ msgstr "Sorun oluştur"
 msgid "Create and approve purchase orders"
 msgstr "Satın alma siparişleri oluşturun ve onaylayın"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Denetim izi girdileri oluştur"
 
@@ -9480,6 +9492,9 @@ msgstr "Oluşturan:"
 
 msgid "Created By"
 msgstr "Oluşturan"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Oluşturulan değişiklik bildirisi işlemi"
@@ -13748,37 +13763,18 @@ msgstr "Partinin iş emirleri kontrol edilemedi"
 msgid "Failed to convert image"
 msgstr "Resim dönüştürme başarısız oldu"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Varlık sınıfı oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Sarf malzemesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Maliyet Merkezi oluşturulamadı: {0}"
+msgid "Failed to create asset class"
+msgstr "Varlık sınıfı oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Müşteri portalı oluşturulamadı: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Müşteri durumunun oluşturulması başarısız oldu: {0}"
+msgid "Failed to create customer status"
+msgstr "Müşteri durumu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Müşteri türü oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Müşteri oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Departmanı oluşturulamadı: {0}"
+msgid "Failed to create customer type"
+msgstr "Müşteri türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13789,73 +13785,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Ölçüm aleti türü oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Ürün grubu oluşturulamadı: {0}"
-
-msgid "Failed to create location"
-msgstr "Lokasyon oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Malzeme boyutu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Yüzey işlemi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Malzeme formu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Malzeme kalitesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Ana malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Malzeme tipi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Teklif yok nedeni oluşturulamadı: {0}"
-
-msgid "Failed to create part"
-msgstr "Parça oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Ödeme koşulu oluşturulamadı: {0}"
-
-msgid "Failed to create process"
-msgstr "Proses oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "İade sebebi oluşturma başarısız oldu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Hizmet oluşturma başarısız: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Tedarikçi ilgili kişisi oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Tedarikçi aşaması oluşturulamadı: {0}"
+msgid "Failed to create supplier location"
+msgstr "Tedarikçi lokasyonu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Tedarikçi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Vergi otoritesi oluşturulamadı: {0}"
+msgid "Failed to create supplier type"
+msgstr "Tedarikçi türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13868,15 +13812,8 @@ msgid "Failed to create the label"
 msgstr "Etiket oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Araç oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhook oluşturulamadı: {0}"
-
-msgid "Failed to create work center"
-msgstr "İş merkezi oluşturulamadı"
 
 msgid "Failed to delete file from old location"
 msgstr "Eski konumdan dosya silinemedi"
@@ -14660,6 +14597,9 @@ msgstr "İki imzalı onay etkinleştirildi"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} tarihine kadar serbest stok yalnızca {free}."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "Yeni bir satış siparişine taahhüt edilebilecek her haftanın serbest stoku; yalnızca gerçek siparişler ve iş emirleri sayılır — kesikli adım çizgisi."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "Eski sistemi dondur, yeni işlem yok"
@@ -15453,8 +15393,8 @@ msgstr "Düzeltilmesi için uyarı olarak muhasebe fişini beklet."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Faturalama sekmesinde <0>Projeler → Onaylar</0>'da öğeleri bekletme, serbest bırakma, silme veya yeniden fiyatlandırma."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Üretilmiş setleri tutar. Varsayılan depolama birimi set rafı olan bir stok kartı, hat beslemesinde bir settir. Set rafı hat yanında tutulamaz."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Tamamlanmış setleri tutar; bunlar bir istasyon ihtiyaç duyana kadar burada bekler. Set rafı hat yanında olamaz."
 
 msgid "Holiday"
 msgstr "Tatil"
@@ -17070,6 +17010,9 @@ msgstr "İş emri · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId} için {0} numaralı iş emri, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "İş emri {target}, {date} tarihinde teslim edilmeliydi ve hâlâ ihtiyaç duyuluyor"
+
 msgid "Job cancelled"
 msgstr "İş emri iptal edildi"
 
@@ -17153,6 +17096,9 @@ msgstr "{orderId} için iş emirleri: {jobCount}, {jobsStatusLabel}"
 
 msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
+
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
 
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
@@ -18279,6 +18225,12 @@ msgstr "İleri Görüş (haftalar)"
 msgid "Look back (weeks)"
 msgstr "Geriye Görüş (haftalar)"
 
+msgid "Loose kit"
+msgstr "Gevşek set"
+
+msgid "Loose Kit"
+msgstr "Gevşek Set"
+
 msgid "Loss on Disposal"
 msgstr "Elden Çıkarmada Zarar"
 
@@ -18408,6 +18360,9 @@ msgstr "MACRS Mülk Sınıfı"
 
 msgid "Made"
 msgstr "Üretilen"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"
@@ -24869,6 +24824,9 @@ msgstr "Satın alma siparişi"
 msgid "Purchase Order"
 msgstr "Satın Alma Siparişi"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "Satın alma siparişi {target}, {date} tarihinde teslim edilmeliydi ve hâlâ ihtiyaç duyuluyor"
+
 msgid "Purchase Order Amount"
 msgstr "Satın Alma Siparişi Tutarı"
 
@@ -31115,8 +31073,8 @@ msgstr "Arz / Talep"
 msgid "Supply & Demand"
 msgstr "Arzû ve Talep"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlıyor, {end} ile bitiyor, en düşük {lowest}."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} haftalık arz ve talep grafiği: öngörülen stok {start} ile başlar, {end} ile biter, en düşük {lowest}; bu hafta {free} taahhüt edilebilir kullanılabilir."
 
 msgid "Supply and demand chart: no data."
 msgstr "Arz ve talep grafiği: veri yok."
@@ -32757,6 +32715,9 @@ msgstr "Planlama aksiyonunun atandığı kişi: o lokasyondaki stok kartının s
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "Bir sözleşmenin planlanan faturaları, satırlarından faturalandırma sıklığı, hizalama ve zamanlama ile kesilen; sözleşme taslak iken faturaları değiştirebilir, ekleyebilir ve silebilirsiniz, her satır yine de tam tutarını faturalandırması koşuluyla."
+
+msgid "The planning data could not be loaded"
+msgstr "Planlama verileri yüklenemedi"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "Planlama grubu bu stok kartı için açık bir satın alma siparişi veya iş emri yok."

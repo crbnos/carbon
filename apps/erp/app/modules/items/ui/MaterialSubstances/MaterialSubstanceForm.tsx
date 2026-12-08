@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -18,8 +19,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useState } from "react";
 import type { z } from "zod";
 import {
   CustomFormFields,
@@ -47,7 +47,6 @@ const MaterialSubstanceForm = ({
 }: MaterialSubstanceFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestResponse<{ id: string; name: string }>>();
   const [code, setCode] = useState<string>(initialValues.code);
 
   const isEditing = initialValues.id !== undefined;
@@ -55,18 +54,17 @@ const MaterialSubstanceForm = ({
     ? !permissions.has({ "parts.substances": "Edit" })
     : !permissions.has({ "parts.substances": "Create" });
 
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save comes back as {} with the route's flash: no new row means it
+  // failed, and the flash is its one toast, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<{ id: string; name: string }>>({
+    onSuccess: (data) => {
+      if (type !== "modal" || !open || !data.data) return;
       onClose?.();
       toast.success(t`Created material substance`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(
-        t`Failed to create material substance: ${fetcher.data.error.message}`
-      );
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type, t]);
+  });
 
   return (
     <ModalDrawerProvider type={type}>
