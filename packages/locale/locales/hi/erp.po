@@ -1887,6 +1887,9 @@ msgstr "एक पूर्ण नौकरी का आउटपुट, नौ
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "एक उपभोग्य सामग्री एक भौतिक आइटम है जो एक पार्ट बनाने के लिए उपयोग की जाती है जिसे कई जॉब में उपयोग किया जा सकता है"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "लूज़ पार्ट्स का कंटेनर, जिन्हें एक-एक करके स्क्रैप किया जाता है"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "एक अनुबंध पंक्ति पर एक अनुबंध पंक्ति आइटम संख्या: 4 अंक, जैसे 0001। एक परियोजना बिलिंग चालान प्रति CLIN एक अलग राशि दिखाता है।"
 
@@ -5622,6 +5625,9 @@ msgstr "स्वचालित-निर्माण"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} स्वतः बनाएँ"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "स्वचालित रूप से उत्पन्न QR कोड"
 
@@ -9335,6 +9341,9 @@ msgstr "एक समस्या बनाएँ"
 msgid "Create and approve purchase orders"
 msgstr "क्रय आदेश बनाएँ और अनुमोदित करें"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "ऑडिट ट्रेल प्रविष्टियां बनाएं"
 
@@ -9486,6 +9495,9 @@ msgstr "द्वारा बनाया गया"
 
 msgid "Created By"
 msgstr "द्वारा बनाया गया"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "परिवर्तन सूचना कार्रवाई बनाई गई"
@@ -15459,8 +15471,8 @@ msgstr "जर्नल को ठीक करने के लिए एक �
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "होल्ड, रिलीज़, हटाएँ या <0>परियोजना → अनुमोदन</0> में आइटम को फिर से मूल्य दें, बिलिंग टैब पर।"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "बने हुए किट रखता है। जिस आइटम की डिफ़ॉल्ट भंडारण इकाई किट रैक है, वह लाइन फ़ीड पर एक किट है। किट रैक लाइनसाइड नहीं हो सकता।"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "यहाँ तैयार किट रखे जाते हैं, जो किसी स्टेशन को ज़रूरत पड़ने तक यहीं पड़े रहते हैं। किट रैक को लाइनसाइड पर नहीं रखा जा सकता।"
 
 msgid "Holiday"
 msgstr "छुट्टी"
@@ -17163,6 +17175,9 @@ msgstr "{orderId} के लिए जॉब: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "आवश्यक जॉब"
 
@@ -18288,6 +18303,12 @@ msgstr "आगे देखें (सप्ताह)"
 msgid "Look back (weeks)"
 msgstr "पीछे देखें (सप्ताह)"
 
+msgid "Loose kit"
+msgstr "लूज़ किट"
+
+msgid "Loose Kit"
+msgstr "लूज़ किट"
+
 msgid "Loss on Disposal"
 msgstr "निपटान पर हानि"
 
@@ -18417,6 +18438,9 @@ msgstr "MACRS संपत्ति वर्ग"
 
 msgid "Made"
 msgstr "बनाया गया"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"

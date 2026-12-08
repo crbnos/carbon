@@ -7246,7 +7246,7 @@ export const createStorageUnit = defineServiceFn({
     kitRack: z
       .boolean()
       .describe(
-        "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
+        "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
       )
       .optional(),
     customFields: z.unknown().optional()
@@ -7291,7 +7291,7 @@ export const updateStorageUnit = defineServiceFn({
       kitRack: z
         .boolean()
         .describe(
-          "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
+          "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
         )
         .optional(),
       customFields: z.unknown().optional(),

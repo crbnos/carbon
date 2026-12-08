@@ -573,7 +573,7 @@ export async function createRevision(
       | "thumbnailPath"
       | "mpn"
       | "modelUploadId"
-    >;
+    > & { looseKit?: boolean };
     revision: string;
     createdBy: string;
     // Change-order draft revisions are created inactive so they don't surface
@@ -646,6 +646,7 @@ export async function createRevision(
           sourcingType: item.sourcingType,
           thumbnailPath: item.thumbnailPath,
           mpn: item.mpn,
+          looseKit: item.looseKit ?? false,
           active,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -1112,15 +1113,18 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
   return client.from("item").select("*").eq("id", id).single();
 }
 
-/** Whether sales and purchase lines for the item take tax (`item.taxable`). */
-export async function getItemTaxable(
+/**
+ * The item's flags: whether sales and purchase lines for it take tax
+ * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ */
+export async function getItemFlags(
   client: SupabaseClient<Database>,
   itemId: string,
   companyId: string
 ) {
   return client
     .from("item")
-    .select("taxable")
+    .select("taxable, looseKit")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -4011,6 +4015,7 @@ type NewTypedItem = Pick<
   revision?: string;
   modelUploadId?: string;
   lotSize?: number;
+  looseKit?: boolean;
   customFields?: NonNullable<Json>;
   companyId: string;
   createdBy: string;
@@ -4058,6 +4063,7 @@ export async function insertTypedItem(
           defaultMethodType: item.defaultMethodType,
           itemTrackingType: item.itemTrackingType,
           unitOfMeasureCode: item.unitOfMeasureCode,
+          looseKit: item.looseKit ?? false,
           active: true,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -4326,7 +4332,8 @@ export async function resolveItemIdFromExtractedText(
 /**
  * Creates a part (item row and part row) or updates one; on update `id` is the
  * item id (uuid) or the part's readable id and the write is a full replace, so
- * omitted optional fields are cleared, but `active` is left as stored.
+ * omitted optional fields are cleared, but `active` and an omitted `looseKit`
+ * are left as stored.
  * `updatePart` is the operation. The create writes one row at a time, so a
  * late failure leaves the item behind: `createPart` creates through
  * `insertTypedItem` instead, in one transaction.
@@ -4358,6 +4365,7 @@ export async function upsertPart(
         defaultMethodType: part.defaultMethodType,
         itemTrackingType: part.itemTrackingType,
         unitOfMeasureCode: part.unitOfMeasureCode,
+        looseKit: part.looseKit ?? false,
         active: true,
         modelUploadId: part.modelUploadId,
         companyId: part.companyId,
@@ -4447,7 +4455,9 @@ export async function upsertPart(
       replenishmentSystem: part.replenishmentSystem,
       defaultMethodType: part.defaultMethodType,
       itemTrackingType: part.itemTrackingType,
-      unitOfMeasureCode: part.unitOfMeasureCode
+      unitOfMeasureCode: part.unitOfMeasureCode,
+      // Left out, it stays as stored: `getPart` does not read it back.
+      ...(part.looseKit !== undefined && { looseKit: part.looseKit })
     },
     typed: { customFields: part.customFields }
   });
@@ -8042,6 +8052,7 @@ export async function createChangeNoticeDraftMethod(
       sourcingType: source.data.sourcingType,
       thumbnailPath: source.data.thumbnailPath,
       mpn: source.data.mpn,
+      looseKit: source.data.looseKit,
       active: false,
       revisionStatus: "Design",
       changeOrderId: changeNoticeId,

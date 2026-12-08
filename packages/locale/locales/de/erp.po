@@ -1887,6 +1887,9 @@ msgstr "Die Ausgabe eines abgeschlossenen Auftrags, der in Bestand zu den tatsä
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Ein Verbrauchsmaterial ist ein physischer Artikel, der zur Herstellung eines Teils verwendet wird und der über mehrere Fertigungsaufträge hinweg verwendet werden kann."
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "Ein Behälter mit losen Teilen, die einzeln als Ausschuss gebucht werden"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "Eine Vertragspositionsnummer auf einer Vertragsposition: 4 Ziffern, wie z. B. 0001. Eine Projektabrechnung zeigt einen separaten Betrag pro CLIN."
 
@@ -5622,6 +5625,9 @@ msgstr "Automatisch erstellen"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} automatisch anlegen"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "Automatisch generierter QR-Code"
 
@@ -9335,6 +9341,9 @@ msgstr "Problem erstellen"
 msgid "Create and approve purchase orders"
 msgstr "Bestellungen erstellen und genehmigen"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "Audit-Trail-Einträge erstellen"
 
@@ -9486,6 +9495,9 @@ msgstr "Erstellt von"
 
 msgid "Created By"
 msgstr "Erstellt von"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "Änderungsmitteilung-Aktion erstellt"
@@ -15459,8 +15471,8 @@ msgstr "Den Buchungssatz als Warnung zum Beheben speichern."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "Halten Sie, geben Sie frei, schreiben Sie ab oder bewerten Sie Artikel in <0>Projekte → Genehmigungen</0> auf der Registerkarte Abrechnung neu."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "Hält fertige Sets. Ein Artikel, dessen Standard-Lagereinheit ein Setregal ist, ist ein Set an der Linienversorgung. Ein Setregal kann kein Linienlager sein."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "Hält fertige Sets, die hier warten, bis eine Station sie benötigt. Ein Set-Regal kann kein Linienlager sein."
 
 msgid "Holiday"
 msgstr "Feiertag"
@@ -17163,6 +17175,9 @@ msgstr "Fertigungsaufträge für {orderId}: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "Fertigungsaufträge in Produktion"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "Erforderliche Fertigungsaufträge"
 
@@ -18288,6 +18303,12 @@ msgstr "Vorausschau (Wochen)"
 msgid "Look back (weeks)"
 msgstr "Rückblick (Wochen)"
 
+msgid "Loose kit"
+msgstr "Loses Set"
+
+msgid "Loose Kit"
+msgstr "Loses Set"
+
 msgid "Loss on Disposal"
 msgstr "Verlust bei Abgang"
 
@@ -18417,6 +18438,9 @@ msgstr "MACRS-Eigenschaftsklasse"
 
 msgid "Made"
 msgstr "Gefertigt"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "Gefertigte Teile werden nicht in Kommissionierlisten aufgeführt"

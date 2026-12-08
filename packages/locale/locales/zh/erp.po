@@ -1887,6 +1887,9 @@ msgstr "已完成工单的产出，按工单实际累计在制品成本收入库
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "耗材是用来制造零件的物理物料，可以在多个工单中使用。"
 
+msgid "A container of loose parts, scrapped one by one"
+msgstr "装有散装零件的容器，逐个报废"
+
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "合同行的合同行项目号 (CLIN)：4 位数字，如 0001。项目计费发票为每个 CLIN 显示单独的金额。"
 
@@ -5622,6 +5625,9 @@ msgstr "自动创建"
 msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
+msgid "Auto-create jobs"
+msgstr ""
+
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
 
@@ -9335,6 +9341,9 @@ msgstr "创建问题"
 msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
+msgid "Create and release"
+msgstr ""
+
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
 
@@ -9486,6 +9495,9 @@ msgstr "创建者"
 
 msgid "Created By"
 msgstr "由...创建"
+
+msgid "Created by mrp"
+msgstr ""
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -15459,8 +15471,8 @@ msgstr "保留凭证作为需要修正的警告"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "在 <0>项目 → 审批</0>的计费选项卡上暂停、下达、注销或重新定价物料。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "存放已组装的套件。默认存储单元为套件架的物料属于上线供料的套件。套件架不能设为线边。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "存放已组装好的套件，直到工位需要时再取用。套件架不能设为线边。"
 
 msgid "Holiday"
 msgstr "假期"
@@ -17163,6 +17175,9 @@ msgstr "订单{orderId}的工单: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生产中的工单"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr ""
+
 msgid "Jobs Required"
 msgstr "所需工单"
 
@@ -18288,6 +18303,12 @@ msgstr "前瞻（周）"
 msgid "Look back (weeks)"
 msgstr "回顾（周）"
 
+msgid "Loose kit"
+msgstr "散装套件"
+
+msgid "Loose Kit"
+msgstr "散装套件"
+
 msgid "Loss on Disposal"
 msgstr "处置亏损"
 
@@ -18417,6 +18438,9 @@ msgstr "MACRS资产类别"
 
 msgid "Made"
 msgstr "已生产"
+
+msgid "Made by MRP"
+msgstr ""
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
