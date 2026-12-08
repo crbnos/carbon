@@ -287,6 +287,14 @@ export async function loadStepScreen(
       path.to.operations,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
+  if (pickingLists.error) {
+    // The More sheet then shows no pick lists; the screen still opens.
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
+    });
+  }
 
   const notOnFloor = await floorRuleRefusal(serviceRole, {
     jobId,
