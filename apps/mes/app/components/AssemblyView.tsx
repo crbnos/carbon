@@ -2077,6 +2077,7 @@ export function AssemblyView({
               trackedEntityId={isTracked ? workEntity?.id : undefined}
               unitIndex={activeIndex}
               startDisabled={abilityBlocked || !!maintenanceBlock}
+              exclusive={isAssembly}
             />
           ))
         : null}
@@ -3397,6 +3398,7 @@ export function AssemblyView({
           }
           trackedEntityId={isTracked ? workEntity?.id : undefined}
           unitIndex={activeIndex}
+          exclusive={isAssembly}
         />
       )}
     </div>
@@ -3414,7 +3416,8 @@ function AutoTimer({
   workCenterId,
   openEvent,
   trackedEntityId,
-  unitIndex
+  unitIndex,
+  exclusive
 }: {
   operationId: string;
   enabled: boolean;
@@ -3423,6 +3426,8 @@ function AutoTimer({
   openEvent: { id: string; startTime: string } | null;
   trackedEntityId?: string;
   unitIndex?: number;
+  /** End the operator's other open types first (Assembly). */
+  exclusive: boolean;
 }) {
   const fetcher = useFetcher();
   const startedRef = useRef(false);
@@ -3439,7 +3444,7 @@ function AutoTimer({
     fd.set("jobOperationId", operationId);
     fd.set("type", workType);
     fd.set("action", "Start");
-    fd.set("exclusive", "true");
+    if (exclusive) fd.set("exclusive", "true");
     if (workCenterId) fd.set("workCenterId", workCenterId);
     if (trackedEntityId) fd.set("trackedEntityId", trackedEntityId);
     if (typeof unitIndex === "number") fd.set("unitIndex", String(unitIndex));
@@ -3502,7 +3507,8 @@ function TimerControl({
   workType,
   trackedEntityId,
   unitIndex,
-  startDisabled = false
+  startDisabled = false,
+  exclusive
 }: {
   operation: Operation;
   events: ProductionEvent[];
@@ -3513,6 +3519,8 @@ function TimerControl({
   // Starting is refused (ability policy Block); a running timer can still be
   // paused.
   startDisabled?: boolean;
+  /** Single-phase clocking (Assembly): starting this type ends any other. */
+  exclusive: boolean;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher();
@@ -3568,8 +3576,10 @@ function TimerControl({
     >
       <input type="hidden" name="jobOperationId" value={operation.id} />
       <input type="hidden" name="type" value={workType} />
-      {/* Single-phase clocking: starting this type ends any other open type. */}
-      <input type="hidden" name="exclusive" value="true" />
+      {/* Assembly clocks one phase at a time: starting this type ends any
+          other open type. Process types run side by side, as on the
+          operation view (Labor while the Machine runs). */}
+      {exclusive ? <input type="hidden" name="exclusive" value="true" /> : null}
       <input type="hidden" name="action" value={openEvent ? "End" : "Start"} />
       {operation.workCenterId ? (
         <input
