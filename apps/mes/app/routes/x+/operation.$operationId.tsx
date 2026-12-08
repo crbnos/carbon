@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { jobOperationBatchStatus } from "@carbon/database/lifecycle";
 import { floorRule } from "@carbon/lib/production/floor";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -232,7 +233,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ? getJobOperationBatch(serviceRole, batchId, companyId)
     : null;
   const releasedBatchId = batchPromise?.then((result) =>
-    result.data?.status === "Active" || result.data?.status === "Completing"
+    result.data && jobOperationBatchStatus.is("released", result.data.status)
       ? batchId
       : null
   );
@@ -447,8 +448,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
   if (
     batchResult?.data &&
-    (batchResult.data.status === "Active" ||
-      batchResult.data.status === "Completing")
+    jobOperationBatchStatus.is("released", batchResult.data.status)
   ) {
     batch = batchResult.data;
     // The batch's events (all members' timers) instead of this op's.
