@@ -17,6 +17,7 @@ import { LuCircleStop, LuHandCoins } from "react-icons/lu";
 import { Link } from "react-router";
 import { useLocations } from "~/components/Form/Location";
 import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { path } from "~/utils/path";
 import LeaseStatus from "./LeaseStatus";
 import { LesseeClassificationBadge } from "./LesseeClassificationBadge";
@@ -48,6 +49,7 @@ const LeaseAssetSummary = ({
   schedule,
   fixedAssets
 }: LeaseAssetSummaryProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const locations = useLocations();
   const frequencyLabel = useLeaseFrequencyLabel();
@@ -94,7 +96,10 @@ const LeaseAssetSummary = ({
                   : "—"}
             </DetailRow>
             <DetailRow label={t`Payment`}>
-              <Money value={line.paymentAmount} currencyCode={currencyCode} />{" "}
+              <Money
+                value={line.paymentAmount}
+                currency={currencyCode ?? baseCurrency}
+              />{" "}
               <span className="text-muted-foreground font-normal">
                 {frequency}
               </span>
@@ -105,7 +110,7 @@ const LeaseAssetSummary = ({
               ) : (
                 <Money
                   value={line.initialLiability}
-                  currencyCode={currencyCode}
+                  currency={currencyCode ?? baseCurrency}
                 />
               )}
             </DetailRow>
@@ -113,7 +118,10 @@ const LeaseAssetSummary = ({
               {liability === null ? (
                 "—"
               ) : (
-                <Money value={liability} currencyCode={currencyCode} />
+                <Money
+                  value={liability}
+                  currency={currencyCode ?? baseCurrency}
+                />
               )}
             </DetailRow>
             {fixedAsset && (

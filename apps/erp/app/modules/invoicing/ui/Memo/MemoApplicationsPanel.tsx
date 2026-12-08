@@ -19,7 +19,7 @@ import { Trans } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { DateTime, Empty } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
 import type { MemoApplication } from "~/modules/invoicing/invoicing.service";
 import { path } from "~/utils/path";
 
@@ -55,8 +55,6 @@ const MemoApplicationsPanel = ({
   rows,
   currencyCode
 }: MemoApplicationsPanelProps) => {
-  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
-
   return (
     <Card>
       <CardHeader>
@@ -109,7 +107,10 @@ const MemoApplicationsPanel = ({
                     </Link>
                   </Td>
                   <Td className="text-right tabular-nums">
-                    {currencyFormatter.format(Number(r.appliedAmount))}
+                    <Money
+                      value={Number(r.appliedAmount)}
+                      currency={currencyCode}
+                    />
                   </Td>
                 </Tr>
               ))}

@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   type CutoverInventoryItem,
   cutoverInventoryValue,
-  inventoryValueByAccount
+  inventoryValueByAccount,
+  openingUnitCost
 } from "./inventory";
 
 const item = (
@@ -20,8 +21,52 @@ const item = (
   name: itemId,
   quantity,
   unitCost,
+  layerUnitCost: null,
+  costOverridden: false,
   costingMethod: "Average",
   inventoryAccountId
+});
+
+describe("openingUnitCost", () => {
+  const costs = { layerUnitCost: 4, unitCost: 10, standardCost: 7 };
+
+  it("opens a FIFO item at the typed cost", () => {
+    expect(
+      openingUnitCost({ ...costs, costingMethod: "FIFO", typedUnitCost: 2.5 })
+    ).toEqual({ unitCost: 2.5, costOverridden: true });
+  });
+
+  it("opens a FIFO item at a typed cost of 0", () => {
+    expect(
+      openingUnitCost({ ...costs, costingMethod: "FIFO", typedUnitCost: 0 })
+    ).toEqual({ unitCost: 0, costOverridden: true });
+  });
+
+  it("opens a LIFO item with no typed cost at its layer cost", () => {
+    expect(
+      openingUnitCost({ ...costs, costingMethod: "LIFO", typedUnitCost: null })
+    ).toEqual({ unitCost: 4, costOverridden: false });
+  });
+
+  it("opens an Average item at its unit cost and ignores a typed cost", () => {
+    expect(
+      openingUnitCost({
+        ...costs,
+        costingMethod: "Average",
+        typedUnitCost: 2.5
+      })
+    ).toEqual({ unitCost: 10, costOverridden: false });
+  });
+
+  it("opens a Standard item at its standard cost and ignores a typed cost", () => {
+    expect(
+      openingUnitCost({
+        ...costs,
+        costingMethod: "Standard",
+        typedUnitCost: 2.5
+      })
+    ).toEqual({ unitCost: 7, costOverridden: false });
+  });
 });
 
 describe("cutoverInventoryValue", () => {

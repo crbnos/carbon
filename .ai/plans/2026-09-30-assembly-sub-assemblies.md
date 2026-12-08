@@ -408,7 +408,7 @@ grep -n -i "subassembl" apps/erp/app/modules/production/ui/Assemblies/AssemblyBo
   recorded). `?subAssembly=` swaps the bar to that header's job steps with a back bar ("All
   steps" · "Sub-Assembly {n} · {title}", touch size `size="lg"`); pass `scopeStepIds` and the
   translated pill labels to the player. Record/complete logic unchanged.
-- Precedent: current bar (1596-1627) and `.claude/rules/mes-job-operation-ui.md`.
+- Precedent: current bar (1596-1627) and `apps/mes/app/components/JobOperation/AGENTS.md`.
 **Verify:**
 ```bash
 pnpm exec turbo run typecheck --filter=mes

@@ -2,13 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getStorageRulesDataForTarget } from "@carbon/ee/rules.server";
 import { validationError, validator } from "@carbon/form";
 import { VStack } from "@carbon/react";
-import { pluckUnique, redirect } from "@carbon/utils";
+import { pluckUnique } from "@carbon/utils/arrays";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { useStorageUnits } from "~/components/Form/StorageUnit";
@@ -21,17 +23,12 @@ import {
   type shelfLifeModes
 } from "~/modules/items/items.models";
 import {
-  getBomHasShelfLifeManagedInput,
-  getItemQuantities,
-  getItemShelfLife,
-  getPickMethod,
   upsertPickMethod,
   upsertPickMethodWithShelfLife
 } from "~/modules/items/items.service";
 import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
 import type { Consumable, UnitOfMeasureListItem } from "~/modules/items/types";
 import { PickMethodForm } from "~/modules/items/ui/Item";
-import { getLocationsList } from "~/modules/resources/resources.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { useItems } from "~/stores/items";
@@ -40,8 +37,8 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "parts"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "parts.consumables": "View"
   });
 
   const { itemId } = params;
@@ -56,8 +53,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const [userDefaults, shelfLife, bomHasShelfLifeManagedInput, rulesData] =
     await Promise.all([
       locationId ? null : getUserDefaults(client, userId, companyId),
-      getItemShelfLife(client, itemId),
-      getBomHasShelfLifeManagedInput(client, itemId, companyId),
+      api.items.getItemShelfLife({ itemId }),
+      api.items.getBomHasShelfLifeManagedInput({ itemId }).then(dataOrThrow),
       getStorageRulesDataForTarget(client, {
         targetType: "item",
         targetId: itemId,
@@ -80,7 +77,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   if (!locationId) {
-    const locations = await getLocationsList(client, companyId);
+    const locations = await api.resources.getLocationsList({});
     if (locations.error || !locations.data?.length) {
       throw redirect(
         path.to.consumable(itemId),
@@ -95,8 +92,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   let [consumableInventory, quantities, itemStorageUnitQuantities] =
     await Promise.all([
-      getPickMethod(client, itemId, companyId, locationId),
-      getItemQuantities(client, itemId, companyId, locationId),
+      api.items.getPickMethod({ itemId, locationId }),
+      api.items.getItemQuantities({ itemId, locationId }),
       getItemStorageUnitQuantities(client, itemId, companyId, locationId)
     ]);
 
@@ -119,12 +116,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       );
     }
 
-    consumableInventory = await getPickMethod(
-      client,
-      itemId,
-      companyId,
-      locationId
-    );
+    consumableInventory = await api.items.getPickMethod({ itemId, locationId });
     if (consumableInventory.error || !consumableInventory.data) {
       throw redirect(
         path.to.consumable(itemId),
@@ -188,8 +180,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "parts"
+  const { companyId, userId } = await authorize(request, {
+    "parts.consumables": "Edit"
   });
 
   const { itemId } = params;

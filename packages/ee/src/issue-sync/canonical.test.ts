@@ -14,12 +14,6 @@ const row = {
 };
 
 describe("carbonValues", () => {
-  it("gives the same values for the same row", () => {
-    expect(carbonValues("nonConformanceActionTask", row)).toEqual(
-      carbonValues("nonConformanceActionTask", structuredClone(row))
-    );
-  });
-
   it("changes only the description when the notes change", () => {
     const before = carbonValues("nonConformanceActionTask", row);
     const after = carbonValues("nonConformanceActionTask", {

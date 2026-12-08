@@ -18,6 +18,7 @@ A line carries a **type** that sets what it sells: *Part*, *Service*, *Material*
   <Field name="Quantity invoiced" type="number">Billed so far; `quantity to invoice` is the remainder.</Field>
   <Field name="Unit price" type="number">Price per unit, net of discounts.</Field>
   <Field name="Method" type="enum">How the line is fulfilled: *Make to Order*, *Pull from Inventory*, or *Purchase to Order*.</Field>
+  <Field name="Tax Code" type="reference">The line's <Term>tax code</Term>, from the ship-to location or the customer ([which code a line takes](/docs/reference/accounting#which-code-a-line-takes)). Picking a code sets **"Tax Percent"** to its rate. An order made from a quote copies the quote line's code, and an invoice made from the order copies it again. Each takes the code's rate on its own date. The **"Recalculate taxes"** button beside the order's ship-to works out every line's code and rate again. It replaces codes you changed or cleared on lines; a typed percent stays only when no code applies.</Field>
   <Field name="Requested Date" type="date">The date the customer asked for. A new line takes the order's requested date.</Field>
   <Field name="Promised Date" type="date">The date you commit to deliver the line. The [delivery date check](#delivery-date-check) checks this date.</Field>
 </FieldTable>
@@ -72,7 +73,7 @@ A promised date on or after today plus the total lead time always passes, and a 
 | **Stock** | Free stock, then total lead time | Total lead time | The item's own lead time |
 | **Capacity** | Free stock, then the shop's schedule for the shortfall if you make the item | The shop's schedule | The item's own lead time |
 
-Free stock is counted week by week, with weeks starting on Sunday. It is the stock on hand plus open purchase orders and jobs, minus what other sales orders and jobs need. Stock that a later order needs never counts as free, so a new promise can't take it. When a week has enough free stock, the earliest date is the day that week's last supply arrives, or the start of the week if nothing arrives in it.
+Free stock is counted week by week, with weeks starting on Sunday. It is the stock on hand plus open purchase orders and jobs, minus what other sales orders and jobs need. Stock that a later order needs never counts as free, so a new promise can't take it. When a week has enough free stock, the earliest date is the day that week's last supply arrives, or the start of the week if nothing arrives in it. The item's **Planning** tab charts free stock week by week as **Available to promise**, counted the same way but over every charted week rather than only to the lead time.
 
 The shop's schedule simulates a job for the line on the item's routing, placed after the jobs already in the queue. An item with no routing uses its total lead time instead.
 
@@ -86,7 +87,7 @@ If you save while the warning shows, you keep the date, and Carbon records who k
 
 Keeping a date also starts the <Term>business moment</Term> **"A user keeps a sales order date that can't be met"**, so a [workflow](/docs/reference/workflows) can notify someone. Saving the line again starts it again only if the promised date or the quantity changed.
 
-On the order, a calendar icon marks each line whose date fails. An amber icon, **"Date not confirmed"**, means nobody has kept the date yet. You see it after converting a quote: Carbon checks every new line and marks the ones that fail, and the conversion still goes through. A grey icon means someone saved the line with that date, and its tooltip names who.
+On the order, a calendar icon marks each line whose date fails. An amber icon, **"Date not confirmed"**, means nobody has kept the date yet. You see it after converting a quote: Carbon checks every new line and marks the ones that fail, and the conversion still goes through. To see this before you convert, look at the quote's [delivery badges](/docs/reference/quotes#checking-delivery-before-you-convert). A grey icon means someone saved the line with that date, and its tooltip names who.
 
 At the **Capacity** level, the shop's schedule runs in the background after you save, and the line shows a spinner until it finishes.
 

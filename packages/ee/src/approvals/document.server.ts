@@ -4,8 +4,9 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { approvalRequestStatus } from "@carbon/database/lifecycle";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toDocumentApprovalState, withdrawalVerdict } from "./document";
 import {
@@ -193,7 +194,7 @@ export async function cancelPendingApprovals(
     .eq("documentType", docs.documentType)
     .in("documentId", docs.documentIds)
     .eq("companyId", docs.companyId)
-    .eq("status", "Pending");
+    .in("status", approvalRequestStatus.from("Cancelled", ["Pending"]));
 
   return cancelled.error
     ? { error: { code: "failed", message: cancelled.error.message } }

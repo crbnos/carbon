@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ValueOptionsLoader } from "@carbon/utils";
+import type { ValueOptionsLoader } from "@carbon/utils/field-registry";
 import { useMemo } from "react";
 import { useCountries } from "~/components/Form/Country";
 import { useCustomerStatuses } from "~/components/Form/CustomerStatus";
@@ -17,10 +17,12 @@ import {
 } from "~/modules/items/items.models";
 
 export type ValueOption = { value: string; label: string };
-// Partial: not every loader has a flat option list in the builder UI. The
-// `storageUnits` loader exists only for the server-side message resolver
-// ({condition[n].name} → bin name); the builder uses the hierarchical
-// StorageUnitValuePicker for that field, so no flat options are supplied here.
+/**
+ * Partial: not every loader has a flat option list in the builder UI. The
+ * `storageUnits` loader exists only for the server-side message resolver
+ * ({condition[n].name} → bin name); the builder uses the hierarchical
+ * StorageUnitValuePicker for that field, so no flat options are supplied here.
+ */
 export type ValueOptionsByLoader = Partial<
   Record<ValueOptionsLoader, ValueOption[]>
 >;

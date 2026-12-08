@@ -7,118 +7,49 @@ paths:
   - "apps/*/app/root.tsx"
 ---
 
-# Flash (Toast) System
+# Flash messages and toasts
 
-Carbon shows success/error toasts via a single-use **session flash cookie**. An action
-writes a `Result` into the session; the next request reads it once (it auto-clears) and a
-client middleware fires the toast. Defined in `@carbon/auth`, consumed by every app
-(`erp`, `mes`, `academy`, `starter`).
+Applies when an action, loader or component tells the user that something succeeded or failed. An action writes a `Result` into the session cookie; the next request reads it once, and `flashClientMiddleware` shows the toast. Every app (`erp`, `mes`, `academy`, `starter`) uses it.
 
-## API (`@carbon/auth`)
+## Do
 
-```ts
-import { error, success } from "@carbon/auth";          // result.ts (re-exported via index)
-import { flash } from "@carbon/auth/session.server";     // session.server.ts
-```
+- Build the result with `success(message)` or `error(cause, message)` from `@carbon/auth`. `flash` writes only a result whose `success` is a boolean.
+- Pass the real error object as the cause of `error()`. It logs it once and turns it into the `reason` (`describeCause`).
+- After a navigating form's service function, use `respond(request, result).redirect(to, { message })` (`@carbon/api/carbon.server`). A refused save stays on the form with `{ formError }` plus the flash (`flashData`).
+- Elsewhere, `throw redirect(to, await flash(request, …))` with `redirect` from `@carbon/utils/redirect`, or `return data(value, await flash(request, …))` to stay on the page.
+- Send one flash per response: the cookie holds a single message.
+- Return a validation failure with `validationError(…)`, not a flash.
+- Give every error toast a title (what failed) and, when the cause says something, a second line (why). The why travels as data, a `FailureReason` `reason` (`code` + `values`), and the browser translates it with `<ErrorReason>`. A `raw` reason (a SQL `RAISE`, an exception's message) shows as it is.
+- In a service function, fail with `ctx.error("internal", "Failed to …", cause)`; `toResult` sends the title and the reason.
+- In a custom `useAction` `onError`, call `toastServiceError(data)` (`@carbon/query`).
+- In a browser `catch`, a storage upload or a fetcher result, call `toastError(title, cause)` (`@carbon/react`).
+- Wrap a single-record update or delete by id in `requireAffected(…select("id"))` (`@carbon/utils`), so a write that RLS skipped fails instead of succeeding silently.
+- On a page an outsider can reach (sign-in, invite, verify, callback, MFA, SSO, a share link), log the real error with the module logger and pass `null` as the cause: a raw reason there can tell an outsider that an account exists.
+- In a new app's `root.tsx`, register `flashMiddleware` and `flashClientMiddleware`, and return both `flashResultContext` (as `result`) and `flashHeadersContext` (as the headers) from the root loader.
 
-- `success(message = "Request succeeded", data?): Result` → `{ success: true, message }`.
-  Note: the `data` arg is accepted but **ignored** (not returned).
-- `error(error: any, message = "Request failed"): Result` → `{ success: false, message, reason? }`.
-  Logs via `getLogger("auth").error(message, { error })` (`@carbon/logger`) when `error` is truthy.
-  `reason` is `describeCause(error)` (`@carbon/utils`): why it failed, as data. Pass the real
-  error object, never `params` or a string that repeats the title.
-- `flash(request, result): Promise<{ headers: { "Set-Cookie": ... } }>` — commits the
-  result into the `carbon` session cookie and returns a `ResponseInit`-shaped object you
-  spread as the response's second arg. That cookie also holds the signed-in session,
-  so `flash` and `getSessionFlash` commit with `maxAge: SESSION_MAX_AGE`; without it a
-  toast turned the session into one that ends when the browser closes.
-- `Result` type (`packages/auth/src/types.ts`):
-  `{ success: boolean; message?: string; description?: string; reason?: FailureReason; flash?: "success" | "error" }`.
+## Never
 
-## Usage in actions
+- Drop the flash headers from the root loader: the cookie never clears and the toast shows again on the next page.
+- Show a toast from a `useEffect` on the loader's `result`; the client middleware shows it.
+- Pass `params` or a string that repeats the title as the cause of `error()`.
+- Commit the session cookie without `maxAge: SESSION_MAX_AGE`: the flash shares the signed-in session's cookie, which would then end when the browser closes.
+- Rely on `Result.flash` or `FlashOverlay` (MES): nothing calls or renders them.
+- Redirect an action with a flash to a record's `_index` that redirects again: the second hop skips the root loader (`rootShouldRevalidate`). Redirect to the details page.
 
-`flash(...)` returns `{ headers }`, so pass it as the response init. Use `data(...)` /
-plain objects and `redirect(...)` from `react-router` — **not** the old Remix `json(...)`.
+## Enforced by a check
 
-```ts
-// Service error → stay on page, show error toast
-if (result.error) {
-  return data({}, await flash(request, error(result.error, "Failed to create")));
-}
-// Success → throw a redirect carrying the flash headers
-throw redirect(path.to.things, await flash(request, success("Created")));
-```
+- `no-raw-redirect` — `redirect` comes from `@carbon/utils`, not `react-router`.
+- `route-action-shape` — an ERP route writes only through a service function.
 
-- `flashData(request, result, value)` (`@carbon/auth/session.server`) is the same
-  stay-on-page response in one call. `respond(...).redirect` uses it for a refused
-  save: `{ formError }` plus the flash, so the toast shows and `ValidatedForm` shows the
-  error on the form (see `module-files.md`).
-- One `flash` call per response (the cookie holds a single message).
-- On success, **`throw redirect(...)`** with the flash headers (not `return redirect`).
-- Validation failures use `validationError(validation.error)` instead (no flash).
+## Copy from
 
-## How the toast renders (middleware, not a component `useEffect`)
+- Flash after a service function: `apps/erp/app/routes/x+/inspection+/$id.accept.tsx` (`action`).
+- `respond(…).redirect`: `apps/erp/app/routes/x+/users+/operators.$operatorId.tsx` (`action`).
+- The root wiring: `apps/erp/app/root.tsx` (`middleware`, `clientMiddleware`, `loader`).
+- The toast and its second line: `flashClientMiddleware` (`packages/auth/src/middleware/flash.client.ts`), `errorDescription` (`packages/react/src/ErrorReason.tsx`).
+- The reason codes: `packages/utils/src/error-reason.ts`.
 
-Each app's `root.tsx` registers both middlewares and threads the result through React
-Router request `context`:
+## See also
 
-```ts
-import {
-  flashMiddleware, flashClientMiddleware,
-  flashResultContext, flashHeadersContext,
-} from "@carbon/auth/middleware/flash.server"; // + .../flash.client for the client one
-
-export const middleware = [flashMiddleware];
-export const clientMiddleware = [flashClientMiddleware];
-
-// in the root loader:
-return data(
-  { /* ... */, result: context.get(flashResultContext) },
-  { headers: context.get(flashHeadersContext) ?? undefined }
-);
-```
-
-- `flashMiddleware` (server) calls `getSessionFlash(request)` and puts the result +
-  `Set-Cookie` headers into context. The root loader must surface both — returning the
-  headers is what commits the cleared session so the flash doesn't leak to the next page.
-- `flashClientMiddleware` (client) reads `root` route data after `next()` and calls
-  `toast.success(result.message)` / `toast.error(result.message, { description })` from
-  `@carbon/react`. The error description is `result.description`, else
-  `errorDescription(result.message, result.reason)`.
-  The toast fire lives here — there is **no** `useEffect`-on-`result` in the root
-  component anymore.
-- `getSessionFlash` returns `null` when there is no `message`, so empty flashes never toast.
-
-## Show why it failed
-
-Every error toast has a title (what failed) and, when the cause says something, a second
-line (why). The reason travels as data, `FailureReason` (`packages/utils/src/error-reason.ts`):
-a `code` and its `values`. The browser translates it with `<ErrorReason>`
-(`packages/react/src/ErrorReason.tsx`). A `raw` reason (a RAISE in our SQL, an exception's
-message) is shown as it is.
-
-| Where the error is | Use |
-|---|---|
-| A legacy action | `error(theRealError, "Failed to …")`; the flash carries the reason |
-| A service function | `ctx.error("internal", "Failed to …", cause)`; `toResult` sends `title` and `reason` |
-| A custom `useAction` `onError` | `toastServiceError(data)` (`@carbon/query`) |
-| A browser `catch`, a storage upload, a legacy fetcher result | `toastError(title, cause)` (`@carbon/react`) |
-| A single-record update or delete by id | `requireAffected(builder.select("id"))` (`@carbon/utils`); a write RLS skipped then fails with "You don't have permission to change this record, or it no longer exists." |
-
-On a page an outsider can reach (sign-in, invite, verify, callback, MFA, SSO, a share link),
-log the real error with the module logger and pass `null` as the cause: a raw reason there can
-tell an outsider that an account exists.
-
-## Gotchas
-
-- Root loader must return BOTH `result` (from `flashResultContext`) and the headers
-  (from `flashHeadersContext`); dropping the headers means the cookie never clears and the
-  message reappears on the next navigation.
-- `flash()` only writes when `typeof result.success === "boolean"` — always go through
-  `success()` / `error()`.
-- The `Result.flash` field (`"success" | "error"`) is still plumbed through
-  `flash`/`getSessionFlash`, but currently **nothing consumes it**:
-  `apps/mes/app/components/FlashOverlay.tsx` (radial-gradient overlay + `victory.mp3`,
-  300ms) exists but is **orphaned** — `flashOverlay.flash()` is never called and
-  `<FlashOverlay />` is not rendered in MES root. Treat the visual-overlay path as dead
-  code, not an active feature. <!-- UNVERIFIED: whether the overlay is intended to be re-wired -->
+- `.claude/rules/module-files.md` — service functions, `respond`.
+- `packages/auth/AGENTS.md`

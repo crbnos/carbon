@@ -7,7 +7,7 @@ import {
   buildDocumentUploadPath,
   buildStagedUploadPath,
   parseStagedUploadPath
-} from "./documents.paths";
+} from "./documents.service";
 
 describe("staged upload path contract", () => {
   it("round-trips build → parse (the mint and registration must agree)", () => {

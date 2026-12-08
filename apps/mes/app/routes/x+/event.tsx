@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { redirect } from "@carbon/utils";
+import { holdsGate } from "@carbon/database/access";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { getDatabaseClient } from "~/services/database.server";
-import { productionEventAction } from "~/services/production-event.server";
-import { assignSerialNumberOnFirstTouch } from "~/services/serial-number.server";
-import { path, requestReferrer } from "~/utils/path";
+import { getDatabaseClient } from "#/services/database.server";
+import { productionEventAction } from "#/services/production-event.server";
+import { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
+import { path, requestReferrer } from "#/utils/path";
 
 export async function action(args: ActionFunctionArgs) {
   const result = await startOrEnd(args);
@@ -30,21 +31,16 @@ export async function action(args: ActionFunctionArgs) {
 
 async function startOrEnd({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId, permissions } = await authorize(
+    request,
+    {}
+  );
   return productionEventAction(
     {
       client,
       serviceRole: getCarbonServiceRole(),
       db: getDatabaseClient,
-      permitted: async (permission) => {
-        try {
-          await requirePermissions(request, permission);
-          return true;
-        } catch (thrown) {
-          if (thrown instanceof Response) return false;
-          throw thrown;
-        }
-      },
+      permitted: async (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch
     },
     { request, companyId, userId }

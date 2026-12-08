@@ -19,8 +19,8 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { qualityIssuePriority, qualityIssueValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { qualityIssuePriority, qualityIssueValidator } from "#/services/models";
+import { path } from "#/utils/path";
 
 export function QualityIssueModal({
   operationId,

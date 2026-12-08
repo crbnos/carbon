@@ -13,10 +13,12 @@ import {
   LabelWithHelp,
   optionLabelText
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
-import { forwardRef, useEffect, useMemo } from "react";
+import { forwardRef, useMemo } from "react";
 
-import { useControlField, useField } from "../hooks";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -52,7 +54,10 @@ const CreatableMultiSelect = forwardRef<
     ref
   ) => {
     const { error, isOptional: fieldIsOptional } = useField(name);
-    const [value, setValue] = useControlField<string[] | undefined>(name);
+    const [value, setValue] = useControlFieldWithValue<string[] | undefined>(
+      name,
+      props.value
+    );
     const formState = useFormStateContext();
     const isReadOnly =
       formState.isReadOnly || formState.isDisabled || props.isReadOnly;
@@ -63,11 +68,6 @@ const CreatableMultiSelect = forwardRef<
       isEmpty: (value ?? []).filter(Boolean).length === 0,
       isReadOnly
     });
-
-    useEffect(() => {
-      if (props.value !== null && props.value !== undefined)
-        setValue(props.value);
-    }, [props.value, setValue]);
 
     const onChange = (value: string[]) => {
       setValue(value);
@@ -93,7 +93,7 @@ const CreatableMultiSelect = forwardRef<
     }, [options, value]);
 
     return (
-      <FormControl isInvalid={!!error}>
+      <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
         {label && inlineField.showLabel && (
           <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

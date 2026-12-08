@@ -36,6 +36,22 @@ export function changedInbound(
   return fields.filter((f) => !same(remote[f], sync.values[f]?.remote));
 }
 
+/** What a snapshot holds of `fields` once both sides have the same change. */
+export function snapshotUpdates(
+  fields: SyncedField[],
+  carbon: FieldValues,
+  remote: FieldValues
+): Partial<Record<SyncedField, SnapshotValue>> {
+  const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
+  for (const field of fields) {
+    updates[field] = {
+      carbon: carbon[field] ?? null,
+      remote: remote[field] ?? null
+    };
+  }
+  return updates;
+}
+
 /**
  * Merge field updates into a snapshot. Fields not in `updates` keep their
  * values. `refused` replaces the old refusal when it is given; `null` clears it.

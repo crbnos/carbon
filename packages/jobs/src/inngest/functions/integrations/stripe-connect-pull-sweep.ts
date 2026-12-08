@@ -29,7 +29,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { recordStripeConnectPayment } from "@carbon/ee/stripe-connect.server";
 import type { ConnectInvoice } from "@carbon/stripe/connect.server";
 import { stripe } from "@carbon/stripe/stripe.server";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import { inngest } from "../../client";
 import {

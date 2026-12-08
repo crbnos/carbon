@@ -14,24 +14,22 @@ import {
   journalPostingStatus,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import { EPSILON, round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { credit, debit } from "@carbon/utils/accounting";
+import { indexBy } from "@carbon/utils/arrays";
 import {
   type BatchRules,
   compactBatchRules,
-  credit,
-  datetime,
-  debit,
-  EPSILON,
-  indexBy,
-  requireAffected,
-  resolveBatchRules,
-  round,
-  searchFilter
-} from "@carbon/utils";
-import type { SupabaseClient } from "@supabase/supabase-js";
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
 import type { z } from "zod";
@@ -52,9 +50,8 @@ import type {
   locationValidator,
   maintenanceDispatchCommentValidator,
   maintenanceDispatchEventValidator,
-  maintenanceDispatchItemValidator,
   maintenanceDispatchPriority,
-  maintenanceDispatchStatus,
+  maintenanceDispatchStatuses,
   maintenanceScheduleValidator,
   partnerValidator,
   processValidator,
@@ -65,6 +62,7 @@ import type {
 import {
   type employeeAbilityCellValidator,
   isMaintenanceDispatchLocked,
+  MAINTENANCE_DISPATCH_LOCKED_STATUSES,
   trainingCertificateKeyPrefix,
   validateTrainingCertificate
 } from "./resources.models";
@@ -129,17 +127,19 @@ export async function deleteLocation(
   );
 }
 
+/** No row back means the dispatch is gone, another company's, or locked. */
 export async function deleteMaintenanceDispatch(
   client: SupabaseClient<Database>,
+  companyId: string,
   dispatchId: string
 ) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatch")
-      .delete()
-      .eq("id", dispatchId)
-      .select("id")
-  );
+  return client
+    .from("maintenanceDispatch")
+    .delete()
+    .eq("id", dispatchId)
+    .eq("companyId", companyId)
+    .not("status", "in", `(${MAINTENANCE_DISPATCH_LOCKED_STATUSES.join(",")})`)
+    .select("id");
 }
 
 export async function deleteMaintenanceDispatchItem(
@@ -774,7 +774,7 @@ export async function getContractor(
     .single();
 }
 
-// The `contractors` view has no `id`; a contractor is one supplier contact.
+/** The `contractors` view has no `id`; a contractor is one supplier contact. */
 export const CONTRACTORS_PAGING: Paging = {
   defaultSorts: [{ column: "lastName", ascending: true }],
   idColumn: "supplierContactId"
@@ -997,7 +997,7 @@ export async function getMaintenanceDispatches(
 ) {
   let query = client
     .from("maintenanceDispatch")
-    .select(`*`, { count: LIST_COUNT })
+    .select(`*`, { count: listCount(args) })
     .eq("companyId", companyId);
 
   if (args?.search) {
@@ -1005,9 +1005,7 @@ export async function getMaintenanceDispatches(
   }
 
   if (args) {
-    query = setGenericQueryFilters(query, args, [
-      { column: "createdAt", ascending: false }
-    ]);
+    query = setGenericQueryFilters(query, args, MAINTENANCE_DISPATCHES_PAGING);
   }
 
   return query;
@@ -1054,6 +1052,58 @@ export async function getMaintenanceDispatchWorkCenters(
        workCenter:workCenter!maintenanceDispatchWorkCenter_workCenterId_fkey(id, name)`
     )
     .eq("maintenanceDispatchId", dispatchId);
+}
+
+/**
+ * Tell the scheduler that the downtime of these dispatches moved: one notice
+ * per work center an offline dispatch takes down, its own and every joined
+ * one, since `downtimeOutages` closes them all. `alsoWorkCenterIds` adds work
+ * centers the dispatch rows no longer name, such as the one a dispatch was
+ * just moved to. A failed read of the joined work centers is logged and the
+ * rest are still told.
+ */
+export async function notifyDispatchDowntimeChanged(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  dispatches: {
+    id: string;
+    takesWorkCenterOffline: boolean;
+    workCenterId: string | null;
+  }[],
+  alsoWorkCenterIds: string[] = []
+) {
+  const offline = dispatches.filter((d) => d.takesWorkCenterOffline);
+  if (offline.length === 0) return;
+
+  const joined = await client
+    .from("maintenanceDispatchWorkCenter")
+    .select("workCenterId")
+    .in(
+      "maintenanceDispatchId",
+      offline.map((d) => d.id)
+    )
+    .eq("companyId", companyId);
+  if (joined.error) {
+    logger.error("Failed to read the work centers a dispatch takes offline", {
+      companyId,
+      dispatchIds: offline.map((d) => d.id),
+      error: joined.error
+    });
+  }
+
+  const workCenterIds = new Set([
+    ...offline.flatMap((d) => (d.workCenterId ? [d.workCenterId] : [])),
+    ...(joined.data ?? []).map((row) => row.workCenterId),
+    ...alsoWorkCenterIds
+  ]);
+  for (const workCenterId of workCenterIds) {
+    await notifyScheduleInputsChanged(
+      companyId,
+      "work-center",
+      "Machine downtime changed",
+      workCenterId
+    );
+  }
 }
 
 export async function getMaintenanceSchedule(
@@ -1286,14 +1336,15 @@ export async function getProcesses(
 
 export async function getProcessesList(
   client: SupabaseClient<Database>,
-  companyId: string
+  companyId: string,
+  options: { includeInactive?: boolean } = {}
 ) {
-  return client
+  let query = client
     .from("process")
-    .select(`id, name, processType`)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .order("name");
+    .select(`id, name, processType, active`)
+    .eq("companyId", companyId);
+  if (!options.includeInactive) query = query.eq("active", true);
+  return query.order("name");
 }
 
 export async function getSuggestion(
@@ -1896,7 +1947,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
     | {
         id: string;
@@ -1904,7 +1955,7 @@ export async function upsertContractor(
         abilities?: string[];
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }
 ) {
   const { abilities, ...contractor } = contractorWithAbilities;
@@ -1956,50 +2007,102 @@ export async function upsertFailureMode(
     | (Omit<z.infer<typeof failureModeValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
       })
     | (Omit<z.infer<typeof failureModeValidator>, "id"> & {
         id: string;
+        companyId: string;
         updatedBy: string;
-        customFields?: Json;
       })
 ) {
-  // maintenanceFailureMode has no customFields column.
-  const { customFields: _customFields, ...mode } = failureMode;
-  if ("createdBy" in mode) {
-    return client.from("maintenanceFailureMode").insert([mode]).select("id");
+  if ("createdBy" in failureMode) {
+    return client
+      .from("maintenanceFailureMode")
+      .insert([failureMode])
+      .select("id");
   }
+  const { id, companyId, ...changes } = failureMode;
   return requireAffected(
     client
       .from("maintenanceFailureMode")
-      .update(sanitize(mode))
-      .eq("id", mode.id)
+      .update(sanitize(changes))
+      .eq("id", id)
+      .eq("companyId", companyId)
       .select("id")
   );
 }
 
 /** The bare write under `createLocation` / `updateLocation`; the update also drops the cached timezone. */
-export async function upsertLocation(
+type LocationInsert = Omit<z.infer<typeof locationValidator>, "id"> & {
+  companyId: string;
+  createdBy: string;
+  customFields?: NonNullable<Json>;
+};
+
+type LocationUpdate = Omit<z.infer<typeof locationValidator>, "id"> & {
+  id: string;
+  companyId: string;
+  updatedBy: string;
+  customFields?: NonNullable<Json>;
+};
+
+function insertLocation(
   client: SupabaseClient<Database>,
-  location:
-    | (Omit<z.infer<typeof locationValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: Json;
-      })
-    | (Omit<z.infer<typeof locationValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: Json;
-      })
+  location: LocationInsert
 ) {
-  if ("id" in location) {
-    return client
+  return client
+    .from("location")
+    .insert([
+      {
+        ...location,
+        // a new location with no fence has none (0)
+        planningTimeFenceDays: location.planningTimeFenceDays ?? 0
+      }
+    ])
+    .select("*")
+    .single();
+}
+
+function updateLocationRow(
+  client: SupabaseClient<Database>,
+  location: LocationUpdate
+) {
+  // The time fence is NOT NULL, and `sanitize` turns a missing field into
+  // null: an update that sends no fence leaves the stored one alone.
+  const { planningTimeFenceDays, companyId, ...rest } = location;
+  // A location of another company, or one deleted since, matches no row:
+  // an error, not a silent success.
+  return requireAffected(
+    client
       .from("location")
-      .update(sanitize(location))
-      .eq("id", location.id);
-  }
-  return client.from("location").insert([location]).select("*").single();
+      .update({
+        ...sanitize(rest),
+        ...(planningTimeFenceDays === undefined
+          ? {}
+          : { planningTimeFenceDays })
+      })
+      .eq("id", location.id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+}
+
+/** Insert a location (answers the new row), or update one by id and company
+ *  (answers the ids it changed; none is an error). */
+export function upsertLocation(
+  client: SupabaseClient<Database>,
+  location: LocationInsert
+): ReturnType<typeof insertLocation>;
+export function upsertLocation(
+  client: SupabaseClient<Database>,
+  location: LocationUpdate
+): ReturnType<typeof updateLocationRow>;
+export function upsertLocation(
+  client: SupabaseClient<Database>,
+  location: LocationInsert | LocationUpdate
+) {
+  return "id" in location
+    ? updateLocationRow(client, location)
+    : insertLocation(client, location);
 }
 
 /** The bare insert under `resources.maintenanceDispatch.create`, which also tells the scheduler. */
@@ -2009,7 +2112,7 @@ export async function insertMaintenanceDispatch(
     companyId: string;
     createdBy: string;
     maintenanceDispatchId?: string;
-    status?: (typeof maintenanceDispatchStatus)[number];
+    status?: (typeof maintenanceDispatchStatuses)[number];
     priority?: (typeof maintenanceDispatchPriority)[number];
     severity?:
       | "Preventive"
@@ -2025,7 +2128,7 @@ export async function insertMaintenanceDispatch(
     plannedStartTime?: string;
     plannedEndTime?: string;
     takesWorkCenterOffline?: boolean;
-    content?: Json;
+    content?: NonNullable<Json>;
   }
 ): Promise<{
   data: { id: string; maintenanceDispatchId: string } | null;
@@ -2087,30 +2190,18 @@ export async function insertMaintenanceDispatch(
   };
 }
 
-export async function upsertMaintenanceDispatchComment(
+export async function insertMaintenanceDispatchComment(
   client: SupabaseClient<Database>,
-  comment:
-    | (Omit<z.infer<typeof maintenanceDispatchCommentValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchCommentValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in comment) {
-    return client
-      .from("maintenanceDispatchComment")
-      .insert([comment])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchComment")
-      .update(sanitize(comment))
-      .eq("id", comment.id);
+  comment: z.infer<typeof maintenanceDispatchCommentValidator> & {
+    companyId: string;
+    createdBy: string;
   }
+) {
+  return client
+    .from("maintenanceDispatchComment")
+    .insert([comment])
+    .select("id")
+    .single();
 }
 
 /** The bare insert under `resources.maintenanceEvent.create`, which also posts the labor. */
@@ -2137,32 +2228,6 @@ export async function upsertMaintenanceDispatchEvent(
       .from("maintenanceDispatchEvent")
       .update(sanitize(event))
       .eq("id", event.id);
-  }
-}
-
-export async function upsertMaintenanceDispatchItem(
-  client: SupabaseClient<Database>,
-  item:
-    | (Omit<z.infer<typeof maintenanceDispatchItemValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchItemValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in item) {
-    return client
-      .from("maintenanceDispatchItem")
-      .insert([item])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchItem")
-      .update(sanitize(item))
-      .eq("id", item.id);
   }
 }
 
@@ -2199,11 +2264,11 @@ export async function upsertPartner(
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof partnerValidator>, "supplierId"> & {
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in partner) {
@@ -2259,13 +2324,19 @@ function extractBatchRules<
   return { batchRules, rest };
 }
 
-/** The bare write under `resources.createProcess`, which also keeps its ability in step. */
+/**
+ * The bare write under `resources.createProcess`, which also keeps its ability
+ * in step. Resources → Work Centers owns `workCenterProcess`, so the links are
+ * written with `system`, once the caller's process permission has passed, and
+ * only to the company's own work centers.
+ */
 export async function insertProcess(
   client: SupabaseClient<Database>,
+  system: SupabaseClient<Database>,
   process: Omit<z.infer<typeof processValidator>, "id"> & {
     companyId: string;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ) {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2285,20 +2356,39 @@ export async function insertProcess(
     return processInsert;
   }
   const processId = processInsert.data.id;
-  const processProcesses = workCenters?.map((workCenterId) => ({
-    workCenterId,
-    processId,
-    companyId: insert.companyId,
-    createdBy: insert.createdBy
-  }));
 
-  if (processProcesses) {
-    const processProcessInsert = await client
-      .from("workCenterProcess")
-      .insert(processProcesses);
+  if (workCenters?.length) {
+    const owned = await system
+      .from("workCenter")
+      .select("id")
+      .eq("companyId", insert.companyId)
+      .in("id", workCenters);
+    if (owned.error) return { data: null, error: owned.error };
+    const ownedIds = new Set(owned.data.map((row) => row.id));
+    if (workCenters.some((id) => !ownedIds.has(id))) {
+      return {
+        data: null,
+        error: {
+          name: "PostgrestError",
+          code: "P0002",
+          message: "Work center not found",
+          details: "",
+          hint: ""
+        } as PostgrestError
+      };
+    }
+
+    const processProcessInsert = await system.from("workCenterProcess").insert(
+      [...ownedIds].map((workCenterId) => ({
+        workCenterId,
+        processId,
+        companyId: insert.companyId,
+        createdBy: insert.createdBy
+      }))
+    );
 
     if (processProcessInsert.error) {
-      return processProcessInsert;
+      return { data: null, error: processProcessInsert.error };
     }
   }
 
@@ -2342,7 +2432,7 @@ export async function updateProcess(
     id: string;
     companyId: string;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   }
 ): Promise<{ error: string | null; code?: string }> {
   const { batchRules, rest: withoutRules } = extractBatchRules(process);
@@ -2496,13 +2586,13 @@ export async function upsertWorkCenter(
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof workCenterValidator>, "id"> & {
         id: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in workCenter) {
@@ -2618,11 +2708,13 @@ export async function upsertWorkCenter(
 }
 export const logger = getLogger("erp", "resources");
 
-// Reconcile the dispatches' labor postings with their time entries (the
-// post-maintenance-event server function — idempotent, so call it after ANY
-// change to a dispatch's entries or its completion). Returns the failure's
-// message, or null. System: the operation has already authorized the change,
-// and a delete-only user must still reverse its cost.
+/**
+ * Reconcile the dispatches' labor postings with their time entries (the
+ * post-maintenance-event server function — idempotent, so call it after ANY
+ * change to a dispatch's entries or its completion). Returns the failure's
+ * message, or null. System: the operation has already authorized the change,
+ * and a delete-only user must still reverse its cost.
+ */
 export async function postMaintenanceLabor(
   ctx: ServiceContext,
   maintenanceDispatchIds: string[]
@@ -2662,9 +2754,11 @@ type AssignmentForCompletion = {
   } | null;
 };
 
-// The only completion path (quiz, manager Mark Complete). An external
-// assignment may carry a certificate; the server builds its key, so a caller
-// cannot point a completion at another person's file.
+/**
+ * The only completion path (quiz, manager Mark Complete). An external
+ * assignment may carry a certificate; the server builds its key, so a caller
+ * cannot point a completion at another person's file.
+ */
 export async function recordTrainingCompletion(
   client: SupabaseClient<Database>,
   args: {
@@ -2892,8 +2986,10 @@ export function laborGroupKey(
   return `${group.reference}|${group.accountId}|${dims}`;
 }
 
-// Sum signed amounts per group key (several postings of one entry collapse to
-// their net).
+/**
+ * Sum signed amounts per group key (several postings of one entry collapse to
+ * their net).
+ */
 export function netLaborGroups(groups: LaborGroup[]): Map<string, LaborGroup> {
   const net = new Map<string, LaborGroup>();
   for (const group of groups) {
@@ -2908,7 +3004,7 @@ export function netLaborGroups(groups: LaborGroup[]): Map<string, LaborGroup> {
   return net;
 }
 
-// desired − prior, per group. Both sides balance, so the result does too.
+/** desired − prior, per group. Both sides balance, so the result does too. */
 export function diffLaborGroups(
   desired: LaborGroup[],
   prior: LaborGroup[]
@@ -2984,7 +3080,7 @@ export function withoutSupersededEntries(
 }
 
 export const postMaintenanceEventPermission = {
-  update: "resources"
+  "resources.dispatches": "Edit"
 } satisfies PermissionRule<z.output<typeof postMaintenanceEventInput>>;
 
 /**

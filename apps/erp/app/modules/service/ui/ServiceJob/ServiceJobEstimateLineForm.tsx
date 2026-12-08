@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -19,7 +19,8 @@ import {
   ToggleGroupItem,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -74,15 +75,28 @@ const ServiceJobEstimateLineForm = ({
   const getSalePrice = useItemSalePrice();
 
   const isEditing = !!initialValues.id;
-  const isDisabled = isLocked || !permissions.can("update", "service");
+  const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
 
   const [lineType, setLineType] = useState<LineType>(
     isEditing && initialValues.itemId ? "Item" : "Labor"
   );
-  const [unitPrice, setUnitPrice] = useState(initialValues.unitPrice ?? 0);
-  const [description, setDescription] = useState(
-    initialValues.description ?? ""
-  );
+  const [line, setLine] = useState({
+    itemId: initialValues.itemId ?? "",
+    description: initialValues.description ?? "",
+    unitPrice: initialValues.unitPrice ?? 0
+  });
+  // Picking an item fills its name and sale price.
+  const itemAutofill = useAutofillQuery({
+    key: ["service-job-estimate-line", line.itemId],
+    enabled: !!line.itemId,
+    query: () => getSalePrice(line.itemId),
+    values: line,
+    fields: (defaults) => ({
+      description: defaults.name || undefined,
+      unitPrice: defaults.unitPrice
+    }),
+    onFill: (patch) => setLine((d) => ({ ...d, ...patch }))
+  });
   const billRate =
     laborBillRate === null ? null : rateFormatter.format(laborBillRate);
   const [itemType, setItemType] = useState<MethodItemType | "Item">("Item");
@@ -99,6 +113,7 @@ const ServiceJobEstimateLineForm = ({
       <DrawerContent>
         <ValidatedForm
           defaultValues={initialValues}
+          data-testid={getTestId("form", "serviceJob.estimateLine")}
           validator={serviceJobEstimateLineValidator}
           method="post"
           action={
@@ -145,7 +160,7 @@ const ServiceJobEstimateLineForm = ({
                       key={option.value}
                       value={option.value}
                       className={cn(
-                        "rounded-full bg-transparent text-muted-foreground transition-all duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
+                        "rounded-full bg-transparent text-muted-foreground transition-[background-color,color,box-shadow] duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
                         "h-7 px-4 text-sm",
                         "data-[state=on]:bg-background data-[state=on]:text-foreground hover:data-[state=on]:bg-background hover:data-[state=on]:text-foreground"
                       )}
@@ -161,20 +176,21 @@ const ServiceJobEstimateLineForm = ({
                   label={t`Item`}
                   type={itemType}
                   onTypeChange={(type) => setItemType(type)}
-                  onChange={async (value) => {
+                  isLoading={itemAutofill.isFetching}
+                  onChange={(value) => {
                     const itemId = value?.value as string | undefined;
                     if (!itemId) return;
-                    const defaults = await getSalePrice(itemId);
-                    if (defaults.name) setDescription(defaults.name);
-                    setUnitPrice(defaults.unitPrice);
+                    setLine((d) => ({ ...d, itemId }));
                   }}
                 />
               )}
               <InputControlled
                 name="description"
                 label={t`Description`}
-                value={description}
-                onChange={setDescription}
+                value={line.description}
+                onChange={(description) =>
+                  setLine((d) => ({ ...d, description }))
+                }
               />
               <Number
                 name="quantity"
@@ -195,8 +211,10 @@ const ServiceJobEstimateLineForm = ({
                 <NumberControlled
                   name="unitPrice"
                   label={t`Unit Price`}
-                  value={unitPrice}
-                  onChange={setUnitPrice}
+                  value={line.unitPrice}
+                  onChange={(unitPrice) =>
+                    setLine((d) => ({ ...d, unitPrice }))
+                  }
                   minValue={0}
                   formatOptions={INPUT_FORMAT.rate(
                     currencyCode,

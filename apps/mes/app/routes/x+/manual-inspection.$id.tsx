@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
@@ -13,12 +13,12 @@ import {
 } from "@carbon/database/quality";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { ManualInspectionView } from "~/components/Inspection/ManualInspectionView";
-import type { InspectionLot } from "~/components/Inspection/useInspectionLotState";
-import { getDatabaseClient } from "~/services/database.server";
+import { ManualInspectionView } from "#/components/Inspection/ManualInspectionView";
+import type { InspectionLot } from "#/components/Inspection/useInspectionLotState";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   getInspection,
   getInspectionDocumentWithBalloons,
@@ -27,14 +27,14 @@ import {
   getInspectionSamplingPlans,
   getManualInspectionTrackedEntities,
   getReceiptInspectionTrackedEntities
-} from "~/services/quality.service";
+} from "#/services/quality.service";
 import type {
   InspectionSample,
   InspectionTrackedEntity
-} from "~/services/types";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [
@@ -56,7 +56,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   );
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw new Error("Inspection ID is required");

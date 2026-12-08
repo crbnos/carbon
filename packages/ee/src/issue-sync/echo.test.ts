@@ -5,9 +5,14 @@
 import { describe, expect, it } from "vitest";
 import type { LinearIssue } from "../linear/lib/types";
 import { carbonValues, linearValues } from "./canonical";
-import { changedInbound, changedOutbound, nextSync } from "./diff";
+import {
+  changedInbound,
+  changedOutbound,
+  nextSync,
+  snapshotUpdates
+} from "./diff";
 import { syncedEntities } from "./entities";
-import type { LinkSync, SnapshotValue, SyncedField } from "./types";
+import type { FieldValues, LinkSync, SyncedField } from "./types";
 
 const fields = syncedEntities.nonConformanceActionTask.fields;
 
@@ -29,15 +34,9 @@ const issue = (type: string): LinearIssue => ({
 const snapshot = (
   sync: LinkSync | null,
   sent: SyncedField[],
-  carbon: ReturnType<typeof carbonValues>,
-  remote: ReturnType<typeof linearValues>
-) => {
-  const updates: Partial<Record<SyncedField, SnapshotValue>> = {};
-  for (const f of sent) {
-    updates[f] = { carbon: carbon[f] ?? null, remote: remote[f] ?? null };
-  }
-  return nextSync(sync, updates);
-};
+  carbon: FieldValues,
+  remote: FieldValues
+) => nextSync(sync, snapshotUpdates(sent, carbon, remote));
 
 describe("the echo guard", () => {
   it("never bounces a write back to the side it came from", () => {

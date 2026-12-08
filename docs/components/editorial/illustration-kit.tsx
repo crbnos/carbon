@@ -19,7 +19,7 @@ export const BRAND_INK = "#1E84B0";
 export const TAG = {
   made: { fill: "#DFF5FF", stroke: "#A9DAF3", text: "#3583A8" },
   bought: { fill: "#FFF2D8", stroke: "#E6CFA3", text: "#9C7136" },
-  neutral: { fill: "#EFEFEB", stroke: "#DADAD5", text: "rgba(38,35,35,0.55)" },
+  neutral: { fill: "#EFEFEB", stroke: "#DADAD5", text: "rgba(38,35,35,0.55)" }
 };
 
 export function Box({
@@ -29,7 +29,7 @@ export function Box({
   h,
   label,
   sub,
-  accent,
+  accent
 }: {
   x: number;
   y: number;
@@ -62,7 +62,13 @@ export function Box({
         {label}
       </text>
       {sub && (
-        <text x={x + w / 2} y={y + h / 2 + 14} textAnchor="middle" fontSize="11.5" fill={INK_45}>
+        <text
+          x={x + w / 2}
+          y={y + h / 2 + 14}
+          textAnchor="middle"
+          fontSize="11.5"
+          fill={INK_45}
+        >
           {sub}
         </text>
       )}
@@ -70,7 +76,17 @@ export function Box({
   );
 }
 
-export function Arrow({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+export function Arrow({
+  x1,
+  y1,
+  x2,
+  y2
+}: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}) {
   const ang = Math.atan2(y2 - y1, x2 - x1);
   const ah = 5;
   return (
@@ -85,13 +101,39 @@ export function Arrow({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; 
   );
 }
 
-export function Tag({ x, y, kind, label }: { x: number; y: number; kind: keyof typeof TAG; label: string }) {
+export function Tag({
+  x,
+  y,
+  kind,
+  label
+}: {
+  x: number;
+  y: number;
+  kind: keyof typeof TAG;
+  label: string;
+}) {
   const t = TAG[kind];
   const w = label.length * 6.4 + 16;
   return (
     <g>
-      <rect x={x} y={y} width={w} height={18} rx={9} fill={t.fill} stroke={t.stroke} strokeWidth={1} />
-      <text x={x + w / 2} y={y + 12.5} textAnchor="middle" fontSize="10" fontWeight={500} fill={t.text}>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={18}
+        rx={9}
+        fill={t.fill}
+        stroke={t.stroke}
+        strokeWidth={1}
+      />
+      <text
+        x={x + w / 2}
+        y={y + 12.5}
+        textAnchor="middle"
+        fontSize="10"
+        fontWeight={500}
+        fill={t.text}
+      >
         {label}
       </text>
     </g>

@@ -1738,8 +1738,8 @@ git status --short packages/locale/locales | head
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — Rentals section (lines 125, 140, 147, 150, 156, 159)
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md` — Receipt and Shipment concepts (lines 10-11), data model (lines 51-52)
 - Modify: `packages/server-functions/AGENTS.md` — the `post-rental-agreement` mention (around line 134)
-- Modify: `.claude/rules/shipments-receipts-ui-patterns.md` — the rental source and `PACKING_SLIP_SOURCES`
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — the Deliver and return lines (lines 449-470)
+- Modify: `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` — the rental source and `PACKING_SLIP_SOURCES`
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — the Deliver and return lines (lines 449-470)
 - Modify: `docs/content/docs/reference/rental-agreements.mdx` — lines 55-67, 225, 295, 312
 - Modify: `docs/content/docs/reference/shipments.mdx` and `docs/content/docs/reference/receipts.mdx` — the source document field
 

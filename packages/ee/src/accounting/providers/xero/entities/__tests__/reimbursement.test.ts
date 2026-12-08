@@ -70,6 +70,8 @@ const accountCodes = new Map([
 ]);
 
 describe("mapReimbursementToXeroInvoice", () => {
+  // The employee-payable account has no code here: Xero's AP control account
+  // is an organisation-level system account no invoice can name.
   it("builds an AUTHORISED ACCPAY invoice with one NoTax line per coding line", () => {
     const payload = mapReimbursementToXeroInvoice({
       reimbursement: reimbursement(),
@@ -145,20 +147,6 @@ describe("mapReimbursementToXeroInvoice", () => {
     ]);
     // A line with no slotted dimension sends no Tracking key at all.
     expect(payload.LineItems[1]).not.toHaveProperty("Tracking");
-  });
-
-  it("does NOT require the payable control account to be mapped — Xero cannot name it", () => {
-    // The employee-payable account is absent from accountCodes and the
-    // reimbursement still maps: Xero's AP control account is an
-    // organisation-level system account, so demanding a mapping Xero cannot
-    // use would park a document Xero would have accepted.
-    expect(() =>
-      mapReimbursementToXeroInvoice({
-        reimbursement: reimbursement(),
-        contactId: "xero-contact-uuid",
-        accountCodesById: accountCodes
-      })
-    ).not.toThrow();
   });
 
   it("warns UNMAPPED_ACCOUNTS when a coding account has no Xero code", () => {

@@ -3,10 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import {
-  formatPeriodLabel,
-  PERIOD_CLOSE_STATUS_COLOR_MAP
-} from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
+import { PERIOD_CLOSE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuBookOpen, LuCalendarCheck } from "react-icons/lu";

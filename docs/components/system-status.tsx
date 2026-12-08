@@ -17,7 +17,8 @@ export function SystemStatus() {
       .catch(() => setUp(false));
   }, []);
 
-  const label = up === null ? "Checking status…" : up ? "Operational" : "Incident detected";
+  const label =
+    up === null ? "Checking status…" : up ? "Operational" : "Incident detected";
   const dot =
     up === null
       ? "bg-white/40"

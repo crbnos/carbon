@@ -10,7 +10,7 @@ import {
   Select,
   useAdditionalValidatorsContext
 } from "@carbon/form";
-import { toSafeHref } from "@carbon/utils";
+import { toSafeHref } from "@carbon/utils/url";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo } from "react";
 import { useCustomFieldsSchema } from "~/hooks/useCustomFieldsSchema";

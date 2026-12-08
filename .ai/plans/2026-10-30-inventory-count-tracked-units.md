@@ -451,7 +451,7 @@ pnpm exec turbo run typecheck --filter=erp --concurrency=1
 **Depends on:** 9, 10, 11, 12
 **Files:**
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md` — the Inventory Count concept, the operations table, `generateInventoryCountLines`
-- Modify: `.claude/rules/inventory-system.md` — one paragraph on count moves
+- Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — one paragraph on count moves
 - Modify: generated MCP files (written by the command)
 - Modify: `packages/locale/locales/*/erp.po` (written by the command)
 

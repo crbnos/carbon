@@ -18,7 +18,7 @@ import {
   planMachineTime
 } from "@carbon/ee/oee";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import { sql } from "kysely";
 

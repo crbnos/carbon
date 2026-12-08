@@ -284,7 +284,7 @@ pnpm --filter erp exec vitest run app/modules/purchasing/purchasing.models.test.
 
 **Steps:**
 
-1. Read `.claude/rules/purchasing-conversion-factors.md`. Convert each quantity to the purchase unit.
+1. Read `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md`. Convert each quantity to the purchase unit.
 2. Group the lines by supplier.
 3. In one `ctx.transaction`, create each RFQ with its supplier and its lines.
 4. Return the new RFQ ids.

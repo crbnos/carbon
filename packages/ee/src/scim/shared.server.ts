@@ -2,10 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { getPermissionCacheKey } from "@carbon/auth";
+import { clearClaims } from "@carbon/auth/users.server";
 import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { updateSubscriptionQuantityForCompany } from "@carbon/stripe/stripe.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -51,15 +50,6 @@ export class ScimRefusal extends Error {
   toResponse(): Response {
     return scimError(this.status, this.message, this.scimType);
   }
-}
-
-export function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code: unknown }).code === "23505"
-  );
 }
 
 /**
@@ -139,7 +129,7 @@ export async function missingDefault(
 export async function clearPermissionCaches(userIds: string[]): Promise<void> {
   if (userIds.length === 0) return;
   try {
-    await redis.del(...userIds.map(getPermissionCacheKey));
+    await clearClaims(userIds);
   } catch (err) {
     logger.error("Failed to clear permission caches after a SCIM change", {
       error: err,

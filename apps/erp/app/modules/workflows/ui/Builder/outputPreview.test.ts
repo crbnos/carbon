@@ -45,13 +45,14 @@ describe("what the output-handle popover shows", () => {
       WORKFLOW_INTEGRATION_CATALOG[
         "integration.google-calendar.google_calendar_get_events"
       ];
-    const outputs = step?.outputs ?? {};
-    const ranked = Object.keys(outputs)
-      .sort()
-      .sort(
-        (a, b) => weightOf(outputs[a] as never) - weightOf(outputs[b] as never)
-      );
-    expect(ranked[0]).toBe("items");
+    const [group] = groupOutputs(
+      Object.entries(step?.outputs ?? {}).map(([output, type]) => ({
+        nodeName: "calendar",
+        output,
+        type: type as ValueType
+      }))
+    );
+    expect(group?.rows[0]?.output).toBe("items");
   });
 
   // The bug this helper exists for: ranking the FLAT list and merging only
@@ -93,14 +94,10 @@ describe("what the output-handle popover shows", () => {
       { nodeName: "b", output: "two", type: t.string },
       { nodeName: "a", output: "three", type: t.number }
     ];
-    const total = groupOutputs(rows).reduce((n, g) => n + g.rows.length, 0);
-    expect(total).toBe(rows.length);
-  });
-
-  // Everything must still be reachable — ranking reorders, it never drops.
-  it("keeps every output", () => {
-    const types = [t.string, t.list(EVENT as never), t.number, EVENT];
-    const ranked = [...types].sort((a, b) => weightOf(a) - weightOf(b));
-    expect(ranked).toHaveLength(types.length);
+    expect(
+      groupOutputs(rows)
+        .flatMap((group) => group.rows.map((row) => row.output))
+        .sort()
+    ).toEqual(["one", "three", "two"]);
   });
 });

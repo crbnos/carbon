@@ -1,9 +1,4 @@
 {
-  "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "./src"
-  },
-  "exclude": ["node_modules"],
   "extends": "@carbon/config/tsconfig/base.json",
   "include": ["src"]
 }

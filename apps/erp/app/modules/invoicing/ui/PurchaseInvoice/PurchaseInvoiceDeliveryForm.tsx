@@ -10,7 +10,8 @@ import {
   CardHeader,
   CardTitle
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { useFetcher, useParams } from "react-router";
@@ -96,6 +97,7 @@ const PurchaseInvoiceDeliveryForm = forwardRef<
       onCollapsedChange={setIsCollapsed}
     >
       <ValidatedForm
+        data-testid={getTestId("form", "purchaseInvoice.delivery")}
         method="post"
         action={path.to.purchaseInvoiceDelivery(invoiceId)}
         validator={purchaseInvoiceDeliveryValidator}
@@ -142,7 +144,11 @@ const PurchaseInvoiceDeliveryForm = forwardRef<
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.can("update", "invoicing")}>
+          <Submit
+            isDisabled={
+              !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+            }
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

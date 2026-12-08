@@ -1,0 +1,3 @@
+# Trivy reads this from the folder it scans (.github/workflows/trivy.yml).
+# The accepted findings, each with its reason and the files it applies to.
+ignorefile: .trivyignore.yaml

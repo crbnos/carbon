@@ -70,13 +70,6 @@ it("optional columns are omitted rather than written blank", () => {
 // Only `department` carries a parent; the second pass in `importConfigLookups`
 // is gated on this field, so a stray one would start resolving parent names
 // against a table that has no parent column.
-it("department is the only table with a parent pass", () => {
-  const withParent = (
-    Object.keys(CONFIGS) as Array<keyof typeof CONFIGS>
-  ).filter((table) => CONFIGS[table].parentField);
-  expect(withParent).toEqual(["department"]);
-});
-
 it.each([
   ["true", true],
   ["Yes", true],

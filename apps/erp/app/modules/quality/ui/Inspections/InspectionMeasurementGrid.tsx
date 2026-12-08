@@ -30,14 +30,14 @@ import {
   TruncatedTooltipText,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
   formatReading,
   formatSpecLabel,
   formatToleranceLimits,
-  INPUT_FORMAT,
   INSPECTION_GRID_LAYOUT_STORAGE_KEY,
   isInspectionGridLayout,
   isMultiCellPaste,
@@ -47,7 +47,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -73,8 +73,10 @@ import InspectionGaugePicker from "./InspectionGaugePicker";
 
 export type { InspectionParameter };
 
-// A cell save's response payload (the measurement action returns it so the
-// grid can update without a revalidation roundtrip).
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * grid can update without a revalidation roundtrip).
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -1559,7 +1561,7 @@ const InspectionMeasurementGrid = ({
             // Keyboard twin of the click. Not role="button": the header also
             // holds the gauge picker, which a button would hide from
             // assistive tech.
-            // biome-ignore lint/a11y/noStaticElementInteractions: focusable header that shows its characteristic on the drawing; the gauge picker inside is its own control
+            // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- focusable header that shows its characteristic on the drawing; the gauge picker inside is its own control
             <div
               data-feature-header={characteristic.featureId}
               tabIndex={hasFeatures ? 0 : undefined}
@@ -1994,6 +1996,7 @@ const InspectionMeasurementGrid = ({
   return (
     <div
       ref={gridRef}
+      aria-busy={isBusy || undefined}
       onKeyDownCapture={onGridKeyDownCapture}
       onPasteCapture={onPasteCapture}
       onClickCapture={(event) => {

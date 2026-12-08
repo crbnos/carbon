@@ -4,7 +4,7 @@
 
 import type { TermId } from "@carbon/content/glossary";
 import { LabelWithHelp, Subheading, VStack } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { FieldRow, TreeChildren, TreeNode, ValueRow } from "~/components/Diff";

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { badRequest } from "@carbon/auth";
-import { searchFilter } from "@carbon/utils";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestFilterBuilder } from "@supabase/postgrest-js";
 import type { Cursor, DefaultSort, KeysetSort, Paging, Sort } from "./cursor";
 import {
@@ -367,7 +367,7 @@ export const filterOperatorLabels = Object.entries(filterOperators).map(
   })
 );
 
-// Array values sort by their first entry.
+/** Array values sort by their first entry. */
 export function pageInMemory<T extends Record<string, unknown>>(
   rows: T[],
   searchParams: URLSearchParams,

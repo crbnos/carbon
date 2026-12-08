@@ -1,41 +1,61 @@
 # @carbon/notifications
 
-Notification event taxonomy — enums and topic mapping shared across app routes, jobs, and Inngest functions.
+The names a notification is made of (event, topic, destination) and the pure helpers that map and render them. It does no I/O and sends nothing.
 
-## Always
+## The rules are the test titles
 
-- **Import `NotificationEvent` from `@carbon/notifications`** — this is the single source of truth for event types
-- **Map new events to a `NotificationTopic` in `getNotificationTopic()`** — every event must belong to exactly one topic
-- **Remember topic strings are persisted** — `NotificationTopic` values are stored in the `notification.topic` DB column; renaming is a migration
-- **Dispatch via `trigger("notify", payload)` from `@carbon/lib`** — the `carbon/notify` Inngest function handles fan-out (inApp / email / Slack; browser push mirrors inApp)
+```bash
+cd packages/notifications && pnpm exec vitest list
+```
 
-## Ask First
+No test in `tests/integration/` covers this package.
 
-- Renaming any `NotificationTopic` enum value (requires a DB migration)
-- Adding a new `NotificationDestination` beyond inApp/email/Slack
+## Rules no test proves yet
+
+- Every `NotificationEvent` maps to one `NotificationTopic`. An event with no arm in `getNotificationTopic` lands in General.
+- The in-app destination is always added and cannot be opted out of. The fan-out in `packages/jobs` does this, not this package.
+- Browser push follows in-app: every notification pushes, with no switch per topic.
+
+## Where to start reading
+
+- Event to topic: `getNotificationTopic` (`packages/notifications/src/index.ts`).
+- What the settings page lists and offers: `USER_FACING_NOTIFICATION_TOPICS`, `getNotificationTopicChannels`, `isNotificationTopicEnabledByDefault` (`packages/notifications/src/index.ts`).
+- Where a preference row is stored: `getNotificationTopicScope`, `notificationPreferenceCompanyId` (`packages/notifications/src/index.ts`).
+- A message body as links and text: `renderInlineLinks`, `renderSlackMrkdwn` (`packages/notifications/src/index.ts`).
+
+## Domain terms
+
+- Event — what happened (`NotificationEvent`). Its content is read from its source document.
+- Workflow event — the one event whose text comes in the payload (a title and a body). The body is written by a customer, so `renderInlineLinks` is a security boundary: only a link to the app's own https origin becomes a link.
+- Topic — the group a user turns on or off (`NotificationTopic`). Its string is stored in the database, so renaming one needs a migration.
+- Destination — in-app, email or Slack (`NotificationDestination`). Push is not one.
+- Channel — a switch a topic's settings row offers (`NotificationPreferenceChannel`).
+- Account topic — a topic with one setting across all of a user's companies. Its preference row has no company. Only the changelog newsletter is one; it is also email-only and off until the user opts in.
+- Stored topic — the column is text. Narrow it with `isNotificationTopic` before you pass it to a helper.
+- A new topic is also added to `USER_FACING_NOTIFICATION_TOPICS`, or the settings page does not show it.
+- Making a topic account-level is one arm in `getNotificationTopicScope` and a data migration that folds its rows into one per user. Copy `packages/database/supabase/migrations/20261019124417_account-notification-preferences.sql`.
 
 ## Never
 
-- Put fan-out logic in this package — it's enum-only; fan-out lives in `packages/jobs`
-- Send notifications directly — always go through the `trigger("notify", ...)` pathway
+- Put fan-out, a database read or any I/O in this package.
+- Send a notification directly. Call `trigger` with `notify`.
+- Rename a `NotificationTopic` value, or add a destination, without asking.
+- Render a body for a new channel inside the fan-out job. Its rendition goes beside the others here.
 
-## Validation Commands
+## How it connects
+
+- packages/lib — the typed payload in `packages/lib/src/events.ts` and the `trigger` helper in `packages/lib/src/trigger.ts`.
+- packages/jobs — the fan-out: `packages/jobs/src/inngest/functions/notifications/notify.ts`. The workflow notify action is `packages/jobs/src/workflows/actions/notify.ts`.
+- packages/documents — `NotificationEmail.tsx` renders the segments.
+- apps — the ERP's `users.service.ts` reads and writes preferences with `notificationPreferenceCompanyId`.
+- It imports no workspace package.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/notifications typecheck  # tsc --noEmit
+pnpm exec turbo run typecheck --filter=@carbon/notifications
 ```
 
-## Key Patterns
+## Design records
 
-- **Enums + pure mapping helpers, no I/O** — `NotificationEvent`, `NotificationTopic`, `NotificationDestination`; `getNotificationTopic`, email heading/CTA helpers, and `USER_FACING_NOTIFICATION_TOPICS` (display order for the account notification-settings page — when adding a `NotificationTopic`, add it here too or it won't appear on that page), plus `getNotificationTopicChannels` (which switches a topic's row offers) and `isNotificationTopicEnabledByDefault` (what no preference row means — `false` only for the opt-in, email-only `Changelog` newsletter), `getNotificationTopicScope` (`account` only for `Changelog`: one setting across all the user's companies) and `notificationPreferenceCompanyId` (the `companyId` a topic's `notificationPreference` row is stored under — `null` for an account topic — used by every reader and writer: `users.service.ts` and the `notify` fan-out). Both take a `NotificationTopic`; narrow a stored `topic` (a TEXT column) with `isNotificationTopic` first. **Making a topic account-level** is one arm in `getNotificationTopicScope` plus a data migration that folds its per-company rows into one NULL row per user (copy the backfill in `20261019124417_account-notification-preferences.sql`); no schema, RLS or reader change. The changelog dispatcher is the one reader that names its topic
-- **Body rendering lives here, all three renditions together** — `renderInlineLinks` (the strict `[label](https://origin/…)` matcher; a security boundary, since a workflow's message body is customer-authored) plus `renderSlackMrkdwn` / `escapeSlackText` for the Slack rendition. The in-app topbar and `NotificationEmail.tsx` consume the segments directly. A fourth channel adds its rendition beside these, not in the fan-out job
-- **`NotificationEvent.Workflow` is the payload-text kind** — every other event's content is read from its source document; this one carries `title` / `body` on the `carbon/notify` payload and reads nothing. Raised by the workflows notify action (`packages/jobs/src/workflows/actions/notify.ts`), topic `General`
-- **inApp is always included** — regardless of caller-specified destinations
-- **Browser push mirrors inApp** — it is neither a `NotificationDestination` nor a `NotificationPreferenceChannel`: `notify` pushes every notification to every recipient's enabled browsers, with no per-topic switch
-- **Single export**: `@carbon/notifications` barrel from `src/index.ts`
-
-## Cross-References
-
-- `packages/lib/src/events.ts` — typed `Events["carbon/notify"]` payload
-- `packages/lib/src/trigger.ts` — `trigger("notify", ...)` dispatch helper
-- `packages/jobs/` — Inngest `notify` function (fan-out implementation)
+None. See `.claude/rules/event-system.md` for the jobs side.

@@ -10,6 +10,7 @@
     "routings",
     "work-centers",
     "jobs",
+    "production-record",
     "scheduling",
     "batching",
     "kanban",

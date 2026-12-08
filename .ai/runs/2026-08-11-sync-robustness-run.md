@@ -121,7 +121,7 @@ The 22:45 sweep cron self-healed the original incident with zero manual interven
 
 ## Pre-commit TODO
 
-- Update `.claude/rules/accounting-sync-handlers.md` (+ `packages/ee/AGENTS.md`,
+- Update `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (+ `packages/ee/AGENTS.md`,
   `packages/jobs/AGENTS.md`) for: subscriptions convergence, Skipped semantics,
   outbound sweep, idempotency-key contract — same PR as the code, per
   keep-sources-in-sync.

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import baseConfig from "@carbon/config/vitest";
-import { defineConfig, mergeConfig } from "vitest/config";
+import base from "@carbon/config/vitest";
+import { shareWorkers } from "@carbon/config/vitest-shared";
 
-export default mergeConfig(baseConfig, defineConfig({ test: {} }));
+export default shareWorkers(base, import.meta.dirname);

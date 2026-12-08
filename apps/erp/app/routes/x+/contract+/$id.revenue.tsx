@@ -3,10 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { datetime, getErrorMessage, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { customerContractRevenueEditValidator } from "~/modules/sales/sales.models";
@@ -24,8 +26,8 @@ import { path, requestReferrer } from "~/utils/path";
  *  and a flash. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "sales"
+  const { client, companyId, userId } = await authorize(request, {
+    "sales.serviceContracts": "Edit"
   });
 
   const { id } = params;

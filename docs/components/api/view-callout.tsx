@@ -39,7 +39,7 @@ export function WriteSteerCallout() {
 export function ViewCallout({
   tableName,
   viewName,
-  viewHref,
+  viewHref
 }: {
   tableName: string;
   viewName: string;
@@ -51,9 +51,10 @@ export function ViewCallout({
         Use the view for reads
       </p>
       <p className="m-0 mt-1 text-ed-14 leading-[155%] text-ed-ink/78">
-        The <code className="font-mono text-ed-13 text-ed-brown">{tableName}</code> table
-        has stored total and status columns that may be stale. For accurate computed
-        values (totals, tax, balance, status), read from the{" "}
+        The{" "}
+        <code className="font-mono text-ed-13 text-ed-brown">{tableName}</code>{" "}
+        table has stored total and status columns that may be stale. For
+        accurate computed values (totals, tax, balance, status), read from the{" "}
         <Link
           href={viewHref}
           className="font-medium text-ed-brand-ink underline decoration-ed-blue-border underline-offset-2 hover:decoration-ed-brand-ink"
@@ -71,20 +72,18 @@ export function ViewCallout({
  */
 export function TableCallout({
   tableName,
-  tableHref,
+  tableHref
 }: {
   tableName: string;
   tableHref: string;
 }) {
   return (
     <div className="my-5 rounded-xl border border-ed-hairline bg-ed-warm-50 px-4 py-3.5">
-      <p className="m-0 text-ed-14 font-semi text-ed-ink/80">
-        Read-only view
-      </p>
+      <p className="m-0 text-ed-14 font-semi text-ed-ink/80">Read-only view</p>
       <p className="m-0 mt-1 text-ed-14 leading-[155%] text-ed-ink/78">
-        This view returns computed totals, tax, balance, and status derived from line
-        items and settlements — use it for all reads. To create, update, or delete
-        records, use the{" "}
+        This view returns computed totals, tax, balance, and status derived from
+        line items and settlements — use it for all reads. To create, update, or
+        delete records, use the{" "}
         <Link
           href={tableHref}
           className="font-medium text-ed-brand-ink underline decoration-ed-blue-border underline-offset-2 hover:decoration-ed-brand-ink"

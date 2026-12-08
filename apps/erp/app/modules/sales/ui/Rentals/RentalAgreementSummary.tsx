@@ -16,10 +16,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuImage } from "react-icons/lu";
 import { Link } from "react-router";
-import { CustomerAvatar, DateTime, MotionMoney } from "~/components";
+import { DateTime } from "~/components";
+import Money from "~/components/Money";
 import { useCurrencyDecimals, useRouteData } from "~/hooks";
 import { getPrivateUrl, path } from "~/utils/path";
 import { rentalLineDocuments } from "../../sales.utils";
+import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
 import { LeaseClassificationBadge } from "./RentalLeaseClassification";
 import RentalStatus from "./RentalStatus";
 import type {
@@ -68,10 +70,12 @@ const RentalAgreementSummary = ({
     billingLines.every((line) => line.rateUnit === "Month")
       ? billingLines.reduce((sum, line) => sum + Number(line.rate), 0)
       : null;
+  const automationHint = useInvoiceAutomationHint();
   const invoicingSchedule = invoicingScheduleText(
     rentalAgreement.status,
     rentalAgreement.nextDueOn,
-    rentalAgreement.effectiveInvoiceAutomation
+    rentalAgreement.effectiveInvoiceAutomation,
+    automationHint
   );
 
   return (
@@ -82,7 +86,6 @@ const RentalAgreementSummary = ({
             <CardTitle>{rentalAgreement.rentalAgreementId}</CardTitle>
           </div>
           <div className="flex flex-col gap-1 items-end">
-            <CustomerAvatar customerId={rentalAgreement.customerId ?? null} />
             <span className="text-xs text-muted-foreground tracking-tight">
               <DateTime value={rentalAgreement.startDate} variant="date" />
               {" – "}
@@ -122,7 +125,7 @@ const RentalAgreementSummary = ({
             <span>
               <Trans>Billed:</Trans>
             </span>
-            <MotionMoney
+            <Money
               value={billed}
               currency={currencyCode}
               decimalPlaces={currencyDecimals}
@@ -132,7 +135,7 @@ const RentalAgreementSummary = ({
             <span>
               <Trans>Unbilled:</Trans>
             </span>
-            <MotionMoney
+            <Money
               value={Number(rentalAgreement.unbilledAmount ?? 0)}
               currency={currencyCode}
               decimalPlaces={currencyDecimals}
@@ -143,7 +146,7 @@ const RentalAgreementSummary = ({
               <span>
                 <Trans>Monthly Rent:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={monthlyRent}
                 currency={currencyCode}
                 decimalPlaces={currencyDecimals}
@@ -155,7 +158,7 @@ const RentalAgreementSummary = ({
             <span>
               <Trans>Deposit:</Trans>
             </span>
-            <MotionMoney
+            <Money
               value={Number(rentalAgreement.depositAmount ?? 0)}
               currency={currencyCode}
               decimalPlaces={currencyDecimals}
@@ -267,7 +270,7 @@ function SummaryLine({
             </HStack>
           </VStack>
           <VStack spacing={0} className="flex-shrink-0 items-end w-auto">
-            <MotionMoney
+            <Money
               className="font-semibold text-xl whitespace-nowrap"
               value={Number(line.rate)}
               currency={currencyCode}
@@ -286,8 +289,12 @@ function SummaryLine({
 function invoicingScheduleText(
   status: RentalAgreementStatusType | null,
   nextDueOn: string | null,
-  mode: RentalAgreement["effectiveInvoiceAutomation"]
+  mode: RentalAgreement["effectiveInvoiceAutomation"],
+  automationHint: ReturnType<typeof useInvoiceAutomationHint>
 ): ReactNode {
+  if (mode === "Manual" && (status === "Draft" || status === "Active")) {
+    return automationHint(mode);
+  }
   if (status === "Draft") {
     return (
       <Trans>

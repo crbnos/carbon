@@ -2,18 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterAll, describe, expect, it, vi } from "vitest";
-
-// Import-safety only: the module builds a Supabase client and a Redis
-// connection at import.
-vi.hoisted(() => {
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-});
-vi.mock("@carbon/kv", () => ({ redis: {} }));
-
-afterAll(() => vi.unstubAllEnvs());
-
+import { describe, expect, it } from "vitest";
 import { planIdFromCache } from "./company.server";
 
 describe("planIdFromCache", () => {

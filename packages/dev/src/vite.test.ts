@@ -2,17 +2,61 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assetModuleUrl,
+  carbon,
   clientOnlyAlias,
   dropStalledHmrClients,
   extractIcons,
   findIconImports,
   inlineDatasetAssetGlob,
   listDatasetAssetFiles,
-  rewriteIconImports
+  rewriteIconImports,
+  serverOnly
 } from "../vite.js";
+
+describe("carbon's build for the browser tests", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  type Plugin = { name: string; config?: () => unknown };
+
+  /** The plugins a production build of the ERP gets, promises resolved. */
+  async function plugins() {
+    const found: Plugin[] = [];
+    const add = async (item: unknown): Promise<void> => {
+      const value = await item;
+      if (Array.isArray(value)) {
+        for (const inner of value) await add(inner);
+      } else if (value) {
+        found.push(value as Plugin);
+      }
+    };
+    await add(
+      carbon({ command: "build", mode: "production", precompress: true })
+    );
+    return found;
+  }
+
+  it("keeps a production build's brotli copies and minifying", async () => {
+    const names = (await plugins()).map((plugin) => plugin.name);
+    expect(names).toContain("carbon:compress-remaining");
+    expect(names).not.toContain("carbon:test-build");
+  });
+
+  it("drops them, and the gzip sizes, when CARBON_TEST_BUILD is set", async () => {
+    vi.stubEnv("CARBON_TEST_BUILD", "1");
+    const list = await plugins();
+    expect(list.map((plugin) => plugin.name)).not.toContain(
+      "carbon:compress-remaining"
+    );
+    expect(
+      list.find((plugin) => plugin.name === "carbon:test-build")?.config?.()
+    ).toEqual({ build: { minify: false, reportCompressedSize: false } });
+  });
+});
 
 describe("clientOnlyAlias", () => {
   const plugin = clientOnlyAlias("unpdf/pdfjs", "/stub.mjs") as unknown as {
@@ -39,6 +83,56 @@ describe("clientOnlyAlias", () => {
     expect(id.test("unpdf/pdfjs")).toBe(true);
     expect(id.test("unpdf/pdfjs/x")).toBe(false);
     expect(id.test("xunpdf/pdfjs")).toBe(false);
+  });
+});
+
+describe("serverOnly", () => {
+  const plugin = serverOnly(["kysely", "pg"]) as unknown as {
+    applyToEnvironment: (environment: { name: string }) => boolean;
+    resolveId: {
+      filter: { id: RegExp };
+      handler: (
+        this: { error: (message: string) => never },
+        source: string,
+        importer?: string
+      ) => void;
+    };
+  };
+  const reach = (source: string, importer?: string) =>
+    plugin.resolveId.handler.call(
+      {
+        error: (message) => {
+          throw new Error(message);
+        }
+      },
+      source,
+      importer
+    );
+
+  it("applies to the client environment only", () => {
+    expect(plugin.applyToEnvironment({ name: "client" })).toBe(true);
+    expect(plugin.applyToEnvironment({ name: "ssr" })).toBe(false);
+  });
+
+  it("covers the packages and their subpaths, and no other name", () => {
+    const { id } = plugin.resolveId.filter;
+    expect(
+      ["kysely", "kysely/helpers/postgres", "pg", "kysely-x", "pg-types"].map(
+        (source) => id.test(source)
+      )
+    ).toEqual([true, true, true, false, false]);
+  });
+
+  it("fails the build, naming the file that reached it", () => {
+    expect(() => reach("kysely", "/app/time-analysis.ts")).toThrow(
+      /"kysely" must not reach the browser: \/app\/time-analysis\.ts/
+    );
+  });
+
+  it("lets a package import itself", () => {
+    expect(
+      reach("kysely", "/node_modules/kysely/dist/index.js")
+    ).toBeUndefined();
   });
 });
 

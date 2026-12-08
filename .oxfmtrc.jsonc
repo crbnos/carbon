@@ -1,0 +1,85 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "trailingComma": "none",
+  "sortPackageJson": false,
+  // Import order: node: first, then packages, then ~/ aliases, then relative
+  // paths, with no blank lines added. Blank lines and comments split a block.
+  "sortImports": {
+    "newlinesBetween": false,
+    "partitionByNewline": true,
+    "partitionByComment": true,
+    "customGroups": [
+      {
+        "groupName": "protocol",
+        "elementNamePattern": [
+          "node:*",
+          "node:*/**",
+          "bun:*",
+          "jsr:*",
+          "jsr:*/**",
+          "npm:*",
+          "npm:*/**"
+        ]
+      }
+    ],
+    "groups": [
+      "protocol",
+      ["builtin", "external"],
+      ["internal", "subpath"],
+      ["parent", "sibling", "index"],
+      "unknown"
+    ]
+  },
+  // Formats JSON, the apps' app/, tests/, ci/checks' and the packages' src/ TypeScript,
+  // the docs site, the contrib examples and the agent guides. Everything else is ignored, even when named on the
+  // command line.
+  "ignorePatterns": [
+    "*",
+    "!*/",
+    "!**/*.json",
+    "!apps/**/app/**/*.ts",
+    "!apps/**/app/**/*.tsx",
+    "!docs/**/*.mjs",
+    "!docs/**/*.ts",
+    "!docs/**/*.tsx",
+    "!tests/**/*.ts",
+    "!ci/checks/src/**/*.ts",
+    "!packages/**/src/**/*.ts",
+    "!packages/**/src/**/*.tsx",
+    "!contrib/building/examples/**/*.js",
+    "!contrib/building/examples/**/*.mjs",
+    "!contrib/building/examples/**/*.ts",
+    "!contrib/building/examples/**/*.tsx",
+    "!contrib/building/examples/**/*.css",
+    "!contrib/building/examples/**/*.webmanifest",
+    // Agent guides: every AGENTS.md, the rules, the skills and .ai's docs.
+    "!**/AGENTS.md",
+    "!BACKWARD_COMPATIBILITY.md",
+    "!.claude/rules/**/*.md",
+    "!apps/**/docs/*.md",
+    "!packages/**/docs/*.md",
+    "!.claude/skills/**/*.md",
+    "!.ai/README.md",
+    "!.ai/docs/**/*.md",
+    "/.vscode/",
+    "docs/lib/*.generated.ts",
+    "docs/.source/",
+    "packages/database/src/types.ts",
+    "packages/database/src/constants.ts",
+    "**/mcp*/lib/tools/",
+    "**/mcp*/lib/server.ts",
+    "**/mcp*/lib/tool-metadata.json",
+    // One line per operation keeps a changed schema a one-line hunk.
+    "**/mcp*/lib/tool-manifest.digest.json"
+  ],
+  // Agent Markdown is read by a model on every load, so it is formatted for few tokens:
+  // one line per paragraph, and a table wider than printWidth is printed without padding.
+  // Code fences and frontmatter are left as written.
+  "overrides": [
+    {
+      "files": ["**/*.md"],
+      "options": { "proseWrap": "never", "embeddedLanguageFormatting": "off" }
+    }
+  ]
+}

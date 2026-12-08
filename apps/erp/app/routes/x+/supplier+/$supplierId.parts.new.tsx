@@ -3,19 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { fetchAllRecords } from "@carbon/database";
 import { useRouteDialog } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { SupplierPartForm } from "~/modules/items/ui/Item";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "purchasing"
+  const { client, companyId } = await authorize(request, {
+    "purchasing.suppliers": "View"
   });
 
   const { supplierId } = params;
@@ -59,8 +59,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The form posts to the picked item's own create route, so this route has no
-// action; the item decides the type and the inventory unit.
+/**
+ * The form posts to the picked item's own create route, so this route has no
+ * action; the item decides the type and the inventory unit.
+ */
 export default function SupplierNewSupplierPartRoute() {
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("Could not find supplierId");

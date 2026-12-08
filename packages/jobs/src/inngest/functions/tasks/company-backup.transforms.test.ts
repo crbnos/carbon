@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import {
   rewriteDocumentEditRowKeys,
-  rewriteTrackedEntityReceiptRefs
+  rewriteIds,
+  rewritePhotoCaptureImages
 } from "./company-backup.transforms";
 
 describe("rewriteDocumentEditRowKeys", () => {
@@ -50,35 +51,78 @@ describe("rewriteDocumentEditRowKeys", () => {
   });
 });
 
-describe("rewriteTrackedEntityReceiptRefs", () => {
+describe("rewriteIds", () => {
   const rewrite = new Map([
     ["old-receipt", "new-receipt"],
     ["old-line", "new-line"]
   ]);
 
-  it("remaps the receipt and its line, and leaves other attributes", () => {
+  it("rewrites an id as a value, inside a key and deeper down, and nothing else", () => {
     expect(
-      rewriteTrackedEntityReceiptRefs(
-        { Receipt: "old-receipt", "Receipt Line": "old-line", Job: "old-job" },
+      rewriteIds(
+        {
+          Receipt: "old-receipt",
+          "Operation old-line": { at: "2026-01-01", lines: ["old-line"] },
+          Job: "other-job",
+          Unit: 3,
+          Supplier: null
+        },
         rewrite
       )
     ).toEqual({
       Receipt: "new-receipt",
-      "Receipt Line": "new-line",
-      Job: "old-job"
+      "Operation new-line": { at: "2026-01-01", lines: ["new-line"] },
+      Job: "other-job",
+      Unit: 3,
+      Supplier: null
     });
   });
 
-  it("keeps a string a string, and returns no refs as they came", () => {
-    expect(
-      JSON.parse(
-        rewriteTrackedEntityReceiptRefs(
-          JSON.stringify({ "Receipt Line": "old-line" }),
-          rewrite
-        ) as string
-      )
-    ).toEqual({ "Receipt Line": "new-line" });
-    const none = { Job: "old-job" };
-    expect(rewriteTrackedEntityReceiptRefs(none, rewrite)).toBe(none);
+  it("rewrites an id that is part of a text, but not one that only starts it", () => {
+    expect(rewriteIds("receipt:old-line", rewrite)).toBe("receipt:new-line");
+    expect(rewriteIds("receipt:old-line-2", rewrite)).toBe(
+      "receipt:old-line-2"
+    );
+  });
+});
+
+describe("rewritePhotoCaptureImages", () => {
+  const photoCaptures = {
+    keepFullResolution: false,
+    items: [
+      {
+        id: "a",
+        label: "Front",
+        required: true,
+        referenceImagePath: "co_1/parts/x.jpg"
+      },
+      { id: "b", label: "Top", required: false, referenceImagePath: null }
+    ]
+  };
+  const moveCompany = (path: string) => path.replace(/^co_1\//, "co_2/");
+
+  it("moves each reference image to the restored company", () => {
+    expect(rewritePhotoCaptureImages(photoCaptures, moveCompany)).toEqual({
+      ...photoCaptures,
+      items: [
+        { ...photoCaptures.items[0], referenceImagePath: "co_2/parts/x.jpg" },
+        photoCaptures.items[1]
+      ]
+    });
+  });
+
+  it("keeps the shape it was given: a backup holds JSON as text", () => {
+    const text = rewritePhotoCaptureImages(
+      JSON.stringify(photoCaptures),
+      moveCompany
+    );
+    expect(typeof text).toBe("string");
+    expect(JSON.parse(text as string).items[0].referenceImagePath).toBe(
+      "co_2/parts/x.jpg"
+    );
+  });
+
+  it("leaves a step with no photo captures alone", () => {
+    expect(rewritePhotoCaptureImages(null, moveCompany)).toBeNull();
   });
 });

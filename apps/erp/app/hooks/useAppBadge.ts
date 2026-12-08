@@ -14,11 +14,13 @@ const logger = getLogger("erp", "useappbadge");
 // A bulk change (mark all read) broadcasts once per row; count once.
 const RECOUNT_DELAY_MS = 500;
 
-// The installed app's icon badge: the user's unread notifications in every
-// company they work in. The bell counts one company; the icon stands for the
-// whole app, and a push from any company sets it the same way (send-push
-// "count-unread"). Recounted whenever the user's notifications change — the
-// topic carries every company's rows.
+/**
+ * The installed app's icon badge: the user's unread notifications in every
+ * company they work in. The bell counts one company; the icon stands for the
+ * whole app, and a push from any company sets it the same way (send-push
+ * "count-unread"). Recounted whenever the user's notifications change — the
+ * topic carries every company's rows.
+ */
 export function useAppBadge({ userId }: { userId: string }) {
   const { carbon } = useCarbon();
   const shell = useRouteData<{

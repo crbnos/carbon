@@ -26,7 +26,7 @@ Every new enum value of 4a and 4b is in Task 1. Phase 4b adds revenue (Right to 
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-database.md`, `.claude/rules/database-patterns.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/commercial-licensing.md`, `.claude/rules/numeric-precision.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Read `apps/erp/app/modules/sales/AGENTS.md` (Contracts) and `packages/server-functions/AGENTS.md`.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files. Files under `packages/ee/` and `.ee.` files get the commercial header.
@@ -1012,8 +1012,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 1–19
 **Files:**
-- Create: `.claude/rules/project-billing.md` (with `paths:` for `packages/server-functions/src/create-project-billing-invoices/**`, `packages/server-functions/src/generate-contract-billable-items/**`, `packages/ee/src/project-revenue/**`, `packages/utils/src/project-billing.ts`)
-- Modify: `.claude/rules/projects-system.md`, `.claude/rules/commercial-licensing.md` (rollout status: Project revenue)
+- Create: `apps/erp/app/modules/projects/docs/project-billing.md` (with `paths:` for `packages/server-functions/src/create-project-billing-invoices/**`, `packages/server-functions/src/generate-contract-billable-items/**`, `packages/ee/src/project-revenue/**`, `packages/utils/src/project-billing.ts`)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `.claude/rules/commercial-licensing.md` (rollout status: Project revenue)
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` (Contracts: billing lines), `packages/server-functions/AGENTS.md`
 - Modify: `AGENTS.md` (Task Router: a Project billing row)
 - Create: `docs/content/docs/reference/project-billing.mdx`
@@ -1127,7 +1127,7 @@ ls .ai/playbooks/project-billing-phase-4a.md
 - Task 18: the line billing page's items card (Task 16) now links to Projects → Billing (**Review Items**).
 - Task 19: the rates are a table plus a rate modal, not a grid: the modal gains **Bill Rate per Hour** and the table a **Bill Rate** column ("—" when empty). The section heading is now "Rates".
 - Task 19: `LaborCategoriesTable` had no cost rate column. It now shows both the current **Cost Rate** and the current **Bill Rate**, the rate whose `effectiveFrom` is the latest on or before the company's today. `getLaborCategories` embeds the category's rates for it (`laborCategoryRate_category_fkey`).
-- Task 20: the new rule `.claude/rules/project-billing.md` also tracks `packages/jobs/src/invoicing/contract-funding.ts` and the billing UI folders. `packages/jobs/AGENTS.md` (the `recurring-billing` row), the projects and sales module AGENTS.md files, `packages/server-functions/AGENTS.md`, `projects-system.md` (*Contract billing (Phase 4a)*), `commercial-licensing.md` (rollout: Project revenue) and the root Task Router changed. The docs page is `docs/content/docs/reference/project-billing.mdx`, listed after Contracts. `projects.mdx` does not link to it: that page is already over the word limit (run log follow-up).
+- Task 20: the new rule `apps/erp/app/modules/projects/docs/project-billing.md` also tracks `packages/jobs/src/invoicing/contract-funding.ts` and the billing UI folders. `packages/jobs/AGENTS.md` (the `recurring-billing` row), the projects and sales module AGENTS.md files, `packages/server-functions/AGENTS.md`, `projects-system.md` (*Contract billing (Phase 4a)*), `commercial-licensing.md` (rollout: Project revenue) and the root Task Router changed. The docs page is `docs/content/docs/reference/project-billing.mdx`, listed after Contracts. `projects.mdx` does not link to it: that page is already over the word limit (run log follow-up).
 - Task 20: the spec and `projects-system.md` record the decision on the job SQL rows. Rows that `complete_job_to_inventory` and `backflush_job_materials` insert into `projectLedger` get their T&M item from the backfill. `create-project-billing-invoices` runs it before it reads items, so the rows reach the review list on the next invoice run, not at posting. The line billing page already has **Generate Billable Items** (Task 16), so the run log needs no follow-up for it.
 - Task 21: Browser verification deferred. localhost:3000 is a different product, not Carbon. The box stays unticked.
 - Phase 4a is implemented: the spec's status line and *Delivery phases* say so. Phase 4b ships in the same release (the release rule above).

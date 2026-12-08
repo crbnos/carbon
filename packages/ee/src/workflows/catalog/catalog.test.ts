@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { gatePages } from "../definition/catalog";
 import {
   type WorkflowDefinition,
   workflowDefinitionSchema
@@ -75,7 +76,7 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
       "purchaseOrder.status.changed"
     );
     expect(event.id).toBe("purchaseOrder.status.changed");
-    expect(event.permission).toBe("purchasing");
+    expect(event.permission).toBe("purchasing.purchaseOrders");
     expect(event.match).toEqual({
       table: "purchaseOrder",
       operation: "UPDATE",
@@ -89,8 +90,18 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
   });
 
   it("answers for created and deleted, and has no generic updated event", () => {
-    expect(catalog.getEvent("purchaseOrder.created")).toBeDefined();
-    expect(catalog.getEvent("purchaseOrder.deleted")).toBeDefined();
+    const lifecycle = (id: string, operation: string) => ({
+      id,
+      match: { table: "purchaseOrder", operation },
+      outputs: { record: { kind: "entity", of: "purchaseOrder" } },
+      permission: "purchasing.purchaseOrders"
+    });
+    expect(catalog.getEvent("purchaseOrder.created")).toEqual(
+      lifecycle("purchaseOrder.created", "INSERT")
+    );
+    expect(catalog.getEvent("purchaseOrder.deleted")).toEqual(
+      lifecycle("purchaseOrder.deleted", "DELETE")
+    );
     expect(catalog.getEvent("purchaseOrder.updated")).toBeUndefined();
   });
 
@@ -118,10 +129,7 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     );
     expect(action.inputs.purchaseOrder?.required).toBe(true);
     expect(action.inputs.orderDate?.required).toBe(false);
-    expect(action.permission).toEqual({
-      module: "purchasing",
-      action: "update"
-    });
+    expect(action.permission).toEqual({ "purchasing.purchaseOrders": "Edit" });
   });
 
   it("answers with a hand-written action and its route", () => {
@@ -164,10 +172,7 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
       "job.totalScrapQuantity"
     );
     expect(operation.entity).toBe("job");
-    expect(operation.permission).toEqual({
-      module: "production",
-      action: "view"
-    });
+    expect(operation.permission).toEqual({ "production.jobs": "View" });
   });
 
   it("returns undefined for an action or operation it does not know", () => {
@@ -175,11 +180,19 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     expect(catalog.getOperation("job.vibes")).toBeUndefined();
   });
 
-  it("carries the registry permission on every entity", () => {
+  it("gives every entity View on the page of its table", () => {
     expect(need(catalog.getEntity("job"), "job").permission).toEqual({
-      module: "production",
-      action: "view"
+      "production.jobs": "View"
     });
+    expect(
+      gatePages(need(catalog.getEntity("item"), "item").permission ?? {})
+    ).toEqual([
+      "parts.parts",
+      "parts.materials",
+      "parts.tools",
+      "parts.consumables",
+      "parts.services"
+    ]);
   });
 });
 
@@ -221,8 +234,18 @@ describe("createWorkflowCatalog — entity properties", () => {
   it("describes reference-only entities", () => {
     const user = need(catalog.getEntity("user"), "user entity");
     expect(user.properties.email).toEqual({ kind: "primitive", of: "string" });
-    expect(catalog.getEntity("jobOperation")).toBeDefined();
-    expect(catalog.getEntity("location")).toBeDefined();
+    expect(catalog.getEntity("jobOperation")).toMatchObject({
+      name: "jobOperation",
+      display: ["description"],
+      permission: { "production.jobs": "View" },
+      properties: { assignee: { kind: "entity", of: "user" } }
+    });
+    expect(catalog.getEntity("location")).toMatchObject({
+      name: "location",
+      display: ["name"],
+      permission: { "resources.locations": "View" },
+      properties: { name: { kind: "primitive", of: "string" } }
+    });
   });
 });
 
@@ -314,7 +337,7 @@ describe("the per-company overlay", () => {
       createWorkflowCatalog(overlay).getEntity("salesOrder")?.properties;
     expect(properties?.["customFields.cf_1"]).toEqual(t.string);
     // The shipped columns are still there.
-    expect(properties?.status).toBeDefined();
+    expect(properties?.status).toEqual(t.string);
   });
 
   // A customer must not be able to shadow a real column.
@@ -342,7 +365,10 @@ describe("the per-company overlay", () => {
       required: false,
       choices: ["Low", "High"]
     });
-    expect(inputs?.salesOrder).toBeDefined();
+    expect(inputs?.salesOrder).toEqual({
+      type: { kind: "entity", of: "salesOrder" },
+      required: true
+    });
   });
 
   it("returns the customer's own name as the property label", () => {

@@ -4,7 +4,7 @@
 **Research:** .ai/research/quote-lead-time-prediction.md
 **Branch:** nukualofa
 
-Read first: `.claude/rules/scheduling-data-structures.md`, `packages/planning/AGENTS.md`,
+Read first: `packages/planning/docs/scheduling-data-structures.md`, `packages/planning/AGENTS.md`,
 `apps/erp/app/modules/sales/AGENTS.md`, `.claude/rules/date-handling.md`,
 `.claude/rules/numeric-precision.md`, `.ai/lessons.md` (entry "Kysely returns NUMERIC
 as a string", ~line 1011 — `quoteOperation` times and `quoteMaterial.quantity` arrive
@@ -519,7 +519,7 @@ pnpm run lint
 **Depends on:** Task 6
 **Files:**
 - Modify: `packages/locale/locales/*/*.po` via `/translate`
-- Modify: `.claude/rules/scheduling-data-structures.md` — under "Where it lives" add `finite-context.ts` and `quote-lead-time.ts` (`runQuoteLeadTimeWhatIf`: synthetic ops through the pure selector; two contexts, queued vs front-of-queue; `materialReadyAt` floor, unset for jobs); under "Gotchas" note the selector's reservation arrays must be cloned per simulation
+- Modify: `packages/planning/docs/scheduling-data-structures.md` — under "Where it lives" add `finite-context.ts` and `quote-lead-time.ts` (`runQuoteLeadTimeWhatIf`: synthetic ops through the pure selector; two contexts, queued vs front-of-queue; `materialReadyAt` floor, unset for jobs); under "Gotchas" note the selector's reservation arrays must be cloned per simulation
 - Modify: `packages/planning/AGENTS.md` — list the new entry point next to `runExpediteWhatIf`
 - Modify: `apps/erp/app/modules/sales/AGENTS.md` — Quote Line Pricing concept: lead time can be predicted from the schedule (`QuoteLeadTimeModal`, route `$quoteId.$lineId.lead-time.tsx`); the write goes through `onUpdateLeadTimes`
 

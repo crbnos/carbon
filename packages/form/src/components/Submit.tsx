@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useFormState } from "@carbon/form";
 import type { ButtonProps } from "@carbon/react";
 import {
   Button,
@@ -16,10 +15,24 @@ import {
   SHORTCUTS,
   useReportUnsavedChanges
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans } from "@lingui/react/macro";
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import type { FormScope } from "@rvf/react";
+import {
+  useFormScopeOrContext,
+  useFormContext as useRvfFormContext
+} from "@rvf/react";
+import {
+  forwardRef,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState
+} from "react";
 import { useBlocker, useNavigation } from "react-router";
-import { useIsSubmitting } from "../hooks";
+import { InternalFormContext } from "../internal/formContext";
+import { useFormScopeById } from "../internal/formRegistry";
 import { useFormStateContext } from "../internal/formStateContext";
 import {
   isSubmitShortcutOwner,
@@ -28,7 +41,6 @@ import {
   submitShortcutCount,
   unregisterSubmitShortcut
 } from "../internal/submitShortcutRegistry";
-import { useFormContext } from "../userFacingFormContext";
 
 type SubmitProps = Omit<ButtonProps, "shortcut"> & {
   formId?: string;
@@ -49,16 +61,49 @@ export function DefaultDisabledSubmit({
   formId: string;
   isDisabled: boolean;
 }) {
-  const { touchedFields } = useFormContext(formId);
-  const isTouched = Object.keys(touchedFields).length > 0;
+  const isDirty = useRvfFormContext().formState.isDirty;
   return (
-    <Submit formId={formId} isDisabled={!isTouched || isDisabled}>
+    <Submit formId={formId} isDisabled={!isDirty || isDisabled}>
       {children}
     </Submit>
   );
 }
 
 export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
+  (props, ref) => {
+    const isInsideForm = useContext(InternalFormContext) !== null;
+    const scopeById = useFormScopeById(props.formId);
+    if (isInsideForm || scopeById)
+      return <FormSubmit {...props} scope={scopeById} ref={ref} />;
+    // The form this Submit names has not mounted yet.
+    return (
+      <SubmitButton {...props} isSubmitting={false} isDirty={false} ref={ref} />
+    );
+  }
+);
+Submit.displayName = "Submit";
+
+/** A Submit with the state of its form: the one around it, or `scope`. */
+const FormSubmit = forwardRef<
+  HTMLButtonElement,
+  SubmitProps & { scope?: FormScope<unknown> }
+>(({ scope, ...props }, ref) => {
+  const { isSubmitting, isDirty } = useFormScopeOrContext(scope).formState;
+  return (
+    <SubmitButton
+      {...props}
+      isSubmitting={isSubmitting}
+      isDirty={isDirty}
+      ref={ref}
+    />
+  );
+});
+FormSubmit.displayName = "FormSubmit";
+
+const SubmitButton = forwardRef<
+  HTMLButtonElement,
+  SubmitProps & { isSubmitting: boolean; isDirty: boolean }
+>(
   (
     {
       formId,
@@ -66,6 +111,8 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
       isDisabled: isDisabledProp,
       withBlocker = true,
       shortcut = SHORTCUTS.save,
+      isSubmitting,
+      isDirty,
       ...props
     },
     ref
@@ -73,11 +120,8 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
     const formStateCtx = useFormStateContext();
     const isDisabled =
       formStateCtx.isDisabled || formStateCtx.isReadOnly || isDisabledProp;
-    const isSubmitting = useIsSubmitting(formId);
     const transition = useNavigation();
     const isIdle = transition.state === "idle";
-    const formState = useFormState(formId);
-    const isTouched = Object.keys(formState.touchedFields).length > 0;
 
     const innerRef = useRef<HTMLButtonElement | null>(null);
     const setRefs = useCallback(
@@ -107,7 +151,7 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
     }, [shortcutActive]);
 
     // Focus-aware guard: submit the form being edited; never steal keys from
-    // other editable surfaces (lesson .ai/lessons.md:373); on body-focus fire
+    // other editable surfaces; on body-focus fire
     // only when this is the sole active Submit — ambiguity means no-op.
     const shortcutGuard = useCallback((_event: KeyboardEvent) => {
       const el = innerRef.current;
@@ -131,7 +175,7 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
     // on /x posting to /x/settings/company/new) submits via a cross-pathname
     // navigation, which this blocker would otherwise intercept — blocking
     // the save itself behind the Unsaved-changes dialog.
-    const hasUnsavedChanges = withBlocker && isTouched && !isSubmitting;
+    const hasUnsavedChanges = withBlocker && isDirty && !isSubmitting;
     useReportUnsavedChanges(hasUnsavedChanges);
     const blocker = useBlocker(
       ({ currentLocation, nextLocation }) =>
@@ -152,6 +196,7 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
           isDisabled={isDisabled || isSubmitting || !isIdle}
           shortcut={shortcut === false ? undefined : shortcut}
           shortcutGuard={shortcutGuard}
+          data-testid={getTestId("action", "submit")}
           {...props}
         >
           {children}
@@ -187,5 +232,5 @@ export const Submit = forwardRef<HTMLButtonElement, SubmitProps>(
     );
   }
 );
-Submit.displayName = "Submit";
+SubmitButton.displayName = "SubmitButton";
 export default Submit;

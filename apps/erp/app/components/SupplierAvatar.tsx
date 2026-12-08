@@ -4,7 +4,7 @@
 
 import type { AvatarProps } from "@carbon/react";
 import { HStack } from "@carbon/react";
-import { getFaviconUrl } from "@carbon/utils";
+import { getFaviconUrl } from "@carbon/utils/url";
 import { useSuppliers } from "~/stores";
 import Avatar from "./Avatar";
 

@@ -24,9 +24,9 @@ import {
 import { useFetcher, useNavigate } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import { visibleFleetStatuses } from "../../accounting.models";
 import type { getFleetAssets } from "../../accounting.service";
@@ -55,10 +55,6 @@ const FleetAssetsTable = memo(
     const fetcher = useFetcher();
     const permissions = usePermissions();
     const { company } = useUser();
-    const currencyFormatter = useCurrencyFormatter({
-      currency: company.baseCurrencyCode
-    });
-
     const columns = useMemo<ColumnDef<FleetAssetRow>[]>(
       () => [
         {
@@ -126,8 +122,12 @@ const FleetAssetsTable = memo(
         {
           accessorKey: "netBookValue",
           header: t`Net Book Value`,
-          cell: ({ row }) =>
-            currencyFormatter.format(Number(row.original.netBookValue ?? 0)),
+          cell: ({ row }) => (
+            <Money
+              value={Number(row.original.netBookValue ?? 0)}
+              currency={company.baseCurrencyCode}
+            />
+          ),
           meta: {
             icon: <LuCircleDollarSign />
           }
@@ -148,7 +148,7 @@ const FleetAssetsTable = memo(
           }
         }
       ],
-      [currencyFormatter, t]
+      [t, company.baseCurrencyCode]
     );
 
     const renderContextMenu = useCallback(
@@ -157,13 +157,13 @@ const FleetAssetsTable = memo(
         if (!id) return null;
         const onBooks = isOnBooks(row);
         const isOutOfService = Boolean(row.outOfServiceSince);
-        const canUpdate = permissions.can("update", "accounting");
-        const canCreate = permissions.can("create", "accounting");
+        const canUpdate = permissions.has({ "accounting.assets": "Edit" });
+        const canCreate = permissions.has({ "accounting.assets": "Create" });
 
         return (
           <>
             <MenuItem
-              disabled={!permissions.can("view", "accounting")}
+              disabled={!permissions.has({ "accounting.assets": "View" })}
               onClick={() => navigate(path.to.fixedAsset(id))}
             >
               <MenuIcon icon={<LuPencil />} />
@@ -171,7 +171,9 @@ const FleetAssetsTable = memo(
             </MenuItem>
             {row.fleetStatus === "Available" && (
               <MenuItem
-                disabled={!permissions.can("create", "sales")}
+                disabled={
+                  !permissions.has({ "sales.rentalAgreements": "Create" })
+                }
                 onClick={() =>
                   navigate(`${path.to.newRentalAgreement}?fixedAssetId=${id}`)
                 }

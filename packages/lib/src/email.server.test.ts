@@ -2,209 +2,192 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import nodemailer from "nodemailer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deliverEmail, mailSettings, smtpOptions } from "./email.server";
 
-const createTransport = vi.fn();
-const sendMail = vi.fn();
+type MailEnv = Parameters<typeof mailSettings>[0];
 
-vi.mock("nodemailer", () => ({
-  default: { createTransport }
-}));
-
-// The real @carbon/env throws at import on unrelated required vars; mirror just
-// the SMTP accessors, reading process.env lazily so vi.stubEnv applies.
-vi.mock("@carbon/env", () => ({
-  get SINGLE_TENANT() {
-    return process.env.TENANT_TYPE === "single";
-  },
-  get SMTP_FROM() {
-    return process.env.SMTP_FROM || undefined;
-  },
-  get SMTP_HOST() {
-    return process.env.SMTP_HOST || undefined;
-  },
-  get SMTP_PASSWORD() {
-    return process.env.SMTP_PASSWORD || undefined;
-  },
-  get SMTP_PORT() {
-    return Number(process.env.SMTP_PORT ?? 587);
-  },
-  get SMTP_USER() {
-    return process.env.SMTP_USER || undefined;
-  }
-}));
-
-// @carbon/env reads process.env at import time, so each test stubs env and
-// re-imports the module fresh.
-const loadMailer = async () => {
-  vi.resetModules();
-  return import("./email.server");
-};
-
-describe("sendEmail", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    createTransport.mockReturnValue({ sendMail });
-    sendMail.mockResolvedValue({ messageId: "msg-1" });
-    for (const key of [
-      "SMTP_HOST",
-      "SMTP_PORT",
-      "SMTP_USER",
-      "SMTP_PASSWORD",
-      "SMTP_FROM",
-      "RESEND_API_KEY",
-      "RESEND_DOMAIN"
-    ]) {
-      vi.stubEnv(key, "");
-      Reflect.deleteProperty(process.env, key);
-    }
+describe("mailSettings", () => {
+  const base = (overrides: Partial<MailEnv> = {}): MailEnv => ({
+    SMTP_PORT: 587,
+    ...overrides
   });
+  const ownServer = {
+    SMTP_HOST: "mail.example.com",
+    SMTP_USER: "user",
+    SMTP_PASSWORD: "pass"
+  };
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("uses implicit TLS on port 465", async () => {
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    vi.stubEnv("SMTP_PORT", "465");
-    vi.stubEnv("SMTP_USER", "user");
-    vi.stubEnv("SMTP_PASSWORD", "pass");
-
-    const { sendEmail } = await loadMailer();
-    await sendEmail({ to: "a@b.com", subject: "hi", text: "hello" });
-
-    expect(createTransport).toHaveBeenCalledWith({
+  it.each([
+    [587, false],
+    [25, false],
+    [465, true]
+  ])("sends through the server's SMTP on port %i", (port, secure) => {
+    expect(mailSettings(base({ ...ownServer, SMTP_PORT: port }))).toEqual({
       host: "mail.example.com",
+      port,
+      secure,
+      user: "user",
+      pass: "pass"
+    });
+  });
+
+  it("falls back to Resend's SMTP when only RESEND_API_KEY is set", () => {
+    expect(mailSettings(base({ RESEND_API_KEY: "re_123" }))).toEqual({
+      host: "smtp.resend.com",
       port: 465,
       secure: true,
-      requireTLS: false,
-      auth: { user: "user", pass: "pass" }
+      user: "resend",
+      pass: "re_123"
     });
   });
 
-  it("uses STARTTLS (secure: false) on port 587, required when authenticated", async () => {
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    vi.stubEnv("SMTP_PORT", "587");
-    vi.stubEnv("SMTP_USER", "user");
-    vi.stubEnv("SMTP_PASSWORD", "pass");
-
-    const { sendEmail } = await loadMailer();
-    await sendEmail({ to: "a@b.com", subject: "hi", text: "hello" });
-
-    expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ port: 587, secure: false, requireTLS: true })
+  it("prefers the server's SMTP over Resend when both are set", () => {
+    const settings = mailSettings(
+      base({ ...ownServer, RESEND_API_KEY: "re_123" })
     );
+    expect(settings?.host).toBe("mail.example.com");
   });
 
-  it("allows plaintext for an unauthenticated relay", async () => {
-    vi.stubEnv("SMTP_HOST", "relay.internal");
-    vi.stubEnv("SMTP_PORT", "25");
-
-    const { sendEmail } = await loadMailer();
-    await sendEmail({ to: "a@b.com", subject: "hi", text: "hello" });
-
-    expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ requireTLS: false, auth: undefined })
-    );
+  it("sends nothing when neither is set", () => {
+    expect(mailSettings(base({ SMTP_USER: "user" }))).toBeNull();
   });
+});
 
-  it("defaults from to SMTP_FROM and returns the message id", async () => {
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    vi.stubEnv("SMTP_FROM", "Acme <mail@acme.com>");
-
-    const { sendEmail } = await loadMailer();
-    const result = await sendEmail({
-      to: "a@b.com",
-      subject: "hi",
-      html: "<p/>"
-    });
-
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ from: "Acme <mail@acme.com>", to: "a@b.com" })
-    );
-    expect(result).toEqual({ data: { id: "msg-1" }, error: null });
-  });
-
-  it("falls back to Resend SMTP when only RESEND_API_KEY is set", async () => {
-    vi.stubEnv("RESEND_API_KEY", "re_123");
-
-    const { sendEmail } = await loadMailer();
-    await sendEmail({ to: "a@b.com", subject: "hi", text: "hello" });
-
-    expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        host: "smtp.resend.com",
+describe("smtpOptions", () => {
+  const server = { host: "mail.example.com", port: 587 };
+  const login = { user: "user", pass: "pass" };
+  it.each([
+    [
+      "requires STARTTLS before it sends a password",
+      { ...server, secure: false, ...login },
+      { ...server, secure: false, requireTLS: true, auth: login }
+    ],
+    [
+      "needs no STARTTLS under implicit TLS",
+      { host: "mail.example.com", port: 465, secure: true, ...login },
+      {
+        host: "mail.example.com",
         port: 465,
         secure: true,
-        auth: { user: "resend", pass: "re_123" }
+        requireTLS: false,
+        auth: login
+      }
+    ],
+    [
+      "allows plaintext to a relay that takes no password",
+      { ...server, secure: false, user: "user" },
+      { ...server, secure: false, requireTLS: false, auth: undefined }
+    ]
+  ])("%s", (_, config, expected) => {
+    expect(smtpOptions(config)).toEqual(expected);
+  });
+});
+
+describe("deliverEmail", () => {
+  it("hands over the whole message, attachments as base64, and answers its id", async () => {
+    const sent: unknown[] = [];
+    const transport = nodemailer.createTransport({ streamTransport: true });
+    transport.use("compile", (mail, done) => {
+      sent.push(mail.data);
+      done();
+    });
+    const result = await deliverEmail(transport, {
+      from: "Acme <mail@acme.com>",
+      to: "a@b.com",
+      cc: ["c@b.com"],
+      bcc: "d@b.com",
+      replyTo: "sales@acme.com",
+      subject: "hi",
+      html: "<p/>",
+      headers: { "X-Carbon": "1" },
+      attachments: [{ filename: "q.pdf", content: "cGRm" }]
+    });
+    expect(result).toEqual({
+      data: { id: expect.stringContaining("@acme.com") },
+      error: null
+    });
+    expect(sent).toEqual([
+      expect.objectContaining({
+        from: "Acme <mail@acme.com>",
+        to: "a@b.com",
+        cc: ["c@b.com"],
+        bcc: "d@b.com",
+        replyTo: "sales@acme.com",
+        subject: "hi",
+        html: "<p/>",
+        headers: { "X-Carbon": "1" },
+        attachments: [
+          { filename: "q.pdf", content: "cGRm", encoding: "base64" }
+        ]
       })
-    );
+    ]);
   });
 
-  it("prefers SMTP_* over the Resend fallback when both are set", async () => {
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    vi.stubEnv("RESEND_API_KEY", "re_123");
-
-    const { sendEmail } = await loadMailer();
-    await sendEmail({ to: "a@b.com", subject: "hi", text: "hello" });
-
-    expect(createTransport).toHaveBeenCalledWith(
-      expect.objectContaining({ host: "mail.example.com" })
-    );
-  });
-
-  it("reports server mail as configured by SMTP_HOST only", async () => {
-    vi.stubEnv("TENANT_TYPE", "single");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(false);
-    // The legacy shared Resend account never carries companies' documents.
-    vi.stubEnv("RESEND_API_KEY", "re_123");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(false);
-    vi.stubEnv("RESEND_API_KEY", "");
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(true);
-  });
-
-  it("offers server mail only on a single-tenant deployment", async () => {
-    // Multi-tenant (Carbon Cloud, and the default): the server's mail is
-    // Carbon's, shared by every customer.
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(false);
-    vi.stubEnv("TENANT_TYPE", "multi");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(false);
-    vi.stubEnv("TENANT_TYPE", "single");
-    expect((await loadMailer()).SERVER_MAIL_CONFIGURED).toBe(true);
-  });
-
-  it("no-ops without error when nothing is configured", async () => {
-    const { sendEmail } = await loadMailer();
-    const result = await sendEmail({ to: "a@b.com", subject: "hi", text: "x" });
-
-    expect(result).toEqual({ data: null, error: null });
-    expect(createTransport).not.toHaveBeenCalled();
-    expect(sendMail).not.toHaveBeenCalled();
-  });
-
-  it("returns the error instead of throwing when the transport fails", async () => {
-    vi.stubEnv("SMTP_HOST", "mail.example.com");
-    sendMail.mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
-
-    const { sendEmail } = await loadMailer();
-    const result = await sendEmail({ to: "a@b.com", subject: "hi", text: "x" });
-
+  it("returns the error instead of throwing when the server cannot be reached", async () => {
+    const transport = nodemailer.createTransport({
+      host: "127.0.0.1",
+      port: 1
+    });
+    const result = await deliverEmail(transport, {
+      to: "a@b.com",
+      subject: ""
+    });
     expect(result.data).toBeNull();
-    expect(result.error?.message).toBe("connect ECONNREFUSED");
+    expect(result.error?.message).toContain("ECONNREFUSED");
+  });
+});
+
+describe("the server's mail settings", () => {
+  // Read once, at import.
+  async function load(env: Record<string, string>) {
+    const unset = {
+      SMTP_HOST: "",
+      SMTP_FROM: undefined,
+      RESEND_API_KEY: "",
+      RESEND_DOMAIN: undefined,
+      TENANT_TYPE: ""
+    };
+    for (const [name, value] of Object.entries({ ...unset, ...env })) {
+      vi.stubEnv(name, value);
+    }
+    vi.resetModules();
+    return import("./email.server");
+  }
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  // On a multi-tenant deployment (Carbon Cloud, and the default) the server's
+  // mail is Carbon's, shared by every customer; so is the legacy Resend account.
+  it.each([
+    [true, { TENANT_TYPE: "single", SMTP_HOST: "mail.example.com" }],
+    [false, { TENANT_TYPE: "multi", SMTP_HOST: "mail.example.com" }],
+    [false, { SMTP_HOST: "mail.example.com" }],
+    [false, { TENANT_TYPE: "single" }],
+    [false, { TENANT_TYPE: "single", RESEND_API_KEY: "re_123" }]
+  ])("SERVER_MAIL_CONFIGURED is %s with %o", async (configured, env) => {
+    expect((await load(env)).SERVER_MAIL_CONFIGURED).toBe(configured);
   });
 
-  it("derives EMAIL_DOMAIN from the from-address", async () => {
-    vi.stubEnv("SMTP_FROM", "Acme <mail@acme.com>");
-    expect((await loadMailer()).EMAIL_DOMAIN).toBe("acme.com");
+  it.each([
+    ["Acme <mail@acme.com>", "acme.com", { SMTP_FROM: "Acme <mail@acme.com>" }],
+    [
+      "Carbon <no-reply@legacy.dev>",
+      "legacy.dev",
+      { RESEND_DOMAIN: "legacy.dev" }
+    ],
+    ["Carbon <no-reply@carbon.ms>", "carbon.ms", {}]
+  ])("sends from %s", async (from, domain, env) => {
+    const mail = await load(env);
+    expect(mail.DEFAULT_FROM).toBe(from);
+    expect(mail.EMAIL_DOMAIN).toBe(domain);
+  });
 
-    vi.stubEnv("SMTP_FROM", "");
-    Reflect.deleteProperty(process.env, "SMTP_FROM");
-    vi.stubEnv("RESEND_DOMAIN", "legacy.dev");
-    expect((await loadMailer()).EMAIL_DOMAIN).toBe("legacy.dev");
-
-    Reflect.deleteProperty(process.env, "RESEND_DOMAIN");
-    expect((await loadMailer()).EMAIL_DOMAIN).toBe("carbon.ms");
+  it("skips the send, without an error, when nothing is configured", async () => {
+    const { sendEmail } = await load({});
+    expect(
+      await sendEmail({ to: "a@b.com", subject: "hi", text: "x" })
+    ).toEqual({ data: null, error: null });
   });
 });

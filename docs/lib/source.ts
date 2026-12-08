@@ -7,17 +7,17 @@ import { loader } from "fumadocs-core/source";
 
 export const source = loader({
   baseUrl: "/docs",
-  source: docs.toFumadocsSource(),
+  source: docs.toFumadocsSource()
 });
 
 export const guideSource = loader({
   baseUrl: "/guides",
-  source: guide.toFumadocsSource(),
+  source: guide.toFumadocsSource()
 });
 
 export const changelogSource = loader({
   baseUrl: "/changelog",
-  source: changelog.toFumadocsSource(),
+  source: changelog.toFumadocsSource()
 });
 
 // Newest first by frontmatter `date`; filename order breaks ties.

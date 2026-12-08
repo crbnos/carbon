@@ -28,99 +28,125 @@ import {
   REQUIRED_ACTIONS_PAGING,
   RISKS_PAGING
 } from "~/modules/quality/quality.service";
+import { exportName } from "./export-names.server";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
-// The quality loaders do not bypass RLS, so their lists keep the RLS client
-// and `role: "employee"`.
+// The quality loaders do not bypass RLS, so their lists keep the RLS client.
 
 export const issuesList = searchList({
   key: "issues",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.issues": "View" },
   paging: ISSUES_PAGING,
   service: getIssues
 });
 
 export const qualityActionsList = searchList({
   key: "quality-actions",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.actions": "View" },
   paging: QUALITY_ACTIONS_PAGING,
   service: getQualityActions
 });
 
 export const gaugeCalibrationRecordsList = searchList({
   key: "gauge-calibration-records",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.records": "View" },
   paging: GAUGE_CALIBRATION_RECORDS_PAGING,
   service: getGaugeCalibrationRecords
 });
 
 export const qualityDocumentsList = searchList({
   key: "quality-documents",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.qualityDocuments": "View" },
   paging: QUALITY_DOCUMENTS_PAGING,
-  service: getQualityDocuments
+  service: getQualityDocuments,
+  exportValues: {
+    versions: (row) => {
+      const count = Array.isArray(row.versions) ? row.versions.length : 0;
+      return `${count} Version${count === 1 ? "" : "s"}`;
+    }
+  }
 });
 
 export const gaugesList = searchList({
   key: "gauges",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.gauges": "View" },
   paging: GAUGES_PAGING,
   service: getGauges
 });
 
 export const gaugeTypesList = searchList({
   key: "gauge-types",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.gaugeTypes": "View" },
   paging: GAUGE_TYPES_PAGING,
   service: getGaugeTypes
 });
 
 export const inspectionPlansList = searchList({
   key: "inspection-plans",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.inspectionPlans": "View" },
   paging: INSPECTION_PLAN_PARTS_PAGING,
   service: getInspectionPlanParts,
   // The column joins the plans' names; the view's `planNames` is for search.
+  exportNames: { itemPostingGroupId: "itemPostingGroup" },
   exportValues: {
-    planNames: (row) => row.plans.map((plan) => plan.name).join(", ")
+    planNames: (row) => row.plans.map((plan) => plan.name).join(", "),
+    tags: (row) => (row.tags?.length ? row.tags.join(", ") : null)
   }
 });
 
 export const inspectionsList = searchList({
   key: "inspections",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.inspections": "View" },
   paging: INSPECTIONS_PAGING,
   service: getInspections,
-  params: { status: "status", source: "source" }
+  params: { status: "status", source: "source" },
+  exportNames: {
+    itemReadableIdWithRevision: { source: "item", from: "itemId" }
+  },
+  exportValues: {
+    itemId: (row) =>
+      exportName(row, "itemReadableIdWithRevision") ??
+      row.itemReadableId ??
+      null,
+    itemName: (row) => row.item?.name ?? null,
+    sourceDocument: (row) =>
+      row.sourceDocumentReadableId ?? row.sourceDocument ?? null,
+    workCenterId: (row) => row.workCenter?.name ?? null
+  }
 });
 
 export const issueTypesList = searchList({
   key: "issue-types",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.issueTypes": "View" },
   paging: ISSUE_TYPES_PAGING,
   service: getIssueTypes
 });
 
 export const issueWorkflowsList = searchList({
   key: "issue-workflows",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.issueWorkflows": "View" },
   paging: ISSUE_WORKFLOWS_PAGING,
   service: getIssueWorkflows
 });
 
 export const requiredActionsList = searchList({
   key: "required-actions",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.actionTypes": "View" },
   paging: REQUIRED_ACTIONS_PAGING,
   service: getRequiredActions
 });
 
 export const risksList = searchList({
   key: "risks",
-  permission: { view: "quality", role: "employee" },
+  gate: { "quality.risks": "View" },
   paging: RISKS_PAGING,
-  service: getRisks
+  service: getRisks,
+  exportNames: {
+    itemId: "item",
+    itemName: { source: "itemName", from: "itemId" }
+  },
+  exportValues: { workCenterId: (row) => row.workCenterName }
 });
 
 export const qualityLists: Record<string, ListDefinition> = {

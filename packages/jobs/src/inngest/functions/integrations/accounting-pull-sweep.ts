@@ -16,7 +16,7 @@ import {
   type SyncContext
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 /**
  * Generic accounting pull sweep — the correctness guarantee behind every
  * provider's inbound sync (webhooks, where a provider supports them, are

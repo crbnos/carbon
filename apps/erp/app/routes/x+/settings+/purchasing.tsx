@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { storage } from "@carbon/files";
 import {
@@ -30,7 +29,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
@@ -50,12 +49,10 @@ import {
   purchasePriceUpdateTimingTypes,
   purchasePriceUpdateTimingValidator,
   settingsToggle,
+  supplierPartNumberDisplaySettingsValidator,
   supplierQuoteNotificationValidator
 } from "~/modules/settings/settings.models";
-import {
-  getAccountsPayableBillingAddress,
-  getCompanySettings
-} from "~/modules/settings/settings.service";
+import { PartNumbersCard } from "~/modules/settings/ui/PartNumbers/PartNumbersCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -65,14 +62,14 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId, api } = await authorize(request, {
+    "settings.purchasing": "View"
   });
 
   const [companySettings, apBillingAddress, defaultAttachmentsResult] =
     await Promise.all([
-      getCompanySettings(client, companyId),
-      getAccountsPayableBillingAddress(client, companyId),
+      api.settings.getCompanySettings({}),
+      api.settings.getAccountsPayableBillingAddress({}),
       storage(client)
         .company(companyId)
         .list(`${companyId}/default-attachments/company`)
@@ -135,13 +132,18 @@ const purchasingSettingsForm = z.discriminatedUnion("intent", [
     .extend({ intent: z.literal("emails") })
     .transform(({ defaultSupplierCc }) => ({
       defaultSupplierCc: defaultSupplierCc ?? []
+    })),
+  supplierPartNumberDisplaySettingsValidator
+    .extend({ intent: z.literal("supplierPartNumberDisplay") })
+    .transform(({ supplierPartNumberDisplay }) => ({
+      supplierPartNumberDisplay
     }))
 ]);
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(purchasingSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updatePurchasingSettings(input.data);
 }
 
@@ -462,6 +464,7 @@ export default function PurchasingSettingsRoute() {
                 </span>
               </VStack>
               <Switch
+                aria-label={t`Attach Part Files Automatically`}
                 checked={includeSupplierPartFiles}
                 onCheckedChange={handleIncludeSupplierPartFilesToggle}
                 disabled={toggleFetcher.state !== "idle"}
@@ -580,6 +583,7 @@ export default function PurchasingSettingsRoute() {
                 </span>
               </VStack>
               <Switch
+                aria-label={t`Require a Promised Date to Finalize Purchase Orders`}
                 checked={requirePromisedDate}
                 onCheckedChange={handleRequirePromisedDateToggle}
                 disabled={toggleFetcher.state !== "idle"}
@@ -737,6 +741,11 @@ export default function PurchasingSettingsRoute() {
             </ValidatedForm>
           </Card>
         )}
+
+        <PartNumbersCard
+          party="supplier"
+          value={companySettings.supplierPartNumberDisplay}
+        />
 
         <SettingsSectionHeader>
           <Trans>Automatic Updates</Trans>

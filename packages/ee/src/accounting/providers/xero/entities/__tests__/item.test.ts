@@ -2,17 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import type { Accounting } from "../../../../core/types";
-import type { Xero } from "../../models";
-import { ItemSyncer } from "../item";
-
-// The still-tracked warning is the only thing that tells an operator to
-// untrack the item in Xero, so the test reads what the logger was given.
-const { loggerWarning } = vi.hoisted(() => ({ loggerWarning: vi.fn() }));
-vi.mock("@carbon/logger", () => ({
-  getLogger: () => ({ warning: loggerWarning })
-}));
+import { buildXeroItem } from "../item";
 
 /**
  * Xero items are pushed NON-TRACKED so the provider never books inventory
@@ -40,53 +32,32 @@ const item = (overrides: Partial<Accounting.Item> = {}): Accounting.Item =>
     ...overrides
   }) as unknown as Accounting.Item;
 
-function makeItemSyncer(
-  remoteId: string | null,
-  remote?: Partial<Xero.Item> | null
-) {
-  const syncer = new ItemSyncer({
-    database: {} as never,
-    companyId: "company-1",
-    provider: { id: "xero" } as never,
-    config: { enabled: true, direction: "two-way", owner: "carbon" },
-    entityType: "item"
-  });
-  (syncer as unknown as Record<string, unknown>).getRemoteId = async () =>
-    remoteId;
-  (syncer as unknown as Record<string, unknown>).fetchRemote = async () =>
-    remote ?? null;
-  return syncer as unknown as {
-    mapToRemote(local: Accounting.Item): Promise<Xero.Item>;
-  };
-}
-
-describe("Xero ItemSyncer.mapToRemote (non-tracked representation)", () => {
-  it("forces IsTrackedAsInventory: false on create", async () => {
-    const payload = await makeItemSyncer(null).mapToRemote(item());
-    expect(payload.IsTrackedAsInventory).toBe(false);
-    expect(payload.Code).toBe("WIDGET-1");
-  });
-
-  it("omits IsTrackedAsInventory on update (non-tracked remote)", async () => {
-    const payload = await makeItemSyncer("xero-item-1", {
-      ItemID: "xero-item-1",
+it("forces a new item non-tracked", () => {
+  expect(buildXeroItem(item(), null, null)).toEqual({
+    payload: {
+      ItemID: null,
+      Code: "WIDGET-1",
+      Name: "Widget",
+      Description: "A widget",
+      IsPurchased: true,
+      IsSold: true,
+      PurchaseDetails: { UnitPrice: 10 },
+      SalesDetails: { UnitPrice: 25 },
       IsTrackedAsInventory: false
-    }).mapToRemote(item());
-    expect("IsTrackedAsInventory" in payload).toBe(false);
-  });
-
-  it("warns (and still omits the field) when the remote item is still tracked", async () => {
-    loggerWarning.mockClear();
-
-    const payload = await makeItemSyncer("xero-item-1", {
-      ItemID: "xero-item-1",
-      IsTrackedAsInventory: true
-    }).mapToRemote(item());
-
-    expect("IsTrackedAsInventory" in payload).toBe(false);
-    expect(loggerWarning).toHaveBeenCalledWith(
-      expect.stringContaining("still tracked as inventory"),
-      expect.anything()
-    );
+    },
+    stillTracked: false
   });
 });
+
+it.each([
+  ["not tracked", { IsTrackedAsInventory: false }, false],
+  ["still tracked", { IsTrackedAsInventory: true }, true],
+  ["unreadable", null, false]
+])(
+  "leaves tracking out of an update, and says when Xero's item is %s",
+  (_, remote, stillTracked) => {
+    const update = buildXeroItem(item(), "xero-item-1", remote);
+    expect(update.payload).not.toHaveProperty("IsTrackedAsInventory");
+    expect(update.stillTracked).toBe(stillTracked);
+  }
+);

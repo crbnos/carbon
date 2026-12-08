@@ -15,7 +15,7 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -160,7 +160,7 @@ const ConsumableForm = ({
                     }
                     value={id}
                     onChange={onIdChange}
-                    isDisabled={loading}
+                    isReadOnly={loading}
                     isUppercase={!allowLowercaseItemIds}
                     autoFocus
                   />
@@ -228,8 +228,8 @@ const ConsumableForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.can("update", "parts")
-                    : !permissions.can("create", "parts")
+                    ? !permissions.has({ "parts.consumables": "Edit" })
+                    : !permissions.has({ "parts.consumables": "Create" })
                 }
               >
                 <Trans>Save</Trans>

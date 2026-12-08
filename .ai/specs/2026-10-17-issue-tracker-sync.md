@@ -464,7 +464,7 @@ in line with the minimal-UI rule for projects.
 | Existing installs have no subscription until a link or a webhook converges it | Med | The inbound job and every link route converge. Document it in the integration's setup text. |
 | Jira workflows refuse a transition | Med | The handler pushes the remaining fields, records the refusal in the step output, and keeps the old snapshot for the status, so the next change retries. |
 | Removing the route pushes before Phase 1 is complete leaves a gap | Med | Phase 1 removes them in the same PR that adds the handler. |
-| `api+/assign.ts` checks no module permission (`requirePermissions(request, {})`) | Med | Out of scope: RBAC changes need their own approval. Record it in `.claude/rules/linear-integration.md` Known gaps. |
+| `api+/assign.ts` checks no module permission (`requirePermissions(request, {})`) | Med | Out of scope: RBAC changes need their own approval. Record it in `packages/ee/src/linear/AGENTS.md` Known gaps. |
 | Inbound writes set no `updatedBy` | Low | Unchanged from today. The audit log shows the service role. |
 
 ## Open Questions
@@ -490,6 +490,6 @@ Questions found while writing the spec:
 - 2026-10-19: The element dialogs move beside "Add line" in the Plan section (header only for a Parameter); the service order work page shows them too. Link Existing lists recent issues on open; Create New prefills the record's title and description. The dialog trigger no longer nests a button in a button.
 - 2026-10-19: Self-review fixes. A first sync never writes an empty value over a real one (`firstSyncOutbound` / `firstSyncInbound`); this also covers links made before snapshots. Link and create routes queue the push (`issue-sync-push`) under the per-company key instead of pushing inline. `hashText` sorts keys (JSONB). Jira skips a same-category transition and retries a refused update field by field. Pushes skip inactive trackers; lock reads fail closed. The element back-link title uses `project.identifier`.
 - 2026-10-19: Phase 2 implemented. The element dialogs sit in the element page header (the loader reads the links). The create form's title stays a required user field; the server sets no default from the element name.
-- 2026-10-19: Phases 0 and 1 implemented. Engine in `packages/ee/src/issue-sync/`; rule `.claude/rules/issue-sync.md`. Link and create go through `linkExistingIssue` / `linkNewIssue`; a linked record's existing description goes to the issue on link.
+- 2026-10-19: Phases 0 and 1 implemented. Engine in `packages/ee/src/issue-sync/`; rule `packages/ee/src/issue-sync/AGENTS.md`. Link and create go through `linkExistingIssue` / `linkNewIssue`; a linked record's existing description goes to the issue on link.
 - 2026-10-17: Planning corrections. Defects 8 and 9 added. Outbound defects 2, 3 and 5 move to Phase 1. The element dialog triggers move to the header row (the sibling's `headerExtras`). `pickStateForGroup` replaces `defaultStateOfGroup`. Description snapshots are hashes. Link pulls first; create pushes first.
 - 2026-10-17: Created. Research in `.ai/research/issue-tracker-sync.md`. The user resolved Q1–Q10. Q9 and Q10 came up while writing the spec.

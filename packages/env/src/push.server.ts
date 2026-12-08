@@ -4,7 +4,7 @@
 
 /// <reference types="node" />
 import { createECDH, hkdfSync } from "node:crypto";
-import { SUPPORT_EMAIL } from "@carbon/utils";
+import { SUPPORT_EMAIL } from "@carbon/utils/const";
 import { getAppUrl, SESSION_SECRET } from "./index";
 
 export type VapidDetails = {

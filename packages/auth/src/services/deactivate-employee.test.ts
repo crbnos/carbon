@@ -2,183 +2,176 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { testRedis } from "../../../kv/src/redis-test-fixture";
+import { recordedLogs, recordLogs } from "../../../logger/src/log-test-fixture";
+import { getCarbonServiceRole } from "../lib/supabase/client.server";
 import { apiKeyCacheKey } from "./api-key.server";
 import {
   deactivateEmployee,
   deactivateUser,
-  deleteUserApiKeys
+  deleteUserApiKeys,
+  getPermissionCacheKey
 } from "./users.server";
 
-// Import-safety: the module builds a Supabase client at import.
-vi.hoisted(() => {
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
+// What it takes from the database is in the ERP's database tests
+// (deactivate-user.test.ts).
+
+const grants = [
+  { module: "Inventory", page: null, level: "Edit" },
+  { module: "Sales", page: "sales.quotes", level: "None" }
+];
+
+/** The status of PostgREST's answer to the delete of the person's grants. */
+let deleteStatus = 204;
+
+beforeEach(async () => {
+  recordLogs();
+  await testRedis.flushall();
+  deleteStatus = 204;
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const table = new URL(request.url).pathname.replace("/rest/v1/", "");
+      if (request.method !== "GET") {
+        const status = table === "permission" ? deleteStatus : 204;
+        return status === 204
+          ? new Response(null, { status })
+          : Response.json({ message: "refused" }, { status });
+      }
+      return Response.json(
+        table === "permission"
+          ? grants
+          : table === "userPermission"
+            ? { permissions: {} }
+            : []
+      );
+    }
+  );
 });
 
-afterAll(() => vi.unstubAllEnvs());
+afterEach(() => vi.unstubAllGlobals());
 
-// Redis as an in-memory map.
-const kv = vi.hoisted(() => new Map<string, string>());
-vi.mock("@carbon/kv", () => ({
-  redis: {
-    get: async (key: string) => kv.get(key) ?? null,
-    set: async (key: string, value: string) => {
-      kv.set(key, value);
-      return "OK";
-    },
-    del: async (key: string) => Number(kv.delete(key))
-  }
-}));
-
-const USER = "usr_1";
-const COMPANY = "cmp_1";
-const OTHER_COMPANY = "cmp_2";
-
-type Op = { table: string; op: string; payload?: unknown };
-
-let ops: Op[];
-
-/**
- * Minimal stand-in for the Supabase client: every builder method returns the
- * same object so calls chain, and the object is awaitable so `Promise.all` over
- * a list of builders resolves. Each terminal verb is recorded so a test can
- * assert on which tables were written and how.
- */
-function makeClient(reads: Record<string, unknown>) {
-  const builder = (table: string) => {
-    const record = (op: string, payload?: unknown) => {
-      ops.push({ table, op, payload });
-      return chain;
-    };
-
-    const chain: Record<string, unknown> = {
-      select: () => chain,
-      eq: () => chain,
-      in: () => chain,
-      update: (payload: unknown) => record("update", payload),
-      delete: () => record("delete"),
-      insert: (payload: unknown) => record("insert", payload),
-      upsert: (payload: unknown) => record("upsert", payload),
-      maybeSingle: () => Promise.resolve(reads[table] ?? { data: null }),
-      single: () => Promise.resolve(reads[table] ?? { data: null }),
-      then: (resolve: (value: unknown) => unknown) =>
-        resolve(reads[table] ?? { data: null, error: null })
-    };
-
-    return chain;
-  };
-
-  return { from: (table: string) => builder(table) };
-}
-
-beforeEach(() => {
-  ops = [];
-  kv.clear();
-});
+const deactivate = () =>
+  deactivateEmployee(
+    getCarbonServiceRole(),
+    "usr_1",
+    "cmp_1",
+    "usr_admin",
+    "203.0.113.7"
+  );
+const auditEvents = () =>
+  recordedLogs().filter((record) => "authEvent" in record.properties);
 
 describe("deactivateEmployee", () => {
-  const client = () =>
-    makeClient({
-      userPermission: {
-        data: { permissions: { parts_view: [COMPANY, OTHER_COMPANY] } },
-        error: null
-      },
-      group: { data: [{ id: "grp_1" }], error: null }
-    }) as any;
-
-  it("keeps the employeeJob row so org placement survives", async () => {
-    await deactivateEmployee(client(), USER, COMPANY);
-
-    // Deleting employeeJob made deactivation lossy: title, start date, department, shift, manager, location, tags and custom
-    // fields cannot be reconstructed when the person is re-invited.
-    expect(ops.filter((o) => o.table === "employeeJob")).toEqual([]);
+  it("records the person's grants it deletes in the audit event", async () => {
+    await deactivate();
+    expect(auditEvents().map((record) => record.properties)).toEqual([
+      {
+        authEvent: "role_changed",
+        outcome: "success",
+        actor: "usr_admin",
+        targetUserId: "usr_1",
+        companyId: "cmp_1",
+        ip: "203.0.113.7",
+        beforeRole: "employee",
+        afterRole: null,
+        reason: "deactivate",
+        before: grants,
+        after: [],
+        revoked: grants
+      }
+    ]);
   });
 
-  it("still removes everything that grants access", async () => {
-    const result = await deactivateEmployee(client(), USER, COMPANY);
-
-    expect(ops).toContainEqual(
-      expect.objectContaining({ table: "userToCompany", op: "delete" })
-    );
-    expect(ops).toContainEqual(
-      expect.objectContaining({
-        table: "employee",
-        op: "update",
-        payload: { active: false }
-      })
-    );
-    expect(ops).toContainEqual(
-      expect.objectContaining({ table: "membership", op: "delete" })
-    );
-    expect(result.success).toBe(true);
+  // requirePermissions reads this cache before the database for an hour.
+  it("clears the cached claims, in every company", async () => {
+    await testRedis.hset(getPermissionCacheKey("usr_1"), "cmp_1", "{}");
+    await testRedis.hset(getPermissionCacheKey("usr_2"), "cmp_1", "{}");
+    await deactivate();
+    expect(await testRedis.keys("*")).toEqual([getPermissionCacheKey("usr_2")]);
   });
 
-  it("invalidates the cached claims itself, for callers that skip deactivateUser", async () => {
-    kv.set(`permissions:${USER}`, "{}");
-
-    await deactivateEmployee(client(), USER, COMPANY);
-
-    // requirePermissions reads this cache (1h TTL) before the database, and the
-    // create*Account rollbacks call this function directly rather than through
-    // deactivateUser — so the invalidation has to live here.
-    expect(kv.has(`permissions:${USER}`)).toBe(false);
-  });
-
-  it("strips only the deactivating company from the permission map", async () => {
-    await deactivateEmployee(client(), USER, COMPANY);
-
-    const update = ops.find(
-      (o) => o.table === "userPermission" && o.op === "update"
-    );
-    expect(update?.payload).toEqual({
-      permissions: { parts_view: [OTHER_COMPANY] }
-    });
+  it("reports a write that failed, and audits nothing", async () => {
+    deleteStatus = 500;
+    expect((await deactivate()).success).toBe(false);
+    expect(auditEvents()).toEqual([]);
   });
 });
 
 describe("deleteUserApiKeys", () => {
-  const keys = [
-    { id: "key_1", keyHash: "hash_1" },
-    { id: "key_2", keyHash: "hash_2" }
-  ];
+  /** The non-GET requests the client sent, as `METHOD table`. */
+  let writes: string[];
+
+  const answerApiKeys = (read: () => Response) => {
+    writes = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const table = new URL(request.url).pathname.replace("/rest/v1/", "");
+        if (request.method !== "GET") {
+          writes.push(`${request.method} ${table}`);
+          return new Response(null, { status: 204 });
+        }
+        if (table === "apiKey") return read();
+        // A member, so a deactivation that went ahead would write.
+        if (table === "userToCompany")
+          return Response.json({ role: "employee" });
+        return Response.json(
+          table === "userPermission" ? { permissions: {} } : []
+        );
+      }
+    );
+  };
 
   it("deletes the person's keys and drops their cached lookups, so they stop at once", async () => {
-    kv.set(apiKeyCacheKey("hash_1"), "{}");
-    kv.set(apiKeyCacheKey("hash_2"), "{}");
-    const client = makeClient({ apiKey: { data: keys, error: null } }) as any;
+    answerApiKeys(() =>
+      Response.json([
+        { id: "key_1", keyHash: "hash_1" },
+        { id: "key_2", keyHash: "hash_2" }
+      ])
+    );
+    await testRedis.set(apiKeyCacheKey("hash_1"), "{}");
+    await testRedis.set(apiKeyCacheKey("hash_2"), "{}");
 
-    const result = await deleteUserApiKeys(client, USER, COMPANY);
+    const result = await deleteUserApiKeys(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
 
     expect(result.success).toBe(true);
-    expect(ops).toEqual([{ table: "apiKey", op: "delete" }]);
-    expect(kv.size).toBe(0);
+    expect(writes).toEqual(["DELETE apiKey"]);
+    expect(await testRedis.keys("*")).toEqual([]);
   });
 
   it("deletes nothing when the keys cannot be read", async () => {
-    const client = makeClient({
-      apiKey: { data: null, error: { message: "boom" } }
-    }) as any;
+    answerApiKeys(() => Response.json({ message: "refused" }, { status: 500 }));
 
-    const result = await deleteUserApiKeys(client, USER, COMPANY);
+    const result = await deleteUserApiKeys(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
 
     expect(result.success).toBe(false);
-    expect(ops).toEqual([]);
+    expect(writes).toEqual([]);
   });
-});
 
-describe("deactivateUser", () => {
-  it("removes the API keys before the membership, so a failed cleanup changes nothing and can be retried", async () => {
-    // After the membership is gone a retry takes the "already deactivated"
-    // branch and never reaches the keys, which would keep working.
-    const client = makeClient({
-      apiKey: { data: null, error: { message: "boom" } },
-      userToCompany: { data: { role: "employee" }, error: null }
-    }) as any;
+  // After the membership is gone a retry takes the "already deactivated"
+  // branch and never reaches the keys, which would keep working.
+  it("leaves the membership when the key cleanup fails, so a retry runs it all again", async () => {
+    answerApiKeys(() => Response.json({ message: "refused" }, { status: 500 }));
 
-    const result = await deactivateUser(client, USER, COMPANY);
+    const result = await deactivateUser(
+      getCarbonServiceRole(),
+      "usr_1",
+      "cmp_1"
+    );
 
     expect(result.success).toBe(false);
-    expect(ops).toEqual([]);
+    expect(writes).toEqual([]);
   });
 });

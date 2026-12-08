@@ -28,6 +28,39 @@ describe("prefetchCacheMiddleware", () => {
     expect(res.headers.get("Cache-Control")).toBe("private, max-age=5");
   });
 
+  it("keeps a prefetch only until the next save", async () => {
+    const prefetched = await run(
+      { "Sec-Purpose": "prefetch" },
+      new Response("ok")
+    );
+    const first = await run({}, new Response("ok"), "POST");
+    const second = await run({}, new Response("ok"), "POST");
+
+    expect(prefetched.headers.get("Vary")).toBe("Cookie");
+    expect(first.headers.get("Set-Cookie")).toMatch(/^carbon-last-save=/);
+    expect(second.headers.get("Set-Cookie")).not.toBe(
+      first.headers.get("Set-Cookie")
+    );
+  });
+
+  it("marks a save that redirects", async () => {
+    const res = await run(
+      {},
+      new Response(null, { status: 302, headers: { Location: "/x" } }),
+      "POST"
+    );
+    expect(res.headers.get("Set-Cookie")).toMatch(/^carbon-last-save=/);
+  });
+
+  it("keeps the cookies a save sets", async () => {
+    const res = await run(
+      {},
+      new Response("ok", { headers: { "Set-Cookie": "carbon=a" } }),
+      "POST"
+    );
+    expect(res.headers.getSetCookie()).toHaveLength(2);
+  });
+
   it("leaves a navigation uncached", async () => {
     const res = await run({}, new Response("ok"));
     expect(res.headers.get("Cache-Control")).toBeNull();

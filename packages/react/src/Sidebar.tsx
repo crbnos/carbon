@@ -16,8 +16,8 @@ import { useShortcutKeys } from "./hooks/useShortcutKeys";
 import { IconButton } from "./IconButton";
 import { Input } from "./Input";
 import { Separator } from "./Separator";
-import { Skeleton } from "./Skeleton";
 import { SHORTCUTS } from "./shortcuts";
+import { Skeleton } from "./Skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -25,12 +25,15 @@ import {
   TooltipTrigger
 } from "./Tooltip";
 import { cn } from "./utils/cn";
+import { openedByShortcut } from "./utils/shortcutOpen";
 import { useViewport } from "./Viewport";
 
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_WIDTH_ICON_TOUCH = "4rem";
+// As long as the longest transition a toggle starts (the nav rail's width).
+const INSTANT_TOGGLE_MS = 200;
 
 type SidebarContext = {
   state: "expanded" | "collapsed";
@@ -87,9 +90,17 @@ const SidebarProvider = React.forwardRef<
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen);
     const open = openProp ?? _open;
+    // The shortcut changes the width at once: motion after a key press reads
+    // as lag. The flag lasts only as long as the transition it replaces, so a
+    // click or a hover afterwards animates.
+    const [instant, setInstant] = React.useState(false);
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value;
+        if (openedByShortcut()) {
+          setInstant(true);
+          window.setTimeout(() => setInstant(false), INSTANT_TOGGLE_MS);
+        }
         if (setOpenProp) {
           setOpenProp(openState);
         } else {
@@ -100,7 +111,6 @@ const SidebarProvider = React.forwardRef<
     );
 
     // Helper to toggle the sidebar.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
     const toggleSidebar = React.useCallback(() => {
       return isMobile
         ? setOpenMobile((open) => !open)
@@ -121,7 +131,6 @@ const SidebarProvider = React.forwardRef<
     // This makes it easier to style the sidebar with Tailwind classes.
     const state = open ? "expanded" : "collapsed";
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
     const contextValue = React.useMemo<SidebarContext>(
       () => ({
         state,
@@ -147,7 +156,7 @@ const SidebarProvider = React.forwardRef<
 
     return (
       <SidebarContext.Provider value={contextValue}>
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider>
           <div
             style={
               {
@@ -160,8 +169,11 @@ const SidebarProvider = React.forwardRef<
                 ...style
               } as React.CSSProperties
             }
+            data-instant={instant ? "" : undefined}
             className={cn(
               "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-card",
+              // Everything that follows the toggle: the rail, its labels, the page.
+              "data-instant:**:!transition-none",
               className
             )}
             ref={ref}

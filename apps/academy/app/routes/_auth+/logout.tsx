@@ -4,7 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { destroyAuthSession } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 

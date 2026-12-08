@@ -6,6 +6,7 @@
 // engine (`./quality.ts`) shares.
 import type { Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import { inspectionStatus } from "./lifecycle/index.ts";
 
 type Ok<T> = { data: T; error: null };
 type Err = {
@@ -37,26 +38,25 @@ export function engineErrResult(err: unknown, fallback: string): Err {
 
 export type InspectionSource = "Receipt" | "Job Operation" | "Manual";
 
-// Terminal lot statuses. Passed/Failed/Partial are all hard-terminal: once
-// dispositioned, samples and measurements are immutable (Partial is the mixed
-// close — some units passed, some failed, each already routed to its outcome).
-// Cancelled is a manual lot taken off the queue with no verdict, or the lot
-// of a voided receipt.
-export const INSPECTION_CLOSED_STATUSES = [
-  "Passed",
-  "Failed",
-  "Partial",
-  "Cancelled"
-] as const;
+/**
+ * Terminal lot statuses. Passed/Failed/Partial are all hard-terminal: once
+ * dispositioned, samples and measurements are immutable (Partial is the mixed
+ * close — some units passed, some failed, each already routed to its outcome).
+ * Cancelled is a manual lot taken off the queue with no verdict, or the lot
+ * of a voided receipt.
+ */
+export const INSPECTION_CLOSED_STATUSES = inspectionStatus.sets.closed;
 
 export function isInspectionClosed(status: string): boolean {
   return (INSPECTION_CLOSED_STATUSES as readonly string[]).includes(status);
 }
 
-// A receipt lot is closed once its receipt is voided: the stock it inspects was
-// never received. Accepting it made the voided serials and batches Available
-// again, and rejecting an untracked lot wrote the reversed stock off a second
-// time. FOR SHARE waits for a void that is running, which locks the receipt.
+/**
+ * A receipt lot is closed once its receipt is voided: the stock it inspects was
+ * never received. Accepting it made the voided serials and batches Available
+ * again, and rejecting an untracked lot wrote the reversed stock off a second
+ * time. FOR SHARE waits for a void that is running, which locks the receipt.
+ */
 export async function assertReceiptNotVoided(
   trx: Transaction<KyselyDatabase>,
   companyId: string,
@@ -70,9 +70,8 @@ export async function assertReceiptNotVoided(
     .select("status")
     .where("id", "=", inspection.sourceDocumentId)
     .where("companyId", "=", companyId);
-  const receipt = await (lock === "share"
-    ? query.forShare()
-    : query.forNoKeyUpdate()
+  const receipt = await (
+    lock === "share" ? query.forShare() : query.forNoKeyUpdate()
   ).executeTakeFirst();
   if (receipt?.status === "Voided") {
     throw new Error("The receipt of this inspection was voided");

@@ -152,7 +152,7 @@ A report you do not have the permission for is not shown. In labor distribution,
 The **Missing Time** report has one row per employee, with the number of missing days, the first and the last, and the manager. Expand a row to see the days. Search, or filter by employee, manager, department or location. Select employees and choose **Send Reminder** to send each one a notice that lists their missing days. **Exclude from Report** in a row's menu turns the person's Timesheet required off, and **Excluded** lists those people so you can add them back; both need permission to update People.
 
 <AgentContext>
-Internals (Government Contracting Phase 5a, rule `.claude/rules/government-contracting.md`):
+Internals (Government Contracting Phase 5a, rule `apps/erp/app/modules/projects/docs/government-contracting.md`):
 
 - DCAA mode is `companySettings.timekeepingControls = 'DCAA'`. Columns: `timesheetEntryWindowDays`, `timesheetTimecardCheck` (Off/Warn/Block), `certificationTextExempt`, `certificationTextNonExempt`, `standardWeeklyHours`.
 - Every timesheet save goes through the `save-timesheet-entry` posting and every week submit through `submit-timesheet-week`, from the ERP and the MES.

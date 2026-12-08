@@ -27,30 +27,31 @@ import {
   useUiScale,
   ViewportProvider
 } from "@carbon/react";
+import { AppState } from "@carbon/react/AppState";
 import { DocumentHiddenMotion } from "@carbon/react/DocumentHidden";
 import { RootErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { RouteAnnouncer } from "@carbon/react/RouteAnnouncer";
-import type { UiScale } from "@carbon/utils";
+import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { colorSchemeHintScript } from "@carbon/utils/mode";
+import { prefetchCacheMiddleware } from "@carbon/utils/prefetch";
+import { rootShouldRevalidate } from "@carbon/utils/revalidate";
+import { themeByName } from "@carbon/utils/themes";
+import { modeValidator, themeColorValidator } from "@carbon/utils/types";
+import type { UiScale } from "@carbon/utils/ui-scale";
 import {
-  colorSchemeHintScript,
   DENSITY_COOKIE,
   densityValidator,
-  getPreferenceHeaders,
-  getViewportHint,
-  modeValidator,
-  prefetchCacheMiddleware,
-  rootShouldRevalidate,
   TEXT_SIZE_COOKIE,
   textSizeValidator,
-  themeByName,
-  themeColorValidator,
   uiScaleStyle
-} from "@carbon/utils";
-import { faviconLinks } from "@carbon/utils/favicon";
+} from "@carbon/utils/ui-scale";
+import { getViewportHint } from "@carbon/utils/viewport";
 import { I18nProvider } from "@react-aria/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Analytics } from "@vercel/analytics/react";
+import { MotionConfig } from "motion/react";
 import type React from "react";
 import { useContext, useEffect, useState } from "react";
 import type {
@@ -84,9 +85,8 @@ import Background from "~/styles/background.css?url";
 import NProgress from "~/styles/nprogress.css?url";
 import Tailwind from "~/styles/tailwind.css?url";
 import type { Handle } from "~/utils/handle";
-import { path } from "~/utils/path";
 import "@carbon/lib/shims";
-import { MotionConfig } from "motion/react";
+import { path } from "~/utils/path";
 import type { Route } from "./+types/root";
 import { getTheme, setTheme } from "./services/theme.server";
 
@@ -127,9 +127,11 @@ export const meta: MetaFunction = ({ error }) => {
   ];
 };
 
-// Root data is cookies + env + the flash result. A same-pathname GET (table
-// filter, sort, page, useRevalidator from realtime hooks) can change none of
-// it; actions still revalidate so the flash toast is surfaced.
+/**
+ * Root data is cookies + env + the flash result. A same-pathname GET (table
+ * filter, sort, page, useRevalidator from realtime hooks) can change none of
+ * it; actions still revalidate so the flash toast is surfaced.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = rootShouldRevalidate;
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
@@ -454,6 +456,8 @@ export default function App() {
                     env={env}
                   >
                     <Outlet />
+                    {/* Tells end-to-end tests when the page is hydrated. */}
+                    <AppState />
                     {/* Says which page opened and moves focus to it on navigation. */}
                     <RouteAnnouncer />
                     {/* Closed menus and dialogs unmount at once in a hidden tab. */}
@@ -483,6 +487,8 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <Document mode="dark" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

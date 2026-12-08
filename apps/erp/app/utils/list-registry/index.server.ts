@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { requirePermissions } from "@carbon/auth/auth.server";
+import type { Gate } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Cursor, Paging } from "../cursor";
@@ -11,6 +11,11 @@ import type { Filter, Sort } from "../query";
 import { getGenericQueryFilters } from "../query";
 import { accountingLists } from "./accounting.server";
 import { documentsLists } from "./documents.server";
+import {
+  DEFAULT_EXPORT_NAMES,
+  type ExportNames,
+  withExportNames
+} from "./export-names.server";
 import { type ListExportValues, withExportValues } from "./export-values";
 import { inventoryLists } from "./inventory.server";
 import { invoicingLists } from "./invoicing.server";
@@ -46,11 +51,6 @@ export type ListPaging = {
   exactCount?: boolean;
 };
 
-export type ListPermission = Omit<
-  Parameters<typeof requirePermissions>[1],
-  "bypassRls"
->;
-
 export type ListQueryResult<TRow> = {
   data: TRow[] | null;
   error: unknown;
@@ -68,7 +68,7 @@ export type ListQueryContext = ListPaging & {
   filters: Filter[];
   /**
    * The company's group, when the caller already has it (a loader's
-   * `requirePermissions`). A group-scoped list reads it with
+   * `authorize`). A group-scoped list reads it with
    * `resolveCompanyGroupId`, which looks it up only when it is absent.
    */
   companyGroupId?: string;
@@ -79,6 +79,8 @@ export type ListQueryContext = ListPaging & {
 export type ListRowsContext = {
   client: SupabaseClient<Database>;
   companyId: string;
+  /** Who reads the rows: the signed-in person, or the export's requester. */
+  userId: string;
 };
 
 export type ListDefinition<
@@ -87,9 +89,11 @@ export type ListDefinition<
 > = Paging & {
   /** The list's key, for example "sales-orders". */
   key: string;
-  /** The loader's permission check, without `bypassRls`. */
-  permission: ListPermission;
-  /** The loader's query for one page. */
+  /**
+   * The loader's gate (`authorize`), without `bypassRls`: the page the list
+   * is on, `{ "sales.salesOrders": "View" }`.
+   */
+  gate: Gate;
   query: (
     client: SupabaseClient<Database>,
     companyId: string,
@@ -103,6 +107,18 @@ export type ListDefinition<
    * read as "none".
    */
   rows?(rows: TRow[], context: ListRowsContext): Promise<TOut[]>;
+  /**
+   * The columns whose cell is a name the table reads from a client store
+   * (suppliers, people, item groups), by column key. Only the background
+   * CSV export looks them up, so screen pages pay nothing. `itemId`,
+   * `supplierId`, `employeeId` and `customerId` resolve without an entry.
+   */
+  exportNames?: ExportNames;
+  /**
+   * Adds a value only the file needs to one page's rows, after `rows`, that
+   * is not a name (`exportNames`). Only the background export runs it.
+   */
+  exportRows?(rows: TOut[], context: ListRowsContext): Promise<TOut[]>;
   /**
    * The export values (`meta.exportValue`) of the columns that show a value
    * computed from the row, by column key. The background export runs no
@@ -121,7 +137,6 @@ export type ListPage<TRow> = {
   error: unknown;
 };
 
-// One file per module. A module batch adds its entries to its own file only.
 export const LIST_REGISTRY: Record<string, ListDefinition> = {
   ...accountingLists,
   ...documentsLists,
@@ -194,7 +209,9 @@ export async function fetchListPage<
 
 /**
  * One page's rows as the background CSV export writes them: the list's own
- * `rows` lookup, then its columns' `exportValues` under their keys.
+ * `rows` and `exportRows` lookups, the names of its `exportNames` columns,
+ * then its columns'
+ * `exportValues` under their keys.
  */
 export async function exportListRows<
   TRow extends Record<string, unknown>,
@@ -202,14 +219,44 @@ export async function exportListRows<
 >(
   definition: ListDefinition<TRow, TOut>,
   rows: TRow[],
-  context: ListRowsContext
+  context: ListRowsContext,
+  /** The file's column keys; the default id-name lookups skip the rest. */
+  columns?: readonly string[]
 ): Promise<Record<string, unknown>[]> {
-  const withRows = definition.rows
+  const listRows = definition.rows
     ? await definition.rows(rows, context)
     : (rows as unknown as TOut[]);
+  const exportRows = definition.exportRows
+    ? await definition.exportRows(listRows, context)
+    : listRows;
+  const withRows = (await withExportNames(
+    exportRows,
+    definition.exportNames,
+    new Set(Object.keys(definition.exportValues ?? {})),
+    context,
+    columns
+  )) as TOut[];
   return definition.exportValues
     ? withExportValues(withRows, definition.exportValues)
     : withRows;
+}
+
+/**
+ * The columns the browser computes (`meta.exportValue`) that the list writes
+ * no value for in the background: the file would hold their raw value.
+ */
+export function uncoveredExportColumns(
+  definition: Pick<ListDefinition, "exportNames" | "exportValues">,
+  columns: { key: string; computed?: boolean }[]
+): string[] {
+  const covered = new Set([
+    ...Object.keys(DEFAULT_EXPORT_NAMES),
+    ...Object.keys(definition.exportNames ?? {}),
+    ...Object.keys(definition.exportValues ?? {})
+  ]);
+  return columns
+    .filter((column) => column.computed && !covered.has(column.key))
+    .map((column) => column.key);
 }
 
 /**
@@ -235,7 +282,6 @@ export async function resolveCompanyGroupId(
   };
 }
 
-/** A URL param the list passes to its service: its name, or a reader. */
 type ParamReader = string | ((params: URLSearchParams) => unknown);
 
 /**
@@ -247,7 +293,7 @@ type ParamReader = string | ((params: URLSearchParams) => unknown);
  * ```ts
  * export const salesOrdersList = searchList({
  *   key: "sales-orders",
- *   permission: { view: "sales" },
+ *   gate: { "sales.salesOrders": "View" },
  *   paging: SALES_ORDERS_PAGING,
  *   service: getSalesOrders,
  *   params: { status: "status", customerId: "customerId" }
@@ -263,15 +309,16 @@ export function searchList<
   TOut extends Record<string, unknown> = TRow
 >({
   key,
-  permission,
+  gate,
   paging,
   service,
   params: readers = {},
   rows,
+  exportNames,
   exportValues
 }: {
   key: string;
-  permission: ListPermission;
+  gate: Gate;
   paging: Paging;
   service: (
     client: SupabaseClient<Database>,
@@ -280,13 +327,15 @@ export function searchList<
   ) => PromiseLike<ListQueryResult<TRow>>;
   params?: Record<string, ParamReader>;
   rows?: (rows: TRow[], context: ListRowsContext) => Promise<TOut[]>;
+  exportNames?: ExportNames;
   exportValues?: Record<string, (row: TOut) => unknown>;
 }): ListDefinition<TRow, TOut> {
   return {
     key,
-    permission,
+    gate,
     ...paging,
     ...(rows ? { rows } : {}),
+    ...(exportNames ? { exportNames } : {}),
     ...(exportValues ? { exportValues } : {}),
     query: (
       client,

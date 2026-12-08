@@ -47,7 +47,7 @@ Builds on `.ai/plans/2026-09-08-mrp-planning-actions.md` and
 - [x] 7. Drawers (both): orders trimmed to the fence with an "include the rest"
       control, fence marker on the chart, the item's change actions listed.
 - [x] 8. Item Planning tab field + Settings → Planning company default.
-- [x] 9. Docs (`.claude/rules/mrp-system.md`), MCP digest, lint, typecheck, tests.
+- [x] 9. Docs (`packages/planning/docs/mrp-system.md`), MCP digest, lint, typecheck, tests.
 
 ## As built
 

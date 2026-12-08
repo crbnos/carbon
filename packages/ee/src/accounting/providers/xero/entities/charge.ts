@@ -414,7 +414,7 @@ export class XeroChargeSyncer extends ChargeSyncerBase<
   // 5. SHOULD SYNC — mirrors isDocBackedCharge exactly
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<XeroCardCharge, Xero.BankTransaction>
   ): boolean | string {
     if (context.direction === "pull") {
@@ -668,7 +668,7 @@ export class XeroChargeSyncer extends ChargeSyncerBase<
   // 9. PULL WORKFLOW - Not supported (push-only)
   // =================================================================
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -678,7 +678,9 @@ export class XeroChargeSyncer extends ChargeSyncerBase<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",

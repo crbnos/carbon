@@ -2,16 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { salesReturnOrderNextStepValidator } from "~/modules/sales/sales.models";
 import { path, requestReferrer } from "~/utils/path";
 
-// What happens to a serviced unit after its job: scrap it, replace it at no
-// charge (a Return for Warranty line), or bill the job when the warranty is
-// denied. Shipping the unit back is the RMA shipment, as for Return to
-// Customer.
+/**
+ * What happens to a serviced unit after its job: scrap it, replace it at no
+ * charge (a Return for Warranty line), or bill the job when the warranty is
+ * denied. Shipping the unit back is the RMA shipment, as for Return to
+ * Customer.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(salesReturnOrderNextStepValidator).request(
     args,
@@ -19,7 +22,7 @@ export async function action(args: ActionFunctionArgs) {
   );
   if ("invalid" in input) return input.invalid;
   const { id, lineId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const back =
     requestReferrer(args.request) ?? path.to.salesReturnOrderLine(id, lineId);
   const target = { salesReturnOrderId: id, lineId };

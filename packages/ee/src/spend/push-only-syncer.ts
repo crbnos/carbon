@@ -75,7 +75,7 @@ export abstract class SpendPushOnlyEntitySyncer<
     );
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -84,7 +84,9 @@ export abstract class SpendPushOnlyEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error" as const,
       action: "none" as const,
@@ -167,7 +169,9 @@ export abstract class SpendPushOnlyEntitySyncer<
    * per item. `RilletEntitySyncer.pushBatchToAccounting` loops for the
    * neighbouring reason (its structured failures must survive the batch path).
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
     if (!this.config.enabled) {
       return this.summarize(
         entityIds.map((localId) => ({

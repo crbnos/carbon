@@ -6,8 +6,8 @@
 **Branch:** `feat/automation`
 
 Read before starting: `AGENTS.md`, `packages/jobs/AGENTS.md`,
-`packages/workflows/AGENTS.md`, `.claude/rules/workflow-engine.md`,
-`.claude/rules/workflow-matcher.md`, `.claude/rules/conventions-database.md`,
+`packages/workflows/AGENTS.md`, `packages/jobs/src/workflows/docs/workflow-engine.md`,
+`packages/jobs/src/workflows/docs/workflow-matcher.md`, `.claude/rules/conventions-database.md`,
 `.claude/rules/workflow-database-migration.md`, `.claude/rules/i18n-lingui-system.md`,
 `.ai/lessons.md`.
 
@@ -1579,17 +1579,17 @@ that workflow's runs.
 
 **Depends on:** Tasks 1-16
 **Files:**
-- Create: `.claude/rules/workflow-run-history.md`
-- Modify: `.claude/rules/workflow-engine.md` — the redaction paragraph and the new `detail`
+- Create: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
+- Modify: `packages/jobs/src/workflows/docs/workflow-engine.md` — the redaction paragraph and the new `detail`
   column
 - Modify: `packages/jobs/AGENTS.md` — the scheduled-function table (if Task 6 did not already)
 - Modify: `AGENTS.md` — one row in the Task Router pointing at the new rule
 - Modify: `.ai/specs/2026-07-31-workflows-run-history.md` — set status, add a changelog line
-- Copy from (precedent): `.claude/rules/workflow-engine.md` (frontmatter `paths:`, structure)
+- Copy from (precedent): `packages/jobs/src/workflows/docs/workflow-engine.md` (frontmatter `paths:`, structure)
 
 **Steps:**
 
-1. Write `.claude/rules/workflow-run-history.md` with `paths:` frontmatter covering
+1. Write `apps/erp/app/modules/workflows/docs/workflow-run-history.md` with `paths:` frontmatter covering
    `apps/erp/app/modules/workflows/ui/Runs/**`,
    `packages/jobs/src/inngest/functions/scheduled/workflow-run-retention.ts` and
    `packages/jobs/src/workflows/retention.ts`. Cover: the two routes and what each loads; the
@@ -1597,7 +1597,7 @@ that workflow's runs.
    (diagnostics, never data); the four retention passes, their constants, and the rule that
    every pass filters on a terminal status; the redaction pattern and, explicitly, the words
    deliberately excluded from it and why.
-2. Update `.claude/rules/workflow-engine.md` — its "Gotchas" section currently states that
+2. Update `packages/jobs/src/workflows/docs/workflow-engine.md` — its "Gotchas" section currently states that
    `redactForLog` "drops any key matching …". That is now wrong: it keeps the key and replaces
    the value, and it now also runs over `output`, `detail`, `error` and `statusReason`. Fix the
    sentence and add the `detail` column to the engine's description.
@@ -1607,7 +1607,7 @@ that workflow's runs.
 
 **Verify:**
 ```bash
-grep -n "drops any key" .claude/rules/workflow-engine.md
+grep -n "drops any key" packages/jobs/src/workflows/docs/workflow-engine.md
 # Expected: no matches (the stale sentence is gone)
 grep -n "workflow-run-history" AGENTS.md
 # Expected: one match, in the Task Router table

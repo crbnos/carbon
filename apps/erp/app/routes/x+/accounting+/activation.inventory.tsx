@@ -2,13 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCutoverInventoryValuation } from "@carbon/database/accounting-cutover-reads";
+import { validator } from "@carbon/form";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import type { LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { SetupBody, SetupSection } from "~/components/Setup";
+import {
+  accountingActivationGate,
+  cutoverItemCostValidator
+} from "~/modules/accounting/accounting.models";
 import { getActivationCutover } from "~/modules/accounting/accounting.service";
 import {
   ActivationFooter,
@@ -24,9 +29,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    accountingActivationGate("View")
+  );
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
@@ -37,6 +43,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
     cutoverDate
   });
   return { cutoverDate, inventory };
+}
+
+/** Sets or clears the opening cost of a FIFO or LIFO item. */
+export async function action(args: ActionFunctionArgs) {
+  const input = await validator(cutoverItemCostValidator).request(args);
+  if ("invalid" in input) return input.invalid;
+  const { api } = await authorize(args.request);
+  return api.accounting.setCutoverItemCost({
+    itemId: input.data.itemId,
+    unitCost: input.data.unitCost ?? null
+  });
 }
 
 /** Step 2: the stock the enable opens with, and the cost of each item. */
@@ -52,7 +69,8 @@ export default function AccountingActivationInventoryRoute() {
             <Trans>
               The enable resets each item's stock to its on-hand quantity at the
               cutover date, at the unit cost below. Review the cost of every
-              Average item.
+              item: a FIFO or LIFO item opens at the value of its cost layers
+              unless you enter another cost.
             </Trans>
           }
         >

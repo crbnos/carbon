@@ -7,10 +7,10 @@
 import { LiveLists } from "@carbon/query";
 import { useRouteData } from "@carbon/react";
 import { useMemo } from "react";
-import { useUser } from "~/hooks";
-import { itemsList } from "~/stores/items";
-import { peopleList } from "~/stores/people";
-import { path } from "~/utils/path";
+import { useUser } from "#/hooks";
+import { itemsList } from "#/stores/items";
+import { peopleList } from "#/stores/people";
+import { path } from "#/utils/path";
 
 // Module-level so their identity is stable across renders.
 const LISTS = [itemsList, peopleList];

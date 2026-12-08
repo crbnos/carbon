@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Violation } from "@carbon/utils";
+import type { Violation } from "@carbon/utils/rules";
 import { describe, expect, it } from "vitest";
 import { dedupeViolations, isBlocked } from "./violations";
 

@@ -1,0 +1,186 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`default values > Array posts its default right after the first render 1`] = `
+{
+  "field[0]": [
+    "one",
+  ],
+  "field[1]": [
+    "two",
+  ],
+}
+`;
+
+exports[`default values > Boolean posts its default right after the first render 1`] = `
+{
+  "field": [
+    "on",
+  ],
+}
+`;
+
+exports[`default values > Combobox posts its default right after the first render 1`] = `
+{
+  "field": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > CreatableCombobox posts its default right after the first render 1`] = `
+{
+  "field": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > CreatableMultiSelect posts its default right after the first render 1`] = `
+{
+  "field[0]": [
+    "a",
+  ],
+  "field[1]": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > DatePicker posts its default right after the first render 1`] = `
+{
+  "field": [
+    "2026-11-25",
+  ],
+}
+`;
+
+exports[`default values > DateTimePicker posts its default right after the first render 1`] = `
+{
+  "field": [
+    "2026-11-25T10:30:00.000Z",
+  ],
+}
+`;
+
+exports[`default values > Hidden posts its default right after the first render 1`] = `
+{
+  "field": [
+    "hidden-value",
+  ],
+}
+`;
+
+exports[`default values > Input posts its default right after the first render 1`] = `
+{
+  "field": [
+    "Bracket",
+  ],
+}
+`;
+
+exports[`default values > InputControlled posts its default right after the first render 1`] = `
+{
+  "field": [
+    "Bracket",
+  ],
+}
+`;
+
+exports[`default values > InputOTP posts its default right after the first render 1`] = `
+{
+  "field": [
+    "123456",
+  ],
+}
+`;
+
+exports[`default values > MultiSelect posts its default right after the first render 1`] = `
+{
+  "field[0]": [
+    "a",
+  ],
+  "field[1]": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > Number posts its default right after the first render 1`] = `
+{
+  "field": [
+    "4",
+  ],
+}
+`;
+
+exports[`default values > NumberControlled posts its default right after the first render 1`] = `
+{
+  "field": [
+    "4",
+  ],
+}
+`;
+
+exports[`default values > Password posts its default right after the first render 1`] = `
+{
+  "field": [
+    "secret",
+  ],
+}
+`;
+
+exports[`default values > PhoneInput posts its default right after the first render 1`] = `
+{
+  "field": [
+    "+14155550100",
+  ],
+}
+`;
+
+exports[`default values > Radios posts its default right after the first render 1`] = `
+{
+  "field": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > Select posts its default right after the first render 1`] = `
+{
+  "field": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > SelectControlled posts its default right after the first render 1`] = `
+{
+  "field": [
+    "b",
+  ],
+}
+`;
+
+exports[`default values > TextArea posts its default right after the first render 1`] = `
+{
+  "field": [
+    "Bracket",
+  ],
+}
+`;
+
+exports[`default values > TextAreaControlled posts its default right after the first render 1`] = `
+{
+  "field": [
+    "Bracket",
+  ],
+}
+`;
+
+exports[`default values > TimePicker posts its default right after the first render 1`] = `
+{
+  "field": [
+    "10:30:00",
+  ],
+}
+`;

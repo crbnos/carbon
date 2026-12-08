@@ -3,7 +3,7 @@
 > Status: in-progress
 > Author: Aashu (with Claude)
 > Date: 2026-09-01
-> Supersedes the "do not rebuild it" note in `.claude/rules/company-backup-restore.md` — see D1.
+> Supersedes the "do not rebuild it" note in `packages/jobs/src/backups/AGENTS.md` — see D1.
 
 ## TLDR
 
@@ -195,7 +195,7 @@ toast "Removed {n} rows" → progress modal opens for the new restore run.
 - [ ] Confirming deletes exactly the 4 rows (and any dependents) — `findExportScopeViolations` returns empty afterwards — and a new restore run starts and completes; the deleted counts appear in the toast and server log.
 - [ ] Cancelling the confirm deletes nothing.
 - [ ] Unit tests: `computeScopeExclusions` cascade (child of excluded parent is excluded; table without `id` is excluded by predicate); `purgeScopeViolations` order (children before parents); manifest without `excludedRows` still validates.
-- [ ] `pnpm --filter @carbon/jobs test`, `pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=erp`, `pnpm lingui:extract` all pass; `.claude/rules/company-backup-restore.md` updated to describe the opt-in skip and purge.
+- [ ] `pnpm --filter @carbon/jobs test`, `pnpm exec turbo run typecheck --filter=@carbon/jobs --filter=erp`, `pnpm lingui:extract` all pass; `packages/jobs/src/backups/AGENTS.md` updated to describe the opt-in skip and purge.
 
 ## Risks
 

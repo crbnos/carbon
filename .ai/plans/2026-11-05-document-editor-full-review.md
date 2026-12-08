@@ -122,7 +122,7 @@ The name is a real identifier, which the repo's rules forbid (**ran:** matched a
 
 ## Docs freshness
 
-- `.claude/rules/document-template-customizer.md:88` still names `settings.models.ts`; the map moved to `settings.utils.ts`.
+- `packages/documents/docs/document-template-customizer.md:88` still names `settings.models.ts`; the map moved to `settings.utils.ts`.
 - `pdf/blocks/vars.ts:19-21`: the "must stay in sync" comment is stale, because `Record<MergeToken>` enforces it.
 - Wrong comments: `context.tsx:65`, `index.tsx:214` (iframe), `DocumentEditModal.tsx:146` (Values section), `PanelSection.tsx:21-23`, `WordInput.tsx:80`.
 - `BlockConfig.tsx:178-181` says "Reorder", which is false in document mode. `DocumentEditModal.tsx:209` still reserves space for the removed X.
@@ -238,7 +238,7 @@ The local database and app were stopped for this pass, so nothing below ran agai
 
 ### Docs freshness
 
-- `.claude/rules/document-template-customizer.md:28` still says `settings_create/update/delete` gate `documentTemplate`. It now has SELECT only.
+- `packages/documents/docs/document-template-customizer.md:28` still says `settings_create/update/delete` gate `documentTemplate`. It now has SELECT only.
 - The same file at line 124 gives `getDocumentTemplate` as the file routes' path. They now go through `getPrintedTemplate`.
 - `.ai/specs/2026-11-04-per-document-edits.md:64,71,126` says invoices need `sales` and that notes are a separate call. Invoices now need `invoicing`, and notes save in one transaction with the edit.
 - Move the three specs to `.ai/specs/implemented/` when this ships.

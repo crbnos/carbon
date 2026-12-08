@@ -395,7 +395,7 @@ cd /Users/aashu/work/carbon/carbon-feat-skip-corrupted-data-in-backups && pnpm l
 
 **Depends on:** none
 **Files:**
-- Modify: `.claude/rules/company-backup-restore.md` — the "Out-of-scope rows are FATAL" bullet
+- Modify: `packages/jobs/src/backups/AGENTS.md` — the "Out-of-scope rows are FATAL" bullet
 - Modify: `.ai/specs/2026-09-01-skip-corrupted-rows-in-backups.md` — status → `in-progress`, changelog line
 
 **Steps:**
@@ -406,7 +406,7 @@ cd /Users/aashu/work/carbon/carbon-feat-skip-corrupted-data-in-backups && pnpm l
 
 **Verify:**
 ```bash
-grep -n "Skip corrupted rows and retry" .claude/rules/company-backup-restore.md
+grep -n "Skip corrupted rows and retry" packages/jobs/src/backups/AGENTS.md
 # Expected: one match
 ```
 

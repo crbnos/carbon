@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import type { PageId } from "@carbon/database/access";
 import {
   convertKbToString,
   downloadUrl,
@@ -35,7 +36,8 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { MODEL_RAW_KEEP_MAX_BYTES, requireAffected } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ChangeEvent } from "react";
 import { useCallback } from "react";
@@ -65,7 +67,8 @@ type DocumentsProps = {
   sourceDocumentId?: string;
   sourceDocumentLineId?: string;
   writeBucket: string;
-  writeBucketPermission: string;
+  /** The page whose level gates upload and delete. */
+  writePage: PageId;
 };
 
 const Documents = ({
@@ -75,7 +78,7 @@ const Documents = ({
   sourceDocumentId,
   sourceDocumentLineId,
   writeBucket,
-  writeBucketPermission
+  writePage
 }: DocumentsProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -84,8 +87,8 @@ const Documents = ({
   const { company } = useUser();
   const submit = useSubmit();
 
-  const canDelete = permissions.can("delete", writeBucketPermission);
-  const canUpdate = permissions.can("update", writeBucketPermission);
+  const canDelete = permissions.has({ [writePage]: "Full" });
+  const canUpdate = permissions.has({ [writePage]: "Edit" });
 
   const attachmentsByName = new Map<string, StorageItem | OptimisticFileObject>(
     files.map((file) => [file.name, file])

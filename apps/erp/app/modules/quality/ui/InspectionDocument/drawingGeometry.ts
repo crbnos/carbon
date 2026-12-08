@@ -5,7 +5,7 @@
 // Hit tests and resize arithmetic for the plan editor's drawing overlay. Every
 // rectangle is in percent of the page on screen.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import type { DragKind, PctRect, SelectorResizeHandle } from "./editorModel";
 
 export const SELECTOR_RESIZE_HANDLE_PX = 10;

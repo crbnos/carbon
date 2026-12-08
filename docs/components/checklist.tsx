@@ -15,22 +15,36 @@
  *     <Check>Routing has at least one operation</Check>
  *   </Checklist>
  */
-import { Children, cloneElement, isValidElement, useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState
+} from "react";
+import type { ReactNode } from "react";
 
 export function Checklist({ children }: { children: ReactNode }) {
   let index = 0;
   return (
     <ul className="not-prose my-6 space-y-2">
       {Children.map(children, (child) =>
-        isValidElement(child) ? cloneElement(child, { _index: index++ } as { _index: number }) : child,
+        isValidElement(child)
+          ? cloneElement(child, { _index: index++ } as { _index: number })
+          : child
       )}
     </ul>
   );
 }
 
-export function Check({ children, _index = 0 }: { children: ReactNode; _index?: number }) {
+export function Check({
+  children,
+  _index = 0
+}: {
+  children: ReactNode;
+  _index?: number;
+}) {
   const pathname = usePathname();
   const key = `carbon-docs:check:${pathname}:${_index}`;
   const [done, setDone] = useState(false);
@@ -56,11 +70,18 @@ export function Check({ children, _index = 0 }: { children: ReactNode; _index?: 
       >
         <span
           className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-            done ? "border-brand bg-brand text-primary-foreground" : "border-border bg-card group-hover:border-brand/60"
+            done
+              ? "border-brand bg-brand text-primary-foreground"
+              : "border-border bg-card group-hover:border-brand/60"
           }`}
         >
           {done && (
-            <svg viewBox="0 0 16 16" fill="none" className="size-3.5" aria-hidden>
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              className="size-3.5"
+              aria-hidden
+            >
               <path
                 d="M3.5 8.5l3 3 6-6"
                 stroke="currentColor"

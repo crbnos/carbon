@@ -9,7 +9,7 @@ import {
   ProviderID,
   SpendProviderID
 } from "@carbon/ee/accounting";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { z } from "zod";
 /**
  * SYNC event handler — v5 reconciler shape

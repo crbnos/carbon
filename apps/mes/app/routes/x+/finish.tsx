@@ -3,25 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { finishValidator } from "~/services/models";
+import { finishValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall
-} from "~/services/operations.service";
-import { readOrigin } from "~/utils/origin";
-import { path } from "~/utils/path";
+} from "#/services/operations.service";
+import { readOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId } = await authorize(request, {});
 
   const formData = await request.formData();
   const validation = await validator(finishValidator).validate(formData);

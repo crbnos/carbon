@@ -8,7 +8,7 @@ import {
   type TargetType,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import {
   LuArrowRightLeft,
   LuBlocks,

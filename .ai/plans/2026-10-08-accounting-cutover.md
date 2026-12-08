@@ -1448,8 +1448,8 @@ pnpm exec turbo run typecheck --filter=erp --filter=@carbon/utils
 - Modify: `apps/erp/app/modules/accounting/AGENTS.md` — the cutover, the 3 status lists, `activate-accounting`, the removed opening balance mode
 - Modify: `packages/server-functions/AGENTS.md` — `activate-accounting`, `journalPostingStatus`
 - Modify: `packages/jobs/AGENTS.md` — the `revenue-recognition-proposal` row (cutover, not the flag)
-- Modify: `.claude/rules/accounting-sync-handlers.md` — Provisional and Superseded never sync; promotion syncs
-- Modify: `.claude/rules/onboarding-company-templates.md` — tier 01 sets the cutover
+- Modify: `packages/ee/src/accounting/docs/accounting-sync-handlers.md` — Provisional and Superseded never sync; promotion syncs
+- Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — tier 01 sets the cutover
 - Modify: `docs/content/docs/reference/accounting.mdx` — use the `carbon-docs` skill; describe the enable wizard
 - Modify: `.ai/specs/2026-10-08-accounting-cutover.md` — when Task 38 passes, set the status to `implemented` and move the file to `.ai/specs/implemented/`
 

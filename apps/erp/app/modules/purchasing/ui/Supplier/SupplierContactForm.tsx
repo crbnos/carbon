@@ -15,6 +15,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect } from "react";
@@ -73,8 +74,8 @@ const SupplierContactForm = ({
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing
-    ? !permissions.can("update", "purchasing")
-    : !permissions.can("create", "purchasing");
+    ? !permissions.has({ "purchasing.suppliers": "Edit" })
+    : !permissions.has({ "purchasing.suppliers": "Create" });
 
   return (
     <Drawer
@@ -85,6 +86,7 @@ const SupplierContactForm = ({
     >
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "supplier.contact")}
           validator={
             requireEmail
               ? supplierContactEmailRequiredValidator

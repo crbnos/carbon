@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { HStack } from "@carbon/react";
-import { toDisplayCredit, toDisplayDebit } from "@carbon/utils";
+import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
@@ -22,7 +22,7 @@ import {
 } from "react-icons/lu";
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
+import Money from "~/components/Money";
 import { path } from "~/utils/path";
 import {
   journalEntrySourceTypes,
@@ -80,8 +80,6 @@ const GeneralLedgerTable = memo(
     currencyCode
   }: GeneralLedgerTableProps) => {
     const { t } = useLingui();
-    const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
-
     const columns = useMemo<ColumnDef<GeneralLedgerRow>[]>(
       () => [
         {
@@ -157,7 +155,11 @@ const GeneralLedgerTable = memo(
           header: t`Debit`,
           cell: ({ row }) => {
             const debit = debitOf(row.original);
-            return debit !== 0 ? currencyFormatter.format(debit) : "";
+            return debit !== 0 ? (
+              <Money value={debit} currency={currencyCode} />
+            ) : (
+              ""
+            );
           },
           meta: {
             icon: <LuCircleDollarSign />,
@@ -169,7 +171,11 @@ const GeneralLedgerTable = memo(
           header: t`Credit`,
           cell: ({ row }) => {
             const credit = creditOf(row.original);
-            return credit !== 0 ? currencyFormatter.format(credit) : "";
+            return credit !== 0 ? (
+              <Money value={credit} currency={currencyCode} />
+            ) : (
+              ""
+            );
           },
           meta: {
             icon: <LuCircleDollarSign />,
@@ -258,7 +264,7 @@ const GeneralLedgerTable = memo(
           }
         }))
       ],
-      [accounts, currencyFormatter, dimensions, t]
+      [accounts, dimensions, t, currencyCode]
     );
 
     return (

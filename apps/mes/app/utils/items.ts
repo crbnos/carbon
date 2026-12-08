@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Item } from "~/stores/items";
+import type { Item } from "#/stores/items";
 
 /**
  * Get the readable ID for an item given its ID

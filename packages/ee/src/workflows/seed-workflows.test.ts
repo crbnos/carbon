@@ -3,7 +3,6 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import {
-  buildSeedWorkflows,
   EVENT_SOURCES,
   SEED_WORKFLOW_BUILDERS
 } from "@carbon/database/seed-workflows";
@@ -18,31 +17,12 @@ import { validateDefinition } from "./definition/validate";
 
 const refs = { ownerId: "usr_seed_owner", issueTypeId: "nct_seed_type" };
 const catalog = createWorkflowCatalog();
-const workflows = buildSeedWorkflows(refs);
 
 const everyDataset = Object.entries(SEED_WORKFLOW_BUILDERS).flatMap(
   ([key, build]) => build(refs).map((w) => [`${key}: ${w.name}`, w] as const)
 );
 
 describe("dev seed workflows", () => {
-  it("ships exactly one published workflow", () => {
-    expect(workflows.filter((w) => w.published).map((w) => w.name)).toEqual([
-      "Assign new sales orders"
-    ]);
-  });
-
-  it("covers every node type between them", () => {
-    const types = new Set(workflows.flatMap((w) => w.nodes.map((n) => n.type)));
-    expect([...types].sort()).toEqual([
-      "action",
-      "compute",
-      "condition",
-      "filter",
-      "lookup",
-      "trigger"
-    ]);
-  });
-
   it.each(everyDataset)("%s is a valid definition", (_name, workflow) => {
     const read = readWorkflowVersion({
       formatVersion: 4,

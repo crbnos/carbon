@@ -8,17 +8,16 @@
 
 import type { Database } from "@carbon/database";
 import { Badge, Status } from "@carbon/react";
+import { type WarrantyStatus, warrantyStatus } from "@carbon/utils/service-job";
 import {
   SERVICE_COVERAGE_COLOR_MAP,
-  SERVICE_JOB_STATUS_COLOR_MAP,
-  type WarrantyStatus,
-  warrantyStatus
-} from "@carbon/utils";
+  SERVICE_JOB_STATUS_COLOR_MAP
+} from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { BsExclamationSquareFill } from "react-icons/bs";
-import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
-import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
-import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
+import { HighPriorityIcon } from "#/assets/icons/HighPriorityIcon";
+import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
+import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
 
 type Enums = Database["public"]["Enums"];
 type ServiceJobStatusType = Enums["serviceJobStatus"];

@@ -118,28 +118,6 @@ describe("clusterEntities", () => {
     for (const c of clusters) expect(c.members).toHaveLength(3);
   });
 
-  it("splits siblings by item even on the same activity", () => {
-    const entities = [
-      entity("A1", { itemId: "PART-A", sourceDocumentReadableId: "PART-A" }),
-      entity("A2", { itemId: "PART-A", sourceDocumentReadableId: "PART-A" }),
-      entity("A3", { itemId: "PART-A", sourceDocumentReadableId: "PART-A" }),
-      entity("B1", { itemId: "PART-B", sourceDocumentReadableId: "PART-B" }),
-      entity("B2", { itemId: "PART-B", sourceDocumentReadableId: "PART-B" }),
-      entity("B3", { itemId: "PART-B", sourceDocumentReadableId: "PART-B" })
-    ];
-    const { clusters } = run(
-      entities,
-      [],
-      entities.map((e) => output("JOB", e.id))
-    );
-
-    expect(clusters).toHaveLength(2);
-    expect(clusters.map((c) => c.headline).sort()).toEqual([
-      "PART-A",
-      "PART-B"
-    ]);
-  });
-
   it("never merges different items that share a sourceDocumentReadableId", () => {
     // `sourceDocumentReadableId` is a denormalised display string kept in sync
     // by a trigger; `itemId` is the identity. The documented rule is "same

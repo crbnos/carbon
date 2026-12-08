@@ -23,7 +23,8 @@ import type {
   CreateAuditLogEntry
 } from "@carbon/database/audit.types";
 import { getLogger } from "@carbon/logger";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
+import { NonRetriableError } from "inngest";
 import { z } from "zod";
 import { inngest } from "../../client";
 import { computeCreateDiff, computeDiff } from "./diff";
@@ -52,12 +53,344 @@ const AuditPayloadSchema = z.object({
 
 export type AuditPayload = z.infer<typeof AuditPayloadSchema>;
 
+type AuditRecord = AuditPayload["records"][number];
+
 type AuditRpcClient = {
   rpc(
     fn: "insert_audit_log_batch",
     params: { p_company_id: string; p_entries: object[] }
   ): Promise<{ data: number | null; error: any }>;
 };
+
+/** A read the entries need failed: retried, where a bad record is skipped. */
+class AuditReadError extends Error {}
+
+/**
+ * Writes the audit entries of one company's changes, in one insert. A failed
+ * read or write throws, so the step runs again: an entry is only ever skipped
+ * for what the record says.
+ */
+export async function writeCompanyAudit(
+  client: ReturnType<typeof getCarbonServiceRole>,
+  companyId: string,
+  records: AuditRecord[]
+) {
+  const stepResults = { inserted: 0, skipped: 0, failed: 0 };
+
+  const company = await client
+    .from("company")
+    .select("auditLogEnabled")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (company.error) {
+    throw new Error("Failed to read the company", { cause: company.error });
+  }
+
+  if (!company.data?.auditLogEnabled) {
+    log.info("Skipping records: audit logging is disabled", {
+      count: records.length,
+      companyId
+    });
+    stepResults.skipped += records.length;
+    return stepResults;
+  }
+
+  const entries: CreateAuditLogEntry[] = [];
+
+  for (const record of records) {
+    const tableName = record.event.table;
+
+    if (!isAuditableTable(tableName)) {
+      log.info("Skipping a table that is not auditable", {
+        tableName
+      });
+      stepResults.skipped++;
+      continue;
+    }
+
+    if (record.event.operation === "TRUNCATE") {
+      log.info("Skipping a TRUNCATE, which is not meaningful", {
+        tableName
+      });
+      stepResults.skipped++;
+      continue;
+    }
+
+    try {
+      const actorId =
+        record.actorId ??
+        record.event.new?.updatedBy ??
+        record.event.new?.createdBy ??
+        record.event.old?.updatedBy ??
+        record.event.old?.createdBy;
+
+      let diff: AuditDiff | null = null;
+      if (
+        record.event.operation === "UPDATE" &&
+        record.event.old &&
+        record.event.new
+      ) {
+        diff = computeDiff(
+          record.event.old as Record<string, unknown>,
+          record.event.new as Record<string, unknown>
+        );
+
+        if (!diff) {
+          log.info("Skipping an UPDATE with no meaningful diff", {
+            tableName,
+            recordId: record.event.recordId,
+            companyId
+          });
+          stepResults.skipped++;
+          continue;
+        }
+      }
+
+      const operation = record.event
+        .operation as CreateAuditLogEntry["operation"];
+      const entryActorId = (actorId as string) ?? null;
+      const entryMetadata = record.handlerConfig.metadata ?? null;
+
+      const entityConfigs = getEntityConfigsForTable(tableName);
+
+      if (entityConfigs.length === 0) {
+        log.info("Skipping a table with no entity config", {
+          tableName
+        });
+        stepResults.skipped++;
+        continue;
+      }
+
+      let entriesCreatedForRecord = 0;
+
+      for (const entityEntry of entityConfigs) {
+        const { entityType, tableConfig } = entityEntry;
+
+        // An extension row is created with its parent (1:1), so its
+        // INSERT would only repeat the parent's "Created". Every other
+        // INSERT is logged: adding a line is part of a document's history.
+        if (
+          record.event.operation === "INSERT" &&
+          isExtensionTable(tableConfig)
+        ) {
+          log.info("Skipping an INSERT on an extension table", {
+            tableName,
+            entityType
+          });
+          continue;
+        }
+
+        const effectiveDiff =
+          record.event.operation === "INSERT" && record.event.new
+            ? computeCreateDiff(
+                record.event.new as Record<string, unknown>,
+                getCreateFields(tableConfig)
+              )
+            : diff;
+
+        if (isRootTable(tableConfig)) {
+          entries.push({
+            tableName,
+            entityType,
+            entityId: record.event.recordId,
+            recordId: record.event.recordId,
+            operation,
+            actorId: entryActorId,
+            diff: effectiveDiff,
+            metadata: entryMetadata,
+            createdAt: record.event.timestamp
+          });
+          entriesCreatedForRecord++;
+        } else if (isExtensionTable(tableConfig)) {
+          entries.push({
+            tableName,
+            entityType,
+            entityId: record.event.recordId,
+            recordId: record.event.recordId,
+            operation,
+            actorId: entryActorId,
+            diff: effectiveDiff,
+            metadata: entryMetadata,
+            createdAt: record.event.timestamp
+          });
+          entriesCreatedForRecord++;
+        } else if (isChildTable(tableConfig)) {
+          const recordData = record.event.new ?? record.event.old;
+          const columns = (
+            Array.isArray(tableConfig.entityIdColumn)
+              ? tableConfig.entityIdColumn
+              : [tableConfig.entityIdColumn]
+          ) as readonly string[];
+          // One entry per distinct parent the row names.
+          const entityIds = [
+            ...new Set(
+              columns
+                .map((column) => recordData?.[column])
+                .filter((value) => value !== null && value !== undefined)
+                .map(String)
+            )
+          ];
+
+          if (entityIds.length === 0) {
+            log.warning("Skipping a record: could not resolve its entity ID", {
+              columns,
+              tableName,
+              recordId: record.event.recordId,
+              companyId
+            });
+            continue;
+          }
+
+          for (const entityId of entityIds) {
+            entries.push({
+              tableName,
+              entityType,
+              entityId,
+              recordId: record.event.recordId,
+              operation,
+              actorId: entryActorId,
+              diff: effectiveDiff,
+              metadata: entryMetadata,
+              createdAt: record.event.timestamp
+            });
+            entriesCreatedForRecord++;
+          }
+        } else if (isIndirectTable(tableConfig)) {
+          const { junction, fk, entityIdColumn } = tableConfig.resolve;
+
+          const junctionRead = await (client as any)
+            .from(junction)
+            .select(entityIdColumn)
+            .eq(fk, record.event.recordId)
+            .limit(1)
+            .maybeSingle();
+
+          if (junctionRead.error) {
+            throw new AuditReadError("Failed to read a record's parent", {
+              cause: junctionRead.error
+            });
+          }
+          const row = junctionRead.data as Record<string, unknown> | null;
+          if (row && row[entityIdColumn]) {
+            entries.push({
+              tableName,
+              entityType,
+              entityId: String(row[entityIdColumn]),
+              recordId: record.event.recordId,
+              operation,
+              actorId: entryActorId,
+              diff: effectiveDiff,
+              metadata: entryMetadata,
+              createdAt: record.event.timestamp
+            });
+            entriesCreatedForRecord++;
+          } else {
+            log.info(
+              "Skipping a record: no parent entity found via the junction",
+              {
+                junction,
+                tableName,
+                recordId: record.event.recordId,
+                entityType,
+                companyId
+              }
+            );
+          }
+        }
+      }
+
+      if (entriesCreatedForRecord === 0) {
+        log.warning("Skipping a record: could not resolve any entity", {
+          tableName,
+          recordId: record.event.recordId,
+          companyId
+        });
+        stepResults.skipped++;
+      }
+    } catch (error) {
+      if (error instanceof AuditReadError) throw error;
+      log.error("Failed to process audit record", {
+        error,
+        record
+      });
+      stepResults.failed++;
+    }
+  }
+
+  // Snapshot FK target display values into each diff before insert.
+  // Frozen at write time — renames/deletes of the FK target do not
+  // rewrite history.
+  await applyFkSnapshots(client, companyId, entries);
+
+  // Batch insert entries using RPC
+  if (entries.length > 0) {
+    const { data: insertedCount, error } = await (
+      client as unknown as AuditRpcClient
+    ).rpc("insert_audit_log_batch", {
+      p_company_id: companyId,
+      p_entries: entries
+    });
+
+    if (error) {
+      throw new Error("Failed to insert audit log entries", { cause: error });
+    }
+    stepResults.inserted += insertedCount ?? entries.length;
+  }
+
+  return stepResults;
+}
+
+type Step = { run<T>(id: string, work: () => Promise<T>): Promise<T> };
+
+/**
+ * Writes the entries of an event's records, a step per company. A company whose
+ * step used up its retries does not stop the next one's; the run then fails.
+ */
+export async function writeAuditEvent(
+  client: ReturnType<typeof getCarbonServiceRole>,
+  records: AuditRecord[],
+  step: Step
+) {
+  const results = { inserted: 0, skipped: 0, failed: 0 };
+  const unwritten: string[] = [];
+
+  const byCompany = groupBy(records, (r) => r.companyId);
+  for (const [companyId, ofCompany] of Object.entries(byCompany) as [
+    string,
+    AuditRecord[]
+  ][]) {
+    if (!companyId || companyId === "undefined") {
+      log.info("Skipping records with no companyId", {
+        count: ofCompany.length
+      });
+      results.skipped += ofCompany.length;
+      continue;
+    }
+
+    try {
+      const companyResult = await step.run(`audit-${companyId}`, () =>
+        writeCompanyAudit(client, companyId, ofCompany)
+      );
+      results.inserted += companyResult.inserted;
+      results.skipped += companyResult.skipped;
+      results.failed += companyResult.failed;
+    } catch (error) {
+      log.error("Audit entries were not written", {
+        error,
+        companyId,
+        count: ofCompany.length
+      });
+      unwritten.push(companyId);
+    }
+  }
+
+  if (unwritten.length > 0) {
+    throw new NonRetriableError(
+      `Audit entries were not written for ${unwritten.join(", ")}`
+    );
+  }
+  return results;
+}
 
 export const auditFunction = inngest.createFunction(
   {
@@ -72,299 +405,11 @@ export const auditFunction = inngest.createFunction(
       count: payload.records.length
     });
 
-    const results = {
-      inserted: 0,
-      skipped: 0,
-      failed: 0
-    };
-
-    const client = getCarbonServiceRole();
-
-    type AuditRecord = (typeof payload.records)[number];
-    const byCompany = groupBy(payload.records, (r) => r.companyId);
-
-    for (const [companyId, records] of Object.entries(byCompany) as [
-      string,
-      AuditRecord[]
-    ][]) {
-      if (!companyId || companyId === "undefined") {
-        logger.info("Skipping records with no companyId", {
-          count: records.length
-        });
-        results.skipped += records.length;
-        continue;
-      }
-
-      const companyResult = await step.run(`audit-${companyId}`, async () => {
-        const stepResults = { inserted: 0, skipped: 0, failed: 0 };
-
-        const { data: company } = await client
-          .from("company")
-          .select("auditLogEnabled")
-          .eq("id", companyId)
-          .single();
-
-        if (
-          !(company as { auditLogEnabled: boolean } | null)?.auditLogEnabled
-        ) {
-          logger.info("Skipping records: audit logging is disabled", {
-            count: records.length,
-            companyId
-          });
-          stepResults.skipped += records.length;
-          return stepResults;
-        }
-
-        const entries: CreateAuditLogEntry[] = [];
-
-        for (const record of records) {
-          const tableName = record.event.table;
-
-          if (!isAuditableTable(tableName)) {
-            logger.info("Skipping a table that is not auditable", {
-              tableName
-            });
-            stepResults.skipped++;
-            continue;
-          }
-
-          if (record.event.operation === "TRUNCATE") {
-            logger.info("Skipping a TRUNCATE, which is not meaningful", {
-              tableName
-            });
-            stepResults.skipped++;
-            continue;
-          }
-
-          try {
-            const actorId =
-              record.actorId ??
-              record.event.new?.updatedBy ??
-              record.event.new?.createdBy ??
-              record.event.old?.updatedBy ??
-              record.event.old?.createdBy;
-
-            let diff: AuditDiff | null = null;
-            if (
-              record.event.operation === "UPDATE" &&
-              record.event.old &&
-              record.event.new
-            ) {
-              diff = computeDiff(
-                record.event.old as Record<string, unknown>,
-                record.event.new as Record<string, unknown>
-              );
-
-              if (!diff) {
-                logger.info("Skipping an UPDATE with no meaningful diff", {
-                  tableName,
-                  recordId: record.event.recordId,
-                  companyId
-                });
-                stepResults.skipped++;
-                continue;
-              }
-            }
-
-            const operation = record.event
-              .operation as CreateAuditLogEntry["operation"];
-            const entryActorId = (actorId as string) ?? null;
-            const entryMetadata = record.handlerConfig.metadata ?? null;
-
-            const entityConfigs = getEntityConfigsForTable(tableName);
-
-            if (entityConfigs.length === 0) {
-              logger.info("Skipping a table with no entity config", {
-                tableName
-              });
-              stepResults.skipped++;
-              continue;
-            }
-
-            let entriesCreatedForRecord = 0;
-
-            for (const entityEntry of entityConfigs) {
-              const { entityType, tableConfig } = entityEntry;
-
-              // An extension row is created with its parent (1:1), so its
-              // INSERT would only repeat the parent's "Created". Every other
-              // INSERT is logged: adding a line is part of a document's history.
-              if (
-                record.event.operation === "INSERT" &&
-                isExtensionTable(tableConfig)
-              ) {
-                logger.info("Skipping an INSERT on an extension table", {
-                  tableName,
-                  entityType
-                });
-                continue;
-              }
-
-              const effectiveDiff =
-                record.event.operation === "INSERT" && record.event.new
-                  ? computeCreateDiff(
-                      record.event.new as Record<string, unknown>,
-                      getCreateFields(tableConfig)
-                    )
-                  : diff;
-
-              if (isRootTable(tableConfig)) {
-                entries.push({
-                  tableName,
-                  entityType,
-                  entityId: record.event.recordId,
-                  recordId: record.event.recordId,
-                  operation,
-                  actorId: entryActorId,
-                  diff: effectiveDiff,
-                  metadata: entryMetadata,
-                  createdAt: record.event.timestamp
-                });
-                entriesCreatedForRecord++;
-              } else if (isExtensionTable(tableConfig)) {
-                entries.push({
-                  tableName,
-                  entityType,
-                  entityId: record.event.recordId,
-                  recordId: record.event.recordId,
-                  operation,
-                  actorId: entryActorId,
-                  diff: effectiveDiff,
-                  metadata: entryMetadata,
-                  createdAt: record.event.timestamp
-                });
-                entriesCreatedForRecord++;
-              } else if (isChildTable(tableConfig)) {
-                const recordData = record.event.new ?? record.event.old;
-                const columns = (
-                  Array.isArray(tableConfig.entityIdColumn)
-                    ? tableConfig.entityIdColumn
-                    : [tableConfig.entityIdColumn]
-                ) as readonly string[];
-                // One entry per distinct parent the row names.
-                const entityIds = [
-                  ...new Set(
-                    columns
-                      .map((column) => recordData?.[column])
-                      .filter((value) => value !== null && value !== undefined)
-                      .map(String)
-                  )
-                ];
-
-                if (entityIds.length === 0) {
-                  logger.warn(
-                    "Skipping a record: could not resolve its entity ID",
-                    {
-                      columns,
-                      tableName,
-                      recordId: record.event.recordId,
-                      companyId
-                    }
-                  );
-                  continue;
-                }
-
-                for (const entityId of entityIds) {
-                  entries.push({
-                    tableName,
-                    entityType,
-                    entityId,
-                    recordId: record.event.recordId,
-                    operation,
-                    actorId: entryActorId,
-                    diff: effectiveDiff,
-                    metadata: entryMetadata,
-                    createdAt: record.event.timestamp
-                  });
-                  entriesCreatedForRecord++;
-                }
-              } else if (isIndirectTable(tableConfig)) {
-                const { junction, fk, entityIdColumn } = tableConfig.resolve;
-
-                const { data: junctionRow } = await (client as any)
-                  .from(junction)
-                  .select(entityIdColumn)
-                  .eq(fk, record.event.recordId)
-                  .limit(1)
-                  .maybeSingle();
-
-                const row = junctionRow as unknown as Record<
-                  string,
-                  unknown
-                > | null;
-                if (row && row[entityIdColumn]) {
-                  entries.push({
-                    tableName,
-                    entityType,
-                    entityId: String(row[entityIdColumn]),
-                    recordId: record.event.recordId,
-                    operation,
-                    actorId: entryActorId,
-                    diff: effectiveDiff,
-                    metadata: entryMetadata
-                  });
-                  entriesCreatedForRecord++;
-                } else {
-                  logger.info(
-                    "Skipping a record: no parent entity found via the junction",
-                    {
-                      junction,
-                      tableName,
-                      recordId: record.event.recordId,
-                      entityType,
-                      companyId
-                    }
-                  );
-                }
-              }
-            }
-
-            if (entriesCreatedForRecord === 0) {
-              logger.warn("Skipping a record: could not resolve any entity", {
-                tableName,
-                recordId: record.event.recordId,
-                companyId
-              });
-              stepResults.skipped++;
-            }
-          } catch (error) {
-            logger.error("Failed to process audit record", {
-              error,
-              record
-            });
-            stepResults.failed++;
-          }
-        }
-
-        // Snapshot FK target display values into each diff before insert.
-        // Frozen at write time — renames/deletes of the FK target do not
-        // rewrite history.
-        await applyFkSnapshots(client, companyId, entries);
-
-        // Batch insert entries using RPC
-        if (entries.length > 0) {
-          const { data: insertedCount, error } = await (
-            client as unknown as AuditRpcClient
-          ).rpc("insert_audit_log_batch", {
-            p_company_id: companyId,
-            p_entries: entries
-          });
-
-          if (error) {
-            logger.error("Failed to insert audit log entries", { error });
-            stepResults.failed += entries.length;
-          } else {
-            stepResults.inserted += insertedCount ?? entries.length;
-          }
-        }
-
-        return stepResults;
-      });
-
-      results.inserted += companyResult.inserted;
-      results.skipped += companyResult.skipped;
-      results.failed += companyResult.failed;
-    }
+    const results = await writeAuditEvent(
+      getCarbonServiceRole(),
+      payload.records,
+      step as Step
+    );
 
     logger.info("Audit function completed", results);
 

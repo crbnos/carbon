@@ -7,8 +7,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { createClient } from "@supabase/supabase-js";
 import {
   discoverOneOffScripts,
+  type LedgerDatabase,
   ONE_OFF_SCRIPT_DEFERRED,
   oneOffScriptEnv,
   oneOffScriptOutcome,
@@ -69,13 +71,22 @@ test("a README-only folder yields no scripts", () => {
   });
 });
 
-function ledgerStub(
-  rows: { name: string }[] | null,
-  error: { message: string } | null = null
-) {
-  return {
-    from: () => ({ select: () => ({ in: async () => ({ data: rows, error }) }) })
-  } as unknown as Parameters<typeof selectPendingScripts>[0];
+/** The real ledger client, its one request answered with `answer`. */
+function ledger(answer: () => Response) {
+  const requests: string[] = [];
+  const client = createClient<LedgerDatabase>("http://ledger.test", "key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const { pathname, search } = new URL(String(input));
+        requests.push(
+          `${init?.method ?? "GET"} ${pathname}${decodeURIComponent(search)}`
+        );
+        return answer();
+      }
+    }
+  });
+  return { client, requests };
 }
 
 const SCRIPTS = [
@@ -83,42 +94,41 @@ const SCRIPTS = [
   { name: "b", path: "/tmp/b.ts" }
 ];
 
-test("selects only the scripts with no ledger row", async () => {
-  assert.deepEqual(
-    (await selectPendingScripts(ledgerStub([{ name: "a" }]), SCRIPTS)).map(
-      (s) => s.name
-    ),
-    ["b"]
-  );
-  assert.equal(
-    (await selectPendingScripts(ledgerStub([]), SCRIPTS)).length,
-    2
-  );
-  assert.equal(
-    (
-      await selectPendingScripts(
-        ledgerStub([{ name: "a" }, { name: "b" }]),
-        SCRIPTS
-      )
-    ).length,
-    0
-  );
-});
+for (const [ran, pending] of [
+  [[], ["a", "b"]],
+  [["a"], ["b"]],
+  [["a", "b"], []]
+]) {
+  test(`with ${ran.length} of 2 scripts in the target's scriptRun ledger, selects the rest`, async () => {
+    const { client, requests } = ledger(() =>
+      Response.json(ran.map((name) => ({ name })))
+    );
+    assert.deepEqual(
+      (await selectPendingScripts(client, SCRIPTS)).map((s) => s.name),
+      pending
+    );
+    assert.deepEqual(requests, [
+      "GET /rest/v1/scriptRun?select=name&name=in.(a,b)"
+    ]);
+  });
+}
 
 // An unreadable ledger means we cannot tell what has already run. Re-running
 // blind is how a non-idempotent script corrupts a production database.
 test("throws when the ledger cannot be read, rather than re-running everything", async () => {
+  const { client } = ledger(() =>
+    Response.json({ message: "no relation" }, { status: 400 })
+  );
   await assert.rejects(
-    () => selectPendingScripts(ledgerStub(null, { message: "no relation" }), SCRIPTS),
+    () => selectPendingScripts(client, SCRIPTS),
     /no relation/
   );
 });
 
 test("does not query the ledger when there are no scripts", async () => {
-  const exploding = {
-    from: () => assert.fail("must not query the ledger for an empty script list")
-  } as unknown as Parameters<typeof selectPendingScripts>[0];
-  assert.deepEqual(await selectPendingScripts(exploding, []), []);
+  const { client, requests } = ledger(() => Response.json([]));
+  assert.deepEqual(await selectPendingScripts(client, []), []);
+  assert.deepEqual(requests, []);
 });
 
 test("reads a script's exit code as completed, deferred or failed", () => {

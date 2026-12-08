@@ -21,7 +21,7 @@ export function FeatureCallout({
   href,
   cta = "Open Carbon →",
   aside,
-  children,
+  children
 }: {
   title?: string;
   href?: string;
@@ -46,7 +46,9 @@ export function FeatureCallout({
               </Link>
             )}
           </div>
-          <div className="text-ed-15 leading-relaxed text-foreground [&>p]:m-0">{children}</div>
+          <div className="text-ed-15 leading-relaxed text-foreground [&>p]:m-0">
+            {children}
+          </div>
         </div>
 
         {aside && (

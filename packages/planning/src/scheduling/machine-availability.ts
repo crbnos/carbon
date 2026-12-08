@@ -17,14 +17,17 @@
  *      location's timezone.
  *
  * Downtime (open maintenance dispatches flagged `takesWorkCenterOffline`) is
- * subtracted from the resolved windows by the caller, using `downtimeOutages`.
+ * subtracted from the resolved windows by the caller, using `downtimeOutages`
+ * and `closeOutages`.
  */
 
+import type { Database } from "@carbon/database";
 import {
   type CalendarShiftRow,
   type CalendarWindow,
   expandCalendar,
   STOCK_WEEK_SHIFTS,
+  subtractIntervals,
   unionWindows
 } from "./calendar-utils.ts";
 import { toInstantMs } from "./date-utils.ts";
@@ -198,13 +201,32 @@ export function closeHolidays(args: {
 type Instant = Date | string;
 
 /**
+ * Whether an open offline dispatch keeps its machine down past its planned
+ * end: nobody has recorded the end, and the work is In Progress or the machine
+ * is reported Down. Planned maintenance that was never started does not: the
+ * machine runs, and one missed service must not take it off the schedule
+ * until someone closes the dispatch.
+ */
+export function staysDownPastPlannedEnd(dispatch: {
+  status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+  oeeImpact: Database["public"]["Enums"]["oeeImpact"];
+  actualEndTime: Instant | null;
+}): boolean {
+  return (
+    !dispatch.actualEndTime &&
+    (dispatch.status === "In Progress" || dispatch.oeeImpact === "Down")
+  );
+}
+
+/**
  * Outage windows per work center from open maintenance dispatches flagged
  * `takesWorkCenterOffline`. A dispatch is down from (actualStartTime ??
- * plannedStartTime ?? createdAt) to (actualEndTime ?? plannedEndTime ??
- * `rangeEnd`: no end estimate means down until further notice), on its own
- * work center and every work center joined to it. Only `workCenterIds` are
- * returned. An `alwaysOn` station is not exempt: a broken lights-out machine
- * is still down.
+ * plannedStartTime ?? createdAt) to its end, on its own work center and every
+ * work center joined to it. The end is actualEndTime ?? plannedEndTime; with no
+ * end, or with a planned end that has passed while the machine is still down
+ * (`staysDownPastPlannedEnd`), it is `rangeEnd`: down until further notice.
+ * Only `workCenterIds` are returned. An `alwaysOn` station is not exempt: a
+ * broken lights-out machine is still down.
  */
 export function downtimeOutages(args: {
   dispatches: {
@@ -215,12 +237,15 @@ export function downtimeOutages(args: {
     actualStartTime: Instant | null;
     actualEndTime: Instant | null;
     createdAt: Instant;
+    status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+    oeeImpact: Database["public"]["Enums"]["oeeImpact"];
   }[];
   dispatchWorkCenters: {
     maintenanceDispatchId: string;
     workCenterId: string;
   }[];
   workCenterIds: string[];
+  now: number;
   rangeEnd: number;
 }): Map<string, CalendarWindow[]> {
   const joined = new Map<string, string[]>();
@@ -238,7 +263,11 @@ export function downtimeOutages(args: {
         dispatch.createdAt
     );
     const endAt = dispatch.actualEndTime ?? dispatch.plannedEndTime;
-    const end = endAt ? toInstantMs(endAt) : args.rangeEnd;
+    const estimatedEnd = endAt ? toInstantMs(endAt) : args.rangeEnd;
+    const end =
+      staysDownPastPlannedEnd(dispatch) && estimatedEnd <= args.now
+        ? args.rangeEnd
+        : estimatedEnd;
     const affected = new Set(
       [dispatch.workCenterId, ...(joined.get(dispatch.id) ?? [])].filter(
         (id): id is string => id !== null && wanted.has(id)
@@ -251,4 +280,17 @@ export function downtimeOutages(args: {
     }
   }
   return outages;
+}
+
+/** The calendars less each work center's outages: the hours it can really run. */
+export function closeOutages(
+  calendars: Map<string, CalendarWindow[]>,
+  outages: Map<string, CalendarWindow[]>
+): Map<string, CalendarWindow[]> {
+  const result = new Map(calendars);
+  for (const [workCenterId, down] of outages) {
+    const windows = result.get(workCenterId);
+    if (windows) result.set(workCenterId, subtractIntervals(windows, down));
+  }
+  return result;
 }

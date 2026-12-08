@@ -7,22 +7,28 @@
 // journal counts nowhere until the accounting cutover; a Superseded one never
 // counts again.
 
-// Statuses a balance, report, snapshot, tie-out or sync counts.
+/** Statuses a balance, report, snapshot, tie-out or sync counts. */
 export const GL_JOURNAL_STATUSES = ["Posted", "Reversed"] as const;
-// Statuses a reader that follows one document's chain reads: void builders,
-// GR/IR, WIP sums, intercompany lookups.
+/**
+ * Statuses a reader that follows one document's chain reads: void builders,
+ * GR/IR, WIP sums, intercompany lookups.
+ */
 export const DOCUMENT_JOURNAL_STATUSES = [
   "Provisional",
   "Posted",
   "Reversed"
 ] as const;
-// Statuses an open-item lookup reads: payment control lines and the memo,
-// charge and reimbursement void checks.
+/**
+ * Statuses an open-item lookup reads: payment control lines and the memo,
+ * charge and reimbursement void checks.
+ */
 export const OPEN_ITEM_JOURNAL_STATUSES = ["Provisional", "Posted"] as const;
-// Statuses only an automatic posting from before the accounting cutover
-// carries: Provisional until the enable, Superseded after it when dated before
-// the cutover date. The enable wizard dates the start of Carbon's cost record
-// from the first such journal; no balance or chain reader uses this list.
+/**
+ * Statuses only an automatic posting from before the accounting cutover
+ * carries: Provisional until the enable, Superseded after it when dated before
+ * the cutover date. The enable wizard dates the start of Carbon's cost record
+ * from the first such journal; no balance or chain reader uses this list.
+ */
 export const PRE_CUTOVER_JOURNAL_STATUSES = [
   "Provisional",
   "Superseded"
@@ -116,12 +122,29 @@ export const DEPOSIT_DESCRIPTIONS = [
 export const REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION =
   "Employee reimbursement payable";
 
+/** The description of every sales tax leg (`buildSalesPostingLines`). */
+export const TAX_RECEIVED_POSTING_DESCRIPTION = "Tax Received";
+
+/** The description of every recoverable purchase tax leg. Bill costing
+ *  (`@carbon/ee` document-costing) leaves these lines out of a bill's cost
+ *  lines, because a provider receives that tax on the line itself. */
+export const TAX_PAID_POSTING_DESCRIPTION = "Tax Paid";
+
+/** The description of the credit for tax the company self-assesses on a
+ *  Reverse Charge code (owed to the authority, never to the supplier). Bill
+ *  costing (`@carbon/ee` document-costing) reads it to send such a bill
+ *  tax-neutral. */
+export const REVERSE_CHARGE_TAX_POSTING_DESCRIPTION = "Reverse Charge Tax";
+
 export type AccountingPostingRole =
   | "Receivables"
   | "Payables"
   | "ShippingRevenue"
   | "SalesRevenue"
-  | "ServiceRevenue";
+  | "ServiceRevenue"
+  | "TaxReceived"
+  | "TaxPaid"
+  | "ReverseChargeTax";
 
 /** Roles come from the original journal, never a mutable account name or default. */
 export function classifyAccountingPostingRole(
@@ -142,6 +165,12 @@ export function classifyAccountingPostingRole(
     // "Contract Assets" leg is not revenue and stays unclassified.
     case "Service Revenue":
       return "ServiceRevenue";
+    case TAX_RECEIVED_POSTING_DESCRIPTION:
+      return "TaxReceived";
+    case TAX_PAID_POSTING_DESCRIPTION:
+      return "TaxPaid";
+    case REVERSE_CHARGE_TAX_POSTING_DESCRIPTION:
+      return "ReverseChargeTax";
     default:
       return null;
   }

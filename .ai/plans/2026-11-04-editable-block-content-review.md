@@ -255,7 +255,7 @@ Also make the grow column (`description`, `operation`, `materialsDescription`) n
 
 ## Docs freshness
 
-- `.claude/rules/document-template-customizer.md:109-110` says that each registry is "`Record<DocumentBlockType, BlockRenderer>` — must key every block type; unused → `() => null`".
+- `packages/documents/docs/document-template-customizer.md:109-110` says that each registry is "`Record<DocumentBlockType, BlockRenderer>` — must key every block type; unused → `() => null`".
   That is now false. The invoice registry is `Partial` and spreads `extensionBlocks` (`pdf/blocks/registry.tsx:24-27`). Every other non-label registry is `Partial` too (`rg 'Partial<' pdf/blocks/*/registry.tsx`).
 - The same rule says that the type enum has 9 types. It has 12 (`schema.ts:409-422`). This was already wrong before the branch. Fix it in the same edit.
 - The rule's Save guard bullet says that the editor "shows the error under the row". That is true only for catalog texts (see Risks).

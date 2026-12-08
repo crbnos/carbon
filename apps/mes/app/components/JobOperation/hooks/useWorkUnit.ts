@@ -6,13 +6,13 @@ import { toast } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useReducer } from "react";
 import { useSearchParams } from "react-router";
-import { TRAVELER_PARAM } from "~/utils/path";
+import { TRAVELER_PARAM } from "#/utils/path";
 import {
   initialWorkUnitState,
   pickEvent,
   serialUnitSelection,
   workUnitReducer
-} from "~/utils/workUnit";
+} from "#/utils/workUnit";
 
 /**
  * The serial unit an operation or assembly screen works on (`serialUnitSelection`).
@@ -28,13 +28,19 @@ export function useWorkUnit<
   serial,
   isFirstOperation,
   units,
-  isOpen
+  isOpen: isIncomplete,
+  isOnHold
 }: {
   serial: boolean;
   isFirstOperation: boolean;
   units: T[];
+  /** Still to do at this operation. */
   isOpen: (unit: T) => boolean;
+  /** On hold for an open quality issue (`serialUnitSelection`). */
+  isOnHold?: (unit: T) => boolean;
 }) {
+  // A pick of a unit on hold is a look at it, like a pick of a finished one.
+  const isOpen = (unit: T) => isIncomplete(unit) && !isOnHold?.(unit);
   const { t } = useLingui();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlUnitId = searchParams.get("trackedEntityId");
@@ -51,7 +57,8 @@ export function useWorkUnit<
     units,
     urlUnitId,
     state,
-    isOpen
+    isOpen: isIncomplete,
+    isOnHold
   });
 
   const target = serial ? selection.unit?.id : undefined;

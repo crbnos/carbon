@@ -24,7 +24,7 @@
  * unreachable host and can be removed on a re-run.
  *
  * Usage:
- *   pnpm exec tsx scripts/repoint-ramp-webhook.ts <companyId> <origin>
+ *   pnpm exec oxnode scripts/repoint-ramp-webhook.ts <companyId> <origin>
  */
 
 // Deep subpath, NOT the `@carbon/auth` barrel: the barrel transitively pulls
@@ -49,7 +49,7 @@ const [companyId, rawOrigin] = process.argv.slice(2);
 
 if (!companyId || !rawOrigin) {
   console.error(
-    "Usage: tsx scripts/repoint-ramp-webhook.ts <companyId> <origin>"
+    "Usage: oxnode scripts/repoint-ramp-webhook.ts <companyId> <origin>"
   );
   process.exit(1);
 }

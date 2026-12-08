@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   Card,
   CardContent,
@@ -14,15 +14,15 @@ import {
 import { Trans } from "@lingui/react/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { userContext } from "~/context";
-import { getAssignedPickingLists } from "~/services/picking.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { DateTime } from "#/components";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { userContext } from "#/context";
+import { getAssignedPickingLists } from "#/services/picking.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: ["pickingList"]
@@ -31,7 +31,7 @@ export const handle: Handle = {
 export const meta: MetaFunction = () => pageMeta("Picking");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, userId, companyId } = await requirePermissions(request, {});
+  const { client, userId, companyId } = await authorize(request, {});
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
 
   const pickingLists = await getAssignedPickingLists(

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { isZodError, summarizeZodIssues } from "@carbon/utils";
+import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
 
 const logger = getLogger("api");
 

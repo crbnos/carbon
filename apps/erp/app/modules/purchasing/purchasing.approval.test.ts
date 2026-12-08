@@ -22,10 +22,14 @@ import {
   purchaseOrderStatusType
 } from "./purchasing.models";
 
-const UNRELEASED = purchaseOrderStatusType.filter(
-  (status) =>
-    !(PURCHASE_ORDER_RELEASED_STATUSES as readonly string[]).includes(status)
-);
+const UNRELEASED = [
+  "Draft",
+  "Planned",
+  "Needs Approval",
+  "To Review",
+  "Rejected",
+  "Closed"
+] as const;
 
 describe("purchaseOrderFundsRefusal", () => {
   const order = (
@@ -38,18 +42,32 @@ describe("purchaseOrderFundsRefusal", () => {
     ...overrides
   });
 
-  it.each(UNRELEASED)("refuses to receive against a %s order", (status) => {
+  const notReleased =
+    "The purchase order must be approved and released before it can be received or invoiced.";
+
+  it.each(UNRELEASED.filter((status) => status !== "Closed"))(
+    "refuses to receive against a %s order",
+    (status) => {
+      expect(purchaseOrderFundsRefusal(order({ status }), "receive")).toBe(
+        notReleased
+      );
+    }
+  );
+
+  it("refuses to receive against a Closed order", () => {
     expect(
-      purchaseOrderFundsRefusal(order({ status }), "receive")
-    ).not.toBeNull();
+      purchaseOrderFundsRefusal(order({ status: "Closed" }), "receive")
+    ).toBe(
+      "The purchase order is closed. Nothing more can be received against it."
+    );
   });
 
   it.each(UNRELEASED.filter((status) => status !== "Closed"))(
     "refuses to invoice a %s order",
     (status) => {
-      expect(
-        purchaseOrderFundsRefusal(order({ status }), "invoice")
-      ).not.toBeNull();
+      expect(purchaseOrderFundsRefusal(order({ status }), "invoice")).toBe(
+        notReleased
+      );
     }
   );
 
@@ -77,7 +95,9 @@ describe("purchaseOrderFundsRefusal", () => {
         order({ status: "Closed", receivedQuantity: 0 }),
         "invoice"
       )
-    ).not.toBeNull();
+    ).toBe(
+      "The purchase order is closed with nothing received, so there is nothing to invoice."
+    );
   });
 
   it("holds a closed order to its approved amount", () => {
@@ -86,7 +106,9 @@ describe("purchaseOrderFundsRefusal", () => {
         order({ status: "Closed", total: 100.01 }),
         "invoice"
       )
-    ).not.toBeNull();
+    ).toBe(
+      "The purchase order totals more than its approved amount. It must be approved again before it can be received or invoiced."
+    );
   });
 
   it("allows a released order with no approval request", () => {
@@ -99,9 +121,9 @@ describe("purchaseOrderFundsRefusal", () => {
   });
 
   it("refuses a released order above its approved amount", () => {
-    expect(
-      purchaseOrderFundsRefusal(order({ total: 100.01 }), "receive")
-    ).not.toBeNull();
+    expect(purchaseOrderFundsRefusal(order({ total: 100.01 }), "receive")).toBe(
+      "The purchase order totals more than its approved amount. It must be approved again before it can be received or invoiced."
+    );
   });
 });
 
@@ -209,18 +231,35 @@ describe("purchaseOrderLineAmendRefusal identity", () => {
     jobOperationId: "op_1"
   };
 
+  const jobRefusal =
+    "Cannot change the job or operation of a line that has been received or invoiced.";
   it.each([
-    { purchaseOrderLineType: "G/L Account" },
-    { itemId: "b" },
-    { assetId: "fa_1" },
-    { purchaseUnitOfMeasureCode: "BX" },
-    { conversionFactor: 10 },
-    { jobId: "job_2" },
-    { jobId: null },
-    { jobOperationId: "op_2" },
-    { jobOperationId: null }
-  ])("keeps a received line's %o", (edit) => {
-    expect(purchaseOrderLineAmendRefusal(received, 5, edit)).not.toBeNull();
+    [
+      { purchaseOrderLineType: "G/L Account" },
+      "Cannot change the type of a line that has been received or invoiced."
+    ],
+    [
+      { itemId: "b" },
+      "Cannot change the item of a line that has been received or invoiced."
+    ],
+    [
+      { assetId: "fa_1" },
+      "Cannot change the fixed asset of a line that has been received or invoiced."
+    ],
+    [
+      { purchaseUnitOfMeasureCode: "BX" },
+      "Cannot change the unit of measure of a line that has been received or invoiced."
+    ],
+    [
+      { conversionFactor: 10 },
+      "Cannot change the conversion factor of a line that has been received or invoiced."
+    ],
+    [{ jobId: "job_2" }, jobRefusal],
+    [{ jobId: null }, jobRefusal],
+    [{ jobOperationId: "op_2" }, jobRefusal],
+    [{ jobOperationId: null }, jobRefusal]
+  ])("keeps a received line's %o", (edit, refusal) => {
+    expect(purchaseOrderLineAmendRefusal(received, 5, edit)).toBe(refusal);
   });
 
   it("accepts the line's own values sent back", () => {
@@ -248,7 +287,9 @@ describe("purchaseOrderLineDeleteRefusal", () => {
   it.each([...PURCHASE_ORDER_AMENDABLE_STATUSES])(
     "keeps every line of a %s order",
     (status) => {
-      expect(purchaseOrderLineDeleteRefusal(status)).not.toBeNull();
+      expect(purchaseOrderLineDeleteRefusal(status)).toBe(
+        "Cannot delete a line from a released purchase order. Lower its quantity, or reopen the order to make changes."
+      );
     }
   );
 
@@ -273,7 +314,9 @@ describe("purchaseOrderLineDateRefusal requested date", () => {
         status: "Needs Approval",
         receivedComplete: false
       })
-    ).not.toBeNull();
+    ).toBe(
+      "Cannot change the required date of a purchase order in approval or completed."
+    );
   });
 });
 
@@ -338,6 +381,28 @@ describe("planPurchaseOrderRestore", () => {
         line({ id: "l2", quantityReceived: 1 })
       ])
     ).toEqual({ restorable: false });
+  });
+
+  it("puts back the tax code with its rate and amount", () => {
+    const plan = planPurchaseOrderRestore(
+      {
+        ...version,
+        lines: [
+          {
+            id: "l1",
+            taxCodeId: "vat20",
+            taxPercent: 0.2,
+            supplierTaxAmount: 16
+          }
+        ]
+      },
+      [line()]
+    );
+    expect(plan.restorable && plan.updates[0]!.data).toEqual({
+      taxCodeId: "vat20",
+      taxPercent: 0.2,
+      supplierTaxAmount: 16
+    });
   });
 
   it("writes only the columns a version may restore", () => {

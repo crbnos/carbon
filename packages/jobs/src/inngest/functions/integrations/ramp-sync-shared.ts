@@ -232,6 +232,10 @@ export function invoiceDeepLinkUrl(invoiceRowId: string): string {
   return `${getAppUrl()}${PURCHASE_INVOICE_PATH}/${invoiceRowId}`;
 }
 
+export function purchaseOrderDeepLinkUrl(purchaseOrderId: string): string {
+  return `${getAppUrl()}/x/purchase-order/${purchaseOrderId}`;
+}
+
 export function reimbursementDeepLinkUrl(reimbursementRowId: string): string {
   return `${getAppUrl()}${REIMBURSEMENT_PATH}/${reimbursementRowId}`;
 }
@@ -336,9 +340,4 @@ export function documentTypeForFile(
     return "Image";
   }
   return "Other";
-}
-
-// Mirror of ~/utils/string stripSpecialCharacters (app-only, not importable).
-export function stripSpecialCharacters(input: string): string {
-  return input.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }

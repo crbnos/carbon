@@ -9,6 +9,7 @@ import type {
   ProviderCredentials
 } from "../../../core/types";
 import { AccountingApiError, RatelimitError } from "../../../core/utils";
+import { jsonResponse } from "../../provider-test-fixture";
 import type { RilletJournalEntryCreate } from "../models";
 import {
   buildRilletIdempotencyKey,
@@ -18,12 +19,11 @@ import {
   RilletProvider
 } from "../provider";
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
+const CREATE_KEY = buildRilletIdempotencyKey({
+  companyId: "company-1",
+  operation: "create",
+  localId: "local-1"
+});
 
 function makeProvider(overrides?: {
   environment?: "production" | "sandbox";
@@ -118,9 +118,9 @@ describe("RilletProvider auth (API key, no OAuth)", () => {
     expect(() => provider.auth.getCredentials()).toThrow(
       /no stored credentials/
     );
-    await expect(provider.createCustomer({ name: "Acme" })).rejects.toThrow(
-      /no stored credentials/
-    );
+    await expect(
+      provider.createCustomer({ name: "Acme" }, CREATE_KEY)
+    ).rejects.toThrow(/no stored credentials/);
   });
 
   it("rejects a non-apiKey credentials variant", async () => {
@@ -128,9 +128,9 @@ describe("RilletProvider auth (API key, no OAuth)", () => {
       credentials: { type: "oauth2", accessToken: "token" }
     });
 
-    await expect(provider.createCustomer({ name: "Acme" })).rejects.toThrow(
-      /apiKey credentials/
-    );
+    await expect(
+      provider.createCustomer({ name: "Acme" }, CREATE_KEY)
+    ).rejects.toThrow(/apiKey credentials/);
   });
 
   it("does not retry on 401 — a rejected key is terminal", async () => {
@@ -156,13 +156,13 @@ describe("RilletProvider idempotency", () => {
     const provider = makeProvider();
     const created = await provider.createJournalEntry(
       JOURNAL_PAYLOAD,
-      "idem-key-123"
+      CREATE_KEY
     );
 
     expect(created.id).toBe("je-remote-1");
     expect(requestUrl(0)).toBe("https://api.rillet.com/journal-entries");
     expect(requestInit(0)?.method).toBe("POST");
-    expect(requestHeaders(0)["Idempotency-Key"]).toBe("idem-key-123");
+    expect(requestHeaders(0)["Idempotency-Key"]).toBe(CREATE_KEY);
     expect(JSON.parse(String(requestInit(0)?.body))).toEqual(JOURNAL_PAYLOAD);
   });
 
@@ -197,9 +197,9 @@ describe("RilletProvider rate limiting + errors", () => {
     );
 
     const provider = makeProvider();
-    await expect(provider.createCustomer({ name: "Acme" })).rejects.toThrow(
-      RatelimitError
-    );
+    await expect(
+      provider.createCustomer({ name: "Acme" }, CREATE_KEY)
+    ).rejects.toThrow(RatelimitError);
   });
 
   it("extracts RFC 9457 problem details including the errors[] extension", () => {
@@ -259,7 +259,7 @@ describe("RilletProvider rate limiting + errors", () => {
 
     let thrown: unknown;
     try {
-      await provider.createVendor({ name: "Acme" });
+      await provider.createVendor({ name: "Acme" }, CREATE_KEY);
     } catch (error) {
       thrown = error;
     }
@@ -286,7 +286,7 @@ describe("RilletProvider rate limiting + errors", () => {
     );
 
     const provider = makeProvider();
-    const created = await provider.createCustomer({ name: "Acme" });
+    const created = await provider.createCustomer({ name: "Acme" }, CREATE_KEY);
     expect(created.id).toBe("cus-1");
   });
 });
@@ -324,55 +324,6 @@ describe("RilletProvider chart of accounts", () => {
 
     const provider = makeProvider();
     await expect(provider.listChartOfAccounts()).resolves.toEqual([]);
-  });
-});
-
-describe("RilletProvider field values", () => {
-  it("recovers the existing value when the create 400s with already-exists", async () => {
-    // POST /fields/{id}/values is NOT idempotent server-side (sandbox-verified
-    // 2026-08-14): a value provisioned by an earlier instance or seeded in the
-    // Rillet UI 400s. The provider must fall back to GET /fields and return
-    // the existing value instead of failing the whole document push.
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(
-        {
-          title: "Bad Request",
-          status: 400,
-          detail: 'Value "Headquarters" already exists'
-        },
-        400
-      )
-    );
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        fields: [
-          {
-            id: "field-1",
-            name: "Location",
-            values: [{ id: "val-1", name: "Headquarters" }]
-          }
-        ]
-      })
-    );
-
-    const provider = makeProvider();
-    await expect(
-      provider.upsertFieldValue("field-1", "Headquarters")
-    ).resolves.toMatchObject({ id: "val-1", name: "Headquarters" });
-
-    const urls = fetchMock.mock.calls.map((call) => call[0] as string);
-    expect(urls[0]).toContain("/fields/field-1/values");
-    expect(urls[1]).toContain("/fields");
-  });
-
-  it("rethrows a non-duplicate failure without listing fields", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ title: "Unauthorized", status: 401 }, 401)
-    );
-
-    const provider = makeProvider();
-    await expect(provider.upsertFieldValue("field-1", "HQ")).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

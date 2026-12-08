@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { acrnPositions, planClinSections } from "./contract-clin";
+import { acrnPositions, planClinSections } from "./sales.service";
 
 type Line = {
   key: string;

@@ -3,23 +3,28 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SyncOnshapeElementInput } from "./onshape-sync-element";
 
 // What names an Onshape export, so a sync can tell an unchanged source from a
 // changed one. Free of the Inngest client: the assembly push's current-model
 // check (`onshape-asset-state.ts`) reads them too.
 
-// An assembly's last export is recorded per item as a mapping row, so a push of
-// an unchanged assembly reuses its model instead of exporting it again.
+/**
+ * An assembly's last export is recorded per item as a mapping row, so a push of
+ * an unchanged assembly reuses its model instead of exporting it again.
+ */
 export const MODEL_SOURCE_ENTITY_TYPE = "modelSource";
 
-// Immutable generation: old optimizer/thumbnail/compact jobs can only finish
-// against their old model ID. Replays of this exact released source share one
-// ID; a different part/configuration cannot reuse its artifacts. A whole
-// assembly, or a workspace part with no microversion, has no fixed source to
-// name; the attach names it by its bytes instead. The tag changed with the
-// export format: a GLTF generation of the same source already holds the
-// "selected-part-v1" id, and reusing it would fail the attach's identity check.
+/**
+ * Immutable generation: old optimizer/thumbnail/compact jobs can only finish
+ * against their old model ID. Replays of this exact released source share one
+ * ID; a different part/configuration cannot reuse its artifacts. A whole
+ * assembly, or a workspace part with no microversion, has no fixed source to
+ * name; the attach names it by its bytes instead. The tag changed with the
+ * export format: a GLTF generation of the same source already holds the
+ * "selected-part-v1" id, and reusing it would fail the attach's identity check.
+ */
 export function partSourceId(
   input: Pick<
     SyncOnshapeElementInput,
@@ -107,12 +112,6 @@ export function reusableModelUploadId(
     return null;
   }
   return modelUploadId;
-}
-
-// Mirrors ~/utils/string stripSpecialCharacters (app-only, not importable here):
-// keep only characters valid for storage (S3) keys.
-export function stripSpecialCharacters(inputString: string): string {
-  return inputString.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }
 
 /** Where a synced document (a drawing PDF) of an item is stored. */

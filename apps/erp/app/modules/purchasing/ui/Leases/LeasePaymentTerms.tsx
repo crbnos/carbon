@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ChoiceCardGroup } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuCalendar,
@@ -41,7 +41,8 @@ const LeasePaymentTerms = ({ lease }: LeasePaymentTermsProps) => {
   const id = lease.id!;
   const { save } = useLeaseTermSave(id);
   const isDisabled =
-    lease.status !== "Draft" || !permissions.can("update", "purchasing");
+    lease.status !== "Draft" ||
+    !permissions.has({ "purchasing.leases": "Edit" });
 
   const onChange = (field: LeaseTerm, value: string | null) => {
     const current = lease[field];

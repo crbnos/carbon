@@ -4,7 +4,6 @@
 > Author: Brad Barbin + Claude
 > Date: 2026-08-12 (implementation landed 2026-08-13)
 > Plan: [../../plans/implemented/2026-08-12-forecast-first-finite-scheduling.md](../../plans/implemented/2026-08-12-forecast-first-finite-scheduling.md)
-> Playbook: [../../playbooks/forecast-first-scheduling.md](../../playbooks/forecast-first-scheduling.md)
 
 This is the single, as-built specification for the capacity-planning feature. It absorbs the
 earlier iteration specs (finite dual-resource scheduling, attended-window labor, the daily
@@ -301,7 +300,7 @@ Existing rows with `trainingCompleted = false` become qualified (intended); soft
 - An open dispatch with `takesWorkCenterOffline` and a `plannedEndTime` removes exactly that window from its work center's capacity: an op that would have run inside it schedules after (or on a sibling WC), and completing the dispatch restores the hours at the next regen with no other data change.
 - A job with `deadlineType = 'ASAP'` and no due date schedules ahead of a job with a due date next week; the displaced job's forecast updates in the same regen.
 - A regen that flips a previously on-time job to projected-late produces exactly one in-app notification to that job's assignee, listing every newly-late job for that assignee in one digest; a second identical regen produces none.
-- Docs kept in sync: `.claude/rules/scheduling-data-structures.md`, production + resources `AGENTS.md`.
+- Docs kept in sync: `packages/planning/docs/scheduling-data-structures.md`, production + resources `AGENTS.md`.
 
 ## Risks
 

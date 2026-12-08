@@ -251,8 +251,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** Tasks 1–5
 **Files:**
-- Modify: `.claude/rules/linear-integration.md` — note the `!inner` employee lookup, the team-scoped `getWorkflowState` and the assignee rule
-- Modify: `.claude/rules/jira-integration.md` — note the assignee rule and the change notice lock
+- Modify: `packages/ee/src/linear/AGENTS.md` — note the `!inner` employee lookup, the team-scoped `getWorkflowState` and the assignee rule
+- Modify: `packages/ee/src/jira/AGENTS.md` — note the assignee rule and the change notice lock
 
 **Steps:**
 1. Update the two rules with the facts in **Files**. Keep each change to 1–3 lines.
@@ -773,7 +773,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** Tasks 7–18
 **Files:**
-- Modify: `.claude/rules/linear-integration.md`, `.claude/rules/jira-integration.md` — the engine, the snapshot, the locks, remote delete, the removed services and routes
+- Modify: `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/jira/AGENTS.md` — the engine, the snapshot, the locks, remote delete, the removed services and routes
 - Modify: `.claude/rules/event-system.md` — add the `ISSUE_SYNC` row to the handler table and to the `app.sync_in_progress` note
 - Modify: `.ai/specs/2026-10-17-issue-tracker-sync.md` — status `in-progress`; changelog line
 
@@ -963,7 +963,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Depends on:** Tasks 20–23
 **Files:**
 - Modify: `docs/content/docs/integrations/project-management.mdx` — the three record types and the fields
-- Modify: `.claude/rules/linear-integration.md`, `.claude/rules/jira-integration.md`, `.claude/rules/projects-system.md` — the element sync
+- Modify: `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `apps/erp/app/modules/projects/docs/projects-system.md` — the element sync
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` — the element link
 - Modify: `.ai/specs/2026-10-17-issue-tracker-sync.md` — status `implemented` only after Task 25 passes
 

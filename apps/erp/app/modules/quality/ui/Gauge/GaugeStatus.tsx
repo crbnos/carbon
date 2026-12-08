@@ -8,7 +8,7 @@ import {
   GAUGE_CALIBRATION_STATUS_COLOR_MAP,
   GAUGE_ROLE_COLOR_MAP,
   GAUGE_STATUS_COLOR_MAP
-} from "@carbon/utils";
+} from "@carbon/utils/status-colors";
 
 type GaugeStatusProps = {
   status?: Database["public"]["Enums"]["gaugeStatus"] | null;

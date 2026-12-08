@@ -25,7 +25,7 @@ import {
 } from "./lib/manifest-digest";
 import { buildManifest } from "./lib/build-manifest";
 
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "..");
 const DIGEST_FILE = path.join(
   ROOT,
   "apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json"

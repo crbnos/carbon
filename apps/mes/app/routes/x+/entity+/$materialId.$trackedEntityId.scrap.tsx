@@ -2,21 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { scrapTrackedEntityValidator } from "~/services/models";
+import { erpPosting } from "#/services/erp";
+import { scrapTrackedEntityValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   getTrackedEntity
-} from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+} from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const { trackedEntityId, materialId } = params;
   if (!materialId) throw new Error("Could not find materialId");

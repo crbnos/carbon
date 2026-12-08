@@ -11,9 +11,11 @@
 // SURFACE_CONTEXT_AVAILABILITY out of sync — one of these assertions fails.
 
 import {
-  buildResolver,
   FIELD_REGISTRY,
-  type FieldContext,
+  type FieldContext
+} from "@carbon/utils/field-registry";
+import {
+  buildResolver,
   getFieldsForTargetTypeAndSurfaces,
   SURFACE_CONTEXT_AVAILABILITY,
   SURFACES_BY_TARGET_TYPE,
@@ -21,7 +23,7 @@ import {
   type TargetType,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { describe, expect, it } from "vitest";
 import { buildLineContext, type RuleLineInput } from "./context";
 
@@ -74,6 +76,36 @@ const lineForSurface = (surface: TransactionSurface): RuleLineInput => {
   };
 };
 
+// What every offered field reads from the rows above, per surface.
+const ITEM_LINE_VALUES = {
+  "item.type": "Part",
+  "item.replenishmentSystem": "Buy",
+  "item.itemTrackingType": "Inventory",
+  "item.itemPostingGroupId": "ipg_1",
+  "storageUnit.id": "su_1",
+  "storageUnit.storageTypeId": ["st_1"],
+  "storageUnit.locationId": "loc_1",
+  "transaction.quantity": 5
+};
+const WORK_CENTER_VALUES = {
+  "workCenter.locationId": "loc_1",
+  "workCenter.active": true,
+  "transaction.quantity": 5
+};
+const VALUES_BY_SURFACE: Record<TransactionSurface, Record<string, unknown>> = {
+  receipt: ITEM_LINE_VALUES,
+  shipment: ITEM_LINE_VALUES,
+  stockTransfer: ITEM_LINE_VALUES,
+  warehouseTransfer: ITEM_LINE_VALUES,
+  inventoryAdjustment: ITEM_LINE_VALUES,
+  place: ITEM_LINE_VALUES,
+  pick: ITEM_LINE_VALUES,
+  operationStart: WORK_CENTER_VALUES,
+  operationFinish: WORK_CENTER_VALUES,
+  materialIssue: WORK_CENTER_VALUES,
+  materialReceive: WORK_CENTER_VALUES
+};
+
 const ctxFor = (surface: TransactionSurface) =>
   buildLineContext({
     line: lineForSurface(surface),
@@ -94,23 +126,18 @@ describe("registry ↔ runtime ctx contract", () => {
           offered.set(f.path, buildResolver(f.path));
         }
       }
-      expect(offered.size).toBeGreaterThan(0);
-      for (const [path, resolve] of offered) {
-        expect(
-          resolve(ctx),
-          `"${path}" offered on "${surface}" but resolved to undefined`
-        ).not.toBeUndefined();
-      }
+      const resolved = Object.fromEntries(
+        [...offered].map(([path, resolve]) => [path, resolve(ctx)])
+      );
+      expect(resolved).toEqual(VALUES_BY_SURFACE[surface]);
     });
 
     it(`ctx for "${surface}" populates exactly the declared contexts`, () => {
       const ctx = ctxFor(surface) as Record<string, unknown>;
-      for (const context of SURFACE_CONTEXT_AVAILABILITY[surface]) {
-        expect(
-          ctx[ctxRootKeyFor(context)],
-          `context "${context}" declared available on "${surface}" but not built`
-        ).not.toBeUndefined();
-      }
+      const built = Object.keys(ctx).filter((key) => ctx[key] !== undefined);
+      expect(built.sort()).toEqual(
+        SURFACE_CONTEXT_AVAILABILITY[surface].map(ctxRootKeyFor).sort()
+      );
     });
   }
 });

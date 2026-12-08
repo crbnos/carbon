@@ -8,7 +8,10 @@ import { parseEnv } from "node:util";
 
 // Values from .env.local override the caller's environment (it is the file
 // `pnpm dev:up` writes); plain .env only fills in what is not already set.
+// Under `crbn test` (CARBON_TEST_STACK=1) neither is read: the caller's
+// environment is the test stack's, and a dev stack's file must not replace it.
 export function loadDotEnv(): void {
+  if (process.env.CARBON_TEST_STACK === "1") return;
   for (const file of [".env", ".env.local"]) {
     if (!existsSync(file)) continue;
     for (const [key, value] of Object.entries(

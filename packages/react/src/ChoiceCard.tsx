@@ -77,7 +77,6 @@ export function ChoiceCardGroup<V extends string = string>({
   const groupId = useId();
   const groupRef = useRef<HTMLDivElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only focus
   useEffect(() => {
     if (!autoFocus) return;
     const radio =
@@ -85,6 +84,7 @@ export function ChoiceCardGroup<V extends string = string>({
         '[role="radio"][data-state="checked"]'
       ) ?? groupRef.current?.querySelector<HTMLElement>('[role="radio"]');
     radio?.focus();
+    // oxlint-disable-next-line react/exhaustive-deps -- mount-only focus
   }, []);
 
   return (
@@ -132,15 +132,26 @@ export function ChoiceCardGroup<V extends string = string>({
                 </span>
               )}
               <div className="flex flex-1 flex-col gap-0.5">
-                <span className="text-sm font-medium">{opt.title}</span>
+                <span id={`${inputId}-title`} className="text-sm font-medium">
+                  {opt.title}
+                </span>
                 {opt.description && (
-                  <span className="text-xs text-muted-foreground leading-snug">
+                  <span
+                    id={`${inputId}-description`}
+                    className="text-xs text-muted-foreground leading-snug"
+                  >
                     {opt.description}
                   </span>
                 )}
               </div>
               <RadioGroupItem
                 id={inputId}
+                // The title names the choice; the label around it would
+                // also read out the description.
+                aria-labelledby={`${inputId}-title`}
+                aria-describedby={
+                  opt.description ? `${inputId}-description` : undefined
+                }
                 value={opt.value}
                 disabled={opt.disabled}
                 className="mt-1 flex-shrink-0"

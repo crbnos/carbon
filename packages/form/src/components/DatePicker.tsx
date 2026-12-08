@@ -13,7 +13,8 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
 import type { CalendarDate } from "@internationalized/date";
 import { parseDate } from "@internationalized/date";
 import { useLocale } from "@react-aria/i18n";
@@ -130,7 +131,11 @@ const DatePicker = ({
   );
 
   return (
-    <FormControl isInvalid={!!error} isRequired={isRequired}>
+    <FormControl
+      data-testid={getTestId("field", name)}
+      isInvalid={!!error}
+      isRequired={isRequired}
+    >
       {label && inlineField.showLabel && (
         <FormLabel
           htmlFor={name}

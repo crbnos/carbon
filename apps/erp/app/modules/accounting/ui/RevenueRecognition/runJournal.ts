@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { equals, round } from "@carbon/utils";
+import { equals, round } from "@carbon/database/precision";
 
 /** The fields of a run line's schedule row that decide what it posts. */
 export type RunJournalScheduleRow = {

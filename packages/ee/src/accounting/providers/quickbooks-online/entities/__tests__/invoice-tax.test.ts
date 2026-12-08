@@ -3,13 +3,21 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
+import type { BillTaxLine } from "../../../../core/bill-tax-plan";
+import type { CostingLine } from "../../../../core/document-costing";
 import type { SalesDocumentComponents } from "../../../../core/sales-document-components";
+import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Qbo } from "../../models";
 import type { QboProvider } from "../../provider";
 import {
   loadQboInvoiceTaxCatalog,
   type QboInvoiceTaxCatalog,
-  resolveQboInvoiceTax
+  QboTaxContext,
+  qboNonTaxableCode,
+  qboTaxDirections,
+  qboTaxOptions,
+  resolveQboInvoiceTax,
+  resolveQboPurchaseTaxLines
 } from "../invoice-tax";
 
 function document(): SalesDocumentComponents {
@@ -35,7 +43,8 @@ function document(): SalesDocumentComponents {
         unitAmount: 80,
         netAmount: 80,
         taxPercent: 0.1,
-        taxAmount: 8
+        taxAmount: 8,
+        taxCodeId: null
       },
       {
         id: "addon",
@@ -50,7 +59,8 @@ function document(): SalesDocumentComponents {
         unitAmount: 16,
         netAmount: 16,
         taxPercent: 0.1,
-        taxAmount: 1.6
+        taxAmount: 1.6,
+        taxCodeId: null
       },
       {
         id: "shipping",
@@ -65,7 +75,8 @@ function document(): SalesDocumentComponents {
         unitAmount: 8,
         netAmount: 8,
         taxPercent: 0.1,
-        taxAmount: 0.8
+        taxAmount: 0.8,
+        taxCodeId: null
       },
       {
         id: "nontax",
@@ -80,7 +91,8 @@ function document(): SalesDocumentComponents {
         unitAmount: 2.4,
         netAmount: 2.4,
         taxPercent: 0,
-        taxAmount: 0
+        taxAmount: 0,
+        taxCodeId: null
       },
       {
         id: "header",
@@ -95,7 +107,8 @@ function document(): SalesDocumentComponents {
         unitAmount: 4,
         netAmount: 4,
         taxPercent: 0,
-        taxAmount: 0
+        taxAmount: 0,
+        taxCodeId: null
       }
     ]
   };
@@ -280,7 +293,9 @@ describe("QuickBooks native invoice tax", () => {
   ])(
     "rejects %s tax setup without inventing an account/code or rate",
     (kind) => {
-      const remote = catalog();
+      // A US code with several rates is a group charged at their sum, so a
+      // multi-rate code is refused outside the US only.
+      const remote = catalog(kind === "compound" ? "GB" : "US");
       if (kind === "missing") remote.taxRates = [];
       if (kind === "duplicate")
         remote.taxCodes.push({ ...remote.taxCodes[0]!, Id: "duplicate" });
@@ -295,8 +310,8 @@ describe("QuickBooks native invoice tax", () => {
           TaxRateRef: { value: "rate-zero" }
         });
       if (kind === "tax-on-tax")
-        remote.taxCodes[0]!.SalesTaxRateList!
-          .TaxRateDetail[0]!.TaxTypeApplicable = "TaxOnTax";
+        remote.taxCodes[0]!.SalesTaxRateList!.TaxRateDetail[0]!.TaxTypeApplicable =
+          "TaxOnTax";
       if (kind === "dated")
         remote.taxRates[0]!.EffectiveTaxRate = [
           { EffectiveDate: "2026-01-01", RateValue: 10 }
@@ -378,4 +393,563 @@ it("uses documented US markers without requiring marker rows in the tax catalog"
       catalog: { country: "US", taxCodes: [], taxRates: [] }
     })
   ).toMatchObject({ txnTaxDetail: undefined });
+});
+
+describe("qboTaxOptions", () => {
+  it("offers single-rate codes of the direction with a 0..1 rate", () => {
+    expect(qboTaxOptions(catalog("GB"), "sales")).toEqual([
+      { id: "ten", name: "Ten percent", rate: 0.1, direction: "sales" },
+      { id: "zero", name: "Zero", rate: 0, direction: "sales" }
+    ]);
+  });
+
+  it("offers nothing for a direction the codes have no rate list for", () => {
+    expect(qboTaxOptions(catalog("GB"), "purchase")).toEqual([]);
+  });
+});
+
+/**
+ * A UK company: two 20% sales codes (so a bare 20% is ambiguous), a 20%
+ * purchase code, and three 0% codes of which "No VAT" is the non-taxable one.
+ */
+function gbCatalog(country = "GB"): QboInvoiceTaxCatalog {
+  const code = (
+    Id: string,
+    Name: string,
+    salesRate?: string,
+    purchaseRate?: string
+  ): Qbo.TaxCode => ({
+    Id,
+    Name,
+    Active: true,
+    ...(salesRate
+      ? {
+          SalesTaxRateList: {
+            TaxRateDetail: [{ TaxRateRef: { value: salesRate } }]
+          }
+        }
+      : {}),
+    ...(purchaseRate
+      ? {
+          PurchaseTaxRateList: {
+            TaxRateDetail: [{ TaxRateRef: { value: purchaseRate } }]
+          }
+        }
+      : {})
+  });
+  return {
+    country,
+    taxCodes: [
+      code("20S", "20.0% S", "r20s", "r20p"),
+      code("20ECS", "20.0% ECS", "r20ecs"),
+      code("0Z", "0.0% Z", "r0zs", "r0zp"),
+      code("EX", "Exempt", "r0exs", "r0exp"),
+      code("NOVAT", "No VAT", "r0ns", "r0np")
+    ],
+    taxRates: [
+      { Id: "r20s", RateValue: 20 },
+      { Id: "r20p", RateValue: 20 },
+      { Id: "r20ecs", RateValue: 20 },
+      { Id: "r0zs", RateValue: 0 },
+      { Id: "r0zp", RateValue: 0 },
+      { Id: "r0exs", RateValue: 0 },
+      { Id: "r0exp", RateValue: 0 },
+      { Id: "r0ns", RateValue: 0 },
+      { Id: "r0np", RateValue: 0 }
+    ]
+  };
+}
+
+const MAPPINGS = buildTaxCodeMappingLookup([
+  {
+    taxCodeId: "tc_std",
+    direction: "sales",
+    externalId: "20S",
+    externalName: "20.0% S",
+    externalRate: 0.2
+  },
+  {
+    taxCodeId: "tc_std",
+    direction: "purchase",
+    externalId: "20S",
+    externalName: "20.0% S",
+    externalRate: 0.2
+  }
+]);
+
+function codedDocument(): SalesDocumentComponents {
+  const source = document();
+  source.components = [
+    {
+      ...source.components[0]!,
+      taxPercent: 0.2,
+      taxAmount: 16,
+      taxCodeId: "tc_std"
+    },
+    // A non-taxable add-on carries no code.
+    source.components[3]!,
+    // Untaxed header shipping has no code.
+    source.components[4]!
+  ];
+  source.totalTax = 16;
+  return source;
+}
+
+describe("QuickBooks mapped tax codes on sales documents", () => {
+  it("sends the mapped code where a bare 20% matches two codes", () => {
+    const result = resolveQboInvoiceTax({
+      document: codedDocument(),
+      catalog: gbCatalog(),
+      mappings: MAPPINGS
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "20S" },
+      // Several 0% codes: the untaxed amounts take the non-taxable one.
+      nontax: { value: "NOVAT" },
+      header: { value: "NOVAT" }
+    });
+    expect(result.txnTaxDetail).toEqual({
+      TotalTax: 16,
+      TaxLine: [
+        {
+          Amount: 16,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "r20s" },
+            NetAmountTaxable: 80,
+            PercentBased: true,
+            TaxPercent: 20
+          }
+        }
+      ]
+    });
+  });
+
+  it("refuses a code with no sales mapping, naming the code", () => {
+    let error: unknown;
+    try {
+      resolveQboInvoiceTax({
+        document: codedDocument(),
+        catalog: gbCatalog(),
+        mappings: new Map()
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toMatchObject({
+      failure: {
+        errorCode: "UNMAPPED_TAX_CODES",
+        warning: true,
+        metadata: { taxCodeId: "tc_std", direction: "sales" }
+      }
+    });
+  });
+
+  it("refuses a mapped code whose rate does not reproduce the line's tax", () => {
+    const source = codedDocument();
+    source.components[0]!.taxPercent = 0.1;
+    source.components[0]!.taxAmount = 8;
+    source.totalTax = 8;
+    expect(() =>
+      resolveQboInvoiceTax({
+        document: source,
+        catalog: gbCatalog(),
+        mappings: MAPPINGS
+      })
+    ).toThrow(/UNMAPPED_TAX_CODES/);
+  });
+
+  it("keeps the US markers and sends the mapped code as the transaction code", () => {
+    const us = catalog();
+    const result = resolveQboInvoiceTax({
+      document: codedDocument(),
+      catalog: {
+        ...us,
+        taxCodes: [
+          ...us.taxCodes,
+          {
+            Id: "state",
+            Name: "State",
+            SalesTaxRateList: {
+              TaxRateDetail: [{ TaxRateRef: { value: "rate-state" } }]
+            }
+          }
+        ],
+        taxRates: [...us.taxRates, { Id: "rate-state", RateValue: 20 }]
+      },
+      mappings: buildTaxCodeMappingLookup([
+        {
+          taxCodeId: "tc_std",
+          direction: "sales",
+          externalId: "state",
+          externalName: "State",
+          externalRate: 0.2
+        }
+      ])
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "TAX" },
+      nontax: { value: "NON" },
+      header: { value: "NON" }
+    });
+    expect(result.txnTaxDetail).toMatchObject({
+      TxnTaxCodeRef: { value: "state" },
+      TotalTax: 16
+    });
+  });
+});
+
+/**
+ * A US company: QuickBooks returns each sales tax code as a group, here a
+ * 7.25% California code (6% state + 1.25% county) and a one-rate 5% code.
+ */
+function usGroupCatalog(): QboInvoiceTaxCatalog {
+  const group = (Id: string, Name: string, rates: string[]): Qbo.TaxCode => ({
+    Id,
+    Name,
+    Active: true,
+    Taxable: true,
+    TaxGroup: true,
+    SalesTaxRateList: {
+      TaxRateDetail: rates.map((value) => ({
+        TaxRateRef: { value },
+        TaxTypeApplicable: "TaxOnAmount"
+      }))
+    }
+  });
+  return {
+    country: "US",
+    taxCodes: [
+      group("ca", "California", ["state", "county"]),
+      group("five", "Five", ["five-rate"]),
+      // A code charged on another tax is not simple, so never offered.
+      {
+        ...group("compound", "Compound", ["state"]),
+        SalesTaxRateList: {
+          TaxRateDetail: [
+            {
+              TaxRateRef: { value: "state" },
+              TaxTypeApplicable: "TaxOnTax",
+              TaxOnTaxOrder: 1
+            }
+          ]
+        }
+      }
+    ],
+    taxRates: [
+      { Id: "state", Name: "CA State", RateValue: 6, Active: true },
+      { Id: "county", Name: "CA County", RateValue: 1.25, Active: true },
+      { Id: "five-rate", Name: "Five", RateValue: 5, Active: true }
+    ]
+  };
+}
+
+/** One 80.00 line at 7.25% (5.80 tax), an untaxed add-on and shipping. */
+function usGroupDocument(taxCodeId: string | null): SalesDocumentComponents {
+  const source = codedDocument();
+  source.components[0] = {
+    ...source.components[0]!,
+    taxPercent: 0.0725,
+    taxAmount: 5.8,
+    taxCodeId
+  };
+  source.totalTax = 5.8;
+  return source;
+}
+
+const CA_MAPPING = buildTaxCodeMappingLookup([
+  {
+    taxCodeId: "tc_ca",
+    direction: "sales",
+    externalId: "ca",
+    externalName: "California",
+    externalRate: 0.0725
+  }
+]);
+
+describe("QuickBooks US tax groups", () => {
+  it("maps sales codes only in the US", () => {
+    expect(qboTaxDirections("US")).toEqual(["sales"]);
+    expect(qboTaxDirections("GB")).toEqual(["sales", "purchase"]);
+  });
+
+  it("offers NON and each simple US sales group at the sum of its rates, and no purchase codes", () => {
+    expect(qboTaxOptions(usGroupCatalog(), "sales")).toEqual([
+      // The NON marker is the 0% option, listed or not.
+      { id: "NON", name: "NON", rate: 0, direction: "sales" },
+      { id: "ca", name: "California", rate: 0.0725, direction: "sales" },
+      { id: "five", name: "Five", rate: 0.05, direction: "sales" }
+    ]);
+    expect(qboTaxOptions(usGroupCatalog(), "purchase")).toEqual([]);
+  });
+
+  it("sends a mapped group as the transaction code with one tax line per rate", () => {
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument("tc_ca"),
+      catalog: usGroupCatalog(),
+      mappings: CA_MAPPING
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "TAX" },
+      nontax: { value: "NON" },
+      header: { value: "NON" }
+    });
+    // 80.00 at 6% is 4.80 and at 1.25% is 1.00: together the line's 5.80.
+    expect(result.txnTaxDetail).toEqual({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8,
+      TaxLine: [
+        {
+          Amount: 4.8,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "state" },
+            NetAmountTaxable: 80,
+            PercentBased: true,
+            TaxPercent: 6
+          }
+        },
+        {
+          Amount: 1,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "county" },
+            NetAmountTaxable: 80,
+            PercentBased: true,
+            TaxPercent: 1.25
+          }
+        }
+      ]
+    });
+  });
+
+  it("refuses a group whose rates, each rounded as QuickBooks books them, give another tax than Carbon's", () => {
+    // The sandbox case: 1,234.57 at 7.1% + 2% is 112.35 rounded once, but
+    // QuickBooks books 87.65 + 24.69 = 112.34.
+    const source = usGroupDocument("tc_ca");
+    source.components[0] = {
+      ...source.components[0]!,
+      netAmount: 1234.57,
+      unitAmount: 1234.57,
+      taxPercent: 0.091,
+      taxAmount: 112.35
+    };
+    source.totalTax = 112.35;
+    const remote: QboInvoiceTaxCatalog = {
+      ...usGroupCatalog(),
+      taxRates: [
+        { Id: "state", RateValue: 7.1, Active: true },
+        { Id: "county", RateValue: 2, Active: true },
+        { Id: "five-rate", RateValue: 5, Active: true }
+      ]
+    };
+    let error: unknown;
+    try {
+      resolveQboInvoiceTax({
+        document: source,
+        catalog: remote,
+        mappings: buildTaxCodeMappingLookup([
+          {
+            taxCodeId: "tc_ca",
+            direction: "sales",
+            externalId: "ca",
+            externalName: "California",
+            externalRate: 0.091
+          }
+        ])
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toMatchObject({
+      failure: {
+        errorCode: "UNMAPPED_TAX_CODES",
+        warning: true,
+        metadata: { invoiceId: "invoice" }
+      }
+    });
+    expect(String((error as Error).message)).toContain("112.34");
+  });
+
+  it("matches an uncoded line's percentage to a group by the sum of its rates", () => {
+    const result = resolveQboInvoiceTax({
+      document: usGroupDocument(null),
+      catalog: usGroupCatalog()
+    });
+    expect(result.txnTaxDetail).toMatchObject({
+      TxnTaxCodeRef: { value: "ca" },
+      TotalTax: 5.8
+    });
+    expect(result.txnTaxDetail?.TaxLine).toHaveLength(2);
+  });
+
+  it("sends an exempt code mapped to NON as the NON marker with no tax line", () => {
+    const source = usGroupDocument("tc_exempt");
+    source.components[0] = {
+      ...source.components[0]!,
+      taxPercent: 0,
+      taxAmount: 0
+    };
+    source.totalTax = 0;
+    const result = resolveQboInvoiceTax({
+      document: source,
+      catalog: usGroupCatalog(),
+      mappings: buildTaxCodeMappingLookup([
+        {
+          taxCodeId: "tc_exempt",
+          direction: "sales",
+          externalId: "NON",
+          externalName: "NON",
+          externalRate: 0
+        }
+      ])
+    });
+    expect(Object.fromEntries(result.lineTaxCodeRefs)).toEqual({
+      merch: { value: "NON" },
+      nontax: { value: "NON" },
+      header: { value: "NON" }
+    });
+    expect(result.txnTaxDetail).toBeUndefined();
+  });
+
+  it("refuses a mapped code QuickBooks charges on another tax", () => {
+    expect(() =>
+      resolveQboInvoiceTax({
+        document: usGroupDocument("tc_ca"),
+        catalog: usGroupCatalog(),
+        mappings: buildTaxCodeMappingLookup([
+          {
+            taxCodeId: "tc_ca",
+            direction: "sales",
+            externalId: "compound",
+            externalName: "Compound",
+            externalRate: 0.06
+          }
+        ])
+      })
+    ).toThrow(/UNMAPPED_TAX_CODES/);
+  });
+});
+
+describe("qboNonTaxableCode", () => {
+  it("prefers a code QuickBooks marks non-taxable with no rate", () => {
+    const remote = gbCatalog();
+    remote.taxCodes = [
+      ...remote.taxCodes,
+      { Id: "OOS", Name: "Outside scope", Active: true, Taxable: false }
+    ];
+    expect(qboNonTaxableCode(remote, "purchase", "doc").Id).toBe("OOS");
+  });
+
+  it("falls back to the 0% code named No VAT", () => {
+    expect(qboNonTaxableCode(gbCatalog(), "purchase", "doc").Id).toBe("NOVAT");
+  });
+
+  it("refuses rather than choose between two candidates", () => {
+    const remote = gbCatalog();
+    remote.taxCodes = [
+      ...remote.taxCodes,
+      { Id: "NON", Name: "NON", Active: true }
+    ];
+    expect(() => qboNonTaxableCode(remote, "purchase", "doc")).toThrow(
+      /UNMAPPED_TAX_CODES/
+    );
+  });
+});
+
+describe("resolveQboPurchaseTaxLines", () => {
+  const leg = (id: string, amount: number): CostingLine => ({
+    id,
+    accountId: "acc",
+    amount,
+    description: null,
+    tax: { taxCodeId: "tc_std", taxPercent: 0.2 }
+  });
+  const resolve = (lines: BillTaxLine[]) =>
+    resolveQboPurchaseTaxLines({
+      documentId: "bill",
+      lines,
+      decimalPlaces: 2,
+      catalog: gbCatalog(),
+      mappings: MAPPINGS
+    });
+
+  it("names the mapped code of a taxed line and the non-taxable code of the rest", () => {
+    const taxed: BillTaxLine = {
+      leg: leg("leg", 1100),
+      amount: 500,
+      tax: { taxCodeId: "tc_std", taxPercent: 0.2, taxAmount: 100 }
+    };
+    const rest: BillTaxLine = { leg: leg("leg", 1100), amount: 600, tax: null };
+    expect(resolve([taxed, rest])).toEqual([
+      {
+        line: taxed,
+        codeRef: { value: "20S" },
+        rate: { Id: "r20p", RateValue: 20 }
+      },
+      { line: rest, codeRef: { value: "NOVAT" }, rate: null }
+    ]);
+  });
+
+  it("refuses a line whose tax the mapped rate does not give", () => {
+    expect(() =>
+      resolve([
+        {
+          leg: leg("leg", 500),
+          amount: 500,
+          tax: { taxCodeId: "tc_std", taxPercent: 0.2, taxAmount: 90 }
+        }
+      ])
+    ).toThrow(/UNMAPPED_TAX_CODES/);
+  });
+});
+
+describe("QboTaxContext", () => {
+  it("reads the catalog once, and again after a failed read", async () => {
+    let reads = 0;
+    const context = new QboTaxContext({
+      catalog: async () => {
+        if (reads++ === 0) throw new Error("temporary provider outage");
+        return gbCatalog();
+      },
+      mappings: async () => ({ data: [], error: null })
+    });
+    await expect(context.catalog("doc")).rejects.toMatchObject({
+      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
+    });
+    expect((await context.catalog("doc")).country).toBe("GB");
+    await context.catalog("doc");
+    expect(reads).toBe(2);
+  });
+
+  it("reads the mappings once, and again after a failed read", async () => {
+    const results = [
+      { data: null, error: "connection reset" },
+      {
+        data: [
+          {
+            taxCodeId: "tc_std",
+            direction: "sales" as const,
+            externalId: "20S",
+            externalName: null,
+            externalRate: 0.2
+          }
+        ],
+        error: null
+      }
+    ];
+    let reads = 0;
+    const context = new QboTaxContext({
+      catalog: async () => gbCatalog(),
+      mappings: async () => results[reads++]!
+    });
+    await expect(context.mappings("doc")).rejects.toMatchObject({
+      failure: { errorCode: "UNMAPPED_TAX_CODES", warning: true }
+    });
+    expect(
+      (await context.mappings("doc")).get("tc_std:sales")?.externalId
+    ).toBe("20S");
+    await context.mappings("doc");
+    expect(reads).toBe(2);
+  });
 });

@@ -23,7 +23,7 @@ Phase 2b plans MRP. Until 2b ships, every MRP and planning reader filters to com
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/inventory-system.md`, `.claude/rules/traceability-model.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/company-backup-restore.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.ai/lessons.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`, `apps/erp/app/modules/inventory/docs/traceability-model.md`, `.claude/rules/authz-manifest.md`, `packages/jobs/src/backups/AGENTS.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - 🛑 Tasks 2 and 3 ship together. Between the primary-key change and the new handler body, every `itemLedger` insert fails. Never run `pnpm db:migrate` with only one of them on disk.
 - **Stripe rule for every ledger row you touch:**
   - a row that **creates** stock sets the stripe its source names;
@@ -777,7 +777,7 @@ pnpm db:check:datasets
 
 **Depends on:** 1–19
 **Files:**
-- Modify: `.claude/rules/projects-system.md`, `.claude/rules/inventory-system.md`, `.claude/rules/traceability-model.md`, `.claude/rules/mrp-system.md` (the common-only on-hand filter until Phase 2b)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`, `apps/erp/app/modules/inventory/docs/traceability-model.md`, `packages/planning/docs/mrp-system.md` (the common-only on-hand filter until Phase 2b)
 - Modify: `apps/erp/app/modules/projects/AGENTS.md`, `apps/erp/app/modules/inventory/AGENTS.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/2026-10-03-projects.md`

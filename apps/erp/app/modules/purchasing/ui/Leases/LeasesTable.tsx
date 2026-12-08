@@ -25,7 +25,7 @@ import { Hyperlink, New, SupplierAvatar, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useDateFormatter, usePermissions } from "~/hooks";
+import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
@@ -41,6 +41,7 @@ type LeasesTableProps = {
 };
 
 const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const navigate = useNavigate();
@@ -171,7 +172,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
         cell: ({ row }) => (
           <Money
             value={row.original.paymentAmount}
-            currencyCode={row.original.currencyCode}
+            currency={row.original.currencyCode ?? baseCurrency}
           />
         ),
         meta: {
@@ -184,7 +185,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
         cell: ({ row }) => (
           <Money
             value={row.original.currentLiability}
-            currencyCode={row.original.currencyCode}
+            currency={row.original.currencyCode ?? baseCurrency}
           />
         ),
         meta: {
@@ -210,13 +211,20 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
     ];
 
     return [...defaultColumns, ...customColumns];
-  }, [classificationLabel, customColumns, formatDate, suppliers, t]);
+  }, [
+    classificationLabel,
+    customColumns,
+    formatDate,
+    suppliers,
+    t,
+    baseCurrency
+  ]);
 
   const renderContextMenu = useMemo(() => {
     return (row: Lease) => (
       <>
         <MenuItem
-          disabled={!permissions.can("view", "purchasing")}
+          disabled={!permissions.has({ "purchasing.leases": "View" })}
           onClick={() => {
             navigate(path.to.lease(row.id!));
           }}
@@ -226,7 +234,8 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
         </MenuItem>
         <MenuItem
           disabled={
-            !permissions.can("delete", "purchasing") || row.status !== "Draft"
+            !permissions.has({ "purchasing.leases": "Full" }) ||
+            row.status !== "Draft"
           }
           destructive
           onClick={() => {
@@ -252,7 +261,7 @@ const LeasesTable = memo(({ data, count, infinite }: LeasesTableProps) => {
           left: ["leaseId"]
         }}
         primaryAction={
-          permissions.can("create", "purchasing") && (
+          permissions.has({ "purchasing.leases": "Create" }) && (
             <New label={t`Lease`} to={path.to.newLease} />
           )
         }

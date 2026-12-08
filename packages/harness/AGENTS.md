@@ -1,56 +1,65 @@
 # @carbon/harness
 
-AI agent harness — binding parsing, gate execution, the conductor loop, ledger, worktree management, and PR creation.
+The loop an agent build runs in: it reads a binding, plans tasks, runs a doer, gates and a judge for each, keeps a ledger and opens a pull request.
 
-## Always
+## The rules are the test titles
 
-- **Parse bindings from `.loop.md` frontmatter** — `parseBinding(md)` extracts `id`, `kind`, `risk`, `title`, `acceptance[]`, and optional `issue` number
-- **Commit early, push often** — every doer pass is checkpoint-committed and force-with-lease pushed BEFORE gates run; failures fix forward on the checkpoint, never `git checkout -- .`
-- **The doer self-chunks** — a session that can't finish its task stops at a coherent slice and reports `remaining`; gate-green slices checkpoint, skip the judge, don't count as failed attempts, and the next session continues from them
-- **A doer with no verdict never ends the run** — a capped/garbled session is checkpointed, counted as one failed attempt, and the task continues with a fresh session; `blocked` is only for an explicit doer-reported impossibility
-- **Re-dispatch = resume** — `resolvePlan` reads the branch-committed `outcome.json`: non-shipped prior runs restore their plan, skip done/flagged tasks free, and carry `unverified`/`questions` forward
-- **Run floor gates on the committed state** — `FLOOR_GATES` (lint, conformance, clobbers) are the minimum quality bar; a red gate means the next attempt fixes forward, and exhausted tasks park their attempts on `loop-rescue/<id>/t<k>` before resetting
-- **Append to the JSONL ledger after every iteration** — `appendLedger(path, entry)` records iteration, task, change, gates, decision (keep/checkpoint/revert), reason, timestamp, and any `unverified`/`questions`/`assumptions`
-- **Distinguish disproof from absence of proof** — a behavior gate that reached the state and saw the change fail reverts the iteration; a gate that could not verify either way (`unverified`) keeps judge-approved work and ships it as a draft PR labeled `agent:needs-verification`
-- **A missing judge verdict is not a rejection** — no parseable JSON from the judge triggers one retry; still missing ⇒ gate-green work is kept flagged for human review (never reverted, never shipped-as-met); 2 consecutive verdict-less iterations ⇒ `blocked` + salvage PR
-- **Never discard kept work** — non-shipped outcomes (plateau/blocked) with kept commits still open a `[partial]` salvage draft PR via `run-loop`
-- **Never merge from the harness** — the loop ships PRs; merging is the human gate
+```bash
+cd packages/harness && pnpm exec vitest list
+```
 
-## Ask First
+No test in `tests/integration/` covers this package.
 
-- Adding new `FLOOR_GATES` (extends the CI quality bar for all agent builds)
-- Changing the `runLoop` terminal-state machine (keep/revert/shipped logic)
-- Modifying prompt templates in `runner/prompts.ts`
+## Rules no test proves yet
+
+- The floor gates are lint, conformance and clobbers (`FLOOR_GATES`, `runGates`).
+- A run works in a worktree made from `origin/main` (`createWorktree`).
+- `sq` quotes every value that goes into a shell command.
+
+## Where to start reading
+
+- The whole run, task by task: `runLoop` in `src/runner/loop.ts`.
+- Splitting a binding into tasks, and resuming a run: `buildPlan`, `resolvePlan` (`packages/harness/src/runner/plan.ts`).
+- Reading a binding: `parseBinding` (`packages/harness/src/binding.ts`).
+- The pull request: `openPr` (`packages/harness/src/runner/pr.ts`).
+- Where a run's files are: `src/layout.ts` (`RUNS_DIR`).
+- The words sent to each session: `src/runner/prompts.ts`.
+
+## Domain terms
+
+- Binding — the task given to a run: frontmatter (id, risk, title, acceptance criteria, optional issue) and a body kept as notes for every prompt.
+- Doer, judge — the session that writes the change, and the session that reads one task's diff against its criteria.
+- Gate — a command that must pass. Floor gates are cheap and run on every attempt. The behavior gate checks the running app.
+- Checkpoint — a doer pass is committed and pushed before its gates run. A failure is fixed on top of it, never discarded.
+- Slice — a doer that cannot finish stops at a coherent part and reports what remains. A green slice skips the judge and is not a failed attempt.
+- Unverified — the behavior gate could not prove the change either way. That is absence of proof: the work is kept and ships as a draft. Only a failed verdict is disproof.
+- Missing verdict — a doer or judge that returns nothing readable is not a rejection. The task goes on with a new session or is kept flagged.
+- Terminal state — shipped, blocked, plateau or error (`TerminalState`). Blocked and plateau still open a draft pull request for the kept commits.
+- Ledger — one JSON line per iteration, with its decision: keep, checkpoint or revert.
+- Resume — a later run of the same binding reads the committed `outcome.json` and skips the tasks that ended.
 
 ## Never
 
-- Run the loop on `main` — it only operates in worktrees on feature branches
-- Skip gates — even if the doer claims the change is trivial
-- Merge PRs from harness code — PR approval is always the human gate
+- Merge a pull request from harness code. A person merges.
+- Run the loop on `main`.
+- Skip a gate because the doer calls the change trivial.
+- Throw away kept or checkpointed work.
+- Add a floor gate, change the terminal states or edit the prompts without asking.
 
-## Validation Commands
+## How it connects
+
+- ci/checks — two floor gates run `@carbon/checks`.
+- packages/dev — `createWorktree` calls `crbn new`; the behavior gate needs a running stack.
+- The conductor skill drives this package: `.claude/skills/conductor/SKILL.md`.
+- No app or package imports it, and it imports no workspace package. It is run through its scripts in `src/scripts/`.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/harness test     # vitest — unit tests
-pnpm --filter @carbon/harness gates    # run floor gates
-pnpm --filter @carbon/harness loop     # run the conductor loop (needs a binding)
-pnpm --filter @carbon/harness gc       # prune old run directories
+pnpm exec turbo run typecheck --filter=@carbon/harness
 ```
 
-## Key Patterns
+## Design records
 
-- **Binding**: `src/binding.ts` — YAML-ish frontmatter parser; `LoopKind = "bug" | "feature" | "usability" | "copy"`; the markdown body is captured as `notes` (grooming context injected into all prompts)
-- **Plan**: `src/runner/plan.ts` — `buildPlan(binding, config, deps)` decomposes a >2-criteria binding into 2–6 small ordered `PlanTask`s (planner session; falls back to one whole-binding task, coverage completed by construction)
-- **Gates**: `src/gates.ts` — `FLOOR_GATES[]` + `runGates(gates, exec)` → `GateResult[]`
-- **Loop**: `src/runner/loop.ts` — `runLoop(binding, config, deps)` drives the plan task-by-task through doer → checkpoint(commit+push) → gates → behavior → judge(per-task diff) → done/fix-forward; collects `unverified`, `questions`, and `plan` statuses onto `LoopOutcome`
-- **Behavior verdicts**: `src/runner/behavior.ts` — three-way `passed | failed | unverified`; stack-down, capped sessions, and unbuildable test data are `unverified`, never `failed`
-- **Ledger**: `src/ledger.ts` — append-only JSONL log of iteration outcomes
-- **PR**: `src/runner/pr.ts` — `openPr(binding, ledgerPath, shell, cwd, flags)`; `Closes #<issue>` when binding has `issue` (`Related to` on partial PRs); `flags.unverified`/`flags.partial` → draft + `agent:needs-verification` label
-- **Shell**: `src/runner/shell.ts` — `sq()` for safe quoting; `src/runner/claude.ts` — headless Claude invocation
-
-## Cross-References
-
-- `packages/checks/` — `@carbon/checks test` and `clobbers` are floor gates
-- `.claude/skills/conductor/SKILL.md` — the conductor skill that this harness implements
-- `.ai/docs/outer-loop.md` — outer-loop design docs
-- `packages/dev/` — `crbn up --run` for booting stacks in CI/headless
+- `.ai/docs/outer-loop.md`
+- `packages/harness/README.md` — the scripts and how to run them.

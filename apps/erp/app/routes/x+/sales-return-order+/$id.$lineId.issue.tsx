@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, success } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { escalateReturnOrderLine } from "~/modules/sales/sales.server";
 import { path, requestReferrer } from "~/utils/path";
@@ -15,15 +16,17 @@ const dispositionForm = escalateReturnOrderLine.input.pick({
   disposition: true
 });
 
-// Escalate an RMA line to a quality Issue (NCR): Scrap and Rework are
-// quality decisions.
+/**
+ * Escalate an RMA line to a quality Issue (NCR): Scrap and Rework are
+ * quality decisions.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(dispositionForm).request(args, {
     params: ["id", "lineId"]
   });
   if ("invalid" in input) return input.invalid;
   const { id, lineId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.sales.escalateReturnOrderLine({
     salesReturnOrderId: id,
     lineId,

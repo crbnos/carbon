@@ -30,17 +30,17 @@ import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";
 import { useFetcher } from "react-router";
-import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
-import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
-import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
-import { useImageUpload } from "~/hooks";
+import { HighPriorityIcon } from "#/assets/icons/HighPriorityIcon";
+import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
+import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
+import { useImageUpload } from "#/hooks";
 import {
   maintenanceDispatchPriority,
   maintenanceDispatchValidator,
   maintenanceSeverity,
   oeeImpact
-} from "~/services/models";
-import { path } from "~/utils/path";
+} from "#/services/models";
+import { path } from "#/utils/path";
 
 function getPriorityIcon(
   priority: (typeof maintenanceDispatchPriority)[number]

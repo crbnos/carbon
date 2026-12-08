@@ -20,7 +20,7 @@ Phases B (depot repair), C (refurbishment) and D (the contract project roll-up) 
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/accounting-sync-handlers.md`, `.claude/rules/projects-system.md` and `.claude/rules/traceability-model.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `apps/erp/app/modules/projects/docs/projects-system.md` and `apps/erp/app/modules/inventory/docs/traceability-model.md` before Task 1.
 - Use the `carbon-design` skill for every UI task. Phone pages must work at 390 px wide with no horizontal scroll.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - Never use JavaScript `Date`. Use `@internationalized/date` and the `datetime` helpers in `@carbon/utils`.
@@ -1124,7 +1124,7 @@ pnpm db:check:datasets
 **Depends on:** 1–29
 **Files:**
 - Create: `.claude/rules/field-service.md` (with `paths:` for `apps/erp/app/modules/service/**`, the service server functions and the post-shipment asset code)
-- Modify: `.claude/rules/projects-system.md`, `.claude/rules/authz-manifest.md` (`projectModule`), `.claude/rules/traceability-model.md` (the `Service` activity)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `.claude/rules/authz-manifest.md` (`projectModule`), `apps/erp/app/modules/inventory/docs/traceability-model.md` (the `Service` activity)
 - Create: `apps/erp/app/modules/service/AGENTS.md` (use the `create-agents-md` skill)
 - Modify: `AGENTS.md` (the Task Router: a Field service row)
 - Create: `docs/content/docs/reference/service-orders.mdx`, `customer-assets.mdx`

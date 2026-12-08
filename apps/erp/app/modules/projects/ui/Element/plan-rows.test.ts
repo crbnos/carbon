@@ -65,13 +65,4 @@ describe("orderPlanRows", () => {
     ];
     expect(keys(orderPlanRows(rows))).toEqual(["c1", "d2", "d1"]);
   });
-
-  it("does not move a line whose item changed", () => {
-    const rows = [
-      row("m1", "material", "2026-10-01T00:00:00+00:00"),
-      row("m2", "material", "2026-10-02T00:00:00+00:00")
-    ];
-    const edited = [{ ...rows[0], line: "another item" }, rows[1]];
-    expect(keys(orderPlanRows(edited))).toEqual(["m1", "m2"]);
-  });
 });

@@ -268,7 +268,7 @@ line to an inspection storage unit. The receipt shows no inspection status. And
 | Putaway | `warehouse.requiresPutAway` exists but nothing reads it | No putaway step. Stores use a manual stock transfer. |
 | Location settings | Columns on `location` (`requiresStaffing`, `responsibleEmployee`), UI `ResponsibleEmployeeCard` | No settings page pairs a location with a storage unit picker. |
 
-Non-nettable storage (PR #2075, `.claude/rules/inventory-system.md`) is the
+Non-nettable storage (PR #2075, `apps/erp/app/modules/inventory/docs/inventory-system.md`) is the
 best existing base. It keeps stock on hand and valued, and MRP and picking
 ignore it. A stock transfer is its only exit today.
 

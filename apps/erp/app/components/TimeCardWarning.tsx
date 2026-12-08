@@ -21,7 +21,7 @@ import {
 import {
   formatDateTimeInZone,
   formatRelativeCalendarDays
-} from "@carbon/utils";
+} from "@carbon/utils/date";
 import {
   getLocalTimeZone,
   now,

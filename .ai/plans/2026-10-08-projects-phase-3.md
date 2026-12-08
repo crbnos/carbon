@@ -31,7 +31,7 @@ Brad decided on 2026-10-09 that Phase 3 is commercial (spec decision 34). Follow
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/mrp-system.md`, `.claude/rules/inventory-system.md`, `.claude/rules/projects-system.md` and `packages/planning/AGENTS.md` before Task 1.
+- Read `.ai/lessons.md`, `packages/planning/docs/mrp-system.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`, `apps/erp/app/modules/projects/docs/projects-system.md` and `packages/planning/AGENTS.md` before Task 1.
 - 🛑 Never edit the Phase 2b golden snapshot (`plan-company.basic`) to make a test pass. A company with no planning group must get the same output as before.
 - Never update a peg row in place. There are 2 exceptions:
   1. Set `supersededAt` and `supersededByRunId` when a newer row replaces it.
@@ -680,7 +680,7 @@ pnpm db:check:datasets
 
 **Depends on:** 1–16
 **Files:**
-- Modify: `.claude/rules/mrp-system.md`, `.claude/rules/projects-system.md`, `.claude/rules/inventory-system.md`
+- Modify: `packages/planning/docs/mrp-system.md`, `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/inventory/docs/inventory-system.md`
 - Modify: `packages/planning/AGENTS.md`, `apps/erp/app/modules/projects/AGENTS.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/2026-10-03-projects.md`

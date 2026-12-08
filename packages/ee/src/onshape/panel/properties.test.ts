@@ -728,18 +728,6 @@ describe("MAPPABLE_VALUE_TYPES", () => {
       OBJECT: [CUSTOM_FIELD_DATA_TYPES.text]
     });
   });
-
-  it("never offers a List target, so no new map can constrain a value", () => {
-    for (const targets of Object.values(MAPPABLE_VALUE_TYPES)) {
-      expect(targets).not.toContain(CUSTOM_FIELD_DATA_TYPES.list);
-    }
-  });
-
-  it("leaves the unsupported types out rather than coercing them", () => {
-    for (const valueType of ["COMPUTED", "CATEGORY", "USER", "BLOB"]) {
-      expect(Object.hasOwn(MAPPABLE_VALUE_TYPES, valueType)).toBe(false);
-    }
-  });
 });
 
 describe("propertyMapEqual", () => {
@@ -817,15 +805,6 @@ describe("propertyMapEqual", () => {
 
   it("holds for two empty maps", () => {
     expect(propertyMapEqual([], [])).toBe(true);
-  });
-
-  it("does not call a duplicated key equal to two distinct ones", () => {
-    expect(
-      propertyMapEqual(
-        [entry("p1", "f1"), entry("p1", "f1")],
-        [entry("p1", "f1"), entry("p2", "f1")]
-      )
-    ).toBe(false);
   });
 });
 

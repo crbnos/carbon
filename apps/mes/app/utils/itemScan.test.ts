@@ -30,22 +30,20 @@ describe("parseItemCode", () => {
   });
 });
 
-describe("planItemScanIssue", () => {
-  const base = (
-    overrides: Partial<ItemScanMaterial> = {}
-  ): ItemScanMaterial => ({
-    id: "m1",
-    jobOperationId: "op1",
-    quantity: 1,
-    estimatedQuantity: 5,
-    quantityIssued: 0,
-    itemType: "Part",
-    methodType: "Pull from Inventory",
-    requiresBatchTracking: false,
-    requiresSerialTracking: false,
-    ...overrides
-  });
+const base = (overrides: Partial<ItemScanMaterial> = {}): ItemScanMaterial => ({
+  id: "m1",
+  jobOperationId: "op1",
+  quantity: 1,
+  estimatedQuantity: 5,
+  quantityIssued: 0,
+  itemType: "Part",
+  methodType: "Pull from Inventory",
+  requiresBatchTracking: false,
+  requiresSerialTracking: false,
+  ...overrides
+});
 
+describe("planItemScanIssue", () => {
   it("issues one piece of an untracked material for each scan", () => {
     const material = base({ quantityIssued: 2 });
     expect(planItemScanIssue([material], "op1")).toEqual({
@@ -136,28 +134,13 @@ describe("planItemScanIssue", () => {
 });
 
 describe("itemScanTotals", () => {
-  const material = (
-    overrides: Partial<ItemScanMaterial>
-  ): ItemScanMaterial => ({
-    id: "m1",
-    jobOperationId: "op1",
-    quantity: 1,
-    estimatedQuantity: 2,
-    quantityIssued: 0,
-    itemType: "Part",
-    methodType: "Pull from Inventory",
-    requiresBatchTracking: false,
-    requiresSerialTracking: false,
-    ...overrides
-  });
-
   it("counts every line of the item a scan can fill", () => {
     expect(
       itemScanTotals(
         [
-          material({ quantityIssued: 2 }),
-          material({ id: "m2", jobOperationId: null, estimatedQuantity: 3 }),
-          material({ id: "m3", jobOperationId: "op2", estimatedQuantity: 50 })
+          base({ estimatedQuantity: 2, quantityIssued: 2 }),
+          base({ id: "m2", jobOperationId: null, estimatedQuantity: 3 }),
+          base({ id: "m3", jobOperationId: "op2", estimatedQuantity: 50 })
         ],
         "op1"
       )

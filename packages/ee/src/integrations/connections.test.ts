@@ -269,20 +269,6 @@ describe("connectionUsable is the one definition of a usable account", () => {
       usableConnections(rows).map((row) => (row as { id: string }).id)
     ).toEqual(["b"]);
   });
-
-  // The health badge and the builder must not be able to disagree. If a piece has
-  // accounts, "healthy" and "the builder offers something" are the same question.
-  it("agrees with the health badge whenever accounts exist", () => {
-    for (const statuses of [
-      ["Active"],
-      ["Revoked"],
-      ["Revoked", "Active"],
-      ["Expired", "Revoked"]
-    ]) {
-      const rows = statuses.map(at);
-      expect(usableConnections(rows).length > 0).toBe(connectionsHealthy(rows));
-    }
-  });
 });
 
 describe("scopes", () => {

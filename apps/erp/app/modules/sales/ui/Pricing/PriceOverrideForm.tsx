@@ -42,7 +42,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -72,12 +72,8 @@ import {
   TextArea
 } from "~/components/Form";
 import Grid from "~/components/Grid";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { priceOverrideValidator } from "../../sales.models";
 import type { PriceOverrideBreak } from "../../types";
 
@@ -126,11 +122,11 @@ const PriceOverrideForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.priceLists": "Edit" })
+    : !permissions.has({ "sales.priceLists": "Create" });
 
   // Early-termination controls — only sales:delete can edit once live.
-  const canTerminate = permissions.can("delete", "sales");
+  const canTerminate = permissions.has({ "sales.priceLists": "Full" });
   const lifecycleLocked = isEditing && !canTerminate;
 
   return (
@@ -299,7 +295,6 @@ function PriceBreaks({
 }) {
   const { t } = useLingui();
   // overridePrice is a per-unit RATE (customerItemPriceOverrideBreak), not a settlement amount
-  const formatter = useCurrencyFormatter({ rate: true });
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
 
   const [historyBreakId, setHistoryBreakId] = useState<string | null>(null);
@@ -445,7 +440,13 @@ function PriceBreaks({
       {
         accessorKey: "overridePrice",
         header: t`Override Price`,
-        cell: ({ row }) => formatter.format(row.original.overridePrice)
+        cell: ({ row }) => (
+          <Money
+            value={row.original.overridePrice}
+            currency={baseCurrency}
+            rate
+          />
+        )
       },
       {
         accessorKey: "active",
@@ -480,7 +481,7 @@ function PriceBreaks({
         }
       }
     ],
-    [isDisabled, formatter, t, toggleActive, activeCount, canShowHistory]
+    [isDisabled, t, toggleActive, activeCount, canShowHistory, baseCurrency]
   );
 
   return (

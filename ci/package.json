@@ -9,15 +9,15 @@
     "@openfeature/flagd-core": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "dotenv": "16.3.1",
-    "execa": "8.0.1",
-    "tsx": "catalog:"
+    "execa": "10.2.1",
+    "@oxc-node/cli": "catalog:"
   },
   "scripts": {
-    "ci:migrations": "tsx src/migrations.ts",
-    "ci:deploy": "tsx src/deploy.ts",
-    "ci:assembler": "tsx src/assembler.ts",
-    "ci:post-deploy": "tsx src/post-deploy.ts",
-    "test": "tsx --test src/*.test.ts"
+    "ci:migrations": "oxnode src/migrations.ts",
+    "ci:deploy": "oxnode src/deploy.ts",
+    "ci:assembler": "oxnode src/assembler.ts",
+    "ci:post-deploy": "oxnode src/post-deploy.ts",
+    "test": "oxnode --test src/*.test.ts"
   },
   "devDependencies": {
     "sst": "catalog:"

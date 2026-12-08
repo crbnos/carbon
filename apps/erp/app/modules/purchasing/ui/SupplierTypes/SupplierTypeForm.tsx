@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect } from "react";
@@ -58,8 +59,8 @@ const SupplierTypeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "purchasing")
-    : !permissions.can("create", "purchasing");
+    ? !permissions.has({ "purchasing.types": "Edit" })
+    : !permissions.has({ "purchasing.types": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -71,6 +72,7 @@ const SupplierTypeForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "supplierType")}
             validator={supplierTypeValidator}
             method="post"
             action={

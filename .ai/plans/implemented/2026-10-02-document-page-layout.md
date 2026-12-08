@@ -55,4 +55,4 @@ omit `activity`; the panel then shows Documents alone.
 When the last `DocumentHeader` caller is gone, delete
 `components/DocumentHeader.tsx` and update the posting-document archetype in
 `.claude/skills/carbon-design/references/page-archetypes.md` §7 and
-`.claude/rules/shipments-receipts-ui-patterns.md` (Components → Form).
+`apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` (Components → Form).

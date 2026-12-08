@@ -4,7 +4,7 @@
 
 // Release checks shared by the job Release dialog and batch release, so a job
 // released as part of a batch is held to exactly the rules the job page applies.
-// Pure — no JSX/lingui — and unit-tested by apps/erp/test/job-release-logic.test.ts.
+// Pure — no JSX/lingui — and unit-tested by apps/erp/app/modules/production/ui/Jobs/job-release-logic.test.ts.
 
 import {
   needsPullFrom,
@@ -32,8 +32,10 @@ export type SupplierProcessRef = {
   processId: string;
 };
 
-// The job's own make method plus every Make-to-Order sub-assembly that is not
-// kitted must carry at least one operation, or nothing on the floor builds it.
+/**
+ * The job's own make method plus every Make-to-Order sub-assembly that is not
+ * kitted must carry at least one operation, or nothing on the floor builds it.
+ */
 export function makeMethodsMissingOperations(
   rootMakeMethodId: string | null,
   materials: ReleaseMaterial[],
@@ -60,8 +62,10 @@ export function makeMethodsMissingOperations(
   return [...required].filter((id) => !withOperations.has(id));
 }
 
-// Outside operations release still has to purchase: no PO line exists yet.
-// Which supplier each goes to is resolveOperationSupplier's question.
+/**
+ * Outside operations release still has to purchase: no PO line exists yet.
+ * Which supplier each goes to is resolveOperationSupplier's question.
+ */
 export function outsideOperationsNeedingPurchaseOrders<
   T extends ReleaseOperation
 >(operations: T[], operationIdsWithPurchaseOrderLines: Set<string>): T[] {
@@ -72,11 +76,13 @@ export function outsideOperationsNeedingPurchaseOrders<
   );
 }
 
-// An outside operation's supplier on release: its own supplier process, else
-// the sole supplier configured for its process — the same resolution as the
-// job Release dialog and `create` purchaseOrderFromJob. A process with no
-// supplier is "none"; one with several is "choose" (the job Release dialog
-// asks; batch release has no per-operation picker, so it refuses instead).
+/**
+ * An outside operation's supplier on release: its own supplier process, else
+ * the sole supplier configured for its process — the same resolution as the
+ * job Release dialog and `create` purchaseOrderFromJob. A process with no
+ * supplier is "none"; one with several is "choose" (the job Release dialog
+ * asks; batch release has no per-operation picker, so it refuses instead).
+ */
 export function resolveOperationSupplier(
   op: Pick<ReleaseOperation, "operationSupplierProcessId" | "processId">,
   supplierProcessById: Map<string, SupplierProcessRef>,
@@ -93,10 +99,12 @@ export function resolveOperationSupplier(
   return { missing: candidates.length === 0 ? "none" : "choose" };
 }
 
-// What stands between a job and release, in words. A release with no dialog to
-// settle these in (bulk job release, batch release) refuses the job and names
-// them; the job's own Release dialog is where they are fixed. A kanban scan
-// refuses the same way.
+/**
+ * What stands between a job and release, in words. A release with no dialog to
+ * settle these in (bulk job release, batch release) refuses the job and names
+ * them; the job's own Release dialog is where they are fixed. A kanban scan
+ * refuses the same way.
+ */
 export function jobReleaseProblems(job: {
   manufacturingBlocked: boolean;
   nothingToMake?: boolean;

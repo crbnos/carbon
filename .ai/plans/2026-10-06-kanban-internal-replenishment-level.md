@@ -1050,7 +1050,7 @@ pnpm exec turbo run typecheck --filter=@carbon/documents --filter=@carbon/jobs -
 **Files:**
 - Modify: `docs/content/docs/reference/kanban.mdx`
 - Modify: `docs/content/src/glossary/terms.ts` — the `"replenishment-system"` definition only if it names kanbans (leave it if it is about items only)
-- Modify: `.claude/rules/kanban-system.md`
+- Modify: `apps/erp/app/modules/inventory/docs/kanban-system.md`
 - Modify: `packages/server-functions/AGENTS.md` only if it lists functions by name
 - Modify: `apps/erp/app/modules/inventory/AGENTS.md` — the kanban section, if it has one
 
@@ -1071,7 +1071,7 @@ pnpm exec turbo run typecheck --filter=@carbon/documents --filter=@carbon/jobs -
 5. State that the level path needs the Vault secret `inngest_event_url`, as every database-sent event does.
 6. Add the label's `MIN:` line to the Output table row for Label.
 7. Add the troubleshooting errors `"Kanban is missing a from or to storage unit"`, `"Storage unit does not belong to the kanban location"` and `"Only a transfer kanban can have a replenishment level"`.
-8. In `.claude/rules/kanban-system.md`:
+8. In `apps/erp/app/modules/inventory/docs/kanban-system.md`:
    1. Add `replenishmentLevel` to the data model and `kanban_transfer_distinct_storage_units_check` to its constraints.
    2. Add `stockTransfer.kanbanId`, `get_kanban_projected_quantities`, the two handlers and the sweep.
    3. Replace the Transfer scan bullet: the scan calls `kanban-replenish` with `mode: "scan"`.

@@ -183,9 +183,11 @@ export const nonConformanceTypes = [
   { name: "Customer Complaint", createdBy: "system" }
 ] as const;
 
-// Change Order types (the changeOrderType lookup). Kept in sync with the
-// one-time seed in the change-orders migration so new companies get the same
-// default types the migration gave existing ones.
+/**
+ * Change Order types (the changeOrderType lookup). Kept in sync with the
+ * one-time seed in the change-orders migration so new companies get the same
+ * default types the migration gave existing ones.
+ */
 export const changeOrderTypes = [
   { name: "Design Improvement", createdBy: "system" },
   { name: "Cost Reduction", createdBy: "system" },
@@ -235,9 +237,11 @@ export const nonConformanceRequiredActions = [
   { name: "Documentation", createdBy: "system" }
 ] as const;
 
-// Default change-order actions (the changeOrderRequiredAction templates). Kept in
-// sync with the one-time backfill in the change-order-required-actions migration so
-// new companies get the same defaults existing ones were backfilled with.
+/**
+ * Default change-order actions (the changeOrderRequiredAction templates). Kept in
+ * sync with the one-time backfill in the change-order-required-actions migration so
+ * new companies get the same defaults existing ones were backfilled with.
+ */
 export const changeOrderRequiredActions = [
   { name: "Engineering Review", createdBy: "system" },
   { name: "Update Drawings / CAD", createdBy: "system" },
@@ -637,7 +641,7 @@ export const sequences = [
   }
 ] as const;
 
-// All 118 currencies from the original seed
+/** All 118 currencies from the original seed */
 export const currencies = [
   { code: "USD", decimalPlaces: 2, createdBy: "system" },
   { code: "CAD", decimalPlaces: 2, createdBy: "system" },
@@ -759,12 +763,14 @@ export const currencies = [
   { code: "ZWL", decimalPlaces: 0, createdBy: "system" }
 ] as const;
 
-// Chart of accounts - parent-child tree structure
-// key/parentKey are used to resolve parentId at insert time (not stored in the database)
-// Group accounts have number: null (they are organizational containers)
-// Leaf accounts have 4-digit numbers following the standard COA structure:
-//   1000-1999 Assets | 2000-2999 Liabilities | 3000-3999 Equity
-//   4000-4999 Revenue | 5000-5999 COGS | 6000-6999 Operating Expenses | 7000-7999 Other Expenses
+/**
+ * Chart of accounts - parent-child tree structure
+ * key/parentKey are used to resolve parentId at insert time (not stored in the database)
+ * Group accounts have number: null (they are organizational containers)
+ * Leaf accounts have 4-digit numbers following the standard COA structure:
+ *   1000-1999 Assets | 2000-2999 Liabilities | 3000-3999 Equity
+ *   4000-4999 Revenue | 5000-5999 COGS | 6000-6999 Operating Expenses | 7000-7999 Other Expenses
+ */
 export const accounts = [
   // ═══════════════════════════════════════════════════════════
   // BALANCE SHEET
@@ -912,6 +918,18 @@ export const accounts = [
     key: "1160",
     number: "1160",
     name: "Net Investment in Leases",
+    isGroup: false,
+    parentKey: "receivables",
+    accountType: "Other Current Asset",
+    incomeBalance: "Balance Sheet",
+    class: "Asset",
+    consolidatedRate: "Current",
+    createdBy: "system"
+  },
+  {
+    key: "1170",
+    number: "1170",
+    name: "Tax Paid",
     isGroup: false,
     parentKey: "receivables",
     accountType: "Other Current Asset",
@@ -1382,19 +1400,7 @@ export const accounts = [
   {
     key: "2210",
     number: "2210",
-    name: "Sales Tax Payable",
-    isGroup: false,
-    parentKey: "tax-liabilities",
-    accountType: "Tax",
-    incomeBalance: "Balance Sheet",
-    class: "Liability",
-    consolidatedRate: "Current",
-    createdBy: "system"
-  },
-  {
-    key: "2220",
-    number: "2220",
-    name: "Purchase Tax Payable",
+    name: "Tax Received",
     isGroup: false,
     parentKey: "tax-liabilities",
     accountType: "Tax",
@@ -2343,8 +2349,8 @@ export const accountDefaults = {
   payablesAccount: "2010",
   intercompanyPayablesAccount: "2020",
   goodsReceivedNotInvoicedAccount: "2125",
-  salesTaxPayableAccount: "2210",
-  purchaseTaxPayableAccount: "2220",
+  taxReceivedAccount: "2210",
+  taxPaidAccount: "1170",
   reverseChargeSalesTaxPayableAccount: "2230",
   retainedEarningsAccount: "3100",
   migrationClearingAccount: "3400",

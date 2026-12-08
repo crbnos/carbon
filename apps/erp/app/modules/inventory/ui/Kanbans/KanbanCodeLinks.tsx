@@ -69,7 +69,7 @@ function KanbanQrCodeHoverCard({
       }
     >
       <Tooltip>
-        <TooltipTrigger>
+        <TooltipTrigger asChild>
           <HoverCardTrigger>
             <Badge
               variant="outline"
@@ -220,7 +220,7 @@ function LabelBadge({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger>
+      <TooltipTrigger asChild>
         <a
           href={path.to.file.kanbanLabelsPdf([kanbanId], action)}
           target="_blank"

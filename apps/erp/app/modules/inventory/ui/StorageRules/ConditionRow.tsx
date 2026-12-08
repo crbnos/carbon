@@ -5,15 +5,17 @@
 import { cn, IconButton } from "@carbon/react";
 import {
   availableOperators,
-  type Condition,
   type FieldDef,
-  getFieldDef,
+  getFieldDef
+} from "@carbon/utils/field-registry";
+import {
+  type Condition,
   getFieldSurfaceNotes,
   isFieldAvailableOnSurfaces,
   type Operator,
   SURFACES_BY_TARGET_TYPE,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { memo, useEffect, useMemo } from "react";
 import { LuX } from "react-icons/lu";

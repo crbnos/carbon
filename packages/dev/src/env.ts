@@ -30,11 +30,12 @@ import { type JwtCreds, type PortMap, stackPorts } from "./worktree.js";
  * unset: an empty line in `.env.local` would hide the `.env` value.
  */
 const FROM_DOT_ENV: readonly { key: string; fallback?: string }[] = [
-  // Consumed by docker-compose.dev.yml. Supabase's own services hold ~20
-  // connections at idle, so the old default of 25 left no room for GoTrue/the
-  // app and caused "remaining connection slots are reserved..." (53300)
-  // errors that surfaced as random logouts. Matches the prod default.
-  { key: "PG_MAX_CONNECTIONS", fallback: "100" },
+  // The isolated stack's Postgres (docker-compose.isolated.yml). Supabase's
+  // own services hold ~20 connections at idle, so the old default of 25 left
+  // no room for GoTrue/the app and caused "remaining connection slots are
+  // reserved..." (53300) errors that surfaced as random logouts. The database
+  // tests' concurrent files then reach about 105, so 100 ran out.
+  { key: "PG_MAX_CONNECTIONS", fallback: "200" },
   // The workflow integrations' Google OAuth app.
   { key: "GOOGLE_CLIENT_ID" },
   { key: "GOOGLE_CLIENT_SECRET" },

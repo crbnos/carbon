@@ -1184,14 +1184,14 @@ industries without a dataset — they behave exactly as they do today.
 
 **Depends on:** Tasks 21, 22
 **Files:**
-- Modify: `.claude/rules/company-backup-restore.md` — the "Onboarding seed" section
+- Modify: `packages/jobs/src/backups/AGENTS.md` — the "Onboarding seed" section
 - Modify: `packages/database/supabase/backups/README.md`
 - Modify: `packages/database/AGENTS.md` — the "Dev Seed" section (if Task 2 left gaps)
 - Modify: `.ai/lessons.md` — add a lesson if anything surprising came up
 
 **Steps:**
 
-1. `.claude/rules/company-backup-restore.md`'s "Onboarding seed" section currently states
+1. `packages/jobs/src/backups/AGENTS.md`'s "Onboarding seed" section currently states
    that a demo template is a committed `.gz` at
    `packages/database/supabase/backups/<industryId>.carbon.json.gz` imported on top of an
    identity-only seed. **That was never implemented and is not what this change does.**
@@ -1206,7 +1206,7 @@ industries without a dataset — they behave exactly as they do today.
 
 **Verify:**
 ```bash
-grep -rn "carbon.json.gz" .claude/rules/company-backup-restore.md packages/database/supabase/backups/README.md
+grep -rn "carbon.json.gz" packages/jobs/src/backups/AGENTS.md packages/database/supabase/backups/README.md
 # Expected: no line still claiming the onboarding template is a committed .gz
 ```
 

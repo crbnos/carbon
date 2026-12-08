@@ -2,7 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type FakeDatabase,
@@ -129,9 +128,9 @@ describe("Xero employee-contact JIT create", () => {
       "/Contacts",
       expect.objectContaining({
         headers: {
-          "Idempotency-Key": createHash("sha256")
-            .update("company-1:employee-vendor:emp_1")
-            .digest("hex")
+          // sha256("company-1:employee-vendor:emp_1")
+          "Idempotency-Key":
+            "a0ff4098575e97794eefb27d433c5e1411704702743becd457b96eb8a7d521e6"
         }
       })
     );

@@ -1,0 +1,10 @@
+{
+  "name": "@carbon/skills",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Carbon's own agent skills are tracked in skills/. The devDependencies are other people's skills: pnpm links each approved one into skills/ (pnpm-workspace.yaml: skills, permissions).",
+  "devDependencies": {
+    "apollo-skills": "github:apollographql/skills#f2cb3f798b42e63b17e0c97be3b70f83a2a46e0d",
+    "database-skills": "github:planetscale/database-skills#f6ed002d03084cb39c01d1d58904d47a36f5322a"
+  }
+}

@@ -8,19 +8,29 @@ import { ACCOUNT_MAPPING_ENTITY_TYPE } from "./account-mapping";
  * An in-memory stand-in for the Kysely database the accounting syncers take.
  * It keeps rows per table, applies `where` filters, upserts on the conflict
  * columns, and runs `transaction()` (and the raw `SET LOCAL` inside
- * `withTriggersDisabled`) against the same rows, so a test seeds rows and
- * asserts the rows a push left behind. Joins are ignored and `orderBy` is a
- * no-op: it serves the single-table reads and writes the syncers make.
+ * `withTriggersDisabled`) against the same rows, which it puts back when the
+ * transaction throws. A test seeds rows and asserts the rows a push left
+ * behind. `orderBy` is a no-op. A left join on one key runs; any other join
+ * throws, and a read that needs it belongs in a database test.
  */
 
 type Row = Record<string, unknown>;
 type Filter = (row: Row) => boolean;
+type Ref = string | { alias: string };
 
-/** "m.entityId" → "entityId"; "a.number as accountNumber" → [number, accountNumber]. */
+/** "externalIntegrationMapping as m" → [externalIntegrationMapping, m]. */
+function aliased(table: string): [string, string] {
+  const [name, alias] = table.split(/\s+as\s+/i) as [string, string?];
+  return [name, alias ?? name];
+}
+
+/** "m.entityId" → "entityId"; "a.number as accountNumber" → [a.number, accountNumber]. */
 const column = (ref: string) => ref.split(".").pop() as string;
-function projection(ref: string): [string, string] {
+function projection(ref: Ref): [string, string] {
+  // `sql\`…\`.as("x")`: the row is seeded with what the expression gives.
+  if (typeof ref !== "string") return [ref.alias, ref.alias];
   const [source, alias] = ref.split(/\s+as\s+/i) as [string, string?];
-  return [column(source), alias ?? column(source)];
+  return [source, alias ?? column(source)];
 }
 
 export type FakeDatabase = ReturnType<typeof fakeDatabase>;
@@ -32,9 +42,7 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
   const failures: Record<string, Error[]> = {};
   let nextId = 0;
 
-  // "externalIntegrationMapping as m" → "externalIntegrationMapping"
-  const rowsOf = (table: string) =>
-    (tables[table.split(/\s+as\s+/i)[0] as string] ??= []);
+  const rowsOf = (table: string) => (tables[aliased(table)[0]] ??= []);
 
   /** Throws the next queued failure for a write to `table`, if any. */
   function guard(table: string) {
@@ -64,19 +72,40 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
     return query.first();
   }
 
+  function refuseJoin(): never {
+    throw new Error("fakeDatabase runs only a left join on one key");
+  }
+
   function select(table: string) {
     const filters: Filter[] = [];
     let columns: Array<[string, string]> | null = null;
+    const joins: {
+      prefix: string;
+      table: string;
+      on: string;
+      key: string;
+    }[] = [];
+    /** The value a select names, from the row or the first row joined to it. */
+    const read = (row: Row, ref: string) => {
+      const join = joins.find(({ prefix }) => ref.startsWith(prefix));
+      if (!join) return row[column(ref)];
+      const match = rowsOf(join.table).find(
+        (candidate) => candidate[join.on] === row[join.key]
+      );
+      return match?.[column(ref)] ?? null;
+    };
     const matched = () =>
       rowsOf(table)
         .filter((row) => filters.every((f) => f(row)))
         .map((row) =>
           columns
-            ? Object.fromEntries(columns.map(([from, to]) => [to, row[from]]))
+            ? Object.fromEntries(
+                columns.map(([from, to]) => [to, read(row, from)])
+              )
             : { ...row }
         );
     const builder: any = {
-      select(refs: string | string[]) {
+      select(refs: Ref | Ref[]) {
         columns = [
           ...(columns ?? []),
           ...(Array.isArray(refs) ? refs : [refs]).map(projection)
@@ -84,11 +113,27 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
         return builder;
       },
       selectAll: () => builder,
-      leftJoin: () => builder,
-      innerJoin: () => builder,
+      leftJoin(joined: string, left: unknown, right: unknown) {
+        const [, alias] = aliased(joined);
+        if (typeof left !== "string" || typeof right !== "string")
+          return refuseJoin();
+        const [on, key] = left.startsWith(`${alias}.`)
+          ? [left, right]
+          : [right, left];
+        joins.push({
+          prefix: `${alias}.`,
+          table: joined,
+          on: column(on),
+          key: column(key)
+        });
+        return builder;
+      },
+      innerJoin: refuseJoin,
       orderBy: () => builder,
       limit: () => builder,
       where(ref: string, op: string, value: unknown) {
+        if (joins.some(({ prefix }) => ref.startsWith(prefix)))
+          return refuseJoin();
         whereClause(filters)(ref, op, value);
         return builder;
       },
@@ -110,7 +155,11 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
 
   function insert(table: string) {
     let values: Row[] = [];
-    let conflict: { columns: string[]; patch: Row | null } | null = null;
+    let conflict: {
+      columns: string[];
+      patch: Row | null;
+      filters: Filter[];
+    } | null = null;
     const run = async () => {
       guard(table);
       const rows = rowsOf(table);
@@ -121,7 +170,8 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
             )
           : undefined;
         if (existing) {
-          if (conflict?.patch) Object.assign(existing, conflict.patch);
+          if (conflict?.patch && conflict.filters.every((f) => f(existing)))
+            Object.assign(existing, conflict.patch);
           return existing;
         }
         const row = { id: `${table}-${++nextId}`, ...value };
@@ -137,10 +187,12 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
       onConflict(build: (oc: unknown) => unknown) {
         const target = (columns: string[]) => ({
           doUpdateSet(patch: Row) {
-            conflict = { columns, patch };
+            const filters: Filter[] = [];
+            conflict = { columns, patch, filters };
+            return { where: whereClause(filters) };
           },
           doNothing() {
-            conflict = { columns, patch: null };
+            conflict = { columns, patch: null, filters: [] };
           }
         });
         build({
@@ -216,8 +268,16 @@ export function fakeDatabase(seed: Record<string, Row[]> = {}) {
     deleteFrom: remove,
     getExecutor: () => executor,
     transaction: () => ({
-      execute: <T>(operation: (tx: unknown) => Promise<T>) =>
-        operation(database)
+      async execute<T>(operation: (tx: unknown) => Promise<T>) {
+        const before = structuredClone(tables);
+        try {
+          return await operation(database);
+        } catch (error) {
+          for (const table of Object.keys(tables)) delete tables[table];
+          Object.assign(tables, before);
+          throw error;
+        }
+      }
     })
   };
 

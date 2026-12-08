@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { equals, formatDate, formatDurationHours } from "@carbon/utils";
+import { equals } from "@carbon/database/precision";
+import { formatDate } from "@carbon/utils/date";
+import { formatDurationHours } from "@carbon/utils/duration";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
@@ -259,7 +261,7 @@ function DayColumn({
       : null;
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a pointer shortcut that fills the day to where it is clicked; each bar is a keyboard slider (role="slider") that sets the same hours
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut that fills the day to where it is clicked; each bar is a keyboard slider (role="slider") that sets the same hours
     <div
       className={cn(
         "relative min-w-24 flex-1 border-l border-border",

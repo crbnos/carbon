@@ -3,34 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
-import { QboProvider } from "../provider";
-
-const REALM_ID = "9130357849328710";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
+import { jsonResponse, qboProvider } from "../../provider-test-fixture";
 
 // DEFAULT_SYNC_CONFIG has payment disabled, but the QBO constructor overlays
 // buildQboSyncConfig which forces payment → pull-from-accounting + enabled, so
 // the CDC sweep requests Payment/BillPayment.
-function makeProvider() {
-  return new QboProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "access-token",
-    refreshToken: "refresh-token",
-    realmId: REALM_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG,
-    onTokenRefresh: vi.fn(async () => undefined)
-  });
-}
-
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -79,7 +56,7 @@ describe("QboProvider.listChanges — payment CDC entries", () => {
       })
     );
 
-    const result = await makeProvider().listChanges({
+    const result = await qboProvider().listChanges({
       since: "2026-07-15T00:00:00.000Z"
     });
 
@@ -127,7 +104,7 @@ describe("QboProvider.listChanges — payment CDC entries", () => {
       })
     );
 
-    const result = await makeProvider().listChanges({
+    const result = await qboProvider().listChanges({
       since: "2026-07-15T00:00:00.000Z"
     });
 
@@ -162,7 +139,7 @@ describe("QboProvider.listChanges — payment CDC entries", () => {
       })
     );
 
-    const result = await makeProvider().listChanges({
+    const result = await qboProvider().listChanges({
       since: "2026-07-15T00:00:00.000Z"
     });
 

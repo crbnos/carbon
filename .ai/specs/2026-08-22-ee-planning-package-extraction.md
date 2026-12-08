@@ -185,8 +185,8 @@ Gantt UI keeps working against the same service functions; only the server helpe
 Per keep-sources-in-sync, update in the same PR:
 
 - `docs/content/docs/reference/forecast.mdx` — replace the `packages/database/supabase/functions/mrp/index.ts:NNN` source citations with the new `@carbon/ee/planning` locations.
-- `.claude/rules/mrp-system.md` — MRP is no longer a Deno edge function; document the in-process Node + `@carbon/ee/planning` model, delete the "It is Inngest, not Trigger.dev / edge function" framing that references the edge path.
-- `.claude/rules/scheduling-data-structures.md` — repoint `@carbon/database/scheduling` references to `@carbon/ee/planning`; note the `schedule` wrapper is deleted.
+- `packages/planning/docs/mrp-system.md` — MRP is no longer a Deno edge function; document the in-process Node + `@carbon/ee/planning` model, delete the "It is Inngest, not Trigger.dev / edge function" framing that references the edge path.
+- `packages/planning/docs/scheduling-data-structures.md` — repoint `@carbon/database/scheduling` references to `@carbon/ee/planning`; note the `schedule` wrapper is deleted.
 - `packages/ee/AGENTS.md` — add the `planning` sub-area, its exports, and the DI'd-Kysely + `runMrp`/`runLocationSchedule` entry points.
 - `apps/erp/app/modules/production/AGENTS.md` — update the MRP description.
 - `packages/database/AGENTS.md` — remove the `"./scheduling"` export mention.

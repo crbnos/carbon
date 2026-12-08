@@ -3,15 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
-import { scrapOperationQuantity } from "~/services/complete.server";
-import { erpPosting } from "~/services/erp";
+import { scrapOperationQuantity } from "#/services/complete.server";
+import { erpPosting } from "#/services/erp";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
   return scrapOperationQuantity(
     { client: getCarbonServiceRole(), post: erpPosting },
     { request, companyId, userId }

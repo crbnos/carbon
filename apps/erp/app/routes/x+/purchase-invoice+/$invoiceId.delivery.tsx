@@ -3,19 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import {
   isPurchaseInvoiceLocked,
   purchaseInvoiceDeliveryValidator
 } from "~/modules/invoicing/invoicing.models";
-import {
-  getPurchaseInvoice,
-  upsertPurchaseInvoiceDelivery
-} from "~/modules/invoicing/invoicing.service";
+import { getPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
@@ -27,8 +24,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!invoiceId) throw new Error("Could not find invoiceId");
 
   // Check if PI is locked
-  const { client: viewClient } = await requirePermissions(request, {
-    view: "invoicing"
+  const { client: viewClient } = await authorize(request, {
+    "invoicing.purchaseInvoices": "View"
   });
 
   const purchaseInvoice = await getPurchaseInvoice(viewClient, invoiceId);
@@ -49,8 +46,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a confirmed purchase invoice."
   });
 
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "invoicing"
+  const { api } = await authorize(request, {
+    "invoicing.purchaseInvoices": "Edit"
   });
 
   const formData = await request.formData();
@@ -62,16 +59,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const updatePurchaseInvoiceDelivery = await upsertPurchaseInvoiceDelivery(
-    client,
-    {
+  // The operation refuses the write once the invoice is not a Draft, even
+  // if it was posted after the check above.
+  const updatePurchaseInvoiceDelivery =
+    await api.invoicing.upsertPurchaseInvoiceDelivery({
       ...validation.data,
       id: invoiceId,
-      companyId,
-      updatedBy: userId,
       customFields: setCustomFields(formData)
-    }
-  );
+    });
   if (updatePurchaseInvoiceDelivery.error) {
     throw redirect(
       path.to.purchaseInvoice(invoiceId),

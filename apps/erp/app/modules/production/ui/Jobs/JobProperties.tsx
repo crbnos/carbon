@@ -79,6 +79,7 @@ const JobProperties = () => {
   const routeData = useRouteData<{
     job: Job;
     projectCharge?: JobProjectCharge | null;
+    createdByMrp?: boolean;
     tags: { name: string }[];
     trackedEntities: Promise<{
       data: TrackedEntity[] | null;
@@ -102,7 +103,6 @@ const JobProperties = () => {
   );
   const showDueDate = deadlineRequiresDueDate(deadlineType);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdate = useCallback(
     (field: keyof Job, value: string | number | null) => {
       if (value === routeData?.job[field]) {
@@ -119,6 +119,7 @@ const JobProperties = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [jobId, routeData?.job]
   );
 
@@ -140,7 +141,6 @@ const JobProperties = () => {
     [jobId, currentChargeNumber, fetcher.submit]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -155,10 +155,10 @@ const JobProperties = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [jobId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -175,10 +175,10 @@ const JobProperties = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [jobId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateBatchNumber = useCallback(
     (trackedEntityId: string, value: string) => {
       const formData = new FormData();
@@ -196,6 +196,7 @@ const JobProperties = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     []
   );
 
@@ -209,12 +210,14 @@ const JobProperties = () => {
       ? optimisticAssignment
       : routeData?.job?.assignee;
 
-  const canUpdate = permissions.can("update", "production");
+  const canUpdate = permissions.has({ "production.jobs": "Edit" });
   const isLocked = isJobLocked(routeData?.job?.status);
   const isDisabled = !canUpdate || isLocked;
 
   return (
     <VStack
+      role="region"
+      aria-label={t`Properties`}
       spacing={4}
       className="w-96 bg-background/30 h-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent border-l border-border px-4 py-2 text-sm"
     >
@@ -689,6 +692,11 @@ const JobProperties = () => {
           Created By
         </span>
         <EmployeeAvatar employeeId={routeData?.job?.createdBy ?? null} />
+        {routeData?.createdByMrp && (
+          <span className="text-xs text-muted-foreground">
+            {t`Made by MRP`}
+          </span>
+        )}
       </VStack>
 
       <CustomFormInlineFields

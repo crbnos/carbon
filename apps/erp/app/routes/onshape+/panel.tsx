@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { OnshapePanel, parsePanelContext } from "@carbon/ee";
+import { parsePanelContext } from "@carbon/ee";
 import { getConfiguredOnshapePanelOrigin } from "@carbon/ee/onshape.server";
+import { OnshapePanel } from "@carbon/ee/onshape/panel";
 import type {
   HeadersFunction,
   LoaderFunctionArgs,

@@ -4,7 +4,7 @@
 
 import { agentDocs } from "@carbon/content/agent-kb";
 import { describe, expect, it } from "vitest";
-import { readDoc, searchDocs } from "./agent.kb";
+import { readDoc, searchDocs } from "./agent.service";
 
 // The first n distinct pages the hits point into (hits link to a section,
 // `…/purchase-orders#fields`, and a page may contribute two).

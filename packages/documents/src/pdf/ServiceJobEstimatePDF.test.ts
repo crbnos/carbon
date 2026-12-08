@@ -2,14 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { printed } from "./printed-test-fixture";
 import ServiceJobEstimatePDF from "./ServiceJobEstimatePDF";
 
-describe("ServiceJobEstimatePDF", () => {
-  it("renders the lines and the total", async () => {
-    const buffer = await renderToBuffer(
+// A cold PDF render can pass 5 s on a loaded CI runner (as preview-documents.test.ts allows).
+describe("ServiceJobEstimatePDF", { timeout: 30_000 }, () => {
+  it("prints the lines and the total", async () => {
+    const { lines } = await printed(
       createElement(ServiceJobEstimatePDF, {
         company: { name: "Acme", baseCurrencyCode: "USD" },
         estimate: {
@@ -38,13 +39,19 @@ describe("ServiceJobEstimatePDF", () => {
           ],
           total: "$310.00"
         }
-      } as never) as never
+      } as never)
     );
-    expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "Bench Repair 2 $95.00 $190.00",
+        "Reaction wheel 1 $120.00 $120.00",
+        "Total $310.00"
+      ])
+    );
   });
 
-  it("renders an estimate with no unit and no lines", async () => {
-    const buffer = await renderToBuffer(
+  it("prints an estimate with no unit and no lines", async () => {
+    const { lines } = await printed(
       createElement(ServiceJobEstimatePDF, {
         company: { name: "Acme", baseCurrencyCode: "USD" },
         estimate: {
@@ -60,8 +67,10 @@ describe("ServiceJobEstimatePDF", () => {
           lines: [],
           total: "$0.00"
         }
-      } as never) as never
+      } as never)
     );
-    expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(lines).toEqual(
+      expect.arrayContaining(["Labor: None", "Parts: None", "Total $0.00"])
+    );
   });
 });

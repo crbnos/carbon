@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate, lesseeCommencementLegs } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { lesseeCommencementLegs } from "@carbon/utils/lease-math";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useUser } from "~/hooks";

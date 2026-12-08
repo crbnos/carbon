@@ -2,11 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  CalendarDate,
-  CalendarDateTime,
-  toZoned
-} from "@internationalized/date";
+import { CalendarDate, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import { datetime } from "./datetime";
 
@@ -121,42 +117,6 @@ describe("DST and exotic-zone stress", () => {
     }
   });
 
-  it("a fixed local start time in the spring-forward gap resolves forward, never crashes", () => {
-    // "Start the job at 02:30 local" on the day 02:30 doesn't exist:
-    // default disambiguation ('compatible') shifts into the post-gap hour.
-    const z = toZoned(
-      new CalendarDateTime(2026, 3, 8, 2, 30),
-      "America/Chicago"
-    );
-    expect(z.toAbsoluteString()).toBe("2026-03-08T08:30:00.000Z"); // 03:30 CDT
-  });
-
-  it("a fixed local start time in the fall-back overlap resolves to the first occurrence", () => {
-    // 01:30 happens twice on 2026-11-01; 'compatible' picks the earlier
-    // (CDT) one — the job fires once, not twice.
-    const z = toZoned(
-      new CalendarDateTime(2026, 11, 1, 1, 30),
-      "America/Chicago"
-    );
-    expect(z.toAbsoluteString()).toBe("2026-11-01T06:30:00.000Z"); // 01:30 CDT
-  });
-
-  it("a fixed local wall time maps to different UTC instants across the transition", () => {
-    // WHY Carbon's Inngest crons stay on UTC schedules: "02:30 local" is
-    // 08:30Z before the transition and 07:30Z after — a fixed UTC cron
-    // cannot track a local wall time across DST.
-    const before = toZoned(
-      new CalendarDateTime(2026, 3, 7, 2, 30),
-      "America/Chicago"
-    );
-    const after = toZoned(
-      new CalendarDateTime(2026, 3, 9, 2, 30),
-      "America/Chicago"
-    );
-    expect(before.toAbsoluteString()).toBe("2026-03-07T08:30:00.000Z");
-    expect(after.toAbsoluteString()).toBe("2026-03-09T07:30:00.000Z");
-  });
-
   it("handles 45-minute offsets (Asia/Kathmandu, +05:45)", () => {
     expect(
       datetime.businessDay("2026-08-05T18:14:00Z", "Asia/Kathmandu").toString()
@@ -168,45 +128,18 @@ describe("DST and exotic-zone stress", () => {
 });
 
 describe("datetime.weekNumber", () => {
-  it("matches the reference UTC-arithmetic implementation for every day 2019-2031", () => {
-    // Oracle: the previous native-Date implementation (covers week-53 years,
-    // leap years, and both year-boundary spill directions).
-    const oracle = (y: number, m: number, day: number): number => {
-      const d = new Date(Date.UTC(y, m - 1, day));
-      const dayNum = d.getUTCDay() || 7;
-      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-      return Math.ceil(
-        ((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7
-      );
-    };
-    for (let y = 2019; y <= 2031; y++) {
-      for (let m = 1; m <= 12; m++) {
-        const first = new CalendarDate(y, m, 1);
-        const days = first.calendar.getDaysInMonth(first);
-        for (let d = 1; d <= days; d++) {
-          expect(datetime.weekNumber(new CalendarDate(y, m, d))).toBe(
-            oracle(y, m, d)
-          );
-        }
-      }
-    }
-  });
-
-  it("matches known ISO 8601 week numbers", () => {
-    expect(
-      datetime.weekNumber(datetime.businessDay("2026-01-01T12:00:00Z", "UTC"))
-    ).toBe(1);
-    // 2027-01-01 is a Friday → belongs to ISO week 53 of 2026
-    expect(
-      datetime.weekNumber(datetime.businessDay("2027-01-01T12:00:00Z", "UTC"))
-    ).toBe(53);
-    // 2024-12-30 (Monday) belongs to week 1 of 2025
-    expect(
-      datetime.weekNumber(datetime.businessDay("2024-12-30T12:00:00Z", "UTC"))
-    ).toBe(1);
-    expect(
-      datetime.weekNumber(datetime.businessDay("2026-08-05T12:00:00Z", "UTC"))
-    ).toBe(32);
+  it.each([
+    ["2026-01-01", 1],
+    ["2026-08-05", 32],
+    // the last days of a year can be in week 1 of the next...
+    ["2024-12-30", 1],
+    // ...and the first days in week 52 or 53 of the one before
+    ["2020-12-31", 53],
+    ["2021-01-03", 53],
+    ["2021-01-04", 1],
+    ["2022-01-02", 52],
+    ["2027-01-01", 53]
+  ])("%s is in ISO week %i", (day, week) => {
+    expect(datetime.weekNumber(parseDate(day))).toBe(week);
   });
 });

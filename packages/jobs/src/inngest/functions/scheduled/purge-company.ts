@@ -5,7 +5,7 @@
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getCompanyPrivateBucket, isStorageNotFound } from "@carbon/files";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import { type Kysely, sql } from "kysely";
 import { listBucketFilesRecursive } from "../../../backups/storage";
 import { type Catalog, wipeScopedData } from "../tasks/company-backup";

@@ -52,29 +52,29 @@ const config = {
     // No server source maps in a production build either: they are pure build
     // cost and retained heap for a docs site that ships no server code worth
     // debugging from a stack trace.
-    serverSourceMaps: false,
+    serverSourceMaps: false
   },
   // The monorepo pins React 18 (catalog) while this app runs React 19, so two
   // @types/react versions coexist and `next build` trips on the ReactNode /
   // ReactPortal type skew (a types-only artifact, not a runtime bug). Skip Next's
-  // build-time typecheck; `pnpm typecheck` still runs tsc in CI.
+  // build-time typecheck; the Docs workflow (docs.yml) runs tsc.
   typescript: { ignoreBuildErrors: true },
   // Serving the dev server through a tunnel (ngrok) is cross-origin to
   // localhost:3002. Next 16 blocks cross-origin requests to its /_next dev
   // internals (RSC navigation, HMR) unless the tunnel origin is whitelisted,
   // which otherwise breaks client-side navigation while SSR still renders.
   allowedDevOrigins: [
-    'protozoan-user-outline.ngrok-free.dev',
+    "protozoan-user-outline.ngrok-free.dev",
     "*.ngrok-free.app",
     "*.ngrok.app",
-    "*.ngrok.io",
+    "*.ngrok.io"
   ],
   // Serve the docs Overview at "/" without changing the URL — a server-side
   // rewrite, not a client/redirect bounce. `beforeFiles` runs ahead of the app router
   // so it takes precedence (app/page.tsx is removed).
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/", destination: "/docs" }],
+      beforeFiles: [{ source: "/", destination: "/docs" }]
     };
   },
   // Deployment moved under Self-hosting as the "AWS with SST" recipe; keep the old
@@ -84,7 +84,7 @@ const config = {
       {
         source: "/docs/platform/deployment",
         destination: "/docs/platform/self-hosting",
-        permanent: true,
+        permanent: true
       },
       // Architecture is developer content, so it moved under Building on Carbon;
       // single sign-on is admin content, so it moved into the Product reference
@@ -92,18 +92,18 @@ const config = {
       {
         source: "/docs/platform/architecture",
         destination: "/docs/building/architecture",
-        permanent: true,
+        permanent: true
       },
       {
         source: "/docs/platform/single-sign-on",
         destination: "/docs/reference/single-sign-on",
-        permanent: true,
+        permanent: true
       },
       // Workflow runs merged into the Workflows page as its "Runs and history" section.
       {
         source: "/docs/reference/workflow-runs",
         destination: "/docs/reference/workflows#runs-and-history",
-        permanent: true,
+        permanent: true
       },
       // The Data API moved from its own root to a section inside /api, so the whole
       // surface lives under one header entry, one sidebar and one host/API-key
@@ -112,7 +112,7 @@ const config = {
       {
         source: "/api-reference/:path*",
         destination: "/api/data/:path*",
-        permanent: true,
+        permanent: true
       },
       { source: "/api-reference", destination: "/api/data", permanent: true },
       // MCP folded into the Carbon API surface: MCP is a transport, not a top-level
@@ -121,23 +121,23 @@ const config = {
       {
         source: "/mcp/tools/:tool",
         destination: "/api/operations/:tool",
-        permanent: true,
+        permanent: true
       },
       { source: "/mcp/tools", destination: "/api", permanent: true },
       {
         source: "/mcp/authentication",
         destination: "/api/authentication",
-        permanent: true,
+        permanent: true
       },
       { source: "/mcp", destination: "/api/mcp", permanent: true },
       // API keys moved from Reference into the Building section.
       {
         source: "/docs/reference/api-keys",
         destination: "/docs/building/api-keys",
-        permanent: true,
-      },
+        permanent: true
+      }
     ];
-  },
+  }
 };
 
 export default withMDX(config);

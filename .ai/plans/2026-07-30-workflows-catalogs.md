@@ -5,8 +5,8 @@
 **Branch:** `feat/automation`
 
 Read the spec before starting. Read `packages/workflows/AGENTS.md`,
-`packages/jobs/AGENTS.md`, `.claude/rules/workflow-engine.md`,
-`.claude/rules/workflow-event-catalog.md` and `.ai/lessons.md`.
+`packages/jobs/AGENTS.md`, `packages/jobs/src/workflows/docs/workflow-engine.md`,
+`packages/ee/src/workflows/docs/workflow-event-catalog.md` and `.ai/lessons.md`.
 
 Four rules that apply to every task:
 
@@ -2166,11 +2166,11 @@ pnpm exec biome check packages/workflows packages/jobs
   template value form, the widened permission contract
 - Modify: `packages/jobs/AGENTS.md` — the `src/workflows/actions/` directory and the
   dispatcher seam
-- Modify: `.claude/rules/workflow-engine.md` — remove the "not available yet" and
+- Modify: `packages/jobs/src/workflows/docs/workflow-engine.md` — remove the "not available yet" and
   "batch is unwired" notes, add the services port, the module+action gate and batch stepping
-- Modify: `.claude/rules/workflow-event-catalog.md` — remove
+- Modify: `packages/ee/src/workflows/docs/workflow-event-catalog.md` — remove
   "`write` … belongs to phase 5's action catalog", describe the action and operation catalogues
-- Create: `.claude/rules/workflow-actions.md` — the new subsystem rule, with
+- Create: `packages/jobs/src/workflows/docs/workflow-actions.md` — the new subsystem rule, with
   `paths: ["packages/jobs/src/workflows/actions/**", "packages/workflows/src/catalog/actions.ts", "packages/workflows/src/catalog/operations.ts"]`
 - Modify: `.ai/lessons.md` — any pitfall hit during execution, in the
   `Context → Problem → Rule → Applies to` format
@@ -2182,7 +2182,7 @@ pnpm exec biome check packages/workflows packages/jobs
 1. Document **committed** behaviour only, and delete any line that is now wrong rather than
    softening it — a confidently wrong doc is worse than a missing one.
 
-2. `.claude/rules/workflow-actions.md` must cover: the two catalogue sources and the flat
+2. `packages/jobs/src/workflows/docs/workflow-actions.md` must cover: the two catalogue sources and the flat
    generated file; why `write` is restrictive and `watch` is not; the dispatcher injection
    seam and why it exists; the four-step order of the update executor and why the foreign-key
    check is a tenancy guarantee; the signing scheme and the URL guard; and the fact that the

@@ -3,8 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { RefreshRate, useLoaderQuery } from "@carbon/query";
-import { cldrCurrencyDecimals, DEFAULT_CURRENCY_DECIMALS } from "@carbon/utils";
-import { createContext, useContext, useMemo } from "react";
+import {
+  cldrCurrencyDecimals,
+  DEFAULT_CURRENCY_DECIMALS
+} from "@carbon/utils/format";
+import { createContext, useContext } from "react";
 import type { getCurrenciesList } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 import { useCompanySettings } from "./useCompanySettings";
@@ -14,12 +17,15 @@ type CurrencyList = NonNullable<
 >;
 
 /** Set by a route that loaded the list itself. The currencies API is
- *  `requirePermissions`-gated, so the query below returns nothing on a public
+ *  `authorize`-gated, so the query below returns nothing on a public
  *  page and every amount silently falls back to CLDR — which is the one thing
  *  the standard says is NOT authoritative. */
 const CurrenciesContext = createContext<CurrencyList | undefined>(undefined);
 
 export const CurrenciesProvider = CurrenciesContext.Provider;
+
+// One stable empty list, so a list still loading keys the lookup cache below.
+const NO_CURRENCIES: CurrencyList = [];
 
 /**
  * The ISO currency list with the company group's configured `decimalPlaces`
@@ -37,7 +43,7 @@ export function useCurrencies(): CurrencyList {
     staleTime: RefreshRate.Never
   });
 
-  return provided ?? currencyFetcher.data?.data ?? [];
+  return provided ?? currencyFetcher.data?.data ?? NO_CURRENCIES;
 }
 
 /**
@@ -49,24 +55,30 @@ export function useCurrencies(): CurrencyList {
  * One index and one fallback policy, so a per-row table and a single-currency
  * field can never disagree about how wide an amount is.
  */
-export function useCurrencyDecimalsLookup(): (
-  currencyCode: string | null | undefined
-) => number {
-  const currencies = useCurrencies();
+export function useCurrencyDecimalsLookup(): DecimalsLookup {
+  return decimalsLookupFor(useCurrencies());
+}
 
-  return useMemo(() => {
-    // Indexed rather than scanned: this runs inside every money formatter,
-    // which in a table means once per row per render over the full ISO list.
-    const configured = new Map(
-      currencies.flatMap((c) =>
-        c.decimalPlaces == null ? [] : [[c.code, c.decimalPlaces] as const]
-      )
-    );
-    return (currencyCode) =>
-      currencyCode
-        ? (configured.get(currencyCode) ?? cldrCurrencyDecimals(currencyCode))
-        : DEFAULT_CURRENCY_DECIMALS;
-  }, [currencies]);
+type DecimalsLookup = (currencyCode: string | null | undefined) => number;
+
+// Every <Money> asks, so a table would otherwise index the full ISO list once
+// per amount cell. The list is one array per load, so its lookup is built once.
+const lookups = new WeakMap<CurrencyList, DecimalsLookup>();
+
+function decimalsLookupFor(currencies: CurrencyList): DecimalsLookup {
+  const cached = lookups.get(currencies);
+  if (cached) return cached;
+  const configured = new Map(
+    currencies.flatMap((c) =>
+      c.decimalPlaces == null ? [] : [[c.code, c.decimalPlaces] as const]
+    )
+  );
+  const lookup: DecimalsLookup = (currencyCode) =>
+    currencyCode
+      ? (configured.get(currencyCode) ?? cldrCurrencyDecimals(currencyCode))
+      : DEFAULT_CURRENCY_DECIMALS;
+  lookups.set(currencies, lookup);
+  return lookup;
 }
 
 /** Settlement decimals for one currency — money inputs need a concrete number

@@ -146,7 +146,7 @@ If `runMrp`/`runLocationSchedule` need env not present locally (service key/URL)
 ## Task 6: Invoicing & accounting (B4)
 
 **Depends on:** Task 5
-**Files:** `types.ts`, `tiers/04-sales.ts`, `tiers/05-purchasing.ts`, `tiers/09-accounting.ts`, `data/*/accounting.ts`, `data/*/sales.ts`, `data/*/purchasing.ts`, validator, floors; `.claude/rules/onboarding-company-templates.md` (payments convention changes)
+**Files:** `types.ts`, `tiers/04-sales.ts`, `tiers/05-purchasing.ts`, `tiers/09-accounting.ts`, `data/*/accounting.ts`, `data/*/sales.ts`, `data/*/purchasing.ts`, validator, floors; `packages/database/src/datasets/docs/onboarding-company-templates.md` (payments convention changes)
 **Capabilities:**
 - `postingDate` = `dateIssued` on every non-Draft sales/purchase invoice.
 - Posted journals shaped like the posting paths — read `packages/database/supabase/functions/post-sales-invoice`, `post-purchase-invoice`, `post-payment` (or their current names) for account defaults and line `documentType`/`documentId`: `sourceType` `Sales Invoice` (AR debit / Revenue credit), `Purchase Invoice` (Inventory or Expense / AP), `Payment` (Cash vs AR/AP; set `payment.journalId`); one `Opening Balance`. `accountingPeriodId` set from the adopted period for the posting date. Every journal balances (validator already checks authored journals — extend to the generated ones by deriving them in data, or generate them in the tier from the invoice specs and assert balance in the tier).
@@ -208,5 +208,5 @@ Record everything in `.ai/runs/2026-09-23-screen-coverage-verification.txt`.
 ## Task 11: Docs
 
 **Depends on:** Task 10
-**Files:** `.claude/rules/onboarding-company-templates.md` (planning step, wipe refusals, slides, payments now journaled, shifts at plant, volume), `packages/database/src/datasets/AGENTS.md`, `packages/database/AGENTS.md` (dev CLI `--skip-plan`), `packages/jobs/AGENTS.md` if it lists scripts/functions, `docs/content/docs/platform/demo-data.mdx` (user-facing: what the demo includes, that planning runs after apply, the two refusal messages) then regenerate the agent KB exactly as the previous pass did (find the generator in `.claude/rules/agent-knowledge-base.md`), spec status → Implemented + changelog.
-**Verify:** `grep -n "plan:company\|planDemoCompany" .claude/rules/onboarding-company-templates.md packages/database/AGENTS.md` shows both; KB manifest regenerated without diff noise outside demo-data.
+**Files:** `packages/database/src/datasets/docs/onboarding-company-templates.md` (planning step, wipe refusals, slides, payments now journaled, shifts at plant, volume), `packages/database/src/datasets/AGENTS.md`, `packages/database/AGENTS.md` (dev CLI `--skip-plan`), `packages/jobs/AGENTS.md` if it lists scripts/functions, `docs/content/docs/platform/demo-data.mdx` (user-facing: what the demo includes, that planning runs after apply, the two refusal messages) then regenerate the agent KB exactly as the previous pass did (find the generator in `.claude/rules/agent-knowledge-base.md`), spec status → Implemented + changelog.
+**Verify:** `grep -n "plan:company\|planDemoCompany" packages/database/src/datasets/docs/onboarding-company-templates.md packages/database/AGENTS.md` shows both; KB manifest regenerated without diff noise outside demo-data.

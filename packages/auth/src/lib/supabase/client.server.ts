@@ -9,7 +9,7 @@ import {
   oncePerRequest
 } from "@carbon/logger/context.server";
 import { startSpan } from "@carbon/logger/span";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SignJWT } from "jose";
 import {

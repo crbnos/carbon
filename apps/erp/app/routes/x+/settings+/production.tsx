@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   Hidden,
@@ -30,7 +29,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
@@ -47,7 +46,6 @@ import {
   settingsToggle
 } from "~/modules/settings/settings.models";
 import type { updateProductionSettings } from "~/modules/settings/settings.server";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { useSerialNumberTimingLabels } from "~/modules/settings/ui/SerialNumbers/useSerialNumberTimingLabels";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -58,12 +56,12 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId, api } = await authorize(request, {
+    "settings.production": "View"
   });
 
   const [companySettings, locations] = await Promise.all([
-    getCompanySettings(client, companyId),
+    api.settings.getCompanySettings({}),
     client
       .from("location")
       .select("id, name, requiresStaffing")
@@ -109,6 +107,7 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssued"
   ),
   settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
+  settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
     intent: z.literal("serialNumberTiming")
   }),
@@ -128,7 +127,7 @@ type ProductionSettingsSaved = z.output<typeof updateProductionSettings.input>;
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(productionSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateProductionSettings(input.data);
 }
 
@@ -175,6 +174,11 @@ export default function ProductionSettingsRoute() {
         ? t`Picking lists on release enabled`
         : t`Picking lists on release disabled`;
     }
+    if (data.pickMadePartsOnRelease !== undefined) {
+      return data.pickMadePartsOnRelease
+        ? t`Made parts are picked from stock`
+        : t`Made parts are left off picking lists`;
+    }
     if (data.travelerLabels !== undefined) {
       return data.travelerLabels
         ? t`Traveler labels enabled`
@@ -218,6 +222,8 @@ export default function ProductionSettingsRoute() {
     companySettings.requireTrackedMaterialsIssued ?? false;
   const autoPickingListOnRelease =
     companySettings.autoPickingListOnRelease ?? false;
+  const pickMadePartsOnRelease =
+    companySettings.pickMadePartsOnRelease ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -289,6 +295,16 @@ export default function ProductionSettingsRoute() {
     (checked: boolean) => {
       fetcher.submit(
         { intent: "autoPickingListOnReleaseToggle", enabled: String(checked) },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
+  const handlePickMadePartsOnReleaseToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        { intent: "pickMadePartsOnReleaseToggle", enabled: String(checked) },
         { method: "POST" }
       );
     },
@@ -517,6 +533,40 @@ export default function ProductionSettingsRoute() {
                   checked={autoPickingListOnRelease}
                   aria-label={t`Create picking lists on release`}
                   onCheckedChange={handleAutoPickingListOnReleaseToggle}
+                  disabled={isToggling}
+                />
+              </HStack>
+
+              <Separator />
+
+              <HStack className="justify-between items-center w-full">
+                <VStack className="items-start" spacing={1}>
+                  <span className="font-medium">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>Made parts are picked from stock</Trans>
+                    ) : (
+                      <Trans>Made parts are left off picking lists</Trans>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {pickMadePartsOnRelease ? (
+                      <Trans>
+                        Sub-assemblies and other made parts are picked from the
+                        shelf with the rest of the job's parts.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Made parts come from their own line, so the picking list
+                        made on release leaves them out. Turn on when finished
+                        sub-assemblies are kept on the shelf.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+                <Switch
+                  checked={pickMadePartsOnRelease}
+                  aria-label={t`Pick made parts on release`}
+                  onCheckedChange={handlePickMadePartsOnReleaseToggle}
                   disabled={isToggling}
                 />
               </HStack>
@@ -770,13 +820,13 @@ function SerialNumberTimingChoice() {
           {
             value: "jobCreation",
             title: labels.jobCreation,
-            description: t`Every unit is numbered up front, so serials can be printed before work starts.`,
+            description: t`The job's own units are numbered when it is created, so serials can be printed before work starts. A Make to Order subassembly's units are numbered the first time they are worked on.`,
             icon: <LuTicket />
           },
           {
             value: "jobRelease",
             title: labels.jobRelease,
-            description: t`Every unit is numbered when the job goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none.`,
+            description: t`The job's own units are numbered when it goes to the shop floor, so travelers can still be printed and jobs cancelled before release burn none. A Make to Order subassembly's units are numbered the first time they are worked on.`,
             icon: <LuSend />
           },
           {

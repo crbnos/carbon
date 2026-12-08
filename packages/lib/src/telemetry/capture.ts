@@ -8,7 +8,7 @@ import {
   POSTHOG_PROJECT_PUBLIC_KEY
 } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { async } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
 import {
   WORK_EVENT_MODULE,
   WORK_EVENT_RECORD_KEY,
@@ -74,8 +74,8 @@ const log = getLogger("lib", "telemetry");
  * the whole path, which is why it copies a proven value instead of a documented
  * one.
  */
-function captureUrl(): string {
-  return `${(POSTHOG_API_HOST ?? "").replace(/\/+$/, "")}/e/`;
+function captureUrl(host: string): string {
+  return `${host.replace(/\/+$/, "")}/e/`;
 }
 
 /** Abandon a capture rather than hold a request open behind it. */
@@ -85,15 +85,72 @@ export type CaptureResult =
   | { sent: true; eventId: string }
   | { sent: false; reason: "disabled" | "controlled_environment" | "failed" };
 
-function isEnabled(): CaptureResult | null {
+type Refusal = Extract<CaptureResult, { sent: false }>;
+
+const refused = (reason: Refusal["reason"]): Refusal => ({
+  sent: false,
+  reason
+});
+
+/** The request that reports a piece of work, or why none is sent. */
+export function workEventRequest<E extends WorkEventName>(
+  event: E,
+  payload: WorkEvents[E],
+  options: { discriminator?: string | number | null } | undefined,
+  env: {
+    CONTROLLED_ENVIRONMENT?: boolean;
+    POSTHOG_API_HOST?: string;
+    POSTHOG_PROJECT_PUBLIC_KEY?: string;
+  }
+) {
   // The host is as load-bearing as the key: without it the URL below would be
   // a bare "/e/", which fetch rejects. Treat it as not configured rather than
   // as an error on every write.
-  if (!POSTHOG_PROJECT_PUBLIC_KEY || !POSTHOG_API_HOST)
-    return { sent: false, reason: "disabled" };
-  if (CONTROLLED_ENVIRONMENT)
-    return { sent: false, reason: "controlled_environment" };
-  return null;
+  if (!env.POSTHOG_PROJECT_PUBLIC_KEY || !env.POSTHOG_API_HOST)
+    return refused("disabled");
+  if (env.CONTROLLED_ENVIRONMENT) return refused("controlled_environment");
+
+  const { companyId, userId, ...properties } = payload;
+
+  const recordId = String(
+    (payload as Record<string, unknown>)[
+      WORK_EVENT_RECORD_KEY[event] as string
+    ] ?? ""
+  );
+
+  // PostHog warns against a shared "backend" distinct_id: it rate-limits the
+  // stream and bills every event as identified. A company-scoped id with
+  // person processing off is their recommended shape for actorless events.
+  // https://posthog.com/docs/product-analytics/identity-resolution
+  const anonymous = !userId;
+
+  return {
+    url: captureUrl(env.POSTHOG_API_HOST),
+    body: {
+      api_key: env.POSTHOG_PROJECT_PUBLIC_KEY,
+      event,
+      // The browser calls posthog.identify(userId), so a server event keyed on
+      // the same id lands on the same person with no merge.
+      distinct_id: userId ?? `company:${companyId}`,
+      uuid: workEventId({
+        event,
+        companyId,
+        recordId,
+        discriminator: options?.discriminator
+      }),
+      timestamp: new Date().toISOString(),
+      properties: {
+        ...properties,
+        companyId,
+        module: WORK_EVENT_MODULE[event],
+        /** Marks the row as a business fact rather than browser telemetry. */
+        work_event: true,
+        /** Attribution to the company group; does not create the group. */
+        $groups: { company: companyId },
+        ...(anonymous ? { $process_person_profile: false } : {})
+      }
+    }
+  };
 }
 
 /**
@@ -114,58 +171,21 @@ export async function captureWorkEvent<E extends WorkEventName>(
   options?: { discriminator?: string | number | null }
 ): Promise<CaptureResult> {
   try {
-    const disabled = isEnabled();
-    if (disabled) return disabled;
-
-    const { companyId, userId, ...properties } = payload;
-
-    const recordId = String(
-      (payload as Record<string, unknown>)[
-        WORK_EVENT_RECORD_KEY[event] as string
-      ] ?? ""
-    );
-
-    const eventId = workEventId({
-      event,
-      companyId,
-      recordId,
-      discriminator: options?.discriminator
+    const request = workEventRequest(event, payload, options, {
+      CONTROLLED_ENVIRONMENT,
+      POSTHOG_API_HOST,
+      POSTHOG_PROJECT_PUBLIC_KEY
     });
-
-    // PostHog warns against a shared "backend" distinct_id: it rate-limits the
-    // stream and bills every event as identified. A company-scoped id with
-    // person processing off is their recommended shape for actorless events.
-    // https://posthog.com/docs/product-analytics/identity-resolution
-    const anonymous = !userId;
-
-    const body = {
-      api_key: POSTHOG_PROJECT_PUBLIC_KEY,
-      event,
-      // The browser calls posthog.identify(userId), so a server event keyed on
-      // the same id lands on the same person with no merge.
-      distinct_id: userId ?? `company:${companyId}`,
-      uuid: eventId,
-      timestamp: new Date().toISOString(),
-      properties: {
-        ...properties,
-        companyId,
-        module: WORK_EVENT_MODULE[event],
-        /** Marks the row as a business fact rather than browser telemetry. */
-        work_event: true,
-        /** Attribution to the company group; does not create the group. */
-        $groups: { company: companyId },
-        ...(anonymous ? { $process_person_profile: false } : {})
-      }
-    };
+    if ("sent" in request) return request;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
     try {
-      const res = await fetch(captureUrl(), {
+      const res = await fetch(request.url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(request.body),
         signal: controller.signal
       });
 
@@ -176,17 +196,17 @@ export async function captureWorkEvent<E extends WorkEventName>(
           status: res.status,
           body: text.slice(0, 500)
         });
-        return { sent: false, reason: "failed" };
+        return refused("failed");
       }
 
-      return { sent: true, eventId };
+      return { sent: true, eventId: request.body.uuid };
     } finally {
       clearTimeout(timer);
     }
   } catch (err) {
     // Includes the abort. A lost measurement beats a failed action.
     log.error("work event failed", { event, error: err });
-    return { sent: false, reason: "failed" };
+    return refused("failed");
   }
 }
 

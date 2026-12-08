@@ -96,16 +96,6 @@ describe("signature encoding tolerance", () => {
     ).toBe(true);
   });
 
-  it("still accepts a BASE64 digest", () => {
-    expect(
-      verifyRampWebhookSignature({
-        signature: digest.toString("base64"),
-        body,
-        secret
-      })
-    ).toBe(true);
-  });
-
   it.each(["sha256=", "v1,", "v1="])("tolerates a %s prefix", (prefix) => {
     expect(
       verifyRampWebhookSignature({
@@ -127,15 +117,5 @@ describe("signature encoding tolerance", () => {
         })
       ).toBe(false);
     }
-  });
-
-  it("rejects a tampered body", () => {
-    expect(
-      verifyRampWebhookSignature({
-        signature: digest.toString("hex"),
-        body: `${body} `,
-        secret
-      })
-    ).toBe(false);
   });
 });

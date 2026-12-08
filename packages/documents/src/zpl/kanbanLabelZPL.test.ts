@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { LabelSize } from "@carbon/utils";
-import { labelSizes, withLabelDpi } from "@carbon/utils";
+import type { LabelSize } from "@carbon/utils/labels";
+import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import { describe, expect, it } from "vitest";
 import {
   canHoldKanbanLabel,

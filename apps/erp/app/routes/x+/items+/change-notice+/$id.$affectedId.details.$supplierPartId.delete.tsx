@@ -3,21 +3,23 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteSupplierPart } from "~/modules/items/items.service";
 import { path } from "~/utils/path";
 
-// Delete action for a supplier part managed on a CO line. Action-only: the
-// ConfirmDelete modal is rendered inline by the embedded Supplier Parts grid
-// (deleteSupplierPath), so there is no default export. Redirecting back to the
-// CO line detail revalidates the $id loader (refreshing the grid) and carries
-// the flash — mirroring the part purchasing delete route's shape.
+/**
+ * Delete action for a supplier part managed on a CO line. Action-only: the
+ * ConfirmDelete modal is rendered inline by the embedded Supplier Parts grid
+ * (deleteSupplierPath), so there is no default export. Redirecting back to the
+ * CO line detail revalidates the $id loader (refreshing the grid) and carries
+ * the flash — mirroring the part purchasing delete route's shape.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    delete: "parts"
+  const { client, companyId } = await authorize(request, {
+    "parts.changeNotices": "Full"
   });
 
   const { id, affectedId, supplierPartId } = params;

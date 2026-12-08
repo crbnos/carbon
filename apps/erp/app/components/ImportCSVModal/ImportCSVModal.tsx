@@ -11,7 +11,7 @@ import { z } from "zod";
 import {
   type fieldMappings,
   importSchemas
-} from "~/modules/shared/imports.models";
+} from "~/modules/shared/shared.models";
 import type { MethodRowsAdded } from "~/modules/shared/types";
 import type { action } from "~/routes/x+/shared+/import.$tableId";
 import { path } from "~/utils/path";
@@ -192,7 +192,6 @@ export const ImportCSVModal = ({
                   )}
                   {page === ImportCSVPage.FieldMappings && (
                     <FieldMapping
-                      formId={formId}
                       table={table}
                       onReset={() => {
                         flushSync(() => {

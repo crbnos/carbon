@@ -21,6 +21,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
@@ -153,7 +154,6 @@ const CustomerContact = ({
     Awaited<ReturnType<typeof getCustomerContacts>>
   >(customer ? path.to.api.customerContacts(customer) : null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (initialLoad.current) {
       initialLoad.current = false;
@@ -163,6 +163,7 @@ const CustomerContact = ({
         onChange(null);
       }
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [customer]);
 
   const options = useMemo(
@@ -190,15 +191,15 @@ const CustomerContact = ({
   };
 
   // so that we can call onChange on load
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (value && value === defaultValue) {
       handleChange(value);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [value, customerContactFetcher.data?.data]);
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel htmlFor={name} isOptional={isCustomerContactOptional}>
         <LabelWithHelp termId="create-customer-account-contact">
           <Trans>Customer Contact</Trans>

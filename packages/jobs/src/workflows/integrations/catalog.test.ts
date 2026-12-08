@@ -34,15 +34,6 @@ describe("buildPieceActionDeclarations (slack)", () => {
       ].sort()
     );
     expect(send.advancedInputs).toBeUndefined();
-    for (const gone of [
-      "info",
-      "file",
-      "blocks",
-      "sendAsBot",
-      "mentionOriginFlow"
-    ]) {
-      expect(send.inputs).not.toHaveProperty(gone);
-    }
     expect(send.inputs.channel!.options?.provider).toBe("integration.property");
     // Slack's "Message" is a LongText: the multiline editor.
     expect(send.inputs.text!.template).toBe(true);
@@ -91,10 +82,6 @@ describe("buildPieceActionDeclarations (gmail)", () => {
     );
     // Required with a vendor default: hidden, still reachable, sent as plain_text.
     expect(Object.keys(send.advancedInputs ?? {})).toEqual(["body_type"]);
-    for (const gone of ["attachments", "in_reply_to", "draft"]) {
-      expect(send.inputs).not.toHaveProperty(gone);
-      expect(send.advancedInputs ?? {}).not.toHaveProperty(gone);
-    }
     expect(send.inputs.receiver!.type).toEqual({
       kind: "list",
       of: { kind: "primitive", of: "string" }

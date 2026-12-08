@@ -14,77 +14,40 @@ import {
 const formA = {};
 const formB = {};
 
-describe("shouldSubmitOnShortcut (guard truth table)", () => {
-  it("fires when focus is inside this Submit's own form", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: formA,
-        activeForm: formA,
-        activeIsEditable: true,
-        activeSubmitCount: 3,
-        ownsForm: true
-      })
-    ).toBe(true);
-  });
+type Guard = Parameters<typeof shouldSubmitOnShortcut>[0];
+/** Focus in the Submit's own form, the only Submit mounted. */
+const base = (overrides: Partial<Guard> = {}): Guard => ({
+  ownForm: formA,
+  activeForm: formA,
+  activeIsEditable: true,
+  activeSubmitCount: 1,
+  ownsForm: true,
+  ...overrides
+});
 
-  it("no-ops when focus is inside another form", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: formA,
-        activeForm: formB,
-        activeIsEditable: true,
-        activeSubmitCount: 1,
-        ownsForm: true
-      })
-    ).toBe(false);
-  });
-
-  it("no-ops when focus is in a formless editable (agent chat textarea)", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: formA,
-        activeForm: null,
-        activeIsEditable: true,
-        activeSubmitCount: 1,
-        ownsForm: true
-      })
-    ).toBe(false);
-  });
-
-  it("fires on body focus when this is the sole active Submit", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: formA,
-        activeForm: null,
-        activeIsEditable: false,
-        activeSubmitCount: 1,
-        ownsForm: true
-      })
-    ).toBe(true);
-  });
-
-  it("no-ops on body focus when several Submits are active", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: formA,
-        activeForm: null,
-        activeIsEditable: false,
-        activeSubmitCount: 2,
-        ownsForm: true
-      })
-    ).toBe(false);
-  });
-
-  it("never fires for a Submit detached from any form when focus is in a form", () => {
-    expect(
-      shouldSubmitOnShortcut({
-        ownForm: null,
-        activeForm: formB,
-        activeIsEditable: true,
-        activeSubmitCount: 1,
-        ownsForm: true
-      })
-    ).toBe(false);
+describe("shouldSubmitOnShortcut", () => {
+  it.each<[boolean, string, Partial<Guard>]>([
+    [true, "focus is inside its own form", { activeSubmitCount: 3 }],
+    [false, "focus is inside another form", { activeForm: formB }],
+    [false, "focus is in an editable outside any form", { activeForm: null }],
+    [
+      true,
+      "nothing is focused and it is the only Submit",
+      { activeForm: null, activeIsEditable: false }
+    ],
+    [
+      false,
+      "nothing is focused and several Submits are mounted",
+      { activeForm: null, activeIsEditable: false, activeSubmitCount: 2 }
+    ],
+    [
+      false,
+      "it belongs to no form and focus is in one",
+      { ownForm: null, activeForm: formB }
+    ],
+    [false, "another Submit owns its form", { ownsForm: false }]
+  ])("answers %s when %s", (fires, _, overrides) => {
+    expect(shouldSubmitOnShortcut(base(overrides))).toBe(fires);
   });
 });
 
@@ -104,7 +67,7 @@ describe("submit shortcut registry", () => {
 });
 
 describe("one shortcut owner per form", () => {
-  it("only the first-mounted active Submit of a form fires in-form", () => {
+  it("only the first-mounted active Submit of a form owns it", () => {
     const first = Symbol("first");
     const second = Symbol("second");
     const form = {} as HTMLFormElement;
@@ -113,24 +76,6 @@ describe("one shortcut owner per form", () => {
     try {
       expect(isSubmitShortcutOwner(first, form)).toBe(true);
       expect(isSubmitShortcutOwner(second, form)).toBe(false);
-      expect(
-        shouldSubmitOnShortcut({
-          ownForm: form,
-          activeForm: form,
-          activeIsEditable: true,
-          activeSubmitCount: 2,
-          ownsForm: isSubmitShortcutOwner(second, form)
-        })
-      ).toBe(false);
-      expect(
-        shouldSubmitOnShortcut({
-          ownForm: form,
-          activeForm: form,
-          activeIsEditable: true,
-          activeSubmitCount: 2,
-          ownsForm: isSubmitShortcutOwner(first, form)
-        })
-      ).toBe(true);
     } finally {
       unregisterSubmitShortcut(first);
       unregisterSubmitShortcut(second);

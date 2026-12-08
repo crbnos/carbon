@@ -4,7 +4,7 @@
 
 import { BarProgress, cn } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import ContractMoney from "./ContractMoney";
+import Money from "~/components/Money";
 
 export type ContractLineFundingPosition = {
   billed: number;
@@ -76,26 +76,23 @@ export default function FundingBar({
     <div className="@container flex w-full flex-col gap-4">
       <div className="grid w-full grid-cols-2 gap-x-8 gap-y-3 text-sm @md:grid-cols-3">
         <Figure label={t`Billed`} swatch="bg-emerald-500">
-          <ContractMoney value={billed} currencyCode={currencyCode} />
+          <Money value={billed} currency={currencyCode} />
         </Figure>
         <Figure label={t`Unbilled`} swatch="bg-blue-500">
-          <ContractMoney value={unbilled} currencyCode={currencyCode} />
+          <Money value={unbilled} currency={currencyCode} />
         </Figure>
         <Figure label={t`Funded`}>
-          <ContractMoney value={fundedAmount} currencyCode={currencyCode} />
+          <Money value={fundedAmount} currency={currencyCode} />
         </Figure>
         <Figure label={t`Cost`} swatch="bg-foreground/70">
-          <ContractMoney value={incurred} currencyCode={currencyCode} />
+          <Money value={incurred} currency={currencyCode} />
         </Figure>
         <Figure label={t`Funded Cost`}>
-          <ContractMoney value={fundedCost} currencyCode={currencyCode} />
+          <Money value={fundedCost} currency={currencyCode} />
         </Figure>
         {terms.ceilingAmount !== null && (
           <Figure label={t`Ceiling`}>
-            <ContractMoney
-              value={terms.ceilingAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={terms.ceilingAmount} currency={currencyCode} />
           </Figure>
         )}
       </div>

@@ -37,7 +37,7 @@ Out of scope: `contrib/` (examples and deploy recipes), `.ai/` and `.claude/` (d
 
 - Unit tests: `pnpm run test` (Vitest through Turborepo), or one package: `pnpm --filter @carbon/auth test`, `pnpm --filter erp test`.
 - Typecheck one package: `pnpm exec turbo run typecheck --filter=<package>`. A whole-repo typecheck runs out of memory.
-- The database tests in `packages/database/supabase/tests` (pgTAP) need a running Supabase stack, which this image does not have. Read the RLS policies in the migrations directly, and read every migration that touches a table's policies: Postgres keeps each policy until a later migration drops or alters it by name, and permissive policies on one table combine with OR, so an older policy can still grant access.
+- The database tests in `tests/integration` need a running Supabase stack, which this image does not have. Read the RLS policies in the migrations directly, and read every migration that touches a table's policies: Postgres keeps each policy until a later migration drops or alters it by name, and permissive policies on one table combine with OR, so an older policy can still grant access.
 - Route handlers are plain `loader`/`action` functions and can be read and tested without a server.
 - Rust: the workspace is already built (dev profile, debug info) against static OpenCASCADE, FCL and Draco. Run `cargo test --workspace --offline`, or one crate: `cargo test -p converter --offline`. `crates/occt-bridge` has `write_test_step` for generating STEP fixtures; `cargo run -p thumbnail --example render -- in.glb out.png` renders a GLB. The service itself needs Redis (`REDIS_URL`), which this image does not run; call the crate functions directly instead.
 

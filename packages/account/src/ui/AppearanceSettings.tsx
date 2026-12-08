@@ -11,13 +11,10 @@ import {
   useModePreference,
   useUiScale
 } from "@carbon/react";
-import type { Density, TextSize } from "@carbon/utils";
-import {
-  densityValidator,
-  modeValidator,
-  ROOT_ACTION_SAVE,
-  textSizeValidator
-} from "@carbon/utils";
+import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
+import { modeValidator } from "@carbon/utils/types";
+import type { Density, TextSize } from "@carbon/utils/ui-scale";
+import { densityValidator, textSizeValidator } from "@carbon/utils/ui-scale";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import {

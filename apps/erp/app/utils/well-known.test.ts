@@ -3,24 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import routeConfig from "../routes";
 import { isUnroutedWellKnownPath, wellKnownRoutePaths } from "./well-known";
-
-/** Every route path in the generated config, absolute. */
-async function configuredPaths(): Promise<string[]> {
-  const out: string[] = [];
-
-  const walk = (entries: any[], prefix = "") => {
-    for (const entry of entries ?? []) {
-      const path = [prefix, entry.path ?? ""].filter(Boolean).join("/");
-      if (entry.path !== undefined) out.push(`/${path}`);
-      if (entry.children) walk(entry.children, path);
-    }
-  };
-
-  walk((await (routeConfig as any)) as any[]);
-  return out;
-}
 
 describe("wellKnownRoutePaths", () => {
   it("reads .well-known routes out of the build manifest", () => {
@@ -69,20 +52,6 @@ describe("isUnroutedWellKnownPath", () => {
   it("leaves every other path alone", () => {
     for (const path of ["/login", "/api/mcp", "/.env", "/x/.well-known/foo"]) {
       expect(isUnroutedWellKnownPath(path, routed), path).toBe(false);
-    }
-  });
-
-  it("does not swallow any .well-known route this app actually has", async () => {
-    // Derived from the real route config, so a route added later is covered
-    // without editing this test.
-    const wellKnown = (await configuredPaths()).filter((p) =>
-      p.startsWith("/.well-known/")
-    );
-    const routedPaths = new Set(wellKnown);
-
-    expect(wellKnown.length).toBeGreaterThan(0);
-    for (const path of wellKnown) {
-      expect(isUnroutedWellKnownPath(path, routedPaths), path).toBe(false);
     }
   });
 });

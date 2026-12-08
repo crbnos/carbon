@@ -13,6 +13,7 @@ import {
   SchemaTable
 } from "@/components/api/schema-table";
 import { highlight } from "@/lib/highlight";
+import { operationLabel } from "@/lib/operation-label";
 import {
   buildOperationSamples,
   operationPath,
@@ -21,12 +22,7 @@ import {
   type SampleKey
 } from "@/lib/operation-samples";
 import { pageSeo } from "@/lib/seo";
-import {
-  allToolParams,
-  getTool,
-  operationLabel,
-  type ToolClass
-} from "@/lib/tools-data";
+import { allToolParams, getTool, type ToolClass } from "@/lib/tools-data";
 
 type Params = { params: Promise<{ operation: string }> };
 
@@ -83,8 +79,13 @@ function exampleFromSchema(schema: unknown, depth = 0): unknown {
         }
         return out;
       }
-      if (s.additionalProperties && typeof s.additionalProperties === "object") {
-        return { [OMITTED]: exampleFromSchema(s.additionalProperties, depth + 1) };
+      if (
+        s.additionalProperties &&
+        typeof s.additionalProperties === "object"
+      ) {
+        return {
+          [OMITTED]: exampleFromSchema(s.additionalProperties, depth + 1)
+        };
       }
       // A bare `{type:"object"}` is the walker's own truncation (cycle or cap).
       return OMITTED;
@@ -178,10 +179,7 @@ export default async function OperationPage(props: Params) {
   return (
     <DocPage wide>
       <Breadcrumb
-        items={[
-          { label: "Carbon API", href: "/api" },
-          { label: mod.name }
-        ]}
+        items={[{ label: "Carbon API", href: "/api" }, { label: mod.name }]}
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="m-0 break-all font-mono text-ed-24 font-semibold tracking-tight leading-[120%] text-ed-ink">
@@ -222,7 +220,6 @@ export default async function OperationPage(props: Params) {
           <CodeBlock html={schemaHtml} code={schemaJson} label="schema" />
         </div>
       </div>
-
     </DocPage>
   );
 }

@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /// <reference types="node" />
-import { Edition, isBrowser, parseBoolean } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
+import { parseBoolean } from "@carbon/utils/string";
+import { Edition } from "@carbon/utils/types";
 import { type BrowserEnvName, type EnvName, resolve, schema } from "./schema";
 import { formatReport, validateEnv } from "./validate";
 
@@ -37,7 +39,7 @@ const source: Record<string, string | undefined> =
 if (!isBrowser && !source.VITEST && !source.SKIP_ENV_VALIDATION) {
   const report = validateEnv(source);
   if (report.fatal) throw new Error(formatReport(report));
-  // biome-ignore lint/suspicious/noConsole: a multi-line report for whoever starts the server; a log line would quote and escape it
+  // oxlint-disable-next-line no-console -- a multi-line report for whoever starts the server; a log line would quote and escape it
   if (report.problems.length) console.warn(formatReport(report));
 }
 
@@ -95,28 +97,36 @@ export const ERP_URL = getEnv("ERP_URL") ?? "https://app.carbon.ms";
 export const MES_URL = getEnv("MES_URL") ?? "https://mes.carbon.ms";
 
 export const ASSEMBLER_SERVICE_URL = getEnv("ASSEMBLER_SERVICE_URL");
-// Dev-only (crbn-written): local kong port for the storage-URL rewrite in
-// internalizeStorageUrl. Unset in prod.
+/**
+ * Dev-only (crbn-written): local kong port for the storage-URL rewrite in
+ * internalizeStorageUrl. Unset in prod.
+ */
 export const PORT_API = getEnv("PORT_API");
 export const ASSEMBLER_SERVICE_API_KEY = getEnv("ASSEMBLER_SERVICE_API_KEY");
-// Cap on concurrently running assembler-backed Inngest functions (shared across
-// optimize/compact/convert/plan). Must stay within the Inngest plan's account
-// concurrency or app sync fails ("function has higher concurrency limits than
-// your plan"); raise it via env on plans that allow more.
+/**
+ * Cap on concurrently running assembler-backed Inngest functions (shared across
+ * optimize/compact/convert/plan). Must stay within the Inngest plan's account
+ * concurrency or app sync fails ("function has higher concurrency limits than
+ * your plan"); raise it via env on plans that allow more.
+ */
 export const ASSEMBLER_JOB_CONCURRENCY = getEnv("ASSEMBLER_JOB_CONCURRENCY");
-// Dev-only: public tunnel origin substituted into assembler-bound storage URLs
-// when the assembler is remote (local `.dev` hosts resolve only on this
-// machine). Unset in prod/preview.
+/**
+ * Dev-only: public tunnel origin substituted into assembler-bound storage URLs
+ * when the assembler is remote (local `.dev` hosts resolve only on this
+ * machine). Unset in prod/preview.
+ */
 export const ASSEMBLER_STORAGE_PUBLIC_URL = getEnv(
   "ASSEMBLER_STORAGE_PUBLIC_URL"
 );
 
 export const GOOGLE_PLACES_API_KEY = getEnv("GOOGLE_PLACES_API_KEY");
 
-// Google OAuth app backing workflow integration connections (Google Calendar,
-// Gmail). Optional: an unconfigured server lists the piece as unavailable rather
-// than failing to boot. The secret and redirect URL are read by name through
-// `resolveOAuthApp`, so only the browser-visible client id is exported here.
+/**
+ * Google OAuth app backing workflow integration connections (Google Calendar,
+ * Gmail). Optional: an unconfigured server lists the piece as unavailable rather
+ * than failing to boot. The secret and redirect URL are read by name through
+ * `resolveOAuthApp`, so only the browser-visible client id is exported here.
+ */
 export const GOOGLE_CLIENT_ID = getEnv("GOOGLE_CLIENT_ID");
 
 const itarEnvironment = getEnv("CONTROLLED_ENVIRONMENT");
@@ -125,33 +135,43 @@ export const CONTROLLED_ENVIRONMENT = parseBoolean(itarEnvironment, false);
 
 export const MAINTENANCE_MODE = parseBoolean(getEnv("MAINTENANCE_MODE"), false);
 
-// "single": one customer owns this deployment and everything in it (BYOC, a
-// self-hosted install), so the server's own settings, such as its mail, are
-// theirs to share across their companies. Anything else, unset included, is
-// Carbon Cloud's "multi": many customers, one server.
+/**
+ * "single": one customer owns this deployment and everything in it (BYOC, a
+ * self-hosted install), so the server's own settings, such as its mail, are
+ * theirs to share across their companies. Anything else, unset included, is
+ * Carbon Cloud's "multi": many customers, one server.
+ */
 export const TENANT_TYPE = getEnv("TENANT_TYPE");
 export const SINGLE_TENANT = TENANT_TYPE === "single";
 
 export const SYSTEM_STATUS_URL = getEnv("SYSTEM_STATUS_URL");
 
-// A fallback beside the `integration-early-access` flag until a flags source
-// is live (`hasIntegrationEarlyAccess`, `@carbon/ee/plan.server`).
+/**
+ * A fallback beside the `integration-early-access` flag until a flags source
+ * is live (`hasIntegrationEarlyAccess`, `@carbon/ee/plan.server`).
+ */
 export const INTEGRATION_EARLY_ACCESS_USER_IDS = getEnv(
   "INTEGRATION_EARLY_ACCESS_USER_IDS"
 );
 
-// Feature flags (`@carbon/env/flags.server`). Unset means every flag answers
-// its registry default.
+/**
+ * Feature flags (`@carbon/env/flags.server`). Unset means every flag answers
+ * its registry default.
+ */
 export const CARBON_FLAGS_ENDPOINT = getEnv("CARBON_FLAGS_ENDPOINT");
 export const CARBON_FLAGS_HEADERS = getEnv("CARBON_FLAGS_HEADERS");
-// The build's git commit: Vercel's VERCEL_GIT_COMMIT_SHA, or IMAGE_TAG on AWS.
+/**
+ * The build's git commit: Vercel's VERCEL_GIT_COMMIT_SHA, or IMAGE_TAG on AWS.
+ */
 export const CARBON_COMMIT_SHA = getEnv("CARBON_COMMIT_SHA");
 
-// Carbon GovCloud Rider metadata. These are the authoritative `docVersion` /
-// `docHash` stamped onto every ITAR certification, and the target of the
-// "View the full Rider" link. `ITAR_RIDER_SHA256` is the sha256 of the Rider PDF
-// served at `ITAR_RIDER_PDF_PATH` — recompute and update it whenever that PDF
-// changes so certifications stamp the exact document that was accepted.
+/**
+ * Carbon GovCloud Rider metadata. These are the authoritative `docVersion` /
+ * `docHash` stamped onto every ITAR certification, and the target of the
+ * "View the full Rider" link. `ITAR_RIDER_SHA256` is the sha256 of the Rider PDF
+ * served at `ITAR_RIDER_PDF_PATH` — recompute and update it whenever that PDF
+ * changes so certifications stamp the exact document that was accepted.
+ */
 export const ITAR_RIDER_VERSION = "1.0";
 export const ITAR_RIDER_SHA256 =
   "e5ec082dfa511561edd86043060b0eff82c019ff95dda2cc7a6d79eff9560874";
@@ -160,18 +180,22 @@ export const ITAR_RIDER_PDF_PATH = "https://carbon.ms/itar-rider.pdf";
 export const ONSHAPE_CLIENT_ID = getEnv("ONSHAPE_CLIENT_ID");
 export const ONSHAPE_CLIENT_SECRET = getEnv("ONSHAPE_CLIENT_SECRET");
 export const ONSHAPE_OAUTH_REDIRECT_URL = getEnv("ONSHAPE_OAUTH_REDIRECT_URL");
-// The panel (`onshape-v2`) is its own Onshape app: it shares no variable with
-// the sync integration above.
+/**
+ * The panel (`onshape-v2`) is its own Onshape app: it shares no variable with
+ * the sync integration above.
+ */
 export const ONSHAPE_V2_CLIENT_ID = getEnv("ONSHAPE_V2_CLIENT_ID");
 export const ONSHAPE_V2_CLIENT_SECRET = getEnv("ONSHAPE_V2_CLIENT_SECRET");
 export const ONSHAPE_V2_OAUTH_REDIRECT_URL = getEnv(
   "ONSHAPE_V2_OAUTH_REDIRECT_URL"
 );
-// Path to the native gltfpack binary (github.com/zeux/meshoptimizer), used to
-// compress oversized Onshape GLTF exports into viewer-ready GLBs. Optional:
-// when unset (and gltfpack isn't on PATH), oversized models are skipped
-// instead of compressed. The npm gltfpack is WASM with a 4GB memory ceiling
-// and cannot process large CAD exports — this must point to a native build.
+/**
+ * Path to the native gltfpack binary (github.com/zeux/meshoptimizer), used to
+ * compress oversized Onshape GLTF exports into viewer-ready GLBs. Optional:
+ * when unset (and gltfpack isn't on PATH), oversized models are skipped
+ * instead of compressed. The npm gltfpack is WASM with a 4GB memory ceiling
+ * and cannot process large CAD exports — this must point to a native build.
+ */
 export const GLTFPACK_PATH = getEnv("GLTFPACK_PATH");
 
 export const QUICKBOOKS_CLIENT_ID = getEnv("QUICKBOOKS_CLIENT_ID");
@@ -229,18 +253,22 @@ export const AUTH_COOKIE_SUFFIX = getEnv("AUTH_COOKIE_SUFFIX");
 export const SESSION_KEY = "auth";
 export const SESSION_ERROR_KEY = "error";
 export const STRIPE_SECRET_KEY = getEnv("STRIPE_SECRET_KEY");
-// Browser-safe boolean signal for whether Stripe (and therefore the Stripe
-// Connect integration) is configured. STRIPE_SECRET_KEY is a secret, so it is
-// `""` in the browser — the integration's `active` gate must read this derived
-// flag instead, which crosses to the client via getBrowserEnv() the same way
-// CARBON_SLACK_ENABLED does. Only the boolean is exposed, never the key.
+/**
+ * Browser-safe boolean signal for whether Stripe (and therefore the Stripe
+ * Connect integration) is configured. STRIPE_SECRET_KEY is a secret, so it is
+ * `""` in the browser — the integration's `active` gate must read this derived
+ * flag instead, which crosses to the client via getBrowserEnv() the same way
+ * CARBON_SLACK_ENABLED does. Only the boolean is exposed, never the key.
+ */
 export const STRIPE_CONNECT_ENABLED = isBrowser
   ? window.env?.STRIPE_CONNECT_ENABLED === "true"
   : Boolean(STRIPE_SECRET_KEY);
 export const STRIPE_WEBHOOK_SECRET = getEnv("STRIPE_WEBHOOK_SECRET");
-// Connect webhook endpoints (`connect: true`) are signed with their OWN secret,
-// distinct from the platform-account endpoint above — a Connect event verified
-// against STRIPE_WEBHOOK_SECRET fails signature validation.
+/**
+ * Connect webhook endpoints (`connect: true`) are signed with their OWN secret,
+ * distinct from the platform-account endpoint above — a Connect event verified
+ * against STRIPE_WEBHOOK_SECRET fails signature validation.
+ */
 export const STRIPE_CONNECT_WEBHOOK_SECRET = getEnv(
   "STRIPE_CONNECT_WEBHOOK_SECRET"
 );
@@ -251,10 +279,12 @@ export const GTM_EVENTS_API_SECRET_KEY = getEnv("GTM_EVENTS_API_SECRET_KEY");
 export const REDIS_URL = getEnv("REDIS_URL");
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days;
 export const REFRESH_ACCESS_TOKEN_THRESHOLD = 60 * 10; // 10 minutes left before token expires
-// Session lock / termination (NIST 800-171 3.1.10 / 3.1.11). All in MILLISECONDS
-// (unlike SESSION_MAX_AGE above, which is seconds for the cookie maxAge). Enforced
-// only when CONTROLLED_ENVIRONMENT is true. Plain literals, matching SESSION_MAX_AGE
-// precedent (not env-overridable in v1).
+/**
+ * Session lock / termination (NIST 800-171 3.1.10 / 3.1.11). All in MILLISECONDS
+ * (unlike SESSION_MAX_AGE above, which is seconds for the cookie maxAge). Enforced
+ * only when CONTROLLED_ENVIRONMENT is true. Plain literals, matching SESSION_MAX_AGE
+ * precedent (not env-overridable in v1).
+ */
 export const SESSION_IDLE_LOCK_MS = 15 * 60 * 1000; // 15 min — DISA App-Sec STIG web-app idle
 export const SESSION_ABSOLUTE_MAX_MS = 12 * 60 * 60 * 1000; // 12 h — absolute session cap
 export const SESSION_HEARTBEAT_MS = 60 * 1000; // client activity heartbeat throttle
@@ -281,21 +311,25 @@ export const APP_ENV = getEnv("APP_ENV") ?? NODE_ENV;
 /** @deprecated Use APP_ENV. */
 export const VERCEL_ENV = APP_ENV;
 
-// True only on a developer's local stack — never in prod, preview, or a
-// self-hosted deployment (those all run NODE_ENV=production). Gates features
-// that stay internal-only in real deployments but should be exercisable by
-// anyone locally. Derived from vars already in `getBrowserEnv()`, so it is
-// correct client-side too.
+/**
+ * True only on a developer's local stack — never in prod, preview, or a
+ * self-hosted deployment (those all run NODE_ENV=production). Gates features
+ * that stay internal-only in real deployments but should be exercisable by
+ * anyone locally. Derived from vars already in `getBrowserEnv()`, so it is
+ * correct client-side too.
+ */
 export const IS_LOCAL_DEV =
   NODE_ENV !== "production" &&
   VERCEL_ENV !== "production" &&
   VERCEL_ENV !== "preview";
 
-// Turnstile guards login wherever BotID can't run (anything not on Vercel).
-// Both keys or neither: a site key alone would render a widget nobody checks.
-// A local stack always uses Cloudflare's always-pass test pair, so login works
-// with no Turnstile account; the two only pass together.
-// https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+/**
+ * Turnstile guards login wherever BotID can't run (anything not on Vercel).
+ * Both keys or neither: a site key alone would render a widget nobody checks.
+ * A local stack always uses Cloudflare's always-pass test pair, so login works
+ * with no Turnstile account; the two only pass together.
+ * https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+ */
 export const CLOUDFLARE_TURNSTILE_SITE_KEY = IS_LOCAL_DEV
   ? "1x00000000000000000000AA"
   : getEnv("CLOUDFLARE_TURNSTILE_SITE_KEY");
@@ -303,14 +337,25 @@ export const CLOUDFLARE_TURNSTILE_SECRET_KEY = IS_LOCAL_DEV
   ? "1x0000000000000000000000000000000AA"
   : getEnv("CLOUDFLARE_TURNSTILE_SECRET_KEY");
 
-// Set to "1" by Vercel itself on every build and function — never by SST,
-// Docker, or a local stack, which all set VERCEL_ENV by hand. Server-only.
+/**
+ * Set to "1" by Vercel itself on every build and function — never by SST,
+ * Docker, or a local stack, which all set VERCEL_ENV by hand. Server-only.
+ */
 export const IS_VERCEL = getEnv("VERCEL") === "1";
 
-// Which check guards login: "botid" or "turnstile". Unset picks one — BotID
-// for the Cloud edition on Vercel, else Turnstile when its keys are set. Set it
-// when the keys are there for something else (GoTrue, another form) and login
-// should still use BotID. Vercel exposes no variable of its own for BotID.
+/**
+ * "1" where the browser tests run a production build on their own machine: the
+ * DEV_BYPASS_EMAIL sign-in works there too. Refused wherever the app or its
+ * database is on any other host (`allowsBypassSignIn`). Server-only.
+ */
+export const CARBON_TEST_SIGN_IN = getEnv("CARBON_TEST_SIGN_IN");
+
+/**
+ * Which check guards login: "botid" or "turnstile". Unset picks one — BotID
+ * for the Cloud edition on Vercel, else Turnstile when its keys are set. Set it
+ * when the keys are there for something else (GoTrue, another form) and login
+ * should still use BotID. Vercel exposes no variable of its own for BotID.
+ */
 export const BOT_PROTECTION = getEnv("BOT_PROTECTION");
 
 export const POSTHOG_API_HOST = getEnv("POSTHOG_API_HOST");
@@ -318,14 +363,16 @@ export const POSTHOG_PROJECT_PUBLIC_KEY = getEnv("POSTHOG_PROJECT_PUBLIC_KEY");
 export const SUPABASE_URL = getEnv("SUPABASE_URL");
 export const SUPABASE_ANON_KEY = getEnv("SUPABASE_ANON_KEY");
 
-// Server-only. In a BYOC/self-hosted k8s deployment, the server's own calls to
-// Supabase can be pointed at an in-cluster address (bypassing the ingress hop
-// that some clusters — k3s's load balancer refusing pod-to-own-LB traffic in
-// particular — cannot route) while the browser keeps the public SUPABASE_URL.
-// Falls back to SUPABASE_URL so every existing deployment (Vercel included) is
-// unaffected when unset. Same pattern as INNGEST_BASE_URL: read directly, never
-// added to getBrowserEnv() or the Window.env interface, so it cannot leak to
-// the browser by construction.
+/**
+ * Server-only. In a BYOC/self-hosted k8s deployment, the server's own calls to
+ * Supabase can be pointed at an in-cluster address (bypassing the ingress hop
+ * that some clusters — k3s's load balancer refusing pod-to-own-LB traffic in
+ * particular — cannot route) while the browser keeps the public SUPABASE_URL.
+ * Falls back to SUPABASE_URL so every existing deployment (Vercel included) is
+ * unaffected when unset. Same pattern as INNGEST_BASE_URL: read directly, never
+ * added to getBrowserEnv() or the Window.env interface, so it cannot leak to
+ * the browser by construction.
+ */
 export const SUPABASE_INTERNAL_URL =
   getEnv("SUPABASE_INTERNAL_URL") || SUPABASE_URL;
 
@@ -371,9 +418,11 @@ export function internalSupabaseUrl(url: string): string {
 
 export const DEFAULT_LANGUAGE = getEnv("DEFAULT_LANGUAGE") ?? "en";
 
-// Level for @carbon/logger. Optional + non-secret so it reaches the browser.
-// The logger derives a sensible default when unset (dev: debug, prod: info,
-// browser prod: warning), so an invalid/absent value never throws.
+/**
+ * Level for @carbon/logger. Optional + non-secret so it reaches the browser.
+ * The logger derives a sensible default when unset (dev: debug, prod: info,
+ * browser prod: warning), so an invalid/absent value never throws.
+ */
 export const LOG_LEVEL = getEnv("LOG_LEVEL");
 
 export const RATE_LIMIT = parseInt(getEnv("RATE_LIMIT") || "10", 10);

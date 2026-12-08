@@ -11,7 +11,7 @@ import type React from "react";
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { LuCloudUpload } from "react-icons/lu";
-import { useUser } from "~/hooks";
+import { useUser } from "#/hooks";
 
 interface FileDropzoneProps {
   onDrop: (acceptedFiles: File[]) => void;

@@ -7,11 +7,11 @@ import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Stripe } from "stripe";
-import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import {
   type ConnectInvoiceLineInput,
   expectedConnectInvoiceTotal
 } from "./connect-invoice";
+import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import { stripe } from "./stripe.server";
 
 export type { ConnectInvoiceLineInput } from "./connect-invoice";
@@ -863,8 +863,10 @@ export async function createAndSendConnectInvoice(
 // Deliberately kept out of `processStripeEvent` (@carbon/stripe/AGENTS.md fences
 // that to platform subscription state).
 
-// Re-exported so consumers (the ERP app) can type webhook payloads without
-// taking a direct dependency on the `stripe` package themselves.
+/**
+ * Re-exported so consumers (the ERP app) can type webhook payloads without
+ * taking a direct dependency on the `stripe` package themselves.
+ */
 export type ConnectWebhookEvent = Stripe.Event;
 export type ConnectInvoice = Stripe.Invoice;
 export type ConnectCharge = Stripe.Charge;

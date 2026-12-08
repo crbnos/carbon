@@ -382,20 +382,21 @@ describe("graph", () => {
     expect(codes(define([trigger(), action("a1")]))).toEqual([]);
   });
 
-  it("accepts a fan-out of two actions off one handle", () => {
+  // An action with no inputs is reported only where the workflow reaches it.
+  it("checks both steps of a fan-out off one handle", () => {
     const definition = define(
       [trigger(), action("a1"), action("a2")],
       [edge("e1", "trigger", "out", "a1"), edge("e2", "trigger", "out", "a2")]
     );
-    expect(codes(definition)).not.toContain("UNREACHABLE_NODE");
+    expect(codes(definition)).toEqual(["MISSING_INPUT", "MISSING_INPUT"]);
   });
 
-  it("does not call a node unreachable when a second trigger feeds it", () => {
+  it("checks a step only a second trigger feeds", () => {
     const definition = define(
       [trigger(), secondTrigger({ events: ["part.created"] }), action("a1")],
       [edge("e1", "trigger2", "out", "a1")]
     );
-    expect(codes(definition)).not.toContain("UNREACHABLE_NODE");
+    expect(codes(definition)).toEqual(["MISSING_INPUT"]);
   });
 });
 

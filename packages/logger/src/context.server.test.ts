@@ -11,7 +11,6 @@ import {
   isAbandonedRead,
   oncePerRead,
   oncePerRequest,
-  requestMemoSize,
   runInRequestContext
 } from "./context.server";
 
@@ -135,14 +134,13 @@ describe("oncePerRequest", () => {
   });
 
   it("keys distinct values separately", () => {
-    const size = runInRequestContext(provider(), () => {
-      oncePerRequest("claims:u1:c1", () => 1);
-      oncePerRequest("claims:u1:c2", () => 2);
-      oncePerRequest("carbon:tokenA", () => 3);
-      expect(oncePerRequest("claims:u1:c2", () => 99)).toBe(2);
-      return requestMemoSize();
+    runInRequestContext(provider(), () => {
+      const keys = ["claims:u1:c1", "claims:u1:c2", "carbon:tokenA"];
+      for (const [i, key] of keys.entries()) oncePerRequest(key, () => i);
+      expect(keys.map((key) => oncePerRequest(key, () => 99))).toEqual([
+        0, 1, 2
+      ]);
     });
-    expect(size).toBe(3);
   });
 
   it("memoizes a falsy value rather than recomputing", () => {
@@ -166,7 +164,6 @@ describe("oncePerRequest", () => {
     const compute = () => ++calls;
     expect(oncePerRequest("k", compute)).toBe(1);
     expect(oncePerRequest("k", compute)).toBe(2);
-    expect(requestMemoSize()).toBe(0);
   });
 });
 

@@ -73,17 +73,6 @@ export function taxYearBounds(
   return { from: from.toString(), to: to.toString() };
 }
 
-/**
- * A contract's stored flag when it is set, else true when the contract has a
- * Cost Plus or Time & Materials line (decision D10).
- */
-export function isFundedResearch(contract: {
-  researchFunded: boolean | null;
-  hasCostPlusOrTimeAndMaterialsLine: boolean;
-}): boolean {
-  return contract.researchFunded ?? contract.hasCostPlusOrTimeAndMaterialsLine;
-}
-
 export type QualifiedHours = {
   componentId: string;
   role: Exclude<RdActivityRole, "Not Qualified">;

@@ -9,7 +9,10 @@ import {
   MenuItem,
   Status
 } from "@carbon/react";
-import { formatDateTimeInZone, formatPreciseDuration } from "@carbon/utils";
+import {
+  formatDateTimeInZone,
+  formatPreciseDuration
+} from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";

@@ -2,11 +2,11 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Copy, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
 import { pieceLogo } from "../integrations/piece-logo";
+import { WebhookUrl } from "../integrations/webhook-url";
 export const Linear = defineIntegration({
   name: "Linear",
   id: "linear",
@@ -69,12 +69,7 @@ function SetupInstructions({ companyId }: { companyId: string }) {
       <p className="text-sm text-muted-foreground">
         Copy the webhook URL provided below into the "URL" field.
       </p>
-      <InputGroup className="mb-8">
-        <Input value={webhookUrl} />
-        <InputRightElement>
-          <Copy text={webhookUrl} />
-        </InputRightElement>
-      </InputGroup>
+      <WebhookUrl className="mb-8" url={webhookUrl} />
 
       <p className="text-sm text-muted-foreground">
         After you save the webhook, Linear shows a signing secret on the

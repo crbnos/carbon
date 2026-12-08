@@ -20,7 +20,9 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { formatDate, getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
@@ -171,7 +173,6 @@ const SalesInvoiceHeader = () => {
   }>({ salesOrders: [], shipments: [] });
 
   // Load related documents on mount
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     async function getRelatedDocuments() {
       if (!carbon || !salesInvoice.opportunityId) return;
@@ -291,7 +292,7 @@ const SalesInvoiceHeader = () => {
   // invoice is fully settled, voided, or pre-posting.
   const canReceivePayment =
     isInvoicePayable(salesInvoice.status, salesInvoice.balance) &&
-    permissions.can("create", "invoicing");
+    permissions.has({ "invoicing.salesInvoices": "Create" });
   const receivePaymentHref = getPayInvoiceHref({
     side: "ar",
     partyId: salesInvoice.customerId,
@@ -306,7 +307,10 @@ const SalesInvoiceHeader = () => {
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={isVoided || !permissions.can("update", "invoicing")}
+            disabled={
+              isVoided ||
+              !permissions.has({ "invoicing.salesInvoices": "Edit" })
+            }
             destructive
             onClick={voidModal.onOpen}
           >
@@ -320,7 +324,7 @@ const SalesInvoiceHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           salesInvoice.status !== "Draft" ||
-          !permissions.can("delete", "invoicing") ||
+          !permissions.has({ "invoicing.salesInvoices": "Full" }) ||
           !permissions.is("employee")
         }
         destructive
@@ -331,7 +335,7 @@ const SalesInvoiceHeader = () => {
       </DropdownMenuItem>
       <DocumentForceDeleteMenuItem
         forceDelete={routeData}
-        canDelete={permissions.can("delete", "invoicing")}
+        status={salesInvoice.status ?? "Draft"}
         onClick={forceDeleteModal.onOpen}
       />
     </>
@@ -480,7 +484,7 @@ const SalesInvoiceHeader = () => {
                   isLoading={sendFetcher.state !== "idle"}
                   isDisabled={
                     sendFetcher.state !== "idle" ||
-                    !permissions.can("update", "invoicing")
+                    !permissions.has({ "invoicing.salesInvoices": "Edit" })
                   }
                   onClick={() =>
                     sendFetcher.submit(
@@ -537,6 +541,7 @@ const SalesInvoiceHeader = () => {
             </RecordAction>
             <RecordAction slot={isDraft ? "primary" : "secondary"}>
               <Button
+                data-testid={getTestId("action", "salesInvoice.post")}
                 leftIcon={<LuCheckCheck />}
                 variant={
                   routeData?.salesInvoice?.status === "Draft"
@@ -550,7 +555,7 @@ const SalesInvoiceHeader = () => {
                   postFetcher.state !== "idle" ||
                   isPosted ||
                   routeData?.salesInvoiceLines?.length === 0 ||
-                  !permissions.can("update", "invoicing")
+                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
                 }
               >
                 <Trans>Post</Trans>
@@ -559,7 +564,10 @@ const SalesInvoiceHeader = () => {
             {canReceivePayment && (
               <RecordAction slot={isDraft ? "secondary" : "primary"}>
                 <Button variant="primary" leftIcon={<LuDollarSign />} asChild>
-                  <Link to={receivePaymentHref}>
+                  <Link
+                    data-testid={getTestId("action", "salesInvoice.pay")}
+                    to={receivePaymentHref}
+                  >
                     <Trans>Payment</Trans>
                   </Link>
                 </Button>
@@ -582,7 +590,7 @@ const SalesInvoiceHeader = () => {
         fetcher={postFetcher}
         defaultCc={routeData?.defaultCc ?? []}
       />
-      <postRules.ViolationModal />
+      {postRules.violationModal}
       <SalesInvoiceVoidModal
         open={voidModal.isOpen}
         onClose={voidModal.onClose}
@@ -605,6 +613,8 @@ const SalesInvoiceHeader = () => {
           documentId={invoiceId}
           readableId={salesInvoice.invoiceId ?? invoiceId}
           status={salesInvoice.status ?? "Draft"}
+          approval={routeData.forceDeleteApproval}
+          onVoid={isPosted && !isVoided ? voidModal.onOpen : undefined}
           open={forceDeleteModal.isOpen}
           onClose={forceDeleteModal.onClose}
         />

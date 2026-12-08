@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   adminDeleteTotpFactors,
   getTotpFactors
@@ -22,7 +22,7 @@ import {
   useRouteDialog,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
@@ -30,7 +30,7 @@ import type { Result } from "~/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, { update: "users" });
+  const { client } = await authorize(request, { "users.accounts": "Edit" });
 
   const { employeeId } = params;
   if (!employeeId) throw new Error("Employee ID is required");
@@ -59,8 +59,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    update: "users"
+  const { client, companyId } = await authorize(request, {
+    "users.accounts": "Edit"
   });
 
   const { employeeId } = params;

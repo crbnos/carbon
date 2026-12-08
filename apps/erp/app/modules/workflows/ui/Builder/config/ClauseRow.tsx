@@ -8,7 +8,7 @@ import {
   operatorsForType
 } from "@carbon/ee/workflows";
 import { Combobox, cn, IconButton } from "@carbon/react";
-import type { Operator } from "@carbon/utils";
+import type { Operator } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import type React from "react";
 import { memo, useEffect, useMemo } from "react";
@@ -25,8 +25,10 @@ import { ValueField } from "../fields/ValueField";
 import { issueForField, partIssuesForField } from "../issues";
 import { useValueTypeResolver } from "../useDefinition";
 
-// One row: property, operator, value. `minmax(0,…)` on every track so a long variable
-// chip shrinks its own cell instead of stretching the grid past the card.
+/**
+ * One row: property, operator, value. `minmax(0,…)` on every track so a long variable
+ * chip shrinks its own cell instead of stretching the grid past the card.
+ */
 export const CLAUSE_GRID_CLASS =
   "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)_minmax(0,1fr)] items-start gap-2";
 

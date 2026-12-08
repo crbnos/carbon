@@ -13,16 +13,20 @@ import JobHeader from "./JobHeader";
 import JobMaterialForm from "./JobMaterialForm";
 import JobMaterialsTable from "./JobMaterialsTable";
 import JobNotes from "./JobNotes";
-import JobOperationStepRecordsTable from "./JobOperationStepRecordsTable";
 import JobOperationsTable from "./JobOperationsTable";
+import JobOperationStepRecordsTable from "./JobOperationStepRecordsTable";
 import JobProperties from "./JobProperties";
 import JobRiskRegister from "./JobRiskRegister";
-import JobStatus from "./JobStatus";
 import JobsTable from "./JobsTable";
+import JobStatus from "./JobStatus";
 import ProductionEventForm from "./ProductionEventForm";
 import ProductionEventsTable from "./ProductionEventsTable";
 import ProductionQuantitiesTable from "./ProductionQuantitiesTable";
 import ProductionQuantityForm from "./ProductionQuantityForm";
+import ProductionRecordConfirmModal from "./ProductionRecordConfirmModal";
+import ProductionRecordReviewModal from "./ProductionRecordReviewModal";
+import ProductionRecordStatus from "./ProductionRecordStatus";
+import ProductionRecordView from "./ProductionRecordView";
 
 export { JobDag } from "./JobDag";
 
@@ -47,5 +51,9 @@ export {
   ProductionEventForm,
   ProductionEventsTable,
   ProductionQuantitiesTable,
-  ProductionQuantityForm
+  ProductionQuantityForm,
+  ProductionRecordConfirmModal,
+  ProductionRecordReviewModal,
+  ProductionRecordStatus,
+  ProductionRecordView
 };

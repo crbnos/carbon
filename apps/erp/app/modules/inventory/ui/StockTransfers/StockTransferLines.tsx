@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -28,7 +29,6 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { round } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {
@@ -339,7 +339,8 @@ function StockTransferLineComponent({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.edit}
                   disabled={
-                    !isEditable || !permissions.can("update", "inventory")
+                    !isEditable ||
+                    !permissions.has({ "inventory.stockTransfers": "Edit" })
                   }
                   asChild
                 >
@@ -356,7 +357,8 @@ function StockTransferLineComponent({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   disabled={
-                    !isEditable || !permissions.can("delete", "inventory")
+                    !isEditable ||
+                    !permissions.has({ "inventory.stockTransfers": "Full" })
                   }
                   destructive
                   onClick={() => onDelete(line)}
@@ -459,18 +461,19 @@ export default function StockTransferLines() {
             </CardDescription>
           </CardHeader>
           <CardAction>
-            {isEditable && permissions.can("create", "inventory") && (
-              <Button
-                variant="secondary"
-                isDisabled={!isEditable}
-                leftIcon={<LuCirclePlus />}
-                asChild
-              >
-                <Link to={path.to.newStockTransferLine(id)}>
-                  <Trans>Add Line</Trans>
-                </Link>
-              </Button>
-            )}
+            {isEditable &&
+              permissions.has({ "inventory.stockTransfers": "Create" }) && (
+                <Button
+                  variant="secondary"
+                  isDisabled={!isEditable}
+                  leftIcon={<LuCirclePlus />}
+                  asChild
+                >
+                  <Link to={path.to.newStockTransferLine(id)}>
+                    <Trans>Add Line</Trans>
+                  </Link>
+                </Button>
+              )}
           </CardAction>
         </HStack>
 

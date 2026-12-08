@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
   useUrlParams
 } from "@carbon/react";
-import { formatDurationMilliseconds } from "@carbon/utils";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { useDndContext } from "@dnd-kit/core";
 import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";

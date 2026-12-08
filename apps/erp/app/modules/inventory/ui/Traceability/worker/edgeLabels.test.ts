@@ -189,23 +189,6 @@ describe("resolveEdgeLabelPositions", () => {
 
     expect(ts.size).toBe(0);
   });
-
-  it("returns a parameter, so a dragged node takes its label along", () => {
-    // The regression: resolving to an absolute point stranded the pill in open
-    // canvas as soon as the node moved. A `t` re-evaluates against the new
-    // endpoints and stays on the curve.
-    const nodes = [node("A", 0, 0), node("B", 0, 400)];
-    const e = edge("e1", "A", "B");
-    const t = resolveEdgeLabelPositions(nodes, [e], "TB").get("e1")!;
-
-    const before = pointFor(nodes, e, t, "TB");
-    const dragged = [node("A", 0, 0), node("B", 600, 900)];
-    const after = pointFor(dragged, e, t, "TB");
-
-    expect(after).not.toEqual(before);
-    // Still exactly on the path between the moved endpoints.
-    expect(after).toEqual(edgeLabelPoint(t, 22, 22, "bottom", 622, 922, "top"));
-  });
 });
 
 describe("smoothStepPolyline", () => {

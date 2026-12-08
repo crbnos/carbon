@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { distributeRoundingResidual, round } from "@carbon/utils";
+import { distributeRoundingResidual, round } from "@carbon/database/precision";
 
 /** A charge line to be scaled for a partial repayment. */
 export type RepaymentLineInput = {

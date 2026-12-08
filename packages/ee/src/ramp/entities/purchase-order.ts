@@ -147,7 +147,7 @@ export class RampPurchaseOrderSyncer extends RampPushOnlyEntitySyncer<
     return orders;
   }
 
-  protected async shouldSync(context: {
+  protected override async shouldSync(context: {
     localEntity?: SpendPurchaseOrderSource;
   }): Promise<boolean | string> {
     const order = context.localEntity;

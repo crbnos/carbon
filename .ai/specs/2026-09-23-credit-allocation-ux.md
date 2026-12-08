@@ -7,7 +7,7 @@
 > reach the external GL), `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`.
 > Builds on: `.ai/specs/implemented/memo-refactor-plan.md` (the `memo` table and the
 > reducer/increaser model), `.ai/specs/implemented/2026-09-16-...` AR/AP payments work.
-> Related rules: `.claude/rules/accounting-sync-handlers.md`.
+> Related rules: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 > **Open questions in this spec were resolved AUTONOMOUSLY** (codebase precedent →
 > recommendation) because the spec was requested as part of a batch. Each is marked

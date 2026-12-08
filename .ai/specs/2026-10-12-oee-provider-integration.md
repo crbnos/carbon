@@ -4,7 +4,7 @@
 > Author: barbinbrad
 > Date: 2026-10-12
 
-> **Where the build differs from the first draft (the code wins; `.claude/rules/oee-provider.md`):**
+> **Where the build differs from the first draft (the code wins; `packages/ee/src/oee/AGENTS.md`):**
 > - Unattributed machine time is a review queue with no status. Assign and
 >   dismiss delete the row. There is no dismiss reason and no Reopen.
 > - The MES operation page shows no device badge. Only the work center
@@ -85,7 +85,7 @@ Sense is the first vendor. Its public API
 The `status` values are `Active`, `Idle`, `Alert` and `Offline`. Sense had no
 webhooks, so Carbon polled. (Superseded 2026-10-28: Sense added a company
 webhook, which now wakes a per-station sync; the poll is a 10-minute fallback.
-See `.claude/rules/oee-provider.md` → "The Sense webhook".) The API key is company-scoped: Sense finds the
+See `packages/ee/src/oee/AGENTS.md` → "The Sense webhook".) The API key is company-scoped: Sense finds the
 company from the key. On 2026-10-12 the staging company had 3 sites and 55
 stations. One site (`Reston - 2`) had the timezone `UTC`.
 
@@ -571,7 +571,7 @@ its filters.
 | Decision | Choice | Rationale |
 |---|---|---|
 | Provider cardinality | Several OEE providers can be active at once. A work center has at most 1 device across all providers. | User decision (Q1). Shops mix vendors. The single-active trigger skips the `oee` role. `UNIQUE(workCenterId, companyId)` on `workCenterDevice` holds the real rule. |
-| Mapping cardinality | 1 device ↔ 1 work center | User decision (Q1). The scheduler treats a work center as capacity 1 (`.claude/rules/scheduling-data-structures.md`). A pool work center ("VF2 ×3") must be split into one work center per machine. |
+| Mapping cardinality | 1 device ↔ 1 work center | User decision (Q1). The scheduler treats a work center as capacity 1 (`packages/planning/docs/scheduling-data-structures.md`). A pool work center ("VF2 ×3") must be split into one work center per machine. |
 | Mapping storage | New table `workCenterDevice`, not `externalIntegrationMapping` | The row also holds the cursor, the live state and `lastManualChangeAt`. The cross-provider unique rule is a plain UNIQUE here. In `externalIntegrationMapping` the unique key includes `integration`, so it cannot enforce it. |
 | Attribution | The loaded operation per work center. It is never the top of the schedule. Carbon never infers a job. | User decision (Q2). Research: every vendor keeps an explicit active job per machine. |
 | How an operation is loaded | Any open `productionEvent` insert on the work center | Setup, Labor, Machine and the QR start already insert one. Shops change nothing. |

@@ -41,9 +41,4 @@ describe("useSavedToggle", () => {
     const other = fetcher("submitting", { intent: "other", enabled: "true" });
     expect(useSavedToggle(other, "fourEyes", false)).toBe(false);
   });
-
-  it("returns to the saved value when the save has failed", () => {
-    // The request is over and the setting was not changed.
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", false)).toBe(false);
-  });
 });

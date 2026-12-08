@@ -2,10 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import type { KyselyDatabase } from "@carbon/database/client";
+import type { PaymentRequestRow } from "@carbon/database/payment-requests";
+import {
+  type CompiledQuery,
+  type DatabaseConnection,
+  type Driver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler
+} from "kysely";
+import { describe, expect, it } from "vitest";
 import {
   assertNoLegacyUntrackedPayment,
   ensureRampPaymentPosted,
+  finishedRampBillPayment,
+  loadRampBillPaymentPageState,
   preserveStagedPaymentExchangeRate,
   type RampBillPaymentDependencies,
   rampPaymentDate,
@@ -13,76 +26,66 @@ import {
 } from "./ramp-sync-payment";
 
 describe("resumable Ramp payments", () => {
-  it("posts a newly staged Draft and requires an observable Posted state", async () => {
-    const stage = vi.fn().mockResolvedValue({
-      paymentRowId: "pay-1",
-      postAction: "post"
-    });
-    const post = vi.fn().mockResolvedValue({ error: false });
-    const readStatus = vi.fn().mockResolvedValue("Posted");
+  type Deps = Parameters<typeof ensureRampPaymentPosted>[0];
+  type Case = {
+    postAction: Awaited<ReturnType<Deps["stage"]>>["postAction"];
+    postError?: string;
+    status: Awaited<ReturnType<Deps["readStatus"]>>;
+  };
 
-    await expect(
-      ensureRampPaymentPosted({ stage, post, readStatus })
-    ).resolves.toEqual({ paymentRowId: "pay-1" });
-    expect(post).toHaveBeenCalledWith("pay-1");
-  });
-
-  it("resumes a mapped Draft after a prior post failure", async () => {
-    const stage = vi.fn().mockResolvedValue({
-      paymentRowId: "pay-draft",
-      postAction: "post"
-    });
-    const post = vi.fn().mockResolvedValue({ error: false });
-    const readStatus = vi.fn().mockResolvedValue("Posted");
-
-    await ensureRampPaymentPosted({ stage, post, readStatus });
-    expect(post).toHaveBeenCalledWith("pay-draft");
-  });
-
-  it("does not repost an already Posted mapped payment", async () => {
-    const post = vi.fn();
-    await expect(
-      ensureRampPaymentPosted({
-        stage: vi.fn().mockResolvedValue({
-          paymentRowId: "pay-posted",
-          postAction: "none"
-        }),
-        post,
-        readStatus: vi.fn().mockResolvedValue("Posted")
-      })
-    ).resolves.toEqual({ paymentRowId: "pay-posted" });
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("accepts an ambiguous post response only when the row is observably Posted", async () => {
+  async function run({ postAction, postError, status }: Case) {
+    const posted: string[] = [];
     const result = await ensureRampPaymentPosted({
-      stage: vi.fn().mockResolvedValue({
-        paymentRowId: "pay-1",
-        postAction: "post"
-      }),
-      post: vi.fn().mockResolvedValue({
-        error: true,
-        message: "request timed out"
-      }),
-      readStatus: vi.fn().mockResolvedValue("Posted")
-    });
-    expect(result).toEqual({ paymentRowId: "pay-1" });
-  });
+      stage: async () => ({ paymentRowId: "pay-1", postAction }),
+      post: async (id) => {
+        posted.push(id);
+        return { error: postError !== undefined, message: postError };
+      },
+      readStatus: async () => status
+    }).catch((error: Error) => error.message);
+    return { posted, result };
+  }
 
-  it("fails instead of confirming while the payment remains Draft", async () => {
-    await expect(
-      ensureRampPaymentPosted({
-        stage: vi.fn().mockResolvedValue({
-          paymentRowId: "pay-1",
-          postAction: "post"
-        }),
-        post: vi.fn().mockResolvedValue({
-          error: true,
-          message: "request timed out"
-        }),
-        readStatus: vi.fn().mockResolvedValue("Draft")
-      })
-    ).rejects.toThrow("request timed out");
+  // The stored status is the truth: a lost response can still have posted.
+  it.each<[string, Case, string[], unknown]>([
+    [
+      "posts a staged Draft",
+      { postAction: "post", status: "Posted" },
+      ["pay-1"],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "does not repost one already Posted",
+      { postAction: "none", status: "Posted" },
+      [],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "accepts a lost response when the payment is Posted",
+      { postAction: "post", postError: "request timed out", status: "Posted" },
+      ["pay-1"],
+      { paymentRowId: "pay-1" }
+    ],
+    [
+      "fails with the posting's error while it stays Draft",
+      { postAction: "post", postError: "request timed out", status: "Draft" },
+      ["pay-1"],
+      "request timed out"
+    ],
+    [
+      "fails when a clean response left it Draft",
+      { postAction: "post", status: "Draft" },
+      ["pay-1"],
+      "Payment pay-1 is Draft, not Posted"
+    ],
+    [
+      "fails when the payment is gone",
+      { postAction: "none", status: null },
+      [],
+      "Payment pay-1 is missing, not Posted"
+    ]
+  ])("%s", async (_, input, posted, result) => {
+    expect(await run(input)).toEqual({ posted, result });
   });
 
   it("refuses to guess the mapping for a legacy untracked payment", () => {
@@ -173,5 +176,182 @@ describe("rampPaymentDate", () => {
 
   it("has no date without Ramp's", () => {
     expect(rampPaymentDate(null, "2026-11-18")).toBeNull();
+  });
+});
+
+/** A Kysely handle that records each query and answers with canned rows. */
+function recordingDb(answers: unknown[][]) {
+  const queries: CompiledQuery[] = [];
+  const connection: DatabaseConnection = {
+    executeQuery: async (query) => {
+      queries.push(query);
+      return { rows: (answers.shift() ?? []) as never[] };
+    },
+    streamQuery: () => {
+      throw new Error("not used");
+    }
+  };
+  const done = async () => undefined;
+  const driver: Driver = {
+    init: done,
+    acquireConnection: async () => connection,
+    beginTransaction: done,
+    commitTransaction: done,
+    rollbackTransaction: done,
+    releaseConnection: done,
+    destroy: done
+  };
+  const db = new Kysely<KyselyDatabase>({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createDriver: () => driver,
+      createIntrospector: (kysely) => new PostgresIntrospector(kysely),
+      createQueryCompiler: () => new PostgresQueryCompiler()
+    }
+  });
+  return { db, queries };
+}
+
+describe("loadRampBillPaymentPageState", () => {
+  it("reads a page in two company-scoped queries and keeps only Posted payments", async () => {
+    const { db, queries } = recordingDb([
+      [
+        { entityType: "bill", entityId: "inv-1", externalId: "bill-1" },
+        { entityType: "payment", entityId: "pay-1", externalId: "rp-1" },
+        { entityType: "payment", entityId: "pay-2:x", externalId: "rp-2" }
+      ],
+      [{ id: "pay-1" }]
+    ]);
+    const state = await loadRampBillPaymentPageState(db, "c1", {
+      billIds: ["bill-1", "bill-1", "bill-2"],
+      paymentIds: ["rp-1", "rp-2"]
+    });
+
+    expect(state.invoiceIds).toEqual(new Map([["bill-1", "inv-1"]]));
+    // pay-2 is mapped but not Posted, so it still goes through staging.
+    expect(state.postedPaymentIds).toEqual(new Map([["rp-1", "pay-1"]]));
+    expect(queries).toHaveLength(2);
+    expect(queries[0]!.parameters).toEqual([
+      "ramp",
+      "c1",
+      "payment",
+      "rp-1",
+      "rp-2",
+      "bill",
+      "bill-1",
+      "bill-2"
+    ]);
+    expect(queries[1]!.sql).toContain('"status" = $');
+    expect(queries[1]!.parameters).toEqual(["pay-1", "pay-2", "c1", "Posted"]);
+  });
+
+  it("skips the payment read when nothing on the page is mapped", async () => {
+    const { db, queries } = recordingDb([[]]);
+    const state = await loadRampBillPaymentPageState(db, "c1", {
+      billIds: ["bill-1"],
+      paymentIds: ["rp-1"]
+    });
+    expect(state.postedPaymentIds.size).toBe(0);
+    expect(queries).toHaveLength(1);
+  });
+
+  it("queries nothing for an empty page", async () => {
+    const { db, queries } = recordingDb([]);
+    await loadRampBillPaymentPageState(db, "c1", {
+      billIds: [],
+      paymentIds: []
+    });
+    expect(queries).toHaveLength(0);
+  });
+});
+
+describe("finishedRampBillPayment", () => {
+  const links = {
+    invoiceDeepLinkUrl: (id: string) => `/invoice/${id}`,
+    purchaseOrderDeepLinkUrl: (id: string) => `/order/${id}`
+  };
+  const request = (overrides: Partial<PaymentRequestRow>) =>
+    ({
+      id: "preq_1",
+      purchaseInvoiceId: "inv-1",
+      purchaseOrderId: null,
+      status: "Paid",
+      paymentId: "pay-1",
+      ...overrides
+    }) as PaymentRequestRow;
+
+  it.each<[string, Parameters<typeof finishedRampBillPayment>[1], unknown]>([
+    [
+      "confirms a Posted bill payment again",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: "inv-1",
+        request: undefined
+      },
+      { id: "rp-1", referenceId: "pay-1", deepLinkUrl: "/invoice/inv-1" }
+    ],
+    [
+      "stages a payment that is not Posted",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: undefined,
+        invoiceId: "inv-1",
+        request: undefined
+      },
+      null
+    ],
+    [
+      "lets the full path report a bill with no invoice",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: undefined,
+        request: undefined
+      },
+      null
+    ],
+    [
+      "confirms a request Paid by this payment",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: undefined,
+        request: request({})
+      },
+      { id: "rp-1", referenceId: "pay-1", deepLinkUrl: "/invoice/inv-1" }
+    ],
+    [
+      "links a deposit request to its order",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: undefined,
+        request: request({ purchaseInvoiceId: null, purchaseOrderId: "po-1" })
+      },
+      { id: "rp-1", referenceId: "pay-1", deepLinkUrl: "/order/po-1" }
+    ],
+    [
+      "settles a request a run posted but did not mark Paid",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: undefined,
+        request: request({ status: "Sent", paymentId: null })
+      },
+      null
+    ],
+    [
+      "lets the full path refuse a request Paid by another payment",
+      {
+        paymentRampId: "rp-1",
+        postedPaymentId: "pay-1",
+        invoiceId: undefined,
+        request: request({ paymentId: "pay-9" })
+      },
+      null
+    ]
+  ])("%s", (_, args, expected) => {
+    expect(finishedRampBillPayment(links, args)).toEqual(expected);
   });
 });

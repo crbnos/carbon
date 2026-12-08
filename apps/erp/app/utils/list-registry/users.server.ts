@@ -2,39 +2,73 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getLogger } from "@carbon/logger";
 import {
   CONSOLE_OPERATORS_PAGING,
   EMPLOYEE_TYPES_PAGING,
   EMPLOYEES_PAGING,
   getConsoleOperators,
   getEmployees,
-  getEmployeeTypes
+  getEmployeeTypes,
+  getUsersWithVerifiedMfa
 } from "~/modules/users/users.service";
-import type { ListDefinition } from "./index.server";
+import type { ListDefinition, ListRowsContext } from "./index.server";
+
+const logger = getLogger("erp", "list-registry");
 import { searchList } from "./index.server";
 
-export const employeeAccountsList = searchList({
-  key: "employee-accounts",
-  permission: { view: "users", role: "employee" },
-  paging: EMPLOYEES_PAGING,
-  service: getEmployees
-});
+/** Each row's MFA status, for the column shown when the company requires it.
+ *  The route reads the same RPC once for the table. */
+async function withMfaStatus<T extends { id?: string | null }>(
+  rows: T[],
+  { client, companyId }: ListRowsContext
+) {
+  const enrolled = await getUsersWithVerifiedMfa(client, companyId);
+  if (enrolled.error) {
+    // As the route does: a missing status must not stop the whole export.
+    logger.error("Failed to load MFA status for an employee export", {
+      companyId,
+      error: enrolled.error
+    });
+    return rows;
+  }
+  const ids = new Set(
+    ((enrolled.data ?? []) as { userId: string }[]).map((row) => row.userId)
+  );
+  return rows.map((row) => ({
+    ...row,
+    mfa: row.id && ids.has(row.id) ? "Enabled" : "Not set up"
+  }));
+}
+
+export const employeeAccountsList: ListDefinition<
+  NonNullable<Awaited<ReturnType<typeof getEmployees>>["data"]>[number]
+> = {
+  ...searchList({
+    key: "employee-accounts",
+    gate: { "users.accounts": "View" },
+    paging: EMPLOYEES_PAGING,
+    service: getEmployees
+  }),
+  exportRows: withMfaStatus,
+  exportValues: { mfa: (row: Record<string, unknown>) => row.mfa }
+};
 
 export const employeeTypesList = searchList({
   key: "employee-types",
-  permission: { view: "users", role: "employee" },
+  gate: { "users.employeeTypes": "View" },
   paging: EMPLOYEE_TYPES_PAGING,
   service: getEmployeeTypes
 });
 
 export const consoleOperatorsList = searchList({
   key: "console-operators",
-  permission: { view: "users", role: "employee" },
+  gate: { "users.operators": "View" },
   paging: CONSOLE_OPERATORS_PAGING,
   service: getConsoleOperators
 });
 
-// The users lists. Each entry follows `sales.server.ts`.
+/** The users lists. Each entry follows `sales.server.ts`. */
 export const usersLists: Record<string, ListDefinition> = {
   [employeeAccountsList.key]: employeeAccountsList,
   [employeeTypesList.key]: employeeTypesList,

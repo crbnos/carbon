@@ -32,7 +32,7 @@ component so the same UI can be attached to job operations in MES next
 > `operationType = 'Inspection'` execute at `/x/inspection/{jobOperationId}` in
 > apps/mes against the same (now source-generic) inspection tables; the engine
 > moved to `@carbon/database/quality` so both apps share it. See
-> `.claude/rules/inspection-system.md` → "Job Operation → inspection flow".
+> `apps/erp/app/modules/quality/docs/inspection-system.md` → "Job Operation → inspection flow".
 
 ## Problem Statement
 

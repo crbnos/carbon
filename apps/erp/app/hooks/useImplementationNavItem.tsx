@@ -64,8 +64,10 @@ function useImplementation(): ImplementationHubData | undefined {
   };
 }
 
-// Whether the item and the card exist is known at first paint, so neither
-// arrives late and pushes the page around.
+/**
+ * Whether the item and the card exist is known at first paint, so neither
+ * arrives late and pushes the page around.
+ */
 export function ImplementationData({
   children
 }: {
@@ -79,8 +81,10 @@ function useHub() {
   return useImplementation()?.implementationHub;
 }
 
-// The pinned "Get Started" primary-nav entry with a remaining-gates badge. Shown
-// while a hub is still in progress; gone once it's finished (see reopen entry).
+/**
+ * The pinned "Get Started" primary-nav entry with a remaining-gates badge. Shown
+ * while a hub is still in progress; gone once it's finished (see reopen entry).
+ */
 export function getImplementationNavItem(
   data: ImplementationHubData,
   i18n: I18n
@@ -104,9 +108,11 @@ export function getImplementationNavItem(
   };
 }
 
-// The quiet "reopen" entry for a finished hub — once onboarding is wrapped up the
-// pinned item is gone, so this keeps the hub reachable (Settings → Company).
-// Null for unenrolled or still-in-progress hubs.
+/**
+ * The quiet "reopen" entry for a finished hub — once onboarding is wrapped up the
+ * pinned item is gone, so this keeps the hub reachable (Settings → Company).
+ * Null for unenrolled or still-in-progress hubs.
+ */
 export function useImplementationReopenItem(): Authenticated<NavItem> | null {
   const { i18n } = useLingui();
   const hub = useHub();

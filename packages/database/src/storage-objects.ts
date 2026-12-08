@@ -2,8 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Kysely, sql } from "kysely";
+import { now } from "@internationalized/date";
+import { expressionBuilder, type Kysely, sql } from "kysely";
+import type { KyselifyTable } from "kysely-supabase";
 import type { KyselyDatabase } from "./client.ts";
+import type { Database as SupabaseDatabase } from "./types.ts";
 
 /**
  * Which bucket holds each of `names`, from storage's own table: the first of
@@ -61,4 +64,111 @@ export async function listStorageObjects(
     path: row.path,
     size: row.size === null ? null : Number(row.size)
   }));
+}
+
+/** Supabase's `storage.objects`, which `KyselyDatabase` leaves out. */
+type StorageObjects = KyselifyTable<
+  SupabaseDatabase["storage"]["Tables"]["objects"]
+>;
+
+/** `db`, typed to read `storage.objects` beside the public tables. */
+function withStorageObjects(db: Kysely<KyselyDatabase>) {
+  return db as unknown as Kysely<
+    KyselyDatabase & { "storage.objects": StorageObjects }
+  >;
+}
+
+/**
+ * The content type storage holds for each of `names` in `bucket`. A name
+ * storage does not hold is absent from the map; null means the object has no
+ * recorded type. What a server trusts about an upload a client only names.
+ */
+export async function findStoredContentTypes(
+  db: Kysely<KyselyDatabase>,
+  { bucket, names }: { bucket: string; names: string[] }
+): Promise<Map<string, string | null>> {
+  if (names.length === 0) return new Map();
+  const rows = await withStorageObjects(db)
+    .selectFrom("storage.objects")
+    .select(["name", "metadata"])
+    .where("bucket_id", "=", bucket)
+    .where("name", "in", names)
+    .execute();
+  return new Map(
+    rows.flatMap((row) =>
+      row.name === null ? [] : [[row.name, storedMimetype(row.metadata)]]
+    )
+  );
+}
+
+function storedMimetype(metadata: unknown): string | null {
+  if (metadata === null || typeof metadata !== "object") return null;
+  const type = (metadata as { mimetype?: unknown }).mimetype;
+  return typeof type === "string" ? type : null;
+}
+
+/**
+ * Objects in an Inspection step's upload folder
+ * (`{companyId}/job/{operationId}/{stepId}/…`) that no step file names: a photo
+ * that was retaken or removed, whose record was undone, or that was uploaded
+ * and never recorded. `minAgeHours` leaves a photo an operator is still about
+ * to record. Reading current state makes the cleanup safe to run again.
+ *
+ * Only a folder whose step still exists as an Inspection step is looked at,
+ * and a path a record's `value` still names is kept: a step that was a File
+ * step keeps its file.
+ */
+export async function findUnusedInspectionPhotos(
+  db: Kysely<KyselyDatabase>,
+  { minAgeHours, limit }: { minAgeHours: number; limit: number }
+): Promise<{ bucket: string; name: string }[]> {
+  const cutoff = now("UTC").subtract({ hours: minAgeHours }).toAbsoluteString();
+  // One `/` segment of the object's name, counted from 1.
+  const segment = (n: number) => {
+    const eb = expressionBuilder<{ o: StorageObjects }, "o">();
+    return eb.fn<string>("split_part", ["o.name", eb.val("/"), eb.val(n)]);
+  };
+
+  const rows = await withStorageObjects(db)
+    .selectFrom("storage.objects as o")
+    .innerJoin("jobOperationStep as s", (join) =>
+      join
+        .on("s.id", "=", segment(4))
+        .onRef("s.companyId", "=", "o.bucket_id")
+        .on("s.type", "=", "Inspection")
+    )
+    .select(["o.bucket_id as bucket", "o.name"])
+    .where(segment(1), "=", (eb) => eb.ref("o.bucket_id"))
+    .where(segment(2), "=", "job")
+    .where(segment(3), "=", (eb) => eb.ref("s.operationId"))
+    .where("o.created_at", "<", cutoff)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("jobOperationStepRecordFile as f")
+            .select("f.id")
+            .whereRef("f.companyId", "=", "o.bucket_id")
+            .whereRef("f.path", "=", "o.name")
+        )
+      )
+    )
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("jobOperationStepRecord as r")
+            .select("r.id")
+            .whereRef("r.jobOperationStepId", "=", "s.id")
+            .whereRef("r.value", "=", "o.name")
+        )
+      )
+    )
+    .limit(limit)
+    .execute();
+  return rows.flatMap((row) =>
+    row.bucket === null || row.name === null
+      ? []
+      : [{ bucket: row.bucket, name: row.name }]
+  );
 }

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { consumeOAuthStateByValue } from "@carbon/auth/oauth-state.server";
 import { getIntegrationServerHooks } from "@carbon/ee/hooks.server";
@@ -25,11 +25,6 @@ import {
 } from "@carbon/jobs/integrations";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "~/modules/settings/integration-errors";
-import { integrationErrorSearch } from "~/modules/settings/integration-errors";
 import {
   invalidateIntegrationHealthCache,
   markIntegrationInstalled,
@@ -37,6 +32,11 @@ import {
   pieceConnectRefusal,
   withCookie
 } from "~/modules/settings/settings.service";
+import type {
+  IntegrationErrorCode,
+  SharedIntegrationErrorCode
+} from "~/modules/settings/settings.utils";
+import { integrationErrorSearch } from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 
@@ -72,10 +72,9 @@ function connectionReply(
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, email } = await requirePermissions(
-    request,
-    { update: "settings" }
-  );
+  const { client, companyId, userId, email } = await authorize(request, {
+    "settings.integrations": "Edit"
+  });
 
   const url = new URL(request.url);
   const searchParams = Object.fromEntries(url.searchParams.entries());

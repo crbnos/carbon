@@ -3,10 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { MoneyText } from "@carbon/react";
+import { currencyDisplay, moneyFormatOptions } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
+import { useMemo } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
 import {
@@ -14,24 +17,24 @@ import {
   DisplayFrame,
   Scoreboard,
   ScoreboardRow
-} from "~/components/Display";
+} from "#/components/Display";
 import {
   getDisplayWorkCenter,
   getMaintenanceDisplayData
-} from "~/services/display.service";
-import type { MaintenanceAlertReason } from "~/utils/display";
+} from "#/services/display.service";
+import type { MaintenanceAlertReason } from "#/utils/display";
 import {
   getInitials,
   getMaintenanceDisplayState,
   getMaintenanceScoreboard
-} from "~/utils/display";
-import { recordMeta } from "~/utils/meta";
+} from "#/utils/display";
+import { recordMeta } from "#/utils/meta";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.workCenter?.name, "Maintenance Display");
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {});
+  const { companyId } = await authorize(request, {});
   const { workCenterId } = params;
   if (!workCenterId) throw notFound("workCenterId not found");
 
@@ -89,6 +92,20 @@ export default function MaintenanceDisplayRoute() {
     currencyCode,
     timeZone
   } = useLoaderData<typeof loader>();
+
+  // Whole units of the company's own currency, read across the shop floor.
+  const money = useMemo(
+    () =>
+      new Intl.NumberFormat(
+        locale,
+        moneyFormatOptions(0, {
+          currency: currencyCode,
+          currencyDisplay: currencyDisplay(locale, currencyCode, currencyCode),
+          signed: false
+        })
+      ),
+    [locale, currencyCode]
+  );
 
   const state = getMaintenanceDisplayState(dispatches, schedules);
   const board = getMaintenanceScoreboard({
@@ -166,11 +183,9 @@ export default function MaintenanceDisplayRoute() {
               days
             </Trans>
           }
-          answer={formatCurrency(
-            board.unplannedCost.total,
-            currencyCode,
-            locale
-          )}
+          answer={
+            <MoneyText value={board.unplannedCost.total} formatter={money} />
+          }
           tone={board.unplannedCost.total > 0 ? "warn" : "neutral"}
         />
         <ScoreboardRow
@@ -182,14 +197,6 @@ export default function MaintenanceDisplayRoute() {
       </Scoreboard>
     </DisplayFrame>
   );
-}
-
-function formatCurrency(value: number, currency: string, locale: string) {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0
-  }).format(value);
 }
 
 function formatDate(timestamp: string | null) {

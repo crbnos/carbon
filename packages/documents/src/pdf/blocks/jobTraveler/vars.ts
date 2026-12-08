@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate, formatFactor } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { formatFactor } from "@carbon/utils/duration";
 import type { MergeToken, RowVars } from "../../../template";
 import { str } from "../textVars";
 import type {

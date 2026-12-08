@@ -7,7 +7,7 @@
  * can be unit-tested without booting env validation. Re-exported from
  * `inventory.service.ts` for call sites.
  */
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 export type SuggestedAllocationLot = {
   trackedEntityId: string;

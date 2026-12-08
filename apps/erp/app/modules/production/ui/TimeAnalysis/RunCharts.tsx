@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import { ChartContainer, ChartTooltip } from "@carbon/react/Chart";
-import { RoundingMode, round } from "@carbon/utils";
 import { parseAbsolute } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useDateFormatter } from "@react-aria/i18n";
@@ -19,7 +19,7 @@ import {
   YAxis
 } from "recharts";
 import { useCompanyTimeZone } from "~/hooks/useCompanyTimeZone";
-import type { TimeDistribution, TimeRun } from "../../operation-time-analysis";
+import type { TimeDistribution, TimeRun } from "../../production.service";
 import { formatSeconds } from "./BoxPlot";
 
 const axis = { tickLine: false, axisLine: false } as const;

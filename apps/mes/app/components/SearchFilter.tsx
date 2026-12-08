@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { useEffect, useRef, useState } from "react";
 import { LuSearch } from "react-icons/lu";
-import { useUrlParams } from "~/hooks";
+import { useUrlParams } from "#/hooks";
 
 type SearchFilterProps = InputProps & {
   param: string;

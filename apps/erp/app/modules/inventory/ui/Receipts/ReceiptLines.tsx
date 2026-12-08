@@ -50,8 +50,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
@@ -153,7 +153,6 @@ const ReceiptLines = () => {
   }>(path.to.receipt(receiptId));
 
   const receiptsById = new Map<string, ReceiptLine>(
-    // @ts-expect-error
     routeData?.receiptLines.map((line) => [line.id, line])
   );
   const pendingReceiptLines = usePendingReceiptLines();
@@ -202,7 +201,6 @@ const ReceiptLines = () => {
     }, {});
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     setSerialNumbersByLineId(
       receiptLines.reduce((acc, line) => {
@@ -237,9 +235,9 @@ const ReceiptLines = () => {
         };
       }, {})
     );
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [routeData?.receipt?.sourceDocumentId, routeData?.receiptLines?.length]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateReceiptLine = useCallback(
     async ({
       lineId,
@@ -267,6 +265,7 @@ const ReceiptLines = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     []
   );
 
@@ -666,7 +665,7 @@ function ReceiptLineInspectionBadge({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {inspection && permissions.can("view", "quality") ? (
+        {inspection && permissions.has({ "quality.inspections": "View" }) ? (
           <Link
             to={path.to.inspection(inspection.id)}
             // The label replaces the badge text, so it names the status too.
@@ -1541,10 +1540,15 @@ function SerialForm({
     [line.id, line.itemId, receipt?.id, expiryDate, properties]
   );
 
+  // The boxes whose value is on its way to the server.
+  const [saving, setSaving] = useState<number[]>([]);
+
   const updateSerialNumber = useCallback(
     async (serialNumber: { index: number; number: string }) => {
       const { index } = serialNumber;
+      setSaving((prev) => [...prev, index]);
       const saved = await saveSerialNumber(index, serialNumber.number.trim());
+      setSaving((prev) => prev.filter((_, at) => at !== prev.indexOf(index)));
       setErrors((prev) => {
         const next = { ...prev };
         if (saved.error) next[index] = saved.error;
@@ -1650,6 +1654,7 @@ function SerialForm({
             <Input
               placeholder={`Serial ${index + 1}`}
               aria-label={t`Serial number ${index + 1} for ${itemReadableId}`}
+              aria-busy={saving.includes(index) || undefined}
               isDisabled={isReadOnly}
               value={serialNumber.number}
               onChange={(e) => {

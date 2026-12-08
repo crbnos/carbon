@@ -299,7 +299,7 @@ pnpm exec turbo run typecheck --filter=ci --concurrency=1
 - Modify: `.claude/rules/environment-configuration.md` — a "Feature flags" paragraph after "Maintenance and status". Remove `INTEGRATION_EARLY_ACCESS_USER_IDS`.
 - Modify: `packages/env/AGENTS.md` — the flags exports, the registry and the lifecycle.
 - Modify: `packages/kv/AGENTS.md` if it exists — `redisFlagsStore`.
-- Modify: `.claude/rules/onshape-panel.md`, `packages/ee/AGENTS.md` — replace `INTEGRATION_EARLY_ACCESS_USER_IDS` with the `integration-early-access` flag.
+- Modify: `packages/ee/src/onshape/AGENTS.md`, `packages/ee/AGENTS.md` — replace `INTEGRATION_EARLY_ACCESS_USER_IDS` with the `integration-early-access` flag.
 
 **Verify:**
 ```bash

@@ -424,7 +424,7 @@ pnpm db:check:datasets && pnpm db:check:backups
 - Move: `.ai/specs/implemented/2026-10-08-field-service.md` → `.ai/specs/archived/2026-10-08-field-service.md`, with `> Superseded by: .ai/specs/2026-10-22-service-jobs-and-returns.md` under its title
 - Delete: `.claude/rules/field-service.md`, `apps/erp/app/modules/service/AGENTS.md` and `CLAUDE.md`, `docs/content/docs/reference/service-orders.mdx`
 - Modify: root `AGENTS.md` (line 107), `docs/content/docs/reference/meta.json` (line 19)
-- Modify: `.claude/rules/projects-system.md` (the "Service projects" section, lines 285–317, and the mentions at 186, 227, 588, 689, 696, 775, 822–827, 958), `project-control.md` (line 81), `authz-manifest.md` (lines 65–69), `traceability-model.md` (lines 75–83, 126–127), `ramp-integration.md` (lines 276–277), `inventory-system.md` (lines 61, 285–286), `onboarding-company-templates.md` (`SERVICE_ORDER_TABLES`)
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md` (the "Service projects" section, lines 285–317, and the mentions at 186, 227, 588, 689, 696, 775, 822–827, 958), `project-control.md` (line 81), `authz-manifest.md` (lines 65–69), `traceability-model.md` (lines 75–83, 126–127), `ramp-integration.md` (lines 276–277), `inventory-system.md` (lines 61, 285–286), `onboarding-company-templates.md` (`SERVICE_ORDER_TABLES`)
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` (lines 20, 159), `sales/AGENTS.md` (line 61), `production/AGENTS.md` (lines 18, 108)
 - Modify: `docs/content/docs/reference/rmas.mdx`, `projects.mdx`, `project-billing.mdx`, `planning.mdx`, `contracts.mdx`, `docs/content/guides/project-to-cash.mdx`, `docs/content/src/glossary/terms.ts` (lines 2607, 2627, 2661, 2667)
 
@@ -1067,7 +1067,7 @@ In the browser, run the spec's phase 1 RMA criteria: add 2 assets, receive, see 
 - Modify: `packages/database/src/datasets/data/{motor,precision,robotics,satellite}/sales.ts` — `SERVICE_JOBS`, and RMA lines with `returnType`
 - Modify: `packages/database/src/datasets/tiers/04-sales.ts` (or `09-accounting.ts` for posted jobs) — `seedServiceJobs`
 - Modify: `packages/database/src/datasets/validate.ts`, `coverage.ts`, `wipe.ts`
-- Copy from (precedent): `seedCustomerAssets` in `tiers/04-sales.ts` (near lines 863–905); the posted-document conventions in `.claude/rules/onboarding-company-templates.md` ("Posted documents carry their downstream rows")
+- Copy from (precedent): `seedCustomerAssets` in `tiers/04-sales.ts` (near lines 863–905); the posted-document conventions in `packages/database/src/datasets/docs/onboarding-company-templates.md` ("Posted documents carry their downstream rows")
 
 **Steps:**
 1. In each dataset, add 5 jobs that cover the statuses Open, Awaiting Approval, In Progress, Completed (Warranty) and Invoiced (Billable). Each names a seeded customer asset. Use day offsets for dates.
@@ -1343,12 +1343,12 @@ In the browser, add a $180 hotel charge, link it to a reimbursement line, and se
 
 **Depends on:** Tasks 1 to 35
 **Files:**
-- Create: `.claude/rules/service-jobs.md` (with `paths:` frontmatter for `apps/erp/app/modules/service/**`, `packages/server-functions/src/post-service-job/**`, `packages/server-functions/src/create-service-invoice/**`, `apps/mes/app/routes/x+/service*`)
+- Create: `apps/erp/app/modules/service/docs/service-jobs.md` (with `paths:` frontmatter for `apps/erp/app/modules/service/**`, `packages/server-functions/src/post-service-job/**`, `packages/server-functions/src/create-service-invoice/**`, `apps/mes/app/routes/x+/service*`)
 - Create: `apps/erp/app/modules/service/AGENTS.md` (with `.claude/skills/create-agents-md/SKILL.md`) and its `CLAUDE.md` (`@AGENTS.md`)
 - Create: `docs/content/docs/reference/service-jobs.mdx`; add it to `meta.json`
 - Modify: root `AGENTS.md` Task Router row "Field service" → "Service jobs (depot and field service, warranty, RMA service lines)" pointing at the new rule and AGENTS file
 - Modify: `apps/erp/app/modules/production/AGENTS.md` (the People matrix drag and drop, `movePeopleAssignmentCell`, the `move-cell` intent, `~/components/ScheduleMatrix`)
-- Modify: `apps/erp/app/modules/sales/AGENTS.md` (RMA return types), `.claude/rules/inventory-system.md`, `traceability-model.md`, `accounting-sync-handlers.md` if it lists journal sources, `onboarding-company-templates.md` (service jobs in the datasets)
+- Modify: `apps/erp/app/modules/sales/AGENTS.md` (RMA return types), `apps/erp/app/modules/inventory/docs/inventory-system.md`, `traceability-model.md`, `accounting-sync-handlers.md` if it lists journal sources, `onboarding-company-templates.md` (service jobs in the datasets)
 - Modify: `docs/content/docs/reference/rmas.mdx`, `customer-assets.mdx`, `docs/content/src/glossary/terms.ts` ("service job", "coverage", "return type")
 
 **Steps:**

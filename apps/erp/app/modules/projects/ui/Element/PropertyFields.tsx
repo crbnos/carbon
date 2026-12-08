@@ -136,7 +136,8 @@ type FieldProps = {
   isDisabled: boolean;
 };
 
-type Option = { value: string; label: string | JSX.Element };
+/** `helper` is a line under the option, in the open list only. */
+type Option = { value: string; label: string | JSX.Element; helper?: string };
 
 /** A read-only property: the muted label above the value. */
 export function PropertyField({

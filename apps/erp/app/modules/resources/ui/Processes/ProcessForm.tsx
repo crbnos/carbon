@@ -27,6 +27,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -89,8 +90,8 @@ const ProcessForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "resources")
-    : !permissions.can("create", "resources");
+    ? !permissions.has({ "resources.processes": "Edit" })
+    : !permissions.has({ "resources.processes": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -102,6 +103,7 @@ const ProcessForm = ({
       >
         <ModalDrawerContent size="lg">
           <ValidatedForm
+            data-testid={getTestId("form", "process")}
             validator={processValidator}
             method="post"
             action={
@@ -410,7 +412,9 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                           path.to.supplierProcess(sp.supplierId!, sp.id!)
                         )
                       }
-                      disabled={!permissions.can("update", "purchasing")}
+                      disabled={
+                        !permissions.has({ "resources.processes": "Edit" })
+                      }
                     >
                       <DropdownMenuIcon icon={<LuPencil />} />
                       <Trans>Edit Process</Trans>
@@ -422,7 +426,9 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                           path.to.deleteSupplierProcess(sp.supplierId!, sp.id!)
                         )
                       }
-                      disabled={!permissions.can("delete", "purchasing")}
+                      disabled={
+                        !permissions.has({ "resources.processes": "Full" })
+                      }
                     >
                       <DropdownMenuIcon icon={<LuTrash />} />
                       <Trans>Delete Process</Trans>

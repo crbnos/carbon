@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { distinctItemText, formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText } from "@carbon/utils/items";
 import type { RowVars } from "../../../template";
 import type { Company } from "../../../types";
 import { getCountryName } from "../../../utils/shared";

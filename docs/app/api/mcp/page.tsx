@@ -137,10 +137,9 @@ export default async function ConnectOverMcpPage() {
 
       <H2 id="discovery">Discovery</H2>
       <P>
-        The server does not register all{" "}
-        {toolCounts().total.toLocaleString()} operations as tools — that
-        would flood a model's context. It exposes three meta-tools instead, and
-        the model loads only what a task needs:
+        The server does not register all {toolCounts().total.toLocaleString()}{" "}
+        operations as tools — that would flood a model's context. It exposes
+        three meta-tools instead, and the model loads only what a task needs:
       </P>
       <Table>
         <Row head cols="150px 1fr" cells={["Meta-tool", "What it does"]} />

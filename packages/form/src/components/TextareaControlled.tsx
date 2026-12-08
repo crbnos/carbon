@@ -12,9 +12,11 @@ import {
   LabelWithHelp,
   Textarea as TextAreaBase
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ChangeEvent } from "react";
-import { forwardRef, useEffect } from "react";
-import { useControlField, useField } from "../hooks";
+import { forwardRef } from "react";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type FormTextAreaControlledProps = Omit<TextareaProps, "value" | "onChange"> & {
@@ -56,14 +58,14 @@ const TextAreaControlled = forwardRef<
       error,
       isOptional: fieldIsOptional
     } = useField(name);
-    const [controlValue, setControlValue] = useControlField<string>(name);
+    const [controlValue, setControlValue] = useControlFieldWithValue<string>(
+      name,
+      value,
+      { includeEmpty: true }
+    );
     const formState = useFormStateContext();
     const disabled = formState.isDisabled || isDisabledProp || rest.disabled;
     const readOnly = formState.isReadOnly || rest.readOnly;
-
-    useEffect(() => {
-      setControlValue(value);
-    }, [setControlValue, value]);
 
     const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
       const newValue = e.target.value;
@@ -79,6 +81,7 @@ const TextAreaControlled = forwardRef<
 
     return (
       <FormControl
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
         className={className}

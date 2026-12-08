@@ -6,12 +6,13 @@ import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { procedureStepType } from "../shared/shared.models";
 import {
+  requiredActionIdList,
   inspectionLevels,
   inspectionSeverities,
   samplingPlanTypes,
   samplingStandards,
   standardAqlValues
-} from "./samplingStandards";
+} from "./quality.utils";
 
 export {
   inspectionLevels,
@@ -48,7 +49,7 @@ export const nonConformanceApprovalRequirement = ["MRB"] as const;
 
 export const nonConformanceSource = ["Internal", "External"] as const;
 
-export const nonConformanceStatus = [
+export const nonConformanceStatuses = [
   "Registered",
   "In Progress",
   "Closed"
@@ -86,8 +87,6 @@ export const nonConformanceAssociationType = [
   "trackedEntities",
   "inspections"
 ] as const;
-
-export const qualityDocumentStatus = ["Draft", "Active", "Archived"] as const;
 
 export const inspectionDocumentStatus = [
   "Draft",
@@ -164,7 +163,7 @@ export const gaugeCalibrationRecordValidator = z.object({
     .transform((val) => {
       try {
         return val ? JSON.parse(val) : {};
-        // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
       } catch (e) {
         return {};
       }
@@ -250,7 +249,7 @@ export const issueWorkflowValidator = z.object({
     .transform((val) => {
       try {
         return JSON.parse(val);
-        // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
       } catch (e) {
         return {};
       }
@@ -264,7 +263,7 @@ export const issueWorkflowValidator = z.object({
       if (!val) return [];
       try {
         return JSON.parse(val) as string[];
-        // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
       } catch (e) {
         return [];
       }
@@ -273,6 +272,23 @@ export const issueWorkflowValidator = z.object({
     .array(z.enum(nonConformanceApprovalRequirement))
     .optional()
 });
+
+/**
+ * An issue workflow's required actions as the API takes them: the list of
+ * ids, in order. A string (the field's first published type) is still read,
+ * as `requiredActionIdList` reads it.
+ */
+export const issueWorkflowRequiredActionIdsInput = z
+  .union([z.array(z.string()), z.string()])
+  .transform((value, ctx) => {
+    const ids = requiredActionIdList(value);
+    if (ids) return ids;
+    ctx.addIssue({
+      code: "custom",
+      message: "requiredActionIds must be a list of required action ids"
+    });
+    return z.NEVER;
+  });
 
 const entityAssignmentItem = z.object({
   trackedEntityId: z.string().min(1, { message: "Tracked entity is required" }),
@@ -289,7 +305,7 @@ const entityAssignmentsFromForm = z
     try {
       const parsed = JSON.parse(val);
       return Array.isArray(parsed) ? parsed : undefined;
-      // biome-ignore lint/correctness/noUnusedVariables: required by try/catch
+      // oxlint-disable-next-line no-unused-vars -- required by try/catch
     } catch (e) {
       return undefined;
     }
@@ -400,14 +416,41 @@ export const requiredActionValidator = z.object({
   active: zfd.checkbox()
 });
 
+/**
+ * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
+ */
 export const QualityKPIs = [
-  { key: "weeklyTracking", label: "Issue Trend" },
-  { key: "statusDistribution", label: "Status Distribution" },
-  { key: "paretoByType", label: "Pareto by Type" },
-  { key: "ncrsByType", label: "NCRs by Type" },
-  { key: "sourceAnalysis", label: "Source Analysis" },
-  { key: "supplierQuality", label: "Supplier Quality" },
-  { key: "weeksOpen", label: "Weeks Open" }
+  {
+    key: "weeklyTracking",
+    label: "Issue Trend",
+    gate: { "quality.issues": "View" }
+  },
+  {
+    key: "statusDistribution",
+    label: "Status Distribution",
+    gate: { "quality.issues": "View" }
+  },
+  {
+    key: "paretoByType",
+    label: "Pareto by Type",
+    gate: { "quality.issues": "View" }
+  },
+  {
+    key: "ncrsByType",
+    label: "NCRs by Type",
+    gate: { "quality.issues": "View" }
+  },
+  {
+    key: "sourceAnalysis",
+    label: "Source Analysis",
+    gate: { "quality.issues": "View" }
+  },
+  {
+    key: "supplierQuality",
+    label: "Supplier Quality",
+    gate: { "quality.issues": "View" }
+  },
+  { key: "weeksOpen", label: "Weeks Open", gate: { "quality.issues": "View" } }
 ] as const;
 
 export const riskRegisterValidator = z.object({
@@ -422,7 +465,7 @@ export const riskRegisterValidator = z.object({
     .transform((val) => {
       try {
         return val ? JSON.parse(val) : {};
-        // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
       } catch (e) {
         return {};
       }
@@ -491,7 +534,7 @@ export const inspectionSourceDocuments = [
   "Manual"
 ] as const;
 
-// A manual inspection of specific tracked entities of one item.
+/** A manual inspection of specific tracked entities of one item. */
 export const manualInspectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),
   trackedEntityIds: z
@@ -530,7 +573,9 @@ export const inspectionMeasurementValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+/**
+ * Records the gauge used for one feature of a lot; an empty gaugeId clears it.
+ */
 export const inspectionGaugeValidator = z.object({
   inspectionId: z.string().min(1, { message: "Inspection is required" }),
   inspectionFeatureId: z.string().min(1, { message: "Feature is required" }),
@@ -652,19 +697,25 @@ export const balloonUpdateItemsValidator = z.array(
 
 export const balloonDeleteIdsValidator = z.array(z.string().min(1));
 
-// The document-level default sampling rule (fallback for features without
-// their own rule; the lot-level plan base). Sent by the editor as JSON.
+/**
+ * The document-level default sampling rule (fallback for features without
+ * their own rule; the lot-level plan base). Sent by the editor as JSON. Only
+ * the values of the plan type are kept (`samplingRuleForPlanType`), so the
+ * rest may be left out.
+ */
 export const inspectionDocumentSamplingValidator = z.object({
   samplingPlanType: z.enum(samplingPlanTypes).nullable(),
-  samplingSampleSize: z.number().int().positive().nullable(),
-  samplingPercentage: z.number().positive().max(100).nullable(),
-  samplingAql: z.number().positive().nullable(),
-  samplingInspectionLevel: z.enum(inspectionLevels).nullable(),
-  samplingSeverity: z.enum(inspectionSeverities).nullable()
+  samplingSampleSize: z.number().int().positive().nullable().optional(),
+  samplingPercentage: z.number().positive().max(100).nullable().optional(),
+  samplingAql: z.number().positive().nullable().optional(),
+  samplingInspectionLevel: z.enum(inspectionLevels).nullable().optional(),
+  samplingSeverity: z.enum(inspectionSeverities).nullable().optional()
 });
 
-// The plan's parameters, the whole list in display order. Sent by the editor
-// as JSON with the ids it minted (`idp_…`).
+/**
+ * The plan's parameters, the whole list in display order. Sent by the editor
+ * as JSON with the ids it minted (`idp_…`).
+ */
 export const inspectionDocumentParametersValidator = z.array(
   z.object({
     id: z.string().min(1),

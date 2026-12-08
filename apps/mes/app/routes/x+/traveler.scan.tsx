@@ -3,18 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { userContext } from "~/context";
+import { userContext } from "#/context";
 import {
   findTrackedEntityByCode,
   scanTraveler
-} from "~/services/traveler.server";
-import { path, TRAVELER_PARAM } from "~/utils/path";
-import { parseTravelerCode } from "~/utils/traveler";
+} from "#/services/traveler.server";
+import { path, TRAVELER_PARAM } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
 
 const scanValidator = z.object({
   /** A traveler link, or a raw id or readable id from an older label. */
@@ -44,7 +44,7 @@ export type TravelerScanResponse = {
  */
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
   const { locationId, effectiveUserId } = context.get(userContext) ?? {};
 
   const parsed = scanValidator.safeParse(
@@ -86,7 +86,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return reply(409, null, scan.error, scan.pickUnit);
   }
 
-  const { resolution, claimed } = scan;
+  const { resolution, claimed, started } = scan;
+  // A start opens the unit it created.
+  if (started && resolution.kind === "start") {
+    return openOperation(
+      started.operationId,
+      started.trackedEntityId,
+      `${resolution.unit.readableId} → ${started.readableId ?? started.trackedEntityId}`,
+      false
+    );
+  }
   // A claim's unit may be the server's pick, so it is never marked scanned.
   if (claimed && resolution.kind === "claim") {
     return openOperation(

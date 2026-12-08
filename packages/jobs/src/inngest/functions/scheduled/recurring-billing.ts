@@ -7,8 +7,9 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
 import { NotificationEvent } from "@carbon/notifications";
-import type { InvoiceAutomation } from "@carbon/utils";
-import { datetime, ENDED_LEASE_STATUSES } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { ENDED_LEASE_STATUSES } from "@carbon/utils/lease-math";
+import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import { getJobDatabaseClient } from "../../../db";
 import {
   attachPostedInvoicePdf,
@@ -720,6 +721,7 @@ export const recurringBillingFunction = inngest.createFunction(
               : await step.run(`email-${invoice.invoiceId}`, () =>
                   emailPostedInvoice({
                     client: serviceRole,
+                    db: getJobDatabaseClient(),
                     companyId: company.id,
                     invoiceId: invoice.invoiceId
                   })

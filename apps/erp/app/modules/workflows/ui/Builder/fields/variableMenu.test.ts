@@ -175,12 +175,22 @@ describe("variableTree", () => {
     expect(tree).toHaveLength(1);
     expect(tree[0].item).toBeUndefined();
     expect(tree[0].children?.map((c) => c.label)).toEqual(["subject"]);
-    expect(tree[0].children?.[0].item).toBeDefined();
+    expect(tree[0].children?.[0].item).toEqual({
+      helper: "text",
+      id: '{"kind":"ref","nodeId":"t1","output":"subject","path":[]}',
+      label: "When Order Created › subject",
+      leaf: "subject"
+    });
   });
 
   it("opens an entity output into its properties", () => {
     const [record] = variableTree([variable], catalog)[0].children ?? [];
-    expect(record.item).toBeDefined();
+    expect(record.item).toEqual({
+      helper: "salesOrder record",
+      id: '{"kind":"ref","nodeId":"t1","output":"record","path":[]}',
+      label: "When Order Created › Record",
+      leaf: "Record"
+    });
     expect(record.children?.length).toBeGreaterThan(1);
   });
 
@@ -194,13 +204,16 @@ describe("variableTree", () => {
   });
 
   it("hides properties the field cannot accept", () => {
-    const tree = variableTree([variable], catalog, { accepts: number });
-    for (const node of flatten(tree)) {
-      if (!node.item) continue;
-      expect(decodeTokenId(node.item.id)).toBeDefined();
-    }
-    // Every surviving row is either pickable or a door to something pickable.
-    expect(flatten(tree).every((n) => n.item || n.children?.length)).toBe(true);
+    const offered = (accepts?: typeof number) =>
+      flatten(
+        variableTree([variable], catalog, accepts ? { accepts } : undefined)
+      )
+        .filter((n) => n.item)
+        .map((n) => n.label);
+    for (const label of ["exchangeRate", "email"])
+      expect(offered()).toContain(label);
+    expect(offered(number)).toContain("exchangeRate");
+    expect(offered(number)).not.toContain("email");
   });
 
   it("drops a step whose outputs are all incompatible", () => {
@@ -273,7 +286,12 @@ describe("variableTree", () => {
   it("offers the record itself in a text field, and its properties", () => {
     const [record] =
       variableTree([variable], catalog, { textOnly: true })[0].children ?? [];
-    expect(record.item).toBeDefined();
+    expect(record.item).toEqual({
+      helper: "salesOrder record",
+      id: '{"kind":"ref","nodeId":"t1","output":"record","path":[]}',
+      label: "When Order Created › Record",
+      leaf: "Record"
+    });
     expect(record.children?.length).toBeGreaterThan(0);
     expect(
       variableMenuItems([variable], catalog, { textOnly: true }).map((item) =>

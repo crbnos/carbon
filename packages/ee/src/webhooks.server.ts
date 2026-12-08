@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { sanitize } from "@carbon/utils";
+import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { requireEntitlement } from "./entitlements.server";

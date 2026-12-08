@@ -9,24 +9,28 @@
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { stepRecordValidator } from "~/services/models";
+import { stepRecordValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   backflushUntrackedMaterialsOnStepRecord,
   completeAllStepsForUnit,
   getCorrectionSuggestion,
   insertAttributeRecord
-} from "~/services/operations.service";
-import { resolveWorkUnit } from "~/services/work-unit.server";
+} from "#/services/operations.service";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
 
 export async function recordStep(
-  deps: { client: SupabaseClient<Database> },
+  deps: {
+    client: SupabaseClient<Database>;
+    db: () => Kysely<KyselyDatabase>;
+  },
   {
     request,
     companyId,
@@ -79,7 +83,7 @@ export async function recordStep(
     return data({}, await flash(request, error(null, refusal)));
   }
 
-  const attributeRecord = await insertAttributeRecord(serviceRole, {
+  const attributeRecord = await insertAttributeRecord(deps.db(), {
     ...record,
     index,
     companyId,
@@ -196,11 +200,18 @@ export async function completeAllSteps(
     });
   }
 
+  // Lingui does not extract `*.server.*` files, so these flashes, like their
+  // neighbours, are English; the photo notice still words one and several
+  // apart. A flash has no warning kind: it is the toast's second line.
+  const skipped = result.data?.skippedForPhotos ?? 0;
   return data(
     { success: true },
-    await flash(
-      request,
-      success(`Completed ${result.data?.count ?? 0} remaining step(s)`)
-    )
+    await flash(request, {
+      ...success(`Completed ${result.data?.count ?? 0} remaining step(s)`),
+      ...(skipped > 0 && {
+        description:
+          skipped === 1 ? "1 step needs photos" : `${skipped} steps need photos`
+      })
+    })
   );
 }

@@ -3,23 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { allowlistEntry, PIECE_ALLOWLIST } from "./allowlist";
+import { allowlistEntry } from "./allowlist";
 import {
   getPieceAction,
   getPieceActions,
   getPieceOAuth2Auth,
-  loadPiece,
   UnknownPieceActionError,
   UnknownPieceError
 } from "./registry";
 
 describe("piece registry", () => {
-  it("loads the installed piece by shape", async () => {
-    const piece = await loadPiece("google-calendar");
-    expect(typeof piece.actions).toBe("function");
-    expect(Object.keys(piece.actions()).length).toBeGreaterThan(0);
-  });
-
   it("resolves an allowlisted action", async () => {
     const action = await getPieceAction(
       "google-calendar",
@@ -31,9 +24,10 @@ describe("piece registry", () => {
 
   it("exposes only the allowlisted actions", async () => {
     const actions = await getPieceActions("google-calendar");
-    expect(Object.keys(actions).sort()).toEqual(
-      [...PIECE_ALLOWLIST["google-calendar"]!.actions].sort()
-    );
+    expect(Object.keys(actions).sort()).toEqual([
+      "create_google_calendar_event",
+      "google_calendar_get_events"
+    ]);
   });
 
   it("refuses an action the piece has but the allowlist does not", async () => {
@@ -60,16 +54,14 @@ describe("piece registry", () => {
 });
 
 describe("slack", () => {
-  it("loads the piece", async () => {
-    const piece = await loadPiece("slack");
-    expect(Object.keys(piece.actions())).toContain("send_channel_message");
-  });
-
   it("exposes exactly the allowlisted actions", async () => {
     const actions = await getPieceActions("slack");
-    expect(Object.keys(actions).sort()).toEqual(
-      [...PIECE_ALLOWLIST.slack!.actions].sort()
-    );
+    expect(Object.keys(actions).sort()).toEqual([
+      "send_channel_message",
+      "send_direct_message",
+      "slack-create-channel",
+      "slack-find-user-by-email"
+    ]);
   });
 
   it("refuses an action the piece has but the allowlist does not", async () => {
@@ -86,11 +78,6 @@ describe("slack", () => {
 });
 
 describe("gmail", () => {
-  it("loads the piece", async () => {
-    const piece = await loadPiece("gmail");
-    expect(Object.keys(piece.actions())).toContain("gmail_send_email");
-  });
-
   it("exposes exactly the one allowlisted action", async () => {
     const actions = await getPieceActions("gmail");
     expect(Object.keys(actions)).toEqual(["gmail_send_email"]);

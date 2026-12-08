@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { parseAbsolute } from "@internationalized/date";
-import { it } from "vitest";
+import { assert, expect, it } from "vitest";
 import { expandCalendar, intersectWindows } from "./calendar-utils.ts";
 import {
   type AllocationResult,
@@ -17,7 +17,6 @@ import {
   type ReservationInterval,
   type ResourceCapacityData
 } from "./slot-allocator.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 
 const utc = (iso: string) => parseAbsolute(iso, "UTC").toDate().getTime();
 
@@ -80,22 +79,22 @@ it("work center capacity is 1 — ungated ops queue back to back", () => {
   }
 
   // One operation at a time: each op starts when the previous one ends
-  assertEquals(placed[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(placed[0]?.end, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(placed[1]?.start, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(placed[1]?.end, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(placed[2]?.start, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(placed[2]?.end, utc("2026-01-05T20:00:00.000Z"));
+  expect(placed[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(placed[0]?.end).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(placed[1]?.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(placed[1]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(placed[2]?.start).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(placed[2]?.end).toEqual(utc("2026-01-05T20:00:00.000Z"));
 
   // The first op didn't wait; the queued ones attribute their wait to the
   // machine, held by untagged (same-job in-run) reservations
-  assertEquals(placed[0]?.wait, null);
-  assertEquals(placed[1]?.wait, {
+  expect(placed[0]?.wait).toBeNull();
+  expect(placed[1]?.wait).toEqual({
     resource: "machine",
     blockers: null,
     ownJobAhead: true
   });
-  assertEquals(placed[2]?.wait?.resource, "machine");
+  expect(placed[2]?.wait?.resource).toBe("machine");
 });
 
 it("an existing work-center reservation delays an ungated op until it ends", () => {
@@ -115,8 +114,8 @@ it("an existing work-center reservation delays an ungated op until it ends", () 
     })
   );
 
-  assertEquals(slot.start, utc("2026-01-05T18:00:00.000Z"));
-  assertEquals(slot.wait?.resource, "machine");
+  expect(slot.start).toEqual(utc("2026-01-05T18:00:00.000Z"));
+  expect(slot.wait?.resource).toBe("machine");
 });
 
 it("machine nextTryAfter hops to the earliest overlapping reservation end", () => {
@@ -140,8 +139,8 @@ it("machine nextTryAfter hops to the earliest overlapping reservation end", () =
     })
   );
 
-  assertEquals(slot.start, utc("2026-01-05T14:00:00.000Z"));
-  assertEquals(slot.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(slot.start).toEqual(utc("2026-01-05T14:00:00.000Z"));
+  expect(slot.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("conflict when the machine is booked through the horizon (ungated)", () => {
@@ -156,11 +155,9 @@ it("conflict when the machine is booked through the horizon (ungated)", () => {
     capacity
   });
 
-  assert(isConflict(result));
-  assertEquals(
-    result.conflict,
-    "No work center capacity available before 2026-01-19"
-  );
+  expect(result).toEqual({
+    conflict: "No work center capacity available before 2026-01-19"
+  });
 });
 
 it("conflict when the horizon is exhausted", () => {
@@ -171,7 +168,7 @@ it("conflict when the horizon is exhausted", () => {
     capacity: makeCapacity()
   });
 
-  assert(isConflict(result));
+  expect(isConflict(result)).toBe(true);
 });
 
 // --- machine hours bound placement (shift-bound work centers) ---------------
@@ -191,9 +188,9 @@ it("machine hours bound an ungated op: 10h on an 8h/day machine spans two days",
       capacity
     })
   );
-  assertEquals(slot.start, utc("2026-01-05T08:00:00.000Z"));
+  expect(slot.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
   // 8h Monday (08–16) + 2h Tuesday (08–10) — pauses overnight, never a weekend
-  assertEquals(slot.end, utc("2026-01-06T10:00:00.000Z"));
+  expect(slot.end).toEqual(utc("2026-01-06T10:00:00.000Z"));
 });
 
 it("attended remainder accumulates on machine windows: 4h from 1h before close resumes next window", () => {
@@ -216,9 +213,9 @@ it("attended remainder accumulates on machine windows: 4h from 1h before close r
       busyByEmployee: new Map()
     })
   );
-  assertEquals(r.attendedEnd, utc("2026-01-05T15:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T15:00:00.000Z"));
   // 1h to close (16:00) + 3h into Tuesday's window (08:00–11:00)
-  assertEquals(r.end, utc("2026-01-06T11:00:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-06T11:00:00.000Z"));
 });
 
 it("a 24×7 member clipped to an 8h machine window works only machine hours", () => {
@@ -242,12 +239,12 @@ it("a 24×7 member clipped to an 8h machine window works only machine hours", ()
     })
   );
   // 8h Monday + 4h Tuesday — never overnight, despite the person being 24×7
-  assertEquals(r.segments.length, 2);
-  assertEquals(r.segments[0]?.startAt, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(r.segments[0]?.endAt, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(r.segments[1]?.startAt, utc("2026-01-06T08:00:00.000Z"));
-  assertEquals(r.segments[1]?.endAt, utc("2026-01-06T12:00:00.000Z"));
-  assertEquals(r.attendedEnd, utc("2026-01-06T12:00:00.000Z"));
+  expect(r.segments.length).toBe(2);
+  expect(r.segments[0]?.startAt).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(r.segments[0]?.endAt).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(r.segments[1]?.startAt).toEqual(utc("2026-01-06T08:00:00.000Z"));
+  expect(r.segments[1]?.endAt).toEqual(utc("2026-01-06T12:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-06T12:00:00.000Z"));
 });
 
 // --- attended windows, relay, lights-out (gated operations) -----------------
@@ -290,20 +287,20 @@ it("one person tends two machines — attended windows interleave, both run in p
 
   // Machine A runs 08:00-09:00; Sam is free from 08:05 so machine B runs
   // 08:05-09:05 — both machines live with one person
-  assertEquals(a.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(a.attendedEnd, utc("2026-01-05T08:05:00.000Z"));
-  assertEquals(a.end, utc("2026-01-05T09:00:00.000Z"));
-  assertEquals(b.start, utc("2026-01-05T08:05:00.000Z"));
-  assertEquals(b.attendedEnd, utc("2026-01-05T08:10:00.000Z"));
-  assertEquals(b.end, utc("2026-01-05T09:05:00.000Z"));
-  assertEquals(b.segments, [
+  expect(a.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(a.attendedEnd).toEqual(utc("2026-01-05T08:05:00.000Z"));
+  expect(a.end).toEqual(utc("2026-01-05T09:00:00.000Z"));
+  expect(b.start).toEqual(utc("2026-01-05T08:05:00.000Z"));
+  expect(b.attendedEnd).toEqual(utc("2026-01-05T08:10:00.000Z"));
+  expect(b.end).toEqual(utc("2026-01-05T09:05:00.000Z"));
+  expect(b.segments).toEqual([
     {
       employeeId: "emp-sam",
       startAt: utc("2026-01-05T08:05:00Z"),
       endAt: utc("2026-01-05T08:10:00Z")
     }
   ]);
-  assertEquals(b.wait?.resource, "operator");
+  expect(b.wait?.resource).toBe("operator");
 });
 
 it("relay: attended work hands off at the shift boundary", () => {
@@ -327,7 +324,7 @@ it("relay: attended work hands off at the shift boundary", () => {
   );
 
   // Sam 08-16, Dave 16-20 — continuous progress across the boundary
-  assertEquals(r.segments, [
+  expect(r.segments).toEqual([
     {
       employeeId: "emp-sam",
       startAt: utc("2026-01-05T08:00:00Z"),
@@ -339,7 +336,7 @@ it("relay: attended work hands off at the shift boundary", () => {
       endAt: utc("2026-01-05T20:00:00Z")
     }
   ]);
-  assertEquals(r.end, utc("2026-01-05T20:00:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-05T20:00:00.000Z"));
 });
 
 it("pause: single person, attended work spans two shifts, machine held across the gap", () => {
@@ -359,7 +356,7 @@ it("pause: single person, attended work spans two shifts, machine held across th
 
   // 8h Monday + 4h Tuesday; nobody booked overnight but the op (and machine
   // span) stretches across the gap
-  assertEquals(r.segments, [
+  expect(r.segments).toEqual([
     {
       employeeId: "emp-sam",
       startAt: utc("2026-01-05T08:00:00Z"),
@@ -371,8 +368,8 @@ it("pause: single person, attended work spans two shifts, machine held across th
       endAt: utc("2026-01-06T12:00:00Z")
     }
   ]);
-  assertEquals(r.end, utc("2026-01-06T12:00:00.000Z"));
-  assertEquals(r.attendedEnd, r.end);
+  expect(r.end).toEqual(utc("2026-01-06T12:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(r.end);
 });
 
 it("lights-out: the unattended remainder runs on calendar time overnight", () => {
@@ -392,9 +389,9 @@ it("lights-out: the unattended remainder runs on calendar time overnight", () =>
     })
   );
 
-  assertEquals(r.start, utc("2026-01-05T15:00:00.000Z"));
-  assertEquals(r.attendedEnd, utc("2026-01-05T15:05:00.000Z"));
-  assertEquals(r.end, utc("2026-01-06T11:05:00.000Z"));
+  expect(r.start).toEqual(utc("2026-01-05T15:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T15:05:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-06T11:05:00.000Z"));
 });
 
 it("zero attended hours: no person booked, machine-only placement", () => {
@@ -410,10 +407,10 @@ it("zero attended hours: no person booked, machine-only placement", () => {
     })
   );
 
-  assertEquals(r.segments, []);
-  assertEquals(r.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(r.end, utc("2026-01-05T10:00:00.000Z"));
-  assertEquals(r.wait, null);
+  expect(r.segments).toEqual([]);
+  expect(r.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-05T10:00:00.000Z"));
+  expect(r.wait).toBeNull();
 });
 
 it("no eligible people is an immediate conflict", () => {
@@ -427,8 +424,7 @@ it("no eligible people is an immediate conflict", () => {
     busyByEmployee: new Map()
   });
 
-  assert(isConflict(result));
-  assertEquals(result.conflict, "No qualified operator available");
+  expect(result).toEqual({ conflict: "No qualified operator available" });
 });
 
 it("cross-ability double-booking: a person busy via another booking is unavailable", () => {
@@ -458,8 +454,8 @@ it("cross-ability double-booking: a person busy via another booking is unavailab
     })
   );
 
-  assertEquals(r.start, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(r.wait, {
+  expect(r.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(r.wait).toEqual({
     resource: "operator",
     blockers: "queued behind J000009 (1 op)",
     ownJobAhead: false
@@ -487,8 +483,8 @@ it("machine busy blocks the attended start — attribution machine", () => {
     })
   );
 
-  assertEquals(r.start, utc("2026-01-05T10:00:00.000Z"));
-  assertEquals(r.wait, {
+  expect(r.start).toEqual(utc("2026-01-05T10:00:00.000Z"));
+  expect(r.wait).toEqual({
     resource: "machine",
     blockers: "queued behind J000009 (1 op)",
     ownJobAhead: false
@@ -528,8 +524,8 @@ it("interleaving: machine frees first, operator binds last — attribution follo
     })
   );
 
-  assertEquals(r.start, utc("2026-01-05T13:00:00.000Z"));
-  assertEquals(r.wait, {
+  expect(r.start).toEqual(utc("2026-01-05T13:00:00.000Z"));
+  expect(r.wait).toEqual({
     resource: "operator",
     blockers: "queued behind J000010 (1 op)",
     ownJobAhead: false
@@ -551,11 +547,10 @@ it("attended op conflicts when the machine is booked through the horizon", () =>
     busyByEmployee: new Map()
   });
 
-  assert(isConflict(result));
-  assertEquals(
-    result.conflict,
-    "No slot with both an open work center and a qualified operator available before 2026-01-19"
-  );
+  expect(result).toEqual({
+    conflict:
+      "No slot with both an open work center and a qualified operator available before 2026-01-19"
+  });
 });
 
 it("least-loaded available person takes over when the incumbent is absent", () => {
@@ -588,8 +583,8 @@ it("least-loaded available person takes over when the incumbent is absent", () =
     })
   );
 
-  assertEquals(r.segments.length, 1);
-  assertEquals(r.segments[0]?.employeeId, "emp-zoe");
+  expect(r.segments.length).toBe(1);
+  expect(r.segments[0]?.employeeId).toBe("emp-zoe");
 });
 
 // --- formatBlockingJobs -----------------------------------------------------
@@ -610,14 +605,13 @@ it("formatBlockingJobs groups by job and counts reservations", () => {
     interval("2026-01-05T14:00:00Z", "2026-01-05T16:00:00Z", "J000007")
   ];
 
-  assertEquals(
+  expect(
     formatBlockingJobs(
       reservations,
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-05T16:00:00Z")
-    ),
-    "queued behind J000001 (3 ops), J000007 (1 op)"
-  );
+    )
+  ).toBe("queued behind J000001 (3 ops), J000007 (1 op)");
 });
 
 it("formatBlockingJobs ignores untagged (own-job) intervals", () => {
@@ -626,14 +620,13 @@ it("formatBlockingJobs ignores untagged (own-job) intervals", () => {
     interval("2026-01-05T12:00:00Z", "2026-01-05T14:00:00Z", "J000002")
   ];
 
-  assertEquals(
+  expect(
     formatBlockingJobs(
       reservations,
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-05T16:00:00Z")
-    ),
-    "queued behind J000002 (1 op)"
-  );
+    )
+  ).toBe("queued behind J000002 (1 op)");
 });
 
 it("formatBlockingJobs treats touching intervals as non-overlapping", () => {
@@ -643,14 +636,13 @@ it("formatBlockingJobs treats touching intervals as non-overlapping", () => {
     interval("2026-01-05T16:00:00Z", "2026-01-05T18:00:00Z", "J000004")
   ];
 
-  assertEquals(
+  expect(
     formatBlockingJobs(
       reservations,
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-05T16:00:00Z")
-    ),
-    null
-  );
+    )
+  ).toBeNull();
 });
 
 it("formatBlockingJobs returns null for an empty region or no blockers", () => {
@@ -658,22 +650,20 @@ it("formatBlockingJobs returns null for an empty region or no blockers", () => {
     interval("2026-01-05T08:00:00Z", "2026-01-05T12:00:00Z", "J000005")
   ];
   // zero-width region (op started exactly when it could have)
-  assertEquals(
+  expect(
     formatBlockingJobs(
       tagged,
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-05T08:00:00Z")
-    ),
-    null
-  );
-  assertEquals(
+    )
+  ).toBeNull();
+  expect(
     formatBlockingJobs(
       [],
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-06T00:00:00Z")
-    ),
-    null
-  );
+    )
+  ).toBeNull();
 });
 
 it("formatBlockingJobs ranks by op count then job id, capping at 3", () => {
@@ -685,12 +675,13 @@ it("formatBlockingJobs ranks by op count then job id, capping at 3", () => {
     interval("2026-01-05T12:00:00Z", "2026-01-05T13:00:00Z", "J000001")
   ];
 
-  assertEquals(
+  expect(
     formatBlockingJobs(
       reservations,
       utc("2026-01-05T08:00:00Z"),
       utc("2026-01-05T16:00:00Z")
-    ),
+    )
+  ).toBe(
     "queued behind J000002 (2 ops), J000001 (1 op), J000003 (1 op), +1 more"
   );
 });
@@ -712,16 +703,16 @@ it("team: two members halve the labor, both booked on the same op", () => {
       team: { setupHours: 1, laborHours: 4, machineHours: 0 }
     })
   );
-  assertEquals(r.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(r.attendedEnd, utc("2026-01-05T11:00:00.000Z"));
-  assertEquals(r.end, utc("2026-01-05T11:00:00.000Z"));
+  expect(r.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T11:00:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-05T11:00:00.000Z"));
   // One overlapping segment per person covering the whole attended span
-  assertEquals(r.segments.length, 2);
+  expect(r.segments.length).toBe(2);
   for (const employeeId of ["bob", "carol"]) {
     const seg = r.segments.find((s) => s.employeeId === employeeId);
     assert(seg, `${employeeId} booked`);
-    assertEquals(seg!.startAt, utc("2026-01-05T08:00:00.000Z"));
-    assertEquals(seg!.endAt, utc("2026-01-05T11:00:00.000Z"));
+    expect(seg!.startAt).toEqual(utc("2026-01-05T08:00:00.000Z"));
+    expect(seg!.endAt).toEqual(utc("2026-01-05T11:00:00.000Z"));
   }
 });
 
@@ -742,11 +733,11 @@ it("team: single member matches the legacy attended result", () => {
       team: { setupHours: 1, laborHours: 4, machineHours: 0 }
     })
   );
-  assertEquals(team.start, legacy.start);
-  assertEquals(team.attendedEnd, legacy.attendedEnd);
-  assertEquals(team.end, legacy.end);
-  assertEquals(team.segments.length, 1);
-  assertEquals(team.segments[0]?.employeeId, "bob");
+  expect(team.start).toEqual(legacy.start);
+  expect(team.attendedEnd).toEqual(legacy.attendedEnd);
+  expect(team.end).toEqual(legacy.end);
+  expect(team.segments.length).toBe(1);
+  expect(team.segments[0]?.employeeId).toBe("bob");
 });
 
 it("team: rate drops when a member's shift ends mid-op", () => {
@@ -768,11 +759,11 @@ it("team: rate drops when a member's shift ends mid-op", () => {
       team: { setupHours: 0, laborHours: 6, machineHours: 0 }
     })
   );
-  assertEquals(r.attendedEnd, utc("2026-01-05T12:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T12:00:00.000Z"));
   const carol = r.segments.find((s) => s.employeeId === "carol");
-  assertEquals(carol!.endAt, utc("2026-01-05T10:00:00.000Z"));
+  expect(carol!.endAt).toEqual(utc("2026-01-05T10:00:00.000Z"));
   const bob = r.segments.find((s) => s.employeeId === "bob");
-  assertEquals(bob!.endAt, utc("2026-01-05T12:00:00.000Z"));
+  expect(bob!.endAt).toEqual(utc("2026-01-05T12:00:00.000Z"));
 });
 
 it("team: machine time is not compressed", () => {
@@ -792,8 +783,8 @@ it("team: machine time is not compressed", () => {
       team: { setupHours: 1, laborHours: 4, machineHours: 6 }
     })
   );
-  assertEquals(r.attendedEnd, utc("2026-01-05T11:00:00.000Z"));
-  assertEquals(r.end, utc("2026-01-05T15:00:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T11:00:00.000Z"));
+  expect(r.end).toEqual(utc("2026-01-05T15:00:00.000Z"));
 });
 
 it("team: a busy member joins the op when they free up", () => {
@@ -823,7 +814,7 @@ it("team: a busy member joins the op when they free up", () => {
       team: { setupHours: 0, laborHours: 4, machineHours: 0 }
     })
   );
-  assertEquals(r.attendedEnd, utc("2026-01-05T10:30:00.000Z"));
+  expect(r.attendedEnd).toEqual(utc("2026-01-05T10:30:00.000Z"));
   const carol = r.segments.find((s) => s.employeeId === "carol");
-  assertEquals(carol!.startAt, utc("2026-01-05T09:00:00.000Z"));
+  expect(carol!.startAt).toEqual(utc("2026-01-05T09:00:00.000Z"));
 });

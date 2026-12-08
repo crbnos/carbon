@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   Button,
@@ -24,7 +24,8 @@ import {
   useRouteDialog,
   VStack
 } from "@carbon/react";
-import { formatDate, redirect } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { LoaderFunctionArgs } from "react-router";
@@ -32,24 +33,21 @@ import { useLoaderData } from "react-router";
 import { Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { Confirm } from "~/components/Modals";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import Money from "~/components/Money";
+import { usePermissions } from "~/hooks";
 import { JournalEntryStatus } from "~/modules/accounting/ui/JournalEntries";
-import { getCharge } from "~/modules/invoicing/invoicing.service";
 import { ChargeStatus } from "~/modules/invoicing/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await requirePermissions(
-    request,
-    {
-      view: "invoicing"
-    }
-  );
+  const { client, companyId, companyGroupId, api } = await authorize(request, {
+    "invoicing.charges": "View"
+  });
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const charge = await getCharge(client, companyId, id);
+  const charge = await api.invoicing.getCharge({ id });
   if (charge.error || !charge.data) {
     throw redirect(
       path.to.charges,
@@ -206,10 +204,6 @@ export default function ChargeDetailRoute() {
   const dialog = useRouteDialog(path.to.charges);
   const permissions = usePermissions();
   const voidModal = useDisclosure();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: charge.currencyCode
-  });
-
   const accountLabel = (accountId: string | null) => {
     if (!accountId) return null;
     const account = accountsById[accountId];
@@ -246,7 +240,8 @@ export default function ChargeDetailRoute() {
   };
 
   const canVoid =
-    charge.status === "Posted" && permissions.can("update", "invoicing");
+    charge.status === "Posted" &&
+    permissions.has({ "invoicing.charges": "Edit" });
 
   return (
     <Drawer
@@ -286,7 +281,10 @@ export default function ChargeDetailRoute() {
                 <Trans>Amount</Trans>
               </dt>
               <dd className="tabular-nums">
-                {currencyFormatter.format(Number(charge.amount))}
+                <Money
+                  value={Number(charge.amount)}
+                  currency={charge.currencyCode}
+                />
               </dd>
 
               {charge.journalId && (
@@ -366,7 +364,10 @@ export default function ChargeDetailRoute() {
                         </Td>
                         <Td>{line.description ?? "—"}</Td>
                         <Td className="text-right tabular-nums">
-                          {currencyFormatter.format(Number(line.amount))}
+                          <Money
+                            value={Number(line.amount)}
+                            currency={charge.currencyCode}
+                          />
                         </Td>
                       </Tr>
                     ))

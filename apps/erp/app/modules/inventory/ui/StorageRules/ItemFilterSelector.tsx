@@ -13,6 +13,7 @@ import {
   ToggleGroup,
   ToggleGroupItem
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import { LuBox, LuDroplet, LuFilter, LuLayers, LuWrench } from "react-icons/lu";
@@ -44,7 +45,7 @@ function ItemTypesField() {
   const selected = value ?? [];
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel htmlFor={name}>
         <Trans>Item types</Trans>
       </FormLabel>
@@ -107,14 +108,14 @@ function MatchModeToggle() {
         <ToggleGroupItem
           value="any"
           aria-label={t`Match any (OR)`}
-          className="transition-[transform,color,box-shadow] active:scale-[0.96]"
+          className="transition-[scale,color,box-shadow] active:scale-[0.96]"
         >
           <Trans>OR</Trans>
         </ToggleGroupItem>
         <ToggleGroupItem
           value="all"
           aria-label={t`Match all (AND)`}
-          className="transition-[transform,color,box-shadow] active:scale-[0.96]"
+          className="transition-[scale,color,box-shadow] active:scale-[0.96]"
         >
           <Trans>AND</Trans>
         </ToggleGroupItem>

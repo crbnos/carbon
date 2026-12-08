@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { redirect, redirectExternal, safePath } from "./redirect";
+import {
+  keepRoutesParamOutOfPageUrl,
+  redirect,
+  redirectExternal,
+  safePath,
+  withoutRoutesParam
+} from "./redirect";
 
 const location = (response: Response) => response.headers.get("Location");
 
@@ -32,6 +38,39 @@ describe("redirect", () => {
   it.each(OFF_ORIGIN)("sends %s to the home page", (_label, to) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(location(redirect(to))).toBe("/");
+  });
+
+  it.each([
+    ["alone", "/x/a?_routes=root%2Croutes%2Fx", "/x/a"],
+    ["among others", "/x/a?tab=b&_routes=root&c=d#e", "/x/a?tab=b&c=d#e"],
+    ["repeated, and encoded", "/x/a?_routes=r&b=c&%5Froutes=s", "/x/a?b=c"],
+    ["split by a tab", "/x/a?_rou\ttes=r", "/x/a"],
+    [
+      "leaving the rest as written",
+      "/x/a?index&filter=a:b%20c&q=%E0%A4&_routes=r",
+      "/x/a?index&filter=a:b%20c&q=%E0%A4"
+    ],
+    [
+      "on a path that parses to //host",
+      "/.//evil.com?_routes=x",
+      "/.//evil.com"
+    ]
+  ])("drops React Router's _routes param: %s", (_label, to, expected) => {
+    expect(location(redirect(to))).toBe(expected);
+  });
+
+  it("leaves a query without _routes as it was written", () => {
+    const to = "/x/a?filter=a:b&index&redirectTo=%2Fx%3F_routes%3Droot";
+    expect(location(redirect(to))).toBe(to);
+  });
+
+  it.each([
+    ["a newline", "/x\n/a", "/x/a"],
+    ["a character outside Latin-1", "/x/a?q=日本", "/x/a?q=%E6%97%A5%E6%9C%AC"],
+    ["an emoji", "/x/😀", "/x/%F0%9F%98%80"],
+    ["a lone surrogate", "/x/\ud83d", "/x/%EF%BF%BD"]
+  ])("encodes a target holding %s", (_label, to, expected) => {
+    expect(location(redirect(to))).toBe(expected);
   });
 
   it("keeps the status and headers it is given", () => {
@@ -72,5 +111,54 @@ describe("safePath", () => {
 
   it.each(OFF_ORIGIN)("falls back for %s", (_label, to) => {
     expect(safePath(to, "/x")).toBe("/x");
+  });
+});
+
+describe("withoutRoutesParam", () => {
+  it.each([
+    ["no query", "/x/a"],
+    ["_routes only in the hash", "/x/a#b?_routes=r"],
+    ["a longer name", "/x/a?my_routes=r&_routes2=s"]
+  ])("leaves a path with %s alone", (_label, path) => {
+    expect(withoutRoutesParam(path)).toBe(path);
+  });
+});
+
+describe("keepRoutesParamOutOfPageUrl", () => {
+  const at = (path: string) => {
+    const { origin, pathname, search, hash } = new URL(path, "https://erp");
+    return { origin, pathname, search, hash };
+  };
+  const page = (path: string) => {
+    const replaceState = vi.fn();
+    const addEventListener = vi.fn();
+    const state = { key: "k", idx: 2 };
+    const fake = {
+      location: at(path),
+      history: { state, replaceState },
+      addEventListener
+    };
+    vi.stubGlobal("window", fake);
+    keepRoutesParamOutOfPageUrl();
+    return { fake, state, replaceState, addEventListener };
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("cleans the URL the page loads on, keeping the router's history state", () => {
+    const { state, replaceState } = page("/x/a?tab=b&_routes=root#c");
+    expect(replaceState.mock.calls).toEqual([
+      [state, "", "https://erp/x/a?tab=b#c"]
+    ]);
+  });
+
+  it("cleans an entry that Back returns to", () => {
+    const { fake, state, replaceState, addEventListener } = page("/x/a");
+    expect(replaceState).not.toHaveBeenCalled();
+    fake.location = at("/x/b?_routes=root");
+    const [event, listener] = addEventListener.mock.calls[0]!;
+    expect(event).toBe("popstate");
+    listener();
+    expect(replaceState.mock.calls).toEqual([[state, "", "https://erp/x/b"]]);
   });
 });

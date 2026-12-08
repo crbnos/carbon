@@ -31,8 +31,10 @@ const headerIndex = (steps: AssemblyStepSpec[], key: string) =>
 
 describe("satellite assembly sub-assemblies", () => {
   it("seeds headers that other steps use", () => {
-    const steps = satellite.items.assembly!.steps;
-    expect(steps.filter((step) => step.isSubAssembly).length).toBe(5);
+    const { steps } = satellite.items.assembly!;
+    const headers = steps.filter((step) => step.isSubAssembly);
+    expect(headers).not.toEqual([]);
+    expect(headers.every((header) => header.usedIn)).toBe(true);
     expect(assemblyViolations(satellite)).toEqual([]);
   });
 

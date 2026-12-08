@@ -126,6 +126,31 @@ describe("findPrintedText", () => {
     expect(at(19, 0)).toBe("terms:termsAndConditions");
   });
 
+  it("finds a text with a line break on each of its lines", () => {
+    const broken = printedTexts(
+      "purchaseOrder",
+      blocks.map((block) =>
+        block.type === "terms"
+          ? { ...block, text: { termsAndConditions: "Terms\n\nand more" } }
+          : block
+      ),
+      {}
+    );
+    const lines: PageRun[][] = [
+      ...page.slice(0, 18),
+      line("TERMS"),
+      line("AND MORE"),
+      line("Goods remain the property of the buyer.")
+    ];
+    const hit = (lineIndex: number) => {
+      const found = findPrintedText(lines, { line: lineIndex, run: 0 }, broken);
+      return found && `${found.scope}:${found.key}`;
+    };
+    expect(hit(18)).toBe("terms:termsAndConditions");
+    expect(hit(19)).toBe("terms:termsAndConditions");
+    expect(hit(20)).toBe("terms:termsAndConditions");
+  });
+
   it("points a value outside a table at the label or heading before it", () => {
     expect(at(4, 2)).toBe("parties:supplierTaxId");
     expect(at(3, 0)).toBe("parties:supplier");
@@ -643,6 +668,37 @@ describe("a click near a text it did not print", () => {
     expect(open(0)).toEqual({ scope: "notes", key: "notes", exact: true });
     expect(open(1)).toEqual({ scope: "notes", key: "notes", exact: false });
     expect(open(2)).toEqual({ scope: "shared", key: "content", exact: false });
+  });
+});
+
+describe("a click on a value a document prints as recorded", () => {
+  it("says the value cannot change, and its label still opens", () => {
+    const texts: PrintedText[] = [
+      {
+        scope: "recordIdentification",
+        key: "item",
+        text: "Item",
+        kind: "field"
+      }
+    ];
+    const lines = [line("Item", ["SAT-1000 Smallsat Bus", 30])];
+    const open = (run: number) =>
+      resolveClick(
+        { lines, at: { line: 0, run }, top: 0.3, pageNumber: 1, file: "a.pdf" },
+        "productionRecord",
+        texts
+      );
+    expect(open(0)).toEqual({
+      scope: "recordIdentification",
+      key: "item",
+      exact: true
+    });
+    expect(open(1)).toEqual({
+      scope: "recordIdentification",
+      key: "item",
+      exact: false,
+      recordedValue: true
+    });
   });
 });
 

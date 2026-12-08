@@ -3,17 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Checkbox, cn, PrefetchLink } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { LuPaperclip } from "react-icons/lu";
 import { DateTime } from "~/components";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
+import { StepFileThumbnails } from "~/components/StepFileThumbnails";
 import { usePeople } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
+import type { ActivityStepRecord } from "./stepRecords";
 import type { StepRecord } from "./utils";
 
-type Props = { records: StepRecord[]; jobId?: string | null };
+type Props = { records: ActivityStepRecord[]; jobId?: string | null };
 
 export function StepRecordsList({ records, jobId }: Props) {
   const numberFormatter = useNumberFormatter();
@@ -52,6 +53,9 @@ export function StepRecordsList({ records, jobId }: Props) {
               </span>
             </div>
             <div className="text-[0.625rem] text-muted-foreground/70 mt-0.5 truncate flex items-center gap-1.5">
+              {r.outputSerial && (
+                <span className="font-mono">{r.outputSerial}</span>
+              )}
               {r.operationDescription && (
                 <span className="truncate">{r.operationDescription}</span>
               )}
@@ -80,6 +84,12 @@ export function StepRecordsList({ records, jobId }: Props) {
               </PrefetchLink>
             ) : (
               <div className="py-1.5 first:pt-0 last:pb-0">{body}</div>
+            )}
+            {/* Outside the link: each photo is its own button. */}
+            {r.files && r.files.length > 0 && (
+              <div className="pb-1.5">
+                <StepFileThumbnails files={r.files} compact />
+              </div>
             )}
           </li>
         );
@@ -161,20 +171,6 @@ function StepValue({
     case "Inspection":
       return (
         <span className="inline-flex items-center gap-1.5">
-          {record.value && (
-            <a
-              href={getPrivateUrl(record.value)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <LuPaperclip className="size-3" aria-hidden />
-              <span className="sr-only">
-                <Trans>Inspection file</Trans>
-              </span>
-            </a>
-          )}
           <Checkbox
             checked={record.booleanValue ?? false}
             disabled

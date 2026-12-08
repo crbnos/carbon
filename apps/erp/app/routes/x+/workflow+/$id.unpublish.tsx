@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import type { ActionFunctionArgs } from "react-router";
@@ -12,13 +12,15 @@ import { unpublishWorkflow } from "~/modules/workflows/workflows.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// The one route both the list row menu and the builder button post to, so there is
-// exactly one place that has to remember to re-sync the trigger rows. It carries no
-// body: clearing the published version is the whole operation.
+/**
+ * The one route both the list row menu and the builder button post to, so there is
+ * exactly one place that has to remember to re-sync the trigger rows. It carries no
+ * body: clearing the published version is the whole operation.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "workflows"
+  const { client, companyId, userId } = await authorize(request, {
+    "workflows.workflows": "Edit"
   });
   await requireFeature({
     request,

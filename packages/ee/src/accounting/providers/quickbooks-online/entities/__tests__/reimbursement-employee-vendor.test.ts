@@ -10,7 +10,6 @@ import {
 import type { ReimbursementSource } from "../../../../core/reimbursement-source";
 import { AccountingApiError } from "../../../../core/utils";
 import type { Qbo } from "../../models";
-import { buildQboRequestId } from "../../provider";
 import { QboReimbursementSyncer } from "../reimbursement";
 
 // The JIT employee Vendor is created in one call and mapped in a SEPARATE
@@ -105,7 +104,9 @@ describe("QBO employee-vendor JIT create", () => {
     expect(vendorId).toBe("vend_9");
     expect(createVendor).toHaveBeenCalledWith(
       expect.objectContaining({ DisplayName: DISPLAY_NAME }),
-      buildQboRequestId("company-1", "employee-vendor", "emp_1")
+      // sha256("company-1:employee-vendor:emp_1"); the provider cuts it to
+      // QBO's 50-character requestid cap
+      "a0ff4098575e97794eefb27d433c5e1411704702743becd457b96eb8a7d521e6"
     );
     // The mapping the next attempt reads instead of creating again.
     expect(employeeVendorMapping("emp_1")).toBe("vend_9");

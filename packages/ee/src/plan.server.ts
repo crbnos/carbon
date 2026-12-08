@@ -3,19 +3,21 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import {
-  CarbonEdition,
-  error,
-  INTEGRATION_EARLY_ACCESS_USER_IDS,
-  STRIPE_BYPASS_COMPANY_IDS
-} from "@carbon/auth";
-import {
   getCompanyPlanId,
   isCarbonOwnedCompany
 } from "@carbon/auth/company.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
+// `@carbon/env`, not the `@carbon/auth` barrel: that one brings React and the
+// form kit into every module the plan gate guards.
+import {
+  CarbonEdition,
+  INTEGRATION_EARLY_ACCESS_USER_IDS,
+  STRIPE_BYPASS_COMPANY_IDS
+} from "@carbon/env";
 import { flags } from "@carbon/env/flags.server";
-import { Edition, normalizePlanId, Plan, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition, normalizePlanId, Plan } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   defaultUpgradeMessage,
@@ -147,10 +149,10 @@ export async function requirePlan({
   ) {
     throw redirect(
       redirectTo,
-      await flash(
-        request,
-        error(null, message ?? defaultUpgradeMessage(requirement))
-      )
+      await flash(request, {
+        success: false,
+        message: message ?? defaultUpgradeMessage(requirement)
+      })
     );
   }
 }
@@ -188,12 +190,10 @@ export async function requireFeature({
 
   throw redirect(
     redirectTo,
-    await flash(
-      request,
-      error(
-        null,
+    await flash(request, {
+      success: false,
+      message:
         message ?? defaultUpgradeMessage(resolveRequirement(spec as GateSpec))
-      )
-    )
+    })
   );
 }

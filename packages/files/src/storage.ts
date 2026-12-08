@@ -14,6 +14,7 @@
  *   await storage(client).from("public").upload(path, file);
  */
 
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   type DownloadResult,
   type FileObject,
@@ -30,9 +31,11 @@ import {
  * longer exists.
  */
 export const PRIVATE_PREVIEW_ALIAS = "private";
-// Ephemeral staging for uploads too big for a company bucket's per-object cap
-// (raw CAD, backup archives). 2.5 GB cap; stale objects are pruned by the
-// scheduled cleanup job. Object keys start with the companyId segment.
+/**
+ * Ephemeral staging for uploads too big for a company bucket's per-object cap
+ * (raw CAD, backup archives). 2.5 GB cap; stale objects are pruned by the
+ * scheduled cleanup job. Object keys start with the companyId segment.
+ */
 export const TEMP_STAGING_BUCKET = "temp-staging";
 export const COMPANY_BUCKET_FILE_SIZE_LIMIT = 52428800; // 50 MB
 
@@ -61,6 +64,47 @@ export const hasCompanyPrivateObjectPathPrefix = (
   const bucket = normalizeStorageSegment(companyId);
   return bucket ? objectPath.startsWith(`${bucket}/`) : false;
 };
+
+/**
+ * Who may read `/file/preview/<bucket>/<path>`, which both apps serve as the
+ * service role, so this is the whole gate. `path` has passed
+ * `isUnsafeStoragePath`.
+ *
+ * `company`: serve it from the caller's own company bucket. `shared`: from
+ * `bucket` as named. Anything else is refused.
+ */
+export function previewFileAccess({
+  companyId,
+  bucket,
+  path
+}: {
+  companyId: string;
+  bucket: string;
+  path: string;
+}): "company" | "shared" | "foreignPath" | "foreignBucket" {
+  // The companyId as a full path segment (prefix or slash-bounded), not a loose
+  // substring: `.includes(companyId)` lets `<otherCo>/.../<yourCompanyId>.pdf`
+  // serve another company's private file.
+  const decodedPath = decodeURIComponent(path);
+  if (
+    !decodedPath.startsWith(`${companyId}/`) &&
+    !decodedPath.includes(`/${companyId}/`)
+  ) {
+    return "foreignPath";
+  }
+  if (
+    bucket === getCompanyPrivateBucket(companyId) ||
+    bucket === PRIVATE_PREVIEW_ALIAS
+  ) {
+    return "company";
+  }
+  // Any other bucket id would be another tenant's private bucket. The path
+  // check alone is not enough: a slash-bounded match allows
+  // `<otherCo>/x/<yourCo>/file`.
+  return bucket === "public" || bucket === TEMP_STAGING_BUCKET
+    ? "shared"
+    : "foreignBucket";
+}
 
 // A well-formed key stops changing after one decode (a key cannot hold a
 // literal `%`), so anything still decoding after this many passes is refused.
@@ -109,18 +153,25 @@ export function isUnsafeStoragePath(path: string): boolean {
 /**
  * A caller-supplied file name made safe to use as the LAST segment of an
  * object key: the basename only (anything before a `/` or `\` is dropped),
- * trimmed, with `?`, `#` and `%` removed ("Drawing #3.pdf" → "Drawing 3.pdf",
- * the same result `stripSpecialCharacters` gives). Null when nothing usable is
- * left or the name fails `isUnsafeStoragePath`.
+ * trimmed, accents folded to plain letters, keeping only the characters
+ * `stripSpecialCharacters` keeps ("Drawing #3.pdf" → "Drawing 3.pdf",
+ * "Révision — été.pdf" → "Revision ete.pdf"). Null when no name is left
+ * before the extension ("図面.pdf") or the name fails `isUnsafeStoragePath`.
  */
 export function safeStorageFileName(name: string): string | null {
-  // `?` / `#` would end the key at that character and `%` would be decoded
-  // into a different key, so they are dropped rather than refusing the upload.
-  const base = (name.split(/[/\\]/).pop() ?? "")
-    .replace(/[?#%]/g, "")
+  // Storage refuses a key with any other character ("Invalid key"), and `?`,
+  // `#` and `%` would change which key the URL names, so they are dropped
+  // rather than refusing the upload. A name with nothing left but its
+  // extension is refused: every such file would share the key ".pdf", and an
+  // upsert would replace one with the next.
+  const plain = (name.split(/[/\\]/).pop() ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "");
+  const base = stripSpecialCharacters(plain)
     .replace(/\s{2,}/g, " ")
     .trim();
-  if (!base || isUnsafeStoragePath(base)) return null;
+  const stem = base.replace(/\.[^.]*$/, "").trim();
+  if (!stem || isUnsafeStoragePath(base)) return null;
   return base;
 }
 

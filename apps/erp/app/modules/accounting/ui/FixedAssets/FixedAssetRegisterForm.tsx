@@ -15,7 +15,8 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { DatePicker, Number, Submit } from "~/components/Form";
@@ -49,6 +50,7 @@ const FixedAssetRegisterForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "fixedAsset.register")}
             validator={fixedAssetRegisterValidator}
             method="post"
             fetcher={fetcher}
@@ -100,7 +102,9 @@ const FixedAssetRegisterForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("update", "accounting")}>
+                <Submit
+                  isDisabled={!permissions.has({ "accounting.assets": "Edit" })}
+                >
                   <Trans>Register</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={() => onClose?.()}>

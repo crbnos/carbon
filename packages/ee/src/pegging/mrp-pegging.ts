@@ -12,7 +12,7 @@ import {
   EPSILON,
   equals,
   round
-} from "@carbon/utils";
+} from "@carbon/database/precision";
 import { parseDate } from "@internationalized/date";
 
 export type PegSupplyType = "Purchase Order Line" | "Job" | "Planning Action";

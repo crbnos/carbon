@@ -8,16 +8,8 @@ import {
   type AxiosRequestConfig,
   type AxiosResponse
 } from "axios";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MountClient } from "./client";
-
-// Import-safety: @carbon/auth builds a Supabase client at import.
-vi.hoisted(() => {
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-});
-
-afterAll(() => vi.unstubAllEnvs());
 
 const COMPANY_ID = "company_1";
 

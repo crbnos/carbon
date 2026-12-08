@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { imageTransformErrorMessage, isUnsafeStoragePath } from "../storage";
@@ -186,6 +187,79 @@ export async function prepareImageUpload(
     return new File([blob], replaceExtension(file.name, jpeg ? "jpg" : "png"), {
       type: blob.type || (jpeg ? "image/jpeg" : "image/png")
     });
+  }
+}
+
+/**
+ * The size that fits `width` x `height` inside `maxDimension` on its long edge,
+ * keeping the aspect. Null when it already fits: a photo is never enlarged.
+ */
+export function fitWithin(
+  width: number,
+  height: number,
+  maxDimension: number
+): { width: number; height: number } | null {
+  const longEdge = Math.max(width, height);
+  if (longEdge <= maxDimension) return null;
+  const scale = maxDimension / longEdge;
+  return {
+    width: Math.max(1, round(width * scale, 0, RoundingMode.HalfUp)),
+    height: Math.max(1, round(height * scale, 0, RoundingMode.HalfUp))
+  };
+}
+
+/**
+ * Shrink a photo in the browser so its long edge is at most `maxDimension`,
+ * as JPEG. The browser decodes it, so the EXIF orientation of a phone photo is
+ * applied to the pixels (the jSquash decoder ignores it, which stored portrait
+ * photos sideways). A JPEG that already fits keeps its bytes. On any failure,
+ * or outside a browser, the original file is returned: a full-size photo beats
+ * a lost one.
+ */
+export async function downscalePhoto(
+  file: File,
+  maxDimension: number
+): Promise<File> {
+  if (
+    typeof createImageBitmap !== "function" ||
+    typeof document === "undefined"
+  ) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image"
+    });
+    try {
+      const size = fitWithin(bitmap.width, bitmap.height, maxDimension);
+      if (!size && file.type === "image/jpeg") return file;
+      const target = size ?? { width: bitmap.width, height: bitmap.height };
+      const canvas = document.createElement("canvas");
+      canvas.width = target.width;
+      canvas.height = target.height;
+      const context = canvas.getContext("2d");
+      if (!context) return file;
+      // JPEG has no alpha: flatten onto white, as the upload pipeline does.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, target.width, target.height);
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, 0, 0, target.width, target.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.85)
+      );
+      // Free the backing store now: iOS Safari caps total canvas memory and
+      // reclaims a dropped canvas late, so a run of photos can exhaust it.
+      canvas.width = 0;
+      canvas.height = 0;
+      if (!blob) return file;
+      return new File([blob], replaceExtension(file.name, "jpg"), {
+        type: "image/jpeg"
+      });
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return file;
   }
 }
 

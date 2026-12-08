@@ -7,10 +7,13 @@ import { activeJobStatuses, fetchAllFromTable } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { runLocationSchedule } from "@carbon/planning";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
+import { sql } from "kysely";
 import { z } from "zod";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
+import { downtimeRecheckEvents } from "./downtime-rechecks";
 import {
   processesOfWorkCenters,
   workCentersOnShift
@@ -36,6 +39,8 @@ type NewlyLateJob = {
 
 type LocationRegenResult = {
   locationId: string;
+  /** A newer run already saved the location: nothing written, nothing late. */
+  skipped: boolean;
   jobsScheduled: number;
   conflictsDetected: number;
   newlyLate: NewlyLateJob[];
@@ -286,39 +291,36 @@ export const markScheduleStaleFunction = inngest.createFunction(
       return null; // company-wide (location, reorder, or no way to scope)
     });
 
-    return await step.run("stamp-affected-jobs", async () => {
+    const stamp = await step.run("stamp-affected-jobs", async () => {
       if (affectedJobIds !== null && affectedJobIds.length === 0) {
         return { stamped: 0, scope: "none" };
       }
 
-      const stamp = {
-        scheduleOutdatedReason: reason,
-        scheduleOutdatedAt: new Date().toISOString()
-      };
-
-      // Chunk the .in() filter (thousands of affected jobs would exceed
-      // PostgREST's URL limits in a single filter)
+      // Chunk the id list (thousands of affected jobs in one statement would
+      // be one huge parameter list)
       const jobIdChunks: (string[] | null)[] =
         affectedJobIds !== null
           ? chunkArray(affectedJobIds, IN_FILTER_CHUNK_SIZE)
           : [null];
 
+      // Stamped on the database clock: a schedule run compares the mark with
+      // its own start, read from the same clock (`runStartedAt`).
+      const db = getJobDatabaseClient();
       let stamped = 0;
       for (const jobIdChunk of jobIdChunks) {
-        let update = serviceRole
-          .from("job")
-          .update(stamp)
-          .eq("companyId", companyId)
-          .in("status", [...activeJobStatuses]);
-        if (jobIdChunk !== null) {
-          update = update.in("id", jobIdChunk);
-        }
-        const result = await update.select("id");
-
-        if (result.error) {
-          throw new Error(`Failed to stamp jobs: ${result.error.message}`);
-        }
-        stamped += result.data?.length ?? 0;
+        const result = await db
+          .updateTable("job")
+          .set({
+            scheduleOutdatedReason: reason,
+            scheduleOutdatedAt: sql<string>`now()`
+          })
+          .where("companyId", "=", companyId)
+          .where("status", "in", [...activeJobStatuses])
+          .$if(jobIdChunk !== null, (query) =>
+            query.where("id", "in", jobIdChunk ?? [])
+          )
+          .executeTakeFirst();
+        stamped += Number(result.numUpdatedRows);
       }
 
       return {
@@ -326,8 +328,75 @@ export const markScheduleStaleFunction = inngest.createFunction(
         scope: affectedJobIds === null ? "company" : "scoped"
       };
     });
+
+    // A machine still down when its dispatch's planned end passes stays down
+    // (`staysDownPastPlannedEnd`), but no write happens at that instant. Book
+    // this change again for then, so the work center re-plans when it does.
+    if (kind === "work-center" && entityId) {
+      const rechecks = await step.run("find-downtime-rechecks", () =>
+        downtimeRechecks(serviceRole, companyId, entityId)
+      );
+      if (rechecks.length > 0) {
+        await step.sendEvent("book-downtime-rechecks", rechecks);
+      }
+      return { ...stamp, downtimeRechecks: rechecks.length };
+    }
+
+    return stamp;
   }
 );
+
+/**
+ * The rechecks to book for a work center (`downtimeRecheckEvents`): reads the
+ * company's open offline dispatches whose planned end is still ahead, and
+ * which of them take this work center down through the join table.
+ */
+async function downtimeRechecks(
+  serviceRole: ReturnType<typeof getCarbonServiceRole>,
+  companyId: string,
+  workCenterId: string
+) {
+  const dispatches = await serviceRole
+    .from("maintenanceDispatch")
+    .select(
+      "id, workCenterId, plannedEndTime, actualEndTime, status, oeeImpact"
+    )
+    .eq("companyId", companyId)
+    .eq("takesWorkCenterOffline", true)
+    .not("status", "in", '("Completed","Cancelled")')
+    .is("actualEndTime", null)
+    .gt("plannedEndTime", datetime.timestamp());
+  if (dispatches.error) {
+    throw new Error(
+      `Failed to read open maintenance dispatches: ${dispatches.error.message}`
+    );
+  }
+  if (dispatches.data.length === 0) return [];
+
+  const joined = await serviceRole
+    .from("maintenanceDispatchWorkCenter")
+    .select("maintenanceDispatchId")
+    .eq("companyId", companyId)
+    .eq("workCenterId", workCenterId)
+    .in(
+      "maintenanceDispatchId",
+      dispatches.data.map((d) => d.id)
+    );
+  if (joined.error) {
+    throw new Error(
+      `Failed to read the work centers of maintenance dispatches: ${joined.error.message}`
+    );
+  }
+
+  return downtimeRecheckEvents({
+    companyId,
+    workCenterId,
+    dispatches: dispatches.data,
+    joinedDispatchIds: new Set(
+      joined.data.map((row) => row.maintenanceDispatchId)
+    )
+  });
+}
 
 /**
  * Reactive replanning, part 2 — WAVE (debounced, per company).
@@ -354,9 +423,10 @@ export const scheduleReplanWaveFunction = inngest.createFunction(
       period: "30s",
       timeout: "10m"
     },
-    // env scope + the shared "schedule:" key serializes this per company so a
-    // wave and a user-triggered regen never run concurrently for one company
-    // and double-book capacity
+    // env scope + the "schedule:" key serializes waves per company. A
+    // user-triggered regen runs in-process in the ERP and does not share this
+    // key: the location write's advisory lock (persistLocationWrites)
+    // serializes the two writers for one location.
     concurrency: {
       limit: 1,
       scope: "env",
@@ -455,7 +525,11 @@ export const scheduleReplanWaveFunction = inngest.createFunction(
       (sum, r) => sum + (r.conflictsDetected ?? 0),
       0
     );
-    const newlyLate = results.flatMap((r) => r.newlyLate ?? []);
+    // A skipped run wrote nothing, so it has no newly-late jobs to report
+    // (it returns none); the run that saved reported its own.
+    const newlyLate = results.flatMap((r) =>
+      r.skipped ? [] : (r.newlyLate ?? [])
+    );
 
     // One digest per assignee for the jobs this wave flipped to projected-late.
     // Unassigned jobs are skipped in v1 (they still get badges/flags). This is
@@ -484,6 +558,7 @@ export const scheduleReplanWaveFunction = inngest.createFunction(
 
     return {
       locations: locationIds.length,
+      locationsSkipped: results.filter((r) => r.skipped).length,
       jobsScheduled,
       conflictsDetected,
       newlyLate: newlyLate.length

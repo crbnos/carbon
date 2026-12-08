@@ -7,7 +7,7 @@ then the decision behind each. Evidence lives in `activepieces-integration-findi
 
 v1 shipped integrations as a node kind with `outputs: { result: t.string }` — the JSON the
 piece returned, as one string. That was a deliberate, documented non-goal
-(`.claude/rules/workflow-integrations.md`: *"mapping a piece's output schema"*), and it was
+(`packages/jobs/src/workflows/docs/workflow-integrations.md`: *"mapping a piece's output schema"*), and it was
 the right call to ship on.
 
 The consequence is that **a workflow can call a vendor but cannot use the answer.** "Get all

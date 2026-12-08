@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getLabelSizeLabel, type LabelSize, round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
+import { getLabelSizeLabel, type LabelSize } from "@carbon/utils/labels";
 import { getZplLabelGeometry, zplFieldData, zplLabelHeader } from "./utils";
 
 /** A printer's test label: its size, its dpi and when it was sent. */

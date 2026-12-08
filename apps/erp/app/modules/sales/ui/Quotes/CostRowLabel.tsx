@@ -5,8 +5,10 @@
 import { cn, TruncatedTooltipText } from "@carbon/react";
 import type { ReactNode } from "react";
 
-// First column of the quote line Costing / Pricing grids. Wide enough for the
-// label and its badge; anything longer ellipsizes instead of wrapping.
+/**
+ * First column of the quote line Costing / Pricing grids. Wide enough for the
+ * label and its badge; anything longer ellipsizes instead of wrapping.
+ */
 export const costRowLabelCellClass =
   "min-w-[280px] w-[300px] max-w-[300px] border-r border-border";
 

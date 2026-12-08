@@ -4,7 +4,7 @@
 
 import type { AvatarProps as AvatarBaseProps } from "@carbon/react";
 import { Avatar as AvatarBase } from "@carbon/react";
-import { avatarSrc } from "@carbon/utils";
+import { avatarSrc } from "@carbon/utils/avatar";
 import { forwardRef } from "react";
 import { getStoragePath } from "~/utils/path";
 

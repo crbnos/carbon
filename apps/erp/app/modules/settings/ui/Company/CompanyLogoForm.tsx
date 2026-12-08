@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { SUPABASE_URL, useCarbon } from "@carbon/auth";
-import { getCompanyPrivateBucket } from "@carbon/files";
+import { getCompanyPrivateBucket, safeStorageFileName } from "@carbon/files";
 import {
   IMAGE_UPLOAD_MIME_TYPES,
   isHeic,
@@ -68,7 +68,7 @@ const CompanyLogoForm = ({ company, target }: CompanyLogoFormProps) => {
 
   const getLogoPath = (file: File) => {
     return `${company.id}/logos/${ROLE_BY_TARGET[target]}/${nanoid()}/${
-      file.name
+      safeStorageFileName(file.name) ?? "logo"
     }`;
   };
 
@@ -93,7 +93,9 @@ const CompanyLogoForm = ({ company, target }: CompanyLogoFormProps) => {
     if (logo.size > maxSizeBytes) {
       toast.error(
         t`File size exceeds ${maxSizeMB}MB limit. Current size: ${(
-          logo.size / 1024 / 1024
+          logo.size /
+          1024 /
+          1024
         ).toFixed(2)}MB`
       );
       return;

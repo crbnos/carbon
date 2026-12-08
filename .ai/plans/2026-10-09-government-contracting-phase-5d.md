@@ -42,7 +42,7 @@ The spec leaves these points open. The plan decides them, and Task 15 records th
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/projects-system.md` and `.claude/rules/government-contracting.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `apps/erp/app/modules/projects/docs/projects-system.md` and `apps/erp/app/modules/projects/docs/government-contracting.md` before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - Never use JavaScript `Date`. Use `@internationalized/date` and the `datetime` helpers in `@carbon/utils`.
@@ -557,8 +557,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 **Depends on:** 1–14
 **Files:**
-- Modify: `.claude/rules/government-contracting.md` — an *R&D tax* section, and `packages/utils/src/rd-tax.ts` in `paths:`
-- Modify: `.claude/rules/projects-system.md`, `apps/erp/app/modules/projects/AGENTS.md`
+- Modify: `apps/erp/app/modules/projects/docs/government-contracting.md` — an *R&D tax* section, and `packages/utils/src/rd-tax.ts` in `paths:`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`, `apps/erp/app/modules/projects/AGENTS.md`
 - Modify: `docs/content/docs/reference/government-contracting.mdx` — an R&D tax section
 - Modify: `.ai/specs/implemented/2026-10-09-government-contracting.md`
 

@@ -7,7 +7,7 @@
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useIdle } from "./useIdle";
 
 const HOUR = 60 * 60 * 1000;
@@ -46,12 +46,6 @@ function mount(startedAt?: number, onIdle?: () => void, serverNow?: number) {
     )
   );
 }
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 beforeEach(() => {
   vi.useFakeTimers();

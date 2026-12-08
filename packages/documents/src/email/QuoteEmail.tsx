@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { getAppUrl } from "@carbon/env";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Body, Column, Img, Preview, Row, Section, Text } from "react-email";
 import type { CompanySettings, Email } from "../types";
 import { getQuoteDisplayId } from "../utils/quote";

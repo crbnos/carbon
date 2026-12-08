@@ -41,6 +41,7 @@ import {
   completeOperation,
   enqueueSyncOperation,
   failOperation,
+  getAttemptedEntityIds,
   getJournalEntrySyncEntityId,
   getJournalPostingPolicyDecision,
   insertTerminalSyncOperation,
@@ -69,7 +70,7 @@ import {
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -894,7 +895,13 @@ export function getSyncOperationCloseDecision(
   }
 
   if (syncResult.status === "skipped") {
-    if (syncResult.remoteId) {
+    // A skipped push that names its remote copy is already represented; a
+    // skipped pull is only when it is linked to a Carbon record (a pull always
+    // carries the remote id, even when nothing was imported).
+    if (
+      syncResult.remoteId &&
+      (operation.direction === "push-to-accounting" || syncResult.localId)
+    ) {
       return { outcome: "completed", externalId: syncResult.remoteId };
     }
     return {
@@ -1030,6 +1037,7 @@ export async function drainSyncOperations(args: {
         await failOperation(args.client, {
           id: operation.id,
           companyId: operation.companyId,
+          attemptCount: operation.attemptCount,
           errorCode: "ATTEMPTS_EXHAUSTED",
           errorMessage: `Sync was attempted ${operation.attemptCount} times without reaching a terminal outcome; parked as Failed — retry manually once the underlying issue is fixed`
         });
@@ -1050,6 +1058,22 @@ export async function drainSyncOperations(args: {
       const { entityType, direction } = first;
 
       try {
+        // Only an entity an earlier attempt may have created pays the
+        // provider's recovery read before its create.
+        const attempted =
+          direction === "push-to-accounting"
+            ? await getAttemptedEntityIds(args.client, {
+                companyId: args.companyId,
+                integration: args.integration,
+                operations
+              })
+            : null;
+        if (attempted?.error) {
+          throw new Error(
+            `Failed to read earlier sync attempts: ${attempted.error}`
+          );
+        }
+
         const syncer = SyncFactory.getSyncer({
           database: args.database,
           companyId: args.companyId,
@@ -1057,7 +1081,24 @@ export async function drainSyncOperations(args: {
           config: args.provider.getSyncConfig(
             entityType as AccountingEntityType
           ),
-          entityType: entityType as AccountingEntityType
+          entityType: entityType as AccountingEntityType,
+          ...(attempted
+            ? {
+                attempted: {
+                  entityType: entityType as AccountingEntityType,
+                  ids: new Map(
+                    operations
+                      .filter((operation) =>
+                        attempted.data.has(operation.entityId)
+                      )
+                      .map((operation) => [
+                        operation.entityId,
+                        `${operation.id}:${operation.attemptCount}`
+                      ])
+                  )
+                }
+              }
+            : {})
         });
 
         const entityIds = operations.map((operation) => operation.entityId);
@@ -1077,35 +1118,43 @@ export async function drainSyncOperations(args: {
 
           const decision = getSyncOperationCloseDecision(operation, syncResult);
 
-          if (decision.outcome === "failed") {
-            summary.failed++;
-            // Structured journal pre-flight failures keep their errorCode,
-            // Warning/Failed flag and metadata; other errors flatten to a
-            // string exactly as before
-            await failOperation(args.client, {
-              id: operation.id,
-              companyId: operation.companyId,
-              ...decision.record
-            });
-            continue;
-          }
-
-          if (decision.outcome === "skipped") {
-            summary.skipped++;
-            await skipOperation(args.client, {
-              id: operation.id,
-              companyId: operation.companyId,
-              reason: decision.reason
-            });
-            continue;
-          }
-
-          summary.completed++;
-          await completeOperation(args.client, {
+          const attempt = {
             id: operation.id,
             companyId: operation.companyId,
-            ...(decision.externalId ? { externalId: decision.externalId } : {})
-          });
+            attemptCount: operation.attemptCount
+          };
+          // Structured journal pre-flight failures keep their errorCode,
+          // Warning/Failed flag and metadata; other errors flatten to a
+          // string exactly as before
+          const closed =
+            decision.outcome === "failed"
+              ? await failOperation(args.client, {
+                  ...attempt,
+                  ...decision.record
+                })
+              : decision.outcome === "skipped"
+                ? await skipOperation(args.client, {
+                    ...attempt,
+                    reason: decision.reason
+                  })
+                : await completeOperation(args.client, {
+                    ...attempt,
+                    ...(decision.externalId
+                      ? { externalId: decision.externalId }
+                      : {})
+                  });
+
+          // Counted only once the close applied: no row means a newer claim
+          // holds the operation and closes it itself.
+          if (closed.error) {
+            logger.error("Could not close a sync operation", {
+              operationId: operation.id,
+              outcome: decision.outcome,
+              error: closed.error
+            });
+          } else if (closed.data) {
+            summary[decision.outcome]++;
+          }
         }
       } catch (error) {
         if (error instanceof AccountingAuthError) {
@@ -1127,6 +1176,7 @@ export async function drainSyncOperations(args: {
           await failOperation(args.client, {
             id: operation.id,
             companyId: operation.companyId,
+            attemptCount: operation.attemptCount,
             errorMessage
           });
         }
@@ -1398,40 +1448,6 @@ export function getNettedPositiveCents(
     if (cents > 0) sum += cents;
   }
   return sum;
-}
-
-/**
- * Compare per-month debit totals (cents). A month drifts when the absolute
- * difference exceeds 0.01 (strictly more than one cent — a single rounding
- * cent is tolerated). Months present on either side participate; a missing
- * side counts as zero.
- */
-export function compareMonthlyTotals(args: {
-  carbonCentsByMonth: ReadonlyMap<string, number>;
-  providerCentsByMonth: ReadonlyMap<string, number>;
-}): Array<Extract<ReconciliationDriftEntry, { type: "mismatch" }>> {
-  const months = new Set([
-    ...args.carbonCentsByMonth.keys(),
-    ...args.providerCentsByMonth.keys()
-  ]);
-
-  const drift: Array<Extract<ReconciliationDriftEntry, { type: "mismatch" }>> =
-    [];
-
-  for (const month of [...months].sort()) {
-    const carbonCents = args.carbonCentsByMonth.get(month) ?? 0;
-    const providerCents = args.providerCentsByMonth.get(month) ?? 0;
-    if (Math.abs(carbonCents - providerCents) > 1) {
-      drift.push({
-        type: "mismatch",
-        month,
-        carbonTotal: carbonCents / 100,
-        providerTotal: providerCents / 100
-      });
-    }
-  }
-
-  return drift;
 }
 
 /**

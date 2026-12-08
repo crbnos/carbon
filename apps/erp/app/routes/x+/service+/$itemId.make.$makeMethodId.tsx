@@ -2,38 +2,38 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
 import { Menubar, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
-import { useRouteData } from "~/hooks";
-import {
-  getMakeMethodById,
-  getMakeMethods,
-  getMethodCorrectionsData,
-  getMethodMaterialsByMakeMethod,
-  getMethodOperationsByMakeMethodId
-} from "~/modules/items/items.service";
+import { DeferredFiles } from "~/components";
+import { usePermissions, useRouteData } from "~/hooks";
+import { getMethodCorrectionsData } from "~/modules/items/items.service";
 import type { ServiceSummary } from "~/modules/items/types";
 import {
   BillOfMaterial,
   BillOfProcess,
+  ItemDocuments,
   MakeMethodTools,
   MethodCorrections
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
-import { getTagsList } from "~/modules/shared/shared.service";
-import type { MethodItemType, MethodType } from "~/modules/shared/types";
+import type {
+  ItemType,
+  MethodItemType,
+  MethodType
+} from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "parts"
+  const { api, client, companyId } = await authorize(request, {
+    "parts.services": "View"
   });
 
   const { itemId, makeMethodId } = params;
@@ -42,10 +42,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [makeMethod, methodMaterials, methodOperations, tags] =
     await Promise.all([
-      getMakeMethodById(client, makeMethodId, companyId),
-      getMethodMaterialsByMakeMethod(client, makeMethodId),
-      getMethodOperationsByMakeMethodId(client, makeMethodId),
-      getTagsList(client, companyId, "operation")
+      api.items.getMakeMethodById({ makeMethodId }),
+      api.items.getMethodMaterialsByMakeMethod({ makeMethodId }),
+      api.items.getMethodOperationsByMakeMethodId({ makeMethodId }),
+      api.shared.getTagsList({ table: "operation" })
     ]);
 
   if (makeMethod.error) {
@@ -77,14 +77,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const methodCorrections = await getMethodCorrectionsData(
-    client,
-    makeMethodId,
-    companyId
-  );
+  // A subcomponent opens on its top-level item's route, so its type can differ
+  // from the route's: the Files card checks permissions and records uploads by it.
+  const [methodCorrections, subItem] = await Promise.all([
+    getMethodCorrectionsData(client, makeMethodId, companyId),
+    api.items.getItem({ id: makeMethod.data.itemId }).then(dataOrThrow)
+  ]);
 
   return {
     corrections: toMethodCorrectionsProps(methodCorrections.data),
+    itemType: subItem.type as ItemType,
     makeMethod: makeMethod.data,
     methodMaterials:
       methodMaterials.data?.map((m) => ({
@@ -110,13 +112,17 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         workCenterId: operation.workCenterId ?? undefined,
         workInstruction: operation.workInstruction as JSONContent | null
       })) ?? [],
-    makeMethods: getMakeMethods(client, makeMethod.data.itemId, companyId),
+    files: api.items
+      .getItemFiles({ itemId: makeMethod.data.itemId })
+      .then(dataOrThrow),
+    makeMethods: api.items.getMakeMethods({ itemId: makeMethod.data.itemId }),
     tags: tags.data ?? []
   };
 }
 
 export default function ServiceMakeMethodPage() {
   const loaderData = useLoaderData<typeof loader>();
+  const permissions = usePermissions();
   const { makeMethod, makeMethods, methodMaterials, methodOperations, tags } =
     loaderData;
 
@@ -166,6 +172,17 @@ export default function ServiceMakeMethodPage() {
         routingOperations={methodOperations as never}
         tags={tags}
       />
+      {permissions.is("employee") && (
+        <DeferredFiles resolve={loaderData.files}>
+          {(files) => (
+            <ItemDocuments
+              files={files}
+              itemId={makeMethod.itemId}
+              type={loaderData.itemType}
+            />
+          )}
+        </DeferredFiles>
+      )}
     </VStack>
   );
 }

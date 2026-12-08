@@ -17,7 +17,8 @@ import { hashApiKey } from "@carbon/auth/auth.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
 import { customAlphabet } from "nanoid";
@@ -25,10 +26,8 @@ import { requireEntitlement } from "../entitlements.server";
 import { reconcileEmployeeTypes } from "./access.server";
 import {
   compareGroupPrecedence,
-  type EmployeeTypePermissionRow,
   type GroupMappingChoice,
-  planGroupMappingSave,
-  typeGrantsFor
+  planGroupMappingSave
 } from "./mapping";
 import {
   hasMappedGroup,
@@ -178,11 +177,11 @@ export async function getScimOwnedFields(
 }
 
 /**
- * Of `typeIds`, the employee types that grant no permission in this company.
- * A member SCIM gives such a type can sign in and see nothing, so the
- * settings card warns before it is chosen. Read with the service role:
- * `employeeTypePermission` needs `users_update`, and a missing row must not
- * look like an empty type.
+ * Of `typeIds`, the employee types that grant no permission in this company:
+ * no grant above None, and not the Admin type (Full with no rows). A member
+ * SCIM gives such a type can sign in and see nothing, so the settings card
+ * warns before it is chosen. Read with the service role: a missing row must
+ * not look like an empty type.
  */
 export async function getEmployeeTypesWithoutPermissions(
   serviceRole: SupabaseClient<Database>,
@@ -190,32 +189,33 @@ export async function getEmployeeTypesWithoutPermissions(
   typeIds: string[]
 ): Promise<{ data: string[]; error: unknown }> {
   if (typeIds.length === 0) return { data: [], error: null };
-  const rows = await fetchAllFromTable<
-    EmployeeTypePermissionRow & { employeeTypeId: string }
-  >(
-    serviceRole,
-    "employeeTypePermission",
-    "employeeTypeId, module, view, create, update, delete",
-    (query) =>
-      query
-        .in("employeeTypeId", typeIds)
-        .order("employeeTypeId")
-        .order("module")
-  );
-  if (rows.error) return { data: [], error: rows.error };
-
-  const byType = new Map<string, EmployeeTypePermissionRow[]>();
-  for (const row of rows.data) {
-    const list = byType.get(row.employeeTypeId) ?? [];
-    list.push(row);
-    byType.set(row.employeeTypeId, list);
-  }
-  return {
-    data: typeIds.filter(
-      (id) => typeGrantsFor(byType.get(id) ?? [], companyId).length === 0
+  const [grants, adminTypes] = await Promise.all([
+    fetchAllFromTable<{ employeeTypeId: string }>(
+      serviceRole,
+      "permission",
+      "employeeTypeId",
+      (query) =>
+        query
+          .eq("companyId", companyId)
+          .in("employeeTypeId", typeIds)
+          .neq("level", "None")
+          .order("employeeTypeId")
     ),
-    error: null
-  };
+    serviceRole
+      .from("employeeType")
+      .select("id")
+      .eq("companyId", companyId)
+      .eq("systemType", "Admin")
+      .in("id", typeIds)
+  ]);
+  if (grants.error) return { data: [], error: grants.error };
+  if (adminTypes.error) return { data: [], error: adminTypes.error };
+
+  const granted = new Set([
+    ...grants.data.map((row) => row.employeeTypeId),
+    ...(adminTypes.data ?? []).map((type) => type.id)
+  ]);
+  return { data: typeIds.filter((id) => !granted.has(id)), error: null };
 }
 
 /** The people SCIM provisioned in a company, active or not; `userIds` narrows the read. */
@@ -289,7 +289,7 @@ export async function createScimConnection(
     createdBy: input.userId
   });
   if (inserted.error) {
-    if (inserted.error.code === "23505") {
+    if (isUniqueViolation(inserted.error)) {
       return { data: null, error: "SCIM is already set up for this company." };
     }
     logger.error("Failed to create the SCIM connection", {

@@ -71,6 +71,7 @@ const SALES_INVOICE_MERGE_FIELDS = [
   value("invoice.shippingMethod", "Shipping Method", "Invoice"),
   value("invoice.shippingTerms", "Shipping Terms", "Invoice"),
   value("invoice.incoterm", "Incoterm", "Invoice"),
+  value("invoice.sellerTaxId", "Seller Tax ID", "Invoice"),
   figure("invoice.subtotal", "Subtotal", "Totals"),
   figure("invoice.discount", "Discount", "Totals"),
   figure("invoice.addOns", "Add-Ons", "Totals"),
@@ -108,6 +109,7 @@ const SALES_ORDER_MERGE_FIELDS = [
   value("customer.vatNumber", "Customer VAT", "Customer"),
   value("customer.eori", "Customer EORI", "Customer"),
   ...addressFields("billTo", "Bill To"),
+  ...addressFields("shipTo", "Ship To"),
   ...COMPANY_MERGE_FIELDS
 ] as const satisfies readonly MergeField[];
 
@@ -257,6 +259,22 @@ const JOB_TRAVELER_MERGE_FIELDS = [
   value("company.country", "Company Country", "Company")
 ] as const satisfies readonly MergeField[];
 
+// The record is evidence: no document can give one of its values another value.
+// No quantity: a figure must print in a default text, and record values print from code.
+const PRODUCTION_RECORD_MERGE_FIELDS = [
+  locked("job.number", "Job Number", "Job"),
+  locked("job.item", "Item", "Job"),
+  locked("job.location", "Location", "Job"),
+  locked("job.startDate", "Start Date", "Job"),
+  locked("job.endDate", "End Date", "Job"),
+  locked("record.version", "Version", "Production Record"),
+  locked("record.reviewedBy", "Reviewed By", "Production Record"),
+  locked("record.reviewedDate", "Review Date", "Production Record"),
+  locked("record.confirmedBy", "Confirmed By", "Production Record"),
+  locked("record.confirmedDate", "Confirmation Date", "Production Record"),
+  locked("company.name", "Company Name", "Company")
+] as const satisfies readonly MergeField[];
+
 const ISSUE_MERGE_FIELDS = [
   locked("issue.number", "Issue Number", "Issue"),
   value("issue.name", "Issue Name", "Issue"),
@@ -295,6 +313,7 @@ export const MERGE_FIELDS = {
   packingSlip: PACKING_SLIP_MERGE_FIELDS,
   stockTransfer: STOCK_TRANSFER_MERGE_FIELDS,
   jobTraveler: JOB_TRAVELER_MERGE_FIELDS,
+  productionRecord: PRODUCTION_RECORD_MERGE_FIELDS,
   issue: ISSUE_MERGE_FIELDS,
   trackingLabel: TRACKING_LABEL_MERGE_FIELDS
 } as const satisfies Record<DocumentTemplateType, readonly MergeField[]>;
@@ -306,7 +325,23 @@ const LINE = {
   descriptionText: value("line.description", "Line Description", "Line"),
   details: value("line.details", "Line Details", "Line"),
   operation: value("line.operation", "Line Operation", "Line"),
-  supplierPartId: value("line.supplierPartId", "Line Supplier Part ID", "Line"),
+  // The row under the title, filled only when the title leaves the number out.
+  supplierPartId: value(
+    "line.supplierPartId",
+    "Line Supplier Part ID Row",
+    "Line"
+  ),
+  supplierPartNumber: value(
+    "line.supplierPartNumber",
+    "Line Supplier Part Number",
+    "Line"
+  ),
+  customerPartId: value("line.customerPartId", "Line Customer Part ID", "Line"),
+  customerPartRevision: value(
+    "line.customerPartRevision",
+    "Line Customer Part Revision",
+    "Line"
+  ),
   item: value("line.item", "Line Item ID", "Line"),
   itemId: value("line.itemId", "Item ID", "Line"),
   itemName: value("line.itemName", "Item Name", "Line"),
@@ -331,7 +366,12 @@ const LINE = {
   reason: value("line.reason", "Return Reason", "Line"),
   shippedQuantity: figure("line.shippedQuantity", "Shipped Quantity", "Line"),
   orderQuantity: figure("line.orderQuantity", "Ordered Quantity", "Line"),
-  serialBatch: locked("line.serialBatch", "Serial or Batch", "Line")
+  serialBatch: locked("line.serialBatch", "Serial / Batch Number", "Line"),
+  trackedEntityId: locked("line.trackedEntityId", "Tracked Entity ID", "Line"),
+  // A summary row per tax component (`taxComponent`).
+  taxName: locked("tax.name", "Tax Component", "Tax"),
+  taxRate: locked("tax.rate", "Tax Component Rate", "Tax"),
+  taxBase: figure("tax.base", "Tax Component Base", "Tax")
 } as const satisfies Record<string, MergeField>;
 
 const RETURN_ORDER_LINE_FIELDS = [
@@ -353,6 +393,9 @@ export const LINE_MERGE_FIELDS = {
     LINE.number,
     LINE.description,
     LINE.details,
+    LINE.itemId,
+    LINE.customerPartId,
+    LINE.customerPartRevision,
     figure("price.quantity", "Quantity", "Price"),
     figure("price.unitPrice", "Unit Price", "Price"),
     figure("price.taxAndFees", "Tax and Fees", "Price"),
@@ -362,7 +405,10 @@ export const LINE_MERGE_FIELDS = {
     locked("price.taxPercent", "Tax Percent", "Price"),
     figure("price.tax", "Tax Amount", "Price"),
     value("charge.description", "Charge Name", "Charge"),
-    figure("charge.amount", "Charge Amount", "Charge")
+    figure("charge.amount", "Charge Amount", "Charge"),
+    LINE.taxName,
+    LINE.taxRate,
+    LINE.taxBase
   ],
   jobTraveler: [
     locked("operation.seq", "Sequence", "Operation"),
@@ -396,6 +442,9 @@ export const LINE_MERGE_FIELDS = {
     LINE.number,
     LINE.description,
     LINE.details,
+    LINE.itemId,
+    LINE.customerPartId,
+    LINE.customerPartRevision,
     LINE.quantity,
     LINE.unit,
     LINE.unitPrice,
@@ -404,12 +453,18 @@ export const LINE_MERGE_FIELDS = {
     LINE.addOn,
     LINE.nonTaxableAddOn,
     LINE.taxPercent,
-    LINE.taxAmount
+    LINE.taxAmount,
+    LINE.taxName,
+    LINE.taxRate,
+    LINE.taxBase
   ],
   salesInvoice: [
     LINE.number,
     LINE.description,
     LINE.details,
+    LINE.itemId,
+    LINE.customerPartId,
+    LINE.customerPartRevision,
     LINE.quantity,
     LINE.unit,
     LINE.unitPrice,
@@ -419,7 +474,10 @@ export const LINE_MERGE_FIELDS = {
     LINE.addOn,
     LINE.nonTaxableAddOn,
     LINE.taxAmount,
-    LINE.taxPercent
+    LINE.taxPercent,
+    LINE.taxName,
+    LINE.taxRate,
+    LINE.taxBase
   ],
   stockTransfer: [
     LINE.number,
@@ -436,7 +494,9 @@ export const LINE_MERGE_FIELDS = {
     LINE.number,
     LINE.description,
     LINE.details,
+    LINE.itemId,
     LINE.supplierPartId,
+    LINE.supplierPartNumber,
     LINE.operation,
     LINE.quantity,
     LINE.unit,
@@ -458,10 +518,14 @@ export const LINE_MERGE_FIELDS = {
   packingSlip: [
     LINE.item,
     LINE.descriptionText,
+    LINE.itemId,
+    LINE.customerPartId,
+    LINE.customerPartRevision,
     LINE.shippedQuantity,
     LINE.orderQuantity,
     LINE.unit,
     LINE.serialBatch,
+    LINE.trackedEntityId,
     value("unit.name", "Rental Unit Name", "Rental Unit"),
     value("unit.assetId", "Rental Asset ID", "Rental Unit"),
     figure("unit.quantity", "Rental Quantity", "Rental Unit"),

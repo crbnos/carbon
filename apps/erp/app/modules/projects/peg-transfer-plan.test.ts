@@ -3,10 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  pegMovesForSettledActions,
-  planPegTransfer
-} from "./peg-transfer-plan";
+import { pegMovesForSettledActions, planPegTransfer } from "./projects.service";
 
 const peg = (quantity: number, needDate: string | null = "2026-11-10") => ({
   quantity,

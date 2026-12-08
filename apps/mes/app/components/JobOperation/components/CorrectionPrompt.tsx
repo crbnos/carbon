@@ -17,9 +17,9 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { triggerCorrectionValidator } from "~/services/models";
-import type { CorrectionSuggestion } from "~/services/operations.service";
-import { path } from "~/utils/path";
+import { triggerCorrectionValidator } from "#/services/models";
+import type { CorrectionSuggestion } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 /**
  * Shown after a step result that maps to a correction: the operator starts

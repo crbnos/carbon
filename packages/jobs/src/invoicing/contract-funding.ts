@@ -9,14 +9,13 @@
 // Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 13, P12–P14).
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { formatDate } from "@carbon/utils/date";
+import { formatMoney, formatPercent } from "@carbon/utils/format";
 import {
   estimateAtCompletion,
-  formatDate,
-  formatMoney,
-  formatPercent,
   fundingNotice,
   sumSubtree
-} from "@carbon/utils";
+} from "@carbon/utils/project-billing";
 import { sql } from "kysely";
 
 const LOCALE = "en-US";

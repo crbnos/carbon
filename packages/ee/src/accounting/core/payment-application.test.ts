@@ -5,232 +5,330 @@
 import { describe, expect, it } from "vitest";
 import {
   type NormalizedPayment,
-  upsertLocalPaymentDraft
+  type PaymentDraftFacts,
+  planPaymentDraft
 } from "./payment-application";
 
-function fixture(
-  options: {
-    family?: "ar" | "ap";
-    rate?: number;
-    sourceRate?: number | null;
-    sourceAmount?: number;
-    currency?: string;
-    baseCurrency?: string;
-    missing?: boolean;
-    mixedParty?: boolean;
-    unmapped?: boolean;
-    foreignCurrencyOnly?: boolean;
-    ambiguous?: boolean;
-    balance?: number;
-  } = {}
+// The reads and writes around the plan (tenant and provider scope, the
+// existing payment, the rows written) are covered against Postgres by
+// tests/integration/**/accounting-sync/payment-pull.ee.test.ts.
+
+/** A EUR 110 payment at 1.1 on a EUR invoice carried at 1.25, USD company. */
+function plan(
+  normalized: Partial<NormalizedPayment> = {},
+  facts: Partial<PaymentDraftFacts> = {},
+  document: Partial<PaymentDraftFacts["documents"][number]> = {}
 ) {
-  const family = options.family ?? "ar";
-  const records: Array<{ table: string; value: any }> = [];
-  const reads: Array<{ table: string; filters: unknown[] }> = [];
-  const invoice = {
-    id: "inv-1",
-    companyId: "company-1",
-    customerId: "party-1",
-    supplierId: "party-1",
-    partyId: "party-1",
-    currencyCode: "EUR",
-    exchangeRate: options.rate ?? 1.25,
-    totalAmount: 1000,
-    balance: options.balance ?? 1000
-  };
-  const tables: Record<string, any[]> = {
-    company: [
-      {
-        baseCurrencyCode: options.baseCurrency ?? "USD",
-        companyGroupId: "group-1"
-      }
-    ],
-    currency: [{ decimalPlaces: 2 }],
-    externalIntegrationMapping: options.unmapped
-      ? []
-      : [
-          { entityId: "inv-1", externalId: "remote-1" },
-          ...(options.ambiguous
-            ? [{ entityId: "inv-2", externalId: "remote-1" }]
-            : []),
-          ...(options.mixedParty
-            ? [{ entityId: "inv-2", externalId: "remote-2" }]
-            : [])
-        ],
-    salesInvoices: options.missing
-      ? []
-      : [
-          invoice,
-          ...(options.mixedParty
-            ? [
-                {
-                  ...invoice,
-                  id: "inv-2",
-                  customerId: "other",
-                  partyId: "other"
-                }
-              ]
-            : [])
-        ],
-    purchaseInvoices: options.missing ? [] : [invoice]
-  };
-  const builder = (table: string, write = false) => {
-    const filters: unknown[] = [];
-    let value: unknown;
-    const b: any = {
-      select: () => b,
-      selectAll: () => {
-        tables.externalIntegrationMapping = [];
-        return b;
-      },
-      where: (...args: unknown[]) => {
-        filters.push(args);
-        return b;
-      },
-      innerJoin: () => b,
-      values: (v: unknown) => {
-        value = v;
-        return b;
-      },
-      set: (v: unknown) => {
-        value = v;
-        return b;
-      },
-      returning: () => b,
-      onConflict: () => b,
-      execute: async () => {
-        if (write) records.push({ table, value });
-        else reads.push({ table, filters });
-        return tables[table] ?? [];
-      },
-      executeTakeFirst: async () => {
-        reads.push({ table, filters });
-        if (table === "currency" && options.foreignCurrencyOnly)
-          return filters.some(
-            (filter: any) =>
-              filter[0] === "companyGroupId" && filter[2] === "group-1"
-          )
-            ? undefined
-            : { decimalPlaces: 3 };
-        return tables[table]?.[0];
-      },
-      executeTakeFirstOrThrow: async () => {
-        records.push({ table, value });
-        return { id: "payment-1" };
-      }
-    };
-    return b;
-  };
-  const tx = {
-    selectFrom: (t: string) => builder(t),
-    insertInto: (t: string) => builder(t, true),
-    deleteFrom: (t: string) => builder(t, true),
-    updateTable: (t: string) => builder(t, true)
-  } as never;
-  const normalized: NormalizedPayment = {
-    family,
-    documentRemoteId: "remote-1",
-    paymentRemoteId: "pay-remote",
-    amount: options.sourceAmount ?? 110,
-    currencyCode: options.currency ?? "EUR",
-    exchangeRate: options.sourceRate === undefined ? 1.1 : options.sourceRate,
-    paidDate: "2026-09-07",
-    reference: "remote",
-    status: "settled",
-    ...(options.mixedParty
-      ? {
-          linkedDocuments: [
-            { remoteId: "remote-1", amount: 55 },
-            { remoteId: "remote-2", amount: 55 }
-          ]
-        }
-      : {})
-  };
-  const run = () =>
-    upsertLocalPaymentDraft(tx, {
+  return planPaymentDraft(
+    {
       providerId: "qbo",
-      companyId: "company-1",
-      actorId: "actor",
-      bankAccount: "bank",
       paymentMappingId: "remote-1:pay-remote",
-      getNextReadableId: async () => "PAY-1",
-      normalized
-    });
-  return { records, reads, run };
+      mappings: [{ entityId: "inv-1", externalId: "remote-1" }],
+      documents: [{ ...invoice, ...document }],
+      company: { baseCurrencyCode: "USD", companyGroupId: "group-1" },
+      currencies: [
+        { code: "EUR", decimalPlaces: 2 },
+        { code: "GBP", decimalPlaces: 2 }
+      ],
+      existingPayment: null,
+      ...facts
+    },
+    {
+      family: "ar",
+      documentRemoteId: "remote-1",
+      paymentRemoteId: "pay-remote",
+      amount: 110,
+      currencyCode: "EUR",
+      exchangeRate: 1.1,
+      paidDate: "2026-09-07",
+      reference: "remote",
+      status: "settled",
+      ...normalized
+    }
+  );
 }
 
-describe("inbound payment draft currency boundaries", () => {
-  it.each(["ar", "ap"] as const)(
-    "stores exact cash principal and target carrying amount for %s",
-    async (family) => {
-      const f = fixture({ family });
-      await f.run();
-      expect(f.records.find((r) => r.table === "payment")?.value).toMatchObject(
-        {
-          totalAmount: 110,
-          exchangeRate: 1.1,
-          currencyCode: "EUR"
-        }
-      );
-      expect(
-        f.records.find(
-          (r) => r.table === "invoiceSettlement" && Array.isArray(r.value)
-        )?.value[0]
-      ).toMatchObject({
-        sourceAmount: 110,
-        sourcePaymentId: null,
-        appliedAmount: 88,
-        sourceExchangeRate: 1.1,
-        targetExchangeRate: 1.25,
-        fxGainLossAmount: family === "ar" ? 12 : -12
-      });
-      expect(
-        f.reads.find(
-          (r) =>
-            r.table === (family === "ar" ? "salesInvoices" : "purchaseInvoices")
-        )?.filters
-      ).toContainEqual(["companyId", "=", "company-1"]);
-    }
-  );
-  it("keeps document principal beyond a tiny base carrying amount", async () => {
-    const f = fixture({ sourceAmount: 160.01, rate: 16000, sourceRate: 16000 });
-    await f.run();
-    expect(
-      f.records.find(
-        (r) => r.table === "invoiceSettlement" && Array.isArray(r.value)
-      )?.value[0]
-    ).toMatchObject({ sourceAmount: 160.01, appliedAmount: 0.01 });
-  });
+const invoice = {
+  id: "inv-1",
+  partyId: "party-1",
+  currencyCode: "EUR",
+  exchangeRate: 1.25,
+  totalAmount: 1000,
+  balance: 1000
+};
+
+const twoDocuments = {
+  mappings: [
+    { entityId: "inv-1", externalId: "remote-1" },
+    { entityId: "inv-2", externalId: "remote-2" }
+  ],
+  documents: [invoice, { ...invoice, id: "inv-2" }]
+};
+const linkedDocuments = [
+  { remoteId: "remote-1", amount: 55 },
+  { remoteId: "remote-2", amount: 55 }
+];
+
+describe("planPaymentDraft", () => {
+  // EUR 110 at 1.1 is USD 100 of cash; at the invoice's 1.25 it clears USD 88.
   it.each([
-    { missing: true },
-    { mixedParty: true },
-    { currency: "GBP" },
-    { rate: 0 },
-    { rate: NaN },
-    { sourceRate: null },
-    { sourceRate: 0 },
-    { balance: 0 },
-    { ambiguous: true },
-    { foreignCurrencyOnly: true }
-  ])(
-    "rejects invalid authoritative snapshots without draft mutations: %j",
-    async (options) => {
-      const f = fixture(options);
-      await expect(f.run()).rejects.toThrow();
-      expect(f.records).toEqual([]);
+    [
+      "ar",
+      "Receipt",
+      { customerId: "party-1", supplierId: null },
+      { targetSalesInvoiceId: "inv-1" },
+      12
+    ],
+    [
+      "ap",
+      "Disbursement",
+      { customerId: null, supplierId: "party-1" },
+      { targetPurchaseInvoiceId: "inv-1" },
+      -12
+    ]
+  ] as const)(
+    "carries cash at the payment rate and the %s document at its own",
+    (family, paymentType, party, target, fxGainLossAmount) => {
+      expect(plan({ family })).toEqual({
+        postAction: "post",
+        payment: {
+          paymentType,
+          ...party,
+          paymentDate: "2026-09-07",
+          postingDate: "2026-09-07",
+          currencyCode: "EUR",
+          exchangeRate: 1.1,
+          totalAmount: 110,
+          reference: "remote"
+        },
+        settlements: [
+          {
+            ...target,
+            appliedAmount: 88,
+            sourceAmount: 110,
+            sourcePaymentId: null,
+            fxGainLossAmount,
+            discountAmount: 0,
+            writeOffAmount: 0,
+            sourceExchangeRate: 1.1,
+            targetExchangeRate: 1.25,
+            appliedDate: "2026-09-07"
+          }
+        ]
+      });
     }
   );
-  it("resolves omitted rates only for an authoritative base-currency document", async () => {
-    const f = fixture({ baseCurrency: "EUR", rate: 1, sourceRate: null });
-    await f.run();
-    expect(f.records.find((r) => r.table === "payment")?.value).toMatchObject({
-      exchangeRate: 1,
-      totalAmount: 110
+
+  it("keeps document principal beyond a tiny base carrying amount", () => {
+    expect(
+      plan({ amount: 160.01, exchangeRate: 16000 }, {}, { exchangeRate: 16000 })
+    ).toMatchObject({
+      settlements: [{ sourceAmount: 160.01, appliedAmount: 0.01 }]
     });
   });
-  it("retains ownership skip only for genuinely unmapped documents", async () => {
-    const f = fixture({ unmapped: true });
-    await expect(f.run()).rejects.toThrow(/mapped/);
-    expect(f.records).toEqual([]);
+
+  it("settles every mapped document and drops an unmapped one", () => {
+    expect(
+      plan(
+        {
+          linkedDocuments: [
+            ...linkedDocuments,
+            { remoteId: "another-instance", amount: 1 }
+          ]
+        },
+        twoDocuments
+      )
+    ).toMatchObject({
+      settlements: [
+        { targetSalesInvoiceId: "inv-1", sourceAmount: 55 },
+        { targetSalesInvoiceId: "inv-2", sourceAmount: 55 }
+      ]
+    });
+  });
+
+  it("writes no settlement for a zero application", () => {
+    expect(
+      plan(
+        {
+          linkedDocuments: [
+            { remoteId: "remote-1", amount: 110 },
+            { remoteId: "remote-2", amount: 0 }
+          ]
+        },
+        twoDocuments
+      )
+    ).toMatchObject({ settlements: [{ targetSalesInvoiceId: "inv-1" }] });
+  });
+
+  it("takes rate 1 for a rate the provider omits on a base-currency document", () => {
+    expect(
+      plan(
+        { exchangeRate: null },
+        { company: { baseCurrencyCode: "EUR", companyGroupId: "group-1" } },
+        { exchangeRate: 1 }
+      )
+    ).toMatchObject({ payment: { exchangeRate: 1, totalAmount: 110 } });
+  });
+
+  it("takes the document's currency when the provider omits it", () => {
+    expect(plan({ currencyCode: null })).toMatchObject({
+      payment: { currencyCode: "EUR" }
+    });
+  });
+
+  it.each([
+    ["no mapping", {}, { mappings: [] }, {}, "No mapped invoice"],
+    [
+      "a mapping without a document id",
+      {},
+      { mappings: [{ entityId: "inv-1", externalId: null }] },
+      {},
+      "Invalid provider document mapping"
+    ],
+    [
+      "two documents mapped to one provider document",
+      {},
+      {
+        mappings: [
+          { entityId: "inv-1", externalId: "remote-1" },
+          { entityId: "inv-2", externalId: "remote-1" }
+        ]
+      },
+      {},
+      "Ambiguous provider document mapping"
+    ],
+    [
+      "a mapped document the company does not hold",
+      {},
+      { documents: [] },
+      {},
+      "Mapped invoice inv-1 is missing"
+    ],
+    [
+      "documents of two parties",
+      { linkedDocuments },
+      {
+        ...twoDocuments,
+        documents: [invoice, { ...invoice, id: "inv-2", partyId: "other" }]
+      },
+      {},
+      "different parties"
+    ],
+    [
+      "documents in two currencies",
+      { linkedDocuments },
+      {
+        ...twoDocuments,
+        documents: [invoice, { ...invoice, id: "inv-2", currencyCode: "GBP" }]
+      },
+      {},
+      "document currency pair"
+    ],
+    [
+      "one document applied twice",
+      { linkedDocuments: [linkedDocuments[0]!, linkedDocuments[0]!] },
+      {},
+      {},
+      "Duplicate provider payment document application"
+    ],
+    [
+      "a payment in another currency than the document",
+      { currencyCode: "GBP" },
+      {},
+      {},
+      "Unsupported payment/document currency pair"
+    ],
+    ["a zero document rate", {}, {}, { exchangeRate: 0 }, "rate"],
+    ["a NaN document rate", {}, {}, { exchangeRate: Number.NaN }, "rate"],
+    [
+      "a base-currency document off rate 1",
+      {},
+      { company: { baseCurrencyCode: "EUR", companyGroupId: "group-1" } },
+      {},
+      "Base-currency document requires identity exchange rate"
+    ],
+    [
+      "a base-currency payment off rate 1",
+      {},
+      { company: { baseCurrencyCode: "EUR", companyGroupId: "group-1" } },
+      { exchangeRate: 1 },
+      "Base-currency payment requires identity exchange rate"
+    ],
+    [
+      "an omitted rate on a foreign payment",
+      { exchangeRate: null },
+      {},
+      {},
+      "exchange rate is required"
+    ],
+    ["a zero payment rate", { exchangeRate: 0 }, {}, {}, "rate"],
+    [
+      "a payment above the open balance",
+      {},
+      {},
+      { balance: 87.99 },
+      "Payment of 110 EUR is more than the 109.99 EUR still open"
+    ],
+    [
+      "a currency the company's group does not hold",
+      {},
+      { currencies: [{ code: "USD", decimalPlaces: 2 }] },
+      {},
+      "currency precision is required"
+    ],
+    [
+      "more decimals than the currency settles",
+      { amount: 110.001 },
+      {},
+      {},
+      "document currency precision"
+    ],
+    ["a zero total", { amount: 0 }, {}, {}, "must be positive"],
+    [
+      "applications above the payment total",
+      { amount: 109.99, linkedDocuments },
+      twoDocuments,
+      {},
+      "Linked principal exceeds payment total"
+    ]
+  ] as [
+    string,
+    Partial<NormalizedPayment>,
+    Partial<PaymentDraftFacts>,
+    Partial<PaymentDraftFacts["documents"][number]>,
+    string
+  ][])("refuses %s", (_, normalized, facts, document, message) => {
+    expect(() => plan(normalized, facts, document)).toThrow(message);
+  });
+
+  it.each([
+    ["settled", "Posted", "none"],
+    ["failed", "Posted", "void"],
+    ["void", "Posted", "void"],
+    ["void", "Draft", "none"],
+    ["void", "Voided", "none"]
+  ] as const)(
+    "a %s provider payment on a %s Carbon payment: %s",
+    (status, existing, postAction) => {
+      expect(
+        plan(
+          { status },
+          { existingPayment: { id: "pay-row", status: existing } }
+        )
+      ).toEqual({ postAction, paymentRowId: "pay-row" });
+    }
+  );
+
+  it.each(["Draft", "Voided"])(
+    "drafts a settled payment again while the Carbon payment is %s",
+    (status) => {
+      expect(
+        plan({}, { existingPayment: { id: "pay-row", status } })
+      ).toMatchObject({ postAction: "post" });
+    }
+  );
+
+  it("refuses to void a payment Carbon never recorded", () => {
+    expect(() => plan({ status: "void" })).toThrow("nothing to void");
   });
 });

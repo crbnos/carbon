@@ -3,11 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { RAMP_CLIENT_ID } from "@carbon/auth";
-import { Copy, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
+import { WebhookUrl } from "../integrations/webhook-url";
 // Client-bundle safe: `modes` value-imports only the pure `spend/types` leaf;
 // everything else it touches is type-only and erased.
 import {
@@ -395,12 +395,7 @@ function SetupInstructions({
           date.
         </li>
       </ol>
-      <InputGroup className="mb-8 mt-4">
-        <Input value={webhookUrl} readOnly />
-        <InputRightElement>
-          <Copy text={webhookUrl} />
-        </InputRightElement>
-      </InputGroup>
+      <WebhookUrl className="mb-8 mt-4" url={webhookUrl} />
     </div>
   );
 }

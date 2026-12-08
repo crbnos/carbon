@@ -7,8 +7,10 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
-// Headline numbers Carbon fills in per deal (fieldKey-backed, customer-locked).
-// Default text reads as a prompt until staff set a real figure.
+/**
+ * Headline numbers Carbon fills in per deal (fieldKey-backed, customer-locked).
+ * Default text reads as a prompt until staff set a real figure.
+ */
 export interface ValueMetric {
   key: string; // base fieldKey; ".value" + ".label" are the two fill-ins
   value: MessageDescriptor;

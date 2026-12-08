@@ -126,7 +126,7 @@ Route `/x/accounting/activation`, linked from Settings → Accounting and from t
    | Costing method | Unit cost at D | Editable on this page |
    |---|---|---|
    | Average | `itemCost.unitCost` | Yes, with the `update: "parts"` permission. The edit writes `itemCost`. |
-   | FIFO, LIFO | The value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | No |
+   | FIFO, LIFO | The cost typed on this page (`accountingCutoverItemCost`), else the value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | Yes, with Edit on accounting setup. The edit never writes `itemCost`. See `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`. |
    | Standard | `itemCost.standardCost` | No |
 
    The server computes the value per inventory account and the total (`getCutoverInventoryValuation`). The opening journal uses the same values. A difference from the prior system goes on a non-control row of the trial balance.
@@ -409,7 +409,7 @@ Update `seed-data.ts` (Migration Clearing account and default), `seed-company` (
 - `SalesInvoiceHeader`, `PurchaseInvoiceHeader`: Mark Paid and Mark Unpaid go.
 - Journal list: `getJournalEntries` hides Superseded journals unless a status filter is set. The table's status filter lists Superseded with the label "Before cutover". A document panel that links its one journal (`getSettlementRelatedItems`, the reimbursement and charge panels) shows the journal's status badge. `JournalEntryStatus` and `status-colors.ts` get labels and colors for Provisional and Superseded.
 - `AccountingBetaGate` and the other gates read the cutover instead of the flag.
-- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `.claude/rules/accounting-sync-handlers.md`.
+- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 ## Acceptance Criteria
 
@@ -513,3 +513,4 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - 2026-10-09: The spec follows HEAD. Section 5 gets step 10a. Sections 3, 4, 5a, 6, 7, the APIs, the UI and the Risks follow the code. Each ticked Acceptance Criterion names the test that proves it.
 - 2026-10-09: The legacy-jobs check blocks only an open job that took cost before L (an item ledger row, production event or production quantity created before L), not every open job created before L. A Draft or Planned job blocked the cutover with nothing missing from its WIP.
 - 2026-10-12: §7 reversed by `.ai/specs/2026-10-12-chart-of-accounts-import.md`. `seed-company` no longer sets a new company's cutover; a new company stays Provisional until the activation wizard, which now starts with a Chart of Accounts step.
+- 2026-12-01: The inventory step also edits the unit cost of a FIFO or LIFO item, kept in `accountingCutoverItemCost`. This reverses the 2026-10-09 decision against a stored override: a company whose layers carry no cost could not tie its opening inventory. See `.ai/specs/2026-12-01-cutover-inventory-cost-edit.md`.

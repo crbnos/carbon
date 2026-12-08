@@ -22,8 +22,10 @@ export type Group =
   | "observability"
   | "dev";
 
-// A feature is a group that is allowed to be off. It is "half-configured" when
-// some of its `needed` variables are set and others are not.
+/**
+ * A feature is a group that is allowed to be off. It is "half-configured" when
+ * some of its `needed` variables are set and others are not.
+ */
 export const FEATURES = {
   email: "Email",
   stripe: "Stripe",
@@ -309,6 +311,12 @@ export const schema = define({
     group: "auth",
     description: "Login bot check: botid, turnstile or none",
     type: z.enum(["botid", "turnstile", "none"])
+  },
+  CARBON_TEST_SIGN_IN: {
+    group: "auth",
+    description:
+      "Browser tests only: 1 lets a production build on this machine take the DEV_BYPASS_EMAIL sign-in",
+    type: z.enum(["1"])
   },
   CLOUDFLARE_TURNSTILE_SITE_KEY: {
     group: "auth",

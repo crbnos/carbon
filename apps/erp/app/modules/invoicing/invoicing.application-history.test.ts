@@ -7,9 +7,11 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
 import {
+  getDepositDocuments,
   getInvoiceSettlements,
   getInvoiceSettlementsForInvoice,
-  getMemoApplications
+  getMemoApplications,
+  getOpenSalesInvoicesForCustomer
 } from "./invoicing.service";
 
 type Row = Record<string, unknown>;
@@ -18,7 +20,7 @@ function cappedClient(tables: Record<string, Row[]>, failOffset?: number) {
   const client = createClient<Database>("http://history.test", "test-key", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         const url = new URL(String(input));
         requests.push(url);
         const table = url.pathname.split("/").at(-1)!;
@@ -38,6 +40,8 @@ function cappedClient(tables: Record<string, Row[]>, failOffset?: number) {
             rows = rows.filter((row) => values.includes(String(row[key])));
           }
         }
+        if (new Headers(init?.headers).get("accept")?.includes("pgrst.object"))
+          return Response.json(rows[0]);
         const limit = Math.min(
           Number(url.searchParams.get("limit") ?? 1000),
           1000
@@ -134,6 +138,23 @@ describe.each(["sales", "purchase"] as const)(
         sourceAmount: 1105,
         appliedAmount: 1105
       });
+    });
+
+    it("rounds the fractional principal it adds up", async () => {
+      // 0.1 + 0.2 is 0.30000000000000004 in floating point.
+      const { client } = cappedClient({
+        invoiceSettlement: [0.1, 0.2].map((sourceAmount, index) =>
+          settlement(index, { sourceAmount })
+        ),
+        payment: [payment()]
+      });
+      const result = await getInvoiceSettlementsForInvoice(
+        client,
+        "co",
+        side,
+        "invoice"
+      );
+      expect(result.data?.[0]?.sourceAmount).toBe(0.3);
     });
 
     it("retains more than 1,000 distinct sources without an oversized ID lookup", async () => {
@@ -334,4 +355,84 @@ describe("memo application history", () => {
       { type: "reimbursement", id: "reimb", readableId: "REIMB-1" }
     ]);
   });
+});
+
+describe("open invoices for the payment composer", () => {
+  const tables = (invoiceCount: number, invoiceSettlement: Row[]) => {
+    const invoices = Array.from({ length: invoiceCount }, (_, index) => ({
+      id: index === 0 ? "invoice" : `invoice-${index}`,
+      companyId: "co",
+      customerId: "customer",
+      status: "Submitted",
+      currencyCode: "USD",
+      exchangeRate: 1,
+      totalAmount: 1200
+    }));
+    return {
+      company: [{ id: "co", companyGroupId: "group" }],
+      currency: [{ code: "USD", companyGroupId: "group", decimalPlaces: 2 }],
+      salesInvoices: invoices,
+      journalLine: invoices.map((invoice) => ({
+        companyId: "co",
+        "journal.companyId": "co",
+        "journal.status": "Posted",
+        "journal.sourceType": "Sales Invoice",
+        documentType: "Invoice",
+        description: "Accounts Receivable",
+        documentId: invoice.id,
+        amount: 1200
+      })),
+      invoiceSettlement
+    };
+  };
+  const read = ({ client }: ReturnType<typeof cappedClient>) =>
+    getOpenSalesInvoicesForCustomer(client, "co", "customer");
+
+  it("refuses a partial balance when a later settlement page fails", async () => {
+    expect(await read(cappedClient(tables(1, rows), 1000))).toMatchObject({
+      data: null,
+      error: { message: "Later history page failed" }
+    });
+  });
+
+  // The gateway refuses a long request line.
+  it("reads 1,001 invoices in requests of a bounded length", async () => {
+    const fake = cappedClient(tables(1001, rows));
+    const result = await read(fake);
+    expect(result.data).toHaveLength(1001);
+    expect(result.data?.map((invoice) => invoice.balance)).toEqual(
+      result.data?.map(({ id }) => (id === "invoice" ? 95 : 1200))
+    );
+    expect(
+      Math.max(...fake.requests.map((url) => url.toString().length))
+    ).toBeLessThan(8000);
+  });
+});
+
+it("lists the rental agreements and contracts past the first response page", async () => {
+  const documents = (key: string) =>
+    Array.from({ length: 1001 }, (_, index) => ({
+      id: `${key}-${index}`,
+      [key]: `${index}`,
+      customerId: "customer",
+      companyId: "co",
+      status: "Active"
+    }));
+  const { client } = cappedClient({
+    rentalAgreement: [
+      {
+        ...documents("rentalAgreementId")[0],
+        id: "r-other",
+        companyId: "other"
+      },
+      ...documents("rentalAgreementId")
+    ],
+    customerContract: documents("customerContractId")
+  });
+  const result = await getDepositDocuments(client, "co");
+  expect(result.map(({ id }) => id).sort()).toEqual(
+    [...documents("rentalAgreementId"), ...documents("customerContractId")]
+      .map(({ id }) => id)
+      .sort()
+  );
 });

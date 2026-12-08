@@ -1,69 +1,76 @@
 # @carbon/auth
 
-Authentication, RBAC, session management, Supabase client factories, API key auth, and OAuth 2.0 server. The single auth source of truth for ERP and MES.
+Who the caller is and what they may do: sessions, the route gate, API keys, MFA and passkeys, the Supabase client factories, and the security middleware. The one auth source for every app.
 
-## Always
+## The rules are the test titles
 
-- Gate loaders/actions with `requirePermissions(request, { view?, create?, update?, delete? })` — never construct Supabase clients directly in routes.
-- `requirePermissions` also returns `caller` (`"session"` or `"apiKey"`) and `permissions` (the session user's claims, or the key's scopes, per module). `serviceContext` (ERP) builds the service-function actor from them, so the gate in `defineServiceFn` checks the same grants this function read.
-- `requirePermissions` refuses customer and supplier portal sessions with a 403 (API keys are unaffected). `{}` used to admit them everywhere, and ~50 routes that then read with the service role were reachable by a portal account. Pass `allowPortalAccounts: true` ONLY on a route that acts on the user's own identity (onboarding, company switch, notification links, academy progress) — never on one that returns company data.
-- Use the factory from `@carbon/auth/client.server`: `getCarbon(accessToken)` for user-scoped (RLS), `getCarbonServiceRole()` for privileged server ops only. `getCarbonServiceRoleAs(label)` is the same client sending `x-carbon-actor`, so the audit log shows its changes as `label` ("SCIM") rather than "System" (see `.claude/rules/audit-log-system.md`).
-- Every server client built while a request is being handled is bound to it through `requestFetch()` (`lib/supabase/client.server.ts`): all of that request's clients share one limit of 8 calls in flight (a wait for a slot is a `supabase slot wait` span), and on a GET/HEAD request their reads (PostgREST GET/HEAD, storage reads) are cancelled when the request is. RPCs, table writes, auth and edge-function calls are never cancelled. Outside a request (jobs, scripts) `requestFetch()` is `undefined` and the client is unbound. A new client factory must pass `requestFetch()` too, or its calls escape both. The browser-safe `getCarbon(accessToken)` (`lib/supabase/client.ts`) passes nothing: on the server use `getCarbonForRequest(accessToken, request)` (`./client.server`), the same bound client `requirePermissions` returns, shared per request.
-- Invalidate Redis permission cache (`redis.del(getPermissionCacheKey(userId))`) when changing user permissions — stale cache is the #1 cause of "Access Denied" bugs.
-- API key `scopes: {}` **denies all** — never treat empty scopes as full access.
-- Import env constants from `@carbon/auth` (re-exports `@carbon/env`) — not `process.env` directly.
-- Keep `securityMiddleware` in every app's root `middleware`. It refuses cross-origin POST/PUT/PATCH/DELETE (CSRF), issues the CSP nonce and sets `nosniff`/`X-Frame-Options`/`Referrer-Policy`/HSTS on every response. A route that browsers must reach from another origin goes in `CROSS_ORIGIN_ENDPOINTS` (`lib/security.ts`) — webhooks and API-key callers do not need it (servers send neither `Sec-Fetch-Site` nor `Origin`).
-- A loader that writes on GET calls `rejectCrossSiteNavigation(request)` first: the `SameSite=Lax` session cookie still rides a top-level link from another site.
-- Re-issue the session cookie after any `supabase.auth.mfa.challengeAndVerify` — it rotates the refresh token, and the old one dies after GoTrue's reuse interval.
+```bash
+cd packages/auth && pnpm exec vitest list
+```
 
-## Ask First
+- Who a gate admits (`admits`, `holdsGate`) is tested where it is written: `packages/database/src/access/`.
+- Integration tests of grants, keys and deactivation: `tests/integration/users/`. The caller check of a posting and OAuth consent: `tests/integration/platform/`.
+- The conformance checks on route gates: `ci/checks/src/conformance/authz/`.
 
-- Adding new auth providers or modifying the `isAuthProviderEnabled` gate.
-- Changing session cookie config (`SESSION_MAX_AGE`, `sameSite`, `secure`, cookie name).
-- Modifying the OAuth 2.0 server routes (`_oauth+/`) or MCP token resolution.
+## Rules no test proves yet
+
+- `authorize` answers a customer or supplier portal session with a 403, and destroys a session that has no role in the company.
+- `authorize` hands out the service role client only for `bypassRls` and a caller whose role is employee; anyone else gets the RLS client.
+- A request's clients share one limit of 8 calls in flight (`requestFetch`).
+- `rejectCrossSiteNavigation` throws a 403. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
+- Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
+
+## Where to start reading
+
+- The gate of every loader and action: `authorize` in `src/services/auth.server.ts`.
+- A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey` (`packages/auth/src/services/auth.server.ts`).
+- Clients bound to the request: `requestFetch` in `src/lib/supabase/client.server.ts`.
+- The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.
+- Session and MFA re-check: `requireAuthSession`, `completeMfaChallenge` (`packages/auth/src/services/session.server.ts`).
+- CSRF, CSP and headers: `securityMiddleware`; its pure decisions are in `src/lib/security.ts`.
+
+## Domain terms
+
+- Gate — pages and levels: `{ "inventory.receipts": "Edit" }`. Two entries need both; `anyOf` passes on any one. `{}` asks only for membership. No gate names a module.
+- Member — a user whose role in the company is employee, or an API key holding some grant there. A key with no grants is admitted nowhere.
+- Portal account — a customer or supplier user. A member of the company with a few permissions, but no route of the apps is theirs.
+- `allowPortalAccounts` — admits any signed-in user whatever their role. Only for a route that acts on the user's own identity (onboarding, company switch), never one that returns company data.
+- Caller — `"session"` or `"apiKey"`, with `permissions` and `role` as `authorize` read them. Use those; do not read the claims again.
+- Console operator — on an MES console the pinned operator's claims pass the gate and `userId` is the operator. `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
+- Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong "Access Denied". A company switch clears nothing.
+- Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
+- `getCarbon` — the browser-safe client, bound to nothing. On the server use `getCarbonForRequest`.
+- `getCarbonServiceRoleAs(label)` — the service role client sending `x-carbon-actor`, so the audit log shows its changes as `label` ("SCIM"), not "System".
+- Deactivation — `deactivateUser` deletes the person's API keys in the company first (`deleteUserApiKeys`): a key authenticates as its creator with no membership check.
+- `error()` — logs the failure it returns. Its message is the log template, so it is a fixed sentence, never the error's own text. A refusal the person must fix passes `null` and is not logged as an error.
 
 ## Never
 
-- Expose `getCarbonServiceRole()` client to code that hasn't verified permissions via `requirePermissions` with `bypassRls: true` + employee role.
-- Return or log raw API keys — only `keyHash` (SHA-256) and `keyPreview` are stored; raw key is shown once at creation.
-- Skip rate limiting on login or API key endpoints.
+- Build a Supabase client in a route, or use the service role client where `authorize` did not pass with `bypassRls`. Company scoping is then yours: the service role skips RLS.
+- Pass `allowPortalAccounts` on a route that returns company data, or treat a key with no grants as full access.
+- Write a client factory that does not pass `requestFetch()`, or change a user's membership or role without `clearClaims`.
+- Return or log a raw API key. Only its hash is stored (`hashApiKey`).
+- Remove `securityMiddleware` from a root `middleware`, write on GET without `rejectCrossSiteNavigation`, or add a path to `CROSS_ORIGIN_ENDPOINTS` for a webhook: servers send no `Origin`.
 
-## Validation Commands
+Ask before changing an auth provider, the session cookie, the OAuth server routes or MCP token resolution.
+
+## How it connects
+
+- Every app — routes call `authorize`; the root `middleware` holds `securityMiddleware`, then `maintenanceMiddleware`.
+- erp — registers its service functions with `registerApi`, so `authorize` returns them bound to the caller as `api`.
+- @carbon/database — owns the gate types and `admits`. Auth calls it.
+- @carbon/ee — imports auth, never the reverse. SAML SSO, the Onshape panel's own gate (`authorizePanel`) and `writeAccessGrants` live there.
+- @carbon/logger — the request scope the clients and memos are bound to.
+- @carbon/kv — Redis for the claims and API-key caches.
+- @carbon/account — the MES and the starter reach the ERP's account routes through `proxyToErp`.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/auth typecheck
-pnpm --filter @carbon/auth test
+pnpm exec turbo run typecheck --filter=@carbon/auth
 ```
 
-## Key Exports
+## Design records
 
-| Subpath | Provides |
-|---------|----------|
-| `.` (index) | Env re-exports, Supabase client factories, `getClaims`, cookie/http/result utils, validators. `error(cause, message)` puts `describeCause(cause)` (`@carbon/utils`) on the result as `reason`, and the flash toast shows it as its second line |
-| `./auth.server` | `requirePermissions`, API key auth (30s Redis-cached `getApiKeyRecord` + `bustApiKeyCache`, from `services/api-key.server.ts`), `hashApiKey`, `hashOAuthSecret` |
-| `./mfa.server` | TOTP MFA: `enrollTotpFactor`, `verifyTotpChallenge`, `unenrollTotpFactor`, `userHasVerifiedTotpFactor` (Redis-cached), `adminDeleteTotpFactors` |
-| `./session.server` | `createCookieSessionStorage`, `requireAuthSession` (incl. MFA re-check), `destroyAuthSession`, session refresh, pending-MFA session + `completeMfaChallenge`; `pushEndpointCookie` (signed `carbon-push`, this browser's Web Push endpoint) — `clearAuthCookies` deletes that endpoint's `pushSubscription` rows on every same-site sign-out (a cross-site navigation skips it, per the GET-write rule) |
-| `./company.server` | Company switching, `updateCompanySession`; the cached plan lookups `getCompanyPlanId` and `isCarbonOwnedCompany` (Redis 5 min, a missing plan row cached as `""`) |
-| `./users.server` | `getUserClaims`, deactivation flows (`deactivateUser` deletes the person's API keys in the company first, `deleteUserApiKeys`), cache invalidation |
-| `./passkey.server` | WebAuthn/passkey registration and authentication |
-| `./console-pin.server` | MES console pin-in cookie (signed, bound to company + terminal session user): `setConsolePinIn`, `clearConsolePinIn`, `resolveConsolePinIn` (re-validated against the DB, memoized per read), `ConsolePinIn`; `requirePermissions` uses it to derive `userId` in console mode |
-| `./self-signup.server` | Cloud self-signup blocklist: `isSelfSignupBlockedForEmail`, `SELF_SIGNUP_BLOCKED_MESSAGE` (free/disposable email domains; used by ERP login/verify/callback + MES callback) |
-| `./middleware/flash.server` | Flash message middleware |
-| `./middleware/maintenance.server` | `maintenanceMiddleware` (with `MAINTENANCE_MODE` on: 503 for every request, 200 for `/health`, `/templates/` passes through); keep it after `securityMiddleware` in each root `middleware`. The decision is the pure `maintenanceVerdict` |
-| `./middleware/security.server` | `securityMiddleware` (CSRF check + CSP nonce + baseline headers), `rejectCrossSiteNavigation`, `getNonce`, `setStrictContentSecurityPolicy` (report-only for now; `entry.server` calls it), `cspReportAction` + `CSP_REPORT_PATH`. The decisions are pure and tested in `lib/security.ts` |
-
-SAML SSO lives in `@carbon/ee/sso.server` (Enterprise-gated), NOT here — auth
-only carries `AuthSession.ssoProviderId` and its preservation across refresh.
-
-The Onshape panel's bearer credential (the `cps_` iframe session) lives in
-`@carbon/ee/onshape/panel-session.server`, not here, with its own gate
-`requireOnshapePanelPermissions`. `requirePermissions` stays cookie and API key
-only. ee imports `getUserClaims`, `userHasVerifiedTotpFactor`,
-`getUserScopedClient` and `hasPermission` from auth, never the reverse.
-
-## Cross-References
-
-- `.claude/rules/authentication-system.md` — full auth architecture, login flows, claims caching
-- `packages/env/` — env var definitions (`getEnv`, `SUPABASE_URL`, `SESSION_SECRET`, etc.)
-- `packages/kv/` — Redis client for permission caching and login rate limiting
-- `packages/database/` — `Database` type, `checkApiKeyRateLimit` RPC wrapper
+- Architecture, sign-in flows, claims caching: `.claude/rules/authentication-system.md`
+- Page-level gates: `.ai/specs/2026-10-18-page-level-permissions.md`

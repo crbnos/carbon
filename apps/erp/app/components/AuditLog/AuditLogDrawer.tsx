@@ -150,10 +150,10 @@ export function AuditLogFeed({
     path.to.authenticatedRoot
   );
   const auditLogEnabled = useResolved(rootRouteData?.auditLogEnabled, false);
-  const { can } = usePermissions();
+  const { has } = usePermissions();
   // /api/audit-log requires settings view and answers anyone else with a
   // redirect, which a fetcher follows — off the page the user is on.
-  const canViewHistory = can("view", "settings");
+  const canViewHistory = has({ "settings.auditLogs": "View" });
 
   useEffect(() => {
     if (
@@ -265,7 +265,7 @@ export function AuditLogFeed({
             </Trans>
           </p>
         </div>
-        {can("update", "settings") ? (
+        {has({ "settings.auditLogs": "Edit" }) ? (
           <Button variant="secondary" leftIcon={<LuSettings />} asChild>
             <Link to={path.to.auditLog}>
               <Trans>Enable in Settings</Trans>
@@ -608,13 +608,15 @@ function ChangeLine({
   );
 }
 
-// Renders one row of the diff. Branches on snapshot key count:
-//   • no snapshot       → raw column name + mono pill (numbers, booleans, ids)
-//   • single-key snap   → humanized FK label + Linear pill (name primary,
-//                         id on hover)
-//   • multi-key snap    → humanized FK header + indented sub-rows per
-//                         snapshot column, with the raw id shown last as a
-//                         muted forensic anchor
+/**
+ * Renders one row of the diff. Branches on snapshot key count:
+ *   • no snapshot       → raw column name + mono pill (numbers, booleans, ids)
+ *   • single-key snap   → humanized FK label + Linear pill (name primary,
+ *                         id on hover)
+ *   • multi-key snap    → humanized FK header + indented sub-rows per
+ *                         snapshot column, with the raw id shown last as a
+ *                         muted forensic anchor
+ */
 export function ChangeRow({
   columnKey,
   change

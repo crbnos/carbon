@@ -115,7 +115,7 @@ The glossary (`docs/content/src/glossary/terms.ts`) is the source of truth. Task
   1. `.claude/skills/carbon-design/SKILL.md` and `references/tables-and-lists.md`, `references/actions-and-overlays.md`, `references/status-and-feedback.md`.
   2. `.ai/scratch/ui-patterns-reference.md`.
   3. `.ai/scratch/ui-audit/README.md`.
-  4. `.claude/rules/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
+  4. `apps/erp/app/modules/projects/docs/projects-system.md`, `field-service.md`, `project-billing.md`, `government-contracting.md`, `indirect-rates.md`, `project-control.md`, `commercial-licensing.md`, `date-handling.md`, `numeric-precision.md`.
   5. `apps/erp/app/modules/projects/AGENTS.md` and `apps/erp/app/modules/service/AGENTS.md`.
 - Read these 6 lessons in `.ai/lessons.md`:
   1. *Full-screen height calcs must subtract the app-shell inset*
@@ -1465,13 +1465,13 @@ Then the code gate. Then the screenshot check on `/x/project/prj_PkThuk8ai72VzkQ
 
 **Depends on:** Tasks 1–40
 **Files:**
-- Modify: `.claude/rules/projects-system.md` — *Layouts, views and the Reader PDF* (3 layouts, no saved views); the workspace; *Timesheets* ("My Time"); "common stock"
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md` — *Layouts, views and the Reader PDF* (3 layouts, no saved views); the workspace; *Timesheets* ("My Time"); "common stock"
 - Modify: `.claude/rules/field-service.md` — "nodes" becomes "elements"; the New drawer; the sidebar
-- Modify: `.claude/rules/project-billing.md` — *UI* (Billing under Costs; Approvals → Billing)
-- Modify: `.claude/rules/government-contracting.md` — *Reports* (one list); Layer 5
-- Modify: `.claude/rules/indirect-rates.md` — the runs list, the Rates drawer, Burden Settings in Settings → Accounting
-- Modify: `.claude/rules/project-control.md` — earned value autosave; shows only with a control account
-- Modify: `.claude/rules/inventory-system.md` — "common stock" becomes "unassigned stock" in prose
+- Modify: `apps/erp/app/modules/projects/docs/project-billing.md` — *UI* (Billing under Costs; Approvals → Billing)
+- Modify: `apps/erp/app/modules/projects/docs/government-contracting.md` — *Reports* (one list); Layer 5
+- Modify: `packages/ee/src/indirect-rates/AGENTS.md` — the runs list, the Rates drawer, Burden Settings in Settings → Accounting
+- Modify: `packages/ee/src/project-control/AGENTS.md` — earned value autosave; shows only with a control account
+- Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — "common stock" becomes "unassigned stock" in prose
 - Modify: `apps/erp/app/modules/projects/AGENTS.md` (lines 124, 168), `apps/erp/app/modules/service/AGENTS.md`
 - Modify: `.claude/skills/carbon-design/references/status-and-feedback.md:142-147` — describe the real `Empty` (illustration, title, description)
 - Modify: `.ai/lessons.md` — one lesson per new pitfall found during the run

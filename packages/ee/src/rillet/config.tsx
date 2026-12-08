@@ -2,11 +2,11 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Copy, Input, InputGroup, InputRightElement } from "@carbon/react";
-import { isBrowser } from "@carbon/utils";
+import { isBrowser } from "@carbon/utils/ssr";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
+import { WebhookUrl } from "../integrations/webhook-url";
 
 const RilletSettingsSchema = z.object({
   // Empty means "keep the existing vaulted secret"; presence enforced at install.
@@ -138,12 +138,7 @@ function SetupInstructions({ companyId }: { companyId: string }) {
         subscribed to invoice payment events, and paste its Webhook Token into
         the field at the bottom of this form.
       </p>
-      <InputGroup className="mb-8">
-        <Input value={webhookUrl} />
-        <InputRightElement>
-          <Copy text={webhookUrl} />
-        </InputRightElement>
-      </InputGroup>
+      <WebhookUrl className="mb-8" url={webhookUrl} />
     </>
   );
 }

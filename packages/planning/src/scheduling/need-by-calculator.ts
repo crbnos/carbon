@@ -32,13 +32,15 @@
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import type { CalendarWindow } from "./calendar-utils.ts";
 import { businessDayFromMs, MINUTE_MS } from "./date-utils.ts";
+import type { AvailabilityWindows } from "./finite-context.ts";
 import type { DependencyGraph, ScheduledOperation } from "./types.ts";
 
 /**
  * Defensive termination for the working-day walk: a calendar that yields no
- * working day for a full year is treated as always-open from there. Keeps the
- * walk total when a target chain runs past the availability horizon (dates
- * with no loaded windows test as non-working).
+ * working day for a full year is treated as always-open from there. No calendar
+ * the ladder resolves is like that: a shift with no weekdays gives no rows, so
+ * the work center falls to the next rung, whose last is the stock week, and a
+ * shift that ends when it starts runs 24 hours.
  */
 const MAX_CONSECUTIVE_CLOSED_DAYS = 366;
 
@@ -265,44 +267,50 @@ export function computeNeedByDates(args: {
 }
 
 /**
- * Adapt the availability ladder's resolved windows (the same shape
- * `getWorkCenterAvailability` / `getLocationCalendarWindows` return) into the
- * two calendar callbacks `computeNeedByDates` takes. Pure — no DB access.
+ * Adapt the availability ladder's calendars (`loadAvailabilityWindows`) into
+ * the two calendar callbacks `computeNeedByDates` takes. Pure — no DB access.
+ *
+ * It reads `workCenterCalendars`, not `workCenterAvailability`: a target says
+ * when the work is needed, and a machine being down does not change that. With
+ * downtime subtracted, a machine down until further notice has no open day at
+ * all, and the walk runs a year back per operation.
  *
  * - `calendarHoursPerDay`: hours in one WORKING day for that work center's
- *   calendar — per-weekday average window minutes across the horizon, then
+ *   calendar — per-weekday median window minutes across the horizon, then
  *   the mean over weekdays that have any minutes, floored at 1h to avoid
  *   division by zero. (A 16h two-shift center halves the day count of an 8h
  *   center for the same work content.)
  * - `workingDayTest`: true iff that work center's windows contain any minutes
  *   on that local calendar date (`timezone` decides which instants fall on
- *   which date). Zero-hour days — weekends, a center closed Fridays, downtime
- *   already subtracted from the windows — test false.
- * - `locationWindows` serve ops with a null work center AND any work center
+ *   which date). Zero-hour days — weekends, a center closed Fridays — test
+ *   false.
+ * - `locationDefaultWindows` serve ops with a null work center AND any work center
  *   id missing from the map (same fallback the placement ladder uses).
  */
 export function calendarAdapters(
-  windowsByWorkCenter: Map<string, CalendarWindow[]>,
-  locationWindows: CalendarWindow[],
+  {
+    workCenterCalendars,
+    locationDefaultWindows
+  }: Pick<
+    AvailabilityWindows,
+    "workCenterCalendars" | "locationDefaultWindows"
+  >,
   timezone: string
 ): {
   calendarHoursPerDay: (workCenterId: string | null) => number;
   workingDayTest: (workCenterId: string | null, isoDate: string) => boolean;
 } {
   type CalendarProfile = {
-    minutesByDate: Map<string, number>;
     hoursPerDay: number;
     /**
      * Which weekdays (0=Sun..6=Sat) this calendar is open on, derived from the
-     * average minutes per weekday across the covered span. The WEEKLY PATTERN
+     * days the windows open. The WEEKLY PATTERN
      * — not literal window presence — is what the working-day walk tests:
      * windows only cover [now, horizon], but backward targets can land at or
      * before today, and a literal per-date test reads every past day as
      * closed, walking the target years into the past (the runaway the
      * MAX_CONSECUTIVE_CLOSED_DAYS guard then compounds). The pattern extends
-     * infinitely in both directions and also keeps targets invariant to
-     * date-specific capacity loss (downtime), which is the demand-anchored
-     * semantic the spec wants.
+     * infinitely in both directions.
      */
     openWeekdays: boolean[];
   };
@@ -333,44 +341,31 @@ export function calendarAdapters(
       }
     }
 
-    // Average minutes per weekday across the covered span, then the mean of
-    // the weekdays that are open at all = this calendar's working-day length.
-    let hoursPerDay = MIN_HOURS_PER_DAY;
-    const openWeekdays = new Array<boolean>(7).fill(false);
-    const dates = [...minutesByDate.keys()].sort();
-    const first = dates[0];
-    const last = dates[dates.length - 1];
-    if (first && last) {
-      const weekdayMinutes = new Array<number>(7).fill(0);
-      const weekdayCounts = new Array<number>(7).fill(0);
-      let cursor = parseDate(first);
-      const end = parseDate(last);
-      let guard = 0;
-      while (cursor.compare(end) <= 0 && guard++ < 10_000) {
-        const isoDate = cursor.toString();
-        const weekday = utcWeekday(isoDate);
-        weekdayCounts[weekday]!++;
-        weekdayMinutes[weekday]! += minutesByDate.get(isoDate) ?? 0;
-        cursor = cursor.add({ days: 1 });
-      }
-      const openWeekdayAverages: number[] = [];
-      for (let weekday = 0; weekday < 7; weekday++) {
-        if (weekdayCounts[weekday]! === 0) continue;
-        const average = weekdayMinutes[weekday]! / weekdayCounts[weekday]!;
-        if (average > 0) {
-          openWeekdayAverages.push(average);
-          openWeekdays[weekday] = true;
-        }
-      }
-      if (openWeekdayAverages.length > 0) {
-        const meanMinutes =
-          openWeekdayAverages.reduce((a, b) => a + b, 0) /
-          openWeekdayAverages.length;
-        hoursPerDay = Math.max(meanMinutes / 60, MIN_HOURS_PER_DAY);
-      }
+    // Median minutes of each weekday's OPEN days, then the mean of the weekdays
+    // that are open at all = this calendar's working-day length. The median is
+    // the usual day: one short day (the run starts mid-shift, a DST change) in
+    // an average makes 8h read 7.99h, and an 8h operation then costs two days.
+    // A closed day (a holiday) says nothing about how long an open one is.
+    const minutesByWeekday: number[][] = Array.from({ length: 7 }, () => []);
+    for (const [date, minutes] of minutesByDate) {
+      minutesByWeekday[utcWeekday(date)]!.push(minutes);
     }
+    const openWeekdays = minutesByWeekday.map((minutes) => minutes.length > 0);
+    const weekdayMedians = minutesByWeekday.flatMap((minutes) => {
+      minutes.sort((a, b) => a - b);
+      return minutes[Math.floor(minutes.length / 2)] ?? [];
+    });
+    const hoursPerDay =
+      weekdayMedians.length > 0
+        ? Math.max(
+            weekdayMedians.reduce((a, b) => a + b, 0) /
+              weekdayMedians.length /
+              60,
+            MIN_HOURS_PER_DAY
+          )
+        : MIN_HOURS_PER_DAY;
 
-    return { minutesByDate, hoursPerDay, openWeekdays };
+    return { hoursPerDay, openWeekdays };
   };
 
   const profiles = new Map<string, CalendarProfile>();
@@ -380,8 +375,8 @@ export function calendarAdapters(
     if (!profile) {
       const windows =
         workCenterId === null
-          ? locationWindows
-          : (windowsByWorkCenter.get(workCenterId) ?? locationWindows);
+          ? locationDefaultWindows
+          : (workCenterCalendars.get(workCenterId) ?? locationDefaultWindows);
       profile = buildProfile(windows);
       profiles.set(key, profile);
     }

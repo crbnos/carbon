@@ -20,11 +20,11 @@ import {
   deriveSampleStatus,
   valuateMeasurement
 } from "./inspection-verdict.ts";
+import { inspectionSampleStatus, inspectionStatus } from "./lifecycle/index.ts";
 import {
   assertReceiptNotVoided,
   engineErrResult,
   errResult,
-  INSPECTION_CLOSED_STATUSES,
   type InspectionSource,
   isInspectionClosed,
   type Result
@@ -79,8 +79,10 @@ export {
 } from "./quality-sampling.ts";
 export { valuateMeasurement };
 
-// Plain input shapes (structurally assignable from the apps' zod-inferred
-// validator types — zod stays app-side, the engine takes data).
+/**
+ * Plain input shapes (structurally assignable from the apps' zod-inferred
+ * validator types — zod stays app-side, the engine takes data).
+ */
 export type InspectionSampleInput = {
   inspectionId: string;
   // Optional: update an existing sample in place (the grid's "Overall result"
@@ -143,9 +145,8 @@ async function lockOpenLot(
     .select("status")
     .where("id", "=", inspectionId)
     .where("companyId", "=", companyId);
-  const lot = await (mode === "update"
-    ? query.forUpdate()
-    : query.forShare()
+  const lot = await (
+    mode === "update" ? query.forUpdate() : query.forShare()
   ).executeTakeFirst();
   if (!lot) throw new Error("Inspection not found");
   if (isInspectionClosed(lot.status)) throw new Error("Inspection is closed");
@@ -458,7 +459,7 @@ export async function upsertInspectionSample(
           })
           .where("id", "=", sample.inspectionId)
           .where("companyId", "=", sample.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 
@@ -475,11 +476,13 @@ export async function upsertInspectionSample(
 // 3. Measurements (document-driven lots)
 // -------------------------------------------------------------
 
-// Records one cell of the features x samples grid. Valuates the reading,
-// upserts the measurement, derives the sample's status from its required
-// measurements (strict: no override), applies serial-entity side effects on
-// status transitions (Receipt source only), and recomputes the non-terminal
-// lot status.
+/**
+ * Records one cell of the features x samples grid. Valuates the reading,
+ * upserts the measurement, derives the sample's status from its required
+ * measurements (strict: no override), applies serial-entity side effects on
+ * status transitions (Receipt source only), and recomputes the non-terminal
+ * lot status.
+ */
 export async function upsertInspectionMeasurement(
   db: Kysely<KyselyDatabase>,
   args: InspectionMeasurementInput
@@ -520,17 +523,25 @@ export async function upsertInspectionMeasurement(
         args.inspectionId,
         "update"
       );
+      // A feature of the lot's plan: another plan's reading would judge its sample.
       const feature = await trx
         .selectFrom("inspectionFeature")
+        .innerJoin(
+          "inspectionSamplingPlan as plan",
+          "plan.inspectionFeatureId",
+          "inspectionFeature.id"
+        )
         .select([
-          "id",
+          "inspectionFeature.id",
           "type",
           "nominalValue",
           "tolerancePlus",
           "toleranceMinus"
         ])
-        .where("id", "=", args.inspectionFeatureId)
-        .where("companyId", "=", args.companyId)
+        .where("inspectionFeature.id", "=", args.inspectionFeatureId)
+        .where("inspectionFeature.companyId", "=", args.companyId)
+        .where("plan.inspectionId", "=", args.inspectionId)
+        .where("plan.companyId", "=", args.companyId)
         .executeTakeFirst();
       if (!feature) throw new Error("Inspection feature not found");
 
@@ -653,6 +664,8 @@ export async function upsertInspectionMeasurement(
             updatedAt: nowIso
           })
           .where("id", "=", sample.id)
+          .where("companyId", "=", args.companyId)
+          .where("status", "in", inspectionSampleStatus.from(derivedStatus))
           .execute();
 
         if (
@@ -691,7 +704,7 @@ export async function upsertInspectionMeasurement(
           })
           .where("id", "=", args.inspectionId)
           .where("companyId", "=", args.companyId)
-          .where("status", "not in", [...INSPECTION_CLOSED_STATUSES])
+          .where("status", "in", inspectionStatus.from(nextStatus))
           .execute();
       }
 

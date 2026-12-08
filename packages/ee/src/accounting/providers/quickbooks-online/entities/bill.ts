@@ -2,27 +2,33 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { KyselyTx } from "@carbon/database/client";
-import { assertExchangeRate, toBaseAmount } from "@carbon/utils";
-import { sql } from "kysely";
 import {
-  type CostingLine,
-  costingLineItemLabel,
-  loadBillCostingLines,
-  toTransactionCurrencyLines
+  assertExchangeRate,
+  toBaseAmount
+} from "@carbon/database/accounting-currency";
+import type { KyselyTx } from "@carbon/database/client";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
+import { sql } from "kysely";
+import { billSendsTax } from "../../../core/bill-tax-plan";
+import {
+  type BillCostingResult,
+  loadBillCostingLines
 } from "../../../core/document-costing";
 import { createMappingService } from "../../../core/external-mapping";
-import {
-  JournalEntrySyncError,
-  noPostedJournalMessage
-} from "../../../core/posting";
+import { getTaxCodeMappings } from "../../../core/tax-mapping";
 import {
   type Accounting,
   BaseEntitySyncer,
   type ShouldSyncContext
 } from "../../../core/types";
 import { parseQboDate, type Qbo } from "../models";
-import type { QboProvider } from "../provider";
+import { type QboProvider, qboCreateRetry } from "../provider";
+import { buildQboBillPayloadLines } from "./bill-lines";
+import {
+  isQboUsCompany,
+  loadQboInvoiceTaxCatalog,
+  QboTaxContext
+} from "./invoice-tax";
 import {
   buildQboDocNumberFields,
   loadQboAccountRefsById,
@@ -118,88 +124,49 @@ const SYNCABLE_STATUSES: Accounting.Bill["status"][] = [
   "Overdue"
 ];
 
-/**
- * Build QBO bill lines as an account-costed replay of the bill's posted
- * "Purchase Invoice" journal: one `AccountBasedExpenseLineDetail` per costing
- * line to the journal's mapped account (GR-IR / PPV / clearing), NEVER the
- * item's account. The item is a Description label only. Pure — exported for
- * tests. Amounts are already in the invoice's transaction currency
- * (`toTransactionCurrencyLines`). Tax-neutral: no `TxnTaxDetail`, no per-line
- * tax (the replay amounts embed tax; the purchase posting folds it into cost).
- *
- * Unmapped / account-less lines throw the structured UNMAPPED_ACCOUNTS
- * Warning (user-fixable: map the account, then retry) — the same envelope the
- * Rillet bill and the QBO journal syncer use.
- */
-export function buildQboBillLines(args: {
-  bill: Accounting.Bill;
-  costingLines: CostingLine[];
-  accountRefsById: ReadonlyMap<string, Qbo.Ref>;
-}): Array<Omit<Qbo.ExpenseLine, "Id">> {
-  const { bill } = args;
-
-  if (args.costingLines.length === 0) {
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      message: noPostedJournalMessage({
-        subject: `bill ${bill.invoiceId}`,
-        journal: "Purchase Invoice",
-        document: "invoice"
-      }),
-      warning: true,
-      metadata: { billId: bill.id }
-    });
+/** Every bill field but the lines and tax. Pure — exported for tests. */
+export function buildQboBillHeader(args: {
+  local: Accounting.Bill;
+  costing: Pick<
+    BillCostingResult,
+    "currencyCode" | "exchangeRate" | "baseCurrencyCode"
+  >;
+  vendorRemoteId: string;
+}) {
+  const { local, vendorRemoteId } = args;
+  const { currencyCode, exchangeRate, baseCurrencyCode } = args.costing;
+  // Due date: use dateDue if provided, otherwise default to Net 30
+  // (Xero-syncer parity)
+  let dueDate = local.dateDue;
+  if (!dueDate && local.dateIssued) {
+    const issued = new Date(local.dateIssued);
+    issued.setDate(issued.getDate() + 30);
+    dueDate = issued.toISOString().split("T")[0];
+  } else if (!dueDate) {
+    const now = new Date();
+    now.setDate(now.getDate() + 30);
+    dueDate = now.toISOString().split("T")[0];
   }
 
-  const unmapped = new Set<string>();
-  const lineIdsWithoutAccount: string[] = [];
-  for (const line of args.costingLines) {
-    if (!line.accountId) {
-      lineIdsWithoutAccount.push(line.id);
-      continue;
-    }
-    if (!args.accountRefsById.get(line.accountId)) {
-      unmapped.add(line.accountId);
-    }
-  }
+  const docNumber = buildQboDocNumberFields(
+    local.invoiceId,
+    local.supplierReference ? `Ref ${local.supplierReference}` : undefined
+  );
 
-  if (unmapped.size > 0 || lineIdsWithoutAccount.length > 0) {
-    const parts: string[] = [];
-    if (unmapped.size > 0) {
-      parts.push(
-        `${unmapped.size} account(s) have no QuickBooks Online account mapping`
-      );
-    }
-    if (lineIdsWithoutAccount.length > 0) {
-      parts.push(
-        `${lineIdsWithoutAccount.length} posting journal line(s) have no account`
-      );
-    }
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      message: `Cannot sync bill ${bill.invoiceId}: ${parts.join(
-        "; "
-      )}. Map the account(s) on the integration settings page, then retry.`,
-      warning: true,
-      metadata: {
-        billId: bill.id,
-        unmappedAccountIds: [...unmapped],
-        ...(lineIdsWithoutAccount.length > 0 ? { lineIdsWithoutAccount } : {})
-      }
-    });
-  }
-
-  return args.costingLines.map((line) => {
-    const description = costingLineItemLabel(line) ?? line.description;
-    return {
-      Amount: line.amount,
-      ...(description ? { Description: description } : {}),
-      DetailType: "AccountBasedExpenseLineDetail",
-      AccountBasedExpenseLineDetail: {
-        AccountRef: args.accountRefsById.get(line.accountId!)!
-      }
-    };
-  });
+  return {
+    DocNumber: docNumber.DocNumber,
+    PrivateNote: docNumber.PrivateNote,
+    TxnDate: local.dateIssued ?? undefined,
+    DueDate: dueDate,
+    VendorRef: { value: vendorRemoteId },
+    // QBO quotes company base per document currency, reciprocal to Carbon.
+    ...(currencyCode !== baseCurrencyCode
+      ? {
+          CurrencyRef: { value: currencyCode },
+          ExchangeRate: 1 / exchangeRate
+        }
+      : {})
+  };
 }
 
 export class QboBillSyncer extends BaseEntitySyncer<
@@ -208,6 +175,14 @@ export class QboBillSyncer extends BaseEntitySyncer<
   QboWriteOmit
 > {
   private accountRefsByIdPromise?: Promise<Map<string, Qbo.Ref>>;
+  private readonly taxContext = new QboTaxContext({
+    catalog: () => loadQboInvoiceTaxCatalog(this.qboProvider),
+    mappings: () =>
+      getTaxCodeMappings(this.database, {
+        companyId: this.companyId,
+        integration: this.provider.id
+      })
+  });
   private remoteMetaById = new Map<
     string,
     { syncToken?: string; lastUpdatedTime?: string }
@@ -242,17 +217,19 @@ export class QboBillSyncer extends BaseEntitySyncer<
   //    SyncToken/LastUpdatedTime recorded on the mapping (Xero pattern)
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     const seen = this.remoteMetaById.get(remoteId);
     const txMappingService = createMappingService(tx, this.companyId);
     await txMappingService.link("bill", localId, this.provider.id, remoteId, {
       remoteUpdatedAt:
         remoteUpdatedAt ?? parseQboDate(seen?.lastUpdatedTime) ?? undefined,
+      lastSyncedAt,
       ...(seen?.syncToken !== undefined
         ? { metadata: { syncToken: seen.syncToken } }
         : {})
@@ -443,7 +420,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (posted-bill gate on push)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Qbo.Bill>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {
@@ -462,6 +439,18 @@ export class QboBillSyncer extends BaseEntitySyncer<
   protected async mapToRemote(
     local: Accounting.Bill
   ): Promise<Omit<Qbo.Bill, QboWriteOmit>> {
+    // Account-costed replay of the bill's posted Purchase Invoice journal —
+    // the item is a label only, so NO item dependency sync is needed here (the
+    // PO keeps item lines via buildQboExpenseLines; the bill does not).
+    const accountRefsById = await this.getAccountRefsById();
+    const costing = await loadBillCostingLines(this.database, {
+      companyId: this.companyId,
+      billId: local.id
+    });
+    // Lines and tax resolve before the vendor is pushed, so a refused bill
+    // writes nothing to QuickBooks.
+    const lines = await this.buildLines(local, costing, accountRefsById);
+
     // JIT dependency: vendor before the document
     let vendorRemoteId = local.supplierExternalId;
     if (!vendorRemoteId && local.supplierId) {
@@ -477,65 +466,38 @@ export class QboBillSyncer extends BaseEntitySyncer<
       );
     }
 
-    // Account-costed replay of the bill's posted Purchase Invoice journal —
-    // the item is a label only, so NO item dependency sync is needed here (the
-    // PO keeps item lines via buildQboExpenseLines; the bill does not).
-    const accountRefsById = await this.getAccountRefsById();
-    const {
-      lines: costingLines,
-      currencyCode,
-      exchangeRate,
-      documentTotal,
-      decimalPlaces,
-      baseCurrencyCode
-    } = await loadBillCostingLines(this.database, {
-      companyId: this.companyId,
-      billId: local.id
-    });
-
-    const transactionLines = toTransactionCurrencyLines(costingLines, {
-      exchangeRate,
-      documentTotal,
-      decimalPlaces
-    });
-
-    // Due date: use dateDue if provided, otherwise default to Net 30
-    // (Xero-syncer parity)
-    let dueDate = local.dateDue;
-    if (!dueDate && local.dateIssued) {
-      const issued = new Date(local.dateIssued);
-      issued.setDate(issued.getDate() + 30);
-      dueDate = issued.toISOString().split("T")[0];
-    } else if (!dueDate) {
-      const now = new Date();
-      now.setDate(now.getDate() + 30);
-      dueDate = now.toISOString().split("T")[0];
-    }
-
-    const docNumber = buildQboDocNumberFields(
-      local.invoiceId,
-      local.supplierReference ? `Ref ${local.supplierReference}` : undefined
-    );
-
     return {
-      DocNumber: docNumber.DocNumber,
-      PrivateNote: docNumber.PrivateNote,
-      TxnDate: local.dateIssued ?? undefined,
-      DueDate: dueDate,
-      VendorRef: { value: vendorRemoteId },
-      // QBO quotes company base per document currency, reciprocal to Carbon.
-      ...(currencyCode !== baseCurrencyCode
-        ? {
-            CurrencyRef: { value: currencyCode },
-            ExchangeRate: 1 / exchangeRate
-          }
-        : {}),
-      Line: buildQboBillLines({
-        bill: local,
-        costingLines: transactionLines,
-        accountRefsById
-      })
+      ...buildQboBillHeader({ local, costing, vendorRemoteId }),
+      ...lines
     };
+  }
+
+  /**
+   * The bill's lines and tax, read before any dependency is pushed. The
+   * QuickBooks catalog and the tax code mappings are read only for a bill
+   * that sends tax.
+   */
+  private async buildLines(
+    local: Accounting.Bill,
+    costing: BillCostingResult,
+    accountRefsById: ReadonlyMap<string, Qbo.Ref>
+  ): Promise<Pick<Qbo.Bill, "Line" | "TxnTaxDetail" | "GlobalTaxCalculation">> {
+    let tax: Parameters<typeof buildQboBillPayloadLines>[0]["tax"] = null;
+    if (billSendsTax(costing.lines)) {
+      const catalog = await this.taxContext.catalog(local.id);
+      tax = {
+        catalog,
+        mappings: isQboUsCompany(catalog)
+          ? new Map()
+          : await this.taxContext.mappings(local.id)
+      };
+    }
+    return buildQboBillPayloadLines({
+      bill: local,
+      costing,
+      accountRefsById,
+      tax
+    });
   }
 
   // =================================================================
@@ -671,7 +633,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
     }
 
     if (existingLocalId) {
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseInvoice")
         .set({
           supplierId,
@@ -686,7 +648,18 @@ export class QboBillSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseInvoiceStatus.from(data.status)
+            : purchaseInvoiceStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);
 
@@ -814,6 +787,7 @@ export class QboBillSyncer extends BaseEntitySyncer<
           supplierUnitPrice: line.unitPrice,
           itemId: line.itemId,
           accountId: line.accountId ?? null,
+          // No tax code (Phase 1): posting folds a pulled bill's tax into cost.
           taxPercent: line.taxPercent,
           supplierTaxAmount: line.taxAmount ?? 0,
           exchangeRate: invoice.exchangeRate,
@@ -835,7 +809,11 @@ export class QboBillSyncer extends BaseEntitySyncer<
     const existingRemoteId = await this.getRemoteId(localId);
 
     if (!existingRemoteId) {
-      const created = await this.qboProvider.createBill(data);
+      const created = await this.qboProvider.createBill(
+        data,
+        this.createKey(localId),
+        qboCreateRetry(this.attemptCreateKey(localId), { refresh: true })
+      );
       this.rememberRemoteEntity(created);
       return created.Id;
     }

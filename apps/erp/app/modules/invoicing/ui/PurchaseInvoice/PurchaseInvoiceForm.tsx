@@ -13,6 +13,7 @@ import {
   cn,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import type { z } from "zod";
@@ -70,11 +71,13 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
     extractedStoragePath,
     handleExtractionComplete,
     onSupplierChange,
-    onInvoiceSupplierChange
+    onInvoiceSupplierChange,
+    isSupplierLoading
   } = usePurchaseInvoiceAutoFill(initialValues);
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "purchaseInvoice")}
       key={formKey}
       method="post"
       validator={purchaseInvoiceValidator}
@@ -143,6 +146,7 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
                 name="supplierId"
                 label={t`Supplier`}
                 defaultCurrencyCode={invoiceSupplier.currencyCode}
+                isLoading={isSupplierLoading}
                 onChange={onSupplierChange}
                 onlyApproved={supplierApprovalRequired}
               />
@@ -156,6 +160,7 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
                 label={t`Invoice Supplier`}
                 value={invoiceSupplier.id}
                 defaultCurrencyCode={invoiceSupplier.currencyCode}
+                isLoading={isSupplierLoading}
                 onChange={onInvoiceSupplierChange}
                 onlyApproved={supplierApprovalRequired}
               />
@@ -233,8 +238,8 @@ const PurchaseInvoiceForm = ({ initialValues }: PurchaseInvoiceFormProps) => {
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.can("update", "invoicing")
-                : !permissions.can("create", "invoicing")
+                ? !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+                : !permissions.has({ "invoicing.purchaseInvoices": "Create" })
             }
           >
             <Trans>Save</Trans>

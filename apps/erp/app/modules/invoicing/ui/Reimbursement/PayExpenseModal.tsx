@@ -14,14 +14,11 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Account, DatePicker, Number, Submit } from "~/components/Form";
-import {
-  useCompanyToday,
-  useCurrencyDecimals,
-  useCurrencyFormatter
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCompanyToday, useCurrencyDecimals } from "~/hooks";
 import { reimbursementPaymentValidator } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
 
@@ -65,8 +62,6 @@ const PayExpenseModal = ({
   const { t } = useLingui();
   const today = useCompanyToday().toString();
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
-
   return (
     <Modal open={open} onOpenChange={(o) => !o && onClose()}>
       <ModalContent>
@@ -99,7 +94,7 @@ const PayExpenseModal = ({
                   <Trans>Total Due</Trans>
                 </span>
                 <span className="tabular-nums font-medium text-foreground">
-                  {currencyFormatter.format(balanceDue)}
+                  <Money value={balanceDue} currency={currencyCode} />
                 </span>
               </div>
               <Number

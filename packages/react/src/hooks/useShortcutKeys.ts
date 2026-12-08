@@ -8,6 +8,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useOperatingSystem } from "../OperatingSystem";
 import { hasOpenDialog } from "../utils/dialog";
 import { isEditableTarget } from "../utils/keyboard";
+import { markShortcutFired } from "../utils/shortcutOpen";
 
 const logger = getLogger("react", "shortcut-keys");
 
@@ -259,7 +260,7 @@ export type ShortcutKeyMapEntry = {
  * canonicalized to the same form the library hands back to a handler, letting
  * one `useHotkeys` registration dispatch to many entries.
  */
-export function canonicalCombo(combo: string): string {
+function canonicalCombo(combo: string): string {
   const flags = { alt: 0, ctrl: 0, meta: 0, mod: 0, shift: 0 };
   const keys: string[] = [];
   for (const raw of combo.toLowerCase().split("+")) {
@@ -345,7 +346,10 @@ export function useShortcutKeyMap(
   const handler = useCallback(
     (event: KeyboardEvent, hotkey: MatchedHotkey) => {
       if (!guardsPass(event)) return;
-      byComboRef.current.get(canonicalMatchedHotkey(hotkey))?.action(event);
+      const entry = byComboRef.current.get(canonicalMatchedHotkey(hotkey));
+      if (!entry) return;
+      markShortcutFired();
+      entry.action(event);
     },
     [guardsPass]
   );
@@ -373,6 +377,7 @@ export function useShortcutKeys({
     keys,
     (event) => {
       if (guard && !guard(event)) return;
+      markShortcutFired();
       action(event);
     },
     {

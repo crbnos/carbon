@@ -87,7 +87,7 @@ git -C /Users/aashu/work/carbon/carbon branch --show-current
    1. Read `customField` ids: `SELECT id, "table", name FROM "customField" WHERE "companyId" = $1`.
    2. Map item type to table: Part → `part`, Material → `material`, Consumable → `consumable`, Tool → `tool`, Service → `service`.
    3. For each item spec with `customFieldValues`, build `{ [customField.id]: value }`.
-   4. Run one `UPDATE "<table>" SET "customFields" = COALESCE("customFields", '{}'::jsonb) || $1::jsonb WHERE id = $2 AND "companyId" = $3` per item. The `id` is the item's `readableId` (`.claude/rules/revision-system.md`).
+   4. Run one `UPDATE "<table>" SET "customFields" = COALESCE("customFields", '{}'::jsonb) || $1::jsonb WHERE id = $2 AND "companyId" = $3` per item. The `id` is the item's `readableId` (`apps/erp/app/modules/items/docs/revision-system.md`).
    5. Throw `Seed: custom field "<name>" not found on <table>` when a name has no row.
 7. In `validate.ts`, add two rules next to the existing item rules. Follow their violation format:
    - Each `customFieldValues` key names a `ops.customFields` spec whose `table` is the item's type table.
@@ -297,7 +297,7 @@ ls /Users/aashu/work/carbon/carbon/packages/database/src/datasets/assets/defense
 **Depends on:** 6, 7
 **Files:**
 - Modify: `packages/database/src/datasets/assets/ATTRIBUTION.md` — the ISR-4 row
-- Modify: `.claude/rules/onboarding-company-templates.md` — five datasets; the icon step in "Adding an industry"; the two new spec fields; 261 floors
+- Modify: `packages/database/src/datasets/docs/onboarding-company-templates.md` — five datasets; the icon step in "Adding an industry"; the two new spec fields; 261 floors
 - Modify: `packages/database/src/datasets/AGENTS.md`, `packages/database/AGENTS.md` — the dataset count
 
 **Verify:** `grep -n "Four\|four datasets" <each file>`. Expected: no stale count.

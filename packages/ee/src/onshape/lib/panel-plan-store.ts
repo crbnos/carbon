@@ -4,7 +4,7 @@
 
 import { randomBytes } from "node:crypto";
 import { redis } from "@carbon/kv";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import type { OnshapeBomNode } from "../panel/bom";
 import type { AssemblyPlan, PartPlan, ReleasePlan } from "../panel/plan";

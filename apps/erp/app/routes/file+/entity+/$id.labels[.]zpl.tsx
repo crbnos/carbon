@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
-import { labelSizes, redirect } from "@carbon/utils";
+import { labelSizes } from "@carbon/utils/labels";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCompanyLogoForLabel,
@@ -15,8 +16,7 @@ import { path } from "~/utils/path";
 import { getEntityLabelData } from "./labels.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
-
+  const { client, companyId } = await authorize(request);
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 

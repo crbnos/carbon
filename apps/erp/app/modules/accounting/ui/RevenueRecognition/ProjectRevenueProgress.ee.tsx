@@ -13,7 +13,8 @@ import {
   Td,
   Th,
   Thead,
-  Tr
+  Tr,
+  MoneyText
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Hyperlink } from "~/components";
@@ -122,9 +123,11 @@ export default function ProjectRevenueProgress({
   if (rows.length === 0) return null;
 
   const money = (value: number | null | undefined) =>
-    value === null || value === undefined
-      ? "—"
-      : formatMoney.format(Number(value));
+    value === null || value === undefined ? (
+      "—"
+    ) : (
+      <MoneyText value={Number(value)} formatter={formatMoney} />
+    );
 
   return (
     <Card>

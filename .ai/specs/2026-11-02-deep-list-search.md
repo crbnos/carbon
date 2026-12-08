@@ -113,7 +113,7 @@ Remove each of these:
 4. The service functions `getPurchaseOrderLinesToReceive`, `getOpenPurchaseOrdersForItems` and `getDraftReceiptsForPurchaseOrders`, if no other caller uses them.
 5. The Receiving types in `apps/erp/app/modules/inventory/types.ts`.
 6. The view `purchaseOrderLinesToReceive`, with a `DROP VIEW` in the new migration.
-7. The Receiving text in the inventory `AGENTS.md`, `.claude/rules/shipments-receipts-ui-patterns.md` and `docs/content/docs/reference/receipts.mdx`.
+7. The Receiving text in the inventory `AGENTS.md`, `apps/erp/app/modules/inventory/docs/shipments-receipts-ui-patterns.md` and `docs/content/docs/reference/receipts.mdx`.
 
 `receivingSearchTerms` and `receivingSearchMatches` move to a shared util as
 `searchTerms` and `searchMatches`. Their tests move with them.

@@ -97,7 +97,7 @@ File: `apps/erp/app/modules/production/ui/Schedule/ForecastHeader.tsx`
 
 ## Task 9 — Docs sync
 - Update `apps/erp/app/modules/production/AGENTS.md` and
-  `.claude/rules/scheduling-data-structures.md` where they state scheduling runs
+  `packages/planning/docs/scheduling-data-structures.md` where they state scheduling runs
   "via the `schedule` edge function" — note the app/jobs now run it in-process
   via `runLocationSchedule` (`@carbon/database/scheduling`); the edge function
   remains as a thin wrapper.

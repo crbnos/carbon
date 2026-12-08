@@ -5,6 +5,7 @@
 import { useControlField, useField } from "@carbon/form";
 import { FormControl, FormErrorMessage } from "@carbon/react";
 import { RichText as RichTextBase, useRichText } from "@carbon/react/RichText";
+import { getTestId } from "@carbon/testing";
 import type { ComponentProps } from "react";
 import { useEffect } from "react";
 
@@ -52,7 +53,7 @@ const RichText = ({ name, output = "html", ...props }: RichTextProps) => {
   }, [richText, output, setValue]);
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <RichTextBase {...props} editor={richText} />
       <input
         {...getInputProps({

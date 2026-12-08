@@ -107,9 +107,11 @@ function StepChecklist({
   );
 }
 
-// Stepped progress for export / restore / revert. Restore & revert track the real
-// job via the status poll; export polls the backup list (via `completed`, set by
-// the parent once the new backup actually appears). Shows working → success | failed.
+/**
+ * Stepped progress for export / restore / revert. Restore & revert track the real
+ * job via the status poll; export polls the backup list (via `completed`, set by
+ * the parent once the new backup actually appears). Shows working → success | failed.
+ */
 export function JobProgressModal({
   mode,
   runId,

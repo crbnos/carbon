@@ -4,27 +4,25 @@
 
 import type { AccountProfileData } from "@carbon/account";
 import { accountProfileValidator } from "@carbon/account";
-import { carbon } from "@carbon/api/carbon.server";
 import { error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getScimOwnedFields } from "@carbon/ee/scim.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { isOwnSignaturePath, SIGNATURES_BUCKET } from "@carbon/utils";
+import { isOwnSignaturePath, SIGNATURES_BUCKET } from "@carbon/utils/signature";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { getAccount } from "~/modules/users/users.service";
 
 const logger = getLogger("erp", "account-profile");
 
-// Data and writes for the Profile pane of the account settings modal.
+/** Data and writes for the Profile pane of the account settings modal. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId, api } = await authorize(request);
   const [user, scimOwned] = await Promise.all([
-    getAccount(client, userId),
+    api.users.getAccount({ id: userId }),
     getScimOwnedFields(getCarbonServiceRole(), companyId, userId)
   ]);
   if (scimOwned.error) {
@@ -76,7 +74,7 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const form = input.data;
 
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   if (form.intent === "photo") {
     return api.users.updateOwnAvatar({ path: form.path });
   }

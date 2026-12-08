@@ -16,8 +16,9 @@
 # Set SESSION_SECRET in the cloud environment’s secret settings before booting.
 #
 # What it does:
-#   1. Puts Node 24 first on PATH when the box has an older default
-#      (/opt/node24 in the Claude container), and persists that for the session.
+#   1. Puts the Node of .nvmrc first on PATH, installing it when the box has an
+#      older one (/opt/node24 in the Claude container), and persists that for
+#      the session.
 #      Sets BOT_PROTECTION=none for the session, so the login form posts without
 #      the Cloudflare Turnstile widget a local stack otherwise shows.
 #   2. Installs dependencies when node_modules is missing.
@@ -33,7 +34,7 @@
 #      saves about 30 s per container.
 #   4. Points agent-browser at the preinstalled Chrome, and installs agent-browser
 #      when it is missing (in the background, so the session does not wait). The
-#      /auth, /test and /smoke-test skills drive the browser through it; Chrome
+#      /auth and /test skills drive the browser through it; Chrome
 #      itself is in the container (/usr/bin/google-chrome adds --no-sandbox for
 #      root), agent-browser is not.
 #
@@ -97,22 +98,38 @@ env_hint() {
   [ -n "$env_file" ] || echo "cloud-dev: for this shell's PATH and settings: source $shell_env"
 }
 
-# --- 1. Node 24.22.1+ (what packages/dev/bin/crbn requires) --------------------
+# --- 1. The Node of .nvmrc or newer (what packages/dev/bin/crbn requires) ------
+# The Claude container ships an older Node (/opt/node24). The official build of
+# .nvmrc's version is then installed in ~/.carbon, checked against nodejs.org's
+# SHASUMS256.txt, once per environment.
+node_min="$(tr -d '[:space:]' < .nvmrc)"
 node_ok() {
   command -v node >/dev/null 2>&1 || return 1
-  printf '%s\n' "24.22.1" "$(node -v | sed 's/^v//')" | sort -V -C
+  printf '%s\n' "$node_min" "$(node -v | sed 's/^v//')" | sort -V -C
 }
 if ! node_ok; then
-  for candidate in /opt/node24/bin "$HOME/.nvm/versions/node"/v24*/bin; do
-    if [ -x "$candidate/node" ] &&
-       printf '%s\n' "24.22.1" "$("$candidate/node" -v | sed 's/^v//')" | sort -V -C; then
-      persist PATH "$candidate:$PATH"
-      break
+  case "$(uname -m)" in
+    x86_64) node_arch=x64 ;;
+    aarch64 | arm64) node_arch=arm64 ;;
+    *) echo "cloud-dev: no Node $node_min build for $(uname -m)" >&2; exit 1 ;;
+  esac
+  node_name="node-v$node_min-linux-$node_arch"
+  node_dir="$HOME/.carbon/$node_name"
+  if [ ! -x "$node_dir/bin/node" ]; then
+    echo "cloud-dev: installing Node $node_min"
+    node_tmp="$(mktemp -d)"
+    curl -fsSL "https://nodejs.org/dist/v$node_min/$node_name.tar.gz" -o "$node_tmp/$node_name.tar.gz"
+    curl -fsSL "https://nodejs.org/dist/v$node_min/SHASUMS256.txt" -o "$node_tmp/SHASUMS256.txt"
+    if ! (cd "$node_tmp" && grep " $node_name.tar.gz\$" SHASUMS256.txt | sha256sum -c --status); then
+      echo "cloud-dev: $node_name.tar.gz does not match nodejs.org's checksum" >&2
+      exit 1
     fi
-  done
+    tar -xzf "$node_tmp/$node_name.tar.gz" -C "$HOME/.carbon"
+  fi
+  persist PATH "$node_dir/bin:$PATH"
 fi
 if ! node_ok; then
-  echo "cloud-dev: Node 24.22.1+ is required and none was found (see .nvmrc)" >&2
+  echo "cloud-dev: Node $node_min+ is required and could not be installed (see .nvmrc)" >&2
   exit 1
 fi
 
@@ -143,6 +160,8 @@ done
 # --- 2. Dependencies -----------------------------------------------------------
 if [ ! -d node_modules ]; then
   echo "cloud-dev: installing dependencies"
+  # Node 25 and later no longer bundle corepack.
+  command -v corepack >/dev/null 2>&1 || npm install --global corepack@0.36.0 >/dev/null
   corepack enable >/dev/null 2>&1 || true
   pnpm install --prefer-offline
 fi
@@ -155,7 +174,7 @@ pull_images() {
   fi
   # crbn's own dockerd start and image list: the images a default `crbn up`
   # boots, pulled when missing, retried while the registry throttles.
-  if pnpm exec tsx --eval '
+  if pnpm exec oxnode --eval '
     import { ensureDockerRunning, pullDefaultImages } from "./packages/dev/src/services/compose.ts";
     ensureDockerRunning()
       .then(() => pullDefaultImages(process.cwd()))
@@ -304,7 +323,7 @@ else
     ' >"$log" 2>&1 < /dev/null &
 fi
 
-# --- 4. agent-browser (the /auth, /test and /smoke-test skills) ----------------
+# --- 4. agent-browser (the /auth and /test skills) ----------------
 if ! command -v agent-browser >/dev/null 2>&1; then
   # In the background: the stack takes minutes to come up, the install seconds.
   echo "cloud-dev: installing agent-browser $AGENT_BROWSER_VERSION in the background (log: $HOME/.carbon/logs/agent-browser-install.log)"

@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
-import { equals, round } from "@carbon/utils";
+import { equals, round } from "@carbon/database/precision";
 import { parseDate } from "@internationalized/date";
 import type { IndirectPoolType } from "../indirect-rates/models";
 import {
@@ -369,12 +369,4 @@ export function holdUntilIssued(
 /** The end of a stop-work order: the order date + 90 days (FAR 52.242-15). */
 export function stopWorkEnd(orderDate: string): string {
   return parseDate(orderDate).add({ days: STOP_WORK_DAYS }).toString();
-}
-
-/** The days left on a stop-work order on `today`; 0 once it has ended. */
-export function stopWorkDaysLeft(today: string, orderDate: string): number {
-  return Math.max(
-    0,
-    parseDate(stopWorkEnd(orderDate)).compare(parseDate(today))
-  );
 }

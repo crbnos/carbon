@@ -22,6 +22,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import type {
   ElementRef,
@@ -66,7 +67,11 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
   };
 
   return (
-    <FormControl isInvalid={!!error} isRequired={isRequired}>
+    <FormControl
+      data-testid={getTestId("field", name)}
+      isInvalid={!!error}
+      isRequired={isRequired}
+    >
       {label && (
         <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
@@ -85,6 +90,9 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
           id: name,
           ...props
         })}
+        // The visible input shows the number spaced out; the form posts the
+        // number itself (E.164), from the hidden input below.
+        name={undefined}
         value={value}
         /**
          * Handles the onChange event.
@@ -99,6 +107,7 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
         onChange={onChange}
         {...props}
       />
+      <input type="hidden" name={name} value={value ?? ""} />
       {error && <FormErrorMessage>{error}</FormErrorMessage>}
     </FormControl>
   );

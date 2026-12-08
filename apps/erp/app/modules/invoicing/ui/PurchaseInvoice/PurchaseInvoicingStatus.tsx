@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { PURCHASE_INVOICE_STATUS_COLOR_MAP } from "@carbon/utils";
+import { PURCHASE_INVOICE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import type { purchaseInvoiceStatusType } from "~/modules/invoicing/invoicing.models";
 
 type PurchaseInvoicingStatusProps = {

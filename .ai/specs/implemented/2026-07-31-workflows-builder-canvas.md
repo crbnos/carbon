@@ -363,7 +363,7 @@ backup, a future import).
 **Converging edges are allowed.** Two branches may meet at one node. The engine walks breadth-first
 with a visited set and executes a join exactly once, on first arrival — designed behaviour, tested at
 `packages/jobs/src/workflows/engine/walk.test.ts:237`, and documented in
-`.claude/rules/workflow-engine.md`. Fan-out from one handle is likewise allowed and is how "do three
+`packages/jobs/src/workflows/docs/workflow-engine.md`. Fan-out from one handle is likewise allowed and is how "do three
 things at once" is expressed.
 
 ### K. Ownership and permissions
@@ -625,7 +625,7 @@ All resolved with the user before this spec was written. Recorded as an audit tr
       picker for anyone with `workflows_update`.*
 - [x] **May two branches converge on one node?** — **Answer: yes**, decided from the codebase rather
       than asked. The engine walks breadth-first with a visited set and runs a join exactly once on
-      first arrival; this is documented in `.claude/rules/workflow-engine.md` and tested at
+      first arrival; this is documented in `packages/jobs/src/workflows/docs/workflow-engine.md` and tested at
       `packages/jobs/src/workflows/engine/walk.test.ts:237`. Investigating it surfaced the lopsided-diamond
       defect now recorded in Risks.
 

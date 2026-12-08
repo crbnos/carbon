@@ -23,7 +23,7 @@ import {
 import {
   PO_EMAIL_ATTACHMENT_LIMIT_MB,
   PO_EMAIL_ATTACHMENT_WARN_MB
-} from "@carbon/utils";
+} from "@carbon/utils/const";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";

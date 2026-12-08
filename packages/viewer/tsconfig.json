@@ -1,5 +1,4 @@
 {
-  "include": ["src"],
-  "exclude": ["node_modules"],
-  "extends": "@carbon/config/tsconfig/react-library.json"
+  "extends": "@carbon/config/tsconfig/react-library.json",
+  "include": ["src"]
 }

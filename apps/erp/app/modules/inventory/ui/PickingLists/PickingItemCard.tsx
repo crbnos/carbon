@@ -14,10 +14,8 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import {
-  convertDateStringToIsoString,
-  formatDurationMilliseconds
-} from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
 import {

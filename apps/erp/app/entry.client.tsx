@@ -8,6 +8,7 @@ import {
   POSTHOG_PROJECT_PUBLIC_KEY
 } from "@carbon/auth";
 import { getLogger } from "@carbon/logger";
+import { keepRoutesParamOutOfPageUrl } from "@carbon/utils/redirect";
 import posthog from "posthog-js";
 import { startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -66,6 +67,8 @@ if ("serviceWorker" in navigator) {
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });
 }
+
+keepRoutesParamOutOfPageUrl();
 
 // The catalog is no longer in loader data, so fetch the active language's
 // chunk before hydrating — otherwise a non-en page hydrates against an empty

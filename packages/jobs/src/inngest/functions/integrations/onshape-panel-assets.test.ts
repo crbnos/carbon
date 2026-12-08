@@ -3,18 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Events } from "@carbon/lib/events";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { documentStateKey } from "./onshape-asset-state";
 import { buildAssetWork, buildDrawingWork } from "./onshape-panel-assets";
-
-vi.mock("@carbon/auth/client.server", () => ({}));
-vi.mock("@carbon/ee/onshape", () => ({
-  getOnshapeClient: vi.fn(),
-  OnshapeApiError: class extends Error {},
-  OnshapeAssetTooLargeError: class extends Error {},
-  OnshapeWVMType: { WORKSPACE: "w", VERSION: "v" },
-  selectInBatches: vi.fn()
-}));
 
 type Payload = Events["carbon/onshape-panel-assets"]["data"];
 

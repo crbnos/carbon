@@ -100,7 +100,7 @@ it("a stored 0 scrap is respected; only NULL falls back to replenishment", () =>
   });
   const byId = new Map(computed.map((c) => [c.id, c]));
   expect(byId.get("stored-zero")!.scrapQuantity).toEqual(0);
-  expect(byId.get("null-fallback")!.scrapQuantity > 0).toBeTruthy();
+  expect(byId.get("null-fallback")!.scrapQuantity).toEqual(5);
 });
 
 it("root has no jobMaterial row: hasJobMaterial false, fallback scrap", () => {

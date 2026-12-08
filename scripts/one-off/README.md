@@ -15,7 +15,7 @@ application logic), and that is meaningless to run a second time.
 2. For each workspace, `ci/src/migrations.ts` applies migrations
    (`supabase db push`), then calls `runPendingScripts`.
 3. That reads the **target database's own** `scriptRun` table, runs the listed
-   scripts with no row there (`tsx <file>`, one subprocess each), and reads each
+   scripts with no row there (`oxnode <file>`, one subprocess each), and reads each
    exit code (`oneOffScriptOutcome` in `ci/src/one-off-scripts.ts`):
    - `0` — completed. The runner inserts the script's `scriptRun` row.
    - `75` (`ONE_OFF_SCRIPT_DEFERRED`, `EX_TEMPFAIL` in `sysexits.h`) — deferred.

@@ -18,14 +18,15 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useParams } from "react-router";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   usePercentFormatter,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
 import type { loader as creditLoader } from "~/routes/x+/sales-return-order+/$id.credit";
 import { path } from "~/utils/path";
@@ -57,11 +58,11 @@ const SalesReturnOrderCreditBody = ({
   currencyCode,
   onClose
 }: Omit<SalesReturnOrderCreditModalProps, "open">) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { id: orderId } = useParams();
   if (!orderId) throw new Error("Could not find orderId");
 
-  const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
   const percentFormatter = usePercentFormatter();
   const quantityFormatter = useQuantityFormatter();
 
@@ -212,7 +213,10 @@ const SalesReturnOrderCreditBody = ({
                         />
                       </NumberField>
                       <span className="text-sm font-medium tabular-nums whitespace-nowrap min-w-[80px] text-right">
-                        {currencyFormatter.format(amountFor(line))}
+                        <Money
+                          value={amountFor(line)}
+                          currency={currencyCode ?? baseCurrency}
+                        />
                       </span>
                     </HStack>
                   </HStack>
@@ -226,7 +230,8 @@ const SalesReturnOrderCreditBody = ({
       <ModalFooter>
         <HStack className="w-full justify-between">
           <span className="text-sm font-medium tabular-nums">
-            <Trans>Total</Trans> {currencyFormatter.format(total)}
+            <Trans>Total</Trans>{" "}
+            <Money value={total} currency={currencyCode ?? baseCurrency} />
           </span>
           <HStack>
             <Button variant="secondary" onClick={onClose} type="button">

@@ -1,5 +1,6 @@
+import { convertKbToString } from "@carbon/files";
 import { cn, Spinner, toast } from "@carbon/react";
-import { convertKbToString, getFileSizeLimit } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
 import { useDropzone } from "react-dropzone";
 import { LuCloudUpload } from "react-icons/lu";
 

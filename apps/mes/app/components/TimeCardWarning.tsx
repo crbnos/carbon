@@ -21,7 +21,7 @@ import {
 import {
   formatDateTimeInZone,
   formatRelativeCalendarDays
-} from "@carbon/utils";
+} from "@carbon/utils/date";
 import {
   getLocalTimeZone,
   now,
@@ -33,8 +33,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useState } from "react";
-import { setClockOutValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { setClockOutValidator } from "#/services/models";
+import { path } from "#/utils/path";
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;

@@ -356,9 +356,9 @@ grep -n "quantityScrapped" apps/mes/app/components/Inspection/InspectionView.tsx
 
 **Depends on:** Tasks 1–12
 **Files:**
-- Modify: `.claude/rules/traceability-model.md` — `trackedEntityStatus` enum gains `Scrapped`; Scrap/Unscrap activity types; the scrap→spawn flow
-- Modify: `.claude/rules/mes-job-operation-ui.md` — scrap route behavior, auto-Done predicate change
-- Modify: `.claude/rules/inventory-system.md` — ERP Scrap/Unscrap adjustment types, scrapAccount posting, ScrapReason dimension
+- Modify: `apps/erp/app/modules/inventory/docs/traceability-model.md` — `trackedEntityStatus` enum gains `Scrapped`; Scrap/Unscrap activity types; the scrap→spawn flow
+- Modify: `apps/mes/app/components/JobOperation/AGENTS.md` — scrap route behavior, auto-Done predicate change
+- Modify: `apps/erp/app/modules/inventory/docs/inventory-system.md` — ERP Scrap/Unscrap adjustment types, scrapAccount posting, ScrapReason dimension
 
 **Steps:**
 1. Update each rule's affected sections to describe the COMMITTED post-change behavior (document only what landed; cite the new migration filenames). Keep edits surgical — only sections invalidated by this feature.
@@ -366,7 +366,7 @@ grep -n "quantityScrapped" apps/mes/app/components/Inspection/InspectionView.tsx
 
 **Verify:**
 ```bash
-grep -c "Scrapped" .claude/rules/traceability-model.md
+grep -c "Scrapped" apps/erp/app/modules/inventory/docs/traceability-model.md
 # Expected: >= 1
 ```
 

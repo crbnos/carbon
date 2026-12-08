@@ -5,8 +5,9 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState } from "react";
 import { DialogDepthContext } from "./RouteDialogScope";
+import { openedByShortcut } from "./utils/shortcutOpen";
 
 // A dialog held open with no `onOpenChange` cannot be closed by the X, Escape
 // or a click outside, so it does not offer the X. Leave `onOpenChange` off to
@@ -14,22 +15,38 @@ import { DialogDepthContext } from "./RouteDialogScope";
 const DismissableContext = createContext(true);
 export const useDialogDismissable = () => useContext(DismissableContext);
 
+// A dialog a keyboard shortcut opened shows and leaves with no animation on
+// desktop: its content carries `data-instant`.
+const InstantContext = createContext(false);
+export const useDialogInstant = () => useContext(InstantContext);
+
 export const DialogRoot = ({
   open,
   onOpenChange,
   ...props
 }: DialogPrimitive.DialogProps) => {
   const depth = useContext(DialogDepthContext);
+  // Read once per open, and kept while it closes so the exit matches the enter.
+  const [seen, setSeen] = useState({ open: false, instant: false });
+  const see = (next: boolean) =>
+    setSeen({ open: next, instant: next ? openedByShortcut() : seen.instant });
+  if (open !== undefined && open !== seen.open) see(open);
   return (
     <DialogDepthContext.Provider value={depth + 1}>
       <DismissableContext.Provider
         value={open === undefined || onOpenChange !== undefined}
       >
-        <DialogPrimitive.Root
-          open={open}
-          onOpenChange={onOpenChange}
-          {...props}
-        />
+        <InstantContext.Provider value={seen.instant}>
+          <DialogPrimitive.Root
+            open={open}
+            onOpenChange={(next) => {
+              // Its own trigger opens an uncontrolled dialog.
+              if (open === undefined) see(next);
+              onOpenChange?.(next);
+            }}
+            {...props}
+          />
+        </InstantContext.Provider>
       </DismissableContext.Provider>
     </DialogDepthContext.Provider>
   );

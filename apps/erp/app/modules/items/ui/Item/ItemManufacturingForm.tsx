@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { useFormState, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -11,7 +12,7 @@ import {
   CardTitle,
   useViewport
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
@@ -96,7 +97,7 @@ const ItemManufacturingForm = ({
         </CardContent>
         <CardFooter className="flex justify-between">
           <ManufacturingSubmit
-            isDisabled={!permissions.can("update", "parts")}
+            isDisabled={!permissions.has(anyOf(ITEM_PAGES, "Edit"))}
           />
         </CardFooter>
       </ValidatedForm>

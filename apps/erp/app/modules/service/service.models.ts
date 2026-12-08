@@ -33,7 +33,7 @@ export {
   type WarrantyStatus,
   warrantyStatus,
   warrantyStatuses
-} from "@carbon/utils";
+} from "@carbon/utils/service-job";
 
 const optionalDate = zfd.text(
   z

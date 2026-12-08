@@ -234,9 +234,9 @@ The rest, still at their branch paths:
 
 - [ ] `.ai/lessons.md`
 - [ ] `.claude/rules/commercial-licensing.md`
-- [ ] `.claude/rules/fixed-asset-lifecycle.md`
-- [ ] `.claude/rules/inventory-system.md`
-- [ ] `.claude/rules/jira-integration.md`
+- [ ] `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
+- [ ] `apps/erp/app/modules/inventory/docs/inventory-system.md`
+- [ ] `packages/ee/src/jira/AGENTS.md`
 - [ ] `.claude/rules/mcp-tools-reference.md`
 - [ ] `AGENTS.md`
 - [ ] `apps/erp/app/modules/accounting/AGENTS.md`

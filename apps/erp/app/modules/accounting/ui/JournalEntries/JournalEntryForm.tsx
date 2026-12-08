@@ -2,21 +2,26 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isBalanced } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { LabelWithHelp, Status } from "@carbon/react";
-import { isBalanced } from "@carbon/utils";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";
-import { create } from "zustand";
 import { DatePicker, Hidden, Input, Select } from "~/components/Form";
+import Money from "~/components/Money";
 import { useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import {
   JOURNAL_BALANCE_TOLERANCE,
   journalEntrySourceTypes,
   journalEntryValidator
 } from "../../accounting.models";
+import {
+  journalEntryFormId,
+  publishJournalEntryDraft,
+  type SavedFields,
+  serializeLines
+} from "./journalEntryDraft";
 import JournalLineRow, {
   journalLineCell,
   journalLineGridClassName
@@ -26,20 +31,6 @@ import type {
   DimensionWithValues,
   JournalLineDimensionValue
 } from "./types";
-
-/** The header's Post button submits this form, lines and all. */
-export const journalEntryFormId = "journal-entry-form";
-
-// Whether the entry being edited can be posted — balanced, with at least one
-// debit. The lines live in the form; the header's Post button reads this.
-const usePostableStore = create<{
-  postable: { journalEntryId: string; canPost: boolean } | null;
-}>()(() => ({ postable: null }));
-
-export function useJournalEntryCanPost(journalEntryId: string) {
-  const postable = usePostableStore((state) => state.postable);
-  return postable?.journalEntryId === journalEntryId && postable.canPost;
-}
 
 type JournalEntryFormProps = {
   journalEntryId: string;
@@ -91,10 +82,6 @@ const JournalEntryForm = ({
 }: JournalEntryFormProps) => {
   const { t } = useLingui();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
-
   const [lines, setLines] = useState<ClientJournalLine[]>(() => {
     if (initialLines.length === 0) {
       return [createEmptyLine(), createEmptyLine()];
@@ -128,9 +115,16 @@ const JournalEntryForm = ({
   );
   const canPost = balanced && totalDebits !== 0;
 
+  // The form re-mounts after every save, so its first values are the saved ones.
+  const [saved] = useState<SavedFields>(() => ({
+    description: initialValues.description,
+    postingDate: initialValues.postingDate,
+    lines: serializeLines(lines)
+  }));
+
   useEffect(() => {
-    usePostableStore.setState({ postable: { journalEntryId, canPost } });
-  }, [journalEntryId, canPost]);
+    publishJournalEntryDraft({ journalEntryId, canPost, saved });
+  }, [journalEntryId, canPost, saved]);
 
   const handleLineChange = useCallback(
     (index: number, updatedLine: ClientJournalLine) => {
@@ -154,21 +148,7 @@ const JournalEntryForm = ({
     setLines((prev) => [...prev, createEmptyLine()]);
   }, []);
 
-  const linesJson = JSON.stringify(
-    lines.map((l) => ({
-      // A stored line's id, so the save edits it in place; a new line's
-      // client id matches nothing and is inserted.
-      id: l.id,
-      accountId: l.accountId,
-      description: l.description,
-      debit: l.debit ?? 0,
-      credit: l.credit ?? 0,
-      dimensions: (l.dimensions ?? []).map((d) => ({
-        dimensionId: d.dimensionId,
-        valueId: d.valueId
-      }))
-    }))
-  );
+  const linesJson = serializeLines(lines);
 
   return (
     <ValidatedForm
@@ -296,7 +276,11 @@ const JournalEntryForm = ({
                 <Trans>Unbalanced</Trans>
                 {totalDebits > 0 && (
                   <span className="ml-1 font-normal">
-                    ({currencyFormatter.format(Math.abs(difference))}{" "}
+                    (
+                    <Money
+                      value={Math.abs(difference)}
+                      currency={company.baseCurrencyCode}
+                    />{" "}
                     {difference > 0 ? t`more debits` : t`more credits`})
                   </span>
                 )}
@@ -309,7 +293,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Debit</Trans>
             </div>
-            {currencyFormatter.format(totalDebits)}
+            <Money value={totalDebits} currency={company.baseCurrencyCode} />
           </div>
           <div
             className={`${journalLineCell.credit} text-right font-mono text-sm tabular-nums truncate`}
@@ -317,7 +301,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Credit</Trans>
             </div>
-            {currencyFormatter.format(totalCredits)}
+            <Money value={totalCredits} currency={company.baseCurrencyCode} />
           </div>
         </div>
       </div>

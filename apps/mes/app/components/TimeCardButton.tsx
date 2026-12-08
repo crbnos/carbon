@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuClock, LuPlay, LuSquare, LuTimer } from "react-icons/lu";
 import { useFetcher, useLocation } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 type TimeCardButtonProps = {
   openClockEntry: {

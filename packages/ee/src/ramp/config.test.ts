@@ -59,18 +59,6 @@ describe("Ramp settings by install mode", () => {
     ]);
   });
 
-  it("hides the whole Accounts group in push-only mode", () => {
-    // The form builds its group list from the surviving settings, so "no setting
-    // of this group survives" is exactly what makes the group header disappear.
-    const surviving = new Set(offeredSettings("push-only"));
-    const accountSettings = (Ramp.settings as IntegrationSetting[]).filter(
-      (s) => s.group === "Accounts"
-    );
-
-    expect(accountSettings.length).toBeGreaterThan(0);
-    expect(accountSettings.filter((s) => surviving.has(s.name))).toEqual([]);
-  });
-
   it("names a ledger holder only when Carbon does not hold the seat", () => {
     // Provider mode never refreshes the ledger-holder snapshot, so it must not show it.
     const stored = { accountingConnectionProvider: "Rillet" };

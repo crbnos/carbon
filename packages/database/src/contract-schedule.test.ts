@@ -10,7 +10,6 @@ import {
   billingGrid,
   type ContractLineTerms,
   type ContractTerms,
-  contractBillingBasisFor,
   contractLineItemTypeAllowed,
   discountEndSplits,
   type ExistingRow,
@@ -1256,18 +1255,5 @@ describe("billing basis", () => {
         revenueType: "One-time"
       })
     ).toBeNull();
-  });
-
-  it("derives the basis from the lines", () => {
-    expect(contractBillingBasisFor([])).toBe("Schedule");
-    expect(contractBillingBasisFor([{ billingMethod: "Fixed" }])).toBe(
-      "Schedule"
-    );
-    expect(
-      contractBillingBasisFor([
-        { billingMethod: "Fixed" },
-        { billingMethod: "Time & Materials" }
-      ])
-    ).toBe("Project");
   });
 });

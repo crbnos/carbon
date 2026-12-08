@@ -16,7 +16,8 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { Fragment, useEffect, useRef } from "react";
@@ -32,9 +33,11 @@ import {
   Hidden,
   Input,
   Number,
+  PartNumberDisplay,
   SequenceOrCustomId,
   Submit
 } from "~/components/Form";
+import { useTaxCodes } from "~/components/Form/TaxCode";
 import { useCompanySettings, usePermissions } from "~/hooks";
 import { upsertIntoListStore, useCustomers } from "~/stores";
 import { path } from "~/utils/path";
@@ -104,10 +107,15 @@ const CustomerForm = ({
     }
   }, [fetcher.data, fetcher.state, onClose, open, t, type, setCustomers]);
 
+  // Once the company has a tax code, tax comes from the customer's tax code.
+  // The bare percent stays as the fallback for a customer with no code, so
+  // it is kept as a hidden field rather than dropped from the form.
+  const hasTaxCodes = useTaxCodes().length > 0;
+
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.customers": "Edit" })
+    : !permissions.has({ "sales.customers": "Create" });
 
   const Wrapper = type === "card" ? "div" : Fragment;
 
@@ -117,6 +125,7 @@ const CustomerForm = ({
         <ModalCard open={open} onClose={onClose}>
           <ModalCardContent size="medium">
             <ValidatedForm
+              data-testid={getTestId("form", "customer")}
               method="post"
               action={isEditing ? undefined : path.to.newCustomer}
               validator={customerValidator}
@@ -145,6 +154,7 @@ const CustomerForm = ({
               <ModalCardBody>
                 <Hidden name="id" />
                 <Hidden name="type" value={type} />
+                {hasTaxCodes && <Hidden name="taxPercent" />}
                 <div
                   className={cn(
                     "grid w-full gap-x-8 gap-y-4",
@@ -199,16 +209,25 @@ const CustomerForm = ({
                     </>
                   )}
                   <Currency name="currencyCode" label={t`Currency`} />
-
-                  <Number
-                    name="taxPercent"
-                    label={t`Tax Percent`}
-                    termId="customer-default-tax-percent"
-                    minValue={0}
-                    maxValue={1}
-                    step={INPUT_STEP.percent}
-                    formatOptions={INPUT_FORMAT.percent}
+                  <PartNumberDisplay
+                    party="customer"
+                    name="partNumberDisplay"
+                    label={t`Part Numbers on Documents`}
+                    isOptional
+                    placeholder={t`Company default`}
                   />
+
+                  {!hasTaxCodes && (
+                    <Number
+                      name="taxPercent"
+                      label={t`Tax Percent`}
+                      termId="customer-default-tax-percent"
+                      minValue={0}
+                      maxValue={1}
+                      step={INPUT_STEP.percent}
+                      formatOptions={INPUT_FORMAT.percent}
+                    />
+                  )}
 
                   <Input name="website" label={t`Website`} />
 

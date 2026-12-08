@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
   useRouteData
 } from "@carbon/react";
-import { convertDateStringToIsoString } from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
@@ -33,18 +33,18 @@ import {
 } from "react-icons/lu";
 import { RiProgress8Line } from "react-icons/ri";
 import { Link, useLocation } from "react-router";
-import { DateTime, OperationStatusIcon } from "~/components";
-import Avatar from "~/components/Avatar";
-import { DeadlineIcon } from "~/components/Icons";
+import { DateTime, OperationStatusIcon } from "#/components";
+import Avatar from "#/components/Avatar";
+import { DeadlineIcon } from "#/components/Icons";
 import {
   AssigneeTags,
   OperationDuration,
   PhoneThumbnail,
   QuantityStat
-} from "~/components/OperationCardParts";
-import { useDateFormatter } from "~/hooks";
-import { withOrigin } from "~/utils/origin";
-import { getPrivateUrl, path } from "~/utils/path";
+} from "#/components/OperationCardParts";
+import { useDateFormatter } from "#/hooks";
+import { withOrigin } from "#/utils/origin";
+import { getPrivateUrl, path } from "#/utils/path";
 import { DUE_URGENCY_BORDER, getDueUrgency } from "../dueUrgency";
 import type { DisplaySettings, Item } from "../types";
 

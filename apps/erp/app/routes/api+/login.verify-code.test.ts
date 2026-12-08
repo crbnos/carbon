@@ -2,137 +2,116 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import type { ActionFunctionArgs } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const calls = vi.hoisted(() => [] as string[]);
-const lockouts = vi.hoisted(() => [] as unknown[]);
-const ratelimits = vi.hoisted(() => [] as unknown[]);
-const recordFailure = vi.hoisted(() => vi.fn());
-const refund = vi.hoisted(() => vi.fn());
-const verifyOtp = vi.hoisted(() => vi.fn());
-
-vi.mock("@carbon/auth", () => ({
-  assertIsPost: () => undefined,
-  error: (_e: unknown, message: string) => ({ success: false, message }),
-  RATE_LIMIT: 5,
-  signInCodeValidator: {}
-}));
-vi.mock("@carbon/auth/auth.server", () => ({ logAuthEvent: () => undefined }));
-vi.mock("@carbon/auth/client.server", () => ({
-  getCarbonServiceRole: () => ({ auth: { verifyOtp } })
-}));
-vi.mock("@carbon/form", () => ({
-  validator: () => ({
-    validate: async () => ({ data: { email: "a@x.com", code: "123456" } })
-  })
-}));
-vi.mock("@carbon/kv", () => ({
-  SIGN_IN_CODE_LOCKOUT_PREFIX: "@carbon/lockout-code",
-  maxAttemptsForRateLimit: () => 5,
-  redis: {},
-  AccountLockout: class {
-    constructor(options: unknown) {
-      lockouts.push(options);
-    }
-    recordFailure = recordFailure;
-    refund = refund;
-  },
-  Ratelimit: Object.assign(
-    class {
-      constructor(options: unknown) {
-        ratelimits.push(options);
-      }
-      limit = async () => ({ success: true });
-    },
-    { slidingWindow: () => "window" }
-  )
-}));
-
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+  setRedisReachable,
+  testRedis
+} from "../../../../../packages/kv/src/redis-test-fixture";
 import { action } from "./login.verify-code";
 
-const post = async () => {
+// Also gives this file modules of its own, which load with this Redis.
+vi.stubGlobal("__redis", testRedis);
+
+/** Auth's answer to a code, and what was counted before each one it checked. */
+let answer: () => Response | Promise<never>;
+let countedBefore: string[][];
+vi.stubGlobal("fetch", async () => {
+  countedBefore.push(await testRedis.keys("@carbon/lockout-code*"));
+  return answer();
+});
+
+const session = () =>
+  Response.json({
+    access_token: "a",
+    refresh_token: "r",
+    token_type: "bearer",
+    expires_in: 3600,
+    user: { id: "u" }
+  });
+const failure = (status: number, code: string) => () =>
+  Response.json({ code, msg: code, error_code: code }, { status });
+const wrongCode = failure(403, "otp_expired");
+
+beforeEach(async () => {
+  setRedisReachable(true);
+  await testRedis.flushall();
+  countedBefore = [];
+  answer = session;
+});
+
+/** The sign-in buckets' window is shared by an IP: each attempt has its own. */
+let ip = 0;
+async function post(email = "a@x.com") {
+  const form = new FormData();
+  form.set("email", email);
+  form.set("code", "123456");
   const res = (await action({
     request: new Request("http://localhost/api/login/verify-code", {
       method: "POST",
-      body: new FormData()
+      headers: { "x-forwarded-for": `203.0.113.${ip++ % 250}` },
+      body: form
     })
   } as unknown as ActionFunctionArgs)) as
     | { data: { message?: string }; init: { status: number } }
-    | { success: true };
+    | { success: true; refreshToken: string; userId: string };
   return "init" in res
-    ? { status: res.init.status, message: res.data.message }
-    : { status: 200, message: undefined };
-};
+    ? { status: res.init.status, message: res.data.message ?? "" }
+    : { status: 200, message: "", session: [res.refreshToken, res.userId] };
+}
 
-describe("sign-in code", () => {
-  beforeEach(() => {
-    calls.length = 0;
-    lockouts.length = 0;
-    ratelimits.length = 0;
-    recordFailure.mockReset().mockImplementation(async () => {
-      calls.push("count");
-      return { locked: false, retryAfterSeconds: 0 };
-    });
-    refund.mockReset();
-    verifyOtp.mockReset().mockImplementation(async () => {
-      calls.push("verify");
-      return {
-        data: { session: { refresh_token: "r", user: { id: "u" } } },
-        error: null
-      };
-    });
+it("answers a right code with its session, counted before it was checked", async () => {
+  expect(await post()).toEqual({
+    status: 200,
+    message: "",
+    session: ["r", "u"]
   });
-
-  it("keeps its own lockout and IP bucket, apart from the link's", async () => {
-    await post();
-    expect(lockouts).toEqual([
-      expect.objectContaining({
-        prefix: "@carbon/lockout-code",
-        maxAttempts: 5
-      })
-    ]);
-    expect(ratelimits).toEqual([
-      expect.objectContaining({ prefix: "@carbon/ratelimit-code" })
-    ]);
-  });
-
-  it("counts the attempt before checking the code", async () => {
-    expect((await post()).status).toBe(200);
-    expect(calls).toEqual(["count", "verify"]);
-  });
-
-  it("does not check a code once the guesses run out", async () => {
-    recordFailure.mockResolvedValue({ locked: true, retryAfterSeconds: 60 });
-    expect((await post()).status).toBe(429);
-    expect(verifyOtp).not.toHaveBeenCalled();
-  });
-
-  it("calls a wrong code wrong, and keeps the attempt", async () => {
-    verifyOtp.mockResolvedValue({
-      data: { session: null },
-      error: new AuthApiError(
-        "Token has expired or is invalid",
-        403,
-        "otp_expired"
-      )
-    });
-    const res = await post();
-    expect(res.status).toBe(400);
-    expect(res.message).toMatch(/wrong/);
-    expect(refund).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["Auth unreachable", new AuthRetryableFetchError("fetch failed", 0)],
-    ["Auth failing", new AuthApiError("boom", 500, undefined)],
-    ["Auth throttling", new AuthApiError("slow down", 429, undefined)]
-  ])("%s: asks for a retry and gives the attempt back", async (_, err) => {
-    verifyOtp.mockResolvedValue({ data: { session: null }, error: err });
-    const res = await post();
-    expect(res.status).toBe(503);
-    expect(res.message).not.toMatch(/wrong/);
-    expect(refund).toHaveBeenCalledWith("a@x.com");
-  });
+  expect(countedBefore).toEqual([[expect.stringContaining("a@x.com")]]);
 });
+
+it("keeps its own lockout and IP bucket, apart from the link's", async () => {
+  await post();
+  for (const key of await testRedis.keys("*"))
+    expect(key).toMatch(/@carbon\/(lockout|ratelimit)-code/);
+});
+
+it("stops checking codes once the account's guesses run out", async () => {
+  answer = wrongCode;
+  const statuses: number[] = [];
+  while (statuses.at(-1) !== 429 && statuses.length < 100)
+    statuses.push((await post()).status);
+  expect(statuses.length).toBeGreaterThan(1);
+  expect(statuses.length).toBeLessThan(100);
+  const checked = countedBefore.length;
+  expect(checked).toBe(statuses.length - 1);
+
+  answer = session;
+  expect((await post()).status).toBe(429);
+  expect(countedBefore).toHaveLength(checked);
+  expect((await post("b@x.com")).status).toBe(200);
+});
+
+it("calls a wrong code wrong", async () => {
+  answer = wrongCode;
+  const res = await post();
+  expect(res.status).toBe(400);
+  expect(res.message).toMatch(/wrong/);
+});
+
+it.each([
+  ["unreachable", () => Promise.reject(new TypeError("fetch failed"))],
+  ["failing", failure(500, "boom")],
+  ["throttling", failure(429, "slow_down")]
+])(
+  "asks for a retry while Auth is %s, and gives the attempt back",
+  async (_, down) => {
+    answer = down;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const res = await post();
+      expect(res.status).toBe(503);
+      expect(res.message).not.toMatch(/wrong/);
+    }
+    answer = session;
+    expect((await post()).status).toBe(200);
+  }
+);

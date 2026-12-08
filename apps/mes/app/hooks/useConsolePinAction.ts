@@ -4,7 +4,7 @@
 
 import { useAction } from "@carbon/query";
 import { useCallback, useEffect, useRef } from "react";
-import { beginConsolePinChange } from "~/utils/console-pin-activity";
+import { beginConsolePinChange } from "#/utils/console-pin-activity";
 
 type ConsolePinResult = { success?: boolean; error?: string };
 

@@ -36,21 +36,16 @@ describe("itemKeyFor", () => {
     expect(itemKeyFor(entityValue("job", "p1"))).toBe("p1");
   });
 
-  it("is the same for equal values whatever their position", () => {
-    const a = primitiveValue("string", "acme");
-    const b = primitiveValue("string", "acme");
-    expect(itemKeyFor(a)).toBe(itemKeyFor(b));
-  });
-
   it("differs for different values", () => {
     expect(itemKeyFor(primitiveValue("number", 1))).not.toBe(
       itemKeyFor(primitiveValue("number", 2))
     );
   });
 
-  it("hashes to sixteen hex characters", () => {
-    expect(itemKeyFor(primitiveValue("string", "acme"))).toMatch(
-      /^h:[0-9a-f]{16}$/
+  // Stored with a run, to match an item to its turn on a retry.
+  it("is the same hash for the same value", () => {
+    expect(itemKeyFor(primitiveValue("string", "acme"))).toBe(
+      "h:669420590311064b"
     );
   });
 });

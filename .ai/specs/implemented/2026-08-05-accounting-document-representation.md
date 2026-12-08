@@ -10,7 +10,7 @@
 > transaction syncers; provider GL-behavior facts flagged VERIFY where inferred from API docs
 > rather than observed on a sandbox.
 > Related: the posting policy + journal push are documented in
-> `.claude/rules/accounting-sync-handlers.md` (the v2 engine and v3 journal-policy specs were
+> `packages/ee/src/accounting/docs/accounting-sync-handlers.md` (the v2 engine and v3 journal-policy specs were
 > removed 2026-08-13; see git). This spec fixes how AR/AP **documents** represent their lines;
 > it does not change the posting policy or the journal push.
 
@@ -307,7 +307,7 @@ items sync as non-inventory and per-SKU valuation lives in Carbon — nice-to-ha
 ## Acceptance Criteria
 
 > **Note:** the **Tie-out** criterion below (account × period tie-out) shipped as part of the
-> delivery-robustness work; it is documented in `.claude/rules/accounting-sync-handlers.md`
+> delivery-robustness work; it is documented in `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 > (Reconciliation + tie-out).
 
 - [ ] **AP GR-IR clears (per provider).** In a sandbox: receive an item on a PO (Carbon pushes
@@ -408,4 +408,4 @@ items sync as non-inventory and per-SKU valuation lives in Carbon — nice-to-ha
   negative-line VERIFY; paid-document re-sync. Plan updated in lockstep.
 - 2026-08-11: Reconciliation pass — status set to **implemented** (executed 2026-08-05 as
   Part B of the accounting handoff run); the tie-out acceptance criterion was later delivered by
-  the delivery-robustness work (see `.claude/rules/accounting-sync-handlers.md`). No design changes.
+  the delivery-robustness work (see `packages/ee/src/accounting/docs/accounting-sync-handlers.md`). No design changes.

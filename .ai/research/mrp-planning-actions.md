@@ -256,7 +256,7 @@ MRP now runs in-process in Node via **`runMrp`** exported from `@carbon/planning
 (`packages/planning/src/mrp/mrp.ts`, ~1149 lines). The pure BOM-explosion core
 (`explodeBom`) still lives in `packages/database/supabase/functions/lib/mrp-engine.ts`
 and is reached via the `@carbon/database/mrp-engine` barrel.
-**Note: `.claude/rules/supersession-system.md` still references the old
+**Note: `apps/erp/app/modules/items/docs/supersession-system.md` still references the old
 `functions/mrp/**` path — it is stale for MRP's location.**
 
 - **The engine emits no action messages.** `runMrp` writes only forecast/actual

@@ -24,7 +24,7 @@
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `.claude/rules/fixed-asset-lifecycle.md` and `.claude/rules/projects-system.md` (written by Phase 1a Task 46) before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/database-patterns.md`, `.claude/rules/authz-manifest.md`, `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` and `apps/erp/app/modules/projects/docs/projects-system.md` (written by Phase 1a Task 46) before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - Never use JavaScript `Date`. Use `@internationalized/date` and the `datetime` helpers in `@carbon/utils`.
@@ -1245,7 +1245,7 @@ psql "$SUPABASE_DB_URL" -c "UPDATE \"projectElement\" SET \"trackedEntityId\" = 
    - It returns the `projectElement` rows in parent-first order. Each row is a chargeable System element in the default Unstarted state. It gets a new id from `makeId`, a remapped `parentId`, and a readable id from `startSequence`.
 2. Add `buildElementsFromPart(db, { companyId, userId, projectId, parentId, source, depth, includeBought })` in `projects.server.ts`. `source` is `{ trackedEntityId }`, `{ itemId }` or `{ templateProjectId }`:
    - **Serial** (the build history). Walk upstream one level at a time, with one RPC call per level for all entities of that level, never per entity:
-     1. Call `get_direct_descendants_of_tracked_entities_strict(ids, companyId)`. Despite its name, it returns the entities consumed to make each seed. The rule file `.claude/rules/traceability-model.md` has the direction backwards; Task 31 fixes it.
+     1. Call `get_direct_descendants_of_tracked_entities_strict(ids, companyId)`. Despite its name, it returns the entities consumed to make each seed. The rule file `apps/erp/app/modules/inventory/docs/traceability-model.md` has the direction backwards; Task 31 fixes it.
      2. Load the activity types of the returned `trackedActivityId`s in one query. Keep rows whose activity type is `Consume`. Drop the components that a later `Unconsume` activity of the same assembly gave back, as MES `getTrackedInputs` does.
      3. Load `trackedEntity.itemId` and `readableId` for the kept ids in one query. The RPC returns no `itemId`.
      4. Each kept serial becomes a node with its item and serial. A consumed lot becomes a node with its item only.
@@ -1361,10 +1361,10 @@ pnpm db:check:datasets
 
 **Depends on:** 1–30
 **Files:**
-- Modify: `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `apps/erp/app/modules/projects/AGENTS.md`
-- Modify: `.claude/rules/traceability-model.md` — the lineage direction
-- Modify: `.claude/rules/fixed-asset-lifecycle.md` — the project CIP sources, `postCapitalization`, the void guard change and the remaining-life Straight Line
+- Modify: `apps/erp/app/modules/inventory/docs/traceability-model.md` — the lineage direction
+- Modify: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` — the project CIP sources, `postCapitalization`, the void guard change and the remaining-life Straight Line
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/2026-10-03-projects.md` — the changelog, and the decisions this plan made
 
@@ -1378,7 +1378,7 @@ pnpm db:check:datasets
    5. **Void guards:** they now allow voiding late-cost documents.
    6. **Formulas:** a closed grammar parsed in TypeScript; no QuickJS sandbox, because the grammar runs no code.
    7. **Item values:** read from the typed item tables' `customFields`, because `item` has no `customFields` column.
-3. In `.claude/rules/traceability-model.md`, correct the lineage direction: `get_direct_descendants_of_tracked_entities_strict` returns the inputs consumed to make an entity (upstream), and `get_direct_ancestors_…` returns where it was used (downstream).
+3. In `apps/erp/app/modules/inventory/docs/traceability-model.md`, correct the lineage direction: `get_direct_descendants_of_tracked_entities_strict` returns the inputs consumed to make an entity (upstream), and `get_direct_ancestors_…` returns where it was used (downstream).
 4. Run the STE-80 review pass on every `.ai/` file you changed.
 
 **Verify:**
@@ -1441,7 +1441,7 @@ ls .ai/playbooks/projects-phase-1b.md
 
 ## Execution notes
 
-- Prerequisite check: the Phase 1a artifacts this plan names exist. They are the `project` and `projectElement` tables (with `itemId` and the `projectElement_project_key` UNIQUE on `id, projectId, companyId`), `fixedAssetCipCost`, `.claude/rules/projects-system.md` and `packages/server-functions/src/lib/project-posting.ts`. Every Phase 1a task is committed except Task 47 (browser verification, deferred by the overnight run).
+- Prerequisite check: the Phase 1a artifacts this plan names exist. They are the `project` and `projectElement` tables (with `itemId` and the `projectElement_project_key` UNIQUE on `id, projectId, companyId`), `fixedAssetCipCost`, `apps/erp/app/modules/projects/docs/projects-system.md` and `packages/server-functions/src/lib/project-posting.ts`. Every Phase 1a task is committed except Task 47 (browser verification, deferred by the overnight run).
 - Tasks 1–4: each migration was applied with `pnpm db:migrate` before its commit, and its regenerated types were committed with it, as in Phase 1a. The pre-commit `check:manifest` gate refuses a migration commit with a stale digest.
 - Tasks 1–4: `pnpm run check:workflow-catalog` fails before this plan. Phase 1a added `job.projectId`, `job.projectElementId` and `job.consumeToProject`, and the catalog has no labels for them. This plan leaves that failure alone.
 - Task 2: the CHECK name is `fixedAssetCipCost_sourceType_check`, as the plan says. `fixedAsset`, `fixedAssetClass` and `trackedEntity` have a single-column primary key and no `(id, companyId)` UNIQUE, so their new FKs stay single-column, as the plan writes them. The FK indexes are plain (not partial), as in Phase 1a.

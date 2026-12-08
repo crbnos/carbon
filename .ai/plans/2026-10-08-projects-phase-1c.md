@@ -24,7 +24,7 @@ Progress fields stay editable at all times: state, owner, priority, labels, date
 
 ## Rules for the executor
 
-- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/authz-manifest.md` and `.claude/rules/projects-system.md` before Task 1.
+- Read `.ai/lessons.md`, `.claude/rules/conventions-services.md`, `.claude/rules/conventions-forms.md`, `.claude/rules/authz-manifest.md` and `apps/erp/app/modules/projects/docs/projects-system.md` before Task 1.
 - Use the `carbon-design` skill for every UI task.
 - Start every new source file with its SPDX header. Run `pnpm --filter @carbon/checks license-headers` after you create files.
 - 🛑 Keep project apply logic out of `packages/ee`. The approvals engine only flips the change request's status.
@@ -619,7 +619,7 @@ pnpm --filter erp test -- projects-lock
 
 **Depends on:** 1–12
 **Files:**
-- Modify: `.claude/rules/projects-system.md`
+- Modify: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `apps/erp/app/modules/projects/AGENTS.md`
 - Modify: `docs/content/docs/reference/projects.mdx`
 - Modify: `.ai/specs/2026-10-03-projects.md`

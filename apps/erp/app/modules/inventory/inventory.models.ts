@@ -2,17 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { GateLevel } from "@carbon/database/access";
 import {
-  conditionAstFormField,
-  equals,
-  getFieldDef,
+  pickingListStatus,
+  stockTransferStatus,
+  warehouseTransferStatus
+} from "@carbon/database/lifecycle";
+import { equals, round } from "@carbon/database/precision";
+import { getFieldDef } from "@carbon/utils/field-registry";
+import {
   isFieldAvailableOnSurfaces,
-  RULE_SEVERITIES,
-  round,
   SURFACES_BY_TARGET_TYPE,
   TARGET_TYPES,
   TRANSACTION_SURFACES
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
+import {
+  conditionAstFormField,
+  RULE_SEVERITIES
+} from "@carbon/utils/rules-schema";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { batchPropertyDataTypes } from "../items/items.models";
@@ -21,9 +28,11 @@ import { booleanField } from "../shared/shared.models";
 export const demandPeriodTypes = ["Week", "Day", "Month"] as const;
 export const demandSourceTypes = ["Sales Order", "Job Material"] as const;
 
-// Stockable item types — the subset of the shared `itemType` list that can
-// hold inventory. Services are Non-Inventory (never stocked, counted, planned,
-// or storage-ruled), so they are deliberately excluded here.
+/**
+ * Stockable item types — the subset of the shared `itemType` list that can
+ * hold inventory. Services are Non-Inventory (never stocked, counted, planned,
+ * or storage-ruled), so they are deliberately excluded here.
+ */
 export const inventoryItemTypes = [
   "Part",
   "Material",
@@ -86,8 +95,10 @@ export const replenishmentSystemTypes = [
   "Buy and Make"
 ] as const;
 
-// Kanban-specific replenishment systems. Distinct from `replenishmentSystemTypes`
-// (an item-level enum used by planning/MRP): a kanban can Buy, Make, or Transfer.
+/**
+ * Kanban-specific replenishment systems. Distinct from `replenishmentSystemTypes`
+ * (an item-level enum used by planning/MRP): a kanban can Buy, Make, or Transfer.
+ */
 export const kanbanReplenishmentSystemTypes = [
   "Buy",
   "Make",
@@ -149,9 +160,11 @@ export const batchPropertyOrderValidator = z.object({
   sortOrder: zfd.numeric(z.number().min(0))
 });
 
-// Manual override of a tracked entity's expirationDate. Reason is required
-// because the override is recorded on the entity's attributes JSONB so the
-// trace popover can surface it later.
+/**
+ * Manual override of a tracked entity's expirationDate. Reason is required
+ * because the override is recorded on the entity's attributes JSONB so the
+ * trace popover can surface it later.
+ */
 export const trackedEntityExpiryValidator = z.object({
   trackedEntityId: z.string().min(1),
   // ISO date (YYYY-MM-DD). Empty clears the column entirely.
@@ -162,9 +175,11 @@ export const trackedEntityExpiryValidator = z.object({
     .max(500)
 });
 
-// Header create/update. `storageUnitIds` and `itemType` are the optional scope
-// used at creation to generate the count lines; they are not stored columns of
-// their own (they live under the header's `scope` JSONB).
+/**
+ * Header create/update. `storageUnitIds` and `itemType` are the optional scope
+ * used at creation to generate the count lines; they are not stored columns of
+ * their own (they live under the header's `scope` JSONB).
+ */
 export const inventoryCountValidator = z.object({
   id: zfd.text(z.string().optional()),
   locationId: z.string().min(1, { message: "Location is required" }),
@@ -174,9 +189,11 @@ export const inventoryCountValidator = z.object({
   itemType: zfd.text(z.enum(inventoryItemTypes).optional())
 });
 
-// Per-line count entry. A blank `countedQuantity` (undefined) means "not counted"
-// and is skipped at post — only an explicit 0 zeroes stock. Counted quantities
-// are non-negative, which guarantees on-hand never goes negative.
+/**
+ * Per-line count entry. A blank `countedQuantity` (undefined) means "not counted"
+ * and is skipped at post — only an explicit 0 zeroes stock. Counted quantities
+ * are non-negative, which guarantees on-hand never goes negative.
+ */
 export const inventoryCountLineValidator = z.object({
   id: z.string().min(1),
   countedQuantity: zfd.numeric(
@@ -187,9 +204,11 @@ export const inventoryCountLineValidator = z.object({
   )
 });
 
-// A scanned or typed code on a count, in one storage unit. `itemId` picks the
-// item when the code matches 2 or more items, or names the item of a new
-// serial or batch number. `quantity` is a batch's or an untracked item's count.
+/**
+ * A scanned or typed code on a count, in one storage unit. `itemId` picks the
+ * item when the code matches 2 or more items, or names the item of a new
+ * serial or batch number. `quantity` is a batch's or an untracked item's count.
+ */
 export const inventoryCountScanValidator = z.object({
   storageUnitId: zfd.text(z.string().optional()),
   code: z.string().trim().min(1, { message: "Code is required" }),
@@ -199,7 +218,7 @@ export const inventoryCountScanValidator = z.object({
   )
 });
 
-// A unit the counter adds by hand from a group's expanded row.
+/** A unit the counter adds by hand from a group's expanded row. */
 export const inventoryCountUnitValidator = z.object({
   storageUnitId: zfd.text(z.string().optional()),
   code: z.string().trim().min(1, { message: "Serial / Batch is required" }),
@@ -209,12 +228,14 @@ export const inventoryCountUnitValidator = z.object({
   )
 });
 
-// A count results file: Item, Storage Unit, Serial / Batch, Counted Quantity.
+/**
+ * A count results file: Item, Storage Unit, Serial / Batch, Counted Quantity.
+ */
 export const inventoryCountImportValidator = z.object({
   file: zfd.file()
 });
 
-// Put a cost of the user's own on one serial unit in stock (FIFO / LIFO).
+/** Put a cost of the user's own on one serial unit in stock (FIFO / LIFO). */
 export const serialUnitRecostValidator = z.object({
   trackedEntityId: z.string().min(1, { message: "Unit is required" }),
   unitCost: zfd.numeric(
@@ -224,11 +245,13 @@ export const serialUnitRecostValidator = z.object({
   postingDate: z.string().min(1, { message: "Posting date is required" })
 });
 
-// Exactly the types the post-inventory-adjustment server function accepts —
-// NOT itemLedgerTypes. That wider ledger enum leaked into the published API
-// schema here, so API/MCP callers were offered "Purchase" etc. and every such
-// call failed with the generic fallback message. Keep in sync with the server
-// function's payloadValidator.
+/**
+ * Exactly the types the post-inventory-adjustment server function accepts —
+ * NOT itemLedgerTypes. That wider ledger enum leaked into the published API
+ * schema here, so API/MCP callers were offered "Purchase" etc. and every such
+ * call failed with the generic fallback message. Keep in sync with the server
+ * function's payloadValidator.
+ */
 export const inventoryAdjustmentTypes = [
   "Positive Adjmt.",
   "Negative Adjmt.",
@@ -295,7 +318,7 @@ export const inventoryAdjustmentValidator = z
     }
   });
 
-// Gives stock with no batch number a batch, in the storage unit it is in.
+/** Gives stock with no batch number a batch, in the storage unit it is in. */
 export const assignBatchValidator = z.object({
   locationId: z.string().min(1, { message: "Location is required" }),
   storageUnitId: zfd.text(z.string().optional()),
@@ -306,10 +329,12 @@ export const assignBatchValidator = z.object({
   expirationDate: zfd.text(z.string().optional())
 });
 
-// Corrects a posted stock movement: the user enters the SIGNED quantity the
-// movement should have been; the server function derives the delta against the
-// movement's current effective quantity and books one opposite movement linked
-// via correctionOfItemLedgerId.
+/**
+ * Corrects a posted stock movement: the user enters the SIGNED quantity the
+ * movement should have been; the server function derives the delta against the
+ * movement's current effective quantity and books one opposite movement linked
+ * via correctionOfItemLedgerId.
+ */
 export const stockMovementCorrectionValidator = z.object({
   correctedQuantity: zfd.numeric(z.number()),
   comment: zfd.text(z.string().optional())
@@ -571,7 +596,7 @@ export const warehouseTransferStatusType = [
 export function isWarehouseTransferLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return warehouseTransferStatus.is("locked", status);
 }
 
 export type ReceiptSerialEntity = {
@@ -747,7 +772,7 @@ export function inventoryCountStatusFrom(to: "Draft" | "Pending"): {
 export function isStockTransferLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return stockTransferStatus.is("locked", status);
 }
 
 export const SAME_STORAGE_UNIT_MESSAGE =
@@ -920,15 +945,15 @@ export const pickingListLineStatusType = [
   "Cancelled"
 ] as const;
 
-// A picking list locks once it is Completed, Partial, or Cancelled — all
-// terminal outcomes: no further picks or unpicks are allowed until it is
-// reopened (which requires the inventory `delete` permission, ERP-only).
+/**
+ * A picking list locks once it is Completed, Partial, or Cancelled — all
+ * terminal outcomes: no further picks or unpicks are allowed until it is
+ * reopened (which requires the inventory `delete` permission, ERP-only).
+ */
 export function isPickingListLocked(
   status: string | null | undefined
 ): boolean {
-  return (
-    status === "Completed" || status === "Partial" || status === "Cancelled"
-  );
+  return pickingListStatus.is("locked", status);
 }
 
 /**
@@ -1067,3 +1092,10 @@ export const storageRuleValidator = z
       }
     });
   });
+
+/**
+ * Storage Types, which Parts opened before storageType moved here: its page or
+ * the writer it keeps (`alsoWrittenBy`). A literal, so the MCP manifest can read it.
+ */
+export const storageTypesGate = <L extends GateLevel>(level: L) =>
+  [{ "inventory.storageTypes": level }, { "parts.parts": level }] as const;

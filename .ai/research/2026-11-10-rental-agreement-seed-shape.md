@@ -491,14 +491,14 @@ Mapping lives in `accountDefault` (preserved table), so datasets inherit it.
   rows belong to the Lease run), rental accruals (29), sales-type leases + lease policy (33), rental
   utilization report reads `deliveredAt`/`returnedAt` and posted schedule rows (38), customer deposits
   (55).
-- `.claude/rules/fixed-asset-lifecycle.md`: fleet bridge columns, `fleetAssets` precedence, Rental
+- `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`: fleet bridge columns, `fleetAssets` precedence, Rental
   Fleet class, capitalize writes (serial Consumed + `Fixed Asset` attribute), `Rental` lines never touch
   `fixedAsset.status`, receipt moves `locationId`, Return to Inventory refused on a live line.
 - `packages/database/src/datasets/AGENTS.md`: one transaction with `app.sync_in_progress`; no JS
   `Date` (DayOffset vs `ctx.anchor`); "Posted states carry their downstream rows"; never literal PKs;
   tier order is the contract (fixed assets are tier 09, so rentals go in or after tier 09); update
   `coverage.ts` and `validate.ts` coverage sets with new rows/statuses.
-- `.claude/rules/onboarding-company-templates.md:362-375`: datasets set an accounting cutover, so every
+- `packages/database/src/datasets/docs/onboarding-company-templates.md:362-375`: datasets set an accounting cutover, so every
   seeded journal must be Posted (not Provisional).
 - Specs: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`,
   `2026-10-07-rental-shipments-and-receipts.md`, `2026-11-04-rental-agreement-contacts.md`.

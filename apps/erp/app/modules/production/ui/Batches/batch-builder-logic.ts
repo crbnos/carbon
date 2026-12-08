@@ -6,29 +6,35 @@
 // duration math, and suggestion scoring. No JSX and no lingui.
 
 import {
-  batchPlanBreakdown as aggregateBatchPlan,
   BATCH_RULE_DIMENSIONS,
-  type BatchPlanBreakdown,
   type BatchRuleDimension,
   type BatchRules,
-  type BatchType,
   type MemberValueSets,
   mustViolations,
   resolveBatchRules
-} from "@carbon/utils";
+} from "@carbon/utils/batch-compatibility";
+import {
+  batchPlanBreakdown as aggregateBatchPlan,
+  type BatchPlanBreakdown,
+  type BatchType
+} from "@carbon/utils/batch-duration";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { makeDurations } from "~/utils/duration";
 import type { BatchCandidate, BatchMaterial } from "../../types";
 
-// Default rules resolve to substance/grade/dimension = guide, form/finish/item =
-// ignore — which is the pre-rules signature exactly, so an unconfigured process
-// groups as it always did.
+/**
+ * Default rules resolve to substance/grade/dimension = guide, form/finish/item =
+ * ignore — which is the pre-rules signature exactly, so an unconfigured process
+ * groups as it always did.
+ */
 export const DEFAULT_RESOLVED_RULES = resolveBatchRules(null);
 
-// One BOM line's display/grouping string, honoring the process's compatibility
-// rules: the value of each non-"ignore" dimension, in a stable order; else the
-// material item itself — BOMs without normalized properties still group by what
-// they actually consume. With default rules this is substance/grade/dimension.
+/**
+ * One BOM line's display/grouping string, honoring the process's compatibility
+ * rules: the value of each non-"ignore" dimension, in a stable order; else the
+ * material item itself — BOMs without normalized properties still group by what
+ * they actually consume. With default rules this is substance/grade/dimension.
+ */
 export function lineSignature(
   line: BatchMaterial,
   rules: Required<BatchRules> = DEFAULT_RESOLVED_RULES
@@ -46,9 +52,11 @@ export function lineSignature(
   return parts.join(" · ") || line.itemReadableId || null;
 }
 
-// A candidate's MATERIAL signature: the sorted set of its BOM lines' signatures
-// (see lineSignature). Empty when the operation consumes no BOM materials —
-// material-facing surfaces (the mixed-materials warning) must not invent one.
+/**
+ * A candidate's MATERIAL signature: the sorted set of its BOM lines' signatures
+ * (see lineSignature). Empty when the operation consumes no BOM materials —
+ * material-facing surfaces (the mixed-materials warning) must not invent one.
+ */
 export function materialSignature(
   candidate: BatchCandidate,
   rules: Required<BatchRules> = DEFAULT_RESOLVED_RULES
@@ -68,10 +76,12 @@ export function materialSignature(
   return parts.join(" + ");
 }
 
-// The GROUPING key: the material signature, falling back to the produced item
-// when the operation has no BOM materials (assembly of made sub-parts) — so
-// same-part ops still group and get suggested. Deliberately distinct from
-// materialSignature: the fallback must never leak into material warnings.
+/**
+ * The GROUPING key: the material signature, falling back to the produced item
+ * when the operation has no BOM materials (assembly of made sub-parts) — so
+ * same-part ops still group and get suggested. Deliberately distinct from
+ * materialSignature: the fallback must never leak into material warnings.
+ */
 export function groupingKey(
   candidate: BatchCandidate,
   rules: Required<BatchRules> = DEFAULT_RESOLVED_RULES
@@ -79,8 +89,10 @@ export function groupingKey(
   return materialSignature(candidate, rules) || candidate.itemReadableId || "";
 }
 
-// The per-dimension value sets one candidate carries across its BOM lines, for
-// mustViolations (client side uses names; the interface is value-agnostic).
+/**
+ * The per-dimension value sets one candidate carries across its BOM lines, for
+ * mustViolations (client side uses names; the interface is value-agnostic).
+ */
 export function candidateValueSets(candidate: BatchCandidate): MemberValueSets {
   const item: string[] = [];
   const substance: string[] = [];
@@ -110,7 +122,9 @@ export function setupDurationOf(candidate: BatchCandidate): number {
   }).setupDuration;
 }
 
-// Batching shares ONE setup (the largest member's) — the saving is the rest.
+/**
+ * Batching shares ONE setup (the largest member's) — the saving is the rest.
+ */
 export function groupSetupSaving(members: BatchCandidate[]): number {
   if (members.length < 2) return 0;
   const setups = members.map(setupDurationOf);
@@ -119,8 +133,10 @@ export function groupSetupSaving(members: BatchCandidate[]): number {
   return max > 0 && sum > max ? sum - max : 0;
 }
 
-// One member's duration inputs — the raw setup/labor/machine time + units. The
-// batch-detail drawer's members and the builder's candidates both satisfy it.
+/**
+ * One member's duration inputs — the raw setup/labor/machine time + units. The
+ * batch-detail drawer's members and the builder's candidates both satisfy it.
+ */
 export type BatchDurationMember = {
   setupTime?: number | null;
   setupUnit?: string | null;
@@ -131,16 +147,18 @@ export type BatchDurationMember = {
   operationQuantity: number | null;
 };
 
-// The planned batch durations by type: ONE shared setup (the largest member's),
-// per-type labor/machine buckets, and the wall-clock `total` (one shared setup
-// plus each member's run — the longer of its labor and machine — combined per
-// the process's batch type). This is the unit-conversion ADAPTER: it converts
-// each member's raw time+unit to milliseconds via `makeDurations`, then delegates
-// the batch-type aggregation to `@carbon/utils` `batchPlanBreakdown` so the
-// scheduler, builder, drawer, and MES totals all share one rule. `unitDefaults`
-// supplies a per-type fallback unit when a member's own unit is null (the drawer
-// defaults setup to Total Minutes and labor/machine to Minutes/Piece); the
-// builder passes none, so a missing unit contributes nothing.
+/**
+ * The planned batch durations by type: ONE shared setup (the largest member's),
+ * per-type labor/machine buckets, and the wall-clock `total` (one shared setup
+ * plus each member's run — the longer of its labor and machine — combined per
+ * the process's batch type). This is the unit-conversion ADAPTER: it converts
+ * each member's raw time+unit to milliseconds via `makeDurations`, then delegates
+ * the batch-type aggregation to `@carbon/utils` `batchPlanBreakdown` so the
+ * scheduler, builder, drawer, and MES totals all share one rule. `unitDefaults`
+ * supplies a per-type fallback unit when a member's own unit is null (the drawer
+ * defaults setup to Total Minutes and labor/machine to Minutes/Piece); the
+ * builder passes none, so a missing unit contributes nothing.
+ */
 export function batchPlanBreakdown(
   members: BatchDurationMember[],
   unitDefaults?: {
@@ -173,11 +191,13 @@ export function dueDateOf(candidate: BatchCandidate): string | null {
   return candidate.dueDate ?? candidate.jobDueDate;
 }
 
-// A ranked suggested batch: a nesting-compatible group plus the signals that
-// place it. `score` blends setup saved, due urgency, capacity fit, and how
-// specifically the group's materials match; `reason` names the dominant driver
-// for the banner copy. `key` is unique per suggestion — one signature can
-// yield several due-window clusters, so `sig` alone no longer identifies one.
+/**
+ * A ranked suggested batch: a nesting-compatible group plus the signals that
+ * place it. `score` blends setup saved, due urgency, capacity fit, and how
+ * specifically the group's materials match; `reason` names the dominant driver
+ * for the banner copy. `key` is unique per suggestion — one signature can
+ * yield several due-window clusters, so `sig` alone no longer identifies one.
+ */
 export type Suggestion = {
   key: string;
   sig: string;
@@ -190,23 +210,27 @@ export type Suggestion = {
   reason: "urgent" | "fills" | "setup" | "group";
 };
 
-// A suggestion never spans more than a week of due dates. Same material next
-// month is next month's batch: grouping August work with late-September work
-// saves one setup but sits finished goods (or starves the later job's slot)
-// for weeks — the exact anti-pattern the amber due-spread warning flags.
+/**
+ * A suggestion never spans more than a week of due dates. Same material next
+ * month is next month's batch: grouping August work with late-September work
+ * saves one setup but sits finished goods (or starves the later job's slot)
+ * for weeks — the exact anti-pattern the amber due-spread warning flags.
+ */
 export const SUGGESTION_DUE_WINDOW_DAYS = 7;
 
-// Split a signature group into due-date clusters no wider than
-// SUGGESTION_DUE_WINDOW_DAYS. Members are sorted by due date and each joins
-// the current cluster while it stays within the window of that cluster's
-// EARLIEST due; a wider gap starts a new cluster. Members with NO due date are
-// the most flexible work, not the least — they cannot add due spread (spread
-// is measured over dated members only), so they ride the EARLIEST dated
-// cluster as free fill: the batch runs at its most urgent member's time, and
-// undated work might as well ride the first truck out. Only when the whole
-// group is undated do they form their own cluster. Day math rides the
-// caller's `daysUntil` (an affine map of the date), so no date parsing
-// happens here.
+/**
+ * Split a signature group into due-date clusters no wider than
+ * SUGGESTION_DUE_WINDOW_DAYS. Members are sorted by due date and each joins
+ * the current cluster while it stays within the window of that cluster's
+ * EARLIEST due; a wider gap starts a new cluster. Members with NO due date are
+ * the most flexible work, not the least — they cannot add due spread (spread
+ * is measured over dated members only), so they ride the EARLIEST dated
+ * cluster as free fill: the batch runs at its most urgent member's time, and
+ * undated work might as well ride the first truck out. Only when the whole
+ * group is undated do they form their own cluster. Day math rides the
+ * caller's `daysUntil` (an affine map of the date), so no date parsing
+ * happens here.
+ */
 export function splitByDueWindow(
   members: BatchCandidate[],
   daysUntil: (due: string) => number
@@ -261,11 +285,13 @@ function groupSpecificity(
   return count;
 }
 
-// Score every ≥2-member group and return the best few. Two-pass: gather raw
-// signals, then normalise across the set so one big group can't crowd out a
-// small-but-urgent one. `daysUntil` maps a due date to days from today (the
-// caller owns "today" so this stays pure and testable); `repCapacity` is the
-// representative run size for the scoped process.
+/**
+ * Score every ≥2-member group and return the best few. Two-pass: gather raw
+ * signals, then normalise across the set so one big group can't crowd out a
+ * small-but-urgent one. `daysUntil` maps a due date to days from today (the
+ * caller owns "today" so this stays pure and testable); `repCapacity` is the
+ * representative run size for the scoped process.
+ */
 export function rankSuggestions(
   groups: Map<string, BatchCandidate[]>,
   rules: Required<BatchRules>,
@@ -370,12 +396,16 @@ export function rankSuggestions(
 // Untested gating/derivation logic lifted out of the BatchBuilder component so
 // it can be exercised without a DOM. No JSX and no lingui — labels are injected.
 
-// The synthetic facet dimension for the material item itself (vs the five
-// normalized properties below).
+/**
+ * The synthetic facet dimension for the material item itself (vs the five
+ * normalized properties below).
+ */
 export const MATERIAL_FACET_KEY = "material";
 
-// The five normalized material-property dimensions. The builder also derives a
-// `material` dimension (the BOM item itself) — see deriveFacetDimensions.
+/**
+ * The five normalized material-property dimensions. The builder also derives a
+ * `material` dimension (the BOM item itself) — see deriveFacetDimensions.
+ */
 export const PROPERTY_FACETS: {
   key: keyof BatchMaterial;
   nameKey: keyof BatchMaterial;
@@ -393,7 +423,7 @@ export type FacetDimension = {
   options: { value: string; label: string }[];
 };
 
-// Does one BOM line satisfy one facet dimension's selected values?
+/** Does one BOM line satisfy one facet dimension's selected values? */
 export function lineMatchesFacet(
   line: BatchMaterial,
   key: string,
@@ -405,10 +435,12 @@ export function lineMatchesFacet(
   return values.includes(line[key as keyof BatchMaterial] as string);
 }
 
-// Filterable dimensions derived from what the candidates' BOMs actually contain:
-// the material items themselves plus whichever normalized properties are
-// populated. A dimension with no values doesn't appear. `labels` maps each
-// dimension key to its display name (the caller owns lingui).
+/**
+ * Filterable dimensions derived from what the candidates' BOMs actually contain:
+ * the material items themselves plus whichever normalized properties are
+ * populated. A dimension with no values doesn't appear. `labels` maps each
+ * dimension key to its display name (the caller owns lingui).
+ */
 export function deriveFacetDimensions(
   candidates: BatchCandidate[],
   labels: Record<string, string>
@@ -455,16 +487,20 @@ export function deriveFacetDimensions(
   return dims;
 }
 
-// The due-date filter: a rolling window ("due within N days", overdue
-// included) or a calendar range picked day to day, both ends inclusive.
+/**
+ * The due-date filter: a rolling window ("due within N days", overdue
+ * included) or a calendar range picked day to day, both ends inclusive.
+ */
 export type DueFilter =
   | { kind: "window"; days: number }
   // Either bound may be open: no start is "due on or before", no end is
   // "due on or after"
   | { kind: "range"; start: CalendarDate | null; end: CalendarDate | null };
 
-// Every distinct day (YYYY-MM-DD) the candidates are due on — the calendar
-// marks these days so a planner can see where work falls before picking.
+/**
+ * Every distinct day (YYYY-MM-DD) the candidates are due on — the calendar
+ * marks these days so a planner can see where work falls before picking.
+ */
 export function dueDatesOf(candidates: BatchCandidate[]): Set<string> {
   const days = new Set<string>();
   for (const c of candidates) {
@@ -474,10 +510,12 @@ export function dueDatesOf(candidates: BatchCandidate[]): Set<string> {
   return days;
 }
 
-// A candidate matches if ANY BOM line satisfies ALL active facets, the search
-// term matches its job/item/op text, and it falls inside the due filter.
-// Sorted most-urgent first (due date asc, undated last). `today` is injected
-// so this stays pure and testable.
+/**
+ * A candidate matches if ANY BOM line satisfies ALL active facets, the search
+ * term matches its job/item/op text, and it falls inside the due filter.
+ * Sorted most-urgent first (due date asc, undated last). `today` is injected
+ * so this stays pure and testable.
+ */
 export function filterAndSortCandidates(
   candidates: BatchCandidate[],
   opts: {
@@ -535,9 +573,11 @@ export function filterAndSortCandidates(
   });
 }
 
-// A representative run size for suggestion scoring. Once a work center is chosen
-// its own batchCapacity is authoritative; before one is chosen, fall back to the
-// largest batchCapacity among the centers that can run this process here.
+/**
+ * A representative run size for suggestion scoring. Once a work center is chosen
+ * its own batchCapacity is authoritative; before one is chosen, fall back to the
+ * largest batchCapacity among the centers that can run this process here.
+ */
 export function resolveRepCapacity(
   workCenters: {
     id: string;
@@ -572,8 +612,10 @@ export type BatchAddTarget = {
   memberCount: number;
 };
 
-// Existing Active batches on this process — offered as add targets so a planner
-// extends a batch instead of accidentally creating a duplicate.
+/**
+ * Existing Active batches on this process — offered as add targets so a planner
+ * extends a batch instead of accidentally creating a duplicate.
+ */
 export function deriveAddTargets(
   allCandidates: BatchCandidate[]
 ): BatchAddTarget[] {
@@ -595,9 +637,11 @@ export function deriveAddTargets(
 
 // --- Compatibility gating against the current selection -----------------------
 
-// The selection's folded intersection per dimension: only members that carry a
-// value for it contribute, and the result is their shared values (null when no
-// selected member carries one). Drives must-locks and guide-mismatch tags.
+/**
+ * The selection's folded intersection per dimension: only members that carry a
+ * value for it contribute, and the result is their shared values (null when no
+ * selected member carries one). Drives must-locks and guide-mismatch tags.
+ */
 export function computeSelectionDimSets(
   selectedValueSets: MemberValueSets[]
 ): Map<BatchRuleDimension, Set<string> | null> {
@@ -619,10 +663,12 @@ export function computeSelectionDimSets(
   return folded;
 }
 
-// A candidate is LOCKED when adding it to the current selection would leave a
-// "must" dimension with no shared value — the client mirror of the server fn's
-// `assertMaterialCompatible`. Empty selection locks nothing; already-selected
-// candidates are never locked.
+/**
+ * A candidate is LOCKED when adding it to the current selection would leave a
+ * "must" dimension with no shared value — the client mirror of the server fn's
+ * `assertMaterialCompatible`. Empty selection locks nothing; already-selected
+ * candidates are never locked.
+ */
 export function computeLockedById(
   candidates: BatchCandidate[],
   selectedIds: ReadonlySet<string>,
@@ -642,16 +688,16 @@ export function computeLockedById(
   return map;
 }
 
-// GUIDE mismatches (advisory): a guide dimension where the selection has a value
-// the candidate can't match. Warned, never blocked.
-// Mismatch flags for operations ALREADY IN the group — the current selection
-// plus, when adding to a batch, its existing members. The pre-pick warnings
-// (computeLockedById / computeGuideMismatches) deliberately go quiet once a
-// row is picked; this is the after-the-fact flag: "this operation is in the
-// batch and its material shares no {dimension} with the rest". Covers every
-// non-"ignore" dimension — a "must" mismatch that slipped in (rules changed,
-// or members drifted) flags here too, and the server fn still refuses it on
-// submit. Members with no value for a dimension are never flagged by it.
+/**
+ * Mismatch flags for operations ALREADY IN the group — the current selection
+ * plus, when adding to a batch, its existing members. The pre-pick warnings
+ * (computeLockedById / computeGuideMismatches) deliberately go quiet once a
+ * row is picked; this is the after-the-fact flag: "this operation is in the
+ * batch and its material shares no {dimension} with the rest". Covers every
+ * non-"ignore" dimension — a "must" mismatch that slipped in (rules changed,
+ * or members drifted) flags here too, and the server fn still refuses it on
+ * submit. Members with no value for a dimension are never flagged by it.
+ */
 export function computeMemberMismatches(
   members: { id: string; sets: MemberValueSets }[],
   rules: Required<BatchRules>
@@ -675,6 +721,10 @@ export function computeMemberMismatches(
   return map;
 }
 
+/**
+ * GUIDE mismatches (advisory): a guide dimension where the selection has a value
+ * the candidate can't match. Warned, never blocked.
+ */
 export function computeGuideMismatches(
   candidates: BatchCandidate[],
   selectedIds: ReadonlySet<string>,

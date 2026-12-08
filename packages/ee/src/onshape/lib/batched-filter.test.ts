@@ -2,19 +2,33 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { chunkFilterValues, selectInBatches } from "./batched-filter";
 
 // Measured gateway limit: a 3,821-byte request line succeeds, 4,001 fails.
+const REQUEST_LINE_LIMIT = 3821;
 
-/** What supabase-js puts on the wire for `.in(column, values)`. */
-function encodedFilterLength(column: string, values: string[]): number {
-  const params = new URLSearchParams();
-  params.append(
-    column,
-    `in.(${values.map((v) => (/[,()]/.test(v) ? `"${v}"` : v)).join(",")})`
-  );
-  return params.toString().length;
+/** The length of the request line supabase-js sends for `.in(column, values)`. */
+async function requestLineLength(
+  column: string,
+  values: string[]
+): Promise<number> {
+  let line = "";
+  const client = createClient("http://gateway.test", "key", {
+    global: {
+      fetch: async (input) => {
+        const { pathname, search } = new URL(String(input));
+        line = `GET ${pathname}${search} HTTP/1.1`;
+        return Response.json([]);
+      }
+    }
+  });
+  await client
+    .from("externalIntegrationMapping")
+    .select("id")
+    .in(column, values);
+  return line.length;
 }
 
 const partNumber = (i: number) => `PN-${String(i).padStart(6, "0")}`;
@@ -22,21 +36,25 @@ const externalId = (i: number) =>
   `d8247ee963c19d092f559c08:70719a8d835c474854aba1a1:J${String(i).padStart(2, "0")}D`;
 
 describe("chunkFilterValues", () => {
-  it("keeps every batch under the 4KB request line, for short values", () => {
+  it("keeps every batch under the 4KB request line, for short values", async () => {
     const values = Array.from({ length: 334 }, (_, i) => partNumber(i));
     const batches = chunkFilterValues(values);
     expect(batches.length).toBeGreaterThan(1);
     for (const batch of batches) {
-      expect(encodedFilterLength("readableId", batch)).toBeLessThan(3800);
+      expect(await requestLineLength("readableId", batch)).toBeLessThan(
+        REQUEST_LINE_LIMIT
+      );
     }
     expect(batches.flat()).toEqual(values);
   });
 
-  it("keeps every batch under the limit for long values too", () => {
+  it("keeps every batch under the limit for long values too", async () => {
     const values = Array.from({ length: 334 }, (_, i) => externalId(i));
     const batches = chunkFilterValues(values);
     for (const batch of batches) {
-      expect(encodedFilterLength("externalId", batch)).toBeLessThan(3800);
+      expect(await requestLineLength("externalId", batch)).toBeLessThan(
+        REQUEST_LINE_LIMIT
+      );
     }
     expect(batches.flat()).toEqual(values);
   });
@@ -52,10 +70,12 @@ describe("chunkFilterValues", () => {
     expect(long.length).toBeGreaterThan(short.length);
   });
 
-  it("accounts for the quotes supabase-js adds around , ( and )", () => {
+  it("accounts for the quotes supabase-js adds around , ( and )", async () => {
     const values = Array.from({ length: 200 }, (_, i) => `PART,(${i})`);
     for (const batch of chunkFilterValues(values)) {
-      expect(encodedFilterLength("readableId", batch)).toBeLessThan(3800);
+      expect(await requestLineLength("readableId", batch)).toBeLessThan(
+        REQUEST_LINE_LIMIT
+      );
     }
   });
 

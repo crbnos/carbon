@@ -15,8 +15,10 @@
 // client-safe cross-app QUERIES stay in `./sales/service.ts` / `./storage/service.ts`.
 
 import type { Database, Json } from "@carbon/database";
-import type { ConditionAst, Severity, TargetType } from "@carbon/utils";
-import { datetime, sanitize, unchecked } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { unchecked } from "@carbon/utils/object";
+import type { ConditionAst, Severity, TargetType } from "@carbon/utils/rules";
+import { sanitize } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "../entitlements.server";
 import type { Feature } from "../plan";
@@ -64,7 +66,7 @@ export type EnforcementRuleInsert = RuleItemFilterFields &
     surfaces: RuleSurfaces;
     active: boolean;
     createdBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   };
 
 export type EnforcementRuleUpdate = RuleItemFilterFields &
@@ -78,7 +80,7 @@ export type EnforcementRuleUpdate = RuleItemFilterFields &
     surfaces: RuleSurfaces;
     active: boolean;
     updatedBy: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
   };
 
 export async function upsertEnforcementRule(
@@ -96,7 +98,7 @@ export async function upsertEnforcementRule(
         ...rule,
         companyId,
         family,
-        conditionAst: rule.conditionAst as unknown as Json
+        conditionAst: rule.conditionAst as unknown as NonNullable<Json>
       })
       .select("id")
       .single();
@@ -105,7 +107,7 @@ export async function upsertEnforcementRule(
     .from("enforcementRule")
     .update({
       ...sanitize(rule),
-      conditionAst: rule.conditionAst as unknown as Json,
+      conditionAst: rule.conditionAst as unknown as NonNullable<Json>,
       updatedAt: datetime.timestamp()
     })
     .eq("id", rule.id)

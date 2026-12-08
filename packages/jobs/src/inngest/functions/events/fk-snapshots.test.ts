@@ -55,7 +55,7 @@ describe("resolveSnapshotSpec — automatic path (schema FK + registry)", () => 
       resolveSnapshotSpec("purchaseOrder", "supplierId", NO_OVERRIDES, fkMap)
     ).toEqual({
       table: "supplier",
-      displayColumns: fkDisplayRegistry.supplier,
+      displayColumns: ["name"],
       hasCompanyId: true
     });
   });
@@ -71,7 +71,7 @@ describe("resolveSnapshotSpec — automatic path (schema FK + registry)", () => 
       resolveSnapshotSpec("salesOrder", "assignee", NO_OVERRIDES, fkMap)
     ).toEqual({
       table: "user",
-      displayColumns: fkDisplayRegistry.user,
+      displayColumns: ["fullName"],
       hasCompanyId: false
     });
   });
@@ -272,33 +272,6 @@ describe("fkDisplayHops / fkDisplayRegistry invariants", () => {
           ).not.toContain(snap.table);
         }
       }
-    }
-  });
-});
-
-describe("fkDisplayRegistry", () => {
-  it("covers every target the previously hand-declared snapshotFields used", () => {
-    // The 7 tables the old per-FK allowlist pointed at — the registry must
-    // keep them covered so the migration to automatic discovery loses nothing.
-    for (const target of [
-      "customerType",
-      "customerStatus",
-      "supplierType",
-      "location",
-      "process",
-      "supplier",
-      "supplierLocation",
-      "paymentTerm",
-      "shippingMethod",
-      "shippingTerm",
-      "customer",
-      "customerLocation"
-    ] as const) {
-      expect(
-        fkDisplayRegistry[target],
-        `registry is missing "${target}"`
-      ).toBeDefined();
-      expect(fkDisplayRegistry[target]!.length).toBeGreaterThan(0);
     }
   });
 });

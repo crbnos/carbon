@@ -24,7 +24,6 @@ import { usePermissions, useRouteData } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   costObjectivesForTreatment,
-  projectCostTreatments,
   projectElementPriorities
 } from "../../projects.models";
 import type { Project, ProjectMilestone } from "../../types";
@@ -50,6 +49,7 @@ import {
 } from "../Elements/ElementProperties";
 import { useCipClasses, usePlanningGroups } from "../Projects/ProjectForm";
 import ProjectStatus from "../Projects/ProjectStatus";
+import { useCostTreatments } from "../useCostTreatments";
 import { useGovernmentContracting } from "../useGovernmentContracting";
 import ProjectControlSettings from "./ProjectControlSettings.ee";
 
@@ -99,6 +99,7 @@ export function ProjectProperties() {
   const permissions = usePermissions();
   const priorityLabels = usePriorityLabels();
   const isGovernmentContracting = useGovernmentContracting();
+  const costTreatments = useCostTreatments();
   const routeData = useRouteData<{
     project: Project;
     milestones: ProjectMilestone[];
@@ -115,7 +116,8 @@ export function ProjectProperties() {
   if (!project) return null;
 
   const isDisabled =
-    !permissions.can("update", "projects") || project.status === "Closed";
+    !permissions.has({ "projects.projects": "Edit" }) ||
+    project.status === "Closed";
   const common = { projectId, elementId: "", isDisabled };
 
   return (
@@ -184,10 +186,7 @@ export function ProjectProperties() {
                   termId="cost-treatment"
                   value={project.costTreatment}
                   isOptional={false}
-                  options={projectCostTreatments.map((treatment) => ({
-                    value: treatment,
-                    label: treatment
-                  }))}
+                  options={costTreatments.options}
                 />
                 {project.costTreatment === "Capitalize" ? (
                   <PropertySelect

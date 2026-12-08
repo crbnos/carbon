@@ -2,15 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
 
 const logger = getLogger("erp", "item-serial-costs");
 
-// Each on-hand serial unit's inventory cost, for the item's Storage Units
-// card. Inventory value is accounting data: both reads take accounting view.
+/**
+ * Each on-hand serial unit's inventory cost, for the item's Storage Units
+ * card. Inventory value is accounting data: both reads take accounting view.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { itemId } = params;
   if (!itemId) {
@@ -18,7 +20,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
   const locationId = new URL(request.url).searchParams.get("locationId");
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const [result, accountDefaults] = await Promise.all([
     api.inventory.getSerialUnitCosts({ itemId, locationId }),
     api.accounting.getDefaultAccounts({})

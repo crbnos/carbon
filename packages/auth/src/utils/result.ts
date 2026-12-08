@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { describeCause } from "@carbon/utils";
+import { describeCause } from "@carbon/utils/error-reason";
 import type { Result } from "../types";
 
 const logger = getLogger("auth", "result");

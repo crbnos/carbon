@@ -171,6 +171,7 @@ const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
                   !value && "text-muted-foreground"
                 )}
                 icon={isLoading ? <Spinner className="size-3" /> : undefined}
+                aria-busy={isLoading || undefined}
                 ref={ref}
                 {...props}
                 disabled={isReadOnly}

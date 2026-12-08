@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { SCALE } from "@carbon/database/precision";
 import {
   DEFAULT_CURRENCY_DECIMALS,
   formatPercent,
-  moneyFormatOptions,
-  SCALE
-} from "@carbon/utils";
+  moneyFormatOptions
+} from "@carbon/utils/format";
 import type { ResolvedSection } from "../template";
 import { DEFAULT_REGISTRATION_NUMBER, interpolateString } from "../template";
 

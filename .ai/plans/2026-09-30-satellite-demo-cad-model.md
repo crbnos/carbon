@@ -152,7 +152,7 @@ SAT-1000 BOM tree (validator uses `componentsOf`, the whole tree).
 **Files:** Delete `assets/aerospace_satellite/models/radial-engine.{glb,graph.json}`; modify
 `assets/ATTRIBUTION.md` (replace the row; add "original work, generated with CadQuery, baked at
 <deflection>"; fix "Three of the four"), `.ai/plans/2026-08-20-demo-cad-models.md` (satellite
-section → superseded note), `.claude/rules/onboarding-company-templates.md` (CAD paragraph).
+section → superseded note), `packages/database/src/datasets/docs/onboarding-company-templates.md` (CAD paragraph).
 **Verify:** `grep -rn "radial-engine" packages .claude apps --include=*.ts --include=*.md --include=*.json | grep -v node_modules` → no hits.
 
 ## Task 10: Verification

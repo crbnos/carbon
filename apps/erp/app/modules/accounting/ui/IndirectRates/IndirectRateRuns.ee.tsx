@@ -19,7 +19,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
-import { formatPeriodLabel } from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";

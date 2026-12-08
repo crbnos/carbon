@@ -4,7 +4,7 @@
 
 // Pure helpers: whether a planning action can be applied from the page or must
 // be reviewed on its order, and what the order's own menu offers. No JSX, no
-// lingui — unit-tested by apps/erp/test/planning-review.test.ts.
+// lingui — unit-tested by apps/erp/app/modules/production/ui/Planning/planning-review.test.ts.
 //
 // MRP stamps `requiresManualAction` as of its run. Read on its own, a PO
 // reopened since stayed on "Review" until the next run, though Apply (which
@@ -31,6 +31,8 @@ export type ReviewableAction = {
   purchaseOrderLinePromisedDate: string | null;
   jobId: string | null;
   jobStatus: Database["public"]["Enums"]["jobStatus"] | null;
+  /** A change on a planned order: Apply edits it, so it is never reviewed. */
+  plannedOrderId?: string | null;
 };
 
 /**
@@ -40,6 +42,9 @@ export type ReviewableAction = {
  * outranks. The same rules the planning.update routes apply.
  */
 export function planningActionNeedsReview(action: ReviewableAction): boolean {
+  // a planned order has no document to review: Apply edits it (and firms
+  // it), or deletes it for a Cancel
+  if (action.plannedOrderId) return false;
   if (action.purchaseOrderLineId) {
     if (!action.purchaseOrderStatus) return action.requiresManualAction;
     if (!isPurchaseOrderEditableFromPlanning(action.purchaseOrderStatus)) {
@@ -73,7 +78,8 @@ const URGENCY_TYPES: ReadonlySet<string> = new Set([
 
 /** Late: an urgent type whose date has passed, or that MRP flagged ASAP.
  *  A Release is late once its release day has passed — on the day itself it
- *  is due, not late. */
+ *  is due, not late. An Overdue is late by definition: its order's date has
+ *  passed and the order is still needed. */
 export function isPlanningActionLate(
   action: {
     type: string;
@@ -84,6 +90,7 @@ export function isPlanningActionLate(
   todayIso: string
 ): boolean {
   if (action.status !== "Open") return false;
+  if (action.type === "Overdue") return true;
   if (action.type === "Release") return action.suggestedDate < todayIso;
   if (!URGENCY_TYPES.has(action.type)) return false;
   return action.isASAP || action.suggestedDate < todayIso;
@@ -94,14 +101,16 @@ export function isPlanningActionLate(
  *  Increase on an existing order counts even with nothing new to order: red
  *  when one is ASAP, green otherwise. A Release lights it red once its day
  *  has come (MRP flags it ASAP then) and not before — every planned order
- *  has one, so a green dot for each would say nothing. A Decrease, Defer or
- *  Cancel never lights it; they stay in the Actions column and the expanded
- *  row. Null when nothing does. */
+ *  has one, so a green dot for each would say nothing. An Overdue lights it
+ *  red: supply the row counts on is late. A Decrease, Defer or Cancel never
+ *  lights it; they stay in the Actions column and the expanded row. Null
+ *  when nothing does. */
 export function planningActionDot(
   actions: { type: string; status: string; isASAP: boolean }[]
 ): "red" | "green" | null {
   const open = actions.filter((a) => a.status === "Open");
   if (open.some((a) => a.type === "Release" && a.isASAP)) return "red";
+  if (open.some((a) => a.type === "Overdue")) return "red";
   const supply = open.filter((a) => URGENCY_TYPES.has(a.type));
   if (supply.length === 0) return null;
   return supply.some((a) => a.isASAP) ? "red" : "green";
@@ -165,4 +174,20 @@ export function purchaseOrderPlanningMenu(order: PlanningPurchaseOrder): {
     }),
     canFinalize: isEditable
   };
+}
+
+/**
+ * The one planning action to show on an order's row: MRP emits at most one
+ * change per target document, but a dismissed one can coexist with a newer
+ * open one — the open action wins — and a planned order also carries its
+ * Release. A change comes first (make it, then release the order); the
+ * Release shows when there is nothing to change.
+ */
+export function actionForOrder<A extends { type: string; status: string }>(
+  actions: A[],
+  matches: (action: A) => boolean
+): A | null {
+  const mine = actions.filter(matches);
+  const open = mine.filter((a) => a.status === "Open");
+  return open.find((a) => a.type !== "Release") ?? open[0] ?? mine[0] ?? null;
 }

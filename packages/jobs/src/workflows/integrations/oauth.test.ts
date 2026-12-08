@@ -2,30 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-// Read by NAME off the allowlist row, so the mock is a bag of env vars rather
-// than fixed exports — that indirection is the thing under test.
-const ENV: Record<string, string | undefined> = {
-  GOOGLE_CLIENT_ID: "client-id",
-  GOOGLE_CLIENT_SECRET: "client-secret",
-  GOOGLE_OAUTH_REDIRECT_URL:
-    "https://erp.test/api/integrations/connections/callback"
-};
-
-vi.mock("@carbon/env", () => ({
-  getEnv: (name: string) => ENV[name]
-}));
-
-const {
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PIECE_ALLOWLIST } from "./allowlist";
+import {
   accountLabelFromBody,
   buildConsentUrl,
   connectionMetadataFrom,
   requiredScopesFor,
   resolveOAuthApp
-} = await import("./oauth");
-const { PIECE_ALLOWLIST } = await import("./allowlist");
-const { getPieceOAuth2Auth } = await import("./registry");
+} from "./oauth";
+import { getPieceOAuth2Auth } from "./registry";
+
+beforeEach(() => {
+  vi.stubEnv("GOOGLE_CLIENT_ID", "client-id");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "client-secret");
+  vi.stubEnv(
+    "GOOGLE_OAUTH_REDIRECT_URL",
+    "https://erp.test/api/integrations/connections/callback"
+  );
+});
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("resolveOAuthApp", () => {
   it("reads the app from the env vars the allowlist row names", () => {
@@ -43,16 +40,12 @@ describe("resolveOAuthApp", () => {
   });
 
   it("refuses when the server has not configured the app", () => {
-    ENV.GOOGLE_CLIENT_SECRET = undefined;
-    try {
-      // A half-configured vendor must fail here, not send the customer to a
-      // consent screen that cannot come back.
-      expect(() => resolveOAuthApp("google-calendar")).toThrow(
-        "No OAuth app is configured for google-calendar."
-      );
-    } finally {
-      ENV.GOOGLE_CLIENT_SECRET = "client-secret";
-    }
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", undefined);
+    // A half-configured vendor must fail here, not send the customer to a
+    // consent screen that cannot come back.
+    expect(() => resolveOAuthApp("google-calendar")).toThrow(
+      "No OAuth app is configured for google-calendar."
+    );
   });
 });
 

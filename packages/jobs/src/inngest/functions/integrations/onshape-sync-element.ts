@@ -17,7 +17,8 @@ import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-i
 import { getAppUrl } from "@carbon/env";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
-import { datetime, getFileSizeLimit } from "@carbon/utils";
+import { getFileSizeLimit } from "@carbon/utils/const";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { assemblerEnabled } from "../tasks/assembler-client";
@@ -378,8 +379,10 @@ async function onshapeClient(
   return onshape.client;
 }
 
-// Missing selection previously exported the entire studio. Fail closed: a
-// release asset is one part, never an implicit list or whole-studio export.
+/**
+ * Missing selection previously exported the entire studio. Fail closed: a
+ * release asset is one part, never an implicit list or whole-studio export.
+ */
 export function assertSelection(input: SyncOnshapeElementInput) {
   if (
     input.modelElementKind === "partstudio" &&
@@ -795,14 +798,16 @@ export type DrawingSyncResult = AttachOnshapeAssetsResult & {
   tooLarge?: boolean;
 };
 
-// Export ONE released Onshape DRAWING element as a PDF and attach it as a document
-// on the given Carbon item, as resumable steps like the element sync's:
-// `translate`, the translation wait (holding no function in between), then
-// `attach` (download the PDF and record it). Drawings are released as their own
-// elements (DRW-xxxx, elementType 2) separate from the model, so the caller
-// resolves which item the drawing belongs to (by shared part number) and passes
-// it here. No model is touched — only a PDF document is added/updated
-// (idempotent via the attach helper's replace-not-append rule).
+/**
+ * Export ONE released Onshape DRAWING element as a PDF and attach it as a document
+ * on the given Carbon item, as resumable steps like the element sync's:
+ * `translate`, the translation wait (holding no function in between), then
+ * `attach` (download the PDF and record it). Drawings are released as their own
+ * elements (DRW-xxxx, elementType 2) separate from the model, so the caller
+ * resolves which item the drawing belongs to (by shared part number) and passes
+ * it here. No model is touched — only a PDF document is added/updated
+ * (idempotent via the attach helper's replace-not-append rule).
+ */
 export async function runOnshapeDrawingSync(
   step: Pick<ElementSyncStep, "run" | "sleep" | "waitForEvent">,
   carbon: CarbonClient,

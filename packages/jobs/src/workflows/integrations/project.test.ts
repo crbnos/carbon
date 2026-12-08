@@ -233,7 +233,11 @@ describe("projectOutputs", () => {
     it("survives a response of an entirely unexpected shape", () => {
       for (const raw of [null, undefined, "text", 42, []]) {
         const outputs = projectOutputs(GET_EVENTS, raw);
-        expect(outputs.count).toBeDefined();
+        expect(outputs.count).toEqual({
+          kind: "primitive",
+          of: "number",
+          value: 0
+        });
         expect(items(outputs)).toEqual([]);
       }
     });
@@ -253,7 +257,9 @@ describe("projectOutputs", () => {
   });
 
   it("still reports a count when the action declares no schema", () => {
-    expect(projectOutputs(undefined, { anything: true }).count).toBeDefined();
+    expect(projectOutputs(undefined, { anything: true })).toEqual({
+      count: { kind: "primitive", of: "number", value: 1 }
+    });
   });
 
   it("sorts the items chronologically before the cap when asked", () => {
@@ -269,11 +275,6 @@ describe("projectOutputs", () => {
       sortItemsBy: ["start.dateTime", "start.date"]
     });
     const rows = items(outputs);
-    expect(
-      rows.map(
-        (row) => (row as { fields: Record<string, unknown> }).fields.summary
-      )
-    ).toBeDefined();
     const starts = rows.map(
       (row) =>
         (row as { fields: Record<string, { value: unknown }> }).fields

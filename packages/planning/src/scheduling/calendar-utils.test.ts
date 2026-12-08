@@ -3,15 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { fromAbsolute, parseAbsolute } from "@internationalized/date";
-import { it } from "vitest";
+import { assert, expect, it } from "vitest";
 import {
-  countOverlaps,
   expandCalendar,
   findSlot,
   nextWorkingInstant,
   unionWindows
 } from "./calendar-utils.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 
 const utc = (iso: string) => parseAbsolute(iso, "UTC").toDate().getTime();
 const iso = (ms: number) => fromAbsolute(ms, "UTC").toAbsoluteString();
@@ -29,10 +27,10 @@ const weekdayShifts = [1, 2, 3, 4, 5].map((dayOfWeek) => ({
 it("expandCalendar: weekly pattern produces one window per matching day", () => {
   const windows = expandCalendar(weekdayShifts, RANGE_START, RANGE_END);
 
-  assertEquals(windows.length, 5); // Mon-Fri, weekend excluded
-  assertEquals(windows[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(windows[4]?.start, utc("2026-01-09T08:00:00.000Z"));
+  expect(windows.length).toBe(5); // Mon-Fri, weekend excluded
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(windows[4]?.start).toEqual(utc("2026-01-09T08:00:00.000Z"));
 });
 
 it("nextWorkingInstant: a weekend instant snaps to the next window start", () => {
@@ -44,8 +42,7 @@ it("nextWorkingInstant: a weekend instant snaps to the next window start", () =>
   );
   const sunday = utc("2026-01-11T15:00:00Z");
   // Snaps forward to Monday 01-12's 08:00 window start.
-  assertEquals(
-    nextWorkingInstant(windows, sunday),
+  expect(nextWorkingInstant(windows, sunday)).toEqual(
     utc("2026-01-12T08:00:00Z")
   );
 });
@@ -53,15 +50,15 @@ it("nextWorkingInstant: a weekend instant snaps to the next window start", () =>
 it("nextWorkingInstant: an instant already inside a window is unchanged", () => {
   const windows = expandCalendar(weekdayShifts, RANGE_START, RANGE_END);
   const monday10 = utc("2026-01-05T10:00:00Z");
-  assertEquals(nextWorkingInstant(windows, monday10), monday10);
+  expect(nextWorkingInstant(windows, monday10)).toEqual(monday10);
 });
 
 it("nextWorkingInstant: no window ahead leaves the instant untouched", () => {
   const windows = expandCalendar(weekdayShifts, RANGE_START, RANGE_END);
   // After the last Friday window, nothing follows — never move backward.
   const afterHorizon = utc("2026-01-31T15:00:00Z");
-  assertEquals(nextWorkingInstant(windows, afterHorizon), afterHorizon);
-  assertEquals(nextWorkingInstant([], afterHorizon), afterHorizon);
+  expect(nextWorkingInstant(windows, afterHorizon)).toEqual(afterHorizon);
+  expect(nextWorkingInstant([], afterHorizon)).toEqual(afterHorizon);
 });
 
 it("expandCalendar: overlapping shift rows merge into one window", () => {
@@ -74,9 +71,9 @@ it("expandCalendar: overlapping shift rows merge into one window", () => {
     RANGE_END
   );
 
-  assertEquals(windows.length, 1);
-  assertEquals(windows[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(windows.length).toBe(1);
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("expandCalendar: overnight shift rolls into the next day", () => {
@@ -86,16 +83,16 @@ it("expandCalendar: overnight shift rolls into the next day", () => {
     RANGE_END
   );
 
-  assertEquals(windows.length, 1);
-  assertEquals(windows[0]?.start, utc("2026-01-05T22:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-06T06:00:00.000Z"));
+  expect(windows.length).toBe(1);
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T22:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-06T06:00:00.000Z"));
 });
 
 it("expandCalendar: empty shifts => one 24x7 window (always available)", () => {
   const windows = expandCalendar([], RANGE_START, RANGE_END);
-  assertEquals(windows.length, 1);
-  assertEquals(windows[0]?.start, RANGE_START);
-  assertEquals(windows[0]?.end, RANGE_END);
+  expect(windows.length).toBe(1);
+  expect(windows[0]?.start).toEqual(RANGE_START);
+  expect(windows[0]?.end).toEqual(RANGE_END);
 });
 
 it("expandCalendar: timezone shifts resolve to correct UTC across DST", () => {
@@ -110,8 +107,8 @@ it("expandCalendar: timezone shifts resolve to correct UTC across DST", () => {
   const thu = windows.find((w) => iso(w.start).startsWith("2026-03-05"));
   const tue = windows.find((w) => iso(w.start).startsWith("2026-03-10"));
   assert(thu && tue);
-  assertEquals(thu.start, utc("2026-03-05T13:00:00.000Z")); // UTC-5
-  assertEquals(tue.start, utc("2026-03-10T12:00:00.000Z")); // UTC-4
+  expect(thu.start).toEqual(utc("2026-03-05T13:00:00.000Z")); // UTC-5
+  expect(tue.start).toEqual(utc("2026-03-10T12:00:00.000Z")); // UTC-4
 });
 
 it("unionWindows: merges member availability into disjoint windows", () => {
@@ -124,44 +121,10 @@ it("unionWindows: merges member availability into disjoint windows", () => {
   ];
 
   const union = unionWindows([a, b]);
-  assertEquals(union.length, 2);
-  assertEquals(union[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(union[0]?.end, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(union[1]?.start, utc("2026-01-06T08:00:00.000Z"));
-});
-
-it("countOverlaps: counts reservations overlapping the interval", () => {
-  const reservations = [
-    {
-      startAt: utc("2026-01-05T08:00:00Z"),
-      endAt: utc("2026-01-05T10:00:00Z")
-    },
-    {
-      startAt: utc("2026-01-05T09:00:00Z"),
-      endAt: utc("2026-01-05T11:00:00Z")
-    },
-    {
-      startAt: utc("2026-01-05T12:00:00Z"),
-      endAt: utc("2026-01-05T13:00:00Z")
-    }
-  ];
-
-  assertEquals(
-    countOverlaps(
-      reservations,
-      utc("2026-01-05T09:30:00Z"),
-      utc("2026-01-05T09:31:00Z")
-    ),
-    2
-  );
-  assertEquals(
-    countOverlaps(
-      reservations,
-      utc("2026-01-05T11:00:00Z"),
-      utc("2026-01-05T12:00:00Z")
-    ),
-    0 // boundaries are exclusive
-  );
+  expect(union.length).toBe(2);
+  expect(union[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(union[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(union[1]?.start).toEqual(utc("2026-01-06T08:00:00.000Z"));
 });
 
 // Two weeks of weekday windows for slot-walking tests
@@ -180,8 +143,8 @@ it("findSlot: places at earliestStart when free", () => {
   });
 
   assert(slot);
-  assertEquals(slot.start, utc("2026-01-05T09:00:00.000Z"));
-  assertEquals(slot.end, utc("2026-01-05T13:00:00.000Z"));
+  expect(slot.start).toEqual(utc("2026-01-05T09:00:00.000Z"));
+  expect(slot.end).toEqual(utc("2026-01-05T13:00:00.000Z"));
 });
 
 it("findSlot: accumulates working time across windows (gap does not count)", () => {
@@ -194,8 +157,8 @@ it("findSlot: accumulates working time across windows (gap does not count)", () 
   });
 
   assert(slot);
-  assertEquals(slot.start, utc("2026-01-09T08:00:00.000Z"));
-  assertEquals(slot.end, utc("2026-01-12T10:00:00.000Z"));
+  expect(slot.start).toEqual(utc("2026-01-09T08:00:00.000Z"));
+  expect(slot.end).toEqual(utc("2026-01-12T10:00:00.000Z"));
 });
 
 it("findSlot: honors nextTryAfter rejection hints", () => {
@@ -211,7 +174,7 @@ it("findSlot: honors nextTryAfter rejection hints", () => {
   });
 
   assert(slot);
-  assertEquals(slot.start, utc("2026-01-05T12:00:00.000Z"));
+  expect(slot.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
 });
 
 it("findSlot: returns null when the horizon is exhausted", () => {
@@ -222,5 +185,5 @@ it("findSlot: returns null when the horizon is exhausted", () => {
     isFree: () => ({ free: true })
   });
 
-  assertEquals(slot, null);
+  expect(slot).toBeNull();
 });

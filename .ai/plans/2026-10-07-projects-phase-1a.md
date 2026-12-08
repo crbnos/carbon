@@ -2322,7 +2322,7 @@ pnpm db:check:datasets
 **Depends on:** 1–45
 **Files:**
 - Create: `apps/erp/app/modules/projects/AGENTS.md`
-- Create: `.claude/rules/projects-system.md`
+- Create: `apps/erp/app/modules/projects/docs/projects-system.md`
 - Modify: `AGENTS.md` (root) — add a Task Router row: "Projects (elements, charge numbers, timesheets, project ledger)" → the rule file and the module AGENTS.md
 - Create: `docs/content/docs/reference/projects.mdx`
 - Modify: `docs/content/src/glossary/terms.ts` — add Charge number, Element, Milestone, Timesheet, Labor category, Cost treatment, Project ledger

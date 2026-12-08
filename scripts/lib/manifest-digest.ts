@@ -19,7 +19,7 @@
  */
 
 import { createHash } from "crypto";
-import type { ManifestEntry } from "@carbon/api";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 
 /** One line per operation: enough to spot a regression, not enough to churn. */
 export interface DigestEntry {
@@ -41,13 +41,19 @@ export interface ManifestDigest {
 }
 
 /**
- * Hash with sorted keys so an incidental reordering of object properties — which
+ * JSON with sorted keys, so an incidental reordering of object properties — which
  * JSON.stringify preserves but which means nothing semantically — does not read as
  * a schema change.
  */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortKeys(value));
+}
+
 function stableHash(value: unknown): string {
-  const canonical = JSON.stringify(sortKeys(value));
-  return createHash("sha256").update(canonical).digest("hex").slice(0, 12);
+  return createHash("sha256")
+    .update(canonicalJson(value))
+    .digest("hex")
+    .slice(0, 12);
 }
 
 function sortKeys(value: unknown): unknown {
@@ -95,9 +101,21 @@ export function buildManifestDigest(tools: ManifestEntry[]): ManifestDigest {
         classification: t.classification,
         schema: stableHash(t.schema),
         response: t.responseSchema ? stableHash(t.responseSchema) : "none",
-        permission: t.permission?.module
-          ? `${t.permission.module}:${[...t.permission.actions].sort().join("+")}`
-          : "none",
+        permission: t.permission?.allOf
+          ? `all of ${t.permission.allOf.map(({ page, level }) => `${page}:${level}`).join("+")}`
+          : `${
+          t.permission?.module
+            ? `${t.permission.page ?? t.permission.module}:${[...t.permission.actions].sort().join("+")}`
+            : "none"
+        }${
+          t.permission?.oneOf
+            ? ` one of ${t.permission.oneOf.pages.join("|")}${
+                t.permission.oneOf.by.length
+                  ? ` by ${t.permission.oneOf.by.join("|")}`
+                  : ""
+              }`
+            : ""
+        }`,
         paginates: t.paginates
       }))
   };

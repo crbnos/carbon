@@ -18,7 +18,7 @@ type EnvName = Parameters<typeof getEnv>[0];
  * app and how to read back which account authorized are fields on the row below, not
  * branches in shared code. A new vendor still needs its own `defineIntegration` card
  * and its three env vars registered in `@carbon/env` — see the checklist in
- * `.claude/rules/workflow-integrations.md`.
+ * `packages/jobs/src/workflows/docs/workflow-integrations.md`.
  *
  * **Only OAuth2 pieces are supported.** A piece whose auth is `SECRET_TEXT`,
  * `BASIC_AUTH` or `CUSTOM_AUTH` is refused by `getPieceOAuth2Auth` with an
@@ -140,13 +140,12 @@ export interface AllowlistEntry {
  *     pitfall 1. Log the JSON of a non-Error, always.
  *  7. The card's "Coming soon" is decided client-side from `window.env`: a new
  *     client id must be in `getBrowserEnv()` AND the root loader's hand-built `env`
- *     object (`.ai/lessons.md` "A browser-safe env flag isn't live until…").
+ *     object.
  *  8. `pnpm-workspace.yaml` `minimumReleaseAge` (3 days) refuses a piece version
  *     published this week; pin the previous one and compare the action you expose.
  *  9. A token has ONE reader (`resolveConnectionAuth` / `readConnectionAccessToken`).
  *     Reading it off a column or `metadata` returns `undefined` silently — Slack DMs
- *     went dark for weeks that way (`.ai/lessons.md` "Secret material is read
- *     through ONE reader").
+ *     went dark for weeks that way.
  * 10. `markIntegrationInstalled` inserts-or-reactivates and NEVER rewrites an
  *     existing row's `metadata`; a second account on an installed card must not
  *     reset settings that are not the callback's to touch.
@@ -167,11 +166,12 @@ export interface AllowlistEntry {
  *     the Console list must be edited to match exactly, and a scope not demonstrated
  *     on video is refused. Pick the narrowest scope that covers each endpoint, and
  *     name the endpoint next to it — Calendar's row below does. Sept 2026.
+ *
+ * Keyed by the shared piece-name union rather than string, and NOT Partial:
+ * a name added to `ActivepiecesPiece` without an entry here refuses to compile,
+ * as does an entry whose key the union does not know. Runtime piece names come
+ * from stored node data and go through `allowlistEntry` below instead.
  */
-// Keyed by the shared piece-name union rather than string, and NOT Partial:
-// a name added to `ActivepiecesPiece` without an entry here refuses to compile,
-// as does an entry whose key the union does not know. Runtime piece names come
-// from stored node data and go through `allowlistEntry` below instead.
 export const PIECE_ALLOWLIST: Record<ActivepiecesPiece, AllowlistEntry> = {
   "google-calendar": {
     package: "@activepieces/piece-google-calendar",

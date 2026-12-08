@@ -3,6 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it, vi } from "vitest";
+import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
+import type { Accounting } from "../../../../core/types";
 import type { Rillet } from "../../models";
 import { mapRilletCustomerToLocal, RilletCustomerSyncer } from "../customer";
 import { readCarbonExternalReference, splitRilletContactName } from "../shared";
@@ -262,139 +264,80 @@ describe("RilletVendorSyncer.fetchRemoteBatch", () => {
 // *                  The match ladder                      *
 // \********************************************************/
 
-type Rows = Record<string, Array<Record<string, unknown>>>;
+type Rows = Parameters<typeof fakeDatabase>[0] & {};
 
-/**
- * Minimal chainable stand-in for the Kysely transaction the syncers use:
- * enough of `selectFrom/select/where/executeTakeFirst` and
- * `insertInto/values/returning/executeTakeFirstOrThrow` to exercise the
- * match ladder without a database. `where(col, "=", value)` filters on
- * equality; `where(col, "is", null)` filters on null, matching the guards
- * in the contact updates.
- */
-function makeTx(rows: Rows) {
-  let nextId = 0;
-
-  const column = (col: string) => col.split(".").pop() as string;
-
-  const select = (table: string) => {
-    const clauses: Array<(row: Record<string, unknown>) => boolean> = [];
-    const builder: any = {
-      select: () => builder,
-      where(col: string, op: string, value: unknown) {
-        clauses.push((row) =>
-          op === "is" ? row[column(col)] == null : row[column(col)] === value
-        );
-        return builder;
-      },
-      async executeTakeFirst() {
-        return (rows[table] ?? []).find((row) =>
-          clauses.every((clause) => clause(row))
-        );
-      }
-    };
-    return builder;
-  };
-
-  const insert = (table: string) => {
-    let inserted: Record<string, unknown> = {};
-    const builder: any = {
-      values(value: Record<string, unknown>) {
-        nextId += 1;
-        inserted = { id: `${table}-${nextId}`, ...value };
-        (rows[table] ??= []).push(inserted);
-        return builder;
-      },
-      returning: () => builder,
-      onConflict: () => builder,
-      async execute() {
-        return [];
-      },
-      async executeTakeFirstOrThrow() {
-        return inserted;
-      }
-    };
-    return builder;
-  };
-
-  const update = (table: string) => {
-    const clauses: Array<(row: Record<string, unknown>) => boolean> = [];
-    let patch: Record<string, unknown> = {};
-    const builder: any = {
-      set(value: Record<string, unknown>) {
-        patch = value;
-        return builder;
-      },
-      where(col: string, op: string, value: unknown) {
-        clauses.push((row) =>
-          op === "is" ? row[column(col)] == null : row[column(col)] === value
-        );
-        return builder;
-      },
-      async execute() {
-        for (const row of rows[table] ?? []) {
-          if (clauses.every((clause) => clause(row))) Object.assign(row, patch);
-        }
-        return [];
-      }
-    };
-    return builder;
-  };
-
-  return {
-    rows,
-    tx: {
-      selectFrom: select,
-      insertInto: insert,
-      updateTable: update
-    } as never
-  };
-}
-
-function customerSyncerFor(
-  mappedLocalId: string | null,
-  linkedRemoteIdByLocalId: Record<string, string> = {}
+/** A syncer over stored rows; `linked` maps a Carbon id to its Rillet id. */
+function importer(
+  Syncer: typeof RilletCustomerSyncer | typeof RilletVendorSyncer,
+  entityType: "customer" | "vendor",
+  seed: Rows,
+  linked: Record<string, string> = {}
 ) {
-  const syncer = new RilletCustomerSyncer({
-    database: {} as never,
+  const db = fakeDatabase({
+    ...seed,
+    externalIntegrationMapping: Object.entries(linked).map(
+      ([entityId, externalId]) => ({
+        entityType,
+        entityId,
+        externalId,
+        integration: "rillet",
+        companyId: COMPANY_ID
+      })
+    )
+  });
+  const syncer = new Syncer({
+    database: db.database,
     companyId: COMPANY_ID,
     provider: { id: "rillet" } as never,
     config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "customer"
-  });
-  (syncer as any).getLocalId = async () => mappedLocalId;
-  (syncer as any).getRemoteId = async (localId: string) =>
-    linkedRemoteIdByLocalId[localId] ?? null;
-  return syncer;
+    entityType
+  }) as unknown as {
+    upsertLocal(
+      tx: unknown,
+      data: Partial<Accounting.Contact>,
+      remoteId: string
+    ): Promise<string>;
+  };
+  return { syncer, tx: db.database, rows: db.rows };
 }
+
+const customerImport = (seed: Rows, linked?: Record<string, string>) =>
+  importer(RilletCustomerSyncer, "customer", seed, linked);
+const vendorImport = (seed: Rows) =>
+  importer(RilletVendorSyncer, "vendor", seed);
 
 describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
   it("prefers the existing mapping row over every other candidate", async () => {
-    const syncer = customerSyncerFor("cus-mapped");
-    const { tx, rows } = makeTx({
-      customer: [
-        { id: "cus-mapped", name: "Old Name", companyId: COMPANY_ID },
-        { id: "cus-by-name", name: "Acme Manufacturing", companyId: COMPANY_ID }
-      ]
-    });
+    const { syncer, tx, rows } = customerImport(
+      {
+        customer: [
+          { id: "cus-mapped", name: "Old Name", companyId: COMPANY_ID },
+          {
+            id: "cus-by-name",
+            name: "Acme Manufacturing",
+            companyId: COMPANY_ID
+          }
+        ]
+      },
+      { "cus-mapped": "ril-cus-1" }
+    );
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
       "ril-cus-1"
     );
 
     expect(id).toBe("cus-mapped");
-    expect(rows.customer).toHaveLength(2);
+    expect(rows("customer")).toHaveLength(2);
   });
 
   it("links to the Carbon customer named by the record's carbon reference", async () => {
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = customerImport({
       customer: [{ id: "cus-local", name: "Acme", companyId: COMPANY_ID }]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(
         customer({
@@ -410,20 +353,19 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
 
     // Matched on the reference even though the NAMES disagree.
     expect(id).toBe("cus-local");
-    expect(rows.customer).toHaveLength(1);
+    expect(rows("customer")).toHaveLength(1);
   });
 
   it("falls through to the name when the claimed Carbon id is stale", async () => {
     // A deleted customer, or a reference written by another Carbon instance,
     // must not link the mapping row to an id that does not exist.
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = customerImport({
       customer: [
         { id: "cus-real", name: "Acme Manufacturing", companyId: COMPANY_ID }
       ]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(
         customer({
@@ -435,14 +377,13 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
     );
 
     expect(id).toBe("cus-real");
-    expect(rows.customer).toHaveLength(1);
+    expect(rows("customer")).toHaveLength(1);
   });
 
   it("matches a previously-pushed customer by name instead of inserting a duplicate", async () => {
     // customer_name_unique (name, companyId) would reject the insert, failing
     // the whole record — the name match is what makes a re-import survivable.
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = customerImport({
       customer: [
         {
           id: "cus-existing",
@@ -452,19 +393,18 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
       ]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
       "ril-cus-1"
     );
 
     expect(id).toBe("cus-existing");
-    expect(rows.customer).toHaveLength(1);
+    expect(rows("customer")).toHaveLength(1);
   });
 
   it("ignores a same-named customer belonging to ANOTHER company", async () => {
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = customerImport({
       customer: [
         {
           id: "cus-other-tenant",
@@ -474,22 +414,21 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
       ]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
       "ril-cus-1"
     );
 
     expect(id).not.toBe("cus-other-tenant");
-    expect(rows.customer).toHaveLength(2);
-    expect(rows.customer?.[1]).toMatchObject({ companyId: COMPANY_ID });
+    expect(rows("customer")).toHaveLength(2);
+    expect(rows("customer")[1]).toMatchObject({ companyId: COMPANY_ID });
   });
 
   it("inserts the customer and its contact when nothing matches", async () => {
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({ customer: [] });
+    const { syncer, tx, rows } = customerImport({ customer: [] });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(
         customer({
@@ -500,32 +439,31 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
       "ril-cus-1"
     );
 
-    expect(rows.customer?.[0]).toMatchObject({
+    expect(rows("customer")[0]).toMatchObject({
       id,
       name: "Acme Manufacturing",
       companyId: COMPANY_ID
     });
-    expect(rows.contact?.[0]).toMatchObject({
+    expect(rows("contact")[0]).toMatchObject({
       email: "ar@acme.example",
       firstName: "Acme",
       lastName: "Manufacturing",
       isCustomer: true
     });
-    expect(rows.customerContact?.[0]).toMatchObject({ customerId: id });
+    expect(rows("customerContact")[0]).toMatchObject({ customerId: id });
   });
 
   it("creates no contact at all when Rillet has no email for the customer", async () => {
-    const syncer = customerSyncerFor(null);
-    const { tx, rows } = makeTx({ customer: [] });
+    const { syncer, tx, rows } = customerImport({ customer: [] });
 
-    await (syncer as any).upsertLocal(
+    await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
       "ril-cus-1"
     );
 
-    expect(rows.contact).toBeUndefined();
-    expect(rows.customerContact).toBeUndefined();
+    expect(rows("contact")).toEqual([]);
+    expect(rows("customerContact")).toEqual([]);
   });
 
   it("skips the contact rather than failing the link when the email is already taken", async () => {
@@ -533,26 +471,28 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
     // a second contact with this email throw, and upsertLocal runs in the same
     // transaction as linkEntities — so failing here would roll back the mapping
     // the whole import exists to write. The customer must still resolve.
-    const syncer = customerSyncerFor(null, { "cus-existing": "ril-cus-1" });
-    const { tx, rows } = makeTx({
-      customer: [
-        {
-          id: "cus-existing",
-          name: "Acme Manufacturing",
-          companyId: COMPANY_ID
-        }
-      ],
-      contact: [
-        {
-          id: "con-other",
-          email: "ar@acme.example",
-          companyId: COMPANY_ID,
-          isCustomer: true
-        }
-      ]
-    });
+    const { syncer, tx, rows } = customerImport(
+      {
+        customer: [
+          {
+            id: "cus-existing",
+            name: "Acme Manufacturing",
+            companyId: COMPANY_ID
+          }
+        ],
+        contact: [
+          {
+            id: "con-other",
+            email: "ar@acme.example",
+            companyId: COMPANY_ID,
+            isCustomer: true
+          }
+        ]
+      },
+      { "cus-existing": "ril-cus-1" }
+    );
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(
         customer({
@@ -564,43 +504,49 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
     );
 
     expect(id).toBe("cus-existing");
-    expect(rows.contact).toHaveLength(1);
-    expect(rows.customerContact).toBeUndefined();
+    expect(rows("contact")).toHaveLength(1);
+    expect(rows("customerContact")).toEqual([]);
   });
 
   it("does not fill an existing contact's null email when another contact owns it", async () => {
     // The fill-missing UPDATE would violate the same partial unique index and
     // roll back the mapping, so the collision check gates it too.
-    const syncer = customerSyncerFor("cus-linked");
-    const { tx, rows } = makeTx({
-      customer: [
-        { id: "cus-linked", name: "Acme Manufacturing", companyId: COMPANY_ID }
-      ],
-      customerContact: [
-        {
-          id: "cc-1",
-          customerId: "cus-linked",
-          contactId: "con-self",
-          companyId: COMPANY_ID
-        }
-      ],
-      contact: [
-        {
-          id: "con-self",
-          email: null,
-          companyId: COMPANY_ID,
-          isCustomer: true
-        },
-        {
-          id: "con-other",
-          email: "ar@acme.example",
-          companyId: COMPANY_ID,
-          isCustomer: true
-        }
-      ]
-    });
+    const { syncer, tx, rows } = customerImport(
+      {
+        customer: [
+          {
+            id: "cus-linked",
+            name: "Acme Manufacturing",
+            companyId: COMPANY_ID
+          }
+        ],
+        customerContact: [
+          {
+            id: "cc-1",
+            customerId: "cus-linked",
+            contactId: "con-self",
+            companyId: COMPANY_ID
+          }
+        ],
+        contact: [
+          {
+            id: "con-self",
+            email: null,
+            companyId: COMPANY_ID,
+            isCustomer: true
+          },
+          {
+            id: "con-other",
+            email: "ar@acme.example",
+            companyId: COMPANY_ID,
+            isCustomer: true
+          }
+        ]
+      },
+      { "cus-linked": "ril-cus-1" }
+    );
 
-    await (syncer as any).upsertLocal(
+    await syncer.upsertLocal(
       tx,
       mapRilletCustomerToLocal(
         customer({
@@ -611,44 +557,48 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
       "ril-cus-1"
     );
 
-    expect(rows.contact?.find((c) => c.id === "con-self")?.email).toBeNull();
+    expect(rows("contact").find((c) => c.id === "con-self")?.email).toBeNull();
   });
 
   it("refuses to steal a Carbon customer already linked to another Rillet customer", async () => {
     // Rillet is not known to enforce unique customer names. Re-pointing the
     // mapping would silently unlink the first Rillet customer, and inserting
     // past the match would violate customer_name_unique with a cryptic error.
-    const syncer = customerSyncerFor(null, { "cus-taken": "ril-cus-other" });
-    const { tx, rows } = makeTx({
-      customer: [
-        { id: "cus-taken", name: "Acme Manufacturing", companyId: COMPANY_ID }
-      ]
-    });
+    const { syncer, tx, rows } = customerImport(
+      {
+        customer: [
+          { id: "cus-taken", name: "Acme Manufacturing", companyId: COMPANY_ID }
+        ]
+      },
+      { "cus-taken": "ril-cus-other" }
+    );
 
     await expect(
-      (syncer as any).upsertLocal(
+      syncer.upsertLocal(
         tx,
         mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
         "ril-cus-1"
       )
     ).rejects.toThrow(/already linked to Rillet customer ril-cus-other/);
-    expect(rows.customer).toHaveLength(1);
+    expect(rows("customer")).toHaveLength(1);
   });
 
   it("re-links a name match that already points at THIS Rillet customer", async () => {
-    const syncer = customerSyncerFor(null, { "cus-existing": "ril-cus-1" });
-    const { tx } = makeTx({
-      customer: [
-        {
-          id: "cus-existing",
-          name: "Acme Manufacturing",
-          companyId: COMPANY_ID
-        }
-      ]
-    });
+    const { syncer, tx } = customerImport(
+      {
+        customer: [
+          {
+            id: "cus-existing",
+            name: "Acme Manufacturing",
+            companyId: COMPANY_ID
+          }
+        ]
+      },
+      { "cus-existing": "ril-cus-1" }
+    );
 
     await expect(
-      (syncer as any).upsertLocal(
+      syncer.upsertLocal(
         tx,
         mapRilletCustomerToLocal(customer(), { companyId: COMPANY_ID }),
         "ril-cus-1"
@@ -657,56 +607,36 @@ describe("RilletCustomerSyncer.upsertLocal match ladder", () => {
   });
 
   it("refuses a nameless Rillet customer rather than inserting a blank one", async () => {
-    const syncer = customerSyncerFor(null);
-    const { tx } = makeTx({ customer: [] });
+    const { syncer, tx } = customerImport({ customer: [] });
 
     await expect(
-      (syncer as any).upsertLocal(tx, { companyId: COMPANY_ID }, "ril-cus-1")
+      syncer.upsertLocal(tx, { companyId: COMPANY_ID }, "ril-cus-1")
     ).rejects.toThrow(/ril-cus-1/);
   });
 });
 
 describe("RilletVendorSyncer.upsertLocal", () => {
-  function vendorSyncerFor(mappedLocalId: string | null) {
-    const syncer = new RilletVendorSyncer({
-      database: {} as never,
-      companyId: COMPANY_ID,
-      provider: { id: "rillet" } as never,
-      config: {
-        enabled: true,
-        direction: "push-to-accounting",
-        owner: "carbon"
-      },
-      entityType: "vendor"
-    });
-    (syncer as any).getLocalId = async () => mappedLocalId;
-    (syncer as any).getRemoteId = async () => null;
-    return syncer;
-  }
-
   it("matches an existing supplier by name and leaves the row alone", async () => {
-    const syncer = vendorSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = vendorImport({
       supplier: [
         { id: "sup-existing", name: "Bolt Supply Co", companyId: COMPANY_ID }
       ]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletVendorToLocal(vendor(), { companyId: COMPANY_ID }),
       "ril-ven-1"
     );
 
     expect(id).toBe("sup-existing");
-    expect(rows.supplier).toHaveLength(1);
+    expect(rows("supplier")).toHaveLength(1);
   });
 
   it("inserts the supplier, its tax id and its contact when nothing matches", async () => {
-    const syncer = vendorSyncerFor(null);
-    const { tx, rows } = makeTx({ supplier: [] });
+    const { syncer, tx, rows } = vendorImport({ supplier: [] });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletVendorToLocal(
         vendor({ email: "ap@bolt.example", tax_id: "12-3456789" }),
@@ -715,21 +645,20 @@ describe("RilletVendorSyncer.upsertLocal", () => {
       "ril-ven-1"
     );
 
-    expect(rows.supplier?.[0]).toMatchObject({ id, name: "Bolt Supply Co" });
-    expect(rows.supplierTax?.[0]).toMatchObject({
+    expect(rows("supplier")[0]).toMatchObject({ id, name: "Bolt Supply Co" });
+    expect(rows("supplierTax")[0]).toMatchObject({
       supplierId: id,
       taxId: "12-3456789"
     });
-    expect(rows.contact?.[0]).toMatchObject({
+    expect(rows("contact")[0]).toMatchObject({
       email: "ap@bolt.example",
       isCustomer: false
     });
-    expect(rows.supplierContact?.[0]).toMatchObject({ supplierId: id });
+    expect(rows("supplierContact")[0]).toMatchObject({ supplierId: id });
   });
 
   it("skips the contact rather than failing the link when the email is already taken", async () => {
-    const syncer = vendorSyncerFor(null);
-    const { tx, rows } = makeTx({
+    const { syncer, tx, rows } = vendorImport({
       supplier: [
         { id: "sup-existing", name: "Bolt Supply Co", companyId: COMPANY_ID }
       ],
@@ -743,7 +672,7 @@ describe("RilletVendorSyncer.upsertLocal", () => {
       ]
     });
 
-    const id = await (syncer as any).upsertLocal(
+    const id = await syncer.upsertLocal(
       tx,
       mapRilletVendorToLocal(vendor({ email: "ap@bolt.example" }), {
         companyId: COMPANY_ID
@@ -752,20 +681,43 @@ describe("RilletVendorSyncer.upsertLocal", () => {
     );
 
     expect(id).toBe("sup-existing");
-    expect(rows.contact).toHaveLength(1);
-    expect(rows.supplierContact).toBeUndefined();
+    expect(rows("contact")).toHaveLength(1);
+    expect(rows("supplierContact")).toEqual([]);
+  });
+
+  it("keeps the tax id Carbon already holds, and fills a missing one", async () => {
+    const supplier = [
+      { id: "sup-existing", name: "Bolt Supply Co", companyId: COMPANY_ID }
+    ];
+    const tax = { supplierId: "sup-existing", companyId: COMPANY_ID };
+    for (const [held, kept] of [
+      ["99-0000000", "99-0000000"],
+      [null, "12-3456789"]
+    ]) {
+      const { syncer, tx, rows } = vendorImport({
+        supplier,
+        supplierTax: [{ ...tax, taxId: held }]
+      });
+      await syncer.upsertLocal(
+        tx,
+        mapRilletVendorToLocal(vendor({ tax_id: "12-3456789" }), {
+          companyId: COMPANY_ID
+        }),
+        "ril-ven-1"
+      );
+      expect(rows("supplierTax")).toMatchObject([{ ...tax, taxId: kept }]);
+    }
   });
 
   it("writes no supplierTax row when Rillet carries no tax id", async () => {
-    const syncer = vendorSyncerFor(null);
-    const { tx, rows } = makeTx({ supplier: [] });
+    const { syncer, tx, rows } = vendorImport({ supplier: [] });
 
-    await (syncer as any).upsertLocal(
+    await syncer.upsertLocal(
       tx,
       mapRilletVendorToLocal(vendor(), { companyId: COMPANY_ID }),
       "ril-ven-1"
     );
 
-    expect(rows.supplierTax).toBeUndefined();
+    expect(rows("supplierTax")).toEqual([]);
   });
 });

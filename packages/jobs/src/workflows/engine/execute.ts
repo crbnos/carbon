@@ -2,11 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { ExpandedClaims } from "@carbon/database/access";
 import {
   batchCandidates,
   buildCatalogOverlay,
   type CustomFieldDef,
   createWorkflowCatalog,
+  eventGate,
   executorFor,
   FAILURE_HANDLE,
   itemKeyFor,
@@ -25,7 +27,7 @@ import {
 } from "@carbon/ee/workflows";
 import { workflowsEnabledForCompany } from "@carbon/ee/workflows.server";
 import { NotificationEvent } from "@carbon/notifications";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import { getJobDatabaseClient, type JobDatabase } from "../../db";
 import { buildNotificationLink } from "../../inngest/functions/notifications/content";
@@ -38,13 +40,8 @@ import {
   settleStep
 } from "./ledger";
 import { createEntityLoader, type EntityCache, triggerOutputs } from "./loader";
-import { claimRun, finishRun, loadRunContext } from "./log";
-import {
-  getOwnerClient,
-  hasPermission,
-  type OwnerPermissions,
-  readOwnerPermissions
-} from "./owner";
+import { claimRun, finishRun, loadRunContext, type RunContext } from "./log";
+import { getOwnerClient, ownerRefusal, readOwnerPermissions } from "./owner";
 import {
   advance,
   alreadyExecuted,
@@ -76,6 +73,8 @@ export interface EngineLogger {
 }
 
 const UNPUBLISHED = "This workflow was unpublished before the run started.";
+const VERSION_NOT_PUBLISHED =
+  "This run's version is not the workflow's published version.";
 const NOT_ENTITLED = "Workflows are not enabled for this company's plan.";
 const NO_PERMISSIONS =
   "The permissions for the owner of this workflow could not be read.";
@@ -84,13 +83,6 @@ const TOO_MANY_STEPS = "This workflow ran too many steps.";
 const NOTHING_TO_RUN = "That list was empty, so there was nothing to do.";
 
 const BATCH_CONCURRENCY = 5;
-
-/** The one wording for a lost permission. Exported because the builder's test-run
- * route gates on the same permission before the walk, and two copies would drift. */
-export function noAccess(module: string): string {
-  const area = module.charAt(0).toUpperCase() + module.slice(1);
-  return `The owner of this workflow no longer has access to ${area}.`;
-}
 
 /** The durable ledger: the two run-log tables, with the run's scope folded in. Lives
  * here rather than in `ledger.ts` so that module keeps exporting only free functions. */
@@ -105,6 +97,43 @@ export function createDatabaseLedger(
     failInterruptedSteps: () =>
       failInterruptedSteps(db, scope.runId, scope.companyId),
     finishRun: (input) => finishRun(db, { ...input, ...scope })
+  };
+}
+
+type OwnerClient = Awaited<ReturnType<typeof getOwnerClient>>;
+
+/** Who a walk acts as, and what its steps may do as them. */
+export interface WalkOwner {
+  client(): Promise<OwnerClient>;
+  permissions(): Promise<ExpandedClaims | null>;
+  services(
+    client: OwnerClient,
+    permissions: ExpandedClaims
+  ): ReturnType<typeof createWorkflowServices>;
+}
+
+/** The workflow's owner, with the real actions. */
+function workflowOwner(
+  payload: RunPayload,
+  companyGroupId: string,
+  catalog: WorkflowCatalog
+): WalkOwner {
+  const client = () => getOwnerClient(payload.ownerId, payload.runId);
+  return {
+    client,
+    permissions: async () =>
+      readOwnerPermissions(await client(), payload.ownerId, payload.companyId),
+    services: (ownerClient, permissions) =>
+      createWorkflowServices({
+        client: ownerClient,
+        catalog,
+        companyId: payload.companyId,
+        companyGroupId,
+        ownerId: payload.ownerId,
+        permissions,
+        runId: payload.runId,
+        workflowId: payload.workflowId
+      })
   };
 }
 
@@ -127,10 +156,10 @@ interface NodeArgs {
   node: WorkflowNode;
   sequence: number;
   outputs: Record<string, Record<string, RuntimeValue>>;
-  permissions: OwnerPermissions;
+  permissions: ExpandedClaims;
   catalog: WorkflowCatalog;
   cache: EntityCache;
-  companyGroupId: string;
+  owner: WalkOwner;
   /** The item a batched node is on; unset outside a batch. */
   item?: RuntimeValue;
   record?: (key: string, value: RuntimeValue) => void;
@@ -138,8 +167,8 @@ interface NodeArgs {
 
 // A fresh five-minute connection per step, always tagged with the run.
 async function contextFor(args: NodeArgs): Promise<RuntimeContext> {
-  const { payload, catalog, cache } = args;
-  const client = await getOwnerClient(payload.ownerId, payload.runId);
+  const { payload, catalog, cache, owner } = args;
+  const client = await owner.client();
 
   return {
     catalog,
@@ -159,16 +188,7 @@ async function contextFor(args: NodeArgs): Promise<RuntimeContext> {
       ),
     ...(args.item === undefined ? {} : { item: args.item }),
     ...(args.record === undefined ? {} : { record: args.record }),
-    services: createWorkflowServices({
-      client,
-      catalog,
-      companyId: payload.companyId,
-      companyGroupId: args.companyGroupId,
-      ownerId: payload.ownerId,
-      permissions: args.permissions,
-      runId: payload.runId,
-      workflowId: payload.workflowId
-    })
+    services: owner.services(client, args.permissions)
   };
 }
 
@@ -179,18 +199,12 @@ async function runExecutor(args: NodeArgs): Promise<NodeResult> {
   const executor = executorFor(node);
   if (executor === undefined) return { status: "Failed", error: NOT_AVAILABLE };
 
-  const required = executor.permission(node, catalog);
-  if (
-    required !== undefined &&
-    !hasPermission(
-      args.permissions,
-      required.module,
-      required.action,
-      payload.companyId
-    )
-  ) {
-    return { status: "Failed", error: noAccess(required.module) };
-  }
+  const refused = ownerRefusal(
+    executor.permission(node, catalog),
+    args.permissions,
+    payload.companyId
+  );
+  if (refused !== null) return { status: "Failed", error: refused };
 
   return executor.execute(node, await contextFor(args));
 }
@@ -379,6 +393,38 @@ async function runBatchedNode(
   };
 }
 
+/** What a queued run walks, or how it settles without walking anything. */
+export function startDecision(
+  context: RunContext,
+  entitled: boolean
+):
+  | { start: true; definition: WorkflowDefinition }
+  | { start: false; status: "Skipped"; statusReason: string }
+  | { start: false; status: "Failed"; error: string } {
+  const skip = (statusReason: string) => ({
+    start: false as const,
+    status: "Skipped" as const,
+    statusReason
+  });
+
+  // Commercial gate (DEGRADE, not throw): a run executes on a background event,
+  // bypassing the route-level `requireFeature`, so the lock is re-checked here.
+  // A queued run for a non-entitled company settles Skipped rather than firing.
+  if (!entitled) return skip(NOT_ENTITLED);
+
+  if (context.publishedVersionId === null) return skip(UNPUBLISHED);
+
+  // The run executes as the owner, so only the version the owner published may run.
+  if (context.publishedVersionId !== context.run.workflowVersionId) {
+    return skip(VERSION_NOT_PUBLISHED);
+  }
+
+  const read = readWorkflowVersion(context.version);
+  return read.ok
+    ? { start: true, definition: read.definition }
+    : { start: false, status: "Failed", error: read.message };
+}
+
 export async function executeWorkflowRun(params: {
   payload: RunPayload;
   step: EngineStep;
@@ -395,41 +441,19 @@ export async function executeWorkflowRun(params: {
 
     const startedAt = datetime.timestamp();
 
-    // Commercial gate (DEGRADE, not throw): a run executes on a background event,
-    // bypassing the route-level `requireFeature`, so the lock is re-checked here.
-    // A queued run for a non-entitled company settles Skipped rather than firing.
-    if (!(await workflowsEnabledForCompany(payload.companyId))) {
+    const decision = startDecision(
+      context,
+      await workflowsEnabledForCompany(payload.companyId)
+    );
+    if (!decision.start) {
+      const { start: _, ...settled } = decision;
       await finishRun(db, {
         runId: payload.runId,
         companyId: payload.companyId,
-        status: "Skipped",
-        statusReason: NOT_ENTITLED,
+        ...settled,
         startedAt
       });
-      return { settled: "Skipped" as const };
-    }
-
-    if (!context.workflowPublished) {
-      await finishRun(db, {
-        runId: payload.runId,
-        companyId: payload.companyId,
-        status: "Skipped",
-        statusReason: UNPUBLISHED,
-        startedAt
-      });
-      return { settled: "Skipped" as const };
-    }
-
-    const read = readWorkflowVersion(context.version);
-    if (!read.ok) {
-      await finishRun(db, {
-        runId: payload.runId,
-        companyId: payload.companyId,
-        status: "Failed",
-        error: read.message,
-        startedAt
-      });
-      return { settled: "Failed" as const };
+      return { settled: decision.status };
     }
 
     // The atomic double-delivery guard: only a Queued row flips to Running.
@@ -439,7 +463,7 @@ export async function executeWorkflowRun(params: {
 
     return {
       settled: null,
-      definition: read.definition,
+      definition: decision.definition,
       startedAt,
       // Read once per run: every create action needs it, no node can change it.
       companyGroupId: context.companyGroupId
@@ -507,6 +531,7 @@ export async function walkWorkflow(params: {
   logger: EngineLogger;
   /** Which trigger to start from, when the caller knows. */
   triggerNodeId?: string;
+  owner?: WalkOwner;
 }): Promise<{
   status: "Succeeded" | "Failed";
   steps: number;
@@ -521,7 +546,8 @@ export async function walkWorkflow(params: {
     ledger,
     catalog,
     logger,
-    triggerNodeId
+    triggerNodeId,
+    owner = workflowOwner(payload, companyGroupId, catalog)
   } = params;
 
   const granted = await step.run("permissions", async () => {
@@ -530,23 +556,18 @@ export async function walkWorkflow(params: {
       return { ok: false as const, error };
     };
 
-    const client = await getOwnerClient(payload.ownerId, payload.runId);
-    const permissions = await readOwnerPermissions(
-      client,
-      payload.ownerId,
-      payload.companyId
-    );
+    const permissions = await owner.permissions();
     if (permissions === null) return refuse(NO_PERMISSIONS);
 
     // Checked explicitly as well as by RLS: RLS alone returns zero rows, which
     // reads as a silent skip rather than a lost permission.
-    const module = catalog.getEvent(payload.eventId)?.permission;
-    if (
-      module !== undefined &&
-      !hasPermission(permissions, module, "view", payload.companyId)
-    ) {
-      return refuse(noAccess(module));
-    }
+    const pages = catalog.getEvent(payload.eventId)?.permission;
+    const refused = ownerRefusal(
+      pages === undefined ? undefined : eventGate(pages),
+      permissions,
+      payload.companyId
+    );
+    if (refused !== null) return refuse(refused);
 
     return { ok: true as const, permissions };
   });
@@ -629,7 +650,7 @@ export async function walkWorkflow(params: {
       permissions: granted.permissions,
       catalog,
       cache,
-      companyGroupId
+      owner
     };
 
     const plan = await resolveBatchItems(args);

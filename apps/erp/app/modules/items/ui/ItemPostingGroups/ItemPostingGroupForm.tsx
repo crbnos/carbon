@@ -16,6 +16,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect } from "react";
@@ -51,8 +52,8 @@ const ItemPostingGroupForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "parts")
-    : !permissions.can("create", "parts");
+    ? !permissions.has({ "parts.itemGroups": "Edit" })
+    : !permissions.has({ "parts.itemGroups": "Create" });
 
   useEffect(() => {
     if (type !== "modal" || !open) return;
@@ -77,6 +78,7 @@ const ItemPostingGroupForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "itemPostingGroup")}
             validator={itemPostingGroupValidator}
             method="post"
             action={

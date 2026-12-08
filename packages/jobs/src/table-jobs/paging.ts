@@ -46,6 +46,8 @@ export async function readListPages(args: {
   maxRows: number;
   /** Read the rows as the CSV export writes them (`fetchListPage`). */
   forExport?: boolean;
+  /** The file's column keys: the export looks up names only for these. */
+  exportColumns?: string[];
   onPage: (rows: Record<string, unknown>[]) => boolean | void;
 }): Promise<ListPagesResult> {
   let cursor = args.cursor;
@@ -61,7 +63,9 @@ export async function readListPages(args: {
       {
         cursor,
         limit: Math.min(TABLE_JOB_PAGE_SIZE, remaining),
-        ...(args.forExport ? { forExport: true } : {})
+        ...(args.forExport
+          ? { forExport: true, exportColumns: args.exportColumns }
+          : {})
       }
     );
     if (result.error) {

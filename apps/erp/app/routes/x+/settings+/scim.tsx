@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
@@ -16,7 +16,7 @@ import {
 } from "@carbon/ee/scim.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
@@ -28,16 +28,15 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "settings-scim");
 
-// Action-only, like `sso.tsx`: the Provisioning section lives on the Security
-// screen, so a direct GET lands there.
+/** Action-only, like `sso.tsx`: the Provisioning section lives on the Security screen, so a direct GET lands there. */
 export async function loader() {
   throw redirect(path.to.security);
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "settings"
+  const { companyId, userId } = await authorize(request, {
+    "settings.security": "Edit"
   });
 
   const formData = await request.formData();

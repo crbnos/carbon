@@ -17,7 +17,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";
@@ -28,7 +28,7 @@ import { EmployeeAvatar } from "~/components";
 // the integrations registry into the chunk they all share.
 import DocumentSourceBadge from "~/components/DocumentSourceBadge";
 import { DimensionEntityTypeIcon } from "~/components/Icons";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
 import { getColor } from "~/modules/accounting/ui/JournalEntries/DimensionSelector";
 import type { DimensionWithValues } from "~/modules/accounting/ui/JournalEntries/types";
 
@@ -122,10 +122,6 @@ const ReimbursementSummary = ({
   availableDimensions
 }: ReimbursementSummaryProps) => {
   const { locale } = useLocale();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: reimbursement.currencyCode
-  });
-
   const dimensionsByLineId = useMemo(
     () =>
       new Map(
@@ -172,7 +168,10 @@ const ReimbursementSummary = ({
             <Trans>Amount</Trans>
           </dt>
           <dd className="tabular-nums">
-            {currencyFormatter.format(Number(reimbursement.amount))}
+            <Money
+              value={Number(reimbursement.amount)}
+              currency={reimbursement.currencyCode}
+            />
           </dd>
 
           <dt className="text-muted-foreground">
@@ -275,7 +274,10 @@ const ReimbursementSummary = ({
                       </Td>
                       <Td>{line.description ?? "—"}</Td>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(Number(line.amount))}
+                        <Money
+                          value={Number(line.amount)}
+                          currency={reimbursement.currencyCode}
+                        />
                       </Td>
                     </Tr>
                   );

@@ -5,6 +5,7 @@
 import { Table, Tbody, Td, Tfoot, Th, Thead, Tr } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 
 export type JournalPreviewRow = {
   account: string;
@@ -24,6 +25,7 @@ const JournalPreview = ({
   currencyCode: string | null | undefined;
   total?: boolean;
 }) => {
+  const baseCurrency = useBaseCurrency();
   const visible = rows.filter((row) => row.debit !== 0 || row.credit !== 0);
   if (visible.length === 0) return null;
   const debitTotal = visible.reduce((sum, row) => sum + row.debit, 0);
@@ -51,12 +53,18 @@ const JournalPreview = ({
             <Td>{row.account}</Td>
             <Td className="text-right">
               {row.debit !== 0 && (
-                <Money value={row.debit} currencyCode={currencyCode} />
+                <Money
+                  value={row.debit}
+                  currency={currencyCode ?? baseCurrency}
+                />
               )}
             </Td>
             <Td className="text-right">
               {row.credit !== 0 && (
-                <Money value={row.credit} currencyCode={currencyCode} />
+                <Money
+                  value={row.credit}
+                  currency={currencyCode ?? baseCurrency}
+                />
               )}
             </Td>
           </Tr>
@@ -69,10 +77,16 @@ const JournalPreview = ({
               <Trans>Total</Trans>
             </Th>
             <Th className="text-right">
-              <Money value={debitTotal} currencyCode={currencyCode} />
+              <Money
+                value={debitTotal}
+                currency={currencyCode ?? baseCurrency}
+              />
             </Th>
             <Th className="text-right">
-              <Money value={creditTotal} currencyCode={currencyCode} />
+              <Money
+                value={creditTotal}
+                currency={currencyCode ?? baseCurrency}
+              />
             </Th>
           </Tr>
         </Tfoot>

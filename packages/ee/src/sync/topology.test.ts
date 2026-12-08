@@ -4,11 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { SyncProviderCapabilities } from "./capabilities";
-import {
-  buildIntegrationTopology,
-  hasDelegatedLedgerFamily,
-  type ProviderDescriptor
-} from "./topology";
+import { buildIntegrationTopology, type ProviderDescriptor } from "./topology";
 
 const RILLET: ProviderDescriptor = {
   integrationId: "rillet",
@@ -43,14 +39,19 @@ function spend(
 
 const DESCRIPTORS = [RILLET, XERO, spend()];
 
+const CARBON_POSTS_ALL = {
+  ar: { kind: "carbon" },
+  ap: { kind: "carbon" },
+  creditMemo: { kind: "carbon" },
+  supplierCredit: { kind: "carbon" }
+};
+
 describe("buildIntegrationTopology", () => {
   it("resolves nothing installed to carbon-owned everything", () => {
     const t = buildIntegrationTopology([], DESCRIPTORS);
     expect(t.accounting).toBeNull();
     expect(t.spend).toBeNull();
-    expect(t.ledgerOwnership.ap).toEqual({ kind: "carbon" });
-    expect(t.ledgerOwnership.ar).toEqual({ kind: "carbon" });
-    expect(hasDelegatedLedgerFamily(t)).toBe(false);
+    expect(t.ledgerOwnership).toEqual(CARBON_POSTS_ALL);
   });
 
   it("ignores inactive rows", () => {
@@ -89,7 +90,7 @@ describe("buildIntegrationTopology", () => {
       ],
       DESCRIPTORS
     );
-    expect(hasDelegatedLedgerFamily(t)).toBe(false);
+    expect(t.ledgerOwnership).toEqual(CARBON_POSTS_ALL);
   });
 
   describe("ledger ownership", () => {

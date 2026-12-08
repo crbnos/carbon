@@ -320,7 +320,7 @@ booking, TTL 2 hours.
 | `packages/jobs/src/inngest/functions/workflows/index.ts` | Re-export the two new functions |
 | `packages/jobs/src/inngest/index.ts` | Register both under `// Workflows` |
 | `packages/lib/src/events.ts` | `carbon/workflow-scheduler.wake` event type |
-| `packages/workflows/AGENTS.md`, `packages/jobs/AGENTS.md`, `.claude/rules/workflow-engine.md`, `.claude/rules/workflow-matcher.md` | Document the scheduler and the fourth runtime dependency |
+| `packages/workflows/AGENTS.md`, `packages/jobs/AGENTS.md`, `packages/jobs/src/workflows/docs/workflow-engine.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md` | Document the scheduler and the fourth runtime dependency |
 
 ---
 

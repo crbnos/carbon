@@ -1,55 +1,52 @@
 # @carbon/locale
 
-Lingui runtime, locale selection, and per-render catalog activation for ERP and MES.
+The Lingui runtime for the apps: which languages exist, which one a request gets, and the provider that activates a catalog for each render. The `.po` catalogs live here too.
 
-## Always
+## The rules are the test titles
 
-- MUST translate component strings with `useLingui()` or `<Trans>` from `@lingui/react/macro`.
-- MUST use `msg` from `@lingui/core/macro` only to create `MessageDescriptor` values such as breadcrumbs.
-- MUST update `lingui.config.js`, `supportedLanguages`, and `languageNativeLabels` together when adding a locale.
-- MUST run extraction and translation after adding user-facing strings; commit `.po` catalogs, not compiled output.
-- MUST keep `LocaleProvider` as the active Lingui runtime. It creates and activates a per-render `setupI18n()` instance.
+This package has no tests. Whether every string is extracted and compiles is checked by `pnpm lingui:check`.
 
-## Ask First
+## Rules no test proves yet
 
-- Adding/removing a supported language or changing `defaultLanguage`/`resolveLanguage()` fallback behavior.
-- Changing `LocaleProvider`; every app mounts it from `root.tsx`.
-- Changing catalog source globs because ERP and MES share React/form/printing messages.
+- `resolveLanguage` drops the region ("pt-BR" is "pt") and answers `defaultLanguage` for a language that is not supported.
+- `defaultLanguage` is `DEFAULT_LANGUAGE` when that is a supported language, else English.
+- `LocaleProvider` makes a new Lingui instance for each render and activates it. Nothing uses the global instance.
+
+## Where to start reading
+
+- The language list and the fallback: `src/config.ts`.
+- The provider: `LocaleProvider` in `src/i18n.tsx`.
+- Which sources feed which catalog: `lingui.config.js` at the repo root.
+- Loading a catalog on the server and in the browser: `apps/erp/app/services/lingui.ts` (`preloadCatalog`, `getCatalog`, `useCatalog`).
+
+## Domain terms
+
+- Supported language — one listed in `supportedLanguages`, in `languageNativeLabels` and in `lingui.config.js`. All three change together.
+- Catalog — `packages/locale/locales/{locale}/erp.po` and `mes.po`. The `.po` files are committed. The compiled `.mjs` files are ignored by git and made by the build.
+- Shared sources — both catalogs include `packages/react`, `packages/form`, `packages/account` and the printing UI, so a string there is translated twice.
+- Dutch — `packages/locale/locales/nl/` exists but `nl` is in neither list. It is not a supported language.
+- Glossary — `packages/locale/locales/glossary.json` holds the approved terms the translation step uses.
+- Message descriptor — `msg` makes a string to translate later (a breadcrumb, a constant). It does not translate.
 
 ## Never
 
-- Never call `t` imported from `@lingui/core/macro`; it targets the unactivated global singleton and can crash SSR.
-- Never hardcode translatable UI copy outside `msg`, `useLingui().t`, or `<Trans>`.
-- Never commit `packages/locale/locales/**/*.mjs`; builds regenerate them.
-- Never treat `locales/nl/` as supported. Dutch catalogs are orphaned until `nl` is added to both runtime and Lingui config.
+- Call `t` imported from `@lingui/core/macro`. It reads the global instance, which is never activated, and can crash a server render. Use `useLingui` or `Trans` from `@lingui/react/macro`.
+- Write user-facing text outside `msg`, `useLingui` or `Trans`.
+- Commit a compiled catalog.
+- Add or remove a language, or change the fallback or `LocaleProvider`, without asking. Every app mounts it in `root.tsx`.
 
-## Validation Commands
+## How it connects
+
+- apps — each `root.tsx` wraps the page in `LocaleProvider`.
+- @carbon/env — the default language comes from `getBrowserEnv`. This package imports no other workspace package.
+- @carbon/content — the glossary's terms are message descriptors and are extracted into the ERP catalog.
+
+## Typecheck
 
 ```bash
-pnpm --filter @carbon/locale test
-pnpm --filter @carbon/locale typecheck
-pnpm lingui:check
+pnpm exec turbo run typecheck --filter=@carbon/locale
 ```
 
-## Key Exports
+## Design records
 
-| Subpath | Provides |
-|---------|----------|
-| `.` | `LocaleProvider`, `SupportedLanguage`, `supportedLanguages`, `languageNativeLabels`, `defaultLanguage`, `localeCookieName`, `resolveLanguage`, `getSortedLanguageSelectOptions` |
-
-Supported runtime locales are `en`, `fr`, `de`, `es`, `it`, `ja`, `pl`, `pt`, `ru`, `zh`, `hi`, `tr`, and `ko`. Catalogs live at `packages/locale/locales/{locale}/{erp,mes}.po`.
-
-## Catalog Workflow
-
-1. Mark with `useLingui().t`, `<Trans>`, or `msg`.
-2. Run `pnpm lingui:extract`.
-3. Run `pnpm translate` to fill non-English catalogs using the approved glossary.
-4. Run `pnpm lingui:clean` to remove diff-noisy headers/origin references.
-5. Run `pnpm lingui:compile` or `pnpm lingui:check`; generated `.mjs` remains untracked.
-
-## Cross-References
-
-- `.claude/rules/i18n-lingui-system.md` — full i18n system docs, marking patterns, gotchas
-- `lingui.config.js` (root) — catalog config, source paths, locale list
-- `packages/locale/locales/glossary.json` and `@carbon/content/glossary` — approved manufacturing terminology (terms use `msg` descriptors for i18n)
-- `apps/{erp,mes}/app/services/lingui.ts` — isomorphic catalog loading (`preloadCatalog` / `getCatalog` / `useCatalog`)
+- `.claude/rules/i18n-lingui-system.md` — marking strings, the extract, translate and compile steps, the pitfalls.

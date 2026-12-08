@@ -2,19 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { trigger } from "@carbon/jobs";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 
-// Fires the eager optimise for an already-uploaded model — backs the model
-// tab's "Load Preview" action (parity with the ERP api+/model.reoptimize
-// route). Operators can view models, so any authenticated employee may
-// generate the preview.
+/**
+ * Fires the eager optimise for an already-uploaded model — backs the model
+ * tab's "Load Preview" action (parity with the ERP api+/model.reoptimize
+ * route). Operators can view models, so any authenticated employee may
+ * generate the preview.
+ */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();
   const modelUploadId = formData.get("modelUploadId") as string | null;

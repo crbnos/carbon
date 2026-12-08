@@ -10,8 +10,8 @@ import type {
   ShouldRevalidateFunction
 } from "react-router";
 import { Outlet, useLoaderData } from "react-router";
-import { userMiddleware } from "~/middleware/user";
-import { path } from "~/utils/path";
+import { userMiddleware } from "#/middleware/user";
+import { path } from "#/utils/path";
 
 /**
  * Layout for the wall-mounted work center displays.
@@ -30,8 +30,10 @@ import { path } from "~/utils/path";
  */
 export const middleware: MiddlewareFunction[] = [userMiddleware];
 
-// The refreshed session reaches the client through this loader, and the
-// refresh asks for no other loader to re-run.
+/**
+ * The refreshed session reaches the client through this loader, and the
+ * refresh asks for no other loader to re-run.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = ({
   formAction,
   defaultShouldRevalidate

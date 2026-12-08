@@ -1,0 +1,32 @@
+{
+  "name": "@carbon/testing",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/registry.ts",
+    "./app-image": "./src/app-image.ts",
+    "./areas": "./src/areas.ts",
+    "./helpers": "./src/helpers.ts",
+    "./results-table": "./src/results-table.ts"
+  },
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@carbon/utils": "workspace:*",
+    "@faker-js/faker": "10.6.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "catalog:",
+    "@types/picomatch": "4.0.3",
+    "picomatch": "4.0.7",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:",
+    "zod-form-data": "catalog:"
+  }
+}

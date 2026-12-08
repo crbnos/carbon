@@ -5,63 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { indexAssemblyGraph } from "./graph";
 import type { AssemblyPlan } from "./plan";
-import { buildAssemblyStepGroups, planMotionForComponents } from "./plan";
+import { buildAssemblyStepGroups } from "./plan";
 import type { AssemblyGraph, AssemblyGraphNode, Motion, Vec3 } from "./types";
-
-const lift: Motion = {
-  type: "linear",
-  direction: [0, 0, -1],
-  distance: 25
-};
-
-const slide: Motion = {
-  type: "linear",
-  direction: [-1, 0, 0],
-  distance: 80
-};
-
-const plan: AssemblyPlan = {
-  version: 1,
-  unit: "mm",
-  sequence: ["base", "bolt-1", "bolt-2", "cover"],
-  components: {
-    base: { motion: { type: "none" } },
-    "bolt-1": { motion: lift, confidence: "high" },
-    "bolt-2": { motion: lift, confidence: "high" },
-    cover: { motion: slide, confidence: "low" }
-  },
-  warnings: []
-};
-
-describe("planMotionForComponents", () => {
-  it("uses the component's own motion for a single component", () => {
-    expect(planMotionForComponents(plan, ["bolt-1"])).toEqual({
-      motion: lift,
-      confidence: "high"
-    });
-  });
-
-  it("uses the shared motion when all components agree", () => {
-    expect(planMotionForComponents(plan, ["bolt-1", "bolt-2"])).toEqual({
-      motion: lift,
-      confidence: "high"
-    });
-  });
-
-  it("falls back to the first motion with low confidence on disagreement", () => {
-    expect(planMotionForComponents(plan, ["bolt-1", "cover"])).toEqual({
-      motion: lift,
-      confidence: "low"
-    });
-  });
-
-  it("returns null for unplanned or unknown components", () => {
-    expect(planMotionForComponents(plan, ["base"])).toBeNull();
-    expect(planMotionForComponents(plan, ["missing"])).toBeNull();
-    expect(planMotionForComponents(plan, [])).toBeNull();
-    expect(planMotionForComponents(null, ["bolt-1"])).toBeNull();
-  });
-});
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 

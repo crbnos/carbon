@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -10,7 +11,6 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { equals } from "@carbon/utils";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime } from "~/components";

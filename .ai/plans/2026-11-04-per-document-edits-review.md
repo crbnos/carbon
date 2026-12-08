@@ -82,7 +82,7 @@ The modal posts every block and the full settings (`context.tsx` save, `document
 ## Docs freshness
 
 - `.ai/specs/2026-11-04-per-document-edits.md` says "Implemented" but sits in `.ai/specs/`. The specs AGENTS.md moves a finished spec to `implemented/` (ask first).
-- `.claude/rules/document-template-customizer.md` still says "the 9 supported types" in the Template model section. There are 12; this predates this branch.
+- `packages/documents/docs/document-template-customizer.md` still says "the 9 supported types" in the Template model section. There are 12; this predates this branch.
 
 ## TLDR
 

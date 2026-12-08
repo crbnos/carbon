@@ -8,6 +8,7 @@
  */
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import { sql, type Transaction } from "kysely";
 import { reconcileEmployeeTypes } from "./access.server";
 import {
@@ -24,7 +25,6 @@ import {
 import {
   type Ctx,
   idsMatchingWithoutCase,
-  isUniqueViolation,
   readListPage,
   SYSTEM_USER_ID
 } from "./shared.server";

@@ -3,21 +3,15 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
+import { jsonResponse, qboProvider } from "../../provider-test-fixture";
 import {
+  buildQboRequestId,
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
-  QboProvider
+  toQboRequestId
 } from "../provider";
 
 const REALM_ID = "9130357849328710";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 function faultResponse(): Response {
   return jsonResponse(
@@ -37,18 +31,6 @@ function faultResponse(): Response {
   );
 }
 
-function makeProvider() {
-  return new QboProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "token",
-    refreshToken: "refresh",
-    realmId: REALM_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG
-  });
-}
-
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -62,7 +44,7 @@ afterEach(() => {
 
 describe("QboProvider dimension entities (Class / Department)", () => {
   it("declares the 2-slot structural cap (one ClassRef + one DepartmentRef per line)", () => {
-    expect(makeProvider().capabilities.maxJournalDimensionSlots).toBe(2);
+    expect(qboProvider().capabilities.maxJournalDimensionSlots).toBe(2);
   });
 
   it("lists active classes via /query", async () => {
@@ -74,7 +56,7 @@ describe("QboProvider dimension entities (Class / Department)", () => {
       })
     );
 
-    const classes = await makeProvider().listClasses();
+    const classes = await qboProvider().listClasses();
     expect(classes).toEqual([
       { Id: "300", SyncToken: "0", Name: "Atlanta", Active: true }
     ]);
@@ -85,18 +67,30 @@ describe("QboProvider dimension entities (Class / Department)", () => {
 
   it("returns [] instead of hard-failing when the Intuit plan has the feature off", async () => {
     fetchMock.mockResolvedValueOnce(faultResponse());
-    await expect(makeProvider().listClasses()).resolves.toEqual([]);
+    await expect(qboProvider().listClasses()).resolves.toEqual([]);
 
     fetchMock.mockResolvedValueOnce(faultResponse());
-    await expect(makeProvider().listDepartments()).resolves.toEqual([]);
+    await expect(qboProvider().listDepartments()).resolves.toEqual([]);
   });
 
-  it("creates a Class by NAME (dimension autoCreate)", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Class: { Id: "301", SyncToken: "0", Name: "Boston" } })
+  const replacing = (operation: string, label: string) => (deletedId: string) =>
+    buildQboRequestId(
+      "company-1",
+      operation,
+      `${label}:replacing:${deletedId}`
     );
 
-    const created = await makeProvider().createClass({ Name: "Boston" });
+  it("creates a Class by NAME (dimension autoCreate)", async () => {
+    const boston = { Id: "301", SyncToken: "0", Name: "Boston", Active: true };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ Class: boston }))
+      .mockResolvedValueOnce(jsonResponse({ Class: boston }));
+
+    const created = await qboProvider().createClass(
+      { Name: "Boston" },
+      buildQboRequestId("company-1", "class", "Boston"),
+      replacing("class", "Boston")
+    );
     expect(created.Id).toBe("301");
 
     const url = String(fetchMock.mock.calls[0]?.[0]);
@@ -108,19 +102,65 @@ describe("QboProvider dimension entities (Class / Department)", () => {
   });
 
   it("creates a Department by NAME (dimension autoCreate)", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        Department: { Id: "500", SyncToken: "0", Name: "Operations" }
-      })
-    );
+    const operations = { Id: "500", SyncToken: "0", Name: "Operations" };
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ Department: operations }))
+      .mockResolvedValueOnce(jsonResponse({ Department: operations }));
 
-    const created = await makeProvider().createDepartment({
-      Name: "Operations"
-    });
+    const created = await qboProvider().createDepartment(
+      { Name: "Operations" },
+      buildQboRequestId("company-1", "department", "Operations"),
+      replacing("department", "Operations")
+    );
     expect(created.Id).toBe("500");
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
       `/v3/company/${REALM_ID}/department`
     );
+  });
+
+  // Intuit answers the label's key with the first create's stored response,
+  // even after that class was deleted in QuickBooks: linking it again would
+  // tag every line with a deleted class.
+  it("creates the class again when the key answers with one since deleted", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Class: { Id: "301", SyncToken: "0", Name: "Boston", Active: true }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Class: {
+            Id: "301",
+            SyncToken: "1",
+            Name: "Boston (deleted)",
+            Active: false
+          }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Class: { Id: "302", SyncToken: "0", Name: "Boston", Active: true }
+        })
+      );
+
+    const created = await qboProvider().createClass(
+      { Name: "Boston" },
+      buildQboRequestId("company-1", "class", "Boston"),
+      replacing("class", "Boston")
+    );
+
+    expect(created.Id).toBe("302");
+    const requestIds = fetchMock.mock.calls.map(([url]) =>
+      new URL(String(url)).searchParams.get("requestid")
+    );
+    expect(requestIds).toEqual([
+      toQboRequestId(buildQboRequestId("company-1", "class", "Boston")),
+      null,
+      toQboRequestId(
+        buildQboRequestId("company-1", "class", "Boston:replacing:301")
+      )
+    ]);
   });
 });
 
@@ -130,7 +170,7 @@ describe("QboProvider.journalDimensionTargets", () => {
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} })) // Class probe: feature on, no rows
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} })); // Department probe
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await qboProvider().journalDimensionTargets();
     expect(targets).toEqual([
       { id: QBO_DIMENSION_TARGET_CLASS, label: "Class" },
       { id: QBO_DIMENSION_TARGET_DEPARTMENT, label: "Department" }
@@ -142,7 +182,7 @@ describe("QboProvider.journalDimensionTargets", () => {
       .mockResolvedValueOnce(faultResponse()) // Class probe fails
       .mockResolvedValueOnce(jsonResponse({ QueryResponse: {} }));
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await qboProvider().journalDimensionTargets();
     expect(targets).toEqual([
       { id: QBO_DIMENSION_TARGET_DEPARTMENT, label: "Department" }
     ]);

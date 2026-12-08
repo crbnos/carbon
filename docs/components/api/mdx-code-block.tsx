@@ -8,7 +8,13 @@ import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 
 /** Renders MDX fenced code in the same dark panel as the API playground CodeBlock. */
-export function MdxCodeBlock({ title, children }: { title?: string; children?: ReactNode }) {
+export function MdxCodeBlock({
+  title,
+  children
+}: {
+  title?: string;
+  children?: ReactNode;
+}) {
   const ref = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
 

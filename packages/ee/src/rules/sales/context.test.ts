@@ -12,14 +12,14 @@
 // sync — one of these assertions fails. Mirrors
 // `../storage/context.test.ts`.
 
+import type { FieldContext } from "@carbon/utils/field-registry";
 import {
   buildResolver,
-  type FieldContext,
   getFieldsForSalesRuleSurfaces,
   SALES_RULE_SURFACE_CONTEXT_AVAILABILITY,
   SALES_RULE_SURFACES,
   type SalesRuleSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { describe, expect, it } from "vitest";
 import {
   buildSalesRuleLineContext,
@@ -49,6 +49,18 @@ const CUSTOMER_ROW: CustomerCtxInput = {
 // "storage" → "storageUnit" remap on these surfaces).
 const ctxRootKeyFor = (context: FieldContext): string => context;
 
+// What every offered field reads from the rows above, on every surface.
+const FIELD_VALUES = {
+  "item.type": "Part",
+  "item.replenishmentSystem": "Buy",
+  "item.itemTrackingType": "Inventory",
+  "item.itemPostingGroupId": "ipg_1",
+  "transaction.quantity": 5,
+  "customer.customerTypeId": "ct_1",
+  "customer.customerStatusId": "cs_1",
+  "customer.location.countryCode": "US"
+};
+
 const lineFor = (): SalesRuleLineInput => ({
   lineId: "line_1",
   itemId: ITEM_ROW.id,
@@ -69,23 +81,20 @@ describe("registry ↔ runtime ctx contract (sales rules)", () => {
     it(`every field offered on "${surface}" resolves in the runtime ctx`, () => {
       const ctx = ctxFor(surface);
       const offered = getFieldsForSalesRuleSurfaces([surface]);
-      expect(offered.length).toBeGreaterThan(0);
-      for (const f of offered) {
-        expect(
-          buildResolver(f.path)(ctx),
-          `"${f.path}" offered on "${surface}" but resolved to undefined`
-        ).not.toBeUndefined();
-      }
+      const resolved = Object.fromEntries(
+        offered.map((f) => [f.path, buildResolver(f.path)(ctx)])
+      );
+      expect(resolved).toEqual(FIELD_VALUES);
     });
 
     it(`ctx for "${surface}" populates exactly the declared contexts`, () => {
       const ctx = ctxFor(surface) as Record<string, unknown>;
-      for (const context of SALES_RULE_SURFACE_CONTEXT_AVAILABILITY[surface]) {
-        expect(
-          ctx[ctxRootKeyFor(context)],
-          `context "${context}" declared available on "${surface}" but not built`
-        ).not.toBeUndefined();
-      }
+      const built = Object.keys(ctx).filter((key) => ctx[key] !== undefined);
+      expect(built.sort()).toEqual(
+        SALES_RULE_SURFACE_CONTEXT_AVAILABILITY[surface]
+          .map(ctxRootKeyFor)
+          .sort()
+      );
       // No storage/workCenter/operation roots may leak into sales-document
       // surfaces — those contexts belong to the storage-rules evaluator.
       expect(ctx.storageUnit).toBeUndefined();

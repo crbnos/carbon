@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import * as path from "path";
-import type { ManifestEntry } from "@carbon/api";
-import { Project } from "ts-morph";
+import type { ManifestEntry } from "../../packages/api/src/manifest-types";
 import { linkIdLookups } from "./id-lookups";
+import { openRouterProgram } from "./program";
 import { buildServiceFnTools, routerLeaves } from "./service-fn-metadata";
 
 /**
@@ -14,12 +13,10 @@ import { buildServiceFnTools, routerLeaves } from "./service-fn-metadata";
  * both build it here, so the digest they compare cannot differ by construction.
  */
 export async function buildManifest(): Promise<ManifestEntry[]> {
-  const project = new Project({
-    tsConfigFilePath: path.resolve(__dirname, "../../apps/erp/tsconfig.json"),
-    skipAddingFilesFromTsConfig: true
-  });
-  const leaves = routerLeaves(project);
-  const tools = buildServiceFnTools(project, undefined, leaves);
-  await linkIdLookups(tools, leaves);
+  using open = openRouterProgram();
+  const { program } = open;
+  const leaves = routerLeaves(program);
+  const tools = buildServiceFnTools(program, undefined, leaves);
+  await linkIdLookups(tools, leaves, program);
   return tools;
 }

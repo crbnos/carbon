@@ -12,8 +12,10 @@
 import type { ToleranceLimits } from "@carbon/database/inspection-verdict";
 import { MEASUREMENT_FORMAT } from "./format";
 
-// "byCharacteristic": one row per characteristic, one column per sample.
-// "byPart": one row per sample (a part), one column per characteristic.
+/**
+ * "byCharacteristic": one row per characteristic, one column per sample.
+ * "byPart": one row per sample (a part), one column per characteristic.
+ */
 export const inspectionGridLayouts = ["byCharacteristic", "byPart"] as const;
 export type InspectionGridLayout = (typeof inspectionGridLayouts)[number];
 
@@ -31,8 +33,10 @@ export function isInspectionGridLayout(
   );
 }
 
-// Parts down the page once there are more samples than characteristics: the
-// long axis then scrolls vertically instead of sideways.
+/**
+ * Parts down the page once there are more samples than characteristics: the
+ * long axis then scrolls vertically instead of sideways.
+ */
 export function defaultInspectionGridLayout({
   sampleCount,
   characteristicCount
@@ -45,7 +49,7 @@ export function defaultInspectionGridLayout({
 
 const readingFormat = new Intl.NumberFormat("en-US", MEASUREMENT_FORMAT);
 
-// A reading or limit as a plain decimal: `String(0.0000005)` is "5e-7".
+/** A reading or limit as a plain decimal: `String(0.0000005)` is "5e-7". */
 export function formatReading(value: number): string {
   return readingFormat.format(value);
 }
@@ -66,7 +70,9 @@ export function formatToleranceLimits(
   return unit ? `${range} ${unit}` : range;
 }
 
-// The plan's own notation, e.g. "10 +0.1/−0.05 mm" — the tooltip under the limits.
+/**
+ * The plan's own notation, e.g. "10 +0.1/−0.05 mm" — the tooltip under the limits.
+ */
 export function formatSpecLabel(feature: {
   nominalValue: string | null;
   tolerancePlus: string | null;
@@ -84,7 +90,7 @@ export function formatSpecLabel(feature: {
     .join(" ");
 }
 
-// Spreadsheets copy a block as tab-separated cells, one line per row.
+/** Spreadsheets copy a block as tab-separated cells, one line per row. */
 export function parseClipboardGrid(text: string): string[][] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") {
@@ -97,10 +103,12 @@ export function isMultiCellPaste(grid: string[][]): boolean {
   return grid.length > 1 || (grid[0]?.length ?? 0) > 1;
 }
 
-// A pasted reading. Both decimal marks are read: "1,234.5" (comma groups),
-// "1.234,5" (dot groups) and "10,05" (comma decimal). Null when the token is
-// not a number, and for a lone comma that could mean either ("1,234" is 1234
-// or 1.234): a skipped cell is better than a reading 1000 times too small.
+/**
+ * A pasted reading. Both decimal marks are read: "1,234.5" (comma groups),
+ * "1.234,5" (dot groups) and "10,05" (comma decimal). Null when the token is
+ * not a number, and for a lone comma that could mean either ("1,234" is 1234
+ * or 1.234): a skipped cell is better than a reading 1000 times too small.
+ */
 export function parseMeasurementToken(token: string): number | null {
   let text = token.replace(/\s/g, "");
   if (text === "") return null;
@@ -153,7 +161,7 @@ const FAIL_TOKENS = new Set([
   "✘"
 ]);
 
-// A pasted go / no-go result. Null when the token is neither.
+/** A pasted go / no-go result. Null when the token is neither. */
 export function parseAttributeToken(token: string): boolean | null {
   const text = token.trim().toLowerCase();
   if (PASS_TOKENS.has(text)) return true;
@@ -167,11 +175,13 @@ export type PasteCell = {
   token: string;
 };
 
-// Lays a pasted block onto the grid from the focused cell. By characteristic,
-// pasted rows run down the characteristics and columns across the samples; by
-// part, rows run down the samples and columns across the characteristics.
-// Blank tokens are left out; cells past the grid's edge are counted, not kept.
-// Cells come back in sample order, so anonymous samples are made in column order.
+/**
+ * Lays a pasted block onto the grid from the focused cell. By characteristic,
+ * pasted rows run down the characteristics and columns across the samples; by
+ * part, rows run down the samples and columns across the characteristics.
+ * Blank tokens are left out; cells past the grid's edge are counted, not kept.
+ * Cells come back in sample order, so anonymous samples are made in column order.
+ */
 export function planPaste({
   grid,
   layout,
@@ -212,8 +222,10 @@ export function planPaste({
   return { cells, outOfRange };
 }
 
-// The samples "Pass all" records a pass on: each empty cell among the first
-// max(n, samples that exist) columns, never past the columns the grid shows.
+/**
+ * The samples "Pass all" records a pass on: each empty cell among the first
+ * max(n, samples that exist) columns, never past the columns the grid shows.
+ */
 export function passAllTargets({
   statuses,
   sampleSize,
@@ -234,9 +246,11 @@ export function passAllTargets({
   return targets;
 }
 
-// The order samples take in the grid on first load: the order they were made.
-// The loader's embed has no order of its own (an UPDATE moves a row), so a
-// position read from it can name another sample after any reload.
+/**
+ * The order samples take in the grid on first load: the order they were made.
+ * The loader's embed has no order of its own (an UPDATE moves a row), so a
+ * position read from it can name another sample after any reload.
+ */
 export function compareSamplesByCreation(
   a: { createdAt: string; id: string },
   b: { createdAt: string; id: string }
@@ -252,16 +266,18 @@ export function compareSamplesByCreation(
           : 0;
 }
 
-// Which sample each grid position (column or row index) shows. A sample keeps
-// the position it already has, so a reload never moves a reading under the
-// inspector's cursor or sends the next save to another sample. A sample made
-// by a save the loader has not returned yet keeps its position too. Samples
-// with no position yet take the lowest free ones, in `sampleIds` order.
-// `dropMissing` is for serial lots: a serial sample is made only by a scan,
-// which reloads the page, so an id the loader no longer returns was deleted.
-// Its position is freed; every other sample keeps its own.
-// `stored` is the position saved with each sample: an unplaced sample takes it
-// when it is free, before the lowest-free rule, so every reload agrees.
+/**
+ * Which sample each grid position (column or row index) shows. A sample keeps
+ * the position it already has, so a reload never moves a reading under the
+ * inspector's cursor or sends the next save to another sample. A sample made
+ * by a save the loader has not returned yet keeps its position too. Samples
+ * with no position yet take the lowest free ones, in `sampleIds` order.
+ * `dropMissing` is for serial lots: a serial sample is made only by a scan,
+ * which reloads the page, so an id the loader no longer returns was deleted.
+ * Its position is freed; every other sample keeps its own.
+ * `stored` is the position saved with each sample: an unplaced sample takes it
+ * when it is free, before the lowest-free rule, so every reload agrees.
+ */
 export function placeSamples(
   previous: Readonly<Record<number, string>>,
   sampleIds: readonly string[],

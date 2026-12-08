@@ -62,7 +62,7 @@ cross-runtime shared location.**
 
 ## Stale docs to fix
 
-- `.claude/rules/company-backup-restore.md` ("Onboarding seed" section) and
+- `packages/jobs/src/backups/AGENTS.md` ("Onboarding seed" section) and
   `packages/database/supabase/backups/README.md:26-31` both claim the template branch
   downloads and reseed-imports a `.gz`. It does not. Aspirational, not implemented.
 

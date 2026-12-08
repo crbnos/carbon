@@ -14,7 +14,10 @@ import {
 } from "@carbon/files";
 import { isHeic } from "@carbon/files/media";
 import { trigger } from "@carbon/jobs";
-import { datetime, requireAffected, searchFilter } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { stripSpecialCharacters } from "@carbon/utils/string";
+import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { ERP_URL, path } from "~/utils/path";
@@ -25,11 +28,6 @@ import type {
   documentLabelsValidator,
   documentSourceTypes,
   documentValidator
-} from "./documents.models";
-import {
-  buildDocumentUploadPath,
-  buildStagedUploadPath,
-  parseStagedUploadPath
 } from "./documents.models";
 
 export async function deleteDocument(
@@ -52,8 +50,10 @@ export const DOCUMENTS_PAGING: Paging = {
   defaultSorts: [{ column: "favorite", ascending: false }]
 };
 
-// The "Recent" view: the last activity first. It is a default sort, so the
-// cursor follows it and a sort the user picks replaces it.
+/**
+ * The "Recent" view: the last activity first. It is a default sort, so the
+ * cursor follows it and a sort the user picks replaces it.
+ */
 export const RECENT_DOCUMENTS_PAGING: Paging = {
   defaultSorts: [
     { column: "lastActivityAt", ascending: false },
@@ -531,4 +531,71 @@ export async function signRecordFileUrl(
     signedUrl: url.toString(),
     expiresIn: FILE_LINK_SECONDS
   };
+}
+
+// Upload paths
+
+/**
+ * Build the canonical storage path for an uploaded document:
+ * `${companyId}/${folder}/${entityId}/${sanitizedName}` in the company's own bucket.
+ * Single source of truth for the path convention every `use*Documents` hook
+ * inlines client-side; shared so the server-side (MCP) upload methods produce
+ * paths the entity document panels list from.
+ */
+export function buildDocumentUploadPath({
+  companyId,
+  folder,
+  entityId,
+  name
+}: {
+  companyId: string;
+  folder: string;
+  entityId: string;
+  name: string;
+}): string {
+  return `${companyId}/${folder}/${entityId}/${stripSpecialCharacters(name)}`;
+}
+
+/**
+ * Staging path for a signed-URL upload that needs server-side processing
+ * before it becomes a document (today: HEIC → JPEG at registration). The
+ * final destination is encoded in the path so `insertUploadedDocument` can
+ * derive it from the path alone — the caller only ever round-trips the path
+ * the mint returned. Everything under `{companyId}/tmp/` is transient by
+ * contract and swept nightly by the cleanup job.
+ */
+export function buildStagedUploadPath({
+  companyId,
+  folder,
+  entityId,
+  name
+}: {
+  companyId: string;
+  folder: string;
+  entityId: string;
+  name: string;
+}): string {
+  return `${companyId}/tmp/uploads/${folder}/${entityId}/${stripSpecialCharacters(
+    name
+  )}`;
+}
+
+/** Inverse of `buildStagedUploadPath`; null for any non-staging path. */
+export function parseStagedUploadPath(path: string): {
+  companyId: string;
+  folder: string;
+  entityId: string;
+  name: string;
+} | null {
+  const segments = path.split("/");
+  if (
+    segments.length !== 6 ||
+    segments[1] !== "tmp" ||
+    segments[2] !== "uploads" ||
+    segments.some((segment) => !segment || segment === "." || segment === "..")
+  ) {
+    return null;
+  }
+  const [companyId, , , folder, entityId, name] = segments;
+  return { companyId, folder, entityId, name };
 }

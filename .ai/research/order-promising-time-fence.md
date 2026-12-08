@@ -184,7 +184,7 @@ This file does not repeat the CTP engine survey. For that, see `.ai/research/quo
 | Requested date | Only on the shipment header: `salesOrderShipment.receiptRequestedDate` and `receiptPromisedDate`. | `packages/database/src/types.ts` |
 | MRP demand date | MRP reads `promisedDate`, else today, in weekly periods. A wrong promise becomes wrong demand. | `packages/planning/src/mrp/plan-company.ts:568` |
 | Check at order entry | None. | `apps/erp/app/modules/sales/ui/SalesOrder/SalesOrderLineForm.tsx` |
-| `planningHorizonDays` | A view filter on the planning grids. It is not an engine input. | `.claude/rules/mrp-system.md` |
+| `planningHorizonDays` | A view filter on the planning grids. It is not an engine input. | `packages/planning/docs/mrp-system.md` |
 | Quote lead-time simulation | Finite CTP on a quote line. It counts on-hand stock only: no incoming supply, and no stock that other orders use. | `packages/planning/src/scheduling/quote-lead-time.ts` |
 | MRP v2 Phase 1 | Shipped: planning actions. | `.ai/specs/2026-08-22-mrp-v2-planned-order-generation.md` |
 | MRP v2 Phase 2+ | Designed, not started: planned orders, `planningTimeFenceDays` auto-firm, rough-cut capacity, `runPlanningWhatIf`, the `PlanningExceptions` digest. | same |

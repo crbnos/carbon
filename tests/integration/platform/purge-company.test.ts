@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { KyselyDatabase } from "@carbon/database/client";
+import { chunkArray } from "@carbon/utils/arrays";
+import {
+  dropCompanyTables,
+  dropOrphanCompanyTables,
+  purgeCompany
+} from "@packages/jobs/src/inngest/functions/scheduled/purge-company";
+import {
+  canSetReplicationRole,
+  getCompanyTableCatalog
+} from "@packages/jobs/src/inngest/functions/tasks/company-backup";
+import {
+  createCompany,
+  type Company,
+  stampCutover
+} from "@tests/helpers/company";
+import { type Db } from "@tests/helpers/database";
+import { receiveFromPurchaseOrder } from "@tests/helpers/documents";
+import { expect, test } from "@tests/helpers/test";
+import { type Kysely, sql } from "kysely";
+import { describe } from "vitest";
+
+/** Rows whose foreign key points at a row that no longer exists, per constraint. */
+async function danglingForeignKeys(
+  trx: Kysely<KyselyDatabase>
+): Promise<Map<string, number>> {
+  const fks = await sql<{
+    child: string;
+    parent: string;
+    cc: string[];
+    pc: string[];
+  }>`
+    SELECT c.conrelid::regclass::text AS child, c.confrelid::regclass::text AS parent,
+      array(SELECT attname FROM unnest(c.conkey) WITH ORDINALITY k(n, o)
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.n ORDER BY o)::text[] AS cc,
+      array(SELECT attname FROM unnest(c.confkey) WITH ORDINALITY k(n, o)
+        JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.n ORDER BY o)::text[] AS pc
+    FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.contype = 'f' AND n.nspname = 'public'`.execute(trx);
+
+  // One statement per batch: a query per constraint is thousands of trips.
+  const counts = new Map<string, number>();
+  for (const batch of chunkArray(fks.rows, 200)) {
+    const perConstraint = batch.map((fk) => {
+      const notNull = sql.join(
+        fk.cc.map((c) => sql`x.${sql.id(c)} IS NOT NULL`),
+        sql` AND `
+      );
+      const match = sql.join(
+        fk.cc.map((c, i) => sql`p.${sql.id(fk.pc[i]!)} = x.${sql.id(c)}`),
+        sql` AND `
+      );
+      const key = `${fk.child}(${fk.cc}) -> ${fk.parent}`;
+      return sql`SELECT ${sql.lit(key)} AS key, count(*)::int AS n FROM ${sql.raw(fk.child)} x
+        WHERE ${notNull} AND NOT EXISTS (SELECT 1 FROM ${sql.raw(fk.parent)} p WHERE ${match})`;
+    });
+    const { rows } = await sql<{ key: string; n: number }>`
+      SELECT * FROM (${sql.join(perConstraint, sql` UNION ALL `)}) counted
+      WHERE n > 0`.execute(trx);
+    for (const { key, n } of rows) counts.set(key, n);
+  }
+  return counts;
+}
+
+/** A company with a Posted journal, which a plain cascade cannot delete. */
+async function createPostedCompany(db: Db): Promise<Company> {
+  const f = await createCompany(db);
+  await stampCutover(f);
+  await receiveFromPurchaseOrder(f);
+  // A system account, which only a wipe in replica mode deletes.
+  await f.db
+    .updateTable("account")
+    .set({ isSystem: true })
+    .where("id", "=", f.account("bank"))
+    .execute();
+  return f;
+}
+
+const postedJournals = (db: Kysely<KyselyDatabase>, companyId: string) =>
+  db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Posted")
+    .execute();
+
+describe("purgeCompany (Postgres)", () => {
+  test("deletes a company, posted journals included, leaving no dangling rows and no other company's", async ({
+    db,
+    transaction
+  }) => {
+    const otherCompany = await createPostedCompany(db);
+    const company = await createPostedCompany(db);
+    const replica = await canSetReplicationRole(company.db);
+    expect(replica).toBe(true);
+    const catalog = await getCompanyTableCatalog(company.db);
+    const others = await postedJournals(company.db, otherCompany.companyId);
+    expect(others).not.toEqual([]);
+    expect(await postedJournals(company.db, company.companyId)).not.toEqual([]);
+
+    // Every read sees the database as it is now: no other test's commit
+    // can add or remove a dangling row between the two counts.
+    await sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`.execute(
+      transaction.db
+    );
+    const before = await danglingForeignKeys(transaction.db);
+    await purgeCompany(transaction.db, catalog, company.companyId, { replica });
+
+    const left = await transaction.db
+      .selectFrom("company")
+      .select("id")
+      .where("id", "in", [company.companyId, otherCompany.companyId])
+      .execute();
+    expect(left).toEqual([{ id: otherCompany.companyId }]);
+    const groups = await transaction.db
+      .selectFrom("companyGroup")
+      .select("id")
+      .where("id", "in", [company.groupId, otherCompany.groupId])
+      .execute();
+    expect(groups).toEqual([{ id: otherCompany.groupId }]);
+    expect(
+      await postedJournals(transaction.db, otherCompany.companyId)
+    ).toEqual(others);
+
+    await dropCompanyTables(transaction.db, company.companyId);
+    const tables = await sql<{ search: string | null }>`
+        SELECT to_regclass(${`public."searchIndex_${company.companyId}"`})::text AS search`.execute(
+      transaction.db
+    );
+    expect(tables.rows[0]!.search).toBeNull();
+
+    const after = await danglingForeignKeys(transaction.db);
+    const added = [...after].filter(([key, n]) => n > (before.get(key) ?? 0));
+    expect(added).toEqual([]);
+  });
+
+  test("drops a company table whose company is gone, and no other", async ({
+    transaction: { db }
+  }) => {
+    const run = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+    const orphan = `searchIndex_purgetest${run}`;
+    // Shares the prefix, but the rest is not a company id: never dropped.
+    const staging = `searchIndex_staging_${run}`;
+    const company = await db
+      .insertInto("company")
+      .values({
+        id: `purgelive${run}`,
+        name: "Purge live",
+        baseCurrencyCode: "USD"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    for (const name of [orphan, staging]) {
+      await sql`CREATE TABLE public.${sql.id(name)} (id text)`.execute(db);
+    }
+    await sql`CREATE TABLE IF NOT EXISTS public.${sql.id(`searchIndex_${company.id}`)} (id text)`.execute(
+      db
+    );
+
+    const dropped = await dropOrphanCompanyTables(db, 10_000);
+
+    expect(dropped).toContain(orphan);
+    expect(dropped).not.toContain(staging);
+    const live = await sql<{ name: string }>`
+        SELECT 'searchIndex_' || id AS name FROM "company"`.execute(db);
+    expect(live.rows).toContainEqual({ name: `searchIndex_${company.id}` });
+    for (const { name } of live.rows) expect(dropped).not.toContain(name);
+    const left = await sql<{ n: number }>`
+        SELECT count(*)::int AS n FROM pg_class c
+        JOIN pg_namespace ns ON ns.oid = c.relnamespace
+        WHERE ns.nspname = 'public' AND c.relname = ANY(${dropped})`.execute(
+      db
+    );
+    expect(left.rows[0]!.n).toBe(0);
+  });
+});

@@ -3,11 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { activeJobStatuses } from "@carbon/database";
+import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useMemo } from "react";
@@ -16,12 +18,15 @@ import { Await, useLoaderData, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout/Panels";
 import { ExplorerSkeleton } from "~/components/Skeletons";
 import { flattenTree } from "~/components/TreeView";
+import { getPickingListsForJob } from "~/modules/inventory/inventory.service";
 import { getConfigurationParameters } from "~/modules/items/items.utils";
 import {
-  getJob,
+  type getJob,
+  getJobCreatedByMrp,
   getJobMaterialsWithQuantityOnHand,
   getJobOrderStatusMap,
   getJobProjectCharge,
+  getJobReceiptHolds,
   getJobTrackedEntitiesPreview
 } from "~/modules/production/production.service";
 import type { JobMethodTreeItem } from "~/modules/production/production.utils";
@@ -32,10 +37,8 @@ import {
   JobProperties
 } from "~/modules/production/ui/Jobs";
 import type { JobOrderStatusData } from "~/modules/production/ui/Jobs/JobBoMExplorer";
-import {
-  getLocationTimeZone,
-  getTagsList
-} from "~/modules/shared/shared.service";
+import { getLocationTimeZone } from "~/modules/shared/shared.service";
+import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -78,7 +81,6 @@ export const handle: Handle = {
     { breadcrumb: msg`Jobs`, to: path.to.jobs },
     (data) => data?.job?.jobId
   ),
-  module: "production",
   // Everything the job's pages show: an operation finished on the shop floor,
   // a pick, a step record — all reach this page without a reload.
   realtime: [
@@ -103,23 +105,37 @@ export const handle: Handle = {
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.job?.jobId, "Job");
 
+const logger = getLogger("erp", "job");
+
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "production",
-    bypassRls: true
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    { "production.jobs": "View" },
+    { bypassRls: true }
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
 
-  const [job, tags, projectCharge] = await Promise.all([
-    getJob(client, jobId),
-    getTagsList(client, companyId, "job"),
-    getJobProjectCharge(client, jobId, companyId)
-  ]);
+  const [job, tags, projectCharge, createdByMrp, pickingLists] =
+    await Promise.all([
+      api.production.getJob({ id: jobId }),
+      api.shared.getTagsList({ table: "job" }),
+      getJobProjectCharge(client, jobId, companyId),
+      getJobCreatedByMrp(client, jobId, companyId),
+      getPickingListsForJob(client, jobId, companyId)
+    ]);
 
   if (companyId !== job.data?.companyId) {
     throw redirect(path.to.jobs);
+  }
+
+  if (pickingLists.error) {
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
+    });
   }
 
   if (job.error) {
@@ -152,6 +168,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     job: job.data,
     projectCharge: projectCharge.data ?? null,
+    createdByMrp: createdByMrp.data?.createdByMrp ?? false,
+    // A failed read only hides the Pick List menu items; it is logged above.
+    pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
+      id,
+      pickingListId
+    })),
+    receiptHolds:
+      job.data.status === "Completed" &&
+      !job.data.fixedAssetId &&
+      !job.data.fixedAssetClassId &&
+      !projectCharge.data?.consumeToProject &&
+      job.data.itemTrackingType !== "Non-Inventory" &&
+      (job.data.quantityReceivedToInventory ?? 0) < (job.data.quantity ?? 0)
+        ? await getJobReceiptHolds(getDatabaseClient(), jobId, companyId)
+        : [],
     unbatchedBatchableOperations,
     tags: tags.data ?? [],
     trackedEntities: getJobTrackedEntitiesPreview(client, jobId),

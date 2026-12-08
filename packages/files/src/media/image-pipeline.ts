@@ -11,7 +11,7 @@
 // Node callers must run initNodeImageCodecs() from @carbon/files/media/node
 // first — Node's fetch cannot load the wasm from file: URLs.
 /// <reference path="./wasm-codecs.d.ts" />
-import { RoundingMode, round } from "@carbon/utils";
+import { RoundingMode, round } from "@carbon/database/precision";
 
 export interface RawImage {
   data: Uint8ClampedArray;

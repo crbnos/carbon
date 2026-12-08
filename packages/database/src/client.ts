@@ -154,6 +154,16 @@ function createPostgresConnectionPool(connections: number): pg.Pool {
   pool.on("error", (err) => {
     logger.error("Postgres pool idle client error", { error: err });
   });
+  // pg-pool listens only while a client is idle. A client in use whose server
+  // ends the session (a send lock's idle_in_transaction_session_timeout, a
+  // pooler restart) emits 'error' to no one, which stops the process. The code
+  // using it still sees the failure: its queries fail, and the pool discards
+  // the client when it is released.
+  pool.on("connect", (client) => {
+    client.on("error", (err) => {
+      logger.warning("Postgres connection lost while in use", { error: err });
+    });
+  });
   return pool;
 }
 

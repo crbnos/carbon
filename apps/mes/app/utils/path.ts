@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getAppUrl, getMESUrl, SUPABASE_URL } from "@carbon/auth";
-import { requestReferrer } from "@carbon/utils";
+import { requestReferrer } from "@carbon/utils/headers";
 import { generatePath } from "react-router";
 
 export const ERP_URL = getAppUrl();

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { TIMESHEET_ENTRY_STATUS_COLOR_MAP } from "@carbon/utils";
+import { TIMESHEET_ENTRY_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { TimesheetEntryStatus as TimesheetEntryStatusType } from "../../projects.models";
 

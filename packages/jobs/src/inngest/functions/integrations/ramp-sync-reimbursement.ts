@@ -395,7 +395,7 @@ export function buildRampReimbursementPayout(args: {
  *
  * A live reimbursement's top-level `amount` is a bare number in MAJOR units —
  * the same deprecated field the card path already learned not to read
- * (`.claude/rules/ramp-integration.md`, live-verified 2026-08-28). Handing it
+ * (`packages/ee/src/ramp/AGENTS.md`, live-verified 2026-08-28). Handing it
  * to `normalizeVerifiedMinorAmount` rejected EVERY reimbursement with
  * "ambiguous bare-number amount", so nothing could ever import.
  *

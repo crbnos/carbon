@@ -2,8 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { classifyAccountingPostingRole } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
-import { classifyAccountingPostingRole, datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { JournalEntrySyncError } from "./posting";
 import type { Accounting } from "./types";
 
@@ -112,6 +113,9 @@ export async function loadSalesInvoices(
       "salesInvoiceLine.addOnCost",
       "salesInvoiceLine.nonTaxableAddOnCost",
       "salesInvoiceLine.taxPercent",
+      "salesInvoiceLine.taxCodeId",
+      // The line's snapshot of its code's "taxes shipping", never the live code.
+      "salesInvoiceLine.taxesShipping",
       "salesInvoiceLine.serviceJobId",
       "item.readableIdWithRevision as itemReadableIdWithRevision"
     ])
@@ -311,6 +315,8 @@ export async function loadSalesInvoices(
           convertedUnitPrice,
           discountPercent,
           taxPercent,
+          taxCodeId: line.taxCodeId,
+          taxesShipping: line.taxesShipping ?? false,
           lineAmount: quantity * unitPrice * (1 - discountPercent),
           serviceJobId: line.serviceJobId ?? null
         };

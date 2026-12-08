@@ -108,7 +108,7 @@ Task 2 needs 1. Task 3 needs 2. Tasks 4 and 5 are independent. Task 6 needs 3. T
 
 **Steps:**
 1. `pnpm lingui:extract`, `pnpm lingui:clean`; fill new strings in all 12 languages; `pnpm lingui:compile`.
-2. Update `.claude/rules/document-template-customizer.md` and the spec status; add a run log at `.ai/runs/2026-11-05-document-value-edits-e2e.md`.
+2. Update `packages/documents/docs/document-template-customizer.md` and the spec status; add a run log at `.ai/runs/2026-11-05-document-value-edits-e2e.md`.
 3. Walk the spec's 14 acceptance criteria in the browser and with direct requests.
 4. Full checks: `pnpm --filter @carbon/documents test`, editor vitest, `pnpm --filter @carbon/checks test`, `pnpm exec turbo run typecheck --filter=erp --filter=mes --filter=@carbon/jobs --filter=@carbon/lib --concurrency=1`.
 

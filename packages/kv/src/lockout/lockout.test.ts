@@ -85,193 +85,151 @@ describe("evaluateLockFromPttl", () => {
   });
 });
 
-/**
- * Hand-rolled mock redis (mirrors ratelimit.test.ts): the sliding-window limiter
- * runs a lua `eval`, which ioredis-mock does not execute, so we control it here.
- */
-const createMockRedis = () => {
-  const storage = new Map<string, unknown>();
-
-  return {
-    eval: vi.fn(),
-    pttl: vi.fn().mockImplementation((key: string) => {
-      const entry = storage.get(key) as { pttl: number } | undefined;
-      return Promise.resolve(entry ? entry.pttl : -2);
-    }),
-    incr: vi.fn().mockImplementation((key: string) => {
-      const next = ((storage.get(key) as number | undefined) ?? 0) + 1;
-      storage.set(key, next);
-      return Promise.resolve(next);
-    }),
-    expire: vi.fn().mockResolvedValue(1),
-    set: vi
-      .fn()
-      .mockImplementation(
-        (
-          key: string,
-          _v: unknown,
-          _ex: string,
-          seconds: number,
-          nx?: string
-        ) => {
-          // Honor SET ... NX: a claim on an already-held lock returns null,
-          // which is how the resilient client also signals "not set".
-          if (nx === "NX" && storage.has(key)) return Promise.resolve(null);
-          storage.set(key, { pttl: seconds * 1000 });
-          return Promise.resolve("OK");
-        }
-      ),
-    del: vi.fn().mockImplementation((...keys: string[]) => {
-      keys.forEach((k) => {
-        storage.delete(k);
-      });
-      return Promise.resolve(keys.length);
-    }),
-    _storage: storage
-  } as unknown as Redis & { _storage: Map<string, unknown> };
-};
-
-/** Make the sliding-window `eval` return [remaining, limit]. remaining<0 = over. */
-const stubWindow = (redis: Redis, remaining: number, limit = 5) => {
-  (redis.eval as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-    remaining,
-    limit
-  ]);
-};
-
 describe("AccountLockout", () => {
-  let redis: Redis & { _storage: Map<string, unknown> };
-
-  beforeEach(() => {
-    redis = createMockRedis();
-    vi.clearAllMocks();
+  const START = 1_704_067_620_000; // 2024-01-01T00:07:00Z, mid-window
+  const NOT_LOCKED = { locked: false, retryAfterSeconds: 0 };
+  const lockedFor = (retryAfterSeconds: number) => ({
+    locked: true,
+    retryAfterSeconds
   });
 
-  it("status is unlocked when no lock key exists", async () => {
-    const lockout = new AccountLockout({ redis });
-    await expect(lockout.status("user@x.com")).resolves.toEqual({
-      locked: false,
-      retryAfterSeconds: 0
+  let redis: Redis;
+  let lockout: AccountLockout;
+
+  async function fail(times: number) {
+    const results = [];
+    for (let i = 0; i < times; i++) {
+      results.push(await lockout.recordFailure("user@x.com"));
+    }
+    return results;
+  }
+
+  // The real window scripts run on ioredis-mock, as in ratelimit.test.ts; only
+  // the clock is faked.
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(START);
+    redis = new RedisMock() as unknown as Redis;
+    await redis.flushall();
+    lockout = new AccountLockout({ redis, maxAttempts: 2 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("allows five failures in the window by default, then locks for a minute", async () => {
+    lockout = new AccountLockout({ redis });
+    expect(await fail(6)).toEqual([
+      NOT_LOCKED,
+      NOT_LOCKED,
+      NOT_LOCKED,
+      NOT_LOCKED,
+      NOT_LOCKED,
+      lockedFor(60)
+    ]);
+  });
+
+  it("is one account however the email is written", async () => {
+    await lockout.recordFailure("User@X.com ");
+    await lockout.recordFailure("USER@x.com");
+    expect(await lockout.recordFailure("user@x.com")).toEqual(lockedFor(60));
+    expect(await lockout.status(" USER@X.COM")).toEqual(lockedFor(60));
+    expect(await lockout.status("other@x.com")).toEqual(NOT_LOCKED);
+  });
+
+  it("counts down an active lock and lifts it when it runs out", async () => {
+    await fail(3);
+    vi.setSystemTime(START + 20_000);
+    expect(await lockout.status("user@x.com")).toEqual(lockedFor(40));
+    vi.setSystemTime(START + 60_000);
+    expect(await lockout.status("user@x.com")).toEqual(NOT_LOCKED);
+  });
+
+  it("doubles the lock on a repeat offense, up to the cap, with fresh attempts each time", async () => {
+    lockout = new AccountLockout({
+      redis,
+      maxAttempts: 2,
+      maxLockSeconds: 200
     });
+    let now = START;
+    const locks = [];
+    for (let offense = 0; offense < 4; offense++) {
+      const [, beforeLock, lock] = await fail(3);
+      expect(beforeLock).toEqual(NOT_LOCKED);
+      locks.push(lock?.retryAfterSeconds);
+      now += (lock?.retryAfterSeconds ?? 0) * 1000;
+      vi.setSystemTime(now - 1000);
+      expect(await lockout.status("user@x.com")).toEqual(lockedFor(1));
+      vi.setSystemTime(now);
+    }
+    expect(locks).toEqual([60, 120, 200, 200]);
   });
 
-  it("recordFailure under the window does not lock", async () => {
-    const lockout = new AccountLockout({ redis });
-    stubWindow(redis, 3); // still 3 attempts remaining
-    const res = await lockout.recordFailure("user@x.com");
-    expect(res.locked).toBe(false);
-    expect(redis.set).not.toHaveBeenCalled();
+  it("forgets earlier offenses after a day", async () => {
+    await fail(3);
+    vi.setSystemTime(START + 24 * 60 * 60 * 1000);
+    expect((await fail(3)).at(-1)).toEqual(lockedFor(60));
   });
 
-  it("recordFailure over the window engages a level-1 exponential lock", async () => {
-    const lockout = new AccountLockout({ redis });
-    stubWindow(redis, -1); // over the allowance
-    const res = await lockout.recordFailure("User@X.com ");
-    expect(res.locked).toBe(true);
-    expect(res.retryAfterSeconds).toBe(DEFAULT_BASE_LOCK_SECONDS);
-    // keyed by the NORMALIZED email, claimed atomically with NX
-    expect(redis.set).toHaveBeenCalledWith(
-      "@carbon/lockout:locked:user@x.com",
-      "1",
-      "EX",
-      DEFAULT_BASE_LOCK_SECONDS,
-      "NX"
-    );
+  it("reports the lock without counting an attempt against it", async () => {
+    await fail(3);
+    expect(await fail(4)).toEqual(Array(4).fill(lockedFor(60)));
+    vi.setSystemTime(START + 60_000);
+    // Nothing was counted while locked: the full allowance is back.
+    expect(await fail(2)).toEqual([NOT_LOCKED, NOT_LOCKED]);
   });
 
-  it("escalates the lock duration on repeat lockouts", async () => {
-    const lockout = new AccountLockout({ redis });
-
-    stubWindow(redis, -1);
-    const first = await lockout.recordFailure("user@x.com");
-    expect(first.retryAfterSeconds).toBe(DEFAULT_BASE_LOCK_SECONDS); // 60
-
-    // Simulate the first lock having expired (clear lock key, keep level).
-    redis._storage.delete("@carbon/lockout:locked:user@x.com");
-
-    stubWindow(redis, -1);
-    const second = await lockout.recordFailure("user@x.com");
-    expect(second.retryAfterSeconds).toBe(DEFAULT_BASE_LOCK_SECONDS * 2); // 120
-  });
-
-  it("a concurrent burst engages the lock exactly once (no escalation inflation)", async () => {
-    const lockout = new AccountLockout({ redis });
-    // Every request in the burst clears the window.
-    (redis.eval as ReturnType<typeof vi.fn>).mockResolvedValue([-1, 5]);
-
-    const results = await Promise.all(
+  it("locks a concurrent burst once, so one burst is one offense", async () => {
+    await fail(2);
+    const burst = await Promise.all(
       Array.from({ length: 8 }, () => lockout.recordFailure("user@x.com"))
     );
-
-    // All observe a lock, all at the BASE duration — one burst is ONE offense,
-    // never eight escalations that inflate the lock toward the cap.
-    expect(results.every((r) => r.locked)).toBe(true);
-    expect(
-      results.every((r) => r.retryAfterSeconds === DEFAULT_BASE_LOCK_SECONDS)
-    ).toBe(true);
-    // The escalation level was incremented once, by the single claim winner.
-    expect(redis.incr).toHaveBeenCalledTimes(1);
+    expect(burst).toEqual(Array(8).fill(lockedFor(60)));
+    vi.setSystemTime(START + 60_000);
+    // The second offense, not the ninth.
+    expect((await fail(3)).at(-1)).toEqual(lockedFor(120));
   });
 
-  it("fails OPEN (no phantom lock) when the lock write fails soft", async () => {
-    const lockout = new AccountLockout({ redis });
-    stubWindow(redis, -1); // over the window
-    // The resilient client returns null for the SET when Redis is unreachable.
-    (redis.set as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
-
-    const res = await lockout.recordFailure("user@x.com");
-
-    // Must NOT report `{ locked: true, retryAfterSeconds: 0 }` with no stored
-    // lock — a failed claim falls through to status(), which fails open.
-    expect(res).toEqual({ locked: false, retryAfterSeconds: 0 });
-    // No escalation on a claim that never landed.
-    expect(redis.incr).not.toHaveBeenCalled();
+  it("clears the lock, the attempts and the escalation on reset", async () => {
+    await fail(3);
+    await lockout.reset("USER@x.com");
+    expect(await lockout.status("user@x.com")).toEqual(NOT_LOCKED);
+    expect(await fail(3)).toEqual([NOT_LOCKED, NOT_LOCKED, lockedFor(60)]);
   });
 
-  it("recordFailure short-circuits to the existing lock without consuming an attempt", async () => {
-    const lockout = new AccountLockout({ redis });
-    // Pre-seed an active lock.
-    redis._storage.set("@carbon/lockout:locked:user@x.com", { pttl: 30_000 });
-
-    const res = await lockout.recordFailure("user@x.com");
-    expect(res).toEqual({ locked: true, retryAfterSeconds: 30 });
-    expect(redis.eval).not.toHaveBeenCalled(); // never touched the window counter
+  it("does not report a lock whose write did not land", async () => {
+    await fail(2);
+    // The fail-soft client answers null when Redis is unreachable.
+    vi.spyOn(redis, "set").mockResolvedValueOnce(null as never);
+    expect(await fail(1)).toEqual([NOT_LOCKED]);
+    // Nothing escalated: the next failure is a first offense.
+    expect(await fail(1)).toEqual([lockedFor(60)]);
   });
 
-  it("status reports an active lock with retry seconds", async () => {
-    const lockout = new AccountLockout({ redis });
-    redis._storage.set("@carbon/lockout:locked:user@x.com", { pttl: 45_000 });
-    await expect(lockout.status("USER@x.com")).resolves.toEqual({
-      locked: true,
-      retryAfterSeconds: 45
+  it("fails open when Redis throws", async () => {
+    await fail(3);
+    vi.spyOn(redis, "pttl").mockRejectedValue(new Error("connection refused"));
+    expect(await lockout.status("user@x.com")).toEqual(NOT_LOCKED);
+    expect(await fail(1)).toEqual([NOT_LOCKED]);
+  });
+
+  it("gives back a counted attempt, so it never adds up to a lock", async () => {
+    await fail(2);
+    await lockout.refund("User@X.com");
+    expect(await fail(2)).toEqual([NOT_LOCKED, lockedFor(60)]);
+  });
+
+  it("keeps each prefix's attempts apart", async () => {
+    const code = new AccountLockout({
+      redis,
+      maxAttempts: 1,
+      prefix: "@carbon/lockout-code"
     });
-  });
-
-  it("reset clears the lock and level keys", async () => {
-    const lockout = new AccountLockout({ redis });
-    redis._storage.set("@carbon/lockout:locked:user@x.com", { pttl: 30_000 });
-    redis._storage.set("@carbon/lockout:level:user@x.com", 2);
-
-    await lockout.reset("user@x.com");
-    expect(redis.del).toHaveBeenCalledWith(
-      "@carbon/lockout:locked:user@x.com",
-      "@carbon/lockout:level:user@x.com"
-    );
-    await expect(lockout.status("user@x.com")).resolves.toEqual({
-      locked: false,
-      retryAfterSeconds: 0
-    });
-  });
-
-  it("fails OPEN when redis throws (a KV outage must not wall out auth)", async () => {
-    const lockout = new AccountLockout({ redis });
-    (redis.pttl as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error("connection refused")
-    );
-    await expect(lockout.status("user@x.com")).resolves.toEqual({
-      locked: false,
-      retryAfterSeconds: 0
-    });
+    await code.recordFailure("user@x.com");
+    expect(await code.recordFailure("user@x.com")).toEqual(lockedFor(60));
+    expect(await lockout.status("user@x.com")).toEqual(NOT_LOCKED);
   });
 });
 
@@ -281,44 +239,5 @@ describe("maxAttemptsForRateLimit", () => {
     expect(maxAttemptsForRateLimit(1000)).toBe(250);
     expect(maxAttemptsForRateLimit(30)).toBe(8);
     expect(maxAttemptsForRateLimit(Number.NaN)).toBe(DEFAULT_MAX_ATTEMPTS);
-  });
-});
-
-// The real window scripts (ioredis-mock runs them), as in ratelimit.test.ts.
-describe("AccountLockout.refund against the real window scripts", () => {
-  beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2024-01-01T00:07:00.000Z"));
-    await new RedisMock().flushall();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("gives back a counted attempt, so it never adds up to a lock", async () => {
-    const lockout = new AccountLockout({
-      redis: new RedisMock() as unknown as Redis,
-      maxAttempts: 2
-    });
-    await lockout.recordFailure("user@x.com");
-    await lockout.recordFailure("user@x.com");
-    await lockout.refund("User@X.com");
-    expect((await lockout.recordFailure("user@x.com")).locked).toBe(false);
-    expect((await lockout.recordFailure("user@x.com")).locked).toBe(true);
-  });
-
-  it("keeps each prefix's attempts apart", async () => {
-    const redis = new RedisMock() as unknown as Redis;
-    const code = new AccountLockout({
-      redis,
-      maxAttempts: 1,
-      prefix: "@carbon/lockout-code"
-    });
-    await code.recordFailure("user@x.com");
-    expect((await code.recordFailure("user@x.com")).locked).toBe(true);
-    expect(
-      (await new AccountLockout({ redis }).status("user@x.com")).locked
-    ).toBe(false);
   });
 });

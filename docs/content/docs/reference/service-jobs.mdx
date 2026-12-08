@@ -192,5 +192,5 @@ A reimbursement or supplier invoice line pays one charge only.
 - Journals: source `Service Job` (time cost per entry, `documentLineReference` `service-job-time:<id>`; coverage reclass); part issues write `Service Job Consumption` ledger rows. Complete and Reopen write no journal.
 - Revenue: `synthesizeServiceJobRevenue` writes Accrual rows (`revenueRecognitionSchedule.serviceJobId`) in the Revenue Recognition run; `postSalesInvoice` clears them on the job's invoice (`planServiceJobRevenue`) and credits `accountDefault.serviceRevenueAccount` (falls back to Sales). The labor and fixed price lines are `invoiceLineType` `Service` with no item; lines written before 2026-11-01 have the type `Labor` and post the same way.
 - Routes: list `/x/service-jobs`, job `/x/service-job/<id>`, schedule `/x/service-jobs/schedule`, assets `/x/service-jobs/assets`; MES `/x/service`.
-- Rules: `.claude/rules/service-jobs.md`.
+- Rules: `apps/erp/app/modules/service/docs/service-jobs.md`.
 </AgentContext>

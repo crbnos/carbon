@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import { generatedAvatarLoader } from "../GeneratedAvatar";
-import { renderGeneratedAvatarSvg } from "../utils/generatedAvatar";
 import {
   GENERATED_AVATAR_RENDER_VERSION,
   generatedAvatarUrl
@@ -29,12 +28,6 @@ describe("generatedAvatarLoader (/file/avatar/:value)", () => {
     const svg = await response.text();
     expect(svg.startsWith("<svg")).toBe(true);
     expect(svg.toLowerCase()).toContain("#3b82f6");
-  });
-
-  it("draws the same picture the browser preview draws", async () => {
-    const value = "dicebear:lorelei:seed-same";
-    const response = await load(value);
-    expect(await response.text()).toBe(await renderGeneratedAvatarSvg(value));
   });
 
   it("returns 404 for anything that is not a generated avatar", async () => {

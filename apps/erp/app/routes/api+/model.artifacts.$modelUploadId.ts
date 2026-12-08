@@ -2,23 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { findStorageObjectBuckets } from "@carbon/database/storage-objects";
 import { ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { getCompanyPrivateBucket, TEMP_STAGING_BUCKET } from "@carbon/files";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";
 
-// Resolves a model's optimised / preview artifact storage paths for the
-// progressive ModelPreview. CadModel fetches this by modelUploadId (derived from
-// modelPath — modelUpload.id is the model filename), so the tiers don't have to
-// be threaded through every item/line summary loader. Returns only paths (the
-// bytes are still served through the auth-checked /file/preview proxy), scoped to
-// the company. Any employee who can reach the page can resolve them.
+/**
+ * Resolves a model's optimised / preview artifact storage paths for the
+ * progressive ModelPreview. CadModel fetches this by modelUploadId (derived from
+ * modelPath — modelUpload.id is the model filename), so the tiers don't have to
+ * be threaded through every item/line summary loader. Returns only paths (the
+ * bytes are still served through the auth-checked /file/preview proxy), scoped to
+ * the company. Any employee who can reach the page can resolve them.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    role: "employee"
-  });
+  const { client, companyId } = await authorize(request, {});
   const { modelUploadId } = params;
   if (!modelUploadId) throw new Response("Not found", { status: 404 });
 

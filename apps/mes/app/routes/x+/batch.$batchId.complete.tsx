@@ -3,21 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "~/services/erp";
-import { completeJobOperationBatchValidator } from "~/services/models";
+import { erpPosting } from "#/services/erp";
+import { completeJobOperationBatchValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
   getBatchRequiredScanShortfall,
   getJobOperationBatch,
   type JobOperationBatch
-} from "~/services/operations.service";
+} from "#/services/operations.service";
 
 const logger = getLogger("mes", "batch-complete");
 
@@ -52,8 +52,8 @@ async function getPlannedMergeLots(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "production"
+  const { companyId, userId } = await authorize(request, {
+    "production.batches": "Edit"
   });
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");

@@ -50,15 +50,19 @@ import type {
 export type ItemRevisionStatus =
   Database["public"]["Enums"]["itemRevisionStatus"];
 
-// The single change notice (base table, NOT-NULL columns) — the shape detail
-// routes and the properties/header/explorer components consume via useRouteData.
+/**
+ * The single change notice (base table, NOT-NULL columns) — the shape detail
+ * routes and the properties/header/explorer components consume via useRouteData.
+ */
 export type ChangeNotice = NonNullable<
   Awaited<ReturnType<typeof getChangeNotice>>["data"]
 >;
 
-// A row of the change-notices LIST — the `changeOrders` view, which additionally
-// rolls up `itemIds` (text[]) and `affectedItems` (jsonb) per CN. View columns are
-// all nullable, so this is a distinct type from the single-CN `ChangeNotice`.
+/**
+ * A row of the change-notices LIST — the `changeOrders` view, which additionally
+ * rolls up `itemIds` (text[]) and `affectedItems` (jsonb) per CN. View columns are
+ * all nullable, so this is a distinct type from the single-CN `ChangeNotice`.
+ */
 export type ChangeNoticeListItem = NonNullable<
   Awaited<ReturnType<typeof getChangeNotices>>["data"]
 >[number];
@@ -70,7 +74,9 @@ export type ChangeNoticeType = NonNullable<
 export type ChangeNoticeStatus =
   Database["public"]["Enums"]["changeOrderStatus"];
 
-// Includes the `linearIssue` / `jiraIssue` mappings that `getChangeNoticeActions` hydrates.
+/**
+ * Includes the `linearIssue` / `jiraIssue` mappings that `getChangeNoticeActions` hydrates.
+ */
 export type ChangeNoticeActionTask = NonNullable<
   Awaited<ReturnType<typeof getChangeNoticeActions>>["data"]
 >[number];
@@ -99,10 +105,12 @@ export type ConfigurationParameterGroup = NonNullable<
   Awaited<ReturnType<typeof getConfigurationParameters>>["groups"]
 >[number];
 
-// The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
-// view row that detail screens read, `XListItem` is exactly what the list
-// query selects. Defining `X` from the list getter is what broke ~250 call
-// sites when the list selects were narrowed.
+/**
+ * The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
+ * view row that detail screens read, `XListItem` is exactly what the list
+ * query selects. Defining `X` from the list getter is what broke ~250 call
+ * sites when the list selects were narrowed.
+ */
 export type Consumable = Database["public"]["Views"]["consumables"]["Row"];
 
 export type ConsumableListItem = NonNullable<

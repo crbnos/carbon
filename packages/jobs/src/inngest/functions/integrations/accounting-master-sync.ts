@@ -15,7 +15,7 @@ import {
   type SyncDirection
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import z from "zod";
 /**
  * One-shot master-data sync — customers, vendors and items, in either

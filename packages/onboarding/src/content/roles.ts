@@ -17,8 +17,10 @@ export interface RolesStep {
   lines: RoleLine[];
 }
 
-// Ours/Yours/Shared split per step (the prototype's roles matrix). Drives the
-// Roles & Responsibilities page.
+/**
+ * Ours/Yours/Shared split per step (the prototype's roles matrix). Drives the
+ * Roles & Responsibilities page.
+ */
 export const ROLES: RolesStep[] = [
   {
     stepKey: "gate:discovery",

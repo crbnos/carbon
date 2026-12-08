@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuMenu } from "react-icons/lu";
 import { useLocation } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 import type { QueueKey } from "./AppSidebar";
 import { QUEUES, queuePath, useQueueTitles } from "./AppSidebar";
 

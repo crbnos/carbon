@@ -12,7 +12,7 @@
  * ADF documentation: https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/
  */
 
-// Tiptap (ProseMirror) JSON format
+/** Tiptap (ProseMirror) JSON format */
 export type TiptapNode = {
   type: string;
   attrs?: Record<string, any>;
@@ -26,7 +26,7 @@ export type TiptapDocument = {
   content: TiptapNode[];
 };
 
-// ADF (Atlassian Document Format) types
+/** ADF (Atlassian Document Format) types */
 export type ADFNode = {
   type: string;
   attrs?: Record<string, any>;

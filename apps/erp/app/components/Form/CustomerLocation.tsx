@@ -5,7 +5,7 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { formatAddress } from "@carbon/utils";
+import { formatAddress } from "@carbon/utils/address";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
 import { useDrawerItem } from "~/hooks";

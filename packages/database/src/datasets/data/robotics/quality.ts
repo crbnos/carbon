@@ -13,7 +13,9 @@ import type {
   RiskSpec
 } from "../../types.ts";
 
-// The new-issue form copies source, required actions and MRB from these templates onto the issue.
+/**
+ * The new-issue form copies source, required actions and MRB from these templates onto the issue.
+ */
 export const WORKFLOWS: NonConformanceWorkflowSpec[] = [
   {
     key: "supplier-escape",

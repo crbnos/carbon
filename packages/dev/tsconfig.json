@@ -1,13 +1,9 @@
 {
   "extends": "@carbon/config/tsconfig/base.json",
+  "include": ["src/**/*"],
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "target": "es2022",
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true
-  },
-  "include": ["src/**/*"]
+    "target": "es2022"
+  }
 }

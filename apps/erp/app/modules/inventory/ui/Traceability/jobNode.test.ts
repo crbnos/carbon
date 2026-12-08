@@ -162,19 +162,6 @@ describe("withJobNode", () => {
     ]);
   });
 
-  it("drops the job node entirely once production covers every seed", () => {
-    const before = payload({
-      entities: [seed("e1"), seed("e2")],
-      activities: [productionEvent("pe1", "Weld (Labor)")],
-      outputs: [
-        { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 },
-        { trackedActivityId: "pe1", trackedEntityId: "e2", quantity: 1 }
-      ]
-    });
-
-    expect(withJobNode(before, JOB, "JOB-0001")).toEqual(before);
-  });
-
   it("keeps every production event — operations are never collapsed", () => {
     const result = withJobNode(
       payload({

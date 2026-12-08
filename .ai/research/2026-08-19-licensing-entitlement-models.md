@@ -147,7 +147,7 @@ Infisical's numeric tier is vestigial. Independent per-feature entitlement is th
 - **Both server gates open completely off-cloud** —
   `if (CarbonEdition !== Edition.Cloud) return true` (`packages/ee/src/plan.server.ts:41`,
   and `return;` at `:66`). This is *documented intended behavior* in
-  `.claude/rules/billing-system.md` ("Gating is a no-op off Cloud"), not an oversight.
+  `packages/stripe/docs/billing-system.md` ("Gating is a no-op off Cloud"), not an oversight.
 - The **client gate disagrees** — `usePlanGate` (`apps/erp/app/hooks/usePlanGate.ts:13`)
   computes `isCommunity || (isCloud && !meets)`, so Community is hidden in the UI while
   the server allows it, and Enterprise is fully open on both.

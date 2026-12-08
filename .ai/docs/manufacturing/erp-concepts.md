@@ -11,6 +11,7 @@ Carbon is an open-core manufacturing ERP (Enterprise Resource Planning) system. 
 ### Items / Parts
 
 The master data. An **item** (also called a part) is anything the company buys, makes, or sells. Items have:
+
 - **Type**: purchased (bought from suppliers), manufactured (made in-house), or both
 - **Unit of Measure (UOM)**: how the item is counted (each, kg, meters, liters)
 - **Conversion Factors**: how to convert between units (1 box = 12 each)
@@ -32,6 +33,7 @@ Finished Product (1 ea)
 ### Purchasing
 
 The buy side. Key entities:
+
 - **Purchase Order (PO)**: a request to a supplier for items at agreed prices
 - **Receipt**: physical arrival of goods against a PO (updates inventory)
 - **Supplier**: a company you buy from
@@ -40,6 +42,7 @@ The buy side. Key entities:
 ### Inventory
 
 Tracking what you have and where. Key concepts:
+
 - **Location**: a physical place (warehouse, shelf, bin)
 - **Lot**: a batch of the same item received or produced together (for traceability)
 - **Serial Number**: individual unit tracking (for high-value items)
@@ -50,6 +53,7 @@ Tracking what you have and where. Key concepts:
 ### Production / Manufacturing
 
 The make side. Key entities:
+
 - **Job**: an instruction to manufacture a quantity of a product (industry term: "work order" — Carbon calls it a **job**)
 - **Routing**: the sequence of operations to make a product
 - **Operation**: a single step in a routing (e.g., "CNC machining", "assembly", "paint")
@@ -59,6 +63,7 @@ The make side. Key entities:
 ### Sales
 
 The sell side. Key entities:
+
 - **Quote**: a price proposal to a customer (may become an order)
 - **Sales Order**: a confirmed customer order
 - **Shipment**: physical delivery of goods to the customer
@@ -67,6 +72,7 @@ The sell side. Key entities:
 ### Quality
 
 Ensuring products meet standards. Key entities:
+
 - **Inspection**: checking items against specifications (on receipt, in-process, or final)
 - **NCR (Non-Conformance Report)**: documenting when something doesn't meet spec
 - **CAPA (Corrective and Preventive Action)**: fixing the root cause of quality issues
@@ -75,6 +81,7 @@ Ensuring products meet standards. Key entities:
 ### Accounting
 
 Financial record keeping. Key concepts:
+
 - **Chart of Accounts**: the ledger structure (assets, liabilities, equity, revenue, expenses)
 - **Journal Entry**: a double-entry record (debits = credits)
 - **General Ledger (GL)**: the complete record of all financial transactions
@@ -109,7 +116,7 @@ These business rules are ALWAYS true in manufacturing ERP:
 ## Carbon-Specific Terms
 
 | Carbon Term | Industry Term | Meaning |
-|-------------|--------------|---------|
+| --- | --- | --- |
 | Item | Part / SKU | A thing you buy, make, or sell |
 | Job | Work Order / Manufacturing Order | Instruction to make something |
 | Receipt | Goods Receipt / GRN | Physical arrival of purchased items |

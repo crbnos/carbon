@@ -3,10 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCallback, useMemo } from "react";
-import {
-  useInternalFormContext,
-  useRegisterReceiveFocus
-} from "./internal/hooks";
+import { useInternalFormContext } from "./internal/formContext";
 import { useFormHelpers, useFormState } from "./state/formStateHooks";
 import type {
   FieldErrors,
@@ -94,14 +91,13 @@ export type FormContextValue = {
 };
 
 /**
- * Provides access to some of the internal state of the form.
+ * Provides access to some of the internal state of the surrounding form.
  */
-export const useFormContext = (formId?: string): FormContextValue => {
-  // Try to access context so we get our error specific to this hook if it's not there
-  const context = useInternalFormContext(formId, "useFormContext");
-  const state = useFormState(formId);
+export const useFormContext = (): FormContextValue => {
+  const { registerReceiveFocus } = useInternalFormContext("useFormContext");
+  const state = useFormState();
   const {
-    clearError: internalClearError,
+    clearError: clearOneError,
     setTouched,
     validateField,
     clearAllErrors,
@@ -109,17 +105,13 @@ export const useFormContext = (formId?: string): FormContextValue => {
     reset,
     submit,
     getValues
-  } = useFormHelpers(formId);
-
-  const registerReceiveFocus = useRegisterReceiveFocus(context.formId);
+  } = useFormHelpers();
 
   const clearError = useCallback(
     (...names: string[]) => {
-      names.forEach((name) => {
-        internalClearError(name);
-      });
+      for (const name of names) clearOneError(name);
     },
-    [internalClearError]
+    [clearOneError]
   );
 
   return useMemo(

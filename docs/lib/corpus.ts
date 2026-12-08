@@ -11,7 +11,7 @@ export async function getCorpus(): Promise<CorpusPage[]> {
     ...source.getPages().map((page) => ({ file: `docs/${page.path}`, page })),
     ...guideSource
       .getPages()
-      .map((page) => ({ file: `guides/${page.path}`, page })),
+      .map((page) => ({ file: `guides/${page.path}`, page }))
   ].sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return Promise.all(
     pages.map(async ({ file, page }) =>

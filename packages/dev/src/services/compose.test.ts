@@ -17,7 +17,9 @@ import { REDIS_DB_MAX } from "../topology.js";
 import {
   buildDownArgs,
   buildImagesArgs,
+  buildSharedUpArgs,
   buildUpArgs,
+  ciPostgresLimits,
   cpuLimitOverrides,
   isTransientPullError,
   missingSharedServices,
@@ -143,6 +145,32 @@ describe("buildImagesArgs", () => {
   });
 });
 
+describe("buildSharedUpArgs", () => {
+  const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
+
+  it("starts every service when none is named", () => {
+    expect(buildSharedUpArgs(compose)).toEqual([
+      ...compose,
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans"
+    ]);
+  });
+
+  it("names the services after the subcommand's flags", () => {
+    expect(buildSharedUpArgs(compose, ["postgres", "storage"])).toEqual([
+      ...compose,
+      "up",
+      "-d",
+      "--wait",
+      "--remove-orphans",
+      "postgres",
+      "storage"
+    ]);
+  });
+});
+
 describe("compose files per mode", () => {
   const tmp = mkdtempSync(join(tmpdir(), "crbn-compose-"));
   mkdirSync(join(tmp, "packages/dev/docker"), { recursive: true });
@@ -220,6 +248,19 @@ describe("shared redis", () => {
 
   it("writes no CPU limits when Docker's CPU count is unknown", () => {
     expect(sharedEnv(null)).toBe(today);
+  });
+});
+
+describe("ciPostgresLimits", () => {
+  it("gives Postgres every CPU and half the memory Docker has", () => {
+    expect(ciPostgresLimits(4, 16 * 2 ** 30)).toEqual({
+      CPU_POSTGRES: "4",
+      MEM_POSTGRES: "8192m"
+    });
+  });
+
+  it("leaves a limit Docker does not report to the compose default", () => {
+    expect(ciPostgresLimits(null, null)).toEqual({});
   });
 });
 
@@ -333,6 +374,27 @@ describe("shared edge runtime", () => {
     expect(read("envoy/docker-entrypoint.sh")).toContain("FUNCTIONS_API_URL");
     expect(dev).toMatch(
       /FUNCTIONS_API_URL: http:\/\/\$\{CARBON_WORKTREE\}-api-gw:8000/
+    );
+  });
+
+  it("drops a gateway connection before its upstream closes it", () => {
+    // PostgREST closes an idle connection at 60 s and Node at 5 s; one the
+    // gateway reuses as it closes fails "connection termination".
+    const clusters = read("envoy/cds.template.yaml")
+      .split(/\n {2}- '@type'/)
+      .slice(1);
+    expect(clusters).toHaveLength(8);
+    for (const cluster of clusters) {
+      expect(cluster).toMatch(/idle_timeout: [1-4]s\n/);
+    }
+  });
+
+  it("sends a HEAD to PostgREST on a connection used once, as PostgREST closes it after", () => {
+    expect(read("envoy/lds.template.yaml")).toMatch(
+      /- name: rest-v1-protected-head\n\s+match:\n\s+prefix: \/rest\/v1\/\n\s+headers:\n\s+- name: :method\n\s+string_match:\n\s+exact: HEAD\n\s+route:\n\s+cluster: rest_head\n[\s\S]*?- name: rest-v1-protected\n/
+    );
+    expect(read("envoy/cds.template.yaml")).toMatch(
+      /name: rest_head\n[\s\S]*?max_requests_per_connection: 1\n[\s\S]*?address: local-postgrest/
     );
   });
 

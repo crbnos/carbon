@@ -198,4 +198,4 @@ What does not exist (all confirmed by grep):
 ### Carbon internal
 - Issues: https://github.com/crbnos/carbon/issues/1041 · https://github.com/crbnos/carbon/issues/1048 · https://github.com/crbnos/carbon/issues/1056 · https://github.com/crbnos/carbon/issues/1060
 - Specs: `.ai/specs/2026-07-04-revenue-recognition.md` · `.ai/specs/2026-07-04-lease-accounting.md` · `.ai/specs/archived/2026-07-04-fixed-assets-completeness.md` · `.ai/specs/2026-07-04-close-automation.md` · `.ai/specs/2026-07-04-accounting-implementation-meta.md` · `.ai/specs/2026-08-07-rma-module.md` · `.ai/specs/2026-07-14-service-make-to-order-jobs.md`
-- Rules: `.claude/rules/fixed-asset-lifecycle.md` (note: still names `disposalAccountId`, split into gain/loss accounts by migration `20260717031529`)
+- Rules: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md` (note: still names `disposalAccountId`, split into gain/loss accounts by migration `20260717031529`)

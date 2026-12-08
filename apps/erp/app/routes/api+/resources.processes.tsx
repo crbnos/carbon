@@ -2,15 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
-import { getProcessesList } from "~/modules/resources/resources.service";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { api } = await authorize(request);
 
-  return await getProcessesList(client, companyId);
+  // Inactive ones too: a picker still shows one a record already names.
+  return await api.resources.getProcessesList({ includeInactive: true });
 }
 
 export const clientLoader = cachedClientLoader<typeof loader>();

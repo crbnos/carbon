@@ -6,8 +6,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { brotliCompressSync } from "node:zlib";
+import type { ServerBuild } from "react-router";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { allowedActionOrigins, createApp } from "./index.ts";
+import { allowedActionOrigins, createApp, serve } from "./index.ts";
 
 const SCRIPT = "console.log('carbon');\n".repeat(200);
 const MODEL = Buffer.alloc(2 * 1024 * 1024, 7);
@@ -26,6 +27,25 @@ describe("allowedActionOrigins", () => {
     expect(allowedActionOrigins(undefined)).toEqual([]);
     expect(allowedActionOrigins("")).toEqual([]);
     expect(allowedActionOrigins("erp.acme.com")).toEqual([]);
+  });
+});
+
+describe("serve", () => {
+  // Stopping on one would end the app for everyone when one page load is left.
+  it("does not stop for a rejection nothing awaited", async () => {
+    const clientDirectory = mkdtempSync(path.join(tmpdir(), "carbon-serve-"));
+    const before = process.listeners("unhandledRejection");
+
+    const app = await serve({
+      build: { routes: {} } as unknown as ServerBuild,
+      clientDirectory,
+      port: 0,
+      host: "127.0.0.1"
+    });
+
+    expect(process.listeners("unhandledRejection")).toEqual(before);
+    await app.close();
+    rmSync(clientDirectory, { recursive: true });
   });
 });
 

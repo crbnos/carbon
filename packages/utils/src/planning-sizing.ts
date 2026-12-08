@@ -5,10 +5,9 @@
 // Reorder-quantity sizing used by the MRP engine (@carbon/planning) when it
 // writes Order / Make planning actions; the planning pages list those actions
 // rather than sizing again. The math mirrors the SQL
-// `calculate_quantity_to_order` (20260324120000_planning-quantity-to-order.sql).
-// A parity test pins this module against hand-computed SQL results
-// (planning-sizing.test.ts) — do NOT "improve" the math here without updating
-// the SQL copy too.
+// `calculate_quantity_to_order`. A database test runs both on the same inputs
+// (tests/integration/planning/planning-sizing-parity.test.ts) — do NOT "improve"
+// the math here without updating the SQL copy too.
 //
 // Pure and clock-free: `todayDate` is injected by the caller
 // (datetime.today(companyTimeZone)) so this module never reads a timezone. No
@@ -478,11 +477,8 @@ export function computePlanningOrders(
           const requiredQuantity =
             maximumInventoryQuantity - (projectedQuantity + orderedQuantity);
 
-          // If reorder quantity is 0, use reorder point as the base order quantity
-          let orderQuantity =
-            reorderQuantity > 0
-              ? Math.max(minimumOrderQuantity, requiredQuantity)
-              : reorderPoint;
+          // Fill to the maximum; Reorder Quantity plays no part in this policy
+          let orderQuantity = Math.max(minimumOrderQuantity, requiredQuantity);
 
           // Ensure orderQuantity is positive to prevent infinite loop
           if (orderQuantity <= 0) break;

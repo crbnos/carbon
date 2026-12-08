@@ -3,104 +3,33 @@
 exports[`DOCUMENT_PDFS > prints every text of the issue catalog it reaches 1`] = `
 [
   "issueDetails:unknown",
-  "associations:supplier",
-  "associations:supplierValue",
-  "associations:purchaseOrder",
-  "associations:purchaseOrderValue",
-  "associations:shipment",
-  "associations:shipmentValue",
-  "associations:receipt",
-  "associations:receiptValue",
-  "associations:trackedEntity",
-  "associations:trackedEntityValue",
   "actionTasks:unknown",
 ]
 `;
 
 exports[`DOCUMENT_PDFS > prints every text of the jobTraveler catalog it reaches 1`] = `
 [
-  "jobDetails:service",
-  "jobDetails:serviceValue",
   "jobDetails:makeToOrder",
-  "jobDetails:inventory",
-  "operations:batch",
-  "operations:batchValue",
-  "operations:openInMes",
-  "operations:batchInstructions",
-  "operations:batchNotes",
-  "operations:procedureStep",
-  "operations:workInstructions",
-  "notes:jobNotes",
 ]
 `;
 
-exports[`DOCUMENT_PDFS > prints every text of the packingSlip catalog it reaches 1`] = `
-[
-  "parties:contractNumber",
-  "lineItems:serialBatch",
-  "lineItems:serialBatchCell",
-  "document:receivingReportTitle",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the packingSlip catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the purchaseOrder catalog it reaches 1`] = `
-[
-  "notes:none",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the productionRecord catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the purchaseReturnOrder catalog it reaches 1`] = `
-[
-  "notes:none",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the purchaseOrder catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the purchasingRfq catalog it reaches 1`] = `
-[
-  "terms:termsAndConditions",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the purchaseReturnOrder catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the quote catalog it reaches 1`] = `
-[
-  "notes:none",
-  "lineItems:columnTaxAndFees",
-  "lineItems:columnTaxAndFeesCell",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the purchasingRfq catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the salesInvoice catalog it reaches 1`] = `
-[
-  "parties:salesOrders",
-  "parties:shipTo",
-  "parties:shipToName",
-  "parties:shipToAddressLine1",
-  "parties:shipToAddressLine2",
-  "parties:shipToCity",
-  "parties:shipToStatePostal",
-  "parties:shipToCountry",
-  "notes:none",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the quote catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the salesOrder catalog it reaches 1`] = `
-[
-  "parties:billTo",
-  "parties:billToName",
-  "parties:billToAddressLine1",
-  "parties:billToAddressLine2",
-  "parties:billToCity",
-  "parties:billToStatePostal",
-  "parties:billToCountry",
-  "notes:none",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the salesInvoice catalog it reaches 1`] = `[]`;
 
-exports[`DOCUMENT_PDFS > prints every text of the salesReturnOrder catalog it reaches 1`] = `
-[
-  "notes:none",
-]
-`;
+exports[`DOCUMENT_PDFS > prints every text of the salesOrder catalog it reaches 1`] = `[]`;
+
+exports[`DOCUMENT_PDFS > prints every text of the salesReturnOrder catalog it reaches 1`] = `[]`;
 
 exports[`DOCUMENT_PDFS > prints every text of the stockTransfer catalog it reaches 1`] = `
 [
@@ -125,8 +54,13 @@ Started: Jun 2, 2026
 ASSOCIATIONS
 Item: WIDGET-100 - Rework - Qty: 12
 Customer: Globex Corporation
+Supplier: Apex Anodizing
 Job Operation: JOB-002310 / Op 30
+Purchase Order: PO-000512
 Sales Order: SO-001188
+Shipment: SHP-001188
+Receipt: RCV-000377
+Tracked Entity: BATCH-44021
 DESCRIPTION OF ISSUE
 Anodized surface shows visible streaking on 12 of 100 parts. Suspected rack contact points during the anodize bath.
 CORRECTIVE ACTION
@@ -176,6 +110,15 @@ JOB-002310 Page 1 of 2",
   "3 Anodize (outside vendor)
 ACTIONS
 Complete
+4 Stress relieve Machine: 4 hr
+BATCH BAT-000112
+Open in MES
+This operation runs with other jobs as one batch. Start and complete it from the batch
+in MES.
+BATCH NOTES
+Load parts flat on the rack.
+JOB NOTES
+Handle finished parts with gloves to avoid fingerprints on the anodized surface.
 JOB-002310 Page 2 of 2",
 ]
 `;
@@ -201,10 +144,10 @@ SHIPPING
 Method: Ground
 PAYMENT
 Terms: Net 30
-Description Qty
-WIDGET-100
+Description Qty Serial/Batch
+WIDGET-100 (C-100 Rev 3)
 Precision Widget, anodized
-10 / 10 EA
+10 / 10 EA SN-WIDGET-0001
 BRACKET-22
 Mounting Bracket
 4 / 4 EA
@@ -213,6 +156,54 @@ Handle with care.
 STANDARD TERMS & CONDITIONS
 Goods received in good condition.
 Acme Manufacturing Co. is registered in United States SHP-001042 Page 1 of 1",
+]
+`;
+
+exports[`DOCUMENT_PDFS > prints the productionRecord sample 1`] = `
+[
+  "Acme Manufacturing Co.
+1 Industrial Way
+Detroit, MI 48201
+Production Record
+Company Acme Manufacturing Co.
+Address 1 Industrial Way, Detroit, MI 48201, US
+Tax ID 38-1234567
+VAT Number US-VAT-0042
+Job JOB-002310
+Item WIDGET-100 Widget assembly
+Quantity 100 EA
+Location Detroit Plant
+Start Date 2026-06-01
+End Date 2026-06-12
+Duration 12 days
+Inspection Plan IP-7
+CORRECTION REASON
+The scrap count on the deburr step was entered twice.
+1. Materials
+ITEM DESCRIPTION BATCH OR SERIAL QUANTITY UNIT STEP
+BOLT-9 Hex bolt M8 LOT-2026-0117 400 EA Assemble
+PLATE-3 Steel base plate LOT-2026-0098 100 EA Cut
+2. Steps
+STEP FIRST DATE PEOPLE EQUIPMENT MATERIALS
+Cut 2026-06-01 Alex Rivera Saw 2 Steel base plate
+Assemble 2026-06-05 Sam Lee, Jo Park Bench 4 Hex bolt M8
+3. Scrap
+ITEM DESCRIPTION BATCH OR SERIAL QUANTITY UNIT REASON STEP DATE
+PLATE-3 Steel base plate LOT-2026-0098 2 EA Burr Cut 2026-06-02
+BOLT-9 Hex bolt M8 LOT-2026-0117 3 EA Stripped thread Assemble 2026-06-06
+4. Output
+ITEM DESCRIPTION BATCH OR SERIAL QUANTITY UNIT STORAGE UNIT DATE
+WIDGET-100 Widget assembly WB-0001 60 EA Rack A1 2026-06-12
+WIDGET-100 Widget assembly WB-0002 40 EA Rack A2 2026-06-12
+5. Material Purchases
+ITEM DESCRIPTION BATCH OR SERIAL RECEIPT PURCHASE ORDER
+BOLT-9 Hex bolt M8 LOT-2026-0117 RE-000412 PO-000188
+PLATE-3 Steel base plate LOT-2026-0098 RE-000397 PO-000171
+JOB-002310 · v2 · Not confirmed · Page 1 of 2",
+  "REVIEWED BY
+Morgan Shaw · 2026-06-13
+CONFIRMED BY
+JOB-002310 · v2 · Not confirmed · Page 2 of 2",
 ]
 `;
 
@@ -245,6 +236,7 @@ NOTES
 Please confirm lead times.
 # Description Qty UOM Required Unit Price Net Value Tax Value Total
 1 SW-1045-50R
+(STEEL-BAR-50)
 Steel Bar, 50mm
 Shipping: 5.00
 100 EA Jun 20,
@@ -371,7 +363,10 @@ Sincerely,
 Jane Doe
 Acme Manufacturing Co.
 jane.doe@acme.example
-Acme Manufacturing Co. is registered in United States PRFQ000012 Page 1 of 1",
+Acme Manufacturing Co. is registered in United States PRFQ000012 Page 1 of 2",
+  "Terms and Conditions
+Quotes must stay valid for 30 days.
+Acme Manufacturing Co. is registered in United States PRFQ000012 Page 2 of 2",
 ]
 `;
 
@@ -397,7 +392,7 @@ Payment Terms: Net 30
 NOTES
 Pricing valid for 30 days.
 Description Qty Unit Price Lead Time Total
-WIDGET-100
+WIDGET-100 (C-100 Rev 3)
 Precision Widget, anodized
 Tax & Fees
 - Tax (6%) 14.70
@@ -407,14 +402,15 @@ Mounting Bracket
 Tax & Fees
 - Tax (6%) 2.88
 4 EA 12.00 7 days 48.00
-ASSEMBLY-HOUSING-AN…
+ASSEMBLY-HOUSING-ANODIZED-…
 Fully machined precision aluminium hous…
 Tax & Fees
 - Tax (6%) 14.40
 2 EA 120.00 21 days 240.00
 Subtotal (USD) 533.00
 Shipping (USD) 0.00
-Taxes (USD) 31.98
+City Tax 2% on 533.00 (USD) 10.66
+State Tax 4% on 533.00 (USD) 21.32
 Total (USD) 564.98
 Acme Manufacturing Co. is registered in United States QUO-001042 Page 1 of 2",
   "TERMS & CONDITIONS
@@ -445,10 +441,18 @@ Customer Ref: PO-88421
 Payment Terms: Net 30
 Shipping: Ground
 Shipping Terms: FOB Origin
+Seller Tax ID: MI-0001234
+SHIP TO
+Globex Corporation
+88 Harbor Road
+Dock 3
+Springfield
+IL 62701
+United States
 NOTES
 Thank you for your business.
 # Description Qty Unit Price Total
-1 WIDGET-100
+1 WIDGET-100 (C-100 Rev 3)
 Precision Widget, anodized
 Tax & Fees
 - Tax (6%) 11.76
@@ -464,8 +468,10 @@ Tax & Fees
 Subtotal (USD) 293.00
 Discount (USD) -49.00
 Add-Ons (USD) 5.00
-Taxes (USD) 14.94
+City Tax 2% on 249.00 (USD) 4.98
+State Tax 4% on 249.00 (USD) 9.96
 Total (USD) 263.94
+Sales tax charged at the combined state and city rate.
 Acme Manufacturing Co. is registered in United States INV-001042 Page 1 of 2",
   "TERMS & CONDITIONS
 Payment due within 30 days. Late payments accrue 1.5% monthly interest.
@@ -486,16 +492,30 @@ Globex Corporation
 Chicago
 IL 60601
 United States
+SHIP TO
+Globex Corporation
+88 Harbor Road
+Dock 3
+Springfield
+IL 62701
+United States
 ORDER DETAILS
 Date: Jun 1, 2026
 Customer Ref: PO-88421
 Requested: Jun 20, 2026
 Payment Terms: Net 30
 Shipping: Ground
+BILL TO
+Globex Holdings
+200 Finance Plaza
+Suite 400
+Chicago
+IL 60603
+United States
 NOTES
 Thank you for your business.
 Description Qty Unit Price Total
-WIDGET-100
+WIDGET-100 (C-100 Rev 3)
 Precision Widget, anodized
 Tax & Fees
 - Tax (6%) 14.70
@@ -508,7 +528,8 @@ Tax & Fees
 4 EA 12.00 56.18
 Subtotal (USD) 293.00
 Add-Ons (USD) 5.00
-Taxes (USD) 17.88
+City Tax 2% on 298.00 (USD) 5.96
+State Tax 4% on 298.00 (USD) 11.92
 Total (USD) 315.88
 Acme Manufacturing Co. is registered in United States SO-001042 Page 1 of 2",
   "TERMS & CONDITIONS
@@ -574,6 +595,9 @@ Stock Transfer: ST-001042
 Location: Main Warehouse
 Assignee: Jordan Lee
 Description Transfer Qty Pick
+Nylon Spacer
+SPACER-8
+Any ’ Bin C2 100 EA
 Precision Widget, anodized
 WIDGET-100
 Bin A1 ’ Bin B3 50 EA

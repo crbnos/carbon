@@ -37,7 +37,7 @@ export function canDeleteInspection(
   );
 }
 
-// The confirmation for a manual inspection's Cancel or Delete.
+/** The confirmation for a manual inspection's Cancel or Delete. */
 export function ManualInspectionConfirm({
   action,
   lot,

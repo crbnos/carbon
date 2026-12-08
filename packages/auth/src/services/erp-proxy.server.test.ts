@@ -2,11 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest";
+import { proxyToErp } from "./erp-proxy.server";
 
-vi.mock("@carbon/env", () => ({ getAppUrl: () => "https://erp.test" }));
+// Where the ERP is, read once at import.
+vi.hoisted(() => {
+  vi.stubEnv("APP_ENV", "production");
+  vi.stubEnv("ERP_URL", "https://erp.test");
+});
 
-const { proxyToErp } = await import("./erp-proxy.server");
+afterAll(() => vi.unstubAllEnvs());
 
 const fetchMock = vi.fn(
   async (_input: RequestInfo | URL, _init?: RequestInit) =>

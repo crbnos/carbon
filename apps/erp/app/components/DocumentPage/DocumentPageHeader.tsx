@@ -154,7 +154,13 @@ export function DocumentPageHeader({
                 </DropdownMenu>
               )}
               {status && (
-                <div className="flex items-center gap-1 shrink-0">{status}</div>
+                <div
+                  role="group"
+                  aria-label={t`Status`}
+                  className="flex items-center gap-1 shrink-0"
+                >
+                  {status}
+                </div>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">

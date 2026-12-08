@@ -84,7 +84,7 @@ once, into a `Map<labelType, templateId>`).
 6. **Seeds**: `packages/database/src/seed-printing.ts` — drop `templateId` from the
    route insert; insert a `labelTemplate` row (`serialLabel`, `label2x1`,
    `carbon:product-label-2x1`). Check datasets for `templateId` (none found so far).
-7. **Docs**: `.claude/rules/printing-system.md`, `packages/printing/AGENTS.md`,
+7. **Docs**: `packages/printing/docs/printing-system.md`, `packages/printing/AGENTS.md`,
    `docs/content/docs/reference/printing.mdx` (Template section + the
    "requires a BinderyPress template" troubleshooting entry).
 8. Save this plan to `.ai/plans/2026-11-16-label-templates.md`; SPDX headers via

@@ -373,12 +373,6 @@ export const compileWithCache = (row: StorageRuleRow): CompiledRule => {
   return compiled;
 };
 
-export const __resetStorageRulesCache = (): void => {
-  cache.clear();
-};
-
-export const __storageRulesCacheSize = (): number => cache.size;
-
 // ---------------------------------------------------------------------------
 // Sales rules — sales-document rules (`enforcementRule`, family `sales`) reusing this engine
 // ---------------------------------------------------------------------------

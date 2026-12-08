@@ -5,7 +5,8 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import { Avatar } from "@carbon/react";
-import { async, SCALE_FORMAT } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { useLocale, useNumberFormatter } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";

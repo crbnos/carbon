@@ -13,16 +13,16 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { convertDateStringToIsoString } from "@carbon/utils";
+import { convertDateStringToIsoString } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
 import { LuCalendarDays, LuCirclePlay, LuClipboardCheck } from "react-icons/lu";
 import { Link, useLocation } from "react-router";
-import { DateTime } from "~/components";
-import { useDateFormatter } from "~/hooks";
-import type { Operation, OperationSettings } from "~/services/types";
-import { withOrigin } from "~/utils/origin";
-import { getPrivateUrl, path } from "~/utils/path";
+import { DateTime } from "#/components";
+import { useDateFormatter } from "#/hooks";
+import type { Operation, OperationSettings } from "#/services/types";
+import { withOrigin } from "#/utils/origin";
+import { getPrivateUrl, path } from "#/utils/path";
 import { DeadlineIcon, OperationStatusIcon } from "./Icons";
 import {
   AssigneeTags,

@@ -7,11 +7,12 @@ import {
   isFigureProblem
 } from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
-import { Spinner } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { Spinner, toast } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   changedNotes,
+  changedPartNumberDisplay,
   draftProblems,
   useDocumentTemplate,
   useEditorStore
@@ -33,6 +34,7 @@ const PREVIEW_DEBOUNCE_MS = 500;
  * editor: it selects the block that prints the word and points its panel at it.
  */
 export function TemplatePreview({ previewPath }: { previewPath: string }) {
+  const { t } = useLingui();
   const {
     blocks,
     sections,
@@ -49,6 +51,7 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
   const pointedAtPage = useEditorStore((s) => s.textFocus?.fromPage === true);
   const documentValues = useEditorStore((s) => s.documentValues);
   const notes = useEditorStore(changedNotes);
+  const partNumberDisplay = useEditorStore(changedPartNumberDisplay);
   const previewNonce = useEditorStore((s) => s.previewNonce);
   const labelSizeId = useEditorStore((s) => s.labelSizeId);
   const [url, setUrl] = useState<string | null>(null);
@@ -67,7 +70,6 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
     new Map<string, Pick<DocumentTemplate, "blocks" | "settings">>()
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `previewNonce` is a manual retrigger — bumped by the toolbar refresh button to re-run the fetch.
   useEffect(() => {
     const controller = new AbortController();
     const handle = setTimeout(async () => {
@@ -96,6 +98,9 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
         formData.append("labelSizeId", labelSizeId);
         if (previewId) formData.append("previewId", previewId);
         if (notes !== undefined) formData.append("notes", notes);
+        if (partNumberDisplay !== undefined) {
+          formData.append("partNumberDisplay", partNumberDisplay);
+        }
         const response = await fetch(previewPath, {
           method: "post",
           body: formData,
@@ -141,6 +146,7 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
     labelSizeId,
     documentType,
     document,
+    partNumberDisplay,
     notes
   ]);
 
@@ -179,6 +185,10 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
         ? fillPrintedTexts(words, documentValues, drawn.settings.valueEdits)
         : words
     );
+    if (hit?.recordedValue) {
+      toast.info(t`Recorded values print as logged and can't be edited.`);
+      return false;
+    }
     if (hit) focusText(hit.scope, hit.key, hit.exact);
     return hit?.exact ?? false;
   };

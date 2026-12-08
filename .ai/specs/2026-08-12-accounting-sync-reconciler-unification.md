@@ -4,7 +4,7 @@
 bottom for the two implementation deviations.
 **Date:** 2026-08-12
 **Builds on:** the v4 delivery-robustness work (implemented, live-verified; its spec was
-removed 2026-08-13 — the behavior now lives in `.claude/rules/accounting-sync-handlers.md`
+removed 2026-08-13 — the behavior now lives in `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 and git). AR/AP document representation:
 `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`. The AR/AP
 journal-families mode (formerly v3 Phase 4) is now owned by

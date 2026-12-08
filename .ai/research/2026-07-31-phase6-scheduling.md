@@ -185,7 +185,7 @@ The technical decisions doc specifies that for a scheduled run the `sourceEventI
 
 ## How the engine currently works
 
-Source: `.claude/rules/workflow-engine.md` + `packages/workflows/AGENTS.md`.
+Source: `packages/jobs/src/workflows/docs/workflow-engine.md` + `packages/workflows/AGENTS.md`.
 
 **Two halves:**
 
@@ -226,7 +226,7 @@ packages/jobs/src/workflows/actions/services.ts        WorkflowServices impl
 
 ## How the matcher currently works
 
-Source: `.claude/rules/workflow-matcher.md`.
+Source: `packages/jobs/src/workflows/docs/workflow-matcher.md`.
 
 **Two Inngest entry points** currently:
 - `packages/jobs/src/inngest/functions/events/workflow.ts` — handles `carbon/event-workflow` (record announcements from PGMQ)

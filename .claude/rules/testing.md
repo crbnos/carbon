@@ -4,192 +4,124 @@ paths:
   - "**/*.test.tsx"
   - "**/*.test.sql"
   - "**/*-test-fixture.ts"
+  - "tests/e2e/**/*.ts"
 ---
 
 # Writing tests
 
-How a Carbon test is written, and when one is written at all. A 2026-10 audit
-of ~900 test files found most of them sound, but a recurring fifth that only
-confirmed the change they shipped with: regexes over applied migrations, mock
-call counts, constants echoed back, the same rule re-tested in three
-providers. This page is the house style that keeps those out.
+Applies when you write, review or delete a test, and when you decide whether a test is committed at all.
 
 ## Before you write one: three questions
 
-1. **Which bug turns it red?** Name a plausible mistake a future change could
-   make. "Someone renames a mock" or "someone edits an applied migration" is
-   not an answer.
-2. **What is the seam?** One of the homes below. Not a private helper, not
-   the call shape between two of our own modules.
-3. **Where do the expected values come from?** A worked example, a literal
-   you computed by hand, the spec, an identity that must hold (debits =
-   credits). Never the same formula the code uses.
+1. Which bug turns it red? Name a plausible mistake a future change could make. "Someone renames a mock" or "someone edits an applied migration" is not an answer.
+2. What is the seam? One of the homes below. Not a private helper, not the call shape between two of our modules.
+3. Where do the expected values come from? A worked example, a literal computed by hand, the spec, or an identity that must hold (debits = credits). Never the formula the code uses.
 
-If you cannot answer all three, the test is a **scratch proof**: it showed you
-your change works, and it goes in your scratchpad or the run log
-(`.ai/runs/`), not the repo. That is fine. A proof you needed once is not a
-regression guard.
+If you cannot answer all three, the test is a scratch proof. Keep it in your scratchpad or `.ai/runs/`, not the repo.
 
 ## Where a check lives
 
-| What you are protecting | Home | Runs |
-|---|---|---|
-| A decision, calculation, parser, plan | **Pure core** test next to the code (`foo.ts` → `foo.test.ts`) | every `pnpm test` |
-| Anything whose truth is in Postgres: posting, RLS, triggers, RPC results, ordering | **Database test**: `apps/erp/test/database/**` (vitest + `databaseTest`) or `packages/database/supabase/tests/*.test.sql` | local database only |
-| A structural rule across many files ("every migration…", "no file imports…") | **Conformance check** in `packages/checks` | `pnpm test` (`@carbon/checks`) |
-| A user flow across pages | **Browser playbook** via `/test`, cached in `.ai/playbooks/` | by hand / agents |
-| "My change works" | **Scratch** | never committed |
+- A decision, calculation, parser or plan: a pure core test beside the code (`foo.ts` → `foo.test.ts`).
+- Anything whose truth is in Postgres (posting, RLS, triggers, RPC results, ordering): an integration test in `tests/integration/**` (vitest) or `tests/integration/sql/*.test.sql`.
+- A structural rule across many files ("every migration…", "no file imports…"): a conformance check in `ci/checks`.
+- A user flow across pages: an e2e test in `tests/e2e/<module>/*.e2e.ts`. Run the ones your change reaches before you open a PR (`AGENTS.md`). CI runs them only when asked: `/e2e` on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
+- "My change works": scratch, never committed. Driving the app with `/test` is scratch too.
 
-`packages/checks` is the only place a test may read source or migration text.
-Anywhere else, a regex over a `.sql` or `.ts` file is a change detector: an
-applied migration never changes, and a later migration can redefine the
-object while the test stays green.
+## Do
 
-## The house style
-
-**Pull the decision out, test it by value.** Glue (load → decide → write)
-gets its decision extracted into a pure function that returns plain data,
-and the test asserts that data. The glue itself is covered by typecheck and
-the database test or flow that uses it.
-
-```ts
-// packages/ee/src/oee/engine.test.ts
-it("inserts a closed event for a run that starts and ends in one sync", () => {
-  const result = planMachineTime(
-    base({
-      changes: [
-        { state: "Running", changedAt: t("10:00:00") },
-        { state: "Idle", changedAt: t("10:30:00") }
-      ]
-    })
-  );
-  expect(result.writes).toEqual([
-    {
-      kind: "insertMachineEvent",
-      jobOperationId: "A",
-      startTime: t("10:00:00"),
-      endTime: t("10:30:00")
-    }
-  ]);
-});
-```
-
-Other good models: `getJournalPostingDecision` in
-`packages/jobs/.../accounting-sync-operations.test.ts`, `decideJobStep` in
-`tasks/assembler-client.test.ts`, `supersession-pick.test.ts`.
-
-**One fixture builder per file, with overrides.** `base({ ...overrides })`
-holds the valid default; each test states only what differs. Never paste the
-same 30-line literal into six tests.
-
-**A table for inputs that hit one branch, an `it` per branch.**
-
-```ts
-it.each([undefined, null, Number.NaN, 12.34])(
-  "rejects absent or ambiguous bare-number value %s",
-  (value) => expect(parseVerifiedRampMinorAmount(value, "Amount").ok).toBe(false)
-);
-```
-
-**Names are behaviour sentences.** "closes the open event when the machine
-goes idle". Not "works", not "handles X correctly", not "regression for
-#1234". The name must match what the test asserts.
-
-**Assert the whole result.** `toEqual` on the returned value catches the
-field you forgot. `toBeDefined()`, `toBeTruthy()` and `typeof x ===
-"function"` prove almost nothing.
-
-**Expected values are literals or identities.** `toBe(15)`, not
-`toBe(items.reduce(...))`. For money, a worked example in the comment is
-better than a computed expectation (`lease-liabilities.test.ts` starts from
-the spec's example and checks maturity − interest = liability).
-
-**Test a shared rule once, where it lives.** A label fallback in
-`core/card-charge-source.ts` is tested there, not again in the QuickBooks,
-Xero and Rillet tests.
-
-**Don't pin copy.** UI text, descriptions and messages change for good
-reasons. Assert a string only when it is a contract (an API error code, a
-file name format, an external payload).
-
-**Comments say why the rule exists, in one line.** Not the history of the
-change, not which PR added it.
-
-**Size follows the logic.** A test file larger than the code it tests usually
-has duplicate cases or pasted setup. Look before adding more.
+- Write a test title as the rule it proves ("a line of another company is not found"), never as the mechanism. The titles of a module are its rule list: `vitest list` prints them.
+- Extract the decision of glue code (load → decide → write) into a pure function that returns plain data, and assert that data. Typecheck and the integration test or flow cover the glue.
+- Keep one fixture builder per file with overrides (`base({ ...overrides })`); each test states only what differs.
+- Use `it.each` for inputs that hit one branch, and one `it` per branch.
+- Name a test with a behaviour sentence that matches what it asserts: "closes the open event when the machine goes idle".
+- Assert the whole result with `toEqual`.
+- Write expected values as literals or identities (`toBe(15)`). For money, start from a worked example in a comment.
+- Test a shared rule once, where it lives, not again in every caller.
+- Assert a string only when it is a contract (an API error code, a file name format, an external payload).
+- Write one comment line on why the rule exists.
+- When a test file grows larger than the code it tests, look for duplicate cases or pasted setup first.
+- Test a component's rule by pulling it into a plain function (a `canSubmit`, say). Put interaction that must keep working in an e2e test.
+- Fix a bug red then green: reproduce it first, then ask the three questions. A bug in a decision gets a committed test at that seam. A wiring bug (a wrong argument, a missing `await`) is usually covered by typecheck or an integration test.
+- Put the proof of a fix (the failing run, then the passing one) in the commit message or the PR body's Evidence.
+- When a test breaks on a refactor that did not change behaviour, delete it or move it to the seam.
+- While you work, run `pnpm exec vitest run --sinceLastRun` in the package. Run the suite without it before you finish: it cannot see a file no test loaded.
 
 ## Mocks
 
-Stub only what a test process cannot reach:
+- Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure function and test it by value.
+- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
+- If the code needs the database, a job runner and Redis faked, extract the decision, or let an integration test cover it.
+- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the resulting state.
+- A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an import-graph problem. Import the smaller module, or fix the side effect at import time.
 
-- the network: stub global `fetch` (`core/oauth-refresh.test.ts`)
-- the clock: fake timers or an injected `now`
-- the filesystem: a temp dir
-- randomness: an injected seed
+## Integration tests
 
-Never mock a first-party module (`vi.mock("./x")`, `vi.mock("../x.service")`,
-`vi.mock("~/...")`). If the code needs the database, a job runner and Redis
-faked to be testable, extract the decision instead, or let a database test
-cover it. Asserting `toHaveBeenCalledWith` on our own collaborators pins the
-wiring and passes while the rule is wrong.
+- Import `test` and `expect` from `tests/helpers/test.ts`. Its fixtures (`db`, `connect`, `transaction`, `pg`, `client`, `company`, `otherCompany`, `as`, `companies`) are documented there.
+- When a case needs a value that may be missing, use `it.skipIf(!client)(…)` or a fixture that skips, or assert the value exists. Never `return` early. The run refuses to start without a database, so no test skips for that.
+- Make everything else by calling a builder in `tests/helpers` (`createProjectCompany(db)`, `createLease(db, {…})`): a plain function that takes the connection and returns what it made.
+- Start a company of your own from `insertCompany` (`tests/helpers/company.ts`).
+- Name every row with `testId()` or a company's `prefix`. The run's teardown (`tests/helpers/setup.ts`) removes the run's rows. Put back what a later test in the file needs (a shared fixture's setting).
+- Keep `tests/helpers/test.ts` and what it imports free of services, or `--changed` runs every integration test.
+- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real operations where you can.
+- Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger rows, balances, what the role may see).
+- Build every row a test needs, users and permissions too. CI migrates an empty database with no seed data.
+- To fail a write part-way through an operation, use `withRefusedWrites` (`tests/helpers/database.ts`).
+- Assert on your own company's rows. Files run in parallel against one database.
+- Give a file its own environment variables in Vitest's comment: `// @vitest-environment-options {"CARBON_EDITION":"enterprise"}` (`tests/helpers/environment.ts`).
+- Run code that opens its own transaction outside the `transaction` fixture. To run it with foreign keys and triggers off, use `connectWithoutTriggers(connect)`; to insert such rows, `withoutTriggers(db, …)`.
+- A test that changes its session (a temp table, a `SET`, a session advisory lock) opens its own connection with `connect`, or undoes the change.
+- Put back what a file stubs (`vi.unstubAllGlobals` in `afterAll`).
+- Wait on the database with `vi.waitUntil`. Wait for one connection to block on another with `waitUntilBlocked` (`tests/helpers/row-lock-race.ts`).
+- Assert sent Inngest events with `receivedEvents({ companyId })` and a failing send with `refusingEvents` (`tests/helpers/inngest-receiver.ts`).
+- Import the app as `~/…`. A package file it does not export is `@packages/…`, the MES app `@mes/…`, a shared helper `@tests/helpers/…`.
+- Put a test of MES code that writes in `tests/integration/mes`.
+- Put a file in the folder of the ERP module it tests (`tests/integration/inventory`), or in `mes`, `planning`, `integrations` or `platform`. A test that touches no database is a unit test beside its code.
+- Mark a test that creates or drops a trigger or policy `ALONE` in `tests/vitest.config.ts`.
+- Put what Postgres alone decides, row-level security above all, in `tests/integration/sql/*.test.sql`. A row it looks up belongs in `tests/integration/sql/setup.sql` or in the test.
+- Reach the code under test through imports. Add a file a test depends on without importing it (SQL, a config the stack reads) to `forceRerunTriggers` in `tests/vitest.config.ts`.
+- Run them with `crbn test --integration`, on a stack of its own; one file: `crbn test --integration -- <file>`. `--generate` also writes the database types and swagger from that stack. The stack's Postgres starts from a snapshot image of the migrated database, built when a migration, the authz rules or `init.sql` change; CI saves it from main (`.github/workflows/test-snapshot.yml`) and `crbn test --snapshot` builds it alone. On a pull request, CI posts the run's summary as one comment, edited by each run (`.github/workflows/integration-tests.yml`); the run's page lists every test.
+- Run the e2e tests with `crbn test --e2e` (`--headed` for a browser you watch). On macOS the browsers run on the Mac, which has a GPU; elsewhere in Playwright's image. Runs take turns on a machine (`takeMachineLock`) and size their workers to it (`getWorkerConcurrency`); `--workers` overrides. CI builds the apps once per run, or takes the build of the same files from the Actions cache, and its test machines start it with `--built` and run the test files dealt to each by their last times (`dealFiles`, `.github/workflows/browser-tests.yml`).
 
-A **stateful in-memory fake** at a data boundary is fine when it keeps rows,
-applies filters, and the assertions read the resulting state
-(`rules/sales/invoice-shipto.test.ts`, `accounting-master-sync-loop.test.ts`).
-A fake that replays a scripted queue of 18 responses in a fixed order is not:
-any reorder of queries breaks it, and it cannot catch a filtering bug.
+## Never
 
-Mocks that exist only so the module can be imported (`@lingui/core/macro`,
-`@carbon/env`, `@carbon/logger`) are an import-graph problem. Import the
-smaller module, or fix the side effect at import time. Don't copy the mock
-into the next file.
+- Never read source or migration text in a test outside `ci/checks`.
+- Never assert `toHaveBeenCalledWith` on our own collaborators.
+- Never write a fake that replays a scripted queue of responses in a fixed order.
+- Never use `toBeDefined()`, `toBeTruthy()` or `typeof x === "function"` as the assertion that matters.
+- Never paste the same long literal into several tests.
+- Never name a test "works", "handles X correctly" or "regression for #1234".
+- Never replace `React.useState`, mock the form kit, or grep rendered HTML for a library's markup.
+- Never edit a test that broke on a refactor until it passes again.
+- Never export another `test` from a fixture file, or `test.extend` for what a call can do.
+- Never write an `afterAll` that deletes rows.
+- Never hand-write an insert of `company`.
+- Never re-read a row the test just inserted as the proof.
+- Never drop or disable a trigger, and never run DDL on a shared table.
+- Never mock `@carbon/env`, write `process.env` in a test file, or `vi.stubEnv` what `@carbon/env` reads on load.
+- Never wait with a loop and a sleep.
+- Never mock `trigger` or the Inngest client.
+- Never import by a `../../../../` path or a computed path (``import(`./${name}`)``).
 
-## Component tests
+## Enforced by a check
 
-Test a component's rule by pulling it into a function (`deriveRows`,
-`canSubmit`) and testing that. A test that replaces `React.useState`, mocks
-the form kit, or greps rendered HTML for a library's markup tests the mocks.
-Interaction belongs in a browser playbook.
+- `test-reads-source`: no test reads `.sql`, `.ts` or `.tsx` text.
+- `test-mocks-own-module`: no `vi.mock` of a relative or `~/` path, a `@carbon/*` package, or an unresolved package.
+- `database-tests-home`: a test that needs a database lives in `tests/integration`.
+- `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
+- `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
+- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
+- `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
-## Database tests
+## Copy from
 
-- Use `databaseTest` and `connectLocalTestDatabase`
-  (`apps/erp/test/database/fixtures/local-database.ts`). `databaseTest` skips
-  cleanly with no local database; never `if (!client) return;` inside a test,
-  which turns green without running. Each fixture makes its own company, so
-  tests do not see each other's rows.
-- `connectLocalTestDatabase` is ONE connection with triggers suppressed. Two
-  `Promise.all` posts over it are serialized, so it cannot test a race: open a
-  second connection (`post-payment-concurrency.test.ts`). And with triggers off,
-  raw inserts can build states the app never produces; reach a state through
-  the real operations where you can.
-- Call the real operation (`postReceipt`, the RPC, an insert as a role) and
-  assert the business outcome (ledger rows, balances, what the role may see).
-  Re-reading a row the test itself just inserted proves nothing.
-- Build setup from the shared fixtures in `fixtures/`; add to them rather than
-  hand-building a company, item and location in each file.
-- Never gate on an opt-in env var (`RUN_X_DB_TESTS`) nobody sets. Gate on the
-  database being present, as `databaseTest` does.
-- Run: `SUPABASE_DB_URL=… pnpm --filter erp exec vitest run test/database/<file>`.
+- Decision tested by value: `planMachineTime` in `packages/ee/src/oee/engine.test.ts`.
+- More: `getJournalPostingDecision` (`accounting-sync-operations.test.ts`), `decideJobStep` (`assembler-client.test.ts`), `apps/erp/app/modules/inventory/supersession-pick.test.ts`.
+- `it.each` over one branch: `parseVerifiedRampMinorAmount` in `packages/ee/src/ramp/lib/__tests__/money.test.ts`.
+- Worked money example: `apps/erp/app/modules/accounting/lease-liabilities.test.ts`.
+- Stubbed `fetch`: `packages/ee/src/accounting/core/oauth-refresh.test.ts`.
+- Stateful fake: `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
 
-## Bug fixes
+## See also
 
-Reproduce the bug first, red then green. Then ask the three questions. A bug
-in a decision gets a committed test at that decision's seam. A wiring bug (a
-wrong argument passed between two of our modules, a missing `await`) usually
-has no honest committed test: typecheck or the database test covers it.
-Record the proof in the run log and say so in the commit message.
-
-## When a test breaks on a refactor
-
-If behaviour did not change, the test was pinned to the implementation.
-Delete it or move it to the seam. Don't edit it until it passes again.
-
-## Enforced
-
-`packages/checks` flags, outside its own directory:
-
-- `test-reads-source`: a test reading `.sql`, `.ts` or `.tsx` files as text
-- `test-mocks-own-module`: `vi.mock` / `vi.doMock` of a relative or `~/` path
-
-Existing cases sit in the baseline. Don't add new ones.
+- `.github/workflows/integration-tests.yml` and `packages/dev/src/commands/test.ts` (how CI and `crbn test` run the suites)
+- `.claude/skills/test-driven-development/SKILL.md`, `tests/e2e/README.md`

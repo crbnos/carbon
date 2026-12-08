@@ -30,17 +30,18 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
+import { formatPercent } from "@carbon/utils/format";
 import {
-  formatPercent,
   netInvestmentExceedsFairValue,
-  type RentalBillingCycle,
   salesTypeRequirementError
-} from "@carbon/utils";
+} from "@carbon/utils/lessor-lease";
+import type { RentalBillingCycle } from "@carbon/utils/rental-periods";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { LuCircleCheck, LuCircleMinus, LuTriangleAlert } from "react-icons/lu";
 import { Select, Submit, TextArea } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCompanyToday, useCurrencyDecimals, useUser } from "~/hooks";
 import { path } from "~/utils/path";
 import {
@@ -57,7 +58,6 @@ import {
   previewLeaseClassification,
   readLeaseClassification
 } from "../../sales.utils";
-import RentalMoney from "./RentalMoney";
 import type {
   RentalAgreement,
   RentalAgreementLine,
@@ -488,13 +488,12 @@ function NetInvestmentAboveFairValue({
       <AlertDescription>
         <Trans>
           Discounted at the agreement's rate, the payments and residual are
-          worth{" "}
-          <RentalMoney value={netInvestment} currencyCode={currencyCode} />,
-          more than the unit's fair value of{" "}
-          <RentalMoney value={fairValue} currencyCode={currencyCode} />. A lease
-          is valued at the rate implicit in it, so this would book lease revenue
-          above what the unit is worth. Raise the discount rate, or check the
-          fair value.
+          worth <Money value={netInvestment} currency={currencyCode} />, more
+          than the unit's fair value of{" "}
+          <Money value={fairValue} currency={currencyCode} />. A lease is valued
+          at the rate implicit in it, so this would book lease revenue above
+          what the unit is worth. Raise the discount rate, or check the fair
+          value.
         </Trans>
       </AlertDescription>
     </Alert>
@@ -604,28 +603,19 @@ export function LeaseClassificationPanel({
             <p className="text-muted-foreground">
               <Trans>PV of Payments</Trans>
             </p>
-            <RentalMoney
-              value={record.pv.pvPayments}
-              currencyCode={currencyCode}
-            />
+            <Money value={record.pv.pvPayments} currency={currencyCode} />
           </div>
           <div>
             <p className="text-muted-foreground">
               <Trans>PV of Residual</Trans>
             </p>
-            <RentalMoney
-              value={record.pv.pvResidual}
-              currencyCode={currencyCode}
-            />
+            <Money value={record.pv.pvResidual} currency={currencyCode} />
           </div>
           <div>
             <p className="text-muted-foreground">
               <Trans>Net Investment</Trans>
             </p>
-            <RentalMoney
-              value={record.pv.netInvestment}
-              currencyCode={currencyCode}
-            />
+            <Money value={record.pv.netInvestment} currency={currencyCode} />
           </div>
         </div>
       )}
@@ -897,20 +887,14 @@ export function RentalCommencementPreview({
                       {row.debit === null ? (
                         ""
                       ) : (
-                        <RentalMoney
-                          value={row.debit}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={row.debit} currency={currencyCode} />
                       )}
                     </Td>
                     <Td className="text-right">
                       {row.credit === null ? (
                         ""
                       ) : (
-                        <RentalMoney
-                          value={row.credit}
-                          currencyCode={currencyCode}
-                        />
+                        <Money value={row.credit} currency={currencyCode} />
                       )}
                     </Td>
                   </Tr>
@@ -926,9 +910,9 @@ export function RentalCommencementPreview({
               <p className="text-xs text-muted-foreground">
                 <Trans>
                   Selling profit:{" "}
-                  <RentalMoney
+                  <Money
                     value={preview.sellingProfit}
-                    currencyCode={currencyCode}
+                    currency={currencyCode}
                   />
                 </Trans>
               </p>

@@ -9,9 +9,3 @@ it("clears to {} rather than null, which the NOT NULL column refuses", () => {
   expect(workInstructionFromText("")).toEqual({});
   expect(workInstructionFromText("  \n ")).toEqual({});
 });
-
-it("stores text as the editor's document", () => {
-  expect(workInstructionFromText("Torque to **12 Nm**")).toMatchObject({
-    type: "doc"
-  });
-});

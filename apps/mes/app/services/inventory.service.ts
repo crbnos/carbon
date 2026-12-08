@@ -14,18 +14,18 @@ import type {
   DocumentTemplateType
 } from "@carbon/documents/template";
 import { toDocumentTemplate } from "@carbon/documents/template";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 import {
   buildFlow,
   buildLaneBoard,
   buildLineFeedRows,
   buildStationBoard,
   summarizeLanes
-} from "~/services/line-feed";
+} from "#/services/line-feed";
 import type { SuggestedAllocationLot } from "./allocation";
 import { greedyFillAllocation, sortLotsByPickMethod } from "./allocation";
 
@@ -654,10 +654,12 @@ export async function getPickedTrackedEntitiesForMaterial(
   return [...byEntity.values()];
 }
 
-// Thin wrapper over the post-inventory-adjustment operation — the same
-// unified write path the ERP uses. It books the item ledger, cost layers, and
-// the GL journal (Provisional before the accounting cutover, Posted after) in
-// one transaction, and owns the insufficient-quantity guard.
+/**
+ * Thin wrapper over the post-inventory-adjustment operation — the same
+ * unified write path the ERP uses. It books the item ledger, cost layers, and
+ * the GL journal (Provisional before the accounting cutover, Posted after) in
+ * one transaction, and owns the insufficient-quantity guard.
+ */
 export async function insertManualInventoryAdjustment(
   client: SupabaseClient<Database>,
   inventoryAdjustment: z.infer<typeof inventoryAdjustmentValidator> & {

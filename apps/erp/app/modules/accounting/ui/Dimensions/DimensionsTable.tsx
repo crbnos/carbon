@@ -21,6 +21,7 @@ import { usePermissions, useUrlParams } from "~/hooks";
 import { path } from "~/utils/path";
 import { dimensionEntityTypes } from "../../accounting.models";
 import type { Dimension } from "../../types";
+import { dimensionEntityTypeLabels } from "./entityTypeLabels";
 
 type DimensionsTableProps = {
   data: Dimension[];
@@ -53,13 +54,18 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
       {
         accessorKey: "entityType",
         header: t`Entity Type`,
-        cell: (item) => <Enumerable value={item.getValue<string>()} />,
+        cell: ({ row }) => (
+          <Enumerable
+            value={t(dimensionEntityTypeLabels[row.original.entityType])}
+          />
+        ),
         meta: {
           mobile: "P3",
+          exportValue: (row) => t(dimensionEntityTypeLabels[row.entityType]),
           filter: {
             type: "static",
             options: dimensionEntityTypes.map((v) => ({
-              label: <Enumerable value={v} />,
+              label: <Enumerable value={t(dimensionEntityTypeLabels[v])} />,
               value: v
             }))
           },
@@ -106,7 +112,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("update", "accounting")}
+            disabled={!permissions.has({ "accounting.dimensions": "Edit" })}
             onClick={() => {
               navigate(`${path.to.dimension(row.id)}?${params.toString()}`);
             }}
@@ -116,7 +122,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.can("delete", "accounting")}
+            disabled={!permissions.has({ "accounting.dimensions": "Full" })}
             onClick={() => {
               navigate(
                 `${path.to.deleteDimension(row.id)}?${params.toString()}`
@@ -139,7 +145,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.can("create", "accounting") && (
+        permissions.has({ "accounting.dimensions": "Create" }) && (
           <New label={t`Dimension`} to={`new?${params.toString()}`} />
         )
       }

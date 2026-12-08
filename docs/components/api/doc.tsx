@@ -28,7 +28,11 @@ export function DocEyebrow({ children }: { children: ReactNode }) {
 }
 
 export function DocTitle({ children }: { children: ReactNode }) {
-  return <h1 className="m-0 mt-2 text-ed-32 font-semibold tracking-tight leading-[120%] text-ed-ink">{children}</h1>;
+  return (
+    <h1 className="m-0 mt-2 text-ed-32 font-semibold tracking-tight leading-[120%] text-ed-ink">
+      {children}
+    </h1>
+  );
 }
 
 export function Lead({ children }: { children: ReactNode }) {
@@ -51,7 +55,11 @@ export function H2({ children, id }: { children: ReactNode; id?: string }) {
 }
 
 export function P({ children }: { children: ReactNode }) {
-  return <p className="m-0 mt-3 text-ed-15 leading-[170%] text-ed-ink/82">{children}</p>;
+  return (
+    <p className="m-0 mt-3 text-ed-15 leading-[170%] text-ed-ink/82">
+      {children}
+    </p>
+  );
 }
 
 export function Code({ children }: { children: ReactNode }) {
@@ -101,7 +109,13 @@ export function Prose({ text }: { text: string }) {
   );
 }
 
-export function DocLink({ href, children }: { href: string; children: ReactNode }) {
+export function DocLink({
+  href,
+  children
+}: {
+  href: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={href}
@@ -112,24 +126,45 @@ export function DocLink({ href, children }: { href: string; children: ReactNode 
   );
 }
 
-export function Warn({ title, children }: { title: string; children: ReactNode }) {
+export function Warn({
+  title,
+  children
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className="my-[18px] rounded-xl border border-ed-amber-stroke bg-[#FFF8EC] px-4 py-[13px]">
       <p className="m-0 text-ed-14 font-semi text-[#8a5a1f]">{title}</p>
-      <p className="m-0 mt-1 text-ed-14 leading-[155%] text-ed-ink/78">{children}</p>
+      <p className="m-0 mt-1 text-ed-14 leading-[155%] text-ed-ink/78">
+        {children}
+      </p>
     </div>
   );
 }
 
 export function Table({ children }: { children: ReactNode }) {
   return (
-    <div className="my-[18px] overflow-hidden rounded-[10px] border border-ed-warm-300">{children}</div>
+    <div className="my-[18px] overflow-hidden rounded-[10px] border border-ed-warm-300">
+      {children}
+    </div>
   );
 }
 
-export function Row({ cells, cols, head = false }: { cells: ReactNode[]; cols: string; head?: boolean }) {
+export function Row({
+  cells,
+  cols,
+  head = false
+}: {
+  cells: ReactNode[];
+  cols: string;
+  head?: boolean;
+}) {
   return (
-    <div className="grid border-t border-ed-warm-300 first:border-t-0" style={{ gridTemplateColumns: cols }}>
+    <div
+      className="grid border-t border-ed-warm-300 first:border-t-0"
+      style={{ gridTemplateColumns: cols }}
+    >
       {cells.map((c, i) => (
         <div
           key={i}

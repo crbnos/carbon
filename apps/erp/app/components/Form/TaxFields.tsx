@@ -8,14 +8,13 @@
 // is exactly what left Tax Amount padded while the Shipping field beside it
 // wasn't. Any currency field must come from ./CurrencyNumber.
 
-import type { TaxPair } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
+import type { TaxPair } from "@carbon/utils/tax";
 import {
-  INPUT_FORMAT,
-  INPUT_STEP,
   taxableBase,
   taxPairFromAmount,
   taxPairFromPercent
-} from "@carbon/utils";
+} from "@carbon/utils/tax";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import { NumberControlled } from "./CurrencyNumber";

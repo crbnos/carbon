@@ -4,13 +4,13 @@
 
 import "./global.css";
 import "./editorial.css";
+import { faviconLinks } from "@carbon/utils/favicon";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { ScrollToTop } from "@/components/scroll-to-top";
 import { SiteFooter } from "@/components/site-footer";
-import { faviconLinks } from "@carbon/utils/favicon";
 import { ogImage, SEO, SITE } from "@/lib/seo";
 
 // next/font self-hosts Archivo + JetBrains Mono at build time: no render-blocking request

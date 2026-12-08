@@ -5,7 +5,7 @@
 /**
  * The best guesses for a slice of unattributed machine time: the operations
  * that ran on the same work center on the days it touches. Pure, so it is
- * tested without a database (`apps/erp/test/machine-time-suggestions.ee.test.ts`).
+ * tested without a database (`apps/erp/app/modules/production/ui/MachineTime/machine-time-suggestions.ee.test.ts`).
  *
  * Instants are compared as epoch milliseconds, which is safe for absolute
  * instants (`.claude/rules/date-handling.md` → Narrow exception).

@@ -69,7 +69,10 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { Edition, getClientIp, redirect } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { getClientIp } from "@carbon/utils/headers";
+import { redirect } from "@carbon/utils/redirect";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   browserSupportsWebAuthn,
@@ -648,6 +651,7 @@ export default function LoginRoute() {
         ) : (
           <ValidatedForm
             fetcher={fetcher}
+            data-testid={getTestId("form", "login")}
             validator={magicLinkValidator}
             defaultValues={{ redirectTo, email: emailParam }}
             method="post"

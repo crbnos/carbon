@@ -19,10 +19,11 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  Tr
+  Tr,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
 import { LuCalculator, LuExternalLink } from "react-icons/lu";
 import { Link } from "react-router";
@@ -50,8 +51,10 @@ const STEP_BADGE: Record<
 const HEAD_CELL =
   "text-xs uppercase tracking-wide text-muted-foreground whitespace-nowrap";
 
-// True when anything beyond the base price moved the price — an override,
-// a pricing rule or a configuration price.
+/**
+ * True when anything beyond the base price moved the price — an override,
+ * a pricing rule or a configuration price.
+ */
 export function hasPriceAdjustments(
   trace: PriceTraceStep[] | null | undefined
 ) {
@@ -122,7 +125,9 @@ export function PriceTraceTable({
     rate: true,
     currency: currencyCode
   });
-  const format = (value: number) => currencyFormatter.format(value);
+  const format = (value: number) => (
+    <MoneyText value={value} formatter={currencyFormatter} rate />
+  );
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
@@ -209,7 +214,7 @@ export function DeltaPill({
   format
 }: {
   value: number | undefined;
-  format: (value: number) => string;
+  format: (value: number) => ReactNode;
 }) {
   if (value === undefined || value === 0) {
     return <span className="text-sm text-muted-foreground">—</span>;

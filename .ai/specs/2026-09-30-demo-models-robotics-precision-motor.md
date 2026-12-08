@@ -91,7 +91,7 @@ nameplate (`NPL-SS-STD`). Tools `TL-ARBOR-PRESS`, `TL-BAL-MANDREL`.
 
 Delete `robot-arm`, `extruder-toolhead`, `ev-drive-unit` `.glb` + `.graph.json`. With no
 third-party model left, `ATTRIBUTION.md` becomes a short note that every bundled model is
-original generated work (with the bake settings). Update `.claude/rules/onboarding-company-templates.md`
+original generated work (with the bake settings). Update `packages/database/src/datasets/docs/onboarding-company-templates.md`
 (CAD paragraph) and mark the 2026-08-20 plan superseded.
 
 ### Design Decisions

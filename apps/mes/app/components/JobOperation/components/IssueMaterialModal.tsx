@@ -43,14 +43,11 @@ import {
   TabsTrigger,
   toast
 } from "@carbon/react";
-import {
-  formatDate,
-  getItemReadableId,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  SCALE_FORMAT,
-  type Violation
-} from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT, INPUT_STEP, SCALE_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId } from "@carbon/utils/items";
+import type { Violation } from "@carbon/utils/rules";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
@@ -67,16 +64,16 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   getIssueLotsForItem,
   SuggestedAllocationLot
-} from "~/services/inventory.service";
-import { issueValidator } from "~/services/models";
-import type { JobMaterial, TrackedInput } from "~/services/types";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { parseTravelerCode } from "~/utils/traveler";
+} from "#/services/inventory.service";
+import { issueValidator } from "#/services/models";
+import type { JobMaterial, TrackedInput } from "#/services/types";
+import { useItems } from "#/stores";
+import { path } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
 import { ShortStockBadge } from "./Materials";
 import { ScrapEntityModal } from "./ScrapEntityModal";
 import type { ScrappableEntity } from "./ScrapTab";
@@ -135,6 +132,9 @@ type IssueMaterialModalProps = {
   // The parent unit is complete at this operation (a finished unit looked
   // back at): nothing is issued to it, but its parts can still be unconsumed.
   issueBlocked?: boolean;
+  // Why it is blocked: the parent unit is on hold for an open quality issue,
+  // not complete here. Changes the notice's title only.
+  parentOnHold?: boolean;
   // Assembly view only: the step + 1-based unit the operator is on, stamped onto the
   // consume so issued quantities can be attributed per-unit/per-step even for a batch
   // parent (where all units share one lot entity). Omitted by the operation view.
@@ -179,6 +179,7 @@ function IssueMaterialBody({
   parentId,
   parentIdIsSerialized,
   issueBlocked = false,
+  parentOnHold = false,
   jobOperationStepId,
   unitNumber,
   trackedInputs = [],
@@ -308,6 +309,13 @@ function IssueMaterialBody({
     trackingType === "Batch" ? selectedItemId : undefined,
     operationId
   );
+  // The lots a number is checked against, not here yet: a number scanned
+  // before they arrive (a scanner is faster than the list) has no verdict
+  // yet, and Issue waits for them.
+  const lotsLoading =
+    Boolean(selectedItemId) &&
+    ((trackingType === "Serial" && serialNumbers?.data === undefined) ||
+      (trackingType === "Batch" && batchNumbers?.data === undefined));
   const batchOptions = useMemo(() => {
     return (
       batchNumbers?.data
@@ -701,10 +709,11 @@ function IssueMaterialBody({
       setActiveTab("select");
     }
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: seeds once, when the async reads land
   useEffect(() => {
     if (!hasSeededSuggestionRef.current) seedSelection();
+    // oxlint-disable-next-line react/exhaustive-deps -- seeds once, when the async reads land
   }, [
+    // oxlint-disable-next-line react/exhaustive-deps -- seeds once, when the async reads land
     seedAllocation,
     trackingType,
     selectedBatchNumbers,
@@ -819,6 +828,7 @@ function IssueMaterialBody({
         (sn, i) => sn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate serial number";
+      if (lotsLoading) return null;
       const isValid = serialOptions.some((opt) => opt.value === value);
       if (!isValid) {
         const sn = serialNumbers?.data?.find((s) => s.id === value);
@@ -827,7 +837,7 @@ function IssueMaterialBody({
       }
       return null;
     },
-    [selectedSerialNumbers, serialOptions, serialNumbers?.data]
+    [selectedSerialNumbers, serialOptions, serialNumbers?.data, lotsLoading]
   );
 
   const validateBatchNumber = useCallback(
@@ -837,6 +847,7 @@ function IssueMaterialBody({
         (bn, i) => bn.id === value && i !== index
       );
       if (isDuplicate) return "Duplicate batch number";
+      if (lotsLoading) return null;
       const batchOption = batchOptions.find((opt) => opt.value === value);
       if (!batchOption) {
         const bn = batchNumbers?.data?.find((b) => b.id === value);
@@ -848,7 +859,7 @@ function IssueMaterialBody({
         return `Quantity cannot exceed available quantity (${batchOption.availableQuantity})`;
       return null;
     },
-    [selectedBatchNumbers, batchOptions, batchNumbers?.data]
+    [selectedBatchNumbers, batchOptions, batchNumbers?.data, lotsLoading]
   );
 
   // Update functions for serial numbers
@@ -989,6 +1000,7 @@ function IssueMaterialBody({
         }));
         return false;
       }
+      if (lotsLoading) return true;
 
       const batchOption = batchOptions.find((opt) => opt.value === value);
       if (!batchOption) {
@@ -1026,7 +1038,7 @@ function IssueMaterialBody({
       });
       return true;
     },
-    [selectedBatchNumbers, batchOptions, updateBatchNumber]
+    [selectedBatchNumbers, batchOptions, updateBatchNumber, lotsLoading]
   );
 
   const toggleTrackedInput = useCallback((id: string) => {
@@ -1069,7 +1081,7 @@ function IssueMaterialBody({
 
   // Submit handlers
   const handleSubmitSerial = useCallback(() => {
-    if (issueBlocked) return;
+    if (issueBlocked || lotsLoading) return;
     if (!parentId) {
       toast.error("Parent tracking ID is required for serial tracked items.");
       return;
@@ -1107,9 +1119,12 @@ function IssueMaterialBody({
         ...(jobOperationStepId ? { jobOperationStepId } : {}),
         ...(unitNumber !== undefined ? { unitNumber } : {})
       };
+      // The route resolves the unit on this operation, so every unit issue
+      // names the operation, a material line's too.
       const payload = material?.id
         ? {
             materialId: material.id,
+            jobOperationId: operationId,
             parentTrackedEntityId: parentId,
             children: issueSerialNumbers.map((sn) => ({
               trackedEntityId: sn.id,
@@ -1139,6 +1154,7 @@ function IssueMaterialBody({
     }
   }, [
     issueBlocked,
+    lotsLoading,
     issueSerialNumbers,
     validateSerialNumber,
     parentId,
@@ -1154,7 +1170,7 @@ function IssueMaterialBody({
   ]);
 
   const handleSubmitBatch = useCallback(() => {
-    if (issueBlocked) return;
+    if (issueBlocked || lotsLoading) return;
     if (!batchId && !parentId) {
       toast.error("Parent tracking ID is required for batch tracked items.");
       return;
@@ -1205,6 +1221,7 @@ function IssueMaterialBody({
         : material?.id
           ? {
               materialId: material.id,
+              jobOperationId: operationId,
               parentTrackedEntityId: parentId,
               children: issueBatchNumbers.map((bn) => ({
                 trackedEntityId: bn.id,
@@ -1234,6 +1251,7 @@ function IssueMaterialBody({
     }
   }, [
     issueBlocked,
+    lotsLoading,
     issueBatchNumbers,
     validateBatchNumber,
     batchId,
@@ -1482,6 +1500,7 @@ function IssueMaterialBody({
         // services) - use ValidatedForm; the issue posting skips the
         // itemLedger for Non-Inventory items but still posts the WIP cost
         <ValidatedForm
+          data-testid={getTestId("form", "operation.issue")}
           key={inventoryMode}
           method="post"
           action={path.to.issue}
@@ -1633,7 +1652,11 @@ function IssueMaterialBody({
                 )}
               {issueBlocked && inventoryMode === "issue" && (
                 <Alert variant="warning">
-                  <AlertTitle>{t`This unit is complete here`}</AlertTitle>
+                  <AlertTitle>
+                    {parentOnHold
+                      ? t`This unit is on hold`
+                      : t`This unit is complete here`}
+                  </AlertTitle>
                   <AlertDescription>
                     {t`Pick an open unit to issue parts.`}
                   </AlertDescription>
@@ -1646,6 +1669,7 @@ function IssueMaterialBody({
               Cancel
             </Button>
             <Button
+              data-testid={getTestId("action", "submit")}
               type="submit"
               variant="primary"
               size="lg"
@@ -2323,7 +2347,11 @@ function IssueMaterialBody({
               )}
               {issueBlocked && activeTab !== "unconsume" && (
                 <Alert variant="warning">
-                  <AlertTitle>{t`This unit is complete here`}</AlertTitle>
+                  <AlertTitle>
+                    {parentOnHold
+                      ? t`This unit is on hold`
+                      : t`This unit is complete here`}
+                  </AlertTitle>
                   <AlertDescription>
                     {t`Pick an open unit to issue parts. Parts already in this unit can still be unconsumed.`}
                   </AlertDescription>
@@ -2371,10 +2399,11 @@ function IssueMaterialBody({
                     ? handleSubmitSerial
                     : handleSubmitBatch
                 }
-                isLoading={fetcher.state !== "idle"}
+                isLoading={fetcher.state !== "idle" || lotsLoading}
                 isDisabled={
                   issueBlocked ||
                   fetcher.state !== "idle" ||
+                  lotsLoading ||
                   !selectedItemId ||
                   isLoadingItem
                 }
@@ -2433,7 +2462,6 @@ function useSuggestedAllocation(args?: {
       ? `${args.itemId}:${args.locationId}:${args.quantity}:${args.operationId ?? ""}`
       : undefined;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on args identity
   useEffect(() => {
     if (args && key) {
       fetcher.load(
@@ -2445,6 +2473,7 @@ function useSuggestedAllocation(args?: {
         )
       );
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed on args identity
   }, [key]);
 
   return { data: fetcher.data?.data ?? [] };
@@ -2455,11 +2484,11 @@ function useSuggestedAllocation(args?: {
 function usePickedAllocation(jobMaterialId?: string) {
   const fetcher = useFetcher<{ data: SuggestedAllocationLot[]; error: null }>();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on jobMaterialId
   useEffect(() => {
     if (jobMaterialId) {
       fetcher.load(path.to.api.pickedAllocation(jobMaterialId));
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed on jobMaterialId
   }, [jobMaterialId]);
 
   return {

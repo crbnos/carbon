@@ -21,8 +21,10 @@ type OnboardingHubSummaryProps = {
   onDismiss?: () => void;
 };
 
-// Compact card shown on the ERP home screen while a hub is active, pointing at
-// the next step and linking into the full hub.
+/**
+ * Compact card shown on the ERP home screen while a hub is active, pointing at
+ * the next step and linking into the full hub.
+ */
 export function OnboardingHubSummary({
   label,
   done,
@@ -62,7 +64,7 @@ export function OnboardingHubSummary({
         <div className="mt-2 h-2 w-full max-w-md rounded-full bg-muted overflow-hidden">
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-500",
+              "h-full rounded-full transition-[width] duration-300 ease-out",
               done === total ? "bg-emerald-500" : "bg-primary"
             )}
             style={{ width: `${pct}%` }}

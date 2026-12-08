@@ -4,8 +4,8 @@
 
 import { fetchAllFromTable } from "@carbon/database";
 import { type LiveList, useLiveList } from "@carbon/query";
-import { useUser } from "~/hooks";
-import type { ListItem } from "~/types";
+import { useUser } from "#/hooks";
+import type { ListItem } from "#/types";
 
 export type Person = ListItem & { avatarUrl: string | null };
 

@@ -12,7 +12,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",
-    "lint": "biome lint --write ",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

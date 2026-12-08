@@ -765,7 +765,7 @@ it keeps running, and the row is the only thing reporting that.
 
 ## Doc debt
 
-~~`.claude/rules/company-backup-restore.md` describes the retired single
+~~`packages/jobs/src/backups/AGENTS.md` describes the retired single
 `.carbon.json.gz` NDJSON format.~~ **Done** (plan Task 21), and re-synced again by
 Task 27 for the correction pass.
 

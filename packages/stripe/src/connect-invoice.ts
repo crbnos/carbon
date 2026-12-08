@@ -8,7 +8,7 @@
 // `send-sales-invoice.server` re-export the pieces they used to define.
 
 import type { Database } from "@carbon/database";
-import { formatPercent } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 
 /**

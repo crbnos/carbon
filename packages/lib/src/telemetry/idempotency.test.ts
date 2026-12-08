@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { asJobSource, JOB_SOURCES } from "./events";
-import { __testing, workEventId } from "./idempotency";
+import { asJobSource } from "./events";
+import { workEventId } from "./idempotency";
 
 describe("workEventId", () => {
   const occurrence = {
@@ -13,14 +13,14 @@ describe("workEventId", () => {
     recordId: "job_1"
   };
 
-  it("is stable across calls, which is what makes a retry safe", () => {
-    expect(workEventId(occurrence)).toBe(workEventId(occurrence));
-  });
-
-  it("is a syntactically valid v5 UUID", () => {
-    expect(workEventId(occurrence)).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-    );
+  // RFC 4122 v5 ids, from Python's uuid.uuid5 over the same name. The long
+  // company id takes SHA-1 past one 64-byte block.
+  it.each([
+    [{}, "ed5d35b5-14a4-5a25-aca2-1226c8b4faaf"],
+    [{ discriminator: 2 }, "f8629cf1-868e-5bff-9592-1ac4490c4447"],
+    [{ companyId: "c".repeat(200) }, "330e2df8-de44-5c4b-88d1-d46386dfe382"]
+  ])("is the v5 UUID of the occurrence: %o", (overrides, id) => {
+    expect(workEventId({ ...occurrence, ...overrides })).toBe(id);
   });
 
   it("separates companies, so one tenant cannot collide with another", () => {
@@ -59,30 +59,6 @@ describe("workEventId", () => {
       workEventId({ ...occurrence, recordId: "job_12" })
     );
   });
-
-  it("computes SHA-1 correctly against the standard vectors", () => {
-    const hash = (text: string) =>
-      __testing.toHex(__testing.sha1(new TextEncoder().encode(text)));
-    expect(hash("")).toBe("da39a3ee5e6b4b0d3255bfef95601890afd80709");
-    expect(hash("abc")).toBe("a9993e364706816aba3e25717850c26c9cd0d89d");
-    expect(
-      hash("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")
-    ).toBe("84983e441c3bd26ebaae4aa1f95129e5e54670f1");
-    // Multi-block: crosses the 64-byte boundary and exercises the length field.
-    expect(hash("a".repeat(1000))).toBe(
-      "291e9a6c66994949b57ba5e650361e98fc36b1ba"
-    );
-  });
-
-  it("matches the RFC 4122 §A worked example, so the hash is a real v5", () => {
-    // The canonical DNS namespace and name from the RFC's own test vector.
-    expect(
-      __testing.uuidv5(
-        "www.example.org",
-        "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
-      )
-    ).toBe("74738ff5-5367-5958-9aee-98fffdcd1876");
-  });
 });
 
 describe("asJobSource", () => {
@@ -97,21 +73,5 @@ describe("asJobSource", () => {
     for (const bad of ["banana", "", null, undefined, 7, {}, ["erp"]]) {
       expect(asJobSource(bad)).toBe("unknown");
     }
-  });
-
-  it("keeps the runtime list and the type in step", () => {
-    // A source added to the union but not the array would silently narrow to
-    // "unknown" at runtime; deriving the type from the array makes that
-    // impossible, and this pins the array itself.
-    expect([...JOB_SOURCES]).toEqual([
-      "erp",
-      "bulk",
-      "mrp",
-      "salesOrder",
-      "kanban",
-      "api",
-      "workflow",
-      "unknown"
-    ]);
   });
 });

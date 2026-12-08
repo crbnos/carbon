@@ -5,7 +5,7 @@
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import { Input, Status } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo, useState } from "react";

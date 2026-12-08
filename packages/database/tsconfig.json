@@ -1,5 +1,5 @@
 {
-  "exclude": ["node_modules"],
   "extends": "@carbon/config/tsconfig/base.json",
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/swagger-docs-schema.ts"]
 }

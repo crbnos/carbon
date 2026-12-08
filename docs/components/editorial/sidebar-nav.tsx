@@ -13,7 +13,8 @@ function getScrollParent(el: HTMLElement | null): HTMLElement | null {
   let p = el?.parentElement ?? null;
   while (p) {
     const oy = getComputedStyle(p).overflowY;
-    if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight)
+      return p;
     p = p.parentElement;
   }
   return null;
@@ -27,7 +28,11 @@ interface SidebarNavProps {
 
 // Show only the active flow's chapters; `chapterIdx` stays the GLOBAL index so it
 // keeps addressing the right body/scroll position in the flat chapter list.
-export function SidebarNav({ chapters, active, onActiveChange }: SidebarNavProps) {
+export function SidebarNav({
+  chapters,
+  active,
+  onActiveChange
+}: SidebarNavProps) {
   const activeFlow = chapters[active.chapter]?.flow;
   const visible = activeFlow ? chaptersInFlow(chapters, activeFlow) : [];
 
@@ -44,9 +49,15 @@ export function SidebarNav({ chapters, active, onActiveChange }: SidebarNavProps
     const sr = scroller.getBoundingClientRect();
     const PAD = 28;
     if (er.top < sr.top + PAD) {
-      scroller.scrollTo({ top: scroller.scrollTop - (sr.top + PAD - er.top), behavior: "smooth" });
+      scroller.scrollTo({
+        top: scroller.scrollTop - (sr.top + PAD - er.top),
+        behavior: "smooth"
+      });
     } else if (er.bottom > sr.bottom - PAD) {
-      scroller.scrollTo({ top: scroller.scrollTop + (er.bottom - sr.bottom + PAD), behavior: "smooth" });
+      scroller.scrollTo({
+        top: scroller.scrollTop + (er.bottom - sr.bottom + PAD),
+        behavior: "smooth"
+      });
     }
   }, [active.chapter, active.item]);
 
@@ -64,13 +75,16 @@ export function SidebarNav({ chapters, active, onActiveChange }: SidebarNavProps
           </div>
           <div className="mt-6 flex flex-col gap-3">
             {chapter.items.map((item, itemIdx) => {
-              const isActive = active.chapter === chapterIdx && active.item === itemIdx;
+              const isActive =
+                active.chapter === chapterIdx && active.item === itemIdx;
               return (
                 <button
                   key={item.id}
                   ref={isActive ? activeRef : undefined}
                   type="button"
-                  onClick={() => onActiveChange({ chapter: chapterIdx, item: itemIdx })}
+                  onClick={() =>
+                    onActiveChange({ chapter: chapterIdx, item: itemIdx })
+                  }
                   className="flex gap-3.5 text-left cursor-pointer bg-transparent border-none p-0 items-center"
                 >
                   <div

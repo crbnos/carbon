@@ -16,7 +16,7 @@ services:
           # host several worktree stacks at once (limits are ceilings, not
           # reservations — idle usage is far below them). Override any of these
           # per worktree via MEM_*/CPU_* in that worktree's .env.
-          memory: ${MEM_POSTGRES:-1g}
+          memory: ${MEM_POSTGRES:-4g}
           cpus: ${CPU_POSTGRES:-2}
     networks:
       default:
@@ -57,7 +57,12 @@ services:
       - -c
       - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-64MB}
       - -c
-      - max_connections=${PG_MAX_CONNECTIONS:-100}
+      - max_connections=${PG_MAX_CONNECTIONS:-200}
+      # See docker-compose.shared.yml: company deletes lock hundreds of tables.
+      # The lock table is this times max_connections; 512 × 200 is the size
+      # that held a full concurrent run.
+      - -c
+      - max_locks_per_transaction=512
       - -c
       - fsync=off
       - -c

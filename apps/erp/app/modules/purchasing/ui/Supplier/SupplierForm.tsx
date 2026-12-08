@@ -16,6 +16,7 @@ import {
   ModalCardTitle,
   toast
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { Fragment, useEffect, useRef } from "react";
@@ -27,6 +28,7 @@ import {
   Employee,
   Hidden,
   Input,
+  PartNumberDisplay,
   SequenceOrCustomId,
   Submit,
   SupplierContact,
@@ -112,8 +114,8 @@ const SupplierForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "purchasing")
-    : !permissions.can("create", "purchasing");
+    ? !permissions.has({ "purchasing.suppliers": "Edit" })
+    : !permissions.has({ "purchasing.suppliers": "Create" });
 
   const Wrapper = type === "card" ? "div" : Fragment;
 
@@ -126,6 +128,7 @@ const SupplierForm = ({
               key={initialValues.supplierStatus}
               method="post"
               action={isEditing ? undefined : path.to.newSupplier}
+              data-testid={getTestId("form", "supplier")}
               validator={
                 supplierApprovalRequired
                   ? supplierApprovalValidator
@@ -217,6 +220,13 @@ const SupplierForm = ({
                     </>
                   )}
                   <Currency name="currencyCode" label={t`Currency`} />
+                  <PartNumberDisplay
+                    party="supplier"
+                    name="partNumberDisplay"
+                    label={t`Part Numbers on Documents`}
+                    isOptional
+                    placeholder={t`Company default`}
+                  />
                   <Input name="website" label={t`Website`} />
 
                   {/* <EmailRecipients name="defaultCc" label={t`Default CC`} /> */}

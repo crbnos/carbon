@@ -3,30 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { remoteCreateKey } from "../../core/create-key";
 import { DEFAULT_SYNC_CONFIG } from "../../core/models";
-import { AccountingApiError } from "../../core/utils";
-import { buildXeroSyncConfig, XeroProvider } from "./provider";
+import { AccountingApiError, RatelimitError } from "../../core/utils";
+import { jsonResponse, xeroProvider } from "../provider-test-fixture";
+import { buildXeroSyncConfig, toXeroTaxRateOptions } from "./provider";
 
 const TENANT_ID = "tenant-1";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
-
-function makeProvider() {
-  return new XeroProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "token",
-    refreshToken: "refresh",
-    tenantId: TENANT_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG
-  });
-}
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -65,7 +48,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       jsonResponse({ TrackingCategories: [REGION_CATEGORY, ARCHIVED_CATEGORY] })
     );
 
-    const categories = await makeProvider().listTrackingCategories();
+    const categories = await xeroProvider().listTrackingCategories();
 
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "https://api.xero.com/api.xro/2.0/TrackingCategories"
@@ -80,7 +63,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
 
   it("returns [] on failure (forgiving settings-surface contract)", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
-    await expect(makeProvider().listTrackingCategories()).resolves.toEqual([]);
+    await expect(xeroProvider().listTrackingCategories()).resolves.toEqual([]);
   });
 
   it("creates a tracking option by NAME under a category (autoCreate)", async () => {
@@ -96,7 +79,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       })
     );
 
-    const created = await makeProvider().createTrackingOption(
+    const created = await xeroProvider().createTrackingOption(
       REGION_CATEGORY.TrackingCategoryID,
       "Boston"
     );
@@ -119,7 +102,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
     );
 
     await expect(
-      makeProvider().createTrackingOption(
+      xeroProvider().createTrackingOption(
         REGION_CATEGORY.TrackingCategoryID,
         "Boston"
       )
@@ -131,7 +114,7 @@ describe("XeroProvider tracking categories (dimensions)", () => {
       jsonResponse({ TrackingCategories: [REGION_CATEGORY, ARCHIVED_CATEGORY] })
     );
 
-    const targets = await makeProvider().journalDimensionTargets();
+    const targets = await xeroProvider().journalDimensionTargets();
     expect(targets).toEqual([
       {
         id: `tracking:${REGION_CATEGORY.TrackingCategoryID}`,
@@ -169,7 +152,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
 
     // Single page (fewer than 100) → one request.
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -218,7 +201,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
     expect(changes).toEqual([]);
   });
 
@@ -246,7 +229,7 @@ describe("XeroProvider.listChanges (SupportsIncrementalPull — payments)", () =
       })
     );
 
-    const { changes } = await makeProvider().listChanges({ since: SINCE });
+    const { changes } = await xeroProvider().listChanges({ since: SINCE });
 
     // Both statuses become payment changes; the DELETED one still carries its
     // invoice dependency so the sweep can resolve the local document mapping.
@@ -289,7 +272,7 @@ describe("buildXeroSyncConfig — payment force-enable (two-way)", () => {
   });
 
   it("exposes the forced payment config through a constructed provider's getSyncConfig", () => {
-    expect(makeProvider().getSyncConfig("payment")).toEqual({
+    expect(xeroProvider().getSyncConfig("payment")).toEqual({
       enabled: true,
       direction: "two-way",
       owner: "accounting"
@@ -356,7 +339,7 @@ describe("XeroProvider counterpart candidates", () => {
       })
     );
 
-    const candidates = await makeProvider().findRemoteCandidates("vendor", {
+    const candidates = await xeroProvider().findRemoteCandidates("vendor", {
       name: "Acme Tooling"
     });
 
@@ -371,7 +354,7 @@ describe("XeroProvider counterpart candidates", () => {
   it("escapes double quotes in the where filter", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
-    await makeProvider().findRemoteCandidates("customer", {
+    await xeroProvider().findRemoteCandidates("customer", {
       name: 'The "Big" Co'
     });
 
@@ -384,7 +367,7 @@ describe("XeroProvider counterpart candidates", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
     // Every one of these is ordinary in a counterparty name.
-    await makeProvider().findRemoteCandidates("vendor", {
+    await xeroProvider().findRemoteCandidates("vendor", {
       name: "Smith & Sons + Co #2"
     });
 
@@ -404,12 +387,12 @@ describe("XeroProvider counterpart candidates", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
 
     await expect(
-      makeProvider().findRemoteCandidates("vendor", { name: "Acme" })
+      xeroProvider().findRemoteCandidates("vendor", { name: "Acme" })
     ).rejects.toThrow();
   });
 
   it("does not call Xero without a name, or for an unsupported kind", async () => {
-    const provider = makeProvider();
+    const provider = xeroProvider();
 
     expect(
       await provider.findRemoteCandidates("vendor", { name: "  " })
@@ -432,7 +415,7 @@ describe("XeroProvider master-data enumeration", () => {
       })
     );
 
-    const ids = await makeProvider().listRemoteEntityIds("customer");
+    const ids = await xeroProvider().listRemoteEntityIds("customer");
 
     const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
     expect(url).toContain("where=IsCustomer==true");
@@ -444,7 +427,7 @@ describe("XeroProvider master-data enumeration", () => {
   it("uses the supplier filter for vendors", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Contacts: [] }));
 
-    await makeProvider().listRemoteEntityIds("vendor");
+    await xeroProvider().listRemoteEntityIds("vendor");
 
     const url = decodeURIComponent(String(fetchMock.mock.calls[0]?.[0]));
     expect(url).toContain("where=IsSupplier==true");
@@ -461,7 +444,7 @@ describe("XeroProvider master-data enumeration", () => {
       jsonResponse({ Contacts: [{ ContactID: "c-100", Name: "Last" }] })
     );
 
-    const ids = await makeProvider().listRemoteEntityIds("customer");
+    const ids = await xeroProvider().listRemoteEntityIds("customer");
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(decodeURIComponent(String(fetchMock.mock.calls[1]?.[0]))).toContain(
@@ -475,7 +458,7 @@ describe("XeroProvider master-data enumeration", () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
 
     await expect(
-      makeProvider().listRemoteEntityIds("customer")
+      xeroProvider().listRemoteEntityIds("customer")
     ).rejects.toThrow();
   });
 
@@ -493,8 +476,411 @@ describe("XeroProvider master-data enumeration", () => {
     );
 
     await expect(
-      makeProvider().listRemoteEntityIds("customer")
+      xeroProvider().listRemoteEntityIds("customer")
     ).rejects.toThrow(/refusing to import a partial list/);
     expect(fetchMock).toHaveBeenCalledTimes(100);
+  });
+});
+
+describe("XeroProvider tax rates", () => {
+  const OUTPUT2 = {
+    Name: "20% (VAT on Income)",
+    TaxType: "OUTPUT2",
+    ReportTaxType: "OUTPUT",
+    Status: "ACTIVE" as const,
+    EffectiveRate: 20,
+    CanApplyToRevenue: true,
+    CanApplyToExpenses: false
+  };
+  const INPUT2 = {
+    Name: "20% (VAT on Expenses)",
+    TaxType: "INPUT2",
+    ReportTaxType: "INPUT",
+    Status: "ACTIVE" as const,
+    EffectiveRate: 20,
+    CanApplyToRevenue: false,
+    CanApplyToExpenses: true
+  };
+  const DELETED = { ...OUTPUT2, TaxType: "TAX001", Status: "DELETED" as const };
+
+  it("lists the organisation's ACTIVE tax rates", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ TaxRates: [OUTPUT2, INPUT2, DELETED] })
+    );
+    const rates = await xeroProvider().listTaxRates();
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      "https://api.xero.com/api.xro/2.0/TaxRates"
+    );
+    expect(rates.map((r) => r.TaxType)).toEqual(["OUTPUT2", "INPUT2"]);
+  });
+
+  it("returns [] on failure (forgiving settings-surface contract)", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ Message: "boom" }, 500));
+    await expect(xeroProvider().listTaxRates()).resolves.toEqual([]);
+  });
+
+  it("offers a revenue rate for sales and an expense rate for purchases", () => {
+    expect(toXeroTaxRateOptions([OUTPUT2, INPUT2])).toMatchObject([
+      {
+        id: "OUTPUT2",
+        name: "20% (VAT on Income)",
+        rate: 0.2,
+        direction: "sales"
+      },
+      {
+        id: "INPUT2",
+        name: "20% (VAT on Expenses)",
+        rate: 0.2,
+        direction: "purchase"
+      }
+    ]);
+  });
+
+  it("carries ReportTaxType and the account classes the rate applies to", () => {
+    const [option] = toXeroTaxRateOptions([
+      {
+        ...INPUT2,
+        ReportTaxType: "INPUT",
+        CanApplyToAssets: true,
+        CanApplyToLiabilities: false
+      }
+    ]);
+    expect(option).toMatchObject({
+      reportTaxType: "INPUT",
+      canApplyTo: { asset: true, liability: false, expense: true }
+    });
+  });
+});
+
+describe("XeroProvider invoice and bill writes", () => {
+  const SUPPLIER = "11111111-2222-3333-4444-555555555555";
+  const OTHER_SUPPLIER = "99999999-8888-7777-6666-555555555555";
+  const key = (localId: string) =>
+    remoteCreateKey({ companyId: "company-1", operation: "bill", localId });
+  const bill = (invoiceNumber = "AP000001") =>
+    ({
+      Type: "ACCPAY",
+      InvoiceNumber: invoiceNumber,
+      Contact: { ContactID: SUPPLIER },
+      LineItems: [{ Description: "Edited", Quantity: 1, UnitAmount: 12 }]
+    }) as never;
+  const invoice = {
+    Type: "ACCREC",
+    InvoiceNumber: "INV000001",
+    Contact: { ContactID: SUPPLIER },
+    LineItems: [{ Description: "Sold", Quantity: 1, UnitAmount: 30 }]
+  } as never;
+
+  function sent(call: number) {
+    const [url, init] = fetchMock.mock.calls[call] ?? [];
+    const parsed = new URL(String(url));
+    return {
+      method: init?.method,
+      path: parsed.pathname.replace("/api.xro/2.0", "") + parsed.search,
+      where: parsed.searchParams.get("where"),
+      key: (init?.headers as Record<string, string>)["Idempotency-Key"],
+      body: init?.body ? JSON.parse(String(init.body)) : undefined
+    };
+  }
+
+  // An earlier attempt may have sent an older payload before its response
+  // was lost: the bill it left is brought up to date, not returned as is.
+  it("updates the supplier's bill an earlier attempt created with the payload this attempt sends", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          Invoices: [
+            {
+              InvoiceID: "other-supplier-bill",
+              Type: "ACCPAY",
+              InvoiceNumber: "AP000001",
+              Contact: { ContactID: OTHER_SUPPLIER },
+              Status: "AUTHORISED"
+            },
+            {
+              InvoiceID: "bill-remote",
+              Type: "ACCPAY",
+              InvoiceNumber: "AP000001",
+              Contact: { ContactID: SUPPLIER },
+              Status: "AUTHORISED"
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoices: [{ InvoiceID: "bill-remote" }] })
+      );
+
+    const id = await xeroProvider().upsertInvoiceDocument({
+      type: "ACCPAY",
+      data: bill(),
+      existingRemoteId: null,
+      mayExist: true,
+      key: key("bill-1")
+    });
+
+    expect(id).toBe("bill-remote");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sent(0)).toMatchObject({
+      method: "GET",
+      where: `Type=="ACCPAY" AND InvoiceNumber=="AP000001" AND Contact.ContactID==guid("${SUPPLIER}") AND Status!="DELETED" AND Status!="VOIDED"`
+    });
+    expect(sent(1)).toEqual({
+      method: "POST",
+      path: "/Invoices?unitdp=4",
+      where: null,
+      key: undefined,
+      body: { Invoices: [{ ...(bill() as object), InvoiceID: "bill-remote" }] }
+    });
+  });
+
+  // Xero refuses an edit to a document it has applied a payment or a credit
+  // note to, so an update would fail every retry and never link it.
+  it.each([
+    { Status: "PAID", AmountPaid: 30 },
+    { Status: "AUTHORISED", AmountPaid: 10 },
+    { Status: "AUTHORISED", AmountPaid: 0, AmountCredited: 5 }
+  ])(
+    "links an earlier attempt's invoice that Xero has settled (%o) without writing it",
+    async (settled) => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          Invoices: [
+            {
+              InvoiceID: "invoice-remote",
+              Type: "ACCREC",
+              InvoiceNumber: "INV000001",
+              Contact: { ContactID: SUPPLIER },
+              ...settled
+            }
+          ]
+        })
+      );
+
+      const id = await xeroProvider().upsertInvoiceDocument({
+        type: "ACCREC",
+        data: invoice,
+        existingRemoteId: null,
+        mayExist: true,
+        key: key("invoice-1")
+      });
+
+      expect(id).toBe("invoice-remote");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(sent(0).method).toBe("GET");
+    }
+  );
+
+  it("creates a sales invoice on a first attempt without looking it up", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ Invoices: [{ InvoiceID: "invoice-remote" }] })
+    );
+
+    const id = await xeroProvider().upsertInvoiceDocument({
+      type: "ACCREC",
+      data: invoice,
+      existingRemoteId: null,
+      mayExist: false,
+      key: key("invoice-1")
+    });
+
+    expect(id).toBe("invoice-remote");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sent(0)).toEqual({
+      method: "POST",
+      path: "/Invoices?unitdp=4",
+      where: null,
+      key: key("invoice-1"),
+      body: { Invoices: [invoice] }
+    });
+  });
+
+  // One request for the batch keeps a drain inside Xero's call limit; a
+  // document Xero refuses fails on its own, and the others are returned.
+  // Xero keeps a key for six minutes and refuses it on a different request,
+  // so the same documents re-sent with a fix must not reuse the first key.
+  it("keys a batch by the request it sends", async () => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({ Invoices: [{ InvoiceID: "bill-a" }] })
+    );
+    const write = (description: string) =>
+      xeroProvider().upsertInvoiceDocuments({
+        type: "ACCPAY",
+        documents: [
+          {
+            localId: "a",
+            data: {
+              ...(bill("AP-a") as object),
+              LineItems: [
+                { Description: description, Quantity: 1, UnitAmount: 12 }
+              ]
+            } as never,
+            existingRemoteId: null,
+            mayExist: false,
+            key: key("a")
+          }
+        ],
+        batchKey: key("a")
+      });
+
+    await write("First");
+    await write("First");
+    await write("Fixed");
+
+    const [first, repeat, fixed] = [0, 1, 2].map((call) => sent(call).key);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
+    expect(repeat).toBe(first);
+    expect(fixed).not.toBe(first);
+  });
+
+  it("reports Xero's problem detail when it refuses a whole batch", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          Title: "BadRequest",
+          Status: 400,
+          Detail: "Idempotency Key: abc is used with a different request."
+        },
+        400
+      )
+    );
+
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
+      type: "ACCPAY",
+      documents: [
+        {
+          localId: "a",
+          data: bill("AP-a"),
+          existingRemoteId: null,
+          mayExist: false,
+          key: key("a")
+        }
+      ],
+      batchKey: key("a")
+    });
+
+    expect(
+      String((outcomes.get("a") as { error: Error }).error.message)
+    ).toContain("is used with a different request");
+  });
+
+  it("writes a batch's first attempts in one request and reports each document's refusal on its own", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        Invoices: [
+          { InvoiceID: "bill-a", StatusAttributeString: "OK" },
+          {
+            StatusAttributeString: "ERROR",
+            HasErrors: true,
+            ValidationErrors: [{ Message: "Account code '999' is not valid" }]
+          },
+          { InvoiceID: "bill-c", StatusAttributeString: "OK" }
+        ]
+      })
+    );
+
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
+      type: "ACCPAY",
+      documents: ["a", "b", "c"].map((localId) => ({
+        localId,
+        data: bill(`AP-${localId}`),
+        existingRemoteId: null,
+        mayExist: false,
+        key: key(localId)
+      })),
+      batchKey: key("a,b,c")
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sent(0)).toMatchObject({
+      method: "POST",
+      path: "/Invoices?unitdp=4&summarizeErrors=false"
+    });
+    expect(outcomes.get("a")).toBe("bill-a");
+    expect(outcomes.get("b")).toEqual({
+      error: expect.any(AccountingApiError)
+    });
+    expect(
+      String((outcomes.get("b") as { error: Error }).error.message)
+    ).toContain("Account code '999' is not valid");
+    expect(outcomes.get("c")).toBe("bill-c");
+  });
+
+  it("looks up an unmapped bill an earlier attempt may have created on its own, after the batch", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoices: [{ InvoiceID: "bill-a" }] })
+      )
+      .mockResolvedValueOnce(jsonResponse({ Invoices: [] }))
+      .mockResolvedValueOnce(
+        jsonResponse({ Invoices: [{ InvoiceID: "bill-b" }] })
+      );
+
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
+      type: "ACCPAY",
+      documents: [
+        {
+          localId: "a",
+          data: bill("AP-a"),
+          existingRemoteId: null,
+          mayExist: false,
+          key: key("a")
+        },
+        {
+          localId: "b",
+          data: bill("AP-b"),
+          existingRemoteId: null,
+          mayExist: true,
+          key: key("b")
+        }
+      ],
+      batchKey: key("a,b")
+    });
+
+    expect(
+      fetchMock.mock.calls.map(
+        (_, i) => `${sent(i).method} ${sent(i).path.split("?")[0]}`
+      )
+    ).toEqual(["POST /Invoices", "GET /Invoices", "POST /Invoices"]);
+    expect(sent(1).where).toContain('InvoiceNumber=="AP-b"');
+    expect(sent(2)).toMatchObject({
+      key: key("b"),
+      body: { Invoices: [bill("AP-b")] }
+    });
+    expect([...outcomes]).toEqual([
+      ["a", "bill-a"],
+      ["b", "bill-b"]
+    ]);
+  });
+
+  it("stops at a rate limit, and the documents it did not write report it", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("{}", { status: 429, headers: { "Retry-After": "30" } })
+    );
+
+    const outcomes = await xeroProvider().upsertInvoiceDocuments({
+      type: "ACCPAY",
+      documents: [
+        {
+          localId: "a",
+          data: bill("AP-a"),
+          existingRemoteId: null,
+          mayExist: false,
+          key: key("a")
+        },
+        {
+          localId: "b",
+          data: bill("AP-b"),
+          existingRemoteId: null,
+          mayExist: true,
+          key: key("b")
+        }
+      ],
+      batchKey: key("a,b")
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(outcomes.get("a")).toEqual({ error: expect.any(RatelimitError) });
+    expect(outcomes.get("b")).toEqual({ error: expect.any(RatelimitError) });
   });
 });

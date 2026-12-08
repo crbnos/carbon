@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import { useRevalidator } from "@carbon/query";
 import { Badge, Button } from "@carbon/react";
@@ -10,16 +10,16 @@ import { Trans } from "@lingui/react/macro";
 import { LuMessageSquarePlus, LuRefreshCw } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import { DateTime } from "~/components";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar, MesQueueHeader } from "~/components/MesAppBar";
-import { MesEmptyState } from "~/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "~/components/ResolveMaterialRequestButton";
-import { userContext } from "~/context";
-import type { OpenMaterialRequest } from "~/services/material-request.service";
-import { getOpenMaterialRequests } from "~/services/material-request.service";
-import type { Handle } from "~/utils/handle";
-import { pageMeta } from "~/utils/meta";
+import { DateTime } from "#/components";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
+import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import { userContext } from "#/context";
+import type { OpenMaterialRequest } from "#/services/material-request.service";
+import { getOpenMaterialRequests } from "#/services/material-request.service";
+import type { Handle } from "#/utils/handle";
+import { pageMeta } from "#/utils/meta";
 
 const logger = getLogger("mes", "material-requests");
 
@@ -38,8 +38,8 @@ const noRequests = {
 };
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "inventory"
+  const { client, companyId } = await authorize(request, {
+    "inventory.pickingLists": "View"
   });
   const locationId = context.get(userContext)?.locationId;
   if (!locationId) return { ...noRequests, noLocation: true };

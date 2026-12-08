@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseLogLevel, resolveLevel } from "./levels";
 
 describe("parseLogLevel", () => {
@@ -23,43 +23,25 @@ describe("parseLogLevel", () => {
 });
 
 describe("resolveLevel", () => {
-  const original = {
-    NODE_ENV: process.env.NODE_ENV,
-    LOG_LEVEL: process.env.LOG_LEVEL
-  };
-
-  const restore = (
-    key: "NODE_ENV" | "LOG_LEVEL",
-    value: string | undefined
-  ) => {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  };
-
-  beforeEach(() => {
-    delete process.env.LOG_LEVEL;
-  });
-  afterEach(() => {
-    restore("NODE_ENV", original.NODE_ENV);
-    restore("LOG_LEVEL", original.LOG_LEVEL);
-  });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("defaults by runtime + NODE_ENV", () => {
-    process.env.NODE_ENV = "development";
+    vi.stubEnv("LOG_LEVEL", undefined);
+    vi.stubEnv("NODE_ENV", "development");
     expect(resolveLevel("server")).toBe("debug");
     expect(resolveLevel("browser")).toBe("debug");
 
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     expect(resolveLevel("server")).toBe("info");
     expect(resolveLevel("browser")).toBe("warning");
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
     expect(resolveLevel("server")).toBe("warning");
     expect(resolveLevel("browser")).toBe("warning");
   });
 
   it("LOG_LEVEL overrides the default", () => {
-    process.env.NODE_ENV = "production";
-    process.env.LOG_LEVEL = "trace";
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("LOG_LEVEL", "trace");
     expect(resolveLevel("server")).toBe("trace");
   });
 });

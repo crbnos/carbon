@@ -75,7 +75,7 @@ function setup(provider: object, status: QboCardCharge["status"] = "Posted") {
 }
 
 describe("QBO charge durability", () => {
-  it("processes loaded mixed batch rows without single refetches and isolates each failure", async () => {
+  it("pushes a mixed batch, each row by its own state, and isolates each failure", async () => {
     for (const id of ["updated", "voided", "unchanged"])
       mapped(id, {
         externalId: `remote-${id}`,
@@ -97,9 +97,6 @@ describe("QBO charge durability", () => {
       updatePurchase,
       deletePurchase,
       createPurchase
-    });
-    vi.mocked(syncer.fetchLocal).mockImplementation(async () => {
-      throw new Error("must use batch snapshot");
     });
     const batch = syncer as unknown as {
       fetchLocalBatch(ids: string[]): Promise<Map<string, QboCardCharge>>;
@@ -138,8 +135,6 @@ describe("QBO charge durability", () => {
       { localId: "good", status: "success", action: "created" },
       { localId: "unchanged", status: "skipped", action: "none" }
     ]);
-    expect(syncer.fetchLocal).not.toHaveBeenCalled();
-    expect(batch.fetchLocalBatch).toHaveBeenCalledTimes(1);
     expect(updatePurchase).toHaveBeenCalledTimes(1);
     expect(deletePurchase).toHaveBeenCalledTimes(1);
     expect(mappingOf("good")?.externalId).toBe("remote-good");
@@ -169,6 +164,38 @@ describe("QBO charge durability", () => {
     expect(updatePurchase).toHaveBeenCalledWith(
       expect.objectContaining({ Id: "remote-a", SyncToken: "7" })
     );
+  });
+
+  // The mapping records the version the create sent. Stamped with the link
+  // time instead, an edit saved while the create was in flight looks synced.
+  it("pushes an edit saved while the charge's create was in flight", async () => {
+    let updatedAt = "2026-09-10T00:00:00.000Z";
+    const createPurchase = vi.fn(async () => {
+      updatedAt = "2026-09-10T00:00:01.000Z";
+      return { Id: "remote-a", SyncToken: "0" } as Qbo.Purchase;
+    });
+    const updatePurchase = vi.fn(
+      async () => ({ Id: "remote-a", SyncToken: "1" }) as Qbo.Purchase
+    );
+    const syncer = setup({
+      createPurchase,
+      updatePurchase,
+      getPurchase: async () => ({ Id: "remote-a", SyncToken: "0" })
+    });
+    vi.mocked(syncer.fetchLocal).mockImplementation(async () => ({
+      ...local("a"),
+      updatedAt
+    }));
+
+    expect(await syncer.pushToAccounting("a")).toMatchObject({
+      action: "created"
+    });
+    expect(mappingOf("a")?.lastSyncedAt).toBe("2026-09-10T00:00:00.000Z");
+    expect(await syncer.pushToAccounting("a")).toMatchObject({
+      status: "success",
+      action: "updated"
+    });
+    expect(updatePurchase).toHaveBeenCalledTimes(1);
   });
 
   it("does not persist a phantom mapping after an ambiguous create response", async () => {
@@ -227,7 +254,7 @@ describe("QBO charge durability", () => {
     const syncer = setup({ createPurchase });
     expect((await syncer.pushToAccounting("a")).status).toBe("error");
     expect((await syncer.pushToAccounting("a")).status).toBe("success");
-    expect(identities[0]).toMatch(/^[a-f0-9]{40}$/);
+    expect(identities[0]).toMatch(/^[a-f0-9]{64}$/);
     expect(identities[1]).toBe(identities[0]);
   });
 

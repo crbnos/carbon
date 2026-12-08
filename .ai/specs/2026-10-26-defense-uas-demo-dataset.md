@@ -139,7 +139,7 @@ A missing SVG falls back to the type icon, so a gap never breaks a screen.
 3. `tiers/workflow-definitions.ts`: add the builder to `SEED_WORKFLOW_BUILDERS`.
 4. Migration `add-defense-industry`: insert the `industry` row with `ON CONFLICT ("id") DO NOTHING`, modelled on `20260813023744_add-aerospace-industry.sql`.
 5. `apps/erp/app/routes/onboarding+/industry.tsx`: add `shield: <LuShield …/>` to `INDUSTRY_ICONS`.
-6. Docs: `assets/ATTRIBUTION.md` row; `.claude/rules/onboarding-company-templates.md` (five datasets, the icon step, the two new spec fields, floors count 261); `datasets/AGENTS.md`; `packages/database/AGENTS.md`.
+6. Docs: `assets/ATTRIBUTION.md` row; `packages/database/src/datasets/docs/onboarding-company-templates.md` (five datasets, the icon step, the two new spec fields, floors count 261); `datasets/AGENTS.md`; `packages/database/AGENTS.md`.
 
 ## Design Decisions
 

@@ -134,41 +134,10 @@ Durations can be specified with or without spaces:
 - `h` - hours: `"1h"`, `"1 h"`
 - `d` - days: `"7d"`, `"7 d"`
 
-## Migration from @upstash/ratelimit
-
-1. Update imports:
-```typescript
-// Before
-import { Ratelimit } from "@upstash/ratelimit";
-import { redis } from "@carbon/kv";
-
-// After
-import { Ratelimit, redis } from "@carbon/kv";
-```
-
-2. Update environment variables:
-```bash
-# Before
-UPSTASH_REDIS_REST_URL="https://..."
-UPSTASH_REDIS_REST_TOKEN="..."
-
-# After
-REDIS_URL="redis://..."
-```
-
-3. Update `redis.set()` calls with expiration:
-```typescript
-// Before (Upstash syntax)
-await redis.set(key, value, { ex: 300 });
-
-// After (ioredis syntax)
-await redis.set(key, value, "EX", 300);
-```
-
 ## Testing
 
 ```bash
-npm test                 # Run tests
-npm run test:watch       # Watch mode
-npm run test:coverage    # With coverage
+pnpm --filter @carbon/kv test            # Run tests
+pnpm --filter @carbon/kv test:watch      # Watch mode
+pnpm --filter @carbon/kv test:coverage   # With coverage
 ```

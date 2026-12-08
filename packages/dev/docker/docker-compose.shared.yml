@@ -22,7 +22,7 @@
 # database that hand its jobs and requests to them (worktree-forwarding.sql).
 #
 # Realtime stays per worktree: its broadcast slot name has no tenant in it, so
-# 2 tenants on one cluster collide (.claude/rules/dev-shared-services.md).
+# 2 tenants on one cluster collide (packages/dev/docs/dev-shared-services.md).
 #
 # Required env (~/.carbon/shared/.env): SUPABASE_JWT_SECRET, SUPABASE_SERVICE_ROLE_KEY,
 # SUPABASE_ANON_KEY, REDIS_DATABASES, FUNCTIONS_DIR, EDGE_MAIN_DIR.
@@ -38,7 +38,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${MEM_POSTGRES:-2g}
+          memory: ${MEM_POSTGRES:-4g}
           cpus: ${CPU_POSTGRES:-4}
     ports:
       - "127.0.0.1:54322:5432"
@@ -75,6 +75,11 @@ services:
       # Every worktree's GoTrue, PostgREST, Realtime and app pool connect here.
       - -c
       - max_connections=${PG_MAX_CONNECTIONS:-500}
+      # A company delete cascades through hundreds of tables and locks each
+      # one; the default 64 runs out of shared memory when database tests
+      # delete their companies at the same time.
+      - -c
+      - max_locks_per_transaction=256
       # Each worktree's Realtime holds 2 temporary slots.
       - -c
       - max_replication_slots=64

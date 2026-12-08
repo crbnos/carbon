@@ -14,7 +14,18 @@ describe("resolveCapabilities", () => {
     // XeroProvider deliberately declares no capabilities object at all. Every
     // read must therefore go through here — reading `provider.capabilities?.x`
     // gives undefined for Xero on every single question.
-    expect(resolveCapabilities(undefined)).toEqual(CAPABILITY_DEFAULTS);
+    expect(resolveCapabilities(undefined)).toEqual({
+      role: "accounting",
+      transport: "rest",
+      supportsWebhooks: false,
+      supportsJournalPush: true,
+      externalAddressing: { account: "code" },
+      searchableCounterparts: [],
+      importableEntities: [],
+      ownsRemoteCodingSurface: true,
+      ownsLedgerFamilies: [],
+      requiresPartyContactAndLocation: []
+    });
   });
 
   it("does not hand back the shared defaults object", () => {

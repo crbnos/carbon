@@ -14,12 +14,13 @@ import {
   SEQUENCES_PAGING,
   WEBHOOKS_PAGING
 } from "~/modules/settings/settings.service";
+import type { ApiKey } from "~/modules/settings/types";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
 export const apiKeysList = {
   key: "api-keys",
-  permission: { update: "users" },
+  gate: { "settings.apiKeys": "Edit" },
   ...API_KEYS_PAGING,
   // The key hash never leaves the server: not to the page, not to an export.
   query: async (
@@ -39,38 +40,51 @@ export const apiKeysList = {
       ...result,
       data: result.data?.map(({ keyHash: _keyHash, ...rest }) => rest) ?? null
     };
+  },
+  // The column counts the grants; the table's own `scopes` column is unused.
+  exportValues: {
+    scopes: (row: Omit<ApiKey, "keyHash">) => {
+      const grants = (row.permission ?? []).filter(
+        (grant) => grant.level !== "None"
+      ).length;
+      return grants === 0 ? "No Access" : `${grants} grants`;
+    }
   }
 } satisfies ListDefinition;
 
 export const sequencesList = searchList({
   key: "sequences",
-  permission: { view: "settings", role: "employee" },
+  gate: { "settings.sequences": "View" },
   paging: SEQUENCES_PAGING,
   service: getSequences
 });
 
 export const itemSerialSequencesList = searchList({
   key: "serial-numbers",
-  permission: { view: "settings", role: "employee" },
+  gate: { "settings.serialNumbers": "View" },
   paging: ITEM_SERIAL_SEQUENCES_PAGING,
-  service: getItemSerialSequences
+  service: getItemSerialSequences,
+  // The stored timing; none means the company's default.
+  exportValues: {
+    serialNumberTiming: (row) => row.serialNumberTiming ?? "Company default"
+  }
 });
 
 export const webhooksList = searchList({
   key: "webhooks",
-  permission: { view: "settings" },
+  gate: { "settings.webhooks": "View" },
   paging: WEBHOOKS_PAGING,
   service: getWebhooks
 });
 
-// The settings lists. Each entry follows `sales.server.ts`.
 export const customFieldTablesList = searchList({
   key: "custom-field-tables",
-  permission: { view: "settings", role: "employee" },
+  gate: { "settings.customFields": "View" },
   paging: CUSTOM_FIELD_TABLES_PAGING,
   service: getCustomFieldsTables
 });
 
+/** The settings lists. Each entry follows `sales.server.ts`. */
 export const settingsLists: Record<string, ListDefinition> = {
   [apiKeysList.key]: apiKeysList,
   [customFieldTablesList.key]: customFieldTablesList,

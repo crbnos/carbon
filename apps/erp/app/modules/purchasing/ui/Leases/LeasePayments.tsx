@@ -135,10 +135,7 @@ const LeasePayments = ({
                       <DateTime value={payment.periodEnd} variant="date" />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <Money
-                        value={payment.amount}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={payment.amount} currency={currencyCode} />
                     </Td>
                     <Td className="whitespace-nowrap">
                       {invoice ? (
@@ -171,7 +168,7 @@ const LeasePayments = ({
                 {severalTypes && <Td />}
                 <Td />
                 <Td className="text-right font-medium whitespace-nowrap">
-                  <Money value={total} currencyCode={currencyCode} />
+                  <Money value={total} currency={currencyCode} />
                 </Td>
                 <Td />
                 <Td />

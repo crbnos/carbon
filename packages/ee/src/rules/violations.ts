@@ -9,7 +9,7 @@
 // chain (which validates env at module load). `storage/server.ts` re-exports
 // both functions, so every existing import path still resolves.
 
-import type { Violation } from "@carbon/utils";
+import type { Violation } from "@carbon/utils/rules";
 
 /** Any error blocks unconditionally. Warns block until acknowledged. */
 export const isBlocked = (

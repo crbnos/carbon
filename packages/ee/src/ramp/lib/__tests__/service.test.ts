@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 import { describe, expect, it } from "vitest";
 import { scaleLinesToTotal, scaleRepaymentLines } from "../allocation";
 import { RAMP_COST_CENTER_FIELD_ID } from "../coding";

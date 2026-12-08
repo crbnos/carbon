@@ -5,7 +5,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import { LuArrowUp, LuCheck } from "react-icons/lu";
-import { choiceBlock } from "../../agent.blocks";
+import { choiceBlock } from "../../agent.models";
 import { useAgentActions } from "../AgentActionsContext";
 
 const JOIN = ", ";

@@ -11,8 +11,10 @@ import { useRouteData, useUser } from "~/hooks";
 import { path } from "~/utils/path";
 import type { SalesInvoiceLine } from "../../types";
 
-// A line drafted from a contract's invoice schedule carries the contract and
-// line it came from; the contract is where its price and period are changed.
+/**
+ * A line drafted from a contract's invoice schedule carries the contract and
+ * line it came from; the contract is where its price and period are changed.
+ */
 export default function ContractInvoiceLineSource({
   lineId
 }: {

@@ -2,41 +2,39 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Database } from "@carbon/database";
+import { createClient } from "@supabase/supabase-js";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+  setRedisReachable,
+  testRedis
+} from "../../../../../packages/kv/src/redis-test-fixture";
+import { getImplementationSignals } from "./shared.service";
 
-const store = new Map<string, string>();
-const redis = {
-  get: vi.fn(async (key: string) => store.get(key) ?? null),
-  set: vi.fn(async (key: string, value: string) => {
-    store.set(key, value);
-  })
-};
-vi.mock("@carbon/kv", () => ({ redis }));
+// Also gives this file modules of its own, which load with this Redis.
+vi.stubGlobal("__redis", testRedis);
 
-const { getImplementationSignals } = await import("./shared.service");
+beforeEach(async () => {
+  setRedisReachable(true);
+  await testRedis.flushall();
+});
 
-type Client = Parameters<typeof getImplementationSignals>[0];
-
-// In-memory tables keyed by companyId; records which tables were probed.
-function fakeClient(rows: Record<string, string[]>) {
-  const probed: string[] = [];
-  const client = {
-    from: (table: string) => ({
-      select: () => ({
-        eq: (_column: string, companyId: string) => ({
-          limit: async () => {
-            probed.push(table);
-            return {
-              data: (rows[table] ?? [])
-                .filter((owner) => owner === companyId)
-                .map((_, i) => ({ id: `${table}-${i}` }))
-            };
-          }
-        })
-      })
-    })
-  } as unknown as Client;
-  return { client, probed };
+/** The signals of `companyId` when `owners` are the companies with rows in
+ *  each table. */
+function signals(companyId: string, owners: Record<string, string[]>) {
+  const client = createClient<Database>("http://signals.test", "key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        const rows = (owners[url.pathname.split("/").at(-1)!] ?? []).filter(
+          (owner) => url.searchParams.get("companyId") === `eq.${owner}`
+        );
+        return Response.json(rows.map((_, index) => ({ id: `${index}` })));
+      }
+    }
+  });
+  return getImplementationSignals(client, companyId);
 }
 
 const none = {
@@ -46,50 +44,28 @@ const none = {
   hasSalesOrder: false,
   hasTrackedEntity: false
 };
-const allTables = ["item", "makeMethod", "job", "salesOrder", "trackedEntity"];
 
-beforeEach(() => {
-  store.clear();
-  vi.clearAllMocks();
+it("remembers a signal once seen true, and still probes the others", async () => {
+  const seen = { ...none, hasItems: true, hasJob: true };
+  expect(await signals("c1", { item: ["c1"], job: ["c1"] })).toEqual(seen);
+  expect(await signals("c1", {})).toEqual(seen);
+  expect(await signals("c1", { salesOrder: ["c1"] })).toEqual({
+    ...seen,
+    hasSalesOrder: true
+  });
+  expect(await signals("c1", {})).toEqual({ ...seen, hasSalesOrder: true });
 });
 
-describe("getImplementationSignals", () => {
-  it("skips the probe for a signal already seen true", async () => {
-    const first = fakeClient({ item: ["c1"], job: ["c1"] });
-    await expect(getImplementationSignals(first.client, "c1")).resolves.toEqual(
-      { ...none, hasItems: true, hasJob: true }
-    );
-    expect(first.probed.sort()).toEqual([...allTables].sort());
+it("keeps one company's signals away from another's", async () => {
+  await signals("c1", { item: ["c1"] });
+  expect(await signals("c2", { item: ["c1"] })).toEqual(none);
+});
 
-    const second = fakeClient({ item: ["c1"], job: ["c1"] });
-    await expect(
-      getImplementationSignals(second.client, "c1")
-    ).resolves.toEqual({ ...none, hasItems: true, hasJob: true });
-    expect(second.probed.sort()).toEqual(
-      ["makeMethod", "salesOrder", "trackedEntity"].sort()
-    );
-  });
-
-  it("keeps one company's signals away from another's", async () => {
-    const data = { item: ["c1"] };
-    await getImplementationSignals(fakeClient(data).client, "c1");
-
-    const other = fakeClient(data);
-    await expect(getImplementationSignals(other.client, "c2")).resolves.toEqual(
-      none
-    );
-    expect(other.probed).toContain("item");
-  });
-
-  it("probes everything when Redis is unavailable", async () => {
-    redis.get.mockRejectedValueOnce(new Error("down"));
-    redis.set.mockRejectedValueOnce(new Error("down"));
-    const { client, probed } = fakeClient({ item: ["c1"] });
-
-    await expect(getImplementationSignals(client, "c1")).resolves.toEqual({
-      ...none,
-      hasItems: true
-    });
-    expect(probed).toHaveLength(allTables.length);
+it("probes everything when Redis is unavailable", async () => {
+  await signals("c1", { job: ["c1"] });
+  setRedisReachable(false);
+  expect(await signals("c1", { item: ["c1"] })).toEqual({
+    ...none,
+    hasItems: true
   });
 });

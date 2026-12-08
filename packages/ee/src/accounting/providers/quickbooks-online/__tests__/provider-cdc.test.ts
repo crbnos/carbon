@@ -3,31 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import { AccountingApiError } from "../../../core/utils";
-import { isQboDuplicateNameError, QboProvider } from "../provider";
+import { jsonResponse, qboProvider } from "../../provider-test-fixture";
+import { isQboDuplicateNameError } from "../provider";
 
 const REALM_ID = "9130357849328710";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
-
-function makeProvider() {
-  return new QboProvider({
-    companyId: "company-1",
-    clientId: "client-id",
-    clientSecret: "client-secret",
-    accessToken: "access-token",
-    refreshToken: "refresh-token",
-    realmId: REALM_ID,
-    syncConfig: DEFAULT_SYNC_CONFIG,
-    onTokenRefresh: vi.fn(async () => undefined)
-  });
-}
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -110,7 +90,7 @@ describe("QboProvider.changeDataCapture", () => {
   it("requests /cdc with the entity list + changedSince and normalizes mixed entities including Deleted stubs", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(CDC_FIXTURE));
 
-    const provider = makeProvider();
+    const provider = qboProvider();
     const changes = await provider.changeDataCapture(
       ["Customer", "Vendor", "Invoice"],
       "2026-07-01T00:00:00.000Z"
@@ -157,7 +137,7 @@ describe("QboProvider.changeDataCapture", () => {
       })
     );
 
-    const provider = makeProvider();
+    const provider = qboProvider();
     await expect(
       provider.changeDataCapture(["Customer"], "2026-07-01T00:00:00.000Z")
     ).resolves.toEqual([]);
@@ -186,7 +166,7 @@ describe("QboProvider.changeDataCapture", () => {
       })
     );
 
-    const provider = makeProvider();
+    const provider = qboProvider();
     const changes = await provider.changeDataCapture(
       ["Customer"],
       "2026-07-01T00:00:00.000Z"
@@ -221,7 +201,7 @@ describe("QboProvider.changeDataCapture", () => {
       )
     );
 
-    const provider = makeProvider();
+    const provider = qboProvider();
 
     let thrown: unknown;
     try {

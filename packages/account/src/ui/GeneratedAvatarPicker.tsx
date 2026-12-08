@@ -14,7 +14,7 @@ import {
   ModalTitle
 } from "@carbon/react";
 import { GeneratedAvatarPreview } from "@carbon/react/GeneratedAvatar";
-import type { GeneratedAvatarStyle } from "@carbon/utils";
+import type { GeneratedAvatarStyle } from "@carbon/utils/avatar";
 import {
   DEFAULT_GENERATED_AVATAR_STYLE,
   formatGeneratedAvatar,
@@ -22,7 +22,7 @@ import {
   newGeneratedAvatarSeed,
   normalizeAvatarBackground,
   parseGeneratedAvatar
-} from "@carbon/utils";
+} from "@carbon/utils/avatar";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuShuffle } from "react-icons/lu";
@@ -283,7 +283,7 @@ const GeneratedAvatarPicker = ({
                 ))}
                 <label
                   className={cn(
-                    "relative size-6 cursor-pointer rounded-full ring-1 ring-inset ring-black/10 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.92] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    "relative size-6 cursor-pointer rounded-full ring-1 ring-inset ring-black/10 transition-[box-shadow,scale] duration-150 ease-out active:scale-[0.96] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                     isCustomBackground
                       ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
                       : "bg-[conic-gradient(#f87171,#fbbf24,#4ade80,#22d3ee,#818cf8,#f472b6,#f87171)]"
@@ -330,7 +330,7 @@ const GeneratedAvatarPicker = ({
                     aria-checked={isSelected}
                     onClick={() => changeStyle(option)}
                     className={cn(
-                      "flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-[0.6875rem] leading-tight transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1 pt-2 pb-1.5 text-[0.6875rem] leading-tight transition-[background-color,color,box-shadow,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "bg-muted text-foreground shadow-[inset_0_0_0_1px_var(--color-border)]"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -379,7 +379,7 @@ const GeneratedAvatarPicker = ({
                     aria-label={t`Face ${index + 1}`}
                     onClick={() => setSelectedSeed(seed)}
                     className={cn(
-                      "rounded-full ring-offset-2 ring-offset-background transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "rounded-full ring-offset-2 ring-offset-background transition-[box-shadow,scale] duration-150 ease-out active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "ring-2 ring-primary"
                         : "ring-0 ring-transparent hover:ring-2 hover:ring-border"
@@ -431,7 +431,7 @@ function Swatch({
       onClick={onSelect}
       style={style}
       className={cn(
-        "size-6 rounded-full ring-1 ring-inset ring-black/10 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "size-6 rounded-full ring-1 ring-inset ring-black/10 transition-[box-shadow,scale] duration-150 ease-out active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isSelected &&
           "ring-2 ring-primary ring-offset-2 ring-offset-background",
         className

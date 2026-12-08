@@ -3,10 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem, Status } from "@carbon/react";
-import {
-  formatPeriodLabel,
-  PERIOD_CLOSE_STATUS_COLOR_MAP
-} from "@carbon/utils";
+import { formatPeriodLabel } from "@carbon/utils/accounting";
+import { PERIOD_CLOSE_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
@@ -156,14 +154,16 @@ const PeriodsTable = memo(
                 ? MENU_ITEM_SHORTCUTS.view
                 : undefined
             }
-            disabled={!permissions.can("view", "accounting")}
+            disabled={
+              !permissions.has({ "accounting.accountingPeriods": "View" })
+            }
             onClick={() => navigate(path.to.accountingPeriodClose(row.id))}
           >
             <MenuIcon icon={<LuCircleCheck />} />
             {row.closeStatus === "Closed" ? t`View Period` : t`Close Period`}
           </MenuItem>
           {row.closeStatus === "Open" &&
-            permissions.can("delete", "accounting") && (
+            permissions.has({ "accounting.accountingPeriods": "Full" }) && (
               <MenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive

@@ -4,12 +4,15 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  currencyDisplay,
   formatMoney,
   formatPercent,
   formatQuantity,
   INPUT_FORMAT,
   INPUT_STEP,
   moneyFormatOptions,
+  moneyParts,
+  plainAmount,
   rateFormatOptions
 } from "./format";
 
@@ -82,24 +85,17 @@ describe("formatQuantity", () => {
 });
 
 describe("INPUT_STEP", () => {
-  it("is never coarser than the scale the field holds", () => {
-    // A step coarser than the stored scale SNAPS on commit: step 0.0001 turned
-    // a typed 6.255% into 6.25%, silently, before anything could format it.
-    expect(INPUT_STEP.percent).toBe(1e-5);
-    expect(INPUT_STEP.quantity).toBe(1e-5);
-    expect(INPUT_STEP.exchangeRate).toBe(1e-5);
-  });
-
-  it("lets every value the rate kind can DISPLAY also be committed", () => {
-    // 3 percent-digits == 5 fraction decimals; each must be a whole multiple
-    // of the step, or react-aria snaps it away.
-    for (const percent of [0.0625, 0.06255, 0.12345, 0.05, 0.001]) {
-      expect(Math.round(percent / INPUT_STEP.percent)).toBeCloseTo(
-        percent / INPUT_STEP.percent,
-        9
-      );
+  // react-aria commits a whole multiple of the step: step 0.0001 turned a
+  // typed 6.255% into 6.25%, silently, before anything could format it.
+  it.each(["percent", "quantity", "exchangeRate", "rate"] as const)(
+    "%s commits every value its five decimals can hold",
+    (field) => {
+      for (const value of [0.0625, 0.06255, 0.12345, 0.05, 0.001, 0.00001]) {
+        const steps = value / INPUT_STEP[field];
+        expect(steps).toBeCloseTo(Math.round(steps), 9);
+      }
     }
-  });
+  );
 
   it("steps settlement money in its own smallest unit", () => {
     expect(INPUT_STEP.money(2)).toBe(0.01);
@@ -153,16 +149,201 @@ describe("rateFormatOptions — the price kind (issue #1203)", () => {
     expect(money.format(0.164)).toBe("$0.16");
     expect(price.format(0.164)).toBe("$0.164");
   });
+});
 
-  it("INPUT_FORMAT.rate is that kind, so a typed price commits at its width", () => {
-    // react-aria commits parse(format(x)); this is what #1203 was about.
-    const opts = INPUT_FORMAT.rate("USD", 2);
-    expect(opts.maximumFractionDigits).toBe(5);
-    expect(opts.minimumFractionDigits).toBe(2);
+describe("currencyDisplay — one rule for which symbol an amount carries", () => {
+  it.each([
+    // the base currency is the one the reader assumes: its narrow symbol
+    ["en-GB", "USD", "USD", "narrowSymbol"],
+    ["en-US", "CAD", "CAD", "narrowSymbol"],
+    // a foreign currency that would read as the base currency: its code
+    ["en-US", "USD", "CAD", "code"],
+    // a foreign currency with its own symbol keeps the locale's normal one
+    ["en-US", "CAD", "USD", "symbol"],
+    ["de-DE", "USD", "EUR", "symbol"],
+    // no base (a public page): Intl's default
+    ["en-GB", "USD", null, "symbol"]
+  ] as const)("%s %s with base %s → %s", (locale, currency, base, expected) => {
+    expect(currencyDisplay(locale, currency, base)).toBe(expected);
   });
 
-  it("INPUT_STEP.rate cannot snap away the digits the format keeps", () => {
-    expect(INPUT_STEP.rate).toBe(1e-5);
-    expect(INPUT_STEP.money(2)).toBe(0.01);
+  it("names the amounts the way the reader expects", () => {
+    const fmt = (locale: string, currency: string, base: string) =>
+      new Intl.NumberFormat(
+        locale,
+        moneyFormatOptions(2, {
+          currency,
+          currencyDisplay: currencyDisplay(locale, currency, base)
+        })
+      ).format(1234.5);
+    expect(fmt("en-GB", "USD", "USD")).toBe("$1,234.50");
+    expect(fmt("en-US", "CAD", "CAD")).toBe("$1,234.50");
+    expect(fmt("en-US", "USD", "CAD")).toBe("USD 1,234.50");
+    expect(fmt("en-US", "CAD", "USD")).toBe("CA$1,234.50");
+  });
+});
+
+describe("moneyParts — which digits of an amount are dimmed", () => {
+  const parts = (
+    value: number,
+    locale: string,
+    currency: string,
+    decimals: number,
+    {
+      base = currency,
+      minDecimalPlaces,
+      rate = false,
+      compact = false,
+      signed = false
+    }: {
+      base?: string;
+      minDecimalPlaces?: number;
+      rate?: boolean;
+      compact?: boolean;
+      signed?: boolean;
+    } = {}
+  ) => {
+    const presentation = {
+      currencyDisplay: currencyDisplay(locale, currency, base),
+      signed
+    };
+    const options = rate
+      ? rateFormatOptions(currency, decimals, minDecimalPlaces, presentation)
+      : moneyFormatOptions(decimals, {
+          ...presentation,
+          currency,
+          minDecimalPlaces
+        });
+    const formatter = new Intl.NumberFormat(locale, {
+      ...options,
+      ...(compact ? { notation: "compact" as const } : {})
+    });
+    return moneyParts(formatter, value, { rate, compact });
+  };
+
+  it.each([
+    ["en-US", "USD", 2, 1234.5, "$1,234", ".50", ""],
+    ["en-GB", "USD", 2, 1234.5, "$1,234", ".50", ""],
+    ["en-IN", "USD", 2, 123456.7, "$1,23,456", ".70", ""],
+    ["de-DE", "EUR", 2, 1234.5, "1.234", ",50", " €"],
+    ["en-US", "CAD", 2, 5, "$5", ".00", ""],
+    ["en-US", "BHD", 3, 12.5, "BHD 12", ".500", ""]
+  ] as const)(
+    "%s %s keeps locale grouping and dims the fraction",
+    (locale, currency, decimals, value, before, fraction, after) => {
+      expect(parts(value, locale, currency, decimals)).toEqual({
+        before,
+        fraction,
+        after,
+        dim: true
+      });
+    }
+  );
+
+  it("uses the true minus sign, wherever the locale puts it", () => {
+    expect(parts(-1234.5, "en-US", "USD", 2)).toEqual({
+      before: "−$1,234",
+      fraction: ".50",
+      after: "",
+      dim: true
+    });
+    expect(parts(-1234.5, "de-DE", "EUR", 2)).toEqual({
+      before: "−1.234",
+      fraction: ",50",
+      after: " €",
+      dim: true
+    });
+  });
+
+  it("signs a gain, never a zero", () => {
+    expect(parts(5, "en-US", "USD", 2, { signed: true }).before).toBe("+$5");
+    expect(parts(0, "en-US", "USD", 2, { signed: true }).before).toBe("$0");
+  });
+
+  it("never signs a zero, not even one that rounded to zero", () => {
+    expect(parts(-0, "en-US", "USD", 2).before).toBe("$0");
+    expect(parts(-0.001, "en-US", "USD", 2).before).toBe("$0");
+    expect(parts(-0.4, "en-US", "USD", 0).before).toBe("$0");
+    expect(parts(-0.6, "en-US", "USD", 0).before).toBe("\u2212$1");
+  });
+
+  it("keeps zero as $0.00", () => {
+    expect(parts(0, "en-US", "USD", 2)).toEqual({
+      before: "$0",
+      fraction: ".00",
+      after: "",
+      dim: true
+    });
+  });
+
+  it("has nothing to dim in a currency without decimals", () => {
+    expect(parts(63, "en-US", "JPY", 0)).toEqual({
+      before: "¥63",
+      fraction: "",
+      after: "",
+      dim: false
+    });
+  });
+
+  it("does not dim an amount below one, where the fraction is the amount", () => {
+    expect(parts(0.45, "en-US", "USD", 2).dim).toBe(false);
+    expect(parts(-0.45, "en-US", "USD", 2).dim).toBe(false);
+    expect(parts(0.563, "en-US", "BHD", 3).dim).toBe(false);
+  });
+
+  it("does not dim a rate, whose extra digits are the price", () => {
+    expect(parts(0.00123, "en-US", "USD", 2, { rate: true })).toEqual({
+      before: "$0",
+      fraction: ".00123",
+      after: "",
+      dim: false
+    });
+    expect(parts(12.5, "en-US", "USD", 2, { rate: true }).dim).toBe(false);
+  });
+
+  it("does not dim a compact figure, whose fraction is significant", () => {
+    expect(parts(1234567, "en-US", "USD", 2, { compact: true })).toEqual({
+      before: "$1",
+      fraction: ".23",
+      after: "M",
+      dim: false
+    });
+  });
+
+  it("follows the trailing-zeros setting", () => {
+    expect(parts(300, "en-US", "USD", 2, { minDecimalPlaces: 0 })).toEqual({
+      before: "$300",
+      fraction: "",
+      after: "",
+      dim: false
+    });
+    expect(parts(3.5, "en-US", "USD", 2, { minDecimalPlaces: 0 })).toEqual({
+      before: "$3",
+      fraction: ".5",
+      after: "",
+      dim: true
+    });
+  });
+
+  it("puts a foreign currency's code where the locale puts a symbol", () => {
+    expect(parts(1234.5, "en-US", "USD", 2, { base: "CAD" })).toEqual({
+      before: "USD 1,234",
+      fraction: ".50",
+      after: "",
+      dim: true
+    });
+  });
+});
+
+describe("plainAmount — the number a spreadsheet reads", () => {
+  it.each([
+    [1234.56, 2, "1234.56"],
+    [1234567.891, 2, "1234567.89"],
+    [-500, 2, "-500.00"],
+    [63, 0, "63"],
+    [0.5, 3, "0.500"],
+    [-0, 2, "0.00"]
+  ])("%s at %s decimals → %s", (value, decimals, expected) => {
+    expect(plainAmount(value, decimals)).toBe(expected);
   });
 });

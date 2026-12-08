@@ -10,6 +10,7 @@ import {
   fakeDatabase
 } from "../../../../core/fake-database-test-fixture";
 import { JournalEntrySyncError } from "../../../../core/posting";
+import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Qbo } from "../../models";
 import {
   buildQboCreditMemoApplicationPayload,
@@ -17,17 +18,19 @@ import {
   buildQboCreditReasonItemName,
   QBO_MEMO_INCREASER_SKIP_REASON,
   QboCreditMemoSyncer,
-  type QboMemoSettlementRow,
-  type QboMemoSource,
   qboCreditMemoSkipReason,
   qboMemoApplicationAmount,
+  resolveQboCreditMemoTax,
   resolveQboCreditReasonItemRef
 } from "../credit-memo";
+import type { QboInvoiceTaxCatalog } from "../invoice-tax";
+import type { QboMemoSettlementRow, QboMemoSource } from "../memo-source";
 import {
   buildQboVendorCreditApplicationPayload,
   buildQboVendorCreditPayload,
   QboVendorCreditSyncer,
-  qboVendorCreditSkipReason
+  qboVendorCreditSkipReason,
+  resolveQboVendorCreditTax
 } from "../vendor-credit";
 
 const INTEGRATION = "quickbooks";
@@ -46,6 +49,9 @@ function memo(overrides: Partial<QboMemoSource> = {}): QboMemoSource {
     currencyCode: "USD",
     exchangeRate: 1,
     amount: 250,
+    taxAmount: 0,
+    taxCodeId: null,
+    decimalPlaces: 2,
     reasonAccount: "acc_returns",
     reference: null,
     notes: "Short shipment on SO-000019",
@@ -117,7 +123,7 @@ describe("buildQboCreditMemoPayload", () => {
     // SILENTLY ignored by QBO, so the ItemRef must always be present and the
     // Amount must never be zero.
     const line = payload.Line[0]!;
-    expect(line.SalesItemLineDetail?.ItemRef).toBeDefined();
+    expect(line.SalesItemLineDetail?.ItemRef).toEqual({ value: "901" });
     expect(line.Amount).toBeGreaterThan(0);
 
     // Base currency: no FX fields at all.
@@ -616,6 +622,11 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
     };
     expect(payload.Line.map((line) => line.Amount)).toEqual([100, 100]);
     expect(JSON.stringify(payload)).not.toContain("108.7");
+    // One rate for the memo and its application, or QBO books an FX gain.
+    expect(payload).toMatchObject({
+      CurrencyRef: { value: "EUR" },
+      ExchangeRate: 1 / 0.92
+    });
   });
 
   it("refuses to apply a settlement with no source principal", async () => {
@@ -627,50 +638,6 @@ describe("QboCreditMemoSyncer.applySettlements", () => {
 
     await expect(push()).rejects.toThrowError(JournalEntrySyncError);
     expect(applyCreditMemo).not.toHaveBeenCalled();
-  });
-
-  /**
-   * The cross-currency guard (`qboMemoApplicationSkipReason`) parks a settlement
-   * whose SOURCE and TARGET rates disagree. It says nothing about the ordinary
-   * foreign application — a EUR memo against a EUR invoice at one rate — which
-   * passes it. Without `CurrencyRef`/`ExchangeRate` QuickBooks values the
-   * home-currency side of that application at ITS rate for `TxnDate` instead of
-   * Carbon's snapshot, so the credit memo's own home-currency balance does not
-   * close and QBO books the difference as FX gain/loss.
-   */
-  it("sends CurrencyRef and the inverted ExchangeRate on a FOREIGN application", async () => {
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({
-        currencyCode: "EUR",
-        // Carbon: 0.8 EUR per 1 USD of base. QBO wants USD per 1 EUR = 1.25.
-        exchangeRate: 0.8,
-        amount: 100,
-        settlements: [
-          settlement({ sourceExchangeRate: 0.8, targetExchangeRate: 0.8 })
-        ]
-      })
-    });
-
-    await push();
-
-    const payload = applyCreditMemo.mock.calls[0]?.[0] as {
-      CurrencyRef?: Qbo.Ref;
-      ExchangeRate?: number;
-    };
-    expect(payload.CurrencyRef).toEqual({ value: "EUR" });
-    expect(payload.ExchangeRate).toBeCloseTo(1.25, 10);
-  });
-
-  it("sends no currency metadata at all on a base-currency application", async () => {
-    const { push, applyCreditMemo } = makeCreditMemoSyncer({
-      memo: memo({ settlements: [settlement()] })
-    });
-
-    await push();
-
-    const payload = applyCreditMemo.mock.calls[0]?.[0] as object;
-    expect(payload).not.toHaveProperty("CurrencyRef");
-    expect(payload).not.toHaveProperty("ExchangeRate");
   });
 
   it("keeps the FIRST application durable when the second fails, and never re-applies it", async () => {
@@ -738,16 +705,151 @@ describe("QboVendorCreditSyncer.applySettlements", () => {
     // The bank account QBO demands even at zero cash is unchanged.
     expect(payload.CheckPayment?.BankAccountRef).toEqual({ value: "60" });
   });
+});
 
-  it("sends no currency metadata at all on a base-currency BillPayment", async () => {
-    const { push, applyVendorCredit } = makeVendorCreditSyncer({
-      memo: supplierMemo({ settlements: [supplierSettlement()] })
+describe("memo tax (mapped codes)", () => {
+  const code = (Id: string, Name: string, rateId?: string): Qbo.TaxCode => ({
+    Id,
+    Name,
+    Active: true,
+    ...(rateId
+      ? {
+          SalesTaxRateList: {
+            TaxRateDetail: [{ TaxRateRef: { value: rateId } }]
+          },
+          PurchaseTaxRateList: {
+            TaxRateDetail: [{ TaxRateRef: { value: rateId } }]
+          }
+        }
+      : {})
+  });
+  const catalog = (country: string): QboInvoiceTaxCatalog => ({
+    country,
+    taxCodes: [code("20S", "20.0% S", "r20"), code("NOVAT", "No VAT", "r0")],
+    taxRates: [
+      { Id: "r20", RateValue: 20 },
+      { Id: "r0", RateValue: 0 }
+    ]
+  });
+  const mappings = buildTaxCodeMappingLookup(
+    (["sales", "purchase"] as const).map((direction) => ({
+      taxCodeId: "tc_std",
+      direction,
+      externalId: "20S",
+      externalName: "20.0% S",
+      externalRate: 0.2
+    }))
+  );
+  const taxed = { amount: 1200, taxAmount: 200, taxCodeId: "tc_std" };
+
+  it("sends a GB credit memo's line at net with its mapped code and the tax detail", () => {
+    const source = memo({ ...taxed, currencyCode: "GBP" });
+    const payload = buildQboCreditMemoPayload({
+      memo: source,
+      customerRef: { value: "17" },
+      reasonItemRef: { value: "901" },
+      baseCurrencyCode: "GBP",
+      tax: resolveQboCreditMemoTax({
+        memo: source,
+        catalog: catalog("GB"),
+        mappings
+      })
     });
+    expect(payload.GlobalTaxCalculation).toBe("TaxExcluded");
+    expect(payload.Line[0]).toMatchObject({
+      Amount: 1000,
+      SalesItemLineDetail: {
+        ItemRef: { value: "901" },
+        Qty: 1,
+        UnitPrice: 1000,
+        TaxCodeRef: { value: "20S" }
+      }
+    });
+    expect(payload.TxnTaxDetail).toEqual({
+      TotalTax: 200,
+      TaxLine: [
+        {
+          Amount: 200,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "r20" },
+            NetAmountTaxable: 1000,
+            PercentBased: true,
+            TaxPercent: 20
+          }
+        }
+      ]
+    });
+  });
 
-    await push();
+  it("sends a US credit memo with the TAX marker and the mapped transaction code", () => {
+    const tax = resolveQboCreditMemoTax({
+      memo: memo(taxed),
+      catalog: catalog("US"),
+      mappings
+    });
+    expect(tax.lineTaxCodeRef).toEqual({ value: "TAX" });
+    expect(tax.txnTaxDetail?.TxnTaxCodeRef).toEqual({ value: "20S" });
+    expect(tax.globalTaxCalculation).toBeUndefined();
+  });
 
-    const payload = applyVendorCredit.mock.calls[0]?.[0] as object;
-    expect(payload).not.toHaveProperty("CurrencyRef");
-    expect(payload).not.toHaveProperty("ExchangeRate");
+  it("splits a partly recoverable vendor credit like a bill line", () => {
+    const source = supplierMemo({ ...taxed, currencyCode: "GBP" });
+    const payload = buildQboVendorCreditPayload({
+      memo: source,
+      vendorRef: { value: "55" },
+      reasonAccountRef: { value: "84" },
+      baseCurrencyCode: "GBP",
+      tax: resolveQboVendorCreditTax({
+        memo: source,
+        recoverableShare: 0.5,
+        catalog: catalog("GB"),
+        mappings
+      })
+    });
+    expect(
+      payload.Line.map((line) => [
+        line.Amount,
+        line.AccountBasedExpenseLineDetail?.AccountRef.value,
+        line.AccountBasedExpenseLineDetail?.TaxCodeRef?.value
+      ])
+    ).toEqual([
+      [500, "84", "20S"],
+      [600, "84", "NOVAT"]
+    ]);
+    expect(payload.TxnTaxDetail?.TotalTax).toBe(100);
+    expect(
+      payload.Line.reduce((sum, line) => sum + line.Amount, 0) +
+        payload.TxnTaxDetail!.TotalTax
+    ).toBe(1200);
+  });
+
+  it("refuses a memo whose code has no mapping", () => {
+    expect(() =>
+      resolveQboCreditMemoTax({
+        memo: memo(taxed),
+        catalog: catalog("GB"),
+        mappings: new Map()
+      })
+    ).toThrow(/UNMAPPED_TAX_CODES/);
+  });
+
+  it("sends a memo without tax exactly as before", () => {
+    const payload = buildQboVendorCreditPayload({
+      memo: supplierMemo(),
+      vendorRef: { value: "55" },
+      reasonAccountRef: { value: "84" },
+      baseCurrencyCode: "USD"
+    });
+    expect(payload.Line).toEqual([
+      {
+        Amount: 250,
+        Description: "Short shipment on SO-000019",
+        DetailType: "AccountBasedExpenseLineDetail",
+        AccountBasedExpenseLineDetail: { AccountRef: { value: "84" } }
+      }
+    ]);
+    expect(payload).not.toHaveProperty("TxnTaxDetail");
+    expect(payload).not.toHaveProperty("GlobalTaxCalculation");
   });
 });

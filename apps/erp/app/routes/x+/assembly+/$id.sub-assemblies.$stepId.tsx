@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
@@ -12,12 +12,14 @@ import { assemblySubAssemblyUpdateValidator } from "~/modules/production/product
 import { updateAssemblySubAssembly } from "~/modules/production/production.service";
 import { getDatabaseClient } from "~/services/database.server";
 
-// Autosave target for a sub-assembly's name and "Used in" step. Only the fields
-// posted are changed; an empty `usedInStepId` means it joins the main build.
+/**
+ * Autosave target for a sub-assembly's name and "Used in" step. Only the fields
+ * posted are changed; an empty `usedInStepId` means it joins the main build.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    update: "production"
+  const { companyId, userId } = await authorize(request, {
+    "production.assemblies": "Edit"
   });
 
   const { id, stepId } = params;

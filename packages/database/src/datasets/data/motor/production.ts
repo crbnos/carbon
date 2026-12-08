@@ -9,6 +9,7 @@ import type {
   MaterialRequestSpec,
   PickingListSpec,
   ProductionData,
+  ProductionRecordInputSpec,
   ShiftEventSpec
 } from "../../types.ts";
 
@@ -343,8 +344,10 @@ export const JOBS: JobSpec[] = [
   }
 ];
 
-// Two recent shifts, nine and eight days before the anchor. One group per
-// operation, in operation order.
+/**
+ * Two recent shifts, nine and eight days before the anchor. One group per
+ * operation, in operation order.
+ */
 export const SHIFTS: ShiftEventSpec[][] = [
   [
     {
@@ -394,14 +397,51 @@ export const SHIFTS: ShiftEventSpec[][] = [
   ]
 ];
 
-// Tracked components consumed into the first motor. Item, lot/serial id, and how
-// many of that lot went in — one lamination lot rarely covers a whole stack.
+/**
+ * Tracked components consumed into the first motor. Item, lot/serial id, and how
+ * many of that lot went in — one lamination lot rarely covers a whole stack.
+ */
 export const GENEALOGY_INPUTS: GenealogyInputSpec[] = [
-  { item: "MAT-LAM-M19", readableId: "LOT-M19-2604", quantity: 18 },
-  { item: "MAT-LAM-M19", readableId: "LOT-M19-2605", quantity: 11 },
-  { item: "MAT-CU-18AWG", readableId: "LOT-CU18-2606", quantity: 7 },
-  { item: "MAG-NDFB-45", readableId: "LOT-MAG45-2605", quantity: 24 },
-  { item: "ENC-INC-2048", readableId: "ENC2048-SN-0021", quantity: 1 }
+  {
+    item: "MAT-LAM-M19",
+    readableId: "LOT-M19-2604",
+    quantity: 18,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-LAM-M19",
+    readableId: "LOT-M19-2605",
+    quantity: 11,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAT-CU-18AWG",
+    readableId: "LOT-CU18-2606",
+    quantity: 7,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "MAG-NDFB-45",
+    readableId: "LOT-MAG45-2605",
+    quantity: 24,
+    receipt: "receipt:genealogy"
+  },
+  {
+    item: "ENC-INC-2048",
+    readableId: "ENC2048-SN-0021",
+    quantity: 1,
+    receipt: "receipt:genealogy"
+  }
+];
+
+/** Purchased lots the production record job consumed. Four coils at 6.5 lb of wire each, drawn from a 30 lb spool lot. */
+export const PRODUCTION_RECORD_INPUTS: ProductionRecordInputSpec[] = [
+  {
+    item: "MAT-CU-18AWG",
+    readableId: "LOT-CU18-2607",
+    quantity: 26,
+    receipt: "receipt:genealogy"
+  }
 ];
 
 export const GENEALOGY_ASSEMBLY: GenealogyAssemblySpec = {
@@ -476,8 +516,10 @@ export const PICKING_LISTS: PickingListSpec[] = [
   }
 ];
 
-// Calls from the floor on the in-progress job: one still waiting at the
-// running operation, one answered yesterday.
+/**
+ * Calls from the floor on the in-progress job: one still waiting at the
+ * running operation, one answered yesterday.
+ */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
     job: "in-progress",
@@ -499,8 +541,10 @@ export const motorProduction: ProductionData = {
   jobs: JOBS,
   shifts: SHIFTS,
   genealogyInputs: GENEALOGY_INPUTS,
+  productionRecordInputs: PRODUCTION_RECORD_INPUTS,
   genealogyAssembly: GENEALOGY_ASSEMBLY,
   eventsJobKey: "in-progress",
+  productionRecordJobKey: "done-coil",
   genealogyJobKey: "in-progress",
   // Must match the operation overridden to In Progress.
   openEvent: { operationOrder: 2 },

@@ -8,7 +8,7 @@ import {
   leaseMonthEnds,
   paymentMonthIndex,
   presentValueOfPayments
-} from "@carbon/utils";
+} from "@carbon/utils/lease-math";
 import { describe, expect, it } from "vitest";
 import {
   type LeaseLiabilityLease,
@@ -17,7 +17,7 @@ import {
   leaseLiabilityAssets,
   summarizeLeaseCosts,
   summarizeLeaseLiabilities
-} from "./lease-liabilities";
+} from "./accounting.utils";
 
 // Two real leases, built by the same lease math activation uses.
 function buildLease(args: {

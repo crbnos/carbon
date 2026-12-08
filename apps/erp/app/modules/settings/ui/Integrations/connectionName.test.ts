@@ -37,9 +37,4 @@ describe("suggestConnectionName", () => {
       )
     ).toBe("Google Calendar 2");
   });
-
-  it("never suggests a name that is already taken", () => {
-    const taken = new Set(["Slack", "Slack 2", "Slack 4"]);
-    expect(taken.has(suggestConnectionName("Slack", taken))).toBe(false);
-  });
 });

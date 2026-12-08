@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { quoteFilterValue } from "@carbon/utils";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 
 /**
  * Cursor (keyset) paging for list loaders.

@@ -2,9 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatMoney } from "@carbon/utils";
 import { useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import { memo, useMemo } from "react";
@@ -15,8 +13,8 @@ import {
   LuStar
 } from "react-icons/lu";
 import { DateTime, Table } from "~/components";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyDecimalsLookup } from "~/hooks";
 import { intercompanyTransactionStatuses } from "../../accounting.models";
 import IntercompanyTransactionStatus from "./IntercompanyTransactionStatus";
 
@@ -49,10 +47,6 @@ const IntercompanyTransactionTable = memo(
     infinite
   }: IntercompanyTransactionTableProps) => {
     const { t } = useLingui();
-    // Currency varies per row, so the formatter is built per cell from the
-    // app locale rather than a single-currency hook instance.
-    const { locale } = useLocale();
-    const currencyDecimals = useCurrencyDecimalsLookup();
     const columns = useMemo<ColumnDef<IntercompanyTransaction>[]>(() => {
       const defaultColumns: ColumnDef<IntercompanyTransaction>[] = [
         {
@@ -78,17 +72,13 @@ const IntercompanyTransactionTable = memo(
         {
           accessorKey: "amount",
           header: t`Amount`,
-          cell: ({ row }) => {
-            // The currency varies per row, so the decimals are looked up from
-            // the cached list rather than by a hook (which cannot run per row).
-            const code = row.original.currencyCode || "USD";
-            return formatMoney(
-              row.original.amount,
-              locale,
-              code,
-              currencyDecimals(code)
-            );
-          },
+          // In each row's own currency.
+          cell: ({ row }) => (
+            <Money
+              value={row.original.amount}
+              currency={row.original.currencyCode || "USD"}
+            />
+          ),
           meta: {
             mobile: "P2",
             icon: <LuCircleDollarSign />
@@ -139,7 +129,7 @@ const IntercompanyTransactionTable = memo(
         }
       ];
       return defaultColumns;
-    }, [t, locale, currencyDecimals]);
+    }, [t]);
 
     return (
       <Table<IntercompanyTransaction>

@@ -13,6 +13,7 @@ import {
   signUserAccessToken
 } from "@carbon/auth/client.server";
 import { deactivateUser } from "@carbon/auth/users.server";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import { sql } from "kysely";
 import {
   getSsoConnection,
@@ -48,7 +49,6 @@ import {
   type Ctx,
   clearPermissionCaches,
   idsMatchingWithoutCase,
-  isUniqueViolation,
   labelAsScim,
   logger,
   missingDefault,

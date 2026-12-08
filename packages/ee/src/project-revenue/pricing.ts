@@ -7,7 +7,7 @@
 // (*Billable items*), plan decision P10.
 
 import type { Database } from "@carbon/database";
-import { round } from "@carbon/utils";
+import { round } from "@carbon/database/precision";
 
 type ProjectCostType = Database["public"]["Enums"]["projectCostType"];
 

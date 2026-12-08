@@ -101,7 +101,7 @@ How ee reaches it:
   site passes `revenueRunSynthesizers`, that `getPeriodRunPreview` is browser-bundled, and
   that the code lives in `@carbon/server-functions/lib/project-revenue`. The new truth:
   `runRowSynthesizers` builds the list itself from `projectRevenueSynthesizers(projectRevenueWriters)`,
-  and the shared code is in `accounting/project-revenue.ts`. `.claude/rules/project-billing.md`
+  and the shared code is in `accounting/project-revenue.ts`. `apps/erp/app/modules/projects/docs/project-billing.md`
   / `commercial-licensing.md` (Project revenue bullet) say the same.
 
 ## Verification

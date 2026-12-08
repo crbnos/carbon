@@ -2,30 +2,42 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { KyselyTx } from "@carbon/database/client";
-import { assertExchangeRate, toBaseAmount } from "@carbon/utils";
-import { sql } from "kysely";
-import { loadAccountCodesById } from "../../../core/account-mapping";
 import {
-  type CostingLine,
-  costingLineItemLabel,
-  loadBillCostingLines,
-  toTransactionCurrencyLines
+  assertExchangeRate,
+  toBaseAmount
+} from "@carbon/database/accounting-currency";
+import type { KyselyTx } from "@carbon/database/client";
+import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
+import { datetime } from "@carbon/utils/datetime";
+import { sql } from "kysely";
+import {
+  getAccountMappings,
+  loadAccountCodesById
+} from "../../../core/account-mapping";
+import {
+  billHasReverseCharge,
+  planBillTaxLines
+} from "../../../core/bill-tax-plan";
+import {
+  type BillCostingResult,
+  loadBillCostingLines
 } from "../../../core/document-costing";
 import { createMappingService } from "../../../core/external-mapping";
-import {
-  JournalEntrySyncError,
-  noPostedJournalMessage
-} from "../../../core/posting";
+import { JournalEntrySyncError } from "../../../core/posting";
 import {
   type Accounting,
   BaseEntitySyncer,
-  type ShouldSyncContext
+  type BatchSyncResult,
+  type RemoteUpsertOutcome,
+  type ShouldSyncContext,
+  type SyncResult
 } from "../../../core/types";
 import { throwXeroApiError } from "../../../core/utils";
-import { parseDotnetDate, type Xero } from "../models";
+import { parseDotnetDate, toXeroDateString, type Xero } from "../models";
 import type { XeroProvider } from "../provider";
-import { assertXeroMoneyPrecision } from "../serialize";
+import { hasXeroMappedTax, XeroTaxContextLoader } from "../tax";
+import { buildXeroBillLineItems, takesBillFallback } from "./bill-lines";
+import { mergeBatchResults, pushXeroVoids } from "./void";
 
 // Note: This syncer uses the default ID mapping from BaseEntitySyncer
 // which uses the externalIntegrationMapping table with entityType "bill"
@@ -85,7 +97,9 @@ const CARBON_TO_XERO_STATUS: Record<BillRow["status"], Xero.Invoice["Status"]> =
     Open: "AUTHORISED",
     Return: "DRAFT", // No direct equivalent, map to DRAFT
     "Debit Note Issued": "AUTHORISED",
-    Paid: "PAID",
+    // Xero refuses PAID on a write; it marks the bill paid itself once the
+    // payment push applies the payments.
+    Paid: "AUTHORISED",
     "Partially Paid": "AUTHORISED", // Xero tracks partial payment via AmountDue
     Overdue: "AUTHORISED", // Xero doesn't have overdue status
     Voided: "VOIDED"
@@ -117,94 +131,52 @@ const SYNCABLE_STATUSES: Accounting.Bill["status"][] = [
 // Xero rejects line edits on a bill that already carries payments.
 const PAID_STATUSES: Accounting.Bill["status"][] = ["Paid", "Partially Paid"];
 
-/**
- * Build Xero ACCPAY line items as an account-costed replay of the bill's
- * posted "Purchase Invoice" journal: `AccountCode` = the journal line's
- * mapped account (GR-IR / PPV / clearing), NOT the item's account and NOT the
- * blunt `defaultPurchaseAccountCode`. Tax-neutral (`TaxType: "NONE"`, no
- * `TaxAmount`) — the purchase posting folds tax into cost, so the replay
- * amounts already embed it. Pure — exported for tests. Amounts are already in
- * the invoice's transaction currency (`toTransactionCurrencyLines`).
- *
- * `ItemCode` is attached ONLY for items known non-tracked (`nonTrackedItemIds`)
- * — a tracked Xero item would make Xero override the AccountCode with the
- * item's inventory account and double-post inventory.
- *
- * Unmapped / account-less / no-journal lines throw the structured
- * UNMAPPED_ACCOUNTS Warning (user-fixable: map the account, then retry).
- */
-export function buildXeroBillLineItems(args: {
-  bill: Accounting.Bill;
-  costingLines: CostingLine[];
-  accountCodesById: ReadonlyMap<string, string>;
-  nonTrackedItemIds?: ReadonlySet<string>;
-}): Xero.InvoiceLineItem[] {
-  const { bill } = args;
-
-  if (args.costingLines.length === 0) {
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      message: noPostedJournalMessage({
-        subject: `bill ${bill.invoiceId}`,
-        journal: "Purchase Invoice",
-        document: "invoice"
-      }),
-      warning: true,
-      metadata: { billId: bill.id }
-    });
+/** The Xero bill for resolved lines. Pure — exported for tests. */
+export function buildXeroBill(args: {
+  local: Accounting.Bill;
+  costing: Pick<
+    BillCostingResult,
+    "currencyCode" | "exchangeRate" | "baseCurrencyCode"
+  >;
+  existingRemoteId: string | null;
+  contactId: string;
+  lineItems: ReturnType<typeof buildXeroBillLineItems>;
+}): Omit<Xero.Invoice, "UpdatedDateUTC"> {
+  const { local, existingRemoteId, contactId, lineItems } = args;
+  const { currencyCode, exchangeRate, baseCurrencyCode } = args.costing;
+  // Calculate due date: use dateDue if provided, otherwise default to Net 30
+  let dueDate = local.dateDue;
+  if (!dueDate && local.dateIssued) {
+    const issued = new Date(local.dateIssued);
+    issued.setDate(issued.getDate() + 30);
+    dueDate = issued.toISOString().split("T")[0]; // YYYY-MM-DD format
+  } else if (!dueDate) {
+    // If no dateIssued either, default to 30 days from now
+    const now = new Date();
+    now.setDate(now.getDate() + 30);
+    dueDate = now.toISOString().split("T")[0];
   }
 
-  const unmapped = new Set<string>();
-  const lineIdsWithoutAccount: string[] = [];
-  for (const line of args.costingLines) {
-    if (!line.accountId) {
-      lineIdsWithoutAccount.push(line.id);
-      continue;
-    }
-    if (!args.accountCodesById.get(line.accountId)) {
-      unmapped.add(line.accountId);
-    }
-  }
-
-  if (unmapped.size > 0 || lineIdsWithoutAccount.length > 0) {
-    const parts: string[] = [];
-    if (unmapped.size > 0) {
-      parts.push(`${unmapped.size} account(s) have no Xero account mapping`);
-    }
-    if (lineIdsWithoutAccount.length > 0) {
-      parts.push(
-        `${lineIdsWithoutAccount.length} posting journal line(s) have no account`
-      );
-    }
-    throw new JournalEntrySyncError({
-      errorCode: "UNMAPPED_ACCOUNTS",
-      message: `Cannot sync bill ${bill.invoiceId}: ${parts.join(
-        "; "
-      )}. Map the account(s) on the integration settings page, then retry.`,
-      warning: true,
-      metadata: {
-        billId: bill.id,
-        unmappedAccountIds: [...unmapped],
-        ...(lineIdsWithoutAccount.length > 0 ? { lineIdsWithoutAccount } : {})
-      }
-    });
-  }
-
-  assertXeroMoneyPrecision(...args.costingLines.map((line) => line.amount));
-  const nonTracked = args.nonTrackedItemIds;
-  return args.costingLines.map((line) => {
-    const attachItemCode =
-      line.sourceItem && nonTracked?.has(line.sourceItem.id)
-        ? line.sourceItem.code
-        : null;
-    return {
-      Description: costingLineItemLabel(line) ?? line.description ?? undefined,
-      LineAmount: line.amount,
-      AccountCode: args.accountCodesById.get(line.accountId!)!,
-      TaxType: "NONE",
-      ...(attachItemCode ? { ItemCode: attachItemCode.slice(0, 30) } : {})
-    };
-  });
+  return {
+    InvoiceID: existingRemoteId!,
+    Type: "ACCPAY",
+    InvoiceNumber: local.invoiceId,
+    Reference: local.supplierReference ?? undefined,
+    Contact: { ContactID: contactId },
+    Date: local.dateIssued ?? undefined,
+    DueDate: dueDate,
+    Status: CARBON_TO_XERO_STATUS[local.status],
+    CurrencyCode: currencyCode,
+    // Pin every foreign snapshot, including negotiated 1:1 rates.
+    CurrencyRate: currencyCode !== baseCurrencyCode ? exchangeRate : undefined,
+    // Xero computes the totals from the lines (no SubTotal/TotalTax/Total
+    // conflict). Lines with a mapped rate state amounts net of the tax they
+    // carry; a tax-neutral replay sends no line tax and no LineAmountTypes.
+    ...(hasXeroMappedTax(lineItems)
+      ? { LineAmountTypes: "Exclusive" as const }
+      : {}),
+    LineItems: lineItems
+  };
 }
 
 export class BillSyncer extends BaseEntitySyncer<
@@ -213,8 +185,44 @@ export class BillSyncer extends BaseEntitySyncer<
   "UpdatedDateUTC"
 > {
   private accountCodesByIdPromise?: Promise<Map<string, string>>;
+  private readonly taxContext = new XeroTaxContextLoader(
+    this.database,
+    { companyId: this.companyId, integration: this.provider.id },
+    this.provider as XeroProvider
+  );
   private get xeroProvider(): XeroProvider {
     return this.provider as XeroProvider;
+  }
+
+  // A synced bill voided in Carbon is voided in Xero, not pushed again.
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
+    if (this.config.enabled) {
+      const voids = await this.pushVoids([entityId]);
+      if (voids.results[0]) return voids.results[0];
+    }
+    return super.pushToAccounting(entityId);
+  }
+
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    if (!this.config.enabled) return super.pushBatchToAccounting(entityIds);
+    const voids = await this.pushVoids(entityIds);
+    const rest =
+      voids.remaining.length > 0
+        ? await super.pushBatchToAccounting(voids.remaining)
+        : null;
+    return mergeBatchResults(voids.results, rest);
+  }
+
+  private pushVoids(entityIds: string[]) {
+    return pushXeroVoids({
+      database: this.database,
+      companyId: this.companyId,
+      provider: this.xeroProvider,
+      entityType: "bill",
+      entityIds
+    });
   }
 
   // =================================================================
@@ -222,16 +230,18 @@ export class BillSyncer extends BaseEntitySyncer<
   // The entityType "bill" maps to the purchaseInvoice table
   // =================================================================
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     // Use the mapping service to link bill -> purchaseInvoice
     const txMappingService = createMappingService(tx, this.companyId);
     await txMappingService.link("bill", localId, this.provider.id, remoteId, {
-      remoteUpdatedAt
+      remoteUpdatedAt,
+      lastSyncedAt
     });
   }
 
@@ -333,7 +343,7 @@ export class BillSyncer extends BaseEntitySyncer<
       );
       for (const supplierId of supplierIds) {
         const externalId = await mappingService.getExternalId(
-          "supplier",
+          "vendor",
           supplierId,
           this.provider.id
         );
@@ -445,7 +455,7 @@ export class BillSyncer extends BaseEntitySyncer<
   // SHOULD SYNC (posted-bill gate on push)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Xero.Invoice>
   ): boolean | string {
     if (context.direction === "push" && context.localEntity) {
@@ -490,28 +500,39 @@ export class BillSyncer extends BaseEntitySyncer<
 
     // Account-costed replay of the bill's posted Purchase Invoice journal.
     const accountCodesById = await this.getAccountCodesById();
-    const {
-      lines: costingLines,
-      currencyCode,
-      exchangeRate,
-      documentTotal,
-      decimalPlaces,
-      baseCurrencyCode
-    } = await loadBillCostingLines(this.database, {
+    const costing = await loadBillCostingLines(this.database, {
       companyId: this.companyId,
       billId: local.id
     });
-
-    const transactionLines = toTransactionCurrencyLines(costingLines, {
-      exchangeRate,
-      documentTotal,
-      decimalPlaces
+    // A bill with no recoverable tax and no zero-rated code replays every leg
+    // at NONE and never reads the tax rates.
+    const plan = planBillTaxLines(costing, {
+      id: local.id,
+      label: `bill ${local.invoiceId}`
     });
 
+    // Untaxed code-less legs and the untaxed freight of a fully recoverable
+    // code take the mapped fallback rate, except on a Reverse Charge bill,
+    // which goes out tax-neutral (Phase 1).
+    const noTaxCodeFallback =
+      !billHasReverseCharge(costing.lines) &&
+      (await this.taxContext.facts()).noTaxCodeFallback.has("purchase");
+    const needsRates =
+      plan.sendsTax ||
+      (noTaxCodeFallback && plan.lines.some(takesBillFallback));
+
+    // Every tax resolves here, before the supplier dependency is written.
     const lineItems = buildXeroBillLineItems({
       bill: local,
-      costingLines: transactionLines,
+      lines: plan.lines,
       accountCodesById,
+      tax: needsRates
+        ? {
+            context: await this.taxContext.load(),
+            decimalPlaces: costing.decimalPlaces
+          }
+        : undefined,
+      noTaxCodeFallback,
       // v1: no item gets ItemCode on a bill line — proving a Xero item is
       // non-tracked needs a live per-item fetch (env-gated); attaching
       // ItemCode for a tracked item would double-post inventory. The
@@ -531,36 +552,13 @@ export class BillSyncer extends BaseEntitySyncer<
       );
     }
 
-    // Calculate due date: use dateDue if provided, otherwise default to Net 30
-    let dueDate = local.dateDue;
-    if (!dueDate && local.dateIssued) {
-      const issued = new Date(local.dateIssued);
-      issued.setDate(issued.getDate() + 30);
-      dueDate = issued.toISOString().split("T")[0]; // YYYY-MM-DD format
-    } else if (!dueDate) {
-      // If no dateIssued either, default to 30 days from now
-      const now = new Date();
-      now.setDate(now.getDate() + 30);
-      dueDate = now.toISOString().split("T")[0];
-    }
-
-    return {
-      InvoiceID: existingRemoteId!,
-      Type: "ACCPAY",
-      InvoiceNumber: local.invoiceId,
-      Reference: local.supplierReference ?? undefined,
-      Contact: { ContactID: contactId },
-      Date: local.dateIssued ?? undefined,
-      DueDate: dueDate,
-      Status: CARBON_TO_XERO_STATUS[local.status],
-      CurrencyCode: currencyCode,
-      // Pin every foreign snapshot, including negotiated 1:1 rates.
-      CurrencyRate:
-        currencyCode !== baseCurrencyCode ? exchangeRate : undefined,
-      // Tax-neutral replay: lines embed tax; let Xero compute totals from the
-      // NONE-taxed line amounts (no SubTotal/TotalTax/Total conflict).
-      LineItems: lineItems
-    };
+    return buildXeroBill({
+      local,
+      costing,
+      existingRemoteId,
+      contactId,
+      lineItems
+    });
   }
 
   // =================================================================
@@ -605,7 +603,8 @@ export class BillSyncer extends BaseEntitySyncer<
     if (
       remote.Status === "AUTHORISED" &&
       remote.DueDate &&
-      new Date(remote.DueDate) < new Date()
+      (toXeroDateString(remote.DueDate) ?? "") <
+        datetime.today("UTC").toString()
     ) {
       status = "Overdue";
     }
@@ -639,8 +638,8 @@ export class BillSyncer extends BaseEntitySyncer<
       invoiceId: remote.InvoiceNumber ?? remote.InvoiceID,
       supplierExternalId: remote.Contact.ContactID,
       status,
-      dateIssued: remote.Date ?? null,
-      dateDue: remote.DueDate ?? null,
+      dateIssued: toXeroDateString(remote.Date),
+      dateDue: toXeroDateString(remote.DueDate),
       datePaid: remote.Status === "PAID" ? new Date().toISOString() : null,
       currencyCode,
       exchangeRate,
@@ -680,13 +679,13 @@ export class BillSyncer extends BaseEntitySyncer<
       supplierId = await txMappingService.getEntityId(
         this.provider.id,
         data.supplierExternalId,
-        "supplier"
+        "vendor"
       );
     }
 
     if (existingLocalId) {
       // Update existing purchase invoice (mapping is handled by linkEntities in base class)
-      await tx
+      const mirrored = await tx
         .updateTable("purchaseInvoice")
         .set({
           supplierId,
@@ -705,7 +704,18 @@ export class BillSyncer extends BaseEntitySyncer<
         })
         .where("id", "=", existingLocalId)
         .where("companyId", "=", this.companyId)
-        .execute();
+        .where(
+          "status",
+          "in",
+          data.status
+            ? purchaseInvoiceStatus.from(data.status)
+            : purchaseInvoiceStatus.states
+        )
+        .returning("id")
+        .executeTakeFirst();
+      // The remote moved it where Carbon's lifecycle refuses (reopened a
+      // document Carbon voided or closed): Carbon's state stands.
+      if (!mirrored) return existingLocalId;
 
       // Update lines - delete existing and recreate
       await this.upsertLines(tx, existingLocalId, data.lines ?? []);
@@ -844,26 +854,44 @@ export class BillSyncer extends BaseEntitySyncer<
       }
     }
 
-    // Resolve account IDs from Xero AccountCodes
-    const accountNumbers = [
-      ...new Set(
-        lines.map((l) => l.accountNumber).filter((n): n is string => n !== null)
-      )
-    ];
+    // Resolve Carbon accounts through the integration's account mapping (a
+    // Xero code never matches a Carbon account number). A code that maps to no
+    // account, or to several, refuses the bill instead of guessing.
     const accountIdMap = new Map<string, string>();
-    if (accountNumbers.length > 0) {
-      const companyGroupId = await this.getCompanyGroupId(tx);
-      if (companyGroupId) {
-        const accounts = await tx
-          .selectFrom("account")
-          .select(["id", "number"])
-          .where("companyGroupId", "=", companyGroupId)
-          .where("number", "in", accountNumbers)
-          .where("active", "=", true)
-          .execute();
-        for (const a of accounts) {
-          if (a.number) accountIdMap.set(a.number, a.id);
-        }
+    const accountCodes = new Set(
+      lines
+        .filter((l) => !(l.itemCode && itemMap.has(l.itemCode)))
+        .map((l) => l.accountNumber)
+        .filter((n): n is string => n !== null)
+    );
+    if (accountCodes.size > 0) {
+      const mappings = await getAccountMappings(tx, {
+        companyId: this.companyId,
+        integration: this.provider.id
+      });
+      if (mappings.error) {
+        throw new Error(`Failed to load account mappings: ${mappings.error}`);
+      }
+      const idsByCode = new Map<string, Set<string>>();
+      for (const mapping of mappings.data ?? []) {
+        if (!mapping.externalCode) continue;
+        const ids = idsByCode.get(mapping.externalCode) ?? new Set<string>();
+        ids.add(mapping.accountId);
+        idsByCode.set(mapping.externalCode, ids);
+      }
+      const unresolved: string[] = [];
+      for (const code of accountCodes) {
+        const ids = [...(idsByCode.get(code) ?? [])];
+        if (ids.length === 1) accountIdMap.set(code, ids[0]!);
+        else unresolved.push(code);
+      }
+      if (unresolved.length > 0) {
+        throw new JournalEntrySyncError({
+          errorCode: "UNMAPPED_ACCOUNTS",
+          message: `Cannot import Xero bill: Xero account ${unresolved.join(", ")} maps to no single Carbon account. Map it to exactly one Carbon account on the Account Mapping tab, then retry.`,
+          warning: true,
+          metadata: { xeroAccountCodes: unresolved }
+        });
       }
     }
 
@@ -891,6 +919,7 @@ export class BillSyncer extends BaseEntitySyncer<
         accountId: line.accountNumber
           ? (accountIdMap.get(line.accountNumber) ?? null)
           : null,
+        // No tax code (Phase 1): posting folds a pulled bill's tax into cost.
         taxPercent: line.taxPercent,
         supplierTaxAmount: line.taxAmount ?? 0,
         exchangeRate: invoice.exchangeRate,
@@ -909,79 +938,48 @@ export class BillSyncer extends BaseEntitySyncer<
     data: Omit<Xero.Invoice, "UpdatedDateUTC">,
     localId: string
   ): Promise<string> {
-    const existingRemoteId = await this.getRemoteId(localId);
-    const invoices = existingRemoteId
-      ? [{ ...data, InvoiceID: existingRemoteId }]
-      : [data];
-
-    const result = await this.xeroProvider.request<{
-      Invoices: Xero.Invoice[];
-    }>("POST", "/Invoices?unitdp=4", {
-      body: JSON.stringify({ Invoices: invoices })
+    return this.xeroProvider.upsertInvoiceDocument({
+      type: "ACCPAY",
+      data,
+      existingRemoteId: await this.getRemoteId(localId),
+      mayExist: this.mayExistRemotely(localId),
+      key: this.createKey(localId)
     });
-
-    if (result.error) {
-      throwXeroApiError(
-        existingRemoteId ? "update bill" : "create bill",
-        result
-      );
-    }
-
-    if (!result.data?.Invoices?.[0]?.InvoiceID) {
-      throw new Error(
-        "Xero API returned success but no InvoiceID was returned for bill"
-      );
-    }
-
-    return result.data.Invoices[0].InvoiceID;
   }
 
+  /**
+   * One request for the bills that need no lookup, and one each for an
+   * unmapped bill an earlier attempt may have created
+   * (`XeroProvider.upsertInvoiceDocuments`).
+   */
   protected async upsertRemoteBatch(
     data: Array<{
       localId: string;
       payload: Omit<Xero.Invoice, "UpdatedDateUTC">;
     }>
-  ): Promise<Map<string, string>> {
-    const result = new Map<string, string>();
-    if (data.length === 0) return result;
-
-    const invoices: Xero.Invoice[] = [];
-    const localIdOrder: string[] = [];
-
-    for (const { localId, payload } of data) {
-      const existingRemoteId = await this.getRemoteId(localId);
-      invoices.push(
-        existingRemoteId
-          ? ({ ...payload, InvoiceID: existingRemoteId } as Xero.Invoice)
-          : (payload as Xero.Invoice)
-      );
-      localIdOrder.push(localId);
-    }
-
-    const response = await this.xeroProvider.request<{
-      Invoices: Xero.Invoice[];
-    }>("POST", "/Invoices?unitdp=4", {
-      body: JSON.stringify({ Invoices: invoices })
+  ): Promise<Map<string, RemoteUpsertOutcome>> {
+    const mappings = await this.mappingService.getByEntities(
+      this.entityType,
+      data.map(({ localId }) => localId),
+      this.provider.id
+    );
+    const documents = data.map(({ localId, payload }) => ({
+      localId,
+      data: payload,
+      existingRemoteId: mappings.get(localId)?.externalId ?? null,
+      mayExist: this.mayExistRemotely(localId),
+      key: this.createKey(localId)
+    }));
+    return this.xeroProvider.upsertInvoiceDocuments({
+      type: "ACCPAY",
+      documents,
+      batchKey: this.createKey(
+        data
+          .map(({ localId }) => localId)
+          .sort()
+          .join(","),
+        "billBatch"
+      )
     });
-
-    if (response.error) {
-      throwXeroApiError("batch upsert bills", response);
-    }
-
-    if (!response.data?.Invoices) {
-      throw new Error(
-        "Xero API returned success but no Invoices array was returned for bills"
-      );
-    }
-
-    for (let i = 0; i < response.data.Invoices.length; i++) {
-      const returnedInvoice = response.data.Invoices[i];
-      const localId = localIdOrder[i];
-      if (returnedInvoice?.InvoiceID && localId) {
-        result.set(localId, returnedInvoice.InvoiceID);
-      }
-    }
-
-    return result;
   }
 }

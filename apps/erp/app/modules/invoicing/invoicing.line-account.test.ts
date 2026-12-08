@@ -416,9 +416,9 @@ describe("a new account another leg of the line holds", () => {
     expect(
       lineAccountChangeTargetRefusal(position!, account(PARTS))
     ).toBeNull();
-    expect(
-      lineAccountChangeTargetRefusal(position!, account(SHIPPING))
-    ).not.toBeNull();
+    expect(lineAccountChangeTargetRefusal(position!, account(SHIPPING))).toBe(
+      "This line's posting already has another amount on 4050 Shipping, so the line cannot move there. Choose another account."
+    );
   });
 });
 

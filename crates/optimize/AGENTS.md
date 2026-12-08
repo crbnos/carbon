@@ -1,74 +1,68 @@
-# optimize (crate)
+# optimize
 
-Mesh optimiser for the assembler: parse a glTF/GLB, run meshopt per mesh (weld →
-reorder → optional simplify ladder), optionally merge same-material primitives
-and quantize normals, then re-encode as plain glTF, `EXT_meshopt_compression`, or
-`KHR_draco_mesh_compression`. Codec-agnostic core behind one entry point. Consumed
-by `apps/assembler`'s `/v1/optimize` action; the output GLB is rendered by
-`@carbon/viewer` (`useAssembly` → three.js `GLTFLoader` + `MeshoptDecoder`).
+The mesh optimiser behind the assembler's `/v1/optimize` action. It runs meshopt over every mesh primitive of a GLB and re-encodes it as plain glTF, `EXT_meshopt_compression` or `KHR_draco_mesh_compression`. It also turns STL, OBJ, PLY, OFF, dotbim, 3MF and AMF files into a GLB.
 
-Geometry-only focus: mesh `POSITION` / `NORMAL` / `TEXCOORD_0` + indices. Non-mesh
-bufferViews (images, etc.) are copied through untouched.
+## The rules are the test titles
 
-## Public API (`src/lib.rs`)
-
-- `optimize_glb(glb_bytes, &Options) -> Result<Optimized, OptimizeError>` — GLB in,
-  optimised GLB out. Binary-GLB entry point.
-- `gltf_to_glb(gltf, &mut impl Write) -> Result<(), OptimizeError>` — repack a text
-  `.gltf` whose single buffer is an embedded base64 `data:` URI (the Onshape export
-  shape) into a binary `.glb`, **streaming** the base64 decode (`struson`
-  `next_string_reader` + `base64::read::DecoderReader`) so a multi-GB buffer never
-  materialises. Callers mmap the `.glb` and use `optimize_glb`. (Replaced
-  `optimize_gltf`, whose serde parse held the base64 string + decoded bytes at once
-  ≈ 3× the file.) External `.bin` and multi-buffer glTF are rejected.
-- `optimize_root(root, bin, input_bytes, &Options) -> …` — lowest level; the two
-  above wrap it. Use when you already hold a parsed `json::Root` + BIN slice
-  (lets the caller mmap/stream the source — see `examples/optimize_file.rs`).
-- `Optimized { glb: Vec<u8>, stats: Stats }`; `Stats` carries in/out vertex &
-  triangle counts, byte sizes, `decoded_bytes` (meshopt fallback footprint), and
-  `warnings` (e.g. dropped degenerate primitives).
-- `OptimizeError { message }`.
-- `Codec` (from `src/codec.rs`): `None` | `Meshopt` | `Draco`; `Codec::from_str_opt`.
-
-### `Options`
-
-`codec`, `simplify: Option<f32>` (explicit target ratio), `tolerance: Option<f32>`
-(absolute mm, via `simplify_scale`), `auto_error: Option<f32>` (normalized budget,
-`DEFAULT_AUTO_ERROR = 0.005`), `simplify_aggressive`, `draco_bits: (pos, norm, uv)`,
-`quantize_normals`, `merge_primitives`, `weld`, `reorder`. `Options::default()` =
-meshopt off/lossless-ish defaults; the assembler action sets its own.
-
-## Invariants — do not break
-
-- **meshopt vertex stride must be a multiple of 4.** i16 VEC3 normals are 6 bytes,
-  which the spec JS `MeshoptDecoder` rejects (`Malformed buffer data: -2`) even
-  though the Rust decoder round-trips them. `ViewData::Attr3i16` therefore stores
-  `[i16; 4]` (stride 8, 4th lane `0`); the accessor stays VEC3. Any new quantized
-  attribute must keep its stride `% 4 == 0`. Guarded by
-  `quantized_normals_keep_meshopt_stride_multiple_of_four`.
-- **Drop degenerate primitives, don't feed them to meshopt.** `is_encodable`
-  requires non-empty verts, `indices.len() >= 3 && % 3 == 0`, and every index in
-  range; skipping this segfaults `meshopt::encode_*` on real models. Dropped
-  primitives are counted in `Stats::warnings`.
-- **Set extension records on the typed `json` structs** (the gltf `extensions`
-  feature: `bufferView.extensions.others`) — never round-trip the whole document
-  through `serde_json::Value` (that path cost ~1.65 GB on a 27 M-tri model).
-
-## Validation
+Each test name states one rule. List them from the repo root. Listing compiles the crate first, so it needs Draco (see Typecheck):
 
 ```bash
-cargo test -p optimize                     # unit + codec + stride regression
-cargo run --release --example optimize_file -- <path.glb|.gltf> [none|meshopt|draco]
+cargo test -p optimize -- --list
 ```
 
-The example mmaps the source, streams the base64 decode, and writes
-`/tmp/optimized-<codec>.glb` — use it to check real files, then verify the output
-loads in a spec JS decoder (three.js `GLTFLoader.setMeshoptDecoder`), not just
-that it reparses in Rust.
+- The tests sit beside the code: `src/lib.rs` (the optimiser and codecs) and `src/ingest.rs` (mesh formats).
+- No CI workflow runs `cargo test`. Run it before you push a change here.
+- A Rust round trip is not proof: the Rust decoder accepts output that the spec JS decoder rejects. Check a real file with the example, then load the output in three.js `GLTFLoader` with `MeshoptDecoder`:
 
-## Cross-references
+```bash
+cargo run --release -p optimize --example optimize_file -- <path.glb|.gltf> [none|meshopt|draco]
+```
 
-- `apps/assembler` — the `/v1/optimize` action + service contract (`AGENTS.md`).
-- `crates/draco-bridge` — cxx bridge to static Google Draco (the `Draco` codec).
-- `packages/viewer` — `useAssembly` loads these GLBs with `MeshoptDecoder`.
-- `.ai/lessons.md` — the meshopt-stride pitfall in full.
+The example writes `/tmp/optimized-<codec>.glb`.
+
+Write a test name as the rule (`quantized_normals_keep_meshopt_stride_multiple_of_four`), never as the mechanism.
+
+## Rules no test proves yet
+
+- A primitive that fails `is_encodable` is dropped and counted in the `Stats` warnings, never passed to an encoder.
+- The node tree, materials and `extras` (the converter's `nodeId`) pass through unchanged; only geometry buffers are rebuilt.
+
+## Where to start reading
+
+- GLB in, GLB out: `optimize_glb`.
+- A text `.gltf` with one embedded base64 buffer (the Onshape export shape): `gltf_to_glb`, then `optimize_glb`.
+- A parsed root and a BIN slice you already hold, for example memory-mapped: `optimize_root`.
+- Other mesh formats: `stl_to_glb` and `src/ingest.rs`.
+- The output codec: `Codec` in `src/codec.rs`.
+
+## Domain terms
+
+- Stride — the byte size of one vertex in a bufferView. meshopt's vertex codec needs a multiple of 4, so i16 normals are stored as `[i16; 4]` (`ViewData::Attr3i16`) while the accessor stays VEC3.
+- Simplify targets — `simplify` is a ratio of the input triangles, `tolerance` a deviation in mm, `auto_error` a normalised budget (`DEFAULT_AUTO_ERROR`). One call runs one ratio; the ladder over several ratios is the caller's (`src/actions/optimize.rs` in the assembler).
+- `decoded_bytes` — what the decoder must materialise. A codec shrinks the download, not this.
+
+## Never
+
+- Give a quantized attribute a stride that is not a multiple of 4. The JS `MeshoptDecoder` rejects it.
+- Pass a primitive to the meshopt or Draco encoders without `is_encodable`: a bad index reads out of bounds and crashes the process.
+- Set extension records by round-tripping the document through `serde_json::Value`. Set them on the typed `json` structs (`others` on `json::extensions::buffer::View`): the round trip held gigabytes on large models.
+- Decode a whole base64 buffer in memory. `gltf_to_glb` streams it so a multi-GB buffer never materialises.
+
+## How it connects
+
+- `apps/assembler` — the only runtime caller (`src/actions/optimize.rs`, `src/actions/convert.rs`, `src/request.rs`). See its `AGENTS.md`. This crate must never depend on the assembler.
+- `crates/draco-bridge` — the cxx bridge to Google Draco behind `Codec::Draco`.
+- `crates/thumbnail` — a dev-dependency only: its tests make their GLBs with `stl_to_glb` and `optimize_glb`.
+- `@carbon/viewer` — `useAssembly` loads the output with three-stdlib's `MeshoptDecoder`.
+
+## Typecheck
+
+```bash
+cargo check -p optimize
+```
+
+The Draco bridge links Draco: from Homebrew's default prefix, or from `DRACO_PREFIX`.
+
+## Design records
+
+- `.ai/specs/2026-07-15-assembler-model-pipeline.md`

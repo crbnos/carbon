@@ -9,13 +9,14 @@ import { postServiceJobInput } from "@carbon/api/postings";
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
-import { getLogger } from "@carbon/logger";
 import {
-  datetime,
-  isServiceJobLocked,
-  round,
-  suggestCoverage
-} from "@carbon/utils";
+  serviceJobEstimateStatus,
+  serviceJobStatus
+} from "@carbon/database/lifecycle";
+import { round } from "@carbon/database/precision";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
+import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
 import * as inventoryPostings from "../inventory/inventory.service";
 import {
@@ -77,7 +78,7 @@ export const getCustomerAssets = defineServiceFn({
     itemId: z.string().nullable().optional(),
     warrantyStatus: z.enum(warrantyStatuses).nullable().optional()
   }),
-  permission: { view: "service" },
+  permission: { "service.customerAssets": "View" },
   async run(ctx, input) {
     const timeZone = await getCompanyTimeZone(
       ctx.asCaller.supabase,
@@ -106,7 +107,7 @@ export const getCustomerAssets = defineServiceFn({
  */
 export const getCustomerAsset = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.customerAssets": "View" },
   async run(ctx, { id }) {
     return unwrap(
       ctx,
@@ -127,7 +128,7 @@ export const getCustomerAsset = defineServiceFn({
  */
 export const registerCustomerAsset = defineServiceFn({
   input: customerAssetValidator,
-  permission: { create: "service" },
+  permission: { "service.customerAssets": "Create" },
 
   async run(ctx, input) {
     const refused =
@@ -165,7 +166,7 @@ export const registerCustomerAsset = defineServiceFn({
  */
 export const updateCustomerAsset = defineServiceFn({
   input: customerAssetPatchValidator,
-  permission: { update: "service" },
+  permission: { "service.customerAssets": "Edit" },
 
   async run(ctx, input) {
     if (input.customerLocationId) {
@@ -193,7 +194,7 @@ export const updateCustomerAsset = defineServiceFn({
 /** Save a customer asset's notes. */
 export const updateCustomerAssetNotes = defineServiceFn({
   input: z.object({ id: z.string(), notes: z.custom<Json>() }),
-  permission: { update: "service" },
+  permission: { "service.customerAssets": "Edit" },
 
   async run(ctx, { id, notes }) {
     const update = await service.updateCustomerAssetNotes(
@@ -222,7 +223,7 @@ export const getServiceJobs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -245,7 +246,7 @@ export const getServiceJobs = defineServiceFn({
  */
 export const getServiceJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -261,7 +262,7 @@ export const getServiceJob = defineServiceFn({
  */
 export const getServiceJobTime = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -277,7 +278,7 @@ export const getServiceJobTime = defineServiceFn({
  */
 export const getServiceJobItems = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -293,7 +294,7 @@ export const getServiceJobItems = defineServiceFn({
  */
 export const getServiceJobEstimateLines = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -321,7 +322,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locationId: z.string().nullish()
   }),
-  permission: { view: "service" },
+  permission: { "service.schedule": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -344,7 +345,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
  */
 export const getServiceBacklog = defineServiceFn({
   input: z.object({ locationId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.schedule": "View" },
   async run(ctx, { locationId }) {
     return unwrap(
       ctx,
@@ -364,7 +365,7 @@ export const getServiceBacklog = defineServiceFn({
  */
 export const getServiceJobsByAsset = defineServiceFn({
   input: z.object({ customerAssetId: z.string() }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
   async run(ctx, { customerAssetId }) {
     return unwrap(
       ctx,
@@ -393,7 +394,7 @@ export const getServiceJobsByAsset = defineServiceFn({
  */
 export const createServiceJob = defineServiceFn({
   input: serviceJobValidator,
-  permission: { create: "service" },
+  permission: { "service.jobs": "Create" },
 
   async run(ctx, input) {
     const customerId = input.customerId;
@@ -490,7 +491,7 @@ export const createServiceJob = defineServiceFn({
  */
 export const updateServiceJob = defineServiceFn({
   input: serviceJobUpdateValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const jobs = await ctx.asCaller.supabase
@@ -570,7 +571,7 @@ export const updateServiceJob = defineServiceFn({
  */
 export const setServiceJobStatus = defineServiceFn({
   input: serviceJobStatusValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId, action }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -620,6 +621,7 @@ export const setServiceJobStatus = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
+      .in("status", serviceJobStatus.from(transition.to, transition.from))
       .select("id");
     if (update.error) {
       return ctx.error(
@@ -750,7 +752,7 @@ export const createServiceInvoice = defineServiceFn({
  */
 export const upsertServiceJobEstimateLine = defineServiceFn({
   input: serviceJobEstimateLineValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { id, ...line }) {
     const job = await service.editableServiceJob(ctx, line.serviceJobId);
@@ -805,7 +807,7 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
  */
 export const deleteServiceJobEstimateLine = defineServiceFn({
   input: childRowInput,
-  permission: { delete: "service" },
+  permission: { "service.jobs": "Full" },
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -844,7 +846,7 @@ export const deleteServiceJobEstimateLine = defineServiceFn({
  */
 export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId, notification, customerContact, cc, locale }) {
     if (notification === "Email" && !customerContact) {
@@ -857,6 +859,20 @@ export const sendServiceJobEstimate = defineServiceFn({
     }
     if (job.estimateStatus === "Accepted") {
       return ctx.error("rule", "The estimate was already accepted");
+    }
+    // A job's first estimate has no status yet: it is a Draft.
+    const estimate = job.estimateStatus ?? "Draft";
+    if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
+      return ctx.error(
+        "rule",
+        serviceJobEstimateStatus.refusal(estimate, "Sent")
+      );
+    }
+    if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
+      return ctx.error(
+        "rule",
+        serviceJobStatus.refusal(job.status, "Awaiting Approval")
+      );
     }
 
     const lines = await ctx.asCaller.supabase
@@ -897,7 +913,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (filed instanceof CarbonError) return filed;
 
     const now = datetime.timestamp();
-    const update = await ctx.asCaller.supabase
+    const sending = ctx.asCaller.supabase
       .from("serviceJob")
       .update({
         estimateStatus: "Sent",
@@ -911,7 +927,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
-      .select("id");
+      .in("status", serviceJobStatus.from("Awaiting Approval"));
+    // Only while the estimate is still as it was read.
+    const update = await (
+      job.estimateStatus === null
+        ? sending.is("estimateStatus", null)
+        : sending.eq("estimateStatus", job.estimateStatus)
+    ).select("id");
     if (update.error) {
       return ctx.error("internal", "Failed to send the estimate", update.error);
     }
@@ -965,7 +987,7 @@ export const sendServiceJobEstimate = defineServiceFn({
  */
 export const reopenServiceJobEstimate = defineServiceFn({
   input: z.object({ jobId: z.string().min(1) }),
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -978,6 +1000,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
       return ctx.error("rule", "Only a sent or answered estimate is reopened");
     }
 
+    const status = job.status === "Awaiting Approval" ? "Open" : job.status;
     const now = datetime.timestamp();
     const update = await ctx.asCaller.supabase
       .from("serviceJob")
@@ -985,9 +1008,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
         estimateStatus: "Draft",
         estimateRespondedAt: null,
         estimateRespondedBy: null,
-        ...(job.status === "Awaiting Approval"
-          ? { status: "Open" as const }
-          : {}),
+        ...(status !== job.status ? { status } : {}),
         ...(job.estimateStatus === "Declined" ? { repairable: null } : {}),
         updatedBy: ctx.auditUserId,
         updatedAt: now
@@ -995,7 +1016,12 @@ export const reopenServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
+      .in("status", serviceJobStatus.from(status))
       .eq("estimateStatus", job.estimateStatus)
+      .in(
+        "estimateStatus",
+        serviceJobEstimateStatus.from("Draft", ["Sent", "Accepted", "Declined"])
+      )
       .select("id");
     if (update.error) {
       return ctx.error(
@@ -1027,13 +1053,17 @@ export const reopenServiceJobEstimate = defineServiceFn({
  */
 export const recordServiceJobEstimateResponse = defineServiceFn({
   input: serviceJobEstimateResponseValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { jobId, response, estimateRespondedBy }) {
     const job = await service.editableServiceJob(ctx, jobId);
     if (job instanceof CarbonError) return job;
     if (job.estimateStatus !== "Sent") {
       return ctx.error("rule", "Send the estimate before recording a response");
+    }
+    const status = response === "Accepted" ? "In Progress" : "Open";
+    if (!serviceJobStatus.can(job.status, status)) {
+      return ctx.error("rule", serviceJobStatus.refusal(job.status, status));
     }
 
     let fixedPrice: number | undefined;
@@ -1065,15 +1095,15 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
         estimateStatus: response,
         estimateRespondedAt: now,
         estimateRespondedBy: estimateRespondedBy || null,
-        ...(response === "Accepted"
-          ? { status: "In Progress" as const, fixedPrice }
-          : { status: "Open" as const, repairable: false }),
+        status,
+        ...(response === "Accepted" ? { fixedPrice } : { repairable: false }),
         updatedBy: ctx.auditUserId,
         updatedAt: now
       })
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
-      .eq("estimateStatus", "Sent")
+      .in("status", serviceJobStatus.from(status))
+      .in("estimateStatus", serviceJobEstimateStatus.from(response, ["Sent"]))
       .select("id");
     if (update.error) {
       return ctx.error(
@@ -1106,7 +1136,7 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
  */
 export const upsertServiceJobTime = defineServiceFn({
   input: serviceJobTimeValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { id, ...time }) {
     const job = await service.editableServiceJob(ctx, time.serviceJobId);
@@ -1151,7 +1181,7 @@ export const upsertServiceJobTime = defineServiceFn({
  */
 export const deleteServiceJobTime = defineServiceFn({
   input: childRowInput,
-  permission: { delete: "service" },
+  permission: { "service.jobs": "Full" },
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1193,7 +1223,7 @@ export const deleteServiceJobTime = defineServiceFn({
  */
 export const stopServiceJobClock = defineServiceFn({
   input: z.object({ serviceJobId: z.string().min(1) }),
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { serviceJobId }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1236,18 +1266,18 @@ export const stopServiceJobClock = defineServiceFn({
  * MES clock it needs only company membership: any employee may log time on
  * any open job, since more than one person works on a job. Service time
  * never goes through timesheet submit or approval. An API key needs
- * `update: service`.
+ * Edit on Service Jobs.
  *
  * @mcp
  */
 export const setServiceJobDayHours = defineServiceFn({
   input: serviceJobDayHoursValidator,
   // Your own time, on any open job.
-  permission: {},
+  permission: "employee",
 
   async run(ctx, input) {
     const refused =
-      refuseKeyWithout(ctx, { update: "service" }) ??
+      refuseKeyWithout(ctx, { "service.jobs": "Edit" }) ??
       (await service.refuseWithoutLaborCostRate(ctx));
     if (refused) return refused;
     return run(ctx, "setServiceJobDayHours", () =>
@@ -1283,7 +1313,7 @@ export const setServiceJobDayHours = defineServiceFn({
  */
 export const upsertServiceJobCharge = defineServiceFn({
   input: serviceJobItemValidator,
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(ctx, { id, ...charge }) {
     const job = await service.editableServiceJob(ctx, charge.serviceJobId);
@@ -1342,7 +1372,7 @@ export const getLinkableCostLines = defineServiceFn({
     employeeId: z.string().optional(),
     supplierId: z.string().optional()
   }),
-  permission: { view: "service" },
+  permission: { "service.jobs": "View" },
 
   async run(ctx, { serviceJobId, ...args }) {
     const client = ctx.asCaller.supabase;
@@ -1367,7 +1397,7 @@ export const getLinkableCostLines = defineServiceFn({
  */
 export const deleteServiceJobCharge = defineServiceFn({
   input: childRowInput,
-  permission: { delete: "service" },
+  permission: { "service.jobs": "Full" },
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1391,10 +1421,12 @@ export const deleteServiceJobCharge = defineServiceFn({
  * @remarks
  * Refused when the job is Completed, Invoiced or Cancelled, or the item is
  * not the company's. A serial or batch part names the tracked entities it
- * takes in `children`, each with a quantity more than 0; any other part takes
- * `quantity` (more than 0) from inventory at the job's location. The stock
- * leaves inventory through the `issue` posting, which posts its cost to the
- * job's coverage account; its refusal is returned as it is.
+ * takes in `children`, each with a quantity more than 0, in stock at the job's
+ * location: each draw must fit in the one storage unit there that holds most
+ * of that serial or lot. Any other part takes `quantity` (more than 0) from
+ * inventory at the job's location. The stock leaves inventory through the
+ * `issue` posting, which posts its cost to the job's coverage account; its
+ * refusal is returned as it is.
  *
  * @mcp
  */
@@ -1413,7 +1445,7 @@ export const issueServiceJobPart = defineServiceFn({
       )
       .optional()
   }),
-  permission: { update: "service" },
+  permission: { "service.jobs": "Edit" },
 
   async run(
     ctx,
@@ -1471,7 +1503,7 @@ export const issueServiceJobPart = defineServiceFn({
  */
 export const unissueServiceJobPart = defineServiceFn({
   input: childRowInput,
-  permission: { delete: "service" },
+  permission: { "service.jobs": "Full" },
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1515,7 +1547,7 @@ export const unissueServiceJobPart = defineServiceFn({
  */
 export const upsertServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentValidator,
-  permission: { update: "service" },
+  permission: { "service.schedule": "Edit" },
 
   async run(ctx, { id, ...assignment }) {
     const job = await service.editableServiceJob(ctx, assignment.serviceJobId);
@@ -1563,7 +1595,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
  */
 export const moveServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentMoveValidator,
-  permission: { update: "service" },
+  permission: { "service.schedule": "Edit" },
 
   async run(ctx, { id, employeeId, scheduledDate }) {
     const assignment = await ctx.asCaller.supabase
@@ -1609,7 +1641,7 @@ export const moveServiceJobAssignment = defineServiceFn({
  */
 export const deleteServiceJobAssignment = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { delete: "service" },
+  permission: { "service.schedule": "Full" },
 
   async run(ctx, { id }) {
     const assignment = await ctx.asCaller.supabase

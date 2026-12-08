@@ -4,7 +4,8 @@
 
 import { serviceErrorMessage } from "@carbon/query";
 import { cn, Table, Tbody, Td, Th, Thead, Tr, toast } from "@carbon/react";
-import { formatDate, isServiceJobLocked } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import {
   today as calendarToday,
   getLocalTimeZone
@@ -142,8 +143,8 @@ export function ServiceSchedule({
   const permissions = usePermissions();
   const submit = useSubmit();
   useScheduleFeedback();
-  const canEdit = permissions.can("update", "service");
-  const canUnassign = permissions.can("delete", "service");
+  const canEdit = permissions.has({ "service.schedule": "Edit" });
+  const canUnassign = permissions.has({ "service.schedule": "Full" });
   const assignmentDialog = useDrawerItem<string>();
 
   const today = calendarToday(

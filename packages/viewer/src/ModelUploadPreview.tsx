@@ -4,7 +4,7 @@
 
 import { getPrivateUrl, getRawModelUrl } from "@carbon/files/media";
 import { useMode } from "@carbon/react";
-import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils";
+import { MODEL_RAW_KEEP_MAX_BYTES } from "@carbon/utils/const";
 import { useCallback, useMemo } from "react";
 import { ModelPreview } from "./ModelPreview";
 import { type ModelArtifacts, useOptimizedModel } from "./useOptimizedModel";

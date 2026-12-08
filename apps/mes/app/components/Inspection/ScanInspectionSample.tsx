@@ -28,9 +28,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuCheck, LuList, LuQrCode, LuX } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { inspectionSampleValidator } from "~/services/models";
-import type { InspectionTrackedEntity } from "~/services/types";
-import { path } from "~/utils/path";
+import { inspectionSampleValidator } from "#/services/models";
+import type { InspectionTrackedEntity } from "#/services/types";
+import { path } from "#/utils/path";
 
 type Props = {
   inspectionId: string;
@@ -96,9 +96,9 @@ function ScanInspectionSampleBody({
     );
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keep findMatch around for future UI without re-introducing unused-variable churn
   useEffect(() => {
     setSelected(findMatch(serial));
+    // oxlint-disable-next-line react/exhaustive-deps -- keep findMatch around for future UI without re-introducing unused-variable churn
   }, [serial, remaining]);
 
   useEffect(() => {

@@ -11,11 +11,13 @@ import {
   InputOTPGroup,
   InputOTPSlot
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect } from "react";
 import { useControlField, useField } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import type { ValidationBehaviorOptions } from "../internal/getInputProps";
+import { useFormContext } from "../userFacingFormContext";
 
 type FormInputOTPProps = {
   name: string;
@@ -56,37 +58,17 @@ const InputOTP = forwardRef<HTMLInputElement, FormInputOTPProps>(
     const resolvedIsOptional =
       isOptional ?? (isRequired ? false : (fieldIsOptional ?? false));
 
+    const { submit } = useFormContext();
     useEffect(() => {
-      if (value?.length !== maxLength) return;
-
-      const form = document
-        .querySelector(`input[name="${name}"]`)
-        ?.closest("form");
-      if (!form) return;
-
-      // Prefer requestSubmit() over submit(): submit() bypasses the submit
-      // event entirely, so React Router never intercepts it and a surrounding
-      // ValidatedForm's fetcher never receives the result — any error the form
-      // renders from `fetcher.data` would be unreachable.
-      //
-      // It must be passed a submitter, though. ValidatedForm's handleSubmit
-      // early-returns unless `nativeEvent.submitter.form === the form`, so a
-      // bare requestSubmit() (submitter === null) silently does nothing at all.
-      const submitter = form.querySelector<HTMLElement>(
-        'button[type="submit"], input[type="submit"]'
-      );
-
-      if (submitter) {
-        form.requestSubmit(submitter as HTMLButtonElement);
-      } else {
-        // No submit button to act as submitter: fall back to the native POST.
-        // Forms that auto-submit without one have always worked this way.
-        form.submit();
-      }
-    }, [value, maxLength, name]);
+      if (value?.length === maxLength) submit();
+    }, [value, maxLength, submit]);
 
     return (
-      <FormControl isInvalid={!!error} isRequired={isRequired}>
+      <FormControl
+        data-testid={getTestId("field", name)}
+        isInvalid={!!error}
+        isRequired={isRequired}
+      >
         {label ? (
           <FormLabel
             htmlFor={name}

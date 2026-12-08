@@ -14,10 +14,11 @@ import {
   LuUser
 } from "react-icons/lu";
 import { DateTime, EmployeeAvatar, Table } from "~/components";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
 
 export type PayrollPeriodTotal = {
@@ -43,7 +44,7 @@ type PayrollTotalsTableProps = {
 const PayrollTotalsTable = memo(({ data, count }: PayrollTotalsTableProps) => {
   const { t } = useLingui();
   const { formatDate } = useDateFormatter();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
 
   const columns = useMemo<ColumnDef<PayrollPeriodTotal>[]>(
@@ -81,7 +82,10 @@ const PayrollTotalsTable = memo(({ data, count }: PayrollTotalsTableProps) => {
         header: t`Gross Wages`,
         cell: ({ row }) => (
           <span className="tabular-nums">
-            {formatMoney.format(Number(row.original.grossWages))}
+            <Money
+              value={Number(row.original.grossWages)}
+              currency={baseCurrency}
+            />
           </span>
         ),
         meta: { icon: <LuCoins /> }
@@ -105,7 +109,7 @@ const PayrollTotalsTable = memo(({ data, count }: PayrollTotalsTableProps) => {
         meta: { icon: <LuUpload /> }
       }
     ],
-    [formatDate, formatMoney, formatQuantity, t]
+    [formatDate, formatQuantity, t, baseCurrency]
   );
 
   return (

@@ -4,6 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
+import type { GateLevel } from "@carbon/database/access";
+import { isReportDate } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { months } from "~/modules/shared/shared.models";
@@ -94,25 +96,29 @@ export const accountClassTypes = [
 
 export const financialReportColumns = ["month", "quarter", "year"] as const;
 
-// Pin/unpin toggle on the reports hub (/x/accounting/reports)
+/** Pin/unpin toggle on the reports hub (/x/accounting/reports) */
 export const reportPinValidator = z.object({
   reportKey: z.string().min(1),
   pinned: z.enum(["true", "false"])
 });
 
-// URL search params for the /x/reports financial statements. Parsed with
-// safeParse in the loaders — invalid params fall back to defaults rather than
-// failing the report.
+const reportDateParam = z
+  .string()
+  .refine(isReportDate)
+  .optional()
+  .catch(undefined);
+
+/**
+ * URL search params for the /x/reports financial statements. Parsed with
+ * safeParse in the loaders — invalid params fall back to defaults rather than
+ * failing the report. A date that is not a report date (`isReportDate`)
+ * reads as absent, so the loader uses its default for that date only and keeps
+ * the other params.
+ */
 export const financialReportParamsValidator = z.object({
   companies: z.string().optional(),
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  endDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  startDate: reportDateParam,
+  endDate: reportDateParam,
   columns: z.enum(financialReportColumns).catch("month").default("month"),
   showTranslated: z
     .string()
@@ -132,8 +138,10 @@ export const analyticsReportKeys = [
 ] as const;
 export type AnalyticsReportKey = (typeof analyticsReportKeys)[number];
 
-// Account scope: exactly one selector. "scrapAccounts" resolves at runtime to
-// accountDefault.scrapAccount (getScrapAccountIds in accounting.service.ts).
+/**
+ * Account scope: exactly one selector. "scrapAccounts" resolves at runtime to
+ * accountDefault.scrapAccount (getScrapAccountIds in accounting.service.ts).
+ */
 export type AnalyticsAccountScope =
   | { classes: (typeof accountClassTypes)[number][] }
   | { types: (typeof accountTypes)[number][] }
@@ -181,10 +189,12 @@ export const analyticsReports: Record<
 export const pivotMeasures = ["amount", "quantity", "count"] as const;
 export type PivotMeasure = (typeof pivotMeasures)[number];
 
-// Purchases report — grouping fields (columns on the purchase invoice line /
-// its header), NOT journal dimensions. The purchases pivot RPC resolves each
-// to a value id; the report reuses the shared PivotState (rows/columnAxis hold
-// these field keys).
+/**
+ * Purchases report — grouping fields (columns on the purchase invoice line /
+ * its header), NOT journal dimensions. The purchases pivot RPC resolves each
+ * to a value id; the report reuses the shared PivotState (rows/columnAxis hold
+ * these field keys).
+ */
 export const purchaseGroupingFields = [
   "supplier",
   "supplierType",
@@ -203,15 +213,17 @@ export const pivotColumnAxisValidator = z.discriminatedUnion("type", [
 ]);
 export type PivotColumnAxis = z.infer<typeof pivotColumnAxisValidator>;
 
-// Pivot state, encoded in the URL as:
-//   rows    = comma-separated dimension ids (or "et:<entityType>" aliases), max 2
-//   col     = "period:month|quarter|year" or "dim:<dimensionId>"
-//   measure = amount|quantity|count; pct=1 for percent-of-column-total
-//   filters = URL-encoded JSON [{dimensionId, valueIds}]
-//   accounts = comma-separated account ids narrowing the report's account scope
-//   sort    = "<columnKey|__total__|__label__>:asc|desc" (row sort; omit for the
-//             default ABS(measure) descending)
-//   startDate/endDate — same params ReportFilters writes
+/**
+ * Pivot state, encoded in the URL as:
+ *   rows    = comma-separated dimension ids (or "et:<entityType>" aliases), max 2
+ *   col     = "period:month|quarter|year" or "dim:<dimensionId>"
+ *   measure = amount|quantity|count; pct=1 for percent-of-column-total
+ *   filters = URL-encoded JSON [{dimensionId, valueIds}]
+ *   accounts = comma-separated account ids narrowing the report's account scope
+ *   sort    = "<columnKey|__total__|__label__>:asc|desc" (row sort; omit for the
+ *             default ABS(measure) descending)
+ *   startDate/endDate — same params ReportFilters writes
+ */
 export const pivotStateValidator = z.object({
   rows: z.array(z.string().min(1)).max(2).default([]),
   columnAxis: pivotColumnAxisValidator.default({
@@ -283,8 +295,10 @@ export function applyPivotDisplayParams(
 
 export const reportViewVisibilities = ["Private", "Company"] as const;
 
-// Save-view modal on the analytics reports; config is a JSON-encoded
-// PivotState re-parsed with pivotStateValidator in the route action.
+/**
+ * Save-view modal on the analytics reports; config is a JSON-encoded
+ * PivotState re-parsed with pivotStateValidator in the route action.
+ */
 export const reportViewValidator = z.object({
   id: zfd.text(z.string().optional()),
   reportKey: z.enum(analyticsReportKeys),
@@ -449,9 +463,11 @@ export const currencyValidator = z.object({
   )
 });
 
-// The currency drawer saves its config and its exchange rate with one button.
-// The rate is pinned as an override only when it differs from the rate in
-// effect, so saving the config never freezes the market rate.
+/**
+ * The currency drawer saves its config and its exchange rate with one button.
+ * The rate is pinned as an override only when it differs from the rate in
+ * effect, so saving the config never freezes the market rate.
+ */
 export const currencyFormValidator = currencyValidator.extend({
   rate: zfd.numeric(
     z.number().positive({ message: "Rate must be positive" }).optional()
@@ -519,11 +535,11 @@ export const defaultBalanceSheetAccountValidator = z.object({
   // `payablesAccount`, and a required field would break saves on every company
   // whose chart has no Employee Reimbursements Payable account.
   employeeReimbursementsPayableAccount: z.string().optional(),
-  salesTaxPayableAccount: z.string().min(1, {
-    message: "Sales tax payable account is required"
+  taxReceivedAccount: z.string().min(1, {
+    message: "Tax Received account is required"
   }),
-  purchaseTaxPayableAccount: z.string().min(1, {
-    message: "Purchase tax payable account is required"
+  taxPaidAccount: z.string().min(1, {
+    message: "Tax Paid account is required"
   }),
   reverseChargeSalesTaxPayableAccount: z.string().min(1, {
     message: "Reverse charge sales tax payable account is required"
@@ -798,8 +814,10 @@ export const journalEntrySourceTypes = [
   "Lease Run"
 ] as const;
 
-// Provisional: written before the accounting cutover, counts nowhere.
-// Superseded: a Provisional journal dated before the cutover.
+/**
+ * Provisional: written before the accounting cutover, counts nowhere.
+ * Superseded: a Provisional journal dated before the cutover.
+ */
 export const journalEntryStatuses = Constants.public.Enums.journalEntryStatus;
 
 export const periodCloseStatuses = ["Open", "Locked", "Closed"] as const;
@@ -822,7 +840,9 @@ export const accountingPeriodTransitionValidator = z.object({
 
 export const generateFiscalYearPeriodsValidator = z.object({
   intent: z.literal("generate"),
-  fiscalYear: zfd.numeric(z.number().int().min(2000).max(2200))
+  fiscalYear: zfd.numeric(z.number().int().min(2000).max(2200)),
+  // The month the dialog showed the range from.
+  startMonth: zfd.numeric(z.number().int().min(1).max(12))
 });
 
 // --- NetSuite-style period close checklist ---------------------------------
@@ -830,15 +850,19 @@ export const periodCloseTaskTypes = ["Auto", "Action", "Manual"] as const;
 export const periodCloseTaskSeverities = ["Blocker", "Warning"] as const;
 export const periodCloseTaskStatuses = ["Open", "Done", "Skipped"] as const;
 
-// Complete an Action/Manual checklist task (Auto tasks are system-evaluated).
+/**
+ * Complete an Action/Manual checklist task (Auto tasks are system-evaluated).
+ */
 export const closeTaskCompleteValidator = z.object({
   intent: z.literal("completeTask"),
   taskId: z.string().min(1, { message: "Task is required" }),
   notes: zfd.text(z.string().optional())
 });
 
-// Skip a Warning/Manual task — a non-empty reason is always required, and the
-// service additionally rejects skipping Blocker tasks.
+/**
+ * Skip a Warning/Manual task — a non-empty reason is always required, and the
+ * service additionally rejects skipping Blocker tasks.
+ */
 export const closeTaskSkipValidator = z.object({
   intent: z.literal("skipTask"),
   taskId: z.string().min(1, { message: "Task is required" }),
@@ -848,7 +872,9 @@ export const closeTaskSkipValidator = z.object({
     .min(1, { message: "A reason is required to skip a task" })
 });
 
-// Add an ad-hoc task to a single period's checklist (definitionId stays null).
+/**
+ * Add an ad-hoc task to a single period's checklist (definitionId stays null).
+ */
 export const addCloseTaskValidator = z.object({
   intent: z.literal("addTask"),
   periodId: z.string().min(1, { message: "Period is required" }),
@@ -860,7 +886,7 @@ export const addCloseTaskValidator = z.object({
   assigneeId: zfd.text(z.string().optional())
 });
 
-// Create/update a company-level close task definition (template row).
+/** Create/update a company-level close task definition (template row). */
 export const periodCloseTaskDefinitionValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
@@ -879,6 +905,14 @@ export const journalEntryValidator = z.object({
   id: zfd.text(z.string().optional()),
   description: z.string().optional(),
   postingDate: z.string().min(1, { message: "Posting date is required" })
+});
+
+/** Reverse Entry: the reversal's posting date. */
+export const journalEntryReverseValidator = z.object({
+  postingDate: z
+    .string()
+    .min(1, { message: "Reversal date is required" })
+    .pipe(z.iso.date({ message: "Use a real date in YYYY-MM-DD form" }))
 });
 
 export const journalEntryLineValidator = z
@@ -1239,6 +1273,13 @@ export const cutoverIgnoredInvoiceValidator = z.object({
   ignored: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
+/** The Inventory step's opening cost of a FIFO or LIFO item; an empty unit
+ *  cost clears it. */
+export const cutoverItemCostValidator = z.object({
+  itemId: z.string().min(1, { message: "Item is required" }),
+  unitCost: zfd.numeric(z.number().min(0).optional())
+});
+
 /** A trial balance step action that needs only the cutover date: apply
  *  Carbon's totals, or pull the provider's trial balance. */
 export const cutoverStepValidator = z.object({
@@ -1278,3 +1319,240 @@ export const RUN_JOURNAL_SOURCES: Record<string, string> = {
   "Lease Run": "lease",
   "Asset Depreciation": "depreciation"
 };
+
+/**
+ * The activation wizard's page, or Reporting, which still writes its moved table
+ * (`alsoWrittenBy`). A literal, so the MCP manifest can read it.
+ */
+export const accountingActivationGate = <L extends GateLevel>(level: L) =>
+  [
+    { "settings.accounting": level },
+    { "accounting.reporting": level }
+  ] as const;
+// -- Tax Models --
+/** Who reads tax codes: the screens whose documents pick one. */
+export const taxCodeReadersGate = [
+  { "accounting.taxCodes": "View" },
+  { "sales.customers": "View" },
+  { "sales.quotes": "View" },
+  { "sales.salesOrders": "View" },
+  { "sales.rentalAgreements": "View" },
+  { "sales.serviceContracts": "View" },
+  { "sales.projectContracts": "View" },
+  { "purchasing.suppliers": "View" },
+  { "purchasing.supplierQuotes": "View" },
+  { "purchasing.purchaseOrders": "View" },
+  { "invoicing.salesInvoices": "View" },
+  { "invoicing.purchaseInvoices": "View" },
+  { "invoicing.creditMemos": "View" },
+  { "invoicing.supplierCredits": "View" }
+] as const;
+// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
+// fraction, as `taxPercent` is on document lines.
+
+export const taxCalculationTypes = Constants.public.Enums.taxCalculationType;
+
+export const taxReportingCategories =
+  Constants.public.Enums.taxReportingCategory;
+
+const fraction = (label: string) =>
+  z
+    .number()
+    .min(0, { message: `${label} must be at least 0` })
+    .max(1, { message: `${label} must be at most 100%` });
+
+/** An optional date range is in order: no end, no start, or end ≥ start. */
+export function endOnOrAfterStart(
+  start: string | null | undefined,
+  end: string | null | undefined
+): boolean {
+  return !start || !end || end >= start;
+}
+
+type ComponentRange = {
+  name: string;
+  taxAuthorityId?: string | null;
+  effectiveDate?: string | null;
+  expirationDate?: string | null;
+};
+
+/**
+ * The index of the first component whose dates overlap an earlier one with
+ * the same name and authority, else -1. Both ends are inclusive, as
+ * `effectiveComponents` reads them: a rate change expires the old component
+ * the day before the new one takes effect.
+ */
+export function overlappingComponentIndex(
+  components: ReadonlyArray<ComponentRange>
+): number {
+  const key = (c: ComponentRange) =>
+    `${c.name.trim().toLowerCase()}\u0000${c.taxAuthorityId || ""}`;
+  return components.findIndex((c, index) =>
+    components
+      .slice(0, index)
+      .some(
+        (other) =>
+          key(other) === key(c) &&
+          (!c.expirationDate ||
+            !other.effectiveDate ||
+            other.effectiveDate <= c.expirationDate) &&
+          (!other.expirationDate ||
+            !c.effectiveDate ||
+            c.effectiveDate <= other.expirationDate)
+      )
+  );
+}
+
+const componentDatesInOrder = {
+  message: "The expiry date must be on or after the effective date",
+  path: ["expirationDate"]
+};
+
+// The issue lands on the later row's name, which is always on screen.
+const componentsDoNotOverlap = (
+  components: ReadonlyArray<ComponentRange>,
+  ctx: z.RefinementCtx
+) => {
+  const index = overlappingComponentIndex(components);
+  if (index === -1) return;
+  ctx.addIssue({
+    code: "custom",
+    message:
+      "Another component with this name and authority is in force on the same day. Expire the old one the day before this one takes effect.",
+    path: [index, "name"]
+  });
+};
+
+const registrationDatesInOrder = {
+  message: "The end date must be on or after the effective date",
+  path: ["endDate"]
+};
+
+/**
+ * Plain-zod fields, read by the service functions (and MCP) as they are; the
+ * form validators below wrap the same fields with `zfd` preprocessors.
+ */
+export const taxCodeComponentFields = {
+  id: z
+    .string()
+    .describe("A component of this code keeps its id; omit to add one.")
+    .optional(),
+  name: z.string().trim().min(1, { message: "Name is required" }),
+  taxAuthorityId: z.string().optional(),
+  taxPercent: fraction("Rate"),
+  recoverablePercent: fraction("Recoverable percent"),
+  sequence: z.number().int().min(1),
+  isCompound: z.boolean(),
+  taxReceivedAccountId: z.string().optional(),
+  taxPaidAccountId: z.string().optional(),
+  effectiveDate: z.string().optional(),
+  expirationDate: z.string().optional()
+};
+
+export const taxCodeComponentInput = z
+  .object(taxCodeComponentFields)
+  .refine(
+    (c) => endOnOrAfterStart(c.effectiveDate, c.expirationDate),
+    componentDatesInOrder
+  );
+
+export const taxCodeFields = {
+  name: z.string().trim().min(1, { message: "Name is required" }),
+  description: z.string().optional(),
+  calculationType: z.enum(taxCalculationTypes, {
+    error: "Calculation type is required"
+  }),
+  reportingCategory: z.enum(taxReportingCategories, {
+    error: "Reporting category is required"
+  }),
+  taxesShipping: z.boolean(),
+  invoiceMessage: z.string().optional(),
+  countryCode: z.string().optional(),
+  state: z.string().optional(),
+  active: z.boolean(),
+  components: z
+    .array(taxCodeComponentInput)
+    .min(1, { message: "Add at least one component" })
+    .superRefine(componentsDoNotOverlap)
+};
+
+export const taxAuthorityFields = {
+  name: z.string().trim().min(1, { message: "Name is required" }),
+  supplierId: z.string().optional()
+};
+
+export const taxRegistrationFields = {
+  countryCode: z.string().min(1, { message: "Country is required" }),
+  state: z.string().optional(),
+  registrationNumber: z
+    .string()
+    .trim()
+    .min(1, { message: "Registration number is required" }),
+  effectiveDate: z.string().optional(),
+  endDate: z.string().optional()
+};
+
+/** A tax registration's input; update adds `id` with `safeExtend`. */
+export const taxRegistrationInput = z
+  .object(taxRegistrationFields)
+  .refine(
+    (r) => endOnOrAfterStart(r.effectiveDate, r.endDate),
+    registrationDatesInOrder
+  );
+
+const formId = zfd.text(z.string().optional());
+
+export const taxCodeComponentValidator = z
+  .object({
+    ...taxCodeComponentFields,
+    id: formId,
+    taxAuthorityId: zfd.text(taxCodeComponentFields.taxAuthorityId),
+    taxPercent: zfd.numeric(taxCodeComponentFields.taxPercent),
+    recoverablePercent: zfd.numeric(taxCodeComponentFields.recoverablePercent),
+    sequence: zfd.numeric(taxCodeComponentFields.sequence),
+    isCompound: zfd.checkbox(),
+    taxReceivedAccountId: zfd.text(taxCodeComponentFields.taxReceivedAccountId),
+    taxPaidAccountId: zfd.text(taxCodeComponentFields.taxPaidAccountId),
+    effectiveDate: zfd.text(taxCodeComponentFields.effectiveDate),
+    expirationDate: zfd.text(taxCodeComponentFields.expirationDate)
+  })
+  .refine(
+    (c) => endOnOrAfterStart(c.effectiveDate, c.expirationDate),
+    componentDatesInOrder
+  );
+
+export const taxCodeValidator = z.object({
+  ...taxCodeFields,
+  id: formId,
+  description: zfd.text(taxCodeFields.description),
+  taxesShipping: zfd.checkbox(),
+  invoiceMessage: zfd.text(taxCodeFields.invoiceMessage),
+  countryCode: zfd.text(taxCodeFields.countryCode),
+  state: zfd.text(taxCodeFields.state),
+  active: zfd.checkbox(),
+  components: zfd
+    .repeatableOfType(taxCodeComponentValidator)
+    .refine((components) => components.length > 0, {
+      message: "Add at least one component"
+    })
+    .superRefine(componentsDoNotOverlap)
+});
+
+export const taxAuthorityValidator = z.object({
+  ...taxAuthorityFields,
+  id: formId,
+  supplierId: zfd.text(taxAuthorityFields.supplierId)
+});
+
+export const taxRegistrationValidator = z
+  .object({
+    ...taxRegistrationFields,
+    id: formId,
+    state: zfd.text(taxRegistrationFields.state),
+    effectiveDate: zfd.text(taxRegistrationFields.effectiveDate),
+    endDate: zfd.text(taxRegistrationFields.endDate)
+  })
+  .refine(
+    (r) => endOnOrAfterStart(r.effectiveDate, r.endDate),
+    registrationDatesInOrder
+  );

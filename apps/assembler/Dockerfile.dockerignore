@@ -3,6 +3,11 @@
 # This keeps the context tarball small.
 **/target
 **/node_modules
+# Context markdown: no image reads it (context_md in .github/scripts/build-images.sh).
+**/AGENTS.md
+**/CLAUDE.md
+apps/**/docs/*.md
+packages/**/docs/*.md
 apps/erp
 apps/mes
 apps/academy

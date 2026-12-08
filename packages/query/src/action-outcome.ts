@@ -4,9 +4,9 @@
 
 import {
   type FailureReason,
-  isFailureReason,
-  readFormError
-} from "@carbon/utils";
+  isFailureReason
+} from "@carbon/utils/error-reason";
+import { readFormError } from "@carbon/utils/form-error";
 
 /** How a finished action turned out, from the shape route actions return. */
 export function actionOutcome(data: unknown): "success" | "error" | null {

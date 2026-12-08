@@ -3,21 +3,23 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deletePayment } from "~/modules/invoicing/invoicing.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// Action-only route — the delete confirmation modal (ConfirmDelete) posts here.
-// The payment table's RLS DELETE policy restricts deletes to Draft payments, so
-// a non-draft delete fails at the database; the UI also hides the action.
+/**
+ * Action-only route — the delete confirmation modal (ConfirmDelete) posts here.
+ * The payment table's RLS DELETE policy restricts deletes to Draft payments, so
+ * a non-draft delete fails at the database; the UI also hides the action.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await requirePermissions(request, {
-    delete: "invoicing"
+  const { companyId } = await authorize(request, {
+    "invoicing.payments": "Full"
   });
 
   const { paymentId } = params;

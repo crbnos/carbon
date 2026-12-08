@@ -18,7 +18,7 @@ import {
   Switch,
   Textarea
 } from "@carbon/react";
-import { formatTimeOfDay } from "@carbon/utils";
+import { formatTimeOfDay } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactElement } from "react";

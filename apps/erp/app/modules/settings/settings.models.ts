@@ -13,17 +13,17 @@ import {
   sectionConfigSchema,
   themeSchema
 } from "@carbon/documents/template";
-import {
-  isValidTimeZone,
-  labelSizes,
-  type ThemeName,
-  themeColorValidator
-} from "@carbon/utils";
+import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
+import { isValidTimeZone } from "@carbon/utils/geo";
+import { labelSizes } from "@carbon/utils/labels";
+import type { ThemeName } from "@carbon/utils/themes";
+import { themeColorValidator } from "@carbon/utils/types";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import { DataType } from "~/modules/shared/types";
+import { grantsField } from "~/modules/users/users.models";
 
 export const modulesType = [
   "Accounting",
@@ -41,13 +41,18 @@ export const modulesType = [
 
 export const kanbanOutputTypes = ["label", "qrcode", "url"] as const;
 
-// Mirrors the `kanbanLabelSize` DB enum. `letter` is a sheet of six; the
-// others are thermal label ids in @carbon/utils `labelSizes`.
+/**
+ * Mirrors the `kanbanLabelSize` DB enum. `letter` is a sheet of six; the
+ * others are thermal label ids in @carbon/utils `labelSizes`.
+ */
 export const kanbanLabelSizes = ["letter", "label4x2", "label3x2"] as const;
 
-// Mirrors the `invoiceAutomation` DB enum: what happens to a recurring
-// invoice (rental agreements today) when the daily job creates it.
-export const invoiceAutomations = [
+/**
+ * Every `invoiceAutomation` value but Manual: the company default and a
+ * contract's own mode. Only a rental agreement takes Manual (a CHECK on
+ * `companySettings` and `customerContract`), so nothing inherits it.
+ */
+export const inheritableInvoiceAutomations = [
   "Draft Only",
   "Post",
   "Post and Email",
@@ -59,39 +64,10 @@ export const purchasePriceUpdateTimingTypes = [
   "Purchase Order Finalize"
 ] as const;
 
-/** All permission modules with their available CRUD actions */
-export const apiKeyPermissionModules = {
-  accounting: ["view", "create", "update", "delete"],
-  documents: ["view", "create", "update", "delete"],
-  inventory: ["view", "create", "update", "delete"],
-  invoicing: ["view", "create", "update", "delete"],
-  parts: ["view", "create", "update", "delete"],
-  people: ["view", "create", "update", "delete"],
-  production: ["view", "create", "update", "delete"],
-  projects: ["view", "create", "update", "delete"],
-  purchasing: ["view", "create", "update", "delete"],
-  quality: ["view", "create", "update", "delete"],
-  resources: ["view", "create", "update", "delete"],
-  sales: ["view", "create", "update", "delete"],
-  service: ["view", "create", "update", "delete"],
-  settings: ["view", "create", "update", "delete"],
-  users: ["view", "create", "update", "delete"]
-} as const;
-
-export type ApiKeyPermissionModule = keyof typeof apiKeyPermissionModules;
-
-/**
- * Permission keys (`${module}_${action}`) that are opt-in only: they must be
- * enabled by clicking their own cell and are never turned on by the "all
- * modules" or per-row select-all checkboxes. Deleting accounting data via the
- * API is high-risk, so it stays deselected unless explicitly chosen.
- */
-export const apiKeyOptInPermissionKeys = ["accounting_delete"] as const;
-
 export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
-  scopes: zfd.text(z.string().optional()),
+  grants: grantsField,
   /** Requests per minute. Saved on a single-tenant deployment only. */
   rateLimit: zfd.numeric(
     z
@@ -110,17 +86,6 @@ export const apiKeyValidator = z.object({
       })
   )
 });
-
-/** An API key form's fields as saved: the form posts its scopes as one JSON string. */
-export function apiKeyFields({
-  scopes,
-  ...form
-}: z.output<typeof apiKeyValidator>) {
-  return {
-    ...form,
-    scopes: (scopes ? JSON.parse(scopes) : {}) as Record<string, string[]>
-  };
-}
 
 export const integrationConnectionActionValidator = z.discriminatedUnion(
   "intent",
@@ -292,21 +257,66 @@ const company = {
 
 export const companyValidator = z.object(company);
 
-// The onboarding company step collects only the address; the industry choice
-// comes from the dedicated industry step that follows.
+/**
+ * Why a base currency change is refused: the reason codes of SQL
+ * `base_currency_change_blockers`, in its order.
+ */
+export const baseCurrencyChangeBlockers = [
+  "ledger-has-amounts",
+  "has-documents",
+  "has-stock-or-costs",
+  "has-fixed-assets",
+  "group-has-data",
+  "accounting-integration"
+] as const;
+
+export type BaseCurrencyChangeBlocker =
+  (typeof baseCurrencyChangeBlockers)[number];
+
+/**
+ * A base currency change moves the customers, suppliers, supplier parts and
+ * bank accounts set to the old base onto the new one, unless this is on.
+ */
+export const companyDetailsValidator = companyValidator.extend({
+  // Omitted when the form could not read the current base: the save keeps it.
+  baseCurrencyCode: zfd.text(z.string().optional()),
+  keepRecordCurrencies: zfd.checkbox()
+});
+
+/**
+ * The onboarding company step collects only the address; the industry choice
+ * comes from the dedicated industry step that follows.
+ */
 export const addressValidator = z.object({
   ...companyAddress,
   next: z.string().min(1, { message: "Next is required" })
 });
 
-// Onboarding-only: the industry fields live on the company row but are not part
-// of the general company validator (kept off the settings forms).
+/**
+ * Onboarding-only: the industry fields live on the company row but are not part
+ * of the general company validator (kept off the settings forms).
+ */
 export const onboardingCompanyValidator = z.object({
   ...company,
   industryId: zfd.text(z.string().optional()),
   customIndustryDescription: z.string().optional(),
   next: z.string().min(1, { message: "Next is required" })
 });
+
+/** A list field needs at least one option, and no empty one. */
+const listFieldHasOptions = (input: {
+  dataTypeId: number;
+  listOptions?: string[];
+}) =>
+  input.dataTypeId !== DataType.List ||
+  (input.listOptions !== undefined &&
+    input.listOptions.length > 0 &&
+    input.listOptions.every((option) => option.length > 0));
+
+const listFieldOptionsIssue = {
+  message: "A list field needs at least one option",
+  path: ["listOptions"]
+};
 
 export const customFieldValidator = z
   .object({
@@ -320,18 +330,19 @@ export const customFieldValidator = z
     tags: z.array(z.string()).optional(),
     required: zfd.checkbox()
   })
-  .refine((input) => {
-    // allows bar to be optional only when foo is 'foo'
-    if (
-      input.dataTypeId === DataType.List &&
-      (input.listOptions === undefined ||
-        input.listOptions.length === 0 ||
-        input.listOptions.some((option) => option.length === 0))
-    )
-      return false;
+  .refine(listFieldHasOptions, listFieldOptionsIssue);
 
-    return true;
-  });
+/** A custom field definition as the API creates it: the form's fields, as JSON. */
+export const customFieldInputValidator = z
+  .object({
+    name: z.string().trim().min(1, { message: "Name is required" }),
+    table: z.string().min(1, { message: "Table is required" }),
+    dataTypeId: z.number().int().min(1, { message: "Data type is required" }),
+    listOptions: z.string().min(1).array().optional(),
+    tags: z.array(z.string()).optional(),
+    required: z.boolean().optional()
+  })
+  .refine(listFieldHasOptions, listFieldOptionsIssue);
 
 export const digitalQuoteValidator = z.object({
   digitalQuoteEnabled: zfd.checkbox(),
@@ -363,7 +374,7 @@ export const jobCompletedValidator = z.object({
 });
 
 export const invoiceAutomationValidator = z.object({
-  invoiceAutomation: z.enum(invoiceAutomations)
+  invoiceAutomation: z.enum(inheritableInvoiceAutomations)
 });
 
 /** The company's service labor rates: cost per hour and default bill rate. */
@@ -374,11 +385,13 @@ export const serviceSettingsValidator = z.object({
 
 export const mrpScheduleTypes = ["Every 3 Hours", "Daily"] as const;
 
-// "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
-// once a day at `mrpRunTime` on the company's own clock. The form offers whole
-// hours, but the column (and the MCP tool) take any time — the cron checks
-// every 15 minutes — so the field is the stored "HH:MM[:SS]" string, and a
-// time like 14:30 saves back unchanged instead of being cut to 14:00.
+/**
+ * "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
+ * once a day at `mrpRunTime` on the company's own clock. The form offers whole
+ * hours, but the column (and the MCP tool) take any time — the cron checks
+ * every 15 minutes — so the field is the stored "HH:MM[:SS]" string, and a
+ * time like 14:30 saves back unchanged instead of being cut to 14:00.
+ */
 export const mrpScheduleValidator = z
   .object({
     mrpSchedule: z.enum(mrpScheduleTypes),
@@ -421,8 +434,10 @@ export const expiredEntityPolicies = [
   "BlockWithOverride"
 ] as const;
 
-// Government Contracting 5a: the switch on Settings → Projects turns DCAA
-// on, and Settings → Time holds its rules.
+/**
+ * Government Contracting 5a: the switch on Settings → Projects turns DCAA
+ * on, and Settings → Time holds its rules.
+ */
 export const timekeepingControlsModes = [
   "Standard",
   "DCAA"
@@ -468,14 +483,25 @@ export const timekeepingSettingsValidator =
     )
   });
 
-// Planning settings (MRP suggestions). Whole days / whole weekly buckets.
+/** Planning settings (MRP suggestions). Whole days / whole weekly buckets. */
 export const rescheduleToleranceValidator = z.object({
   days: zfd.numeric(z.number().int().min(0).max(365))
 });
 
-// Empty clears the default: items without their own horizon then have no fence.
+/**
+ * Empty clears the default: items without their own horizon then have no fence.
+ */
 export const deliveryDateCheckSettingsValidator = z.object({
   deliveryDateControl: z.enum(deliveryDateControlTypes)
+});
+
+/** Which part numbers new document lines print, by default for the company. */
+export const supplierPartNumberDisplaySettingsValidator = z.object({
+  supplierPartNumberDisplay: z.enum(PART_NUMBER_DISPLAYS)
+});
+
+export const customerPartNumberDisplaySettingsValidator = z.object({
+  customerPartNumberDisplay: z.enum(PART_NUMBER_DISPLAYS)
 });
 
 export const planningHorizonValidator = z.object({
@@ -487,9 +513,11 @@ export const forecastConsumptionValidator = z.object({
   forwardPeriods: zfd.numeric(z.number().int().min(0).max(52))
 });
 
-// Every shelf-life knob lives inside the companySettings.inventoryShelfLife
-// JSONB blob. The validator below reads/writes that single object so the
-// settings form can submit one cohesive structure.
+/**
+ * Every shelf-life knob lives inside the companySettings.inventoryShelfLife
+ * JSONB blob. The validator below reads/writes that single object so the
+ * settings form can submit one cohesive structure.
+ */
 export const shelfLifeSettingsValidator = z.object({
   // Empty input -> undefined -> persisted as null in JSONB, which disables
   // expiry badges company-wide. Any value 0..365 drives the amber
@@ -516,10 +544,12 @@ export const shelfLifeSettingsValidator = z.object({
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 
-// What happens when an operator presses Finish on a picking list that still has
-// unpicked material. 'warn' surfaces the shortfall but lets them acknowledge &
-// continue (the list is flagged Partial); 'error' blocks completion until every
-// line is picked or marked Short. Mirrors the storage-rule severity shape.
+/**
+ * What happens when an operator presses Finish on a picking list that still has
+ * unpicked material. 'warn' surfaces the shortfall but lets them acknowledge &
+ * continue (the list is flagged Partial); 'error' blocks completion until every
+ * line is picked or marked Short. Mirrors the storage-rule severity shape.
+ */
 export const incompletePickingListPolicies = ["warn", "error"] as const;
 export type IncompletePickingListPolicy =
   (typeof incompletePickingListPolicies)[number];
@@ -530,10 +560,12 @@ export const incompletePickingListPolicyValidator = z.object({
     .default("warn")
 });
 
-// When un-consumed picked material flushes back from the work-center lineside
-// bin to the warehouse. 'job' (default) returns the remainder when the whole
-// job completes; 'operation' returns each operation's remainder as soon as that
-// operation is Done (holding back what completion-time backflush still needs).
+/**
+ * When un-consumed picked material flushes back from the work-center lineside
+ * bin to the warehouse. 'job' (default) returns the remainder when the whole
+ * job completes; 'operation' returns each operation's remainder as soon as that
+ * operation is Done (holding back what completion-time backflush still needs).
+ */
 export const returnPickedMaterialTimings = ["job", "operation"] as const;
 export type ReturnPickedMaterialTiming =
   (typeof returnPickedMaterialTimings)[number];
@@ -961,6 +993,60 @@ export const dimensionValueMappingBulkUpsertValidator = z.object({
   )
 });
 
+/**
+ * Saves one tax code's provider rates from the Tax Rates tab: a sales rate,
+ * a purchase rate, or both. `taxCodeId` may be the "no tax code" fallback
+ * row. The server reads each rate's name and percentage from the provider.
+ */
+export const taxCodeMappingUpsertValidator = z
+  .object({
+    intent: z.literal("upsert-tax-code-mapping"),
+    taxCodeId: z.string().min(1, { message: "Tax code is required" }),
+    salesExternalId: zfd.text(z.string().optional()),
+    purchaseExternalId: zfd.text(z.string().optional())
+  })
+  .refine(
+    (value) => Boolean(value.salesExternalId || value.purchaseExternalId),
+    {
+      message: "Select a sales or purchase rate",
+      path: ["salesExternalId"]
+    }
+  );
+
+export const taxCodeMappingEntrySchema = z.object({
+  taxCodeId: z.string().min(1),
+  direction: z.enum(["sales", "purchase"]),
+  externalId: z.string().min(1)
+});
+
+/**
+ * Confirm-all from the match-by-rate drawer. `mappings` is a repeated
+ * JSON-encoded form field, as in dimensionValueMappingBulkUpsertValidator.
+ */
+export const taxCodeMappingBulkUpsertValidator = z.object({
+  intent: z.literal("bulk-upsert-tax-code-mappings"),
+  mappings: zfd.repeatable(
+    z
+      .array(
+        z
+          .string()
+          .transform((value, ctx) => {
+            try {
+              return JSON.parse(value);
+            } catch {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Invalid tax code mapping payload"
+              });
+              return z.NEVER;
+            }
+          })
+          .pipe(taxCodeMappingEntrySchema)
+      )
+      .min(1, { message: "No tax code mappings to save" })
+  )
+});
+
 export const quoteLineCategoryMarkupsSettingsValidator = z.object({
   materialCost: zfd.numeric(z.number().min(0).default(0)),
   partCost: zfd.numeric(z.number().min(0).default(0)),
@@ -1046,7 +1132,8 @@ export const documentEditValidator = zfd.formData({
   notes: jsonField(
     z.record(z.string(), z.unknown()).nullable(),
     "Invalid notes"
-  ).optional()
+  ).optional(),
+  partNumberDisplay: zfd.text(z.enum(PART_NUMBER_DISPLAYS).optional())
 });
 
 export const documentSectionValidator = zfd.formData({

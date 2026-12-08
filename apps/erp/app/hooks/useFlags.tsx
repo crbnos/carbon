@@ -4,7 +4,8 @@
 
 import { CONTROLLED_ENVIRONMENT, IS_LOCAL_DEV } from "@carbon/auth";
 import { useEdition } from "@carbon/react";
-import { Edition, isInternalEmail } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
+import { Edition } from "@carbon/utils/types";
 import { useUser } from "./useUser";
 
 export function useFlags() {

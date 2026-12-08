@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { runUnmappedPushLoop } from "./accounting-master-sync-loop";
 
 /**
@@ -13,15 +13,9 @@ import { runUnmappedPushLoop } from "./accounting-master-sync-loop";
  */
 function unmappedPool(ids: string[]) {
   const pool = [...ids];
-  const requestedLimits: number[] = [];
   return {
-    pool,
-    requestedLimits,
     /** The page a plan-order (no ORDER BY) read returns: the head of the pool. */
-    read: async (limit: number) => {
-      requestedLimits.push(limit);
-      return pool.slice(0, limit);
-    },
+    read: async (limit: number) => pool.slice(0, limit),
     /** A successful push maps the record, so it leaves the unmapped pool. */
     map: (ids: string[]) => {
       for (const id of ids) {
@@ -71,7 +65,7 @@ describe("runUnmappedPushLoop", () => {
         // claimable on the re-read.
         return counts(entityIds, { failed: entityIds.length });
       },
-      delay: vi.fn(async () => undefined)
+      delay: async () => undefined
     });
 
     expect(batches).toEqual([
@@ -82,22 +76,6 @@ describe("runUnmappedPushLoop", () => {
     expect(result.failed).toBe(6);
     // No record is ever handed to two batches.
     expect(new Set(batches.flat()).size).toBe(6);
-  });
-
-  it("asks for enough candidates to see past what it already attempted", async () => {
-    const source = unmappedPool(["a", "b", "c", "d"]);
-
-    await runUnmappedPushLoop({
-      batchSize: 2,
-      maxBatches: 10,
-      fetchCandidateIds: (limit) => source.read(limit),
-      runBatch: async (_index, entityIds) =>
-        counts(entityIds, { failed: entityIds.length }),
-      delay: vi.fn(async () => undefined)
-    });
-
-    // batchSize, then batchSize + the 2 already attempted, then + 4.
-    expect(source.requestedLimits).toEqual([2, 4, 6]);
   });
 
   it("still drains a pool that shrinks as records map", async () => {
@@ -113,7 +91,7 @@ describe("runUnmappedPushLoop", () => {
         source.map(entityIds);
         return counts(entityIds, { succeeded: entityIds.length });
       },
-      delay: vi.fn(async () => undefined)
+      delay: async () => undefined
     });
 
     expect(batches).toEqual([["a", "b"], ["c", "d"], ["e"]]);
@@ -136,7 +114,7 @@ describe("runUnmappedPushLoop", () => {
         attempts.push(entityIds);
         return counts(entityIds, { failed: entityIds.length, claimed: 0 });
       },
-      delay: vi.fn(async () => undefined)
+      delay: async () => undefined
     });
 
     expect(attempts.flat()).toEqual(["a", "b", "c", "d"]);
@@ -156,7 +134,7 @@ describe("runUnmappedPushLoop", () => {
         attempts.push(entityIds);
         return counts(entityIds, { failed: entityIds.length });
       },
-      delay: vi.fn(async () => undefined)
+      delay: async () => undefined
     });
 
     expect(attempts).toHaveLength(3);

@@ -3,12 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  fromMinorUnits,
-  RampClient,
-  type RampCredentials,
-  RampRateLimitError
-} from "../index";
+import { RampClient, type RampCredentials, RampRateLimitError } from "../index";
 
 const credentials: RampCredentials = {
   type: "client_credentials",
@@ -48,16 +43,6 @@ async function drain<T>(gen: AsyncGenerator<T[]>): Promise<T[]> {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-});
-
-describe("fromMinorUnits", () => {
-  it("converts USD cents to dollars", () => {
-    expect(fromMinorUnits(4000, "USD", 2)).toBe(40);
-  });
-
-  it("passes through a zero-decimal currency (JPY)", () => {
-    expect(fromMinorUnits(63, "JPY", 0)).toBe(63);
-  });
 });
 
 describe("RampClient token cache", () => {

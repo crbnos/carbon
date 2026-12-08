@@ -13,7 +13,7 @@
 - Plan gate: plan approved autonomously after the STE-80 pass. — 2026-10-14
 - Execute: no commits. The user's standing rule is "ask before every commit". The execute skill's per-task commit is replaced by per-task verification. — 2026-10-14
 
-- Execute: the strict-backflush docs went into `apps/erp/app/modules/production/AGENTS.md`, not `.claude/rules/inventory-system.md`. The production module owns backflush, and rules document committed code only. — 2026-10-14
+- Execute: the strict-backflush docs went into `apps/erp/app/modules/production/AGENTS.md`, not `apps/erp/app/modules/inventory/docs/inventory-system.md`. The production module owns backflush, and rules document committed code only. — 2026-10-14
 - Self-review: added a transaction-scoped advisory lock on (company, bin, item) to the TypeScript and SQL bin checks, against two completions overdrawing one bin. The migration file changed after `pnpm db:migrate` applied it locally, so the local `backflush_job_materials` has no lock until it is re-applied. — 2026-10-14
 - Self-review: the DB-backed regression file `packages/server-functions/src/strict-backflush.test.ts` was not run. It creates and deletes a scratch company, and the user asks before any database write. — 2026-10-14
 

@@ -40,7 +40,10 @@ describe("steady", () => {
         return true;
       }
     } as unknown as NodeJS.WriteStream;
-    return { writes, out: steady(stream) };
+    const exits: (() => void)[] = [];
+    const out = steady(stream, (flush) => exits.push(flush));
+    const exit = () => exits.forEach((flush) => flush());
+    return { writes, out, exit };
   }
 
   it("sends the erase and the redraw in one write", () => {
@@ -55,9 +58,9 @@ describe("steady", () => {
   });
 
   it("sends held writes when the process exits", () => {
-    const { writes, out } = fakeStream();
+    const { writes, out, exit } = fakeStream();
     out.write("\x1b[?25h");
-    process.emit("exit", 0);
+    exit();
     expect(writes).toEqual(["\x1b[?2026h\x1b[?25h\x1b[?2026l"]);
   });
 

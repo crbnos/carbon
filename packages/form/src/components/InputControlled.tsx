@@ -22,9 +22,11 @@ import {
   useInlineTriggerLabel,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import type { ChangeEvent, ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { useControlField, useField } from "../hooks";
+import { useField } from "../hooks";
+import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -85,13 +87,13 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
       error,
       isOptional: fieldIsOptional
     } = useField(name);
-    const [controlValue, setControlValue] = useControlField<string>(name);
+    const [controlValue, setControlValue] = useControlFieldWithValue<string>(
+      name,
+      isUppercase ? uppercase(value) : value,
+      { includeEmpty: true }
+    );
     const [inlineMode, setInlineMode] = useState(inline);
     const inputRef = useRef<HTMLInputElement | null>(null);
-
-    useEffect(() => {
-      setControlValue(isUppercase ? uppercase(value) : value);
-    }, [isUppercase, setControlValue, value]);
 
     useEffect(() => {
       if (inline && !inlineMode) {
@@ -151,6 +153,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
       </VStack>
     ) : (
       <FormControl
+        data-testid={getTestId("field", name)}
         isInvalid={!!error}
         isRequired={isRequired}
         isDisabled={isDisabled}

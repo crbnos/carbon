@@ -2,25 +2,19 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 import {
   Client,
   StreamableHTTPClientTransport
 } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireEntitlement } from "../entitlements.server";
 import { serveMcpRequest } from "./server";
 import type { McpCallResult } from "./types";
 
-vi.mock("../entitlements.server", () => ({
-  requireEntitlement: vi.fn(async () => undefined)
+const callOperation = vi.fn(async (): Promise<McpCallResult> => ({
+  success: true,
+  data: [{ id: "cust_1" }]
 }));
-
-const callOperation = vi.fn(
-  async (): Promise<McpCallResult> => ({
-    success: true,
-    data: [{ id: "cust_1" }]
-  })
-);
 
 const ctx = {
   client: {},
@@ -149,6 +143,11 @@ describe("call_tool keeps list output small", () => {
       }
     });
 
+    expect(callOperation).toHaveBeenCalledWith(
+      "sales_getCustomersList",
+      expect.anything(),
+      {}
+    );
     const text = (result.content as { text: string }[])[0]!.text;
     const lines = text.split(/\r?\n/);
     expect(lines.slice(0, 3)).toEqual([
@@ -158,6 +157,59 @@ describe("call_tool keeps list output small", () => {
     ]);
     expect(lines).not.toContain("199");
     expect(text).not.toContain("next page");
+  });
+});
+
+describe("call_tool pages a full-set read with a strict input", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("takes limit and offset, and still refuses any other unknown argument", async () => {
+    callOperation.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: "m1" }, { id: "m2" }, { id: "m3" }]
+    });
+    const client = await connect(
+      {
+        name: "projects_getProjectMembers",
+        module: "projects",
+        paginates: false,
+        schema: {
+          type: "object",
+          properties: { projectId: { type: "string" } }
+        }
+      },
+      true
+    );
+
+    const paged = await client.callTool({
+      name: "call_tool",
+      arguments: {
+        name: "projects_getProjectMembers",
+        arguments: { projectId: "p1", limit: 1, offset: 1 }
+      }
+    });
+    expect(paged.isError).toBeFalsy();
+    expect(callOperation).toHaveBeenCalledWith(
+      "projects_getProjectMembers",
+      expect.anything(),
+      { projectId: "p1" }
+    );
+    const lines = (paged.content as { text: string }[])[0]!.text.split(/\r?\n/);
+    expect(lines.slice(0, 3)).toEqual([
+      "# projects_getProjectMembers.csv",
+      "id",
+      "m2"
+    ]);
+
+    const refused = await client.callTool({
+      name: "call_tool",
+      arguments: {
+        name: "projects_getProjectMembers",
+        arguments: { projectId: "p1", role: "Lead" }
+      }
+    });
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.content)).toContain("does not take role");
   });
 });
 
@@ -318,14 +370,6 @@ describe("serveMcpRequest", () => {
         text: "Tool 'sales_getCustomr' not found. Did you mean: sales_getCustomer?"
       }
     ]);
-    expect(callOperation).not.toHaveBeenCalled();
-  });
-
-  it("refuses before serving when the company is not entitled", async () => {
-    vi.mocked(requireEntitlement).mockRejectedValueOnce(
-      new Error("not entitled")
-    );
-    await expect(connect()).rejects.toThrow("not entitled");
     expect(callOperation).not.toHaveBeenCalled();
   });
 });

@@ -354,7 +354,7 @@ it("final prior-source .33334 carrying release is honored instead of rerounding1
       ?.amount
   ).toEqual(0.33334);
   expect(result.totalFxImpact).toEqual(-0.16666);
-  expect(Math.abs(result.signedDebitTotal) < 1e-9).toBeTruthy();
+  expect(result.signedDebitTotal).toBeCloseTo(0, 9);
 });
 
 it("discount-only application creates no source release or FX", () => {

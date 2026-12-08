@@ -21,7 +21,7 @@ import {
   toast,
   toastError
 } from "@carbon/react";
-import { requireAffected } from "@carbon/utils";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useRef, useState } from "react";

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { Hidden, ValidatedForm } from "@carbon/form";
 import {
@@ -30,7 +30,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { groupBy } from "@carbon/utils";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";
@@ -48,19 +48,19 @@ import {
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { z } from "zod";
-import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
-import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
-import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
-import { DateTime } from "~/components";
-import EmployeeAvatar from "~/components/EmployeeAvatar";
+import { HighPriorityIcon } from "#/assets/icons/HighPriorityIcon";
+import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
+import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
+import { DateTime } from "#/components";
+import EmployeeAvatar from "#/components/EmployeeAvatar";
 import {
   IconButtonWithTooltip,
   PauseButton,
   PlayButton
-} from "~/components/JobOperation/components/Controls";
-import { MaintenanceAddPartModal } from "~/components/MaintenanceDispatch";
-import MaintenanceOeeImpact from "~/components/MaintenanceOeeImpact";
-import MaintenanceSeverity from "~/components/MaintenanceSeverity";
+} from "#/components/JobOperation/components/Controls";
+import { MaintenanceAddPartModal } from "#/components/MaintenanceDispatch";
+import MaintenanceOeeImpact from "#/components/MaintenanceOeeImpact";
+import MaintenanceSeverity from "#/components/MaintenanceSeverity";
 import {
   WorkRecordChip,
   WorkRecordDock,
@@ -71,7 +71,7 @@ import {
   WorkRecordStats,
   WorkRecordTablePanel,
   WorkRecordTitle
-} from "~/components/WorkRecord";
+} from "#/components/WorkRecord";
 import {
   getActiveMaintenanceEventByEmployee,
   getMaintenanceDispatch,
@@ -79,15 +79,15 @@ import {
   getMaintenanceDispatchItems,
   getMaintenanceDispatchItemTrackedEntities,
   getWorkCenterReplacementParts
-} from "~/services/maintenance.service";
+} from "#/services/maintenance.service";
 import type {
   maintenanceDispatchPriority,
   maintenanceSeverity
-} from "~/services/models";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+} from "#/services/models";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [
@@ -99,7 +99,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.dispatch?.maintenanceDispatchId, "Maintenance Dispatch");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
   const { dispatchId } = params;
 
   if (!dispatchId) {

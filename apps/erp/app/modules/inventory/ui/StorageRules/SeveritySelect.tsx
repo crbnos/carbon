@@ -10,6 +10,7 @@ import {
   FormErrorMessage,
   FormLabel
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import { LuOctagonAlert, LuTriangleAlert } from "react-icons/lu";
 
@@ -41,7 +42,7 @@ export default function SeveritySelect({ name, label }: SeveritySelectProps) {
   ];
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       <FormLabel isOptional={isOptional} htmlFor={name}>
         {label ?? t`Severity`}
       </FormLabel>

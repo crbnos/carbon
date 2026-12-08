@@ -231,9 +231,9 @@ workflow with trigger rows), so the `.ai/runs/*-baseline.txt` files stay valid.
   boolean and the pointer are separate columns is now wrong and must be replaced with the
   single-pointer model; the Publish bullet loses its "set `active`" step.
 - `packages/workflows/AGENTS.md` (~line 302) — the if-and-only-if rule loses "is active".
-- `.claude/rules/workflow-matcher.md` — `syncWorkflowTriggers` is called "on publish, on
+- `packages/jobs/src/workflows/docs/workflow-matcher.md` — `syncWorkflowTriggers` is called "on publish, on
   trigger edit, and on unpublish"; the `active`/pointer wording in the sync section.
-- `.claude/rules/workflow-engine.md` — the skipped-run reason string.
+- `packages/jobs/src/workflows/docs/workflow-engine.md` — the skipped-run reason string.
 - `docs/content/docs/reference/workflows.mdx` — **delete** the *"'Published' and 'Active' are
   different switches"* callout, rewrite the publish paragraph as one switch, change *"This
   version is live"* to *"…is published"*, and drop "toggle active" from the Update-permission

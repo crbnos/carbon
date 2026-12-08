@@ -161,7 +161,7 @@ Registrations: `authz/manifest.ts` (`supplierStage: company("purchasing")`), `au
 | `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` | Apply the refusal when the setting is on. |
 | `settings.purchasing.update` | Accept the new toggle. |
 | `getRfqLinesFromMethod`, `groupRequestQuoteLines` | New pure functions: tree to rows, and rows to one group per set of suppliers. |
-| `requestQuoteFromItem` | New `defineServiceFn` with `@mcp`. Input: lines of item, quantity and supplier. Creates all RFQs, suppliers and lines in one `ctx.transaction`. Converts quantity to the purchase unit, as `.claude/rules/purchasing-conversion-factors.md` requires. |
+| `requestQuoteFromItem` | New `defineServiceFn` with `@mcp`. Input: lines of item, quantity and supplier. Creates all RFQs, suppliers and lines in one `ctx.transaction`. Converts quantity to the purchase unit, as `apps/erp/app/modules/purchasing/docs/purchasing-conversion-factors.md` requires. |
 | `getRequestQuoteRows`, `api+/purchasing.request-quote.$itemId.ts` | New operation and route. They return the rows and supplier defaults for the popup. |
 
 Generated files come from their commands: `generate:types`, `generate:mcp`, `db:check:backups` and `lingui:extract`.

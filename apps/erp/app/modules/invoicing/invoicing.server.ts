@@ -3,13 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { InvalidInputError, raisedMessage } from "@carbon/api/errors";
-import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { anyOfRule, rowRule } from "@carbon/api/permissions";
+import { backdatedPostingDateInput } from "@carbon/api/postings";
+import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
-import { isCompanyAdmin } from "@carbon/ee/approvals.server";
+import {
+  approvalRequestStatus,
+  forceDeleteRequestStatus,
+  purchaseInvoiceStatus,
+  salesInvoiceStatus
+} from "@carbon/database/lifecycle";
+import * as paymentRequests from "@carbon/database/payment-requests";
+import { deriveRate } from "@carbon/database/precision";
+import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
-  markFinancingRequestsPaid
+  markFinancingRequestsPaid,
+  reopenFinancingRequests
 } from "@carbon/ee/contract-financing.server";
 import {
   dedupeViolations,
@@ -24,17 +36,16 @@ import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import {
-  datetime,
-  deriveRate,
-  indexByMapped,
-  isUniqueViolation,
-  pluckUnique,
-  taxableBase,
-  toBaseAmount
-} from "@carbon/utils";
+import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
+import { datetime } from "@carbon/utils/datetime";
+import { isUniqueViolation } from "@carbon/utils/errors";
+import { taxableBase } from "@carbon/utils/tax";
 import { sql } from "kysely";
 import { z } from "zod";
+import {
+  lineTaxForUpsert,
+  updatedTaxCodeId
+} from "~/modules/accounting/accounting.utils";
 import { upsertDocument } from "~/modules/documents/documents.service";
 import {
   resolveItemIdFromExtractedText,
@@ -47,14 +58,17 @@ import {
 import {
   deletePurchaseInvoiceLineReleasingLeases,
   deletePurchaseInvoiceReleasingLeases,
-  purchaseOrderFundsGate
+  purchaseOrderFundsGate,
+  resolvePurchaseLineTax
 } from "~/modules/purchasing/purchasing.service";
 import {
   customerContactHasEmail,
   deleteRentalCreditMemoReleasingPeriods,
   deleteSalesInvoiceLineReleasingRentals,
   deleteSalesInvoiceReleasingRentals,
-  recordSalesRuleOutcome
+  recalculateSalesDocumentTaxes,
+  recordSalesRuleOutcome,
+  resolveSalesLineTax
 } from "~/modules/sales/sales.service";
 import {
   getCompanySettings,
@@ -62,8 +76,12 @@ import {
 } from "~/modules/settings/settings.service";
 import {
   FORCE_DELETE_MIN_REASON_LENGTH,
+  FORCE_DELETE_NO_APPROVER_MESSAGE,
+  FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE,
+  forceDeleteNotifiedApproverIds,
   forceDeleteApprovalRefusal,
   forceDeleteDocumentLabel,
+  forceDeleteStatusRefusal,
   forceDeleteDocumentTypes,
   forceDeleteWithdrawRefusal,
   isForceDeleteConfirmed
@@ -72,16 +90,21 @@ import { refuseUnlessOwned } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import * as accountingPostings from "../accounting/accounting.service";
 import * as purchasingPostings from "../purchasing/purchasing.service";
-import { fromServerFn, invokePosting } from "../shared/shared.service";
+import {
+  designatedApproverId,
+  fromServerFn,
+  invokePosting
+} from "../shared/shared.service";
 import {
   isMemoLocked,
+  isPurchaseInvoiceLocked,
+  paymentRequestStatusTypes,
+  paymentRequestValidator,
   paymentValidator,
-  purchaseInvoiceSupplierChange,
   purchaseInvoiceValidator,
   reimbursementLinesValidator,
   reimbursementPaymentValidator,
   reimbursementUpdateValidator,
-  salesInvoiceCustomerChange,
   salesInvoiceLineValidator,
   salesInvoicePostValidator
 } from "./invoicing.models";
@@ -120,100 +143,36 @@ const salesInvoiceFields = [
  * paid dates. A new invoice customer brings its currency at today's rate
  * (a customer with none keeps the invoice's) and clears the invoice contact
  * and address. A new customer clears the ship-to of each invoice whose
- * customer changes. A new issue date or payment term on a single invoice
- * recomputes its due date; with several invoices nothing is written. A new
- * currency brings today's exchange rate. An empty value clears the field.
+ * customer changes; the customer, the invoice customer and the issue date
+ * cannot be cleared. A new issue date or payment term recomputes the due
+ * date, so it takes one invoice at a time. A new currency brings today's
+ * exchange rate. An empty value clears any other field. A customer, contact,
+ * location or payment term must be the company's. Refused when none of the
+ * invoices is the company's.
+ *
+ * @param ids - The sales invoices to change. See invoicing_getSalesInvoices.
+ * @param field - The field to set.
+ * @param value - The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field.
+ *
+ * @mcp
  */
 export const updateSalesInvoiceField = defineServiceFn({
   input: service.fieldUpdate(salesInvoiceFields),
-  permission: { update: "sales" },
+  permission: { "invoicing.salesInvoices": "Edit" },
 
   async run(ctx, { ids, field, value }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const locked = await service.refuseLockedInvoices(
-      ctx,
-      "salesInvoice",
-      ids,
-      field,
-      "Cannot modify a locked sales invoice."
-    );
-    if (locked) return locked;
-    const audit = {
-      updatedBy: ctx.auditUserId,
-      updatedAt: datetime.timestamp()
-    };
-
-    if (field === "invoiceCustomerId") {
-      if (!value)
-        return ctx.error("validation", "Invoice customer is required");
-      const currency = await service.partyCurrency(ctx, "customer", value);
-      if (currency instanceof Error) return currency;
-      const update = await client
-        .from("salesInvoice")
-        .update({ ...salesInvoiceCustomerChange(value, currency), ...audit })
-        .in("id", ids)
-        .eq("companyId", companyId);
-      if (update.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the invoices",
-          update.error
-        );
-      }
-      return { ids };
-    }
-
     if (field === "customerId") {
-      // A ship-to is one of the old customer's locations, so a customer
-      // change clears it (sales rules would otherwise evaluate an address
-      // that is not the new customer's).
-      if (value) {
-        const changed = await client
-          .from("salesInvoice")
-          .select("id")
-          .in("id", ids)
-          .eq("companyId", companyId)
-          .neq("customerId", value);
-        if (changed.error) {
-          return ctx.error(
-            "internal",
-            "Failed to load the invoices",
-            changed.error
-          );
-        }
-        const changedIds = changed.data.map((row) => row.id);
-        if (changedIds.length > 0) {
-          const cleared = await client
-            .from("salesInvoiceShipment")
-            .update({ customerLocationId: null, ...audit })
-            .in("id", changedIds)
-            .eq("companyId", companyId);
-          if (cleared.error) {
-            return ctx.error(
-              "internal",
-              "Failed to clear the ship-to",
-              cleared.error
-            );
-          }
-        }
-      }
-      const update = await client
-        .from("salesInvoice")
-        .update({ customerId: value || undefined, ...audit })
-        .in("id", ids)
-        .eq("companyId", companyId);
-      if (update.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the invoices",
-          update.error
-        );
-      }
-      return { ids };
+      // The panel's customer field is required, as the column is.
+      if (!value) return ctx.error("validation", "Customer is required");
+      // A customer's company never changes, so this read needs no lock.
+      const refused = await refuseUnlessOwned(ctx, "customer", { id: value });
+      if (refused) return refused;
+      return service.changeSalesInvoiceCustomer(ctx, {
+        ids,
+        customerId: value
+      });
     }
-
-    return service.writeInvoiceField(ctx, "salesInvoice", {
+    return service.updateInvoiceField(ctx, "salesInvoice", {
       ids,
       field,
       value
@@ -238,8 +197,12 @@ const salesInvoiceLineInput = salesInvoiceLineValidator.safeExtend({
  * @mcp
  */
 export const createSalesInvoiceLine = defineServiceFn({
-  input: salesInvoiceLineInput,
-  permission: { create: "invoicing" },
+  // A plain string, not the form validator's text field: the route sends
+  // "" for a code the user cleared, which must not read as "not sent".
+  input: salesInvoiceLineInput.safeExtend({
+    taxCodeId: z.string().optional()
+  }),
+  permission: { "invoicing.salesInvoices": "Create" },
 
   async run(ctx, { id: _id, acknowledged, customFields, ...input }) {
     const line = service.salesInvoiceLineRow(input);
@@ -274,10 +237,27 @@ export const createSalesInvoiceLine = defineServiceFn({
       check = gate.check;
     }
 
+    // A caller that sends no tax code (the API, MCP) takes the resolved tax;
+    // a non-taxable item carries none.
+    const tax = await resolveSalesLineTax(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      {
+        document: "salesInvoice",
+        documentId: line.invoiceId,
+        lineId: null,
+        itemId: line.itemId,
+        taxCodeId: line.taxCodeId,
+        taxPercent: line.taxPercent
+      }
+    );
+    if (tax.error !== null) return ctx.error("validation", tax.error);
+
     const created = await service.upsertSalesInvoiceLine(
       ctx.asCaller.supabase,
       {
         ...line,
+        ...lineTaxForUpsert(tax.data),
         companyId: ctx.company.id,
         createdBy: ctx.auditUserId,
         customFields
@@ -320,7 +300,7 @@ export const createSalesInvoiceLine = defineServiceFn({
  */
 export const updateSalesInvoiceLine = defineServiceFn({
   input: salesInvoiceLineInput.safeExtend({ id: z.string() }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Create" },
 
   async run(ctx, { id, acknowledged, customFields, ...input }) {
     const line = service.salesInvoiceLineRow(input);
@@ -398,11 +378,27 @@ export const updateSalesInvoiceLine = defineServiceFn({
       check = gate.check;
     }
 
+    // A non-taxable item carries no tax, and a code sets the rate.
+    const tax = await resolveSalesLineTax(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      {
+        document: "salesInvoice",
+        documentId: line.invoiceId,
+        lineId: id,
+        itemId: line.itemId,
+        taxCodeId: updatedTaxCodeId(line),
+        taxPercent: line.taxPercent
+      }
+    );
+    if (tax.error !== null) return ctx.error("validation", tax.error);
+
     const updated = await service.upsertSalesInvoiceLine(
       ctx.asCaller.supabase,
       {
         id,
         ...line,
+        ...lineTaxForUpsert(tax.data),
         updatedBy: ctx.auditUserId,
         customFields
       }
@@ -439,7 +435,7 @@ export const updateSalesInvoiceLine = defineServiceFn({
  */
 export const deleteDraftSalesInvoiceLine = defineServiceFn({
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Full" },
 
   async run(ctx, { invoiceId, lineId }) {
     const locked = await service.unlockedSalesInvoice(
@@ -463,6 +459,46 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
 });
 
 /**
+ * Recalculate the tax of every line on a sales invoice.
+ *
+ * @remarks
+ * Refused while the invoice is posted. Each line takes the tax decision for
+ * its item at the invoice's ship-to (`recalculateSalesDocumentTaxes`): run
+ * it after the ship-to or the customer's tax code changed. Rental and
+ * contract lines keep the tax of their agreement or contract.
+ *
+ * @mcp
+ */
+export const recalculateSalesInvoiceTaxes = defineServiceFn({
+  input: z.object({ invoiceId: z.string() }),
+  permission: { "invoicing.salesInvoices": "Edit" },
+
+  async run(ctx, { invoiceId }) {
+    const locked = await service.unlockedSalesInvoice(
+      ctx,
+      invoiceId,
+      "Cannot modify a locked sales invoice. Reopen it first."
+    );
+    if (locked) return locked;
+    const result = await recalculateSalesDocumentTaxes(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        document: "salesInvoice",
+        documentId: invoiceId
+      }
+    );
+    if (result.refused) return ctx.error("rule", result.error);
+    if (result.error !== null) {
+      return ctx.error("internal", "Failed to recalculate taxes", result.error);
+    }
+    return { invoiceId, updated: result.data.updated };
+  }
+});
+
+/**
  * Delete a Draft sales invoice.
  *
  * @remarks
@@ -474,7 +510,7 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
  */
 export const deleteDraftSalesInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Full" },
 
   async run(ctx, { invoiceId }) {
     const locked = await service.unlockedSalesInvoice(
@@ -500,7 +536,8 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  * Void a posted sales invoice.
  *
  * @remarks
- * Refused for an invoice that was never posted. The `post-sales-invoice`
+ * Refused for an invoice that was never posted, is already voided, or has a
+ * payment applied (reverse the payment first). The `post-sales-invoice`
  * server function reverses its journal, its stock and its order and shipment
  * updates; its refusal is returned as it is.
  *
@@ -508,7 +545,7 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  */
 export const voidSalesInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
 
   async run(ctx, { invoiceId }) {
     const invoice = await ctx.asCaller.supabase
@@ -527,6 +564,20 @@ export const voidSalesInvoice = defineServiceFn({
     if (!invoice.data) return ctx.error("notFound", "Sales invoice not found");
     if (!invoice.data.postingDate) {
       return ctx.error("rule", "Can only void posted invoices");
+    }
+    if (invoice.data.status === "Voided") {
+      return ctx.error("rule", "Sales invoice is already voided");
+    }
+    if (
+      service.isPaidStatus(invoice.data.status) ||
+      (await service.invoiceHasPostedSettlement(
+        ctx.asSystem.pg,
+        "sales",
+        ctx.company.id,
+        invoiceId
+      ))
+    ) {
+      return ctx.error("rule", service.SALES_INVOICE_SETTLED_VOID_ERROR);
     }
 
     const voided = await invokePosting(
@@ -557,7 +608,7 @@ export const voidSalesInvoice = defineServiceFn({
  */
 export const sendSalesInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
 
   async run(ctx, { invoiceId }) {
     const companyId = ctx.company.id;
@@ -609,15 +660,18 @@ export const sendSalesInvoice = defineServiceFn({
  * invoice posted, stamps the send error on it and returns `warning`.
  * `locale` formats the PDF.
  *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, dispose of a fixed asset, or bill an order line, a rental, a service job, a project or a customer contract, or defer revenue. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
+ *
  * @mcp
  */
 export const postSalesInvoice = defineServiceFn({
   input: salesInvoicePostValidator.safeExtend({
     invoiceId: z.string(),
     acknowledged: z.boolean().default(false),
-    locale: z.string().default("en-US")
+    locale: z.string().default("en-US"),
+    postingDate: backdatedPostingDateInput
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
 
   async run(ctx, input) {
     const { invoiceId, notification, customerContact, locale } = input;
@@ -743,7 +797,7 @@ export const postSalesInvoice = defineServiceFn({
       .update({ status: "Pending" })
       .eq("id", invoiceId)
       .eq("companyId", companyId)
-      .eq("status", "Draft")
+      .in("status", salesInvoiceStatus.from("Pending", ["Draft"]))
       .select("id")
       .maybeSingle();
     if (claimed.error) {
@@ -764,7 +818,8 @@ export const postSalesInvoice = defineServiceFn({
       ctx,
       "post-sales-invoice",
       {
-        invoiceId
+        invoiceId,
+        postingDate: input.postingDate
       },
       service.postSalesInvoice
     );
@@ -776,7 +831,7 @@ export const postSalesInvoice = defineServiceFn({
         .update({ status: "Draft" })
         .eq("id", invoiceId)
         .eq("companyId", companyId)
-        .eq("status", "Pending");
+        .in("status", salesInvoiceStatus.from("Draft", ["Pending"]));
       if (released.error) {
         logger.error("Failed to release a failed post", {
           companyId,
@@ -858,7 +913,7 @@ export const createPurchaseInvoice = defineServiceFn({
     taxAmount: z.number().default(0),
     documentPath: z.string().optional()
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Create" },
 
   async run(
     ctx,
@@ -983,49 +1038,25 @@ const purchaseInvoiceFields = [
  * Refused when any of the invoices is posted, except for the issue, due and
  * paid dates. A new invoice supplier brings its currency at today's rate
  * (a supplier with none keeps the invoice's) and clears the invoice contact
- * and address. A new issue date or payment term on a single invoice
- * recomputes its due date; with several invoices nothing is written. A new
- * currency brings today's exchange rate. An empty value clears the field.
+ * and address; the invoice supplier and the issue date cannot be cleared. A
+ * new issue date or payment term recomputes the due date, so it takes one
+ * invoice at a time.
+ * A new currency brings today's exchange rate. An empty value clears any
+ * other field. A supplier, contact, location or payment term must be the
+ * company's. Refused when none of the invoices is the company's.
+ *
+ * @param ids - The purchase invoices to change. See invoicing_getPurchaseInvoices.
+ * @param field - The field to set.
+ * @param value - The new value: an id, text, a number or a date (YYYY-MM-DD). Empty or null clears the field.
+ *
+ * @mcp
  */
 export const updatePurchaseInvoiceField = defineServiceFn({
   input: service.fieldUpdate(purchaseInvoiceFields),
-  permission: { update: "sales" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
 
   async run(ctx, { ids, field, value }) {
-    const locked = await service.refuseLockedInvoices(
-      ctx,
-      "purchaseInvoice",
-      ids,
-      field,
-      "Cannot modify a confirmed purchase invoice."
-    );
-    if (locked) return locked;
-
-    if (field === "invoiceSupplierId") {
-      if (!value)
-        return ctx.error("validation", "Invoice supplier is required");
-      const currency = await service.partyCurrency(ctx, "supplier", value);
-      if (currency instanceof Error) return currency;
-      const update = await ctx.asCaller.supabase
-        .from("purchaseInvoice")
-        .update({
-          ...purchaseInvoiceSupplierChange(value, currency),
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-        .in("id", ids)
-        .eq("companyId", ctx.company.id);
-      if (update.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update the invoices",
-          update.error
-        );
-      }
-      return { ids };
-    }
-
-    return service.writeInvoiceField(ctx, "purchaseInvoice", {
+    return service.updateInvoiceField(ctx, "purchaseInvoice", {
       ids,
       field,
       value
@@ -1038,23 +1069,27 @@ export const updatePurchaseInvoiceField = defineServiceFn({
  *
  * @remarks
  * The supplier must have a reachable contact when the company requires one.
- * The invoice is claimed (Draft or Pending to Pending; refused once posted)
- * and posted by the `post-purchase-invoice` server function, which receives
- * its lines; with `skipReceiptPost` the receipt is created but not posted,
- * for tracked items, and its id is returned as `receiptId`. When the company
- * updates purchase prices on invoice post, they are updated next. A failed
- * post or price update returns the invoice to Draft.
+ * The invoice is claimed (Draft to Pending; refused once posted or while
+ * another post holds it) and posted by the `post-purchase-invoice` server
+ * function, which receives its lines; with `skipReceiptPost` the receipt is
+ * created but not posted, for tracked items, and its id is returned as
+ * `receiptId`. When the company updates purchase prices on invoice post, they
+ * are updated next. A failed post returns the invoice to Draft; a failed
+ * price update is logged and leaves the posted invoice Open.
+ *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open invoice before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the invoice may not move stock, bill an order line, lease or project, or change a fixed asset. The invoice keeps its date issued (this date when it has none, or a later one) and due date.
  *
  * @mcp
  */
 export const postPurchaseInvoice = defineServiceFn({
   input: z.object({
     invoiceId: z.string(),
-    skipReceiptPost: z.boolean().default(false)
+    skipReceiptPost: z.boolean().default(false),
+    postingDate: backdatedPostingDateInput
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
 
-  async run(ctx, { invoiceId, skipReceiptPost }) {
+  async run(ctx, { invoiceId, skipReceiptPost, postingDate }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1091,12 +1126,15 @@ export const postPurchaseInvoice = defineServiceFn({
     // amounts) runs in the posting itself, so Ramp's bill sync and every
     // other caller of `post-purchase-invoice` get the same refusal.
 
+    // Claim: only a Draft, as the sales invoice does. A Pending invoice is
+    // held by another post (a second click, Ramp's bill sync), and
+    // re-claiming it would run the posting twice.
     const claimed = await client
       .from("purchaseInvoice")
       .update({ status: "Pending" })
       .eq("id", invoiceId)
       .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
+      .in("status", purchaseInvoiceStatus.from("Pending", ["Draft"]))
       .select("id");
     if (claimed.error) {
       return ctx.error(
@@ -1108,18 +1146,19 @@ export const postPurchaseInvoice = defineServiceFn({
     if (!claimed.data.length) {
       return ctx.error(
         "conflict",
-        "This purchase invoice has already been posted"
+        "This purchase invoice is no longer a draft — it may be posting already"
       );
     }
 
-    // Known gap, kept from the route: the price update runs after the post
-    // has committed, so a failed one sets a posted invoice back to Draft.
+    // Only from Pending: an invoice the post left Open keeps its journal, so
+    // it must not go back to Draft and be posted again.
     const backToDraft = async () => {
       const reverted = await client
         .from("purchaseInvoice")
         .update({ status: "Draft" })
         .eq("id", invoiceId)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", purchaseInvoiceStatus.from("Draft", ["Pending"]));
       if (reverted.error) {
         logger.error("Failed to return a purchase invoice to Draft", {
           companyId,
@@ -1136,12 +1175,21 @@ export const postPurchaseInvoice = defineServiceFn({
         "post-purchase-invoice",
         {
           invoiceId,
-          skipReceiptPost
+          skipReceiptPost,
+          postingDate
         },
         service.postPurchaseInvoice
       );
       if (posted.error) {
         await backToDraft();
+        logger.error("Failed to post purchase invoice", {
+          companyId,
+          invoiceId,
+          error: posted.error
+        });
+        // A refusal the user can act on (a 4xx, such as a Reverse Charge
+        // line that still carries a tax amount) says what to fix; anything
+        // else stays generic.
         return fromServerFn(
           ctx,
           posted.error,
@@ -1167,15 +1215,24 @@ export const postPurchaseInvoice = defineServiceFn({
           },
           purchasingPostings.updatePurchasedPrices
         );
+        // The post has committed: the invoice stays Open with its journal.
         if (prices.error) {
-          await backToDraft();
-          return ctx.error("internal", "Failed to update prices", prices.error);
+          logger.error("Failed to update purchased prices on invoice post", {
+            companyId,
+            invoiceId,
+            error: prices.error
+          });
         }
       }
     } catch (err) {
       await backToDraft();
       return ctx.error("internal", "Failed to post purchase invoice", err);
     }
+
+    // The posting may have created a Ready automatic request.
+    await service.queueRampPaymentRequestPush(ctx, {
+      purchaseInvoiceId: invoiceId
+    });
 
     // Below the rollback: a post returned to Draft fires no workflow.
     await raiseMoment("invoicing.purchaseInvoicePosted", {
@@ -1209,7 +1266,7 @@ export const postPurchaseInvoice = defineServiceFn({
  */
 export const voidPurchaseInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
 
   async run(ctx, { invoiceId }) {
     const invoice = await ctx.asCaller.supabase
@@ -1235,11 +1292,16 @@ export const voidPurchaseInvoice = defineServiceFn({
     if (status === "Voided") {
       return ctx.error("rule", "Purchase invoice is already voided");
     }
-    if (status === "Paid" || status === "Partially Paid") {
-      return ctx.error(
-        "rule",
-        "Cannot void a purchase invoice with payments applied. Reverse the payment first."
-      );
+    if (
+      service.isPaidStatus(status) ||
+      (await service.invoiceHasPostedSettlement(
+        ctx.asSystem.pg,
+        "purchase",
+        ctx.company.id,
+        invoiceId
+      ))
+    ) {
+      return ctx.error("rule", service.PURCHASE_INVOICE_SETTLED_VOID_ERROR);
     }
 
     const voided = await invokePosting(
@@ -1270,7 +1332,7 @@ export const voidPurchaseInvoice = defineServiceFn({
  */
 export const deleteDraftPurchaseInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Full" },
 
   async run(ctx, { invoiceId }) {
     const locked = await service.unlockedPurchaseInvoice(
@@ -1303,7 +1365,7 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
  */
 export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Full" },
 
   async run(ctx, { invoiceId, lineId }) {
     const locked = await service.unlockedPurchaseInvoice(
@@ -1355,9 +1417,19 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
       })
     )
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
 
   async run(ctx, { invoiceId, mappings }) {
+    // A mapped Comment line gains an item and a price, which a posted
+    // invoice's journal never booked. Read here so a posted invoice creates
+    // no parts; the write below decides under the invoice's lock.
+    const locked = await service.unlockedPurchaseInvoice(
+      ctx,
+      invoiceId,
+      service.POSTED_PURCHASE_INVOICE_ERROR
+    );
+    if (locked) return locked;
+
     const serviceRole = ctx.asSystem.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -1432,6 +1504,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
     );
 
     let failed = 0;
+    const itemByLine = new Map<string, string>();
     for (const map of active) {
       let itemId = map.itemId;
 
@@ -1472,24 +1545,20 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
           }
         }
       }
-      if (!itemId) continue;
+      if (itemId) itemByLine.set(map.lineId, itemId);
+    }
 
-      // Set the line's item and promote it from a Comment to a Part line.
-      const mapped = await ctx.asCaller.supabase
-        .from("purchaseInvoiceLine")
-        .update({ itemId, invoiceLineType: "Part", updatedBy: userId })
-        .eq("id", map.lineId)
-        .eq("companyId", companyId);
-      if (mapped.error) {
-        failed++;
-        logger.error("Failed to map invoice line to item", {
+    // Each line's item, and Comment lines promoted to Part lines, at once.
+    if (itemByLine.size > 0) {
+      const mapped = await run(ctx, "map-purchase-invoice-lines", () =>
+        service.mapDraftPurchaseInvoiceLines(ctx.asSystem.pg, {
           companyId,
           invoiceId,
-          lineId: map.lineId,
-          itemId,
-          error: mapped.error
-        });
-      }
+          userId,
+          itemByLine
+        })
+      );
+      if (mapped instanceof CarbonError) return mapped;
     }
 
     return { failed };
@@ -1521,7 +1590,7 @@ export const createPayment = defineServiceFn({
     seedInvoiceIds: z.array(z.string()).default([]),
     financingRequestId: z.string().optional()
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.payments": "Create" },
 
   async run(
     ctx,
@@ -1631,7 +1700,7 @@ export const createPayment = defineServiceFn({
  */
 export const postPayment = defineServiceFn({
   input: z.object({ paymentId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.payments": "Edit" },
 
   async run(ctx, { paymentId }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
@@ -1677,7 +1746,7 @@ export const postPayment = defineServiceFn({
  */
 export const voidPayment = defineServiceFn({
   input: z.object({ paymentId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.payments": "Edit" },
 
   async run(ctx, { paymentId }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
@@ -1694,6 +1763,19 @@ export const voidPayment = defineServiceFn({
     if (voided.error) {
       return fromServerFn(ctx, voided.error, "Failed to void payment");
     }
+    try {
+      await reopenFinancingRequests(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        paymentId,
+        userId: ctx.auditUserId
+      });
+    } catch (err) {
+      logger.error("Failed to reopen the voided payment's financing request", {
+        companyId: ctx.company.id,
+        paymentId,
+        error: err
+      });
+    }
     return { paymentId };
   }
 });
@@ -1705,15 +1787,21 @@ export const voidPayment = defineServiceFn({
  *
  * @remarks
  * The `post-memo` server function books its journal; its refusal is
- * returned as it is.
+ * returned as it is. A memo already posted on another date than `postingDate`
+ * is refused.
+ *
+ * @param postingDate - A past date to post on (YYYY-MM-DD), to load an open memo before the accounting cutover. Left out, today. Refused after today, and for a past date once accounting is enabled. A past date needs Edit on Journal Entries, and the memo may not credit a return order, rental or customer contract. The memo keeps its memo date.
  *
  * @mcp
  */
 export const postMemo = defineServiceFn({
-  input: z.object({ memoId: z.string() }),
-  permission: { update: "invoicing" },
+  input: z.object({
+    memoId: z.string(),
+    postingDate: backdatedPostingDateInput
+  }),
+  permission: rowRule("memo", "Edit", { id: "memoId" }),
 
-  async run(ctx, { memoId }) {
+  async run(ctx, { memoId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "memo", { id: memoId });
     if (refused) return refused;
     const posted = await invokePosting(
@@ -1721,7 +1809,8 @@ export const postMemo = defineServiceFn({
       "post-memo",
       {
         type: "post",
-        memoId
+        memoId,
+        postingDate
       },
       service.postMemo
     );
@@ -1743,7 +1832,7 @@ export const postMemo = defineServiceFn({
  */
 export const voidMemo = defineServiceFn({
   input: z.object({ memoId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: rowRule("memo", "Edit", { id: "memoId" }),
 
   async run(ctx, { memoId }) {
     const refused = await refuseUnlessOwned(ctx, "memo", { id: memoId });
@@ -1776,7 +1865,7 @@ export const voidMemo = defineServiceFn({
  */
 export const deleteDraftMemo = defineServiceFn({
   input: z.object({ memoId: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: rowRule("memo", "Full", { id: "memoId" }),
 
   async run(ctx, { memoId }) {
     const client = ctx.asCaller.supabase;
@@ -1827,7 +1916,7 @@ export const deleteDraftMemo = defineServiceFn({
  */
 export const voidCharge = defineServiceFn({
   input: z.object({ chargeId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.charges": "Edit" },
 
   async run(ctx, { chargeId }) {
     const refused = await refuseUnlessOwned(ctx, "charge", { id: chargeId });
@@ -1865,7 +1954,7 @@ const adjustInput = z.object({ asOfDate: z.string().optional() });
  */
 export const adjustReceivables = defineServiceFn({
   input: adjustInput,
-  permission: { create: "accounting" },
+  permission: { "accounting.journalEntries": "Create" },
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "receivables", asOfDate)
 });
 
@@ -1883,7 +1972,7 @@ export const adjustReceivables = defineServiceFn({
  */
 export const adjustPayables = defineServiceFn({
   input: adjustInput,
-  permission: { create: "accounting" },
+  permission: { "accounting.journalEntries": "Create" },
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "payables", asOfDate)
 });
 
@@ -1909,7 +1998,7 @@ const reimbursementInput = reimbursementUpdateValidator.safeExtend({
  */
 export const saveReimbursement = defineServiceFn({
   input: reimbursementInput,
-  permission: { update: "invoicing" },
+  permission: { "invoicing.reimbursements": "Edit" },
 
   async run(ctx, { lines, customFields, ...header }) {
     // Each line's charge number: the company's project, and an element of it.
@@ -1973,7 +2062,7 @@ export const saveReimbursement = defineServiceFn({
  */
 export const saveAndPostReimbursement = defineServiceFn({
   input: reimbursementInput,
-  permission: { update: "invoicing" },
+  permission: { "invoicing.reimbursements": "Edit" },
 
   async run(ctx, input) {
     if (
@@ -2004,7 +2093,7 @@ export const saveAndPostReimbursement = defineServiceFn({
  */
 export const postReimbursement = defineServiceFn({
   input: z.object({ reimbursementId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.reimbursements": "Edit" },
 
   async run(ctx, { reimbursementId }) {
     const reimbursement = await service.loadReimbursement(ctx, reimbursementId);
@@ -2050,7 +2139,7 @@ export const postReimbursement = defineServiceFn({
  */
 export const voidReimbursement = defineServiceFn({
   input: z.object({ reimbursementId: z.string() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.reimbursements": "Edit" },
 
   async run(ctx, { reimbursementId }) {
     const refused = await refuseUnlessOwned(ctx, "reimbursement", {
@@ -2090,7 +2179,7 @@ export const payReimbursement = defineServiceFn({
   input: reimbursementPaymentValidator.safeExtend({
     reimbursementId: z.string()
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.payments": "Create" },
 
   async run(ctx, { reimbursementId, amount, paymentDate, bankAccount }) {
     const client = ctx.asCaller.supabase;
@@ -2234,7 +2323,7 @@ export const payReimbursement = defineServiceFn({
  */
 export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Create" },
   async run(ctx, input) {
     // As the system: approval requests have no API read policy.
     const refused = await purchaseOrderFundsGate(
@@ -2263,7 +2352,7 @@ export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
  */
 export const createSalesInvoiceFromSalesOrder = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2285,7 +2374,7 @@ export const createSalesInvoiceFromSalesOrder = defineServiceFn({
  */
 export const createSalesInvoiceFromShipment = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2307,7 +2396,7 @@ export const createSalesInvoiceFromShipment = defineServiceFn({
  */
 export const getPurchaseInvoice = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2335,7 +2424,7 @@ export const getPurchaseInvoices = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2355,7 +2444,7 @@ export const getPurchaseInvoices = defineServiceFn({
  */
 export const getPurchaseInvoiceDelivery = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2374,7 +2463,7 @@ export const getPurchaseInvoiceDelivery = defineServiceFn({
  */
 export const getPurchaseInvoiceLines = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2393,7 +2482,7 @@ export const getPurchaseInvoiceLines = defineServiceFn({
  */
 export const getPurchaseInvoiceLine = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceLineId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2412,7 +2501,7 @@ export const getPurchaseInvoiceLine = defineServiceFn({
  */
 export const getSalesInvoice = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2440,7 +2529,7 @@ export const getSalesInvoices = defineServiceFn({
     search: z.string().nullable().optional(),
     customerId: z.string().nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2460,7 +2549,7 @@ export const getSalesInvoices = defineServiceFn({
  */
 export const getSalesInvoiceShipment = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2479,7 +2568,7 @@ export const getSalesInvoiceShipment = defineServiceFn({
  */
 export const getSalesInvoiceLines = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2498,7 +2587,7 @@ export const getSalesInvoiceLines = defineServiceFn({
  */
 export const getSalesInvoiceLine = defineServiceFn({
   input: z.looseObject({ salesInvoiceLineId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.salesInvoices": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2517,7 +2606,7 @@ export const getSalesInvoiceLine = defineServiceFn({
  */
 export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2536,7 +2625,7 @@ export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
  */
 export const updateSalesInvoiceExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2571,13 +2660,57 @@ export const updatePurchaseInvoice = defineServiceFn({
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
+    // A posted invoice keeps its supplier, currency and exchange rate: the
+    // posting booked that supplier's payable at that amount, and an accounting
+    // provider finds its copy of the bill by number and supplier, so a change
+    // would make a retried push create a second bill under the new one.
+    let draftOnly = false;
+    if (
+      input.supplierId !== undefined ||
+      input.currencyCode !== undefined ||
+      input.exchangeRate !== undefined
+    ) {
+      const current = await ctx.asCaller.supabase
+        .from("purchaseInvoice")
+        .select("status, supplierId, currencyCode, exchangeRate")
+        .eq("id", input.id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return ctx.error(
+          "internal",
+          "Failed to load the purchase invoice",
+          current.error
+        );
+      }
+      if (current.data && isPurchaseInvoiceLocked(current.data.status)) {
+        const { supplierId, currencyCode, exchangeRate } = current.data;
+        if ((input.supplierId ?? supplierId) !== supplierId) {
+          return ctx.error(
+            "rule",
+            "Cannot change the supplier of a confirmed purchase invoice."
+          );
+        }
+        if (
+          (input.currencyCode ?? currencyCode) !== currencyCode ||
+          (input.exchangeRate ?? exchangeRate) !== exchangeRate
+        ) {
+          return ctx.error("rule", service.POSTED_PURCHASE_INVOICE_ERROR);
+        }
+      } else {
+        // Refused if it is posted between this read and the write.
+        draftOnly = true;
+      }
+    }
+
     return unwrap(
       ctx,
       await service.updatePurchaseInvoice(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate() as never,
+        { draftOnly }
       )
     );
   }
@@ -2613,14 +2746,18 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceDelivery(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    // The shipping cost is part of the invoice's amount: refused once the
+    // invoice is not a Draft (see the service).
+    return run(ctx, "update-purchase-invoice-delivery", () =>
+      service.updateDraftPurchaseInvoiceDelivery(ctx.asSystem.pg, {
+        ...(payload(
+          ctx,
+          input
+        ).forUpdate() as unknown as service.DraftPurchaseInvoiceDeliveryUpdate),
+        companyId: ctx.company.id
+      })
     );
   }
 });
@@ -2629,7 +2766,11 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
  * Create a purchase invoice line
  *
  * @remarks
- * Upsert purchase invoice line
+ * Upsert purchase invoice line. A line sent with no `taxCodeId` takes the
+ * supplier's tax code at the invoice date; an empty `taxCodeId` keeps the
+ * sent percent with no code. A sent code sets the rate (its rate on the
+ * invoice date), and a Reverse Charge code refuses a supplier tax amount. A
+ * non-taxable item carries no tax, whatever was sent.
  *
  * @mcp
  */
@@ -2672,9 +2813,9 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       ),
     supplierTaxAmount: z
       .number()
-      .default(0)
+      .optional()
       .describe(
-        "Applied when creating; on update a field left out keeps its value."
+        "Omit to restate it from the tax code's rate (0 with no code). Refused on a Reverse Charge code."
       ),
     taxPercent: z
       .number()
@@ -2683,6 +2824,12 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       .default(0)
       .describe(
         "Applied when creating; on update a field left out keeps its value."
+      ),
+    taxCodeId: z
+      .string()
+      .optional()
+      .describe(
+        "Omit to take the supplier's tax code; an empty string keeps the sent percent with no code."
       ),
     requiredDate: z.string().optional(),
     locationId: z.string().optional(),
@@ -2694,14 +2841,20 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Create" },
   async run(ctx, input) {
+    if (input.id) {
+      const refused = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
+        id: input.id,
+        invoiceId: input.invoiceId
+      });
+      if (refused) return refused;
+    }
+
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
     // The charge number: the company's project, and an element of it.
-    const chargeError = await chargeNumberError(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      input
-    );
+    const chargeError = await chargeNumberError(client, companyId, input);
     if (chargeError) return ctx.error("validation", chargeError.message);
 
     const refused = await purchaseOrderFundsGate(ctx, input.purchaseOrderId, {
@@ -2709,12 +2862,39 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       purchaseOrderLineIds: [input.purchaseOrderLineId]
     });
     if (refused) return refused;
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+    // A new line takes the tax the form would have opened with: the
+    // supplier's code when none is sent, and none for a non-taxable item.
+    const tax = await resolvePurchaseLineTax(client, {
+      companyId,
+      companyGroupId: ctx.company.groupId,
+      document: "purchaseInvoice",
+      documentId: input.invoiceId,
+      lineId: input.id ?? null,
+      sent: {
+        itemId: input.itemId,
+        unitPrice: input.supplierUnitPrice ?? 0,
+        quantity: input.quantity ?? 0,
+        shippingCost: input.supplierShippingCost,
+        taxCodeId: input.taxCodeId,
+        taxPercent: input.taxPercent,
+        supplierTaxAmount: input.supplierTaxAmount
+      }
+    });
+    if (tax.error !== null) return ctx.error("validation", tax.error);
+    // A posted invoice's lines are what its journal booked: the write is
+    // refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      supplierTaxAmount: input.supplierTaxAmount ?? 0,
+      ...tax.data
+    }).forCreate() as unknown as service.DraftPurchaseInvoiceLineInsert;
+    return run(ctx, "create-purchase-invoice-line", () =>
+      input.id
+        ? service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, {
+            ...line,
+            id: input.id
+          })
+        : service.insertDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
@@ -2725,6 +2905,10 @@ export const createPurchaseInvoiceLine = defineServiceFn({
  * @remarks
  * Upsert purchase invoice line. A charge number (`projectId`,
  * `projectElementId`) must name this company's project and an element of it.
+ * A non-taxable item carries no tax, whatever was sent. A sent code (or the
+ * stored one, when only a percent is sent) sets the rate; an empty
+ * `taxCodeId` clears the code. A Reverse Charge code refuses a supplier tax
+ * amount.
  *
  * @mcp
  */
@@ -2780,6 +2964,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
           "Applied when creating; on update a field left out keeps its value."
         )
         .optional(),
+      taxCodeId: z.string().optional(),
       requiredDate: z.string().optional(),
       locationId: z.string().optional(),
       storageUnitId: z.string().optional(),
@@ -2791,14 +2976,19 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
+    // The line must be on the invoice named, so the invoice the write locks
+    // is the line's own.
+    const refusedLine = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
+      id: input.id,
+      invoiceId: input.invoiceId
+    });
+    if (refusedLine) return refusedLine;
+
+    const client = ctx.asCaller.supabase;
     // The charge number: the company's project, and an element of it.
-    const chargeError = await chargeNumberError(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      input
-    );
+    const chargeError = await chargeNumberError(client, ctx.company.id, input);
     if (chargeError) return ctx.error("validation", chargeError.message);
 
     // An update that leaves an order reference out keeps the stored one, so
@@ -2830,12 +3020,32 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
       purchaseOrderLineIds: [purchaseOrderLineId]
     });
     if (refused) return refused;
-    return unwrap(
-      ctx,
-      await service.upsertPurchaseInvoiceLine(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+    // A non-taxable item carries no tax, a code its rate, and a Reverse
+    // Charge code no supplier tax. A field left out keeps its stored value.
+    const tax = await resolvePurchaseLineTax(client, {
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      document: "purchaseInvoice",
+      documentId: input.invoiceId,
+      lineId: input.id,
+      sent: {
+        itemId: input.itemId,
+        unitPrice: input.supplierUnitPrice,
+        quantity: input.quantity,
+        shippingCost: input.supplierShippingCost,
+        taxCodeId: updatedTaxCodeId(input),
+        taxPercent: input.taxPercent,
+        supplierTaxAmount: input.supplierTaxAmount
+      }
+    });
+    if (tax.error !== null) return ctx.error("validation", tax.error);
+    // Refused once the invoice is not a Draft (see the service).
+    const line = payload(ctx, {
+      ...input,
+      ...tax.data
+    }).forUpdate() as unknown as service.DraftPurchaseInvoiceLineUpdate;
+    return run(ctx, "update-purchase-invoice-line", () =>
+      service.updateDraftPurchaseInvoiceLine(ctx.asSystem.pg, line)
     );
   }
 });
@@ -2850,7 +3060,7 @@ export const updatePurchaseInvoiceLineOrder = defineServiceFn({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
     return await service.updatePurchaseInvoiceLineOrder(
       ctx.asSystem.pg,
@@ -2884,13 +3094,16 @@ export const insertSalesInvoice = defineServiceFn({
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { create: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertSalesInvoice(
         ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().forUpsert() as never
+        payload(ctx, input).withGroup().forUpsert() as never,
+        // Sales owns the invoice's opportunity: written as the system, after
+        // this function's permission, for this company only.
+        ctx.asSystem.supabase
       )
     );
   }
@@ -2927,7 +3140,7 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: z.unknown().optional()
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2949,7 +3162,7 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.salesInvoices": "Edit" },
   async run(ctx, input) {
     return await service.updateSalesInvoiceLineOrder(
       ctx.asSystem.pg,
@@ -2968,7 +3181,7 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
  */
 export const getPayment = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3001,7 +3214,7 @@ export const getPayments = defineServiceFn({
     supplierId: z.string().nullable().optional(),
     counterpartyIds: z.array(z.string()).nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3021,7 +3234,7 @@ export const getPayments = defineServiceFn({
  */
 export const getCharge = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.charges": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3054,7 +3267,7 @@ export const getCharges = defineServiceFn({
       .optional(),
     status: z.enum(["Draft", "Posted", "Voided"]).nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.charges": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3074,7 +3287,7 @@ export const getCharges = defineServiceFn({
  */
 export const getReimbursement = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3104,7 +3317,7 @@ export const getReimbursements = defineServiceFn({
     status: z.enum(["Draft", "Posted", "Voided"]).nullable().optional(),
     employeeId: z.string().nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3124,7 +3337,7 @@ export const getReimbursements = defineServiceFn({
  */
 export const getReimbursementRelatedItems = defineServiceFn({
   input: z.looseObject({ reimbursementId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
     return await service.getReimbursementRelatedItems(
       ctx.asCaller.supabase,
@@ -3141,7 +3354,7 @@ export const getReimbursementRelatedItems = defineServiceFn({
  */
 export const getInvoiceSettlements = defineServiceFn({
   input: z.looseObject({ paymentId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3169,7 +3382,7 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
     side: z.enum(["sales", "purchase"]),
     invoiceId: z.string()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3190,7 +3403,7 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
  */
 export const getMemoApplications = defineServiceFn({
   input: z.looseObject({ memoId: z.string() }),
-  permission: { view: "invoicing" },
+  permission: rowRule("memo", "View", { id: "memoId" }),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3213,7 +3426,7 @@ export const getOpenSalesInvoicesForCustomer = defineServiceFn({
     customerId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3237,7 +3450,7 @@ export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
     supplierId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3266,7 +3479,7 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
     employeeId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.reimbursements": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3287,7 +3500,7 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
  */
 export const getPaymentCurrencyConfiguration = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { view: "invoicing" },
+  permission: "employee",
   async run(ctx, input) {
     return await service.getPaymentCurrencyConfiguration(
       ctx.asCaller.supabase,
@@ -3316,7 +3529,7 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
     ]),
     currencyCode: z.string()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     // Invoicing staff can use deposits without access to the underlying journals.
     return unwrap(
@@ -3370,7 +3583,7 @@ export const updatePayment = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.payments": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3389,7 +3602,7 @@ export const updatePayment = defineServiceFn({
  */
 export const deletePayment = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "invoicing" },
+  permission: { "invoicing.payments": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3427,7 +3640,7 @@ export const replaceInvoiceSettlements = defineServiceFn({
       })
     )
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.payments": "Edit" },
   async run(ctx, input) {
     return await service.replaceInvoiceSettlements(
       ctx.asSystem.pg,
@@ -3443,7 +3656,7 @@ export const replaceInvoiceSettlements = defineServiceFn({
  */
 export const getMemo = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "invoicing" },
+  permission: rowRule("memo", "View", { id: "id" }),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3475,7 +3688,7 @@ export const getMemos = defineServiceFn({
     counterpartyIds: z.array(z.string()).nullable().optional(),
     party: z.enum(["customer", "supplier"]).nullable().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: anyOfRule("memo", "View"),
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3510,7 +3723,21 @@ export const createMemo = defineServiceFn({
       .describe(
         "Applied when creating; on update a field left out keeps its value."
       ),
-    amount: z.number().gt(0),
+    netAmount: z
+      .number()
+      .gt(0)
+      .describe(
+        "The amount before tax. The tax is computed from `taxCodeId` on the memo date; the memo's amount is net plus tax."
+      )
+      .optional(),
+    taxCodeId: z.string().optional(),
+    amount: z
+      .number()
+      .gt(0)
+      .describe(
+        "A gross with no tax, when `netAmount` is not sent. Refused on a memo that carries tax."
+      )
+      .optional(),
     reference: z.string().optional(),
     notes: z.string().optional(),
     memoId: z.string().optional(),
@@ -3520,14 +3747,14 @@ export const createMemo = defineServiceFn({
       .describe("Send to update that record; omit to create a new one.")
       .optional()
   }),
-  permission: { create: "invoicing" },
+  permission: anyOfRule("memo", "Create"),
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertMemo(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
+      await service.upsertMemo(ctx.asCaller.supabase, {
+        ...payload(ctx, input).forCreate(),
+        companyGroupId: ctx.company.groupId
+      } as never)
     );
   }
 });
@@ -3555,7 +3782,21 @@ export const updateMemo = defineServiceFn({
           "Applied when creating; on update a field left out keeps its value."
         )
         .optional(),
-      amount: z.number().gt(0),
+      netAmount: z
+        .number()
+        .gt(0)
+        .describe(
+          "The amount before tax. The tax is computed from `taxCodeId` on the memo date; the memo's amount is net plus tax."
+        )
+        .optional(),
+      taxCodeId: z.string().optional(),
+      amount: z
+        .number()
+        .gt(0)
+        .describe(
+          "A gross with no tax, when `netAmount` is not sent. Refused on a memo that carries tax."
+        )
+        .optional(),
       reference: z.string().optional(),
       notes: z.string().optional(),
       memoId: z.string().optional(),
@@ -3566,14 +3807,14 @@ export const updateMemo = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { update: "invoicing" },
+  permission: rowRule("memo", "Edit", { id: "id" }),
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertMemo(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+      await service.upsertMemo(ctx.asCaller.supabase, {
+        ...payload(ctx, input).forUpdate(),
+        companyGroupId: ctx.company.groupId
+      } as never)
     );
   }
 });
@@ -3592,7 +3833,7 @@ export const getAvailableCreditsForParty = defineServiceFn({
     excludePaymentId: z.string().optional(),
     currencyCode: z.string().optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3614,7 +3855,7 @@ export const getAvailableCreditsForParty = defineServiceFn({
  */
 export const getCompanyHasOpenCredits = defineServiceFn({
   input: z.looseObject({ side: z.enum(["sales", "purchase"]) }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return await service.getCompanyHasOpenCredits(
       ctx.asCaller.supabase,
@@ -3634,7 +3875,7 @@ export const getStagedCreditsForPayment = defineServiceFn({
     paymentId: z.string(),
     side: z.enum(["sales", "purchase"])
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3667,7 +3908,7 @@ export const applyCreditsToInvoices = defineServiceFn({
       })
     )
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.payments": "Edit" },
   async run(ctx, input) {
     return await service.applyCreditsToInvoices(
       ctx.asSystem.pg,
@@ -3683,7 +3924,7 @@ export const applyCreditsToInvoices = defineServiceFn({
  */
 export const getArTieOut = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3703,7 +3944,7 @@ export const getArTieOut = defineServiceFn({
  */
 export const getApTieOut = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3723,7 +3964,7 @@ export const getApTieOut = defineServiceFn({
  */
 export const getArOpenByCustomer = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3743,7 +3984,7 @@ export const getArOpenByCustomer = defineServiceFn({
  */
 export const getApOpenBySupplier = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3771,7 +4012,7 @@ export const getArAging = defineServiceFn({
       })
       .optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.receivables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3800,7 +4041,7 @@ export const getApAging = defineServiceFn({
       })
       .optional()
   }),
-  permission: { view: "invoicing" },
+  permission: { "invoicing.payables": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3820,14 +4061,14 @@ const NOT_ADMIN_DOCUMENT_FORCE_DELETE = "Only an Admin can force delete";
 
 const forceDeleteDocumentType = z.enum(forceDeleteDocumentTypes);
 
-/** Who may run a force delete of each document type: its module's delete. */
+/** Who may run a force delete of each document type: Full on its page. */
 const forceDeleteRule = {
   by: "documentType",
   rules: {
-    purchaseInvoice: { delete: "invoicing" },
-    salesInvoice: { delete: "invoicing" },
-    payment: { delete: "invoicing" },
-    receipt: { delete: "inventory" }
+    purchaseInvoice: { "invoicing.purchaseInvoices": "Full" },
+    salesInvoice: { "invoicing.salesInvoices": "Full" },
+    payment: { "invoicing.payments": "Full" },
+    receipt: { "inventory.receipts": "Full" }
   }
 } as const;
 
@@ -3837,31 +4078,53 @@ const forceDeleteRule = {
  * @remarks
  * An Admin override for a document the normal delete refuses (anything past
  * Draft). The caller must be an Admin, give a reason and type the document's
- * number. Nothing is deleted here: the request and its `approvalRequest`
- * (type `documentForceDelete`) are opened and the other Admins notified.
- * Another Admin approves it with `decideDocumentForceDelete`, which
+ * number. The request and its `approvalRequest` (type `documentForceDelete`)
+ * are opened and the other Admins notified; when the caller is the only Admin
+ * who can approve, it is approved at once. Approving
+ * (`decideDocumentForceDelete`)
  * unapplies what is applied to the document, voids it (or reverses it by
  * journal when the void refuses) and deletes it. Refused only while the
  * document is being posted. One open request per document.
  *
- * @returns `requestId`, the new request.
+ * @returns `requestId`, `status` (Pending, or Executed when approved at once)
+ * and `documentReadableId`.
  */
 export const requestDocumentForceDelete = defineServiceFn({
   input: z.object({
     documentType: forceDeleteDocumentType,
     documentId: z.string().min(1),
     reason: z.string().trim().min(FORCE_DELETE_MIN_REASON_LENGTH),
-    confirmation: z.string()
+    confirmation: z.string(),
+    approverId: z.string().optional()
   }),
   permission: forceDeleteRule,
 
-  async run(ctx, { documentType, documentId, reason, confirmation }) {
+  async run(
+    ctx,
+    { documentType, documentId, reason, confirmation, approverId }
+  ) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    if (!(await isCompanyAdmin(ctx.asSystem.supabase, companyId, userId))) {
+    const { approverIds, isAdmin } = await getAdminApprovers(
+      ctx.asSystem.supabase,
+      companyId,
+      userId
+    );
+    if (!isAdmin) {
       return ctx.error("forbidden", NOT_ADMIN_DOCUMENT_FORCE_DELETE);
+    }
+    const notified = forceDeleteNotifiedApproverIds(
+      approverIds,
+      userId,
+      approverId
+    );
+    if (!notified) {
+      return ctx.error("validation", FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE);
+    }
+    if (notified.length === 0) {
+      return ctx.error("rule", FORCE_DELETE_NO_APPROVER_MESSAGE);
     }
 
     const document = await service.getForceDeleteDocument(db, {
@@ -3882,10 +4145,9 @@ export const requestDocumentForceDelete = defineServiceFn({
       );
     }
 
-    const refusal = await service.getForceDeleteRefusal(db, {
-      companyId,
-      document
-    });
+    const refusal =
+      forceDeleteStatusRefusal(document.status, document.readableId) ??
+      (await service.getForceDeleteRefusal(db, { companyId, document }));
     if (refusal) return ctx.error("rule", refusal);
 
     let requestId: string;
@@ -3912,6 +4174,7 @@ export const requestDocumentForceDelete = defineServiceFn({
             documentId: request.id,
             companyId,
             requestedBy: userId,
+            approverId: approverId ?? null,
             createdBy: userId
           })
           .execute();
@@ -3946,10 +4209,24 @@ export const requestDocumentForceDelete = defineServiceFn({
       documentType,
       documentId,
       requestId,
-      requestedBy: userId
+      requestedBy: userId,
+      approverIds: notified
     });
 
-    return { requestId };
+    if (notified[0] === userId) {
+      const decided = await decideDocumentForceDelete(ctx, {
+        documentType,
+        requestId,
+        decision: "approve"
+      });
+      return decided.error ?? decided.data;
+    }
+
+    return {
+      requestId,
+      status: "Pending" as const,
+      documentReadableId: document.readableId
+    };
   }
 });
 
@@ -3988,7 +4265,7 @@ export const decideDocumentForceDelete = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const system = ctx.asSystem.pg;
-    const isAdmin = await isCompanyAdmin(
+    const { approverIds, isAdmin } = await getAdminApprovers(
       ctx.asSystem.supabase,
       companyId,
       userId
@@ -4012,7 +4289,8 @@ export const decideDocumentForceDelete = defineServiceFn({
           "documentType",
           "documentId",
           "documentReadableId",
-          "decidedBy"
+          "decidedBy",
+          designatedApproverId("documentForceDelete", "forceDeleteRequest.id")
         ])
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
@@ -4024,6 +4302,18 @@ export const decideDocumentForceDelete = defineServiceFn({
     // cannot run while step 1's void commits on its own. Any refusal or
     // failure after the claim gives it back (Pending) for another try.
     if (decision === "approve") {
+      const pending = await readRequest(system, false);
+      if (!pending) {
+        return ctx.error("notFound", "Force delete request not found");
+      }
+      const refusal = forceDeleteApprovalRefusal({
+        status: "Pending",
+        requestedBy: pending.requestedBy,
+        approverId: pending.approverId,
+        userId,
+        approverIds
+      });
+      if (refusal) return ctx.error("rule", refusal);
       const claimed = await service.claimForceDeleteRequest(system, {
         companyId,
         requestId,
@@ -4040,8 +4330,9 @@ export const decideDocumentForceDelete = defineServiceFn({
           forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           }) ?? "This force delete request can no longer be approved"
         );
       }
@@ -4150,8 +4441,9 @@ export const decideDocumentForceDelete = defineServiceFn({
           const refusal = forceDeleteApprovalRefusal({
             status: request.status,
             requestedBy: request.requestedBy,
+            approverId: request.approverId,
             userId,
-            isAdmin
+            approverIds
           });
           if (refusal) return ctx.error("rule", refusal);
         }
@@ -4232,10 +4524,11 @@ export const decideDocumentForceDelete = defineServiceFn({
         }
 
         const now = datetime.timestamp();
+        const approvalTo = decision === "approve" ? "Approved" : "Rejected";
         await db
           .updateTable("approvalRequest")
           .set({
-            status: decision === "approve" ? "Approved" : "Rejected",
+            status: approvalTo,
             decisionBy: userId,
             decisionAt: now,
             decisionNotes: notes || null,
@@ -4244,11 +4537,17 @@ export const decideDocumentForceDelete = defineServiceFn({
           })
           .where("id", "=", approval.id)
           .where("companyId", "=", companyId)
+          .where(
+            "status",
+            "in",
+            approvalRequestStatus.from(approvalTo, ["Pending"])
+          )
           .execute();
+        const requestTo = decision === "approve" ? "Executed" : "Rejected";
         await db
           .updateTable("forceDeleteRequest")
           .set({
-            status: decision === "approve" ? "Executed" : "Rejected",
+            status: requestTo,
             decidedBy: userId,
             decidedAt: now,
             decisionNotes: notes || null,
@@ -4257,6 +4556,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           })
           .where("id", "=", requestId)
           .where("companyId", "=", companyId)
+          .where("status", "in", forceDeleteRequestStatus.from(requestTo))
           .execute();
         return request;
       })
@@ -4356,6 +4656,7 @@ export const cancelDocumentForceDelete = defineServiceFn({
         })
         .where("id", "=", requestId)
         .where("companyId", "=", companyId)
+        .where("status", "in", forceDeleteRequestStatus.from("Cancelled"))
         .execute();
       await db
         .updateTable("approvalRequest")
@@ -4363,7 +4664,11 @@ export const cancelDocumentForceDelete = defineServiceFn({
         .where("documentType", "=", "documentForceDelete")
         .where("documentId", "=", requestId)
         .where("companyId", "=", companyId)
-        .where("status", "=", "Pending")
+        .where(
+          "status",
+          "in",
+          approvalRequestStatus.from("Cancelled", ["Pending"])
+        )
         .execute();
       return request;
     });
@@ -4392,8 +4697,8 @@ export const cancelDocumentForceDelete = defineServiceFn({
  * rental, service job and fixed asset lines cannot. Refused while the period
  * is Locked or Closed (the refusal names it), for an invoice dated before the
  * accounting cutover, and for a voided invoice. A void of the invoice
- * reverses the change with the posting. Needs invoicing and accounting
- * update.
+ * reverses the change with the posting. Needs Edit on Sales Invoices and
+ * Journal Entries.
  *
  * @param accountId - The Revenue account the line's revenue moves to.
  *
@@ -4405,7 +4710,10 @@ export const changeSalesInvoiceLineAccount = defineServiceFn({
     lineId: z.string().min(1),
     accountId: z.string().min(1)
   }),
-  permission: { update: ["invoicing", "accounting"] },
+  permission: {
+    "invoicing.salesInvoices": "Edit",
+    "accounting.journalEntries": "Edit"
+  },
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
       service.changeInvoiceLineAccount(ctx, { side: "sales", ...input })
@@ -4425,8 +4733,8 @@ export const changeSalesInvoiceLineAccount = defineServiceFn({
  * Account line can change, and not one charged to a project. Refused while
  * the period is Locked or Closed (the refusal names it), for an invoice dated
  * before the accounting cutover, and for a voided invoice. A void of the
- * invoice reverses the change with the posting. Needs invoicing and
- * accounting update.
+ * invoice reverses the change with the posting. Needs Edit on Purchase
+ * Invoices and Journal Entries.
  *
  * @param accountId - The Asset, Liability, Equity or Expense account the
  *   line's cost moves to.
@@ -4439,7 +4747,10 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
     lineId: z.string().min(1),
     accountId: z.string().min(1)
   }),
-  permission: { update: ["invoicing", "accounting"] },
+  permission: {
+    "invoicing.purchaseInvoices": "Edit",
+    "accounting.journalEntries": "Edit"
+  },
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
       service.changeInvoiceLineAccount(ctx, { side: "purchase", ...input })
@@ -4463,7 +4774,7 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
  * invoice's posting date, debiting the Rounding Account and crediting the
  * invoice's Accounts Payable (the reverse for a lower total), so balances
  * and payments read the new total and a void reverses it. That needs
- * accounting update permission too, and is refused when the period is Locked
+ * Edit on Journal Entries too, and is refused when the period is Locked
  * or Closed, for an invoice dated before the accounting cutover, and for a
  * lower total than is already paid.
  *
@@ -4481,10 +4792,74 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
     invoiceId: z.string().min(1),
     targetTotal: z.number().finite()
   }),
-  permission: { update: "invoicing" },
+  permission: { "invoicing.purchaseInvoices": "Edit" },
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)
+    );
+  }
+});
+
+/**
+ * Preview posting a pre-cutover purchase invoice to the GL.
+ *
+ * @remarks
+ * What `postPurchaseInvoiceToLedger` would post for the invoice on
+ * `postingDate`, one line per account and description, with debits and
+ * credits. Writes nothing. Refused, with the reason, for an invoice it does
+ * not apply to. When part of the invoice is value the opening balance holds
+ * and no offset account is given or set as the Migration Clearing default,
+ * answers `offsetAccountRequired` with no lines: preview again with one.
+ *
+ * @param postingDate - The journal's date, on or after the accounting cutover.
+ * @param openingOffsetAccountId - The account for value the opening balance
+ * already holds; the Migration Clearing account when left out.
+ *
+ * @mcp read
+ */
+export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
+  input: service.purchaseInvoiceLedgerPostingInput,
+  permission: { "invoicing.purchaseInvoices": "View" },
+  async run(ctx, input) {
+    return run(ctx, "preview-purchase-invoice-ledger-posting", () =>
+      service.previewPurchaseInvoiceLedgerPosting(ctx, input)
+    );
+  }
+});
+
+/**
+ * Post a pre-cutover purchase invoice to the GL.
+ *
+ * @remarks
+ * For an Open invoice posted before the accounting cutover whose amount
+ * never reached the GL (priced after the cutover), so its payments are
+ * refused for want of a payable. Posts one journal on `postingDate` (on or
+ * after the cutover, in an Open period) with what Carbon's invoice posting
+ * books for each line given the receipts and cost layers as they are now:
+ * GR/IR cleared at receipt cost, the variance on units still on hand into
+ * inventory with a write-up of their cost layers, the rest to purchase price
+ * variance, a fixed asset's cost to its class's asset account, and value the
+ * opening balance already holds to the offset account. It credits Accounts
+ * Payable keyed to the invoice. The invoice itself does not change.
+ *
+ * Needs Edit on Journal Entries. Refused for an invoice with a payment
+ * applied, one after the cutover, one the cutover recorded as settled, one
+ * whose payable is already in the GL, and for lines it does not handle: a
+ * tax code, a lease, a project charge, outside processing, a line with no
+ * purchase order, or an asset received before the cutover.
+ *
+ * @param postingDate - The journal's date, on or after the accounting cutover.
+ * @param openingOffsetAccountId - The account for value the opening balance
+ * already holds; the Migration Clearing account when left out.
+ *
+ * @mcp
+ */
+export const postPurchaseInvoiceToLedger = defineServiceFn({
+  input: service.purchaseInvoiceLedgerPostingInput,
+  permission: { "invoicing.purchaseInvoices": "Edit" },
+  async run(ctx, input) {
+    return run(ctx, "post-purchase-invoice-to-ledger", () =>
+      service.postPurchaseInvoiceToLedger(ctx, input)
     );
   }
 });
@@ -4496,7 +4871,10 @@ export const getSalesInvoiceLinePostedAccount = defineServiceFn({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1)
   }),
-  permission: { view: ["invoicing", "accounting"] },
+  permission: {
+    "invoicing.salesInvoices": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
       service.getInvoiceLinePostedAccount(ctx, { side: "sales", ...input })
@@ -4510,10 +4888,321 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
     invoiceId: z.string().min(1),
     lineId: z.string().min(1)
   }),
-  permission: { view: ["invoicing", "accounting"] },
+  permission: {
+    "invoicing.purchaseInvoices": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
       service.getInvoiceLinePostedAccount(ctx, { side: "purchase", ...input })
     );
+  }
+});
+
+// --- Payment requests -----------------------------------------------------------
+// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md. The rules live in
+// @carbon/database/payment-requests (building blocks); these operations set the transaction
+// boundary and turn a refusal into a `rule` error.
+
+const paymentRequestTarget = z
+  .object({
+    purchaseInvoiceId: z.string().min(1).optional(),
+    purchaseOrderId: z.string().min(1).optional()
+  })
+  .refine((t) => Boolean(t.purchaseInvoiceId) !== Boolean(t.purchaseOrderId), {
+    message: "Give one purchaseInvoiceId or one purchaseOrderId"
+  });
+
+/**
+ * Get payment requests
+ *
+ * @remarks
+ * Lists the company's payment requests with their document and supplier.
+ * Without a status filter it lists Planned and Ready requests, earliest due
+ * first: what is still to pay. Pages by offset.
+ *
+ * @mcp read
+ */
+export const getPaymentRequests = defineServiceFn({
+  input: z.object({
+    status: z.array(z.enum(paymentRequestStatusTypes)).optional(),
+    supplierId: z.string().optional(),
+    dueBefore: z.string().optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+    offset: z.number().int().min(0).default(0)
+  }),
+  permission: { "invoicing.payments": "View" },
+  async run(ctx, input) {
+    const companyId = ctx.company.id;
+    const status: (typeof paymentRequestStatusTypes)[number][] = input.status
+      ?.length
+      ? input.status
+      : ["Planned", "Ready"];
+    const supplierId = sql<string>`COALESCE(pi."supplierId", po."supplierId")`;
+    let query = ctx.asSystem.pg
+      .selectFrom("paymentRequest as r")
+      .leftJoin("purchaseInvoice as pi", (join) =>
+        join
+          .onRef("pi.id", "=", "r.purchaseInvoiceId")
+          .onRef("pi.companyId", "=", "r.companyId")
+      )
+      .leftJoin("purchaseOrder as po", (join) =>
+        join
+          .onRef("po.id", "=", "r.purchaseOrderId")
+          .onRef("po.companyId", "=", "r.companyId")
+      )
+      .leftJoin("supplier as s", (join) =>
+        join
+          .on(sql<boolean>`s."id" = COALESCE(pi."supplierId", po."supplierId")`)
+          .onRef("s.companyId", "=", "r.companyId")
+      )
+      .select([
+        "r.id",
+        "r.purchaseInvoiceId",
+        "r.purchaseOrderId",
+        "r.requestNumber",
+        "r.status",
+        "r.amount",
+        "r.currencyCode",
+        "r.dueDate",
+        "r.description",
+        "r.isAutomatic",
+        "pi.invoiceId as invoiceReadableId",
+        "po.purchaseOrderId as purchaseOrderReadableId",
+        "s.id as supplierId",
+        "s.name as supplierName"
+      ])
+      .where("r.companyId", "=", companyId)
+      .where("r.status", "in", status);
+    if (input.supplierId)
+      query = query.where(supplierId, "=", input.supplierId);
+    if (input.dueBefore)
+      query = query.where("r.dueDate", "<=", input.dueBefore);
+    // (companyId, status, dueDate) serves the filter and the order.
+    const [rows, sendsToRamp] = await Promise.all([
+      query
+        .orderBy(sql`r."dueDate" ASC NULLS LAST`)
+        .orderBy("r.id")
+        .limit(input.limit + 1)
+        .offset(input.offset)
+        .execute(),
+      paymentRequests.sendsPaymentRequestsToRamp(ctx.asSystem.pg, companyId)
+    ]);
+    return {
+      requests: rows.slice(0, input.limit),
+      hasMore: rows.length > input.limit,
+      sendsToRamp
+    };
+  }
+});
+
+/**
+ * Get the payment requests of one invoice or purchase order
+ *
+ * @remarks
+ * Returns the requests in number order with the document's open balance,
+ * the amount its open requests hold, the Planned total and the allowance a
+ * new request may still use. The card and the form show these as they are.
+ *
+ * @mcp read
+ */
+export const getPaymentRequestsForDocument = defineServiceFn({
+  input: paymentRequestTarget,
+  permission: { "invoicing.payments": "View" },
+  async run(ctx, input) {
+    return paymentRequests.getPaymentRequestsForDocument(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      target: service.asPaymentRequestTarget(input)
+    });
+  }
+});
+
+/**
+ * Create a payment request
+ *
+ * @remarks
+ * Adds a Planned or Ready request to a purchase invoice, or a deposit request
+ * to a purchase order. The amount may not exceed the document's allowance
+ * (`getPaymentRequestsForDocument`). A Ready request needs an amount and a
+ * due date. A repeated `idempotencyKey` returns the first request.
+ *
+ * @mcp
+ */
+export const createPaymentRequest = defineServiceFn({
+  input: paymentRequestValidator,
+  permission: { "invoicing.payments": "Create" },
+  async run(ctx, input) {
+    const result = await service.inPaymentRequestTx(ctx, async (db) => {
+      const { request, replayed } = await paymentRequests.createPaymentRequest(
+        db,
+        {
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          target: service.asPaymentRequestTarget(input),
+          status: input.status,
+          amount: input.amount,
+          dueDate: input.dueDate,
+          description: input.description,
+          idempotencyKey: input.idempotencyKey
+        }
+      );
+      return { ...request, replayed };
+    });
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Update a payment request
+ *
+ * @remarks
+ * Edits the amount, due date, description and status (Planned or Ready) of a
+ * Planned or Ready request. A field left out keeps its value; null clears it.
+ * Refused once Ramp holds the bill. The amount may not exceed the allowance
+ * the other requests leave.
+ *
+ * @mcp
+ */
+export const updatePaymentRequest = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1),
+    amount: z.number().positive().nullable().optional(),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    description: z.string().max(500).nullable().optional(),
+    status: z.enum(["Planned", "Ready"])
+  }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id, ...input }) {
+    const result = await service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.updatePaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        ...input
+      })
+    );
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Mark a payment request Ready
+ *
+ * @remarks
+ * Planned to Ready: the request is due and goes to Ramp at the next sync.
+ * Requires an amount and a due date, and the amount must still fit the
+ * document's allowance.
+ *
+ * @mcp
+ */
+export const markPaymentRequestReady = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    const result = await service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.markPaymentRequestReady(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id
+      })
+    );
+    return service.afterPaymentRequestWrite(ctx, result);
+  }
+});
+
+/**
+ * Mark a payment request Planned
+ *
+ * @remarks
+ * Ready to Planned: only while Ramp does not hold the request's bill.
+ *
+ * @mcp
+ */
+export const markPaymentRequestPlanned = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    return service.inPaymentRequestTx(ctx, (db) =>
+      paymentRequests.markPaymentRequestPlanned(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id
+      })
+    );
+  }
+});
+
+/**
+ * Cancel a payment request
+ *
+ * @remarks
+ * Planned, Ready or Sent to Cancelled. When Ramp holds the request's draft bill
+ * (always once Sent, and for a request changed while it was being sent)
+ * `warning` says to discard it in Ramp by hand; a payment Ramp still makes on
+ * it is applied all the same.
+ *
+ * @mcp destructive
+ */
+export const cancelPaymentRequest = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id }) {
+    return service.inPaymentRequestTx(ctx, async (db) => {
+      const before = await db
+        .selectFrom("paymentRequest")
+        .select("status")
+        .where("id", "=", id)
+        .where("companyId", "=", ctx.company.id)
+        .executeTakeFirst();
+      if (!before) return ctx.error("notFound", "Payment request not found");
+      const request = await paymentRequests.transitionPaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        from: [before.status],
+        to: "Cancelled"
+      });
+      const handedOff = await paymentRequests.isPaymentRequestHandedOff(
+        db,
+        ctx.company.id,
+        id
+      );
+      return {
+        ...request,
+        warning: handedOff
+          ? "Ramp still has this request's draft bill. Discard it in Ramp."
+          : null
+      };
+    });
+  }
+});
+
+/**
+ * Link a payment to a payment request
+ *
+ * @remarks
+ * Records that a Posted payment the user entered by hand settled the request,
+ * and sets it Paid. The payment must be to the document's supplier; a deposit
+ * request takes a prepayment on its own purchase order.
+ *
+ * @mcp
+ */
+export const linkPaymentRequestPayment = defineServiceFn({
+  input: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
+  permission: { "invoicing.payments": "Edit" },
+  async run(ctx, { id, paymentId }) {
+    return service.inPaymentRequestTx(ctx, async (db) => {
+      const request = await paymentRequests.settlePaymentRequest(db, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        requestId: id,
+        paymentId
+      });
+      return { id, paymentId, alreadyLinked: request === null };
+    });
   }
 });

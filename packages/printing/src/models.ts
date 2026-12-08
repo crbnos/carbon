@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { labelDpis, labelSizes } from "@carbon/utils";
+import { labelDpis, labelSizes } from "@carbon/utils/labels";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { printerContexts } from "./assignments";

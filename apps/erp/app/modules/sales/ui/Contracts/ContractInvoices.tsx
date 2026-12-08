@@ -26,10 +26,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { DateTime, Hyperlink } from "~/components";
+import Money from "~/components/Money";
 import { useRouteData } from "~/hooks";
 import { path } from "~/utils/path";
 import ContractInvoiceGrid from "./ContractInvoiceGrid";
-import ContractMoney from "./ContractMoney";
 import type {
   ContractInvoiceStatusType,
   ContractLine,
@@ -207,9 +207,9 @@ const ContractInvoices = ({
                           )}
                         </Td>
                         <Td className="text-right">
-                          <ContractMoney
+                          <Money
                             value={invoice.total}
-                            currencyCode={currencyCode}
+                            currency={currencyCode}
                           />
                         </Td>
                         <Td>
@@ -272,9 +272,9 @@ const ContractInvoices = ({
                               </HStack>
                             </Td>
                             <Td className="text-right">
-                              <ContractMoney
+                              <Money
                                 value={row.amount}
-                                currencyCode={currencyCode}
+                                currency={currencyCode}
                               />
                             </Td>
                             <Td />
@@ -319,9 +319,9 @@ const ContractInvoices = ({
                           <DateTime value={row.periodEnd} variant="date" />
                         </span>
                         <span className="shrink-0 w-28 text-right">
-                          <ContractMoney
+                          <Money
                             value={Number(row.amount)}
-                            currencyCode={currencyCode}
+                            currency={currencyCode}
                           />
                         </span>
                       </HStack>

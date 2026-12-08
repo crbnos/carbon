@@ -306,7 +306,7 @@ export class RilletBillSyncer extends RilletTransactionSyncer<
   // 1. LOCAL FETCH (Single + Batch)
   // =================================================================
 
-  protected isVoided(local: Accounting.Bill): boolean {
+  protected override isVoided(local: Accounting.Bill): boolean {
     return local.status === "Voided";
   }
 
@@ -321,7 +321,7 @@ export class RilletBillSyncer extends RilletTransactionSyncer<
    * reimbursement stays live in Rillet — a silent divergence with no error to
    * act on. Nothing writes the stamp any more; this only reads it.
    */
-  protected async deleteRemote(
+  protected override async deleteRemote(
     remoteId: string,
     metadata?: Record<string, unknown>
   ): Promise<void> {
@@ -502,7 +502,7 @@ export class RilletBillSyncer extends RilletTransactionSyncer<
   // 3. SHOULD SYNC (posted-bill gate)
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<Accounting.Bill, Rillet.Bill>
   ): boolean | string {
     if (context.direction === "pull") {

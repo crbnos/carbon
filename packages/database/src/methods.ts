@@ -119,11 +119,13 @@ export function traverseJobMethod(
   }
 }
 
-// Async twin of traverseJobMethod, mirroring traverseQuoteMethod: each node's
-// callback is awaited before its children are visited, so a parent's cascade
-// state (quantities, id maps) is in place when a child reads it. The sync
-// version cannot be reused — an async callback passed to it would fire
-// unawaited and the parent-before-child ordering would be lost.
+/**
+ * Async twin of traverseJobMethod, mirroring traverseQuoteMethod: each node's
+ * callback is awaited before its children are visited, so a parent's cascade
+ * state (quantities, id maps) is in place when a child reads it. The sync
+ * version cannot be reused — an async callback passed to it would fire
+ * unawaited and the parent-before-child ordering would be lost.
+ */
 export async function traverseJobMethodAsync(
   node: JobMethodTreeItem,
   callback: (node: JobMethodTreeItem) => void | Promise<void>

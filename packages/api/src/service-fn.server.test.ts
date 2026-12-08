@@ -4,43 +4,22 @@
 
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-
+import { anyOfRule, rowRule } from "./permissions";
 import {
   type Actor,
   CarbonError,
   createServiceContext,
+  dataOrThrow,
   defineServiceFn,
+  originOf,
   type Result,
   type RouteResult,
   toPublicResult,
   toResult
 } from "./service-fn.server";
 
-// Stands in for Kysely's transaction: it commits when the body resolves and
-// rolls back when it throws, which is all `ctx.transaction` relies on.
-function database() {
-  const outcomes: ("commit" | "rollback")[] = [];
-  const trx = { isTransaction: true };
-  const pg = {
-    isTransaction: false,
-    transaction: () => ({
-      execute: async (body: (trx: unknown) => Promise<unknown>) => {
-        try {
-          const value = await body(trx);
-          outcomes.push("commit");
-          return value;
-        } catch (err) {
-          outcomes.push("rollback");
-          throw err;
-        }
-      }
-    })
-  };
-  return { pg, trx, outcomes };
-}
-
 const productionView = {
-  production: { view: ["company-1"], create: [], update: [], delete: [] }
+  "production.jobs": { view: ["company-1"], create: [], update: [], delete: [] }
 };
 
 const contextWith = (
@@ -48,7 +27,7 @@ const contextWith = (
   actor: Actor = {
     type: "apiKey",
     createdBy: "user-1",
-    scopes: productionView
+    permissions: productionView
   }
 ) =>
   createServiceContext({
@@ -65,7 +44,7 @@ const ctx = contextWith({});
 describe("defineServiceFn", () => {
   const divide = defineServiceFn({
     input: z.object({ by: z.number().default(2) }),
-    permission: { view: "production" },
+    permission: { "production.jobs": "View" },
     async run(ctx, { by }) {
       if (by === 0) return ctx.error("rule", "Cannot divide by zero");
       if (by < 0) throw new Error("negative");
@@ -118,27 +97,28 @@ describe("the gate", () => {
   });
   const outer = defineServiceFn({
     input: z.object({}),
-    permission: { view: "production" },
+    permission: { "production.jobs": "View" },
     async run(ctx) {
       return inner(ctx, {});
     }
   });
   const accountingDelete = defineServiceFn({
     input: z.object({}),
-    permission: { delete: "accounting" },
+    permission: { "accounting.journalEntries": "Full" },
     async run() {
       return "deleted";
     }
   });
   const outerOfAccounting = defineServiceFn({
     input: z.object({}),
-    permission: { view: "production" },
+    permission: { "production.jobs": "View" },
     async run(ctx) {
       return accountingDelete(ctx, {});
     }
   });
   const user = (permissions = {}): Actor => ({
     type: "user",
+    role: "employee",
     userId: "user-1",
     permissions
   });
@@ -176,18 +156,61 @@ describe("the gate", () => {
     expect(asSystem.data).toEqual({ data: "inner", error: null });
   });
 
-  it("requires company membership when nothing is named", async () => {
+  it("refuses a portal account an employee read, whatever it holds", async () => {
     const open = defineServiceFn({
       input: z.object({}),
-      permission: {},
+      permission: "employee",
       async run() {
         return "ok";
       }
     });
-    expect((await open(contextWith({}, user()), {})).error?.category).toBe(
+    const customer: Actor = {
+      type: "user",
+      role: "customer",
+      userId: "user-1",
+      permissions: productionView
+    };
+    expect((await open(contextWith({}, customer), {})).error?.category).toBe(
       "forbidden"
     );
+  });
+
+  it("admits any employee of the company to an employee read, grants or none", async () => {
+    const open = defineServiceFn({
+      input: z.object({}),
+      permission: "employee",
+      async run() {
+        return "ok";
+      }
+    });
+    // The role is the user's role in this company: membership is proven.
+    expect((await open(contextWith({}, user()), {})).data).toBe("ok");
     expect((await open(contextWith({}, user(productionView)), {})).data).toBe(
+      "ok"
+    );
+    const noRole: Actor = { ...user(productionView), role: null } as Actor;
+    expect((await open(contextWith({}, noRole), {})).error?.category).toBe(
+      "forbidden"
+    );
+  });
+
+  it("requires an API key to hold some grant for an employee read", async () => {
+    const open = defineServiceFn({
+      input: z.object({}),
+      permission: "employee",
+      async run() {
+        return "ok";
+      }
+    });
+    const key = (permissions = {}): Actor => ({
+      type: "apiKey",
+      createdBy: "user-1",
+      permissions
+    });
+    expect((await open(contextWith({}, key()), {})).error?.category).toBe(
+      "forbidden"
+    );
+    expect((await open(contextWith({}, key(productionView)), {})).data).toBe(
       "ok"
     );
   });
@@ -197,7 +220,10 @@ describe("the gate", () => {
       input: z.object({ kind: z.enum(["read", "write"]) }),
       permission: {
         by: "kind",
-        rules: { read: { view: "production" }, write: { update: "production" } }
+        rules: {
+          read: { "production.jobs": "View" },
+          write: { "production.jobs": "Edit" }
+        }
       },
       async run({ actor }) {
         return actor.type;
@@ -215,9 +241,9 @@ describe("the gate", () => {
       input: z.object({ kind: z.string() }),
       permission: {
         by: "kind",
-        rules: { read: { view: "production" } } as Record<
+        rules: { read: { "production.jobs": "View" } } as Record<
           string,
-          { view: string }
+          { "production.jobs": "View" }
         >
       },
       async run() {
@@ -234,13 +260,93 @@ describe("the gate", () => {
   });
 });
 
+// What the rows say, and whose company they are in, is in the ERP's database
+// tests (service-fn-row-rule.test.ts). Here a read of the database fails.
+const noDatabase = {
+  selectFrom: () => {
+    throw new Error("read the database");
+  }
+};
+
+describe("the gate on a row rule", () => {
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: {
+      "parts.tools": {
+        view: ["company-1"],
+        create: ["company-1"],
+        update: ["company-1"],
+        delete: []
+      }
+    }
+  };
+  const setCost = defineServiceFn({
+    input: z.object({ itemId: z.string() }),
+    permission: rowRule("item", "Edit", { id: "itemId" }),
+    async run() {
+      return "ran";
+    }
+  });
+
+  it("refuses an empty id list as invalid input, before reading", async () => {
+    const setCosts = defineServiceFn({
+      input: z.object({ ids: z.array(z.string()) }),
+      permission: rowRule("item", "Edit", { id: "ids" }),
+      async run() {
+        return "ran";
+      }
+    });
+    const { error } = await setCosts(contextWith(noDatabase, user), {
+      ids: []
+    });
+    expect(error?.category).toBe("validation");
+  });
+
+  it("reads nothing for the system actor or a nested call", async () => {
+    const system = contextWith(noDatabase, {
+      type: "system",
+      onBehalfOf: "user-1"
+    });
+    expect((await setCost(system, { itemId: "i1" })).data).toBe("ran");
+    const outer = defineServiceFn({
+      input: z.object({}),
+      permission: { "parts.tools": "View" },
+      async run(ctx) {
+        return setCost(ctx, { itemId: "i1" });
+      }
+    });
+    expect((await outer(contextWith(noDatabase, user), {})).data).toEqual({
+      data: "ran",
+      error: null
+    });
+  });
+
+  it("passes an anyOf rule on any one page", async () => {
+    const list = defineServiceFn({
+      input: z.object({}),
+      permission: anyOfRule("item", "Edit"),
+      async run() {
+        return "ran";
+      }
+    });
+    expect((await list(contextWith({}, user), {})).data).toBe("ran");
+    const viewer: Actor = { ...user, permissions: productionView };
+    expect((await list(contextWith({}, viewer), {})).error?.category).toBe(
+      "forbidden"
+    );
+  });
+});
+
 describe("ctx.can", () => {
   it("answers for the actor's own permissions, and yes for the system", () => {
-    expect(ctx.can({ view: "production" })).toBe(true);
-    expect(ctx.can({ update: "production" })).toBe(false);
+    expect(ctx.can({ "production.jobs": "View" })).toBe(true);
+    expect(ctx.can({ "production.jobs": "Edit" })).toBe(false);
+    expect(ctx.can({ "production.batches": "View" })).toBe(false);
     expect(ctx.can("system")).toBe(false);
     const system = contextWith({}, { type: "system", onBehalfOf: "user-1" });
-    expect(system.can({ delete: "accounting" })).toBe(true);
+    expect(system.can({ "accounting.journalEntries": "Full" })).toBe(true);
   });
 });
 
@@ -369,65 +475,92 @@ describe("an internal failure's reason", () => {
   });
 });
 
-describe("ctx.transaction", () => {
-  it("commits a value and hands the body the transaction", async () => {
-    const { pg, trx, outcomes } = database();
-    const result = await contextWith(pg).transaction(async (tx) => {
-      expect(tx.asSystem.pg).toBe(trx);
-      return "done";
+describe("originOf", () => {
+  const headers = (values: Record<string, string>) => ({
+    headers: new Headers(values)
+  });
+
+  it("reads the proxy's IP, the city and the user agent", () => {
+    expect(
+      originOf(
+        headers({
+          // The caller wrote the first entry; our proxy appended the last.
+          "x-forwarded-for": "6.6.6.6, 203.0.113.9",
+          "x-vercel-ip-city": "Oslo",
+          "user-agent": "agent/1.0"
+        })
+      )
+    ).toEqual({ ip: "203.0.113.9", city: "Oslo", userAgent: "agent/1.0" });
+  });
+
+  it("leaves out what the request does not say", () => {
+    expect(originOf(headers({}))).toEqual({
+      ip: undefined,
+      city: undefined,
+      userAgent: undefined
     });
-    expect(result).toEqual({ data: "done", error: null });
-    expect(outcomes).toEqual(["commit"]);
   });
+});
 
-  it("rolls back when the body returns an error, and returns that error", async () => {
-    const { pg, outcomes } = database();
-    const refused = new CarbonError("conflict", "Job unavailable");
-    const result = await contextWith(pg).transaction(async () => refused);
-    expect(result).toEqual({ data: null, error: refused });
-    expect(outcomes).toEqual(["rollback"]);
+describe("the request's origin", () => {
+  const origin = { ip: "203.0.113.9", city: "Oslo", userAgent: "agent/1.0" };
+  const echo = defineServiceFn({
+    input: z.object({}),
+    permission: { "production.jobs": "View" },
+    async run(ctx) {
+      return ctx.origin;
+    }
   });
-
-  it("rolls back and rethrows when the body throws", async () => {
-    const { pg, outcomes } = database();
-    await expect(
-      contextWith(pg).transaction(async () => {
-        throw new Error("connection lost");
-      })
-    ).rejects.toThrow("connection lost");
-    expect(outcomes).toEqual(["rollback"]);
+  const outer = defineServiceFn({
+    input: z.object({}),
+    permission: { "production.jobs": "View" },
+    async run(ctx) {
+      return echo(ctx, {});
+    }
   });
-
-  it("lets a service function run inside the transaction", async () => {
-    const { pg, outcomes } = database();
-    const write = defineServiceFn({
-      input: z.object({}),
-      permission: { view: "production" },
-      async run(ctx) {
-        return ctx.asSystem.pg;
-      }
+  const withOrigin = () =>
+    createServiceContext({
+      actor: {
+        type: "apiKey",
+        createdBy: "user-1",
+        permissions: productionView
+      },
+      company: { id: "company-1", groupId: "group-1" },
+      origin,
+      caller: {} as never,
+      system: () => ({}) as never,
+      pg: () => ({}) as never,
+      kv: () => ({}) as never
     });
-    const result = await contextWith(pg).transaction((tx) => write(tx, {}));
-    expect(result.data?.data).toEqual({ isTransaction: true });
-    expect(outcomes).toEqual(["commit"]);
-  });
 
-  it("refuses the caller's client inside the transaction", async () => {
-    const { pg } = database();
-    await expect(
-      contextWith(pg).transaction(async (tx) => tx.asCaller.supabase)
-    ).rejects.toThrow("not part of the transaction");
-  });
-
-  it("joins a transaction that is already open", async () => {
-    const { pg, outcomes } = database();
-    const result = await contextWith(pg).transaction((tx) =>
-      tx.transaction(async () => "inner")
-    );
-    expect(result).toEqual({
-      data: { data: "inner", error: null },
+  it("reaches the body, and a service function the body calls", async () => {
+    await expect(echo(withOrigin(), {})).resolves.toEqual({
+      data: origin,
       error: null
     });
-    expect(outcomes).toEqual(["commit"]);
+    const nested = await outer(withOrigin(), {});
+    expect(nested.data?.data).toEqual(origin);
+  });
+
+  it("is empty for a context no request made", async () => {
+    await expect(echo(ctx, {})).resolves.toEqual({ data: {}, error: null });
+  });
+});
+
+describe("dataOrThrow", () => {
+  it("returns the data of a result with no error", () => {
+    expect(dataOrThrow({ data: { id: "a" }, error: null })).toEqual({
+      id: "a"
+    });
+    expect(dataOrThrow({ data: null, error: null })).toBeNull();
+  });
+
+  it("throws the refusal's message", () => {
+    expect(() =>
+      dataOrThrow({
+        data: null,
+        error: { category: "internal", message: "Something went wrong" }
+      })
+    ).toThrow("Something went wrong");
   });
 });

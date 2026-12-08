@@ -4,27 +4,26 @@
 
 import { ProfileForm } from "@carbon/account/ui";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getScimOwnedFields } from "@carbon/ee/scim.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { useUser } from "~/hooks";
-import { getAccount } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "people"
+  const { api, companyId } = await authorize(request, {
+    "people.employees": "View"
   });
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
 
   const [account, scimOwned] = await Promise.all([
-    getAccount(client, personId),
+    api.users.getAccount({ id: personId }),
     getScimOwnedFields(getCarbonServiceRole(), companyId, personId)
   ]);
 

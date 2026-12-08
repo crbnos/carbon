@@ -18,20 +18,23 @@ import {
   useSavedThemeValue,
   useThemePreview
 } from "@carbon/react";
-import type { Theme, ThemeColors } from "@carbon/utils";
+import { ROOT_ACTION_SAVE } from "@carbon/utils/revalidate";
+import type { ThemeColors } from "@carbon/utils/theme-colors";
 import {
   normalizeHex,
-  pickableThemes,
-  presetThemes,
-  ROOT_ACTION_SAVE,
   randomThemeColors,
   serializeThemeColors,
   textColorOn,
-  themeByName,
   themeStyle,
   themeSwatch,
   themeTextColors
-} from "@carbon/utils";
+} from "@carbon/utils/theme-colors";
+import type { Theme } from "@carbon/utils/themes";
+import {
+  pickableThemes,
+  presetThemes,
+  themeByName
+} from "@carbon/utils/themes";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useId, useState } from "react";

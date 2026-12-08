@@ -14,14 +14,14 @@ import {
   TruncatedTooltipText,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans } from "@lingui/react/macro";
 import { LuImage } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { DateTime, MotionMoney, SupplierAvatar } from "~/components";
+import { DateTime } from "~/components";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
-  useCurrencyFormatter,
   usePercentFormatter,
   useRouteData
 } from "~/hooks";
@@ -39,7 +39,6 @@ const PurchaseReturnOrderSummary = () => {
 
   const lines = routeData?.lines ?? [];
   const currencyCode = routeData?.purchaseReturnOrder?.currencyCode ?? "USD";
-  const formatter = useCurrencyFormatter({ currency: currencyCode });
   const percentFormatter = usePercentFormatter();
   // Settlement money at the document currency's configured decimals.
   const currencyDecimals = useCurrencyDecimals(currencyCode);
@@ -66,9 +65,6 @@ const PurchaseReturnOrderSummary = () => {
             {routeData?.purchaseReturnOrder?.purchaseReturnOrderId}
           </CardTitle>
           <div className="flex flex-col gap-1 items-end">
-            <SupplierAvatar
-              supplierId={routeData?.purchaseReturnOrder?.supplierId ?? null}
-            />
             {routeData?.purchaseReturnOrder?.orderDate && (
               <span className="text-xs text-muted-foreground tracking-tight">
                 <Trans>Ordered</Trans>{" "}
@@ -149,7 +145,7 @@ const PurchaseReturnOrderSummary = () => {
                         spacing={2}
                         className="flex-shrink-0 items-end w-auto"
                       >
-                        <MotionMoney
+                        <Money
                           className="font-semibold text-xl whitespace-nowrap"
                           value={lineCredit}
                           currency={currencyCode}
@@ -160,8 +156,13 @@ const PurchaseReturnOrderSummary = () => {
                             {line.quantityShipped ?? 0} / {line.quantity ?? 0}
                           </Badge>
                           <Badge variant="green">
-                            {formatter.format(line.unitPrice ?? 0)}{" "}
-                            {line.unitOfMeasureCode}
+                            <span>
+                              <Money
+                                value={line.unitPrice ?? 0}
+                                currency={currencyCode}
+                              />{" "}
+                              {line.unitOfMeasureCode}
+                            </span>
                           </Badge>
                           {(line.restockFeePercent ?? 0) > 0 && (
                             <Badge variant="red">
@@ -186,7 +187,7 @@ const PurchaseReturnOrderSummary = () => {
             <span>
               <Trans>Subtotal:</Trans>
             </span>
-            <MotionMoney
+            <Money
               value={subtotal}
               currency={currencyCode}
               decimalPlaces={currencyDecimals}
@@ -197,7 +198,7 @@ const PurchaseReturnOrderSummary = () => {
               <span>
                 <Trans>Restocking fee:</Trans>
               </span>
-              <MotionMoney
+              <Money
                 value={-restockFee}
                 currency={currencyCode}
                 decimalPlaces={currencyDecimals}
@@ -208,7 +209,7 @@ const PurchaseReturnOrderSummary = () => {
             <span>
               <Trans>Total:</Trans>
             </span>
-            <MotionMoney
+            <Money
               value={total}
               currency={currencyCode}
               decimalPlaces={currencyDecimals}

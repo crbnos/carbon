@@ -3,18 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 /**
- * What SCIM changes about a person's access in a company: membership, employee
- * type and the grants that type gives. Only this company's slice of the global
- * `userPermission` row ever moves.
+ * What SCIM changes about a person's access in a company: membership and
+ * employee type. A type change also deletes the person's own grants in the
+ * company, so their access is exactly the type's (`get_claims`).
  */
 
 import type { KyselyDatabase } from "@carbon/database/client";
-import { type Kysely, sql, type Transaction } from "kysely";
-import {
-  pickEmployeeType,
-  replaceCompanyGrants,
-  typeGrantsFor
-} from "./mapping";
+import type { Kysely, Transaction } from "kysely";
+import { pickEmployeeType } from "./mapping";
 import {
   type Ctx,
   clearPermissionCaches,
@@ -24,98 +20,6 @@ import {
   type ScimConnectionRow,
   ScimRefusal
 } from "./shared.server";
-
-const WRITE_BATCH = 500;
-
-/** The claim keys each employee type grants in this company. */
-async function readTypeGrants(
-  db: Db,
-  companyId: string,
-  employeeTypeIds: string[]
-): Promise<Map<string, string[]>> {
-  const grants = new Map<string, string[]>(
-    employeeTypeIds.map((id) => [id, []])
-  );
-  if (employeeTypeIds.length === 0) return grants;
-
-  const rows = await db
-    .selectFrom("employeeTypePermission as p")
-    .innerJoin("employeeType as t", "t.id", "p.employeeTypeId")
-    .select([
-      "p.employeeTypeId",
-      "p.module",
-      "p.view",
-      "p.create",
-      "p.update",
-      "p.delete"
-    ])
-    .where("t.companyId", "=", companyId)
-    .where("p.employeeTypeId", "in", employeeTypeIds)
-    .execute();
-
-  for (const id of employeeTypeIds) {
-    grants.set(
-      id,
-      typeGrantsFor(
-        rows.filter((row) => row.employeeTypeId === id),
-        companyId
-      )
-    );
-  }
-  return grants;
-}
-
-/** Rewrite this company's slice of each person's `userPermission` row. */
-async function writeCompanyGrants(
-  trx: Transaction<KyselyDatabase>,
-  companyId: string,
-  grantsByUser: Map<string, string[]>
-): Promise<void> {
-  const userIds = [...grantsByUser.keys()];
-  if (userIds.length === 0) return;
-
-  // Serialize on the user rows before the read-merge-write, as acceptInvite
-  // does: the userPermission lock holds nothing while that row is absent.
-  await trx
-    .selectFrom("user")
-    .select("id")
-    .where("id", "in", userIds)
-    .forNoKeyUpdate()
-    .execute();
-
-  const current = await trx
-    .selectFrom("userPermission")
-    .select(["id", "permissions"])
-    .where("id", "in", userIds)
-    .forUpdate()
-    .execute();
-  const currentById = new Map(
-    current.map((row) => [
-      row.id,
-      (row.permissions ?? {}) as Record<string, string[]>
-    ])
-  );
-
-  const rows = userIds.map((id) => ({
-    id,
-    permissions: JSON.stringify(
-      replaceCompanyGrants(
-        currentById.get(id) ?? {},
-        grantsByUser.get(id) ?? [],
-        companyId
-      )
-    )
-  }));
-
-  for (let i = 0; i < rows.length; i += WRITE_BATCH) {
-    const batch = rows.slice(i, i + WRITE_BATCH);
-    await sql`
-      INSERT INTO "userPermission" ("id", "permissions")
-      VALUES ${sql.join(batch.map((row) => sql`(${row.id}, ${row.permissions}::jsonb)`))}
-      ON CONFLICT ("id") DO UPDATE SET "permissions" = EXCLUDED."permissions"
-    `.execute(trx);
-  }
-}
 
 /**
  * The person's membership and employee row in this company. Refuses a
@@ -154,7 +58,7 @@ export async function readEmployeeMembership(
 /**
  * Make the person an employee of this company with `employeeTypeId`. An
  * inactive person gets the employee row only; an active one also gets the
- * membership and the type's grants.
+ * membership.
  */
 export async function joinCompany(
   trx: Transaction<KyselyDatabase>,
@@ -194,13 +98,6 @@ export async function joinCompany(
     .values({ userId, companyId: ctx.companyId, role: "employee" })
     .onConflict((oc) => oc.columns(["userId", "companyId"]).doNothing())
     .execute();
-
-  const grants = await readTypeGrants(trx, ctx.companyId, [employeeTypeId]);
-  await writeCompanyGrants(
-    trx,
-    ctx.companyId,
-    new Map([[userId, grants.get(employeeTypeId) ?? []]])
-  );
 }
 
 /**
@@ -258,14 +155,13 @@ export async function mappedTypeFor(
 /**
  * Bring each active provisioned person's employee type in line with their
  * mapped groups: the first mapped group by `compareGroupPrecedence`, else the
- * connection's default type. A person whose type changes gets this company's
- * grants rewritten from it. With no mapped group at all, SCIM never changes a
- * type, so admins keep control until they map one.
+ * connection's default type. With no mapped group at all, SCIM never changes
+ * a type, so admins keep control until they map one.
  *
  * `scimUserIds` limits the pass to the people a group change touched; omit it
  * to reconcile everyone. `mappingRemoved` says those people belonged to a
  * mapped group that was just deleted or unmapped: when it was the last one,
- * they still hold its type and grants, so they move to the default.
+ * they still hold its type, so they move to the default.
  */
 export async function reconcileEmployeeTypes(
   db: Kysely<KyselyDatabase>,
@@ -339,7 +235,6 @@ export async function reconcileEmployeeTypes(
   const applied = await db.transaction().execute(async (trx) => {
     await labelAsScim(trx);
     const typeIds = [...new Set(changes.map((change) => change.to))];
-    const grants = await readTypeGrants(trx, companyId, typeIds);
 
     // Only this company's types: a mapping to a deleted or foreign type would
     // otherwise land through employee's single-column FK.
@@ -368,13 +263,19 @@ export async function reconcileEmployeeTypes(
     }
 
     const applied = changes.filter((change) => owned.has(change.to));
-    await writeCompanyGrants(
-      trx,
-      companyId,
-      new Map(
-        applied.map((change) => [change.userId, grants.get(change.to) ?? []])
-      )
-    );
+    // The type is the person's access now: a grant of their own would keep
+    // access the identity provider just removed.
+    if (applied.length > 0) {
+      await trx
+        .deleteFrom("permission")
+        .where("companyId", "=", companyId)
+        .where(
+          "userId",
+          "in",
+          applied.map((change) => change.userId)
+        )
+        .execute();
+    }
     return applied;
   });
 

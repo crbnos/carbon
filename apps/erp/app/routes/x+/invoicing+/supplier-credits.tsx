@@ -11,12 +11,13 @@ import { supplierCreditsList } from "~/utils/list-registry/invoicing.server";
 import { loadListPage } from "~/utils/list-registry/load.server";
 import { path } from "~/utils/path";
 
-// Accounts Payable — supplier credit/debit memos. The customer side lives in
-// credit-memos.tsx; both read the same `memo` table, scoped by party.
+/**
+ * Accounts Payable — supplier credit/debit memos. The customer side lives in
+ * credit-memos.tsx; both read the same `memo` table, scoped by party.
+ */
 export const handle: Handle = {
   breadcrumb: msg`Supplier Credits`,
-  to: path.to.supplierCredits,
-  module: "invoicing"
+  to: path.to.supplierCredits
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {

@@ -23,10 +23,11 @@ import {
   IconButton,
   MENU_ITEM_SHORTCUTS,
   Status,
-  useDisclosure
+  useDisclosure,
+  MoneyText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { memo, useCallback } from "react";
+import { memo, useCallback, useId } from "react";
 import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
@@ -47,6 +48,7 @@ const ApprovalRuleCard = memo(
     const navigate = useNavigate();
     const permissions = usePermissions();
     const currencyFormatter = useCurrencyFormatter({ compact: true });
+    const headingId = useId();
     const deleteDisclosure = useDisclosure();
 
     const documentTypeLabels: Record<ApprovalDocumentType, string> = {
@@ -60,9 +62,9 @@ const ApprovalRuleCard = memo(
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
-    const canEdit = permissions.can("update", "settings");
+    const canEdit = permissions.has({ "settings.approvalRules": "Edit" });
     // The delete route needs settings delete; offer it only to those who hold it.
-    const canDelete = permissions.can("delete", "settings");
+    const canDelete = permissions.has({ "settings.approvalRules": "Full" });
 
     const handleEdit = useCallback(() => {
       if (!rule.id) return;
@@ -81,13 +83,16 @@ const ApprovalRuleCard = memo(
 
     return (
       <>
-        <Card className="p-0 border">
+        {/* A rule's own part of the page, named by its heading, which says
+            what it covers ("Purchase Order over $5.00K"). */}
+        <Card className="p-0 border" role="group" aria-labelledby={headingId}>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value={rule.id} className="border-none">
               <div className="relative">
                 <AccordionTrigger className="px-6 py-8 hover:no-underline w-full max-md:px-4 max-md:py-4">
                   <HStack spacing={4} className="flex-1 justify-between pr-12">
                     <Heading
+                      id={headingId}
                       size="h4"
                       as="h3"
                       className="max-md:text-left max-md:min-w-0"
@@ -96,9 +101,34 @@ const ApprovalRuleCard = memo(
                       {approvalDocumentTypesWithAmounts.includes(
                         documentType
                       ) &&
-                        (upperBound != null
-                          ? ` ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)} – ${currencyFormatter.format(upperBound)}`
-                          : ` over ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)}`)}
+                        (upperBound != null ? (
+                          <>
+                            {" "}
+                            <MoneyText
+                              value={rule.lowerBoundAmount ?? 0}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                            {" – "}
+                            <MoneyText
+                              value={upperBound}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>
+                              over{" "}
+                              <MoneyText
+                                value={rule.lowerBoundAmount ?? 0}
+                                formatter={currencyFormatter}
+                                compact
+                              />
+                            </Trans>
+                          </>
+                        ))}
                     </Heading>
                     <Status
                       color={rule.enabled ? "green" : "gray"}

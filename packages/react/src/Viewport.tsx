@@ -2,8 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Viewport } from "@carbon/utils";
-import { PHONE_QUERY, TABLET_QUERY, viewportHintCookie } from "@carbon/utils";
+import type { Viewport } from "@carbon/utils/viewport";
+import {
+  PHONE_QUERY,
+  TABLET_QUERY,
+  viewportHintCookie
+} from "@carbon/utils/viewport";
 import type { ReactNode } from "react";
 import {
   createContext,

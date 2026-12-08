@@ -15,7 +15,7 @@ import {
   type FailureReason,
   type FailureReasonCode,
   reasonText
-} from "@carbon/utils";
+} from "@carbon/utils/error-reason";
 import type { ErrorCategory } from "./service-fn.server";
 
 export type DatabaseRefusal = {

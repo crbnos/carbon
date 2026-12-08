@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { IconButton, Input, NumberField, NumberInput } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuTrash } from "react-icons/lu";
 import { AccountControlled } from "~/components/Form";
@@ -102,7 +103,7 @@ const JournalLineRow = ({
   };
 
   return (
-    <div className="group">
+    <div role="group" aria-label={t`Line ${lineNumber}`} className="group">
       <div
         className={`${journalLineGridClassName} items-start py-4 px-4 transition-colors hover:bg-muted/30`}
       >
@@ -145,7 +146,10 @@ const JournalLineRow = ({
         </div>
 
         {/* Debit */}
-        <div className={journalLineCell.debit}>
+        <div
+          data-testid={getTestId("field", "debit")}
+          className={journalLineCell.debit}
+        >
           <div className={journalLineCell.narrowLabel}>
             <Trans>Debit</Trans>
           </div>
@@ -166,7 +170,10 @@ const JournalLineRow = ({
         </div>
 
         {/* Credit */}
-        <div className={journalLineCell.credit}>
+        <div
+          data-testid={getTestId("field", "credit")}
+          className={journalLineCell.credit}
+        >
           <div className={journalLineCell.narrowLabel}>
             <Trans>Credit</Trans>
           </div>

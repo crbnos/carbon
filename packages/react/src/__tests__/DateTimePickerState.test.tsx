@@ -17,28 +17,19 @@
 import type { DateValue } from "@internationalized/date";
 import { CalendarDate, Time } from "@internationalized/date";
 import { useDatePickerState } from "@react-stately/datepicker";
-import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { dateTimePickerOptions } from "../Date/dateTimePickerOptions";
 import { TimeCombobox } from "../Date/TimeCombobox";
 
-// The Lingui macro is compiled by the app build, not by vitest.
-vi.mock("@lingui/react/macro", () => ({
-  Trans: ({ children }: { children: ReactNode }) => children
-}));
-
-/** The hook with the options DateTimePicker passes, or without them. */
-function stateFor(
-  pinned: boolean,
-  onChange: (value: DateValue | null) => void = () => {}
-) {
+/** The hook with the options DateTimePicker passes. */
+function stateFor(onChange: (value: DateValue | null) => void = () => {}) {
   let captured: ReturnType<typeof useDatePickerState> | undefined;
   const Probe = () => {
     captured = useDatePickerState({
       value: null,
       onChange,
-      ...(pinned ? dateTimePickerOptions() : {}),
+      ...dateTimePickerOptions(),
       shouldCloseOnSelect: false
     });
     return null;
@@ -49,41 +40,15 @@ function stateFor(
 }
 
 describe("DateTimePicker state settings", () => {
-  it("without a pinned granularity, an empty picker is date-only", () => {
-    const state = stateFor(false);
-    // The upstream default that caused the bug — asserted so the reason the pin
-    // exists stays visible if someone ever removes it.
-    expect(state.granularity).toBe("day");
-    expect(state.hasTime).toBe(false);
-  });
-
   it("pinning granularity keeps an EMPTY picker a date-and-time picker", () => {
-    const state = stateFor(true);
+    const state = stateFor();
     expect(state.granularity).toBe("minute");
     expect(state.hasTime).toBe(true);
   });
 
-  // The clock is the CALLER's choice: only fields that need an unambiguous wall
-  // clock ask for 24-hour. Timecards and maintenance keep their locale's.
-  it("leaves the clock to the locale unless a caller asks for 24-hour", () => {
-    expect(dateTimePickerOptions()).toEqual({ granularity: "minute" });
-    expect(dateTimePickerOptions(24)).toEqual({
-      granularity: "minute",
-      hourCycle: 24
-    });
-  });
-
   it("does not commit a bare date once granularity is pinned", () => {
-    let fromDateOnly: DateValue | null = null;
-    stateFor(false, (value) => {
-      fromDateOnly = value;
-    }).setDateValue(new CalendarDate(2026, 9, 10));
-    // A CalendarDate has no `hour`: this is the commit that dropped the time.
-    expect(fromDateOnly).not.toBeNull();
-    expect("hour" in (fromDateOnly as unknown as object)).toBe(false);
-
     let fromPinned: DateValue | null = null;
-    stateFor(true, (value) => {
+    stateFor((value) => {
       fromPinned = value;
     }).setDateValue(new CalendarDate(2026, 9, 10));
     // Deferred rather than committed, precisely so the date can be paired with

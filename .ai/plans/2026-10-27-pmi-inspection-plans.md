@@ -66,7 +66,7 @@ Verify: `pnpm exec turbo run typecheck --filter=mes`.
 
 ### 8. Docs and gates
 
-- [x] Update `.claude/rules/inspection-system.md`, `apps/erp/app/modules/quality/AGENTS.md`, `packages/viewer/AGENTS.md` (PMI section).
+- [x] Update `apps/erp/app/modules/quality/docs/inspection-system.md`, `apps/erp/app/modules/quality/AGENTS.md`, `packages/viewer/AGENTS.md` (PMI section).
 - [x] Run `pnpm --filter @carbon/checks license-headers` for new files.
 - [x] Run Biome on changed files, the scoped typechecks, and the viewer and database tests.
 - [x] Run `/translate` for new UI strings when the catalogs need it. Not needed: the one new string, `Show`, is already in the catalogs.

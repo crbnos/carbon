@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { PURCHASE_ORDER_STATUS_COLOR_MAP } from "@carbon/utils";
+import { PURCHASE_ORDER_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import type { purchaseOrderStatusType } from "~/modules/purchasing/purchasing.models";
 
 type PurchasingStatusProps = {

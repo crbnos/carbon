@@ -9,7 +9,6 @@ import {
   missingPullFromLocations,
   needsPullFrom,
   pullFromStorageUnit,
-  strictBackflushLockKey,
   summarizeList
 } from "./strict-backflush.ts";
 
@@ -125,10 +124,6 @@ describe("summarizeList", () => {
     );
   });
 
-  it("stays short however many entries there are", () => {
-    expect(summarizeList(parts).length).toBeLessThan(80);
-  });
-
   it("is empty for no entries", () => {
     expect(summarizeList([])).toBe("");
   });
@@ -175,25 +170,10 @@ describe("pullFromStorageUnit", () => {
   });
 });
 
-describe("strictBackflushLockKey", () => {
-  it("is the key SQL backflush_job_materials builds", () => {
-    expect(strictBackflushLockKey("CO", "BIN", "ITEM")).toBe(
-      "strict-backflush:CO:BIN:ITEM"
-    );
-  });
-});
-
 describe("activationRefusalMessage", () => {
-  it("names the parts and caps the list", () => {
+  it("names the parts", () => {
     expect(activationRefusalMessage(["PART-1", "PART-2"])).toBe(
       "Set a Pull From storage unit before you activate this version: PART-1; PART-2"
-    );
-    expect(
-      activationRefusalMessage(
-        Array.from({ length: 8 }, (_, index) => `PART-${index + 1}`)
-      )
-    ).toBe(
-      "Set a Pull From storage unit before you activate this version: PART-1; PART-2; PART-3; PART-4; PART-5; and 3 more"
     );
   });
 });

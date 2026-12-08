@@ -8,7 +8,7 @@ import {
   parseAbsolute,
   toCalendarDate
 } from "@internationalized/date";
-import { it } from "vitest";
+import { assert, expect, it } from "vitest";
 import { intersectWindows, subtractIntervals } from "./calendar-utils.ts";
 import {
   closeHolidays,
@@ -18,7 +18,6 @@ import {
   resolveWorkCenterWindows,
   type WorkCenterAvailabilityInput
 } from "./machine-availability.ts";
-import { assert, assertEquals } from "./test-helpers.ts";
 
 const utc = (iso: string) => parseAbsolute(iso, "UTC").toDate().getTime();
 
@@ -63,9 +62,9 @@ it("ladder rung 1: two work-center shifts union into one 06:00–22:00 window/da
     rangeEnd: RANGE_END
   });
   const windows = map.get("w1")!;
-  assertEquals(windows.length, 5); // Mon–Fri, weekend excluded
-  assertEquals(windows[0]?.start, utc("2026-01-05T06:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T22:00:00.000Z"));
+  expect(windows.length).toBe(5); // Mon–Fri, weekend excluded
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T06:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T22:00:00.000Z"));
 });
 
 it("ladder rung 2: no WC shifts falls through to the location's shifts", () => {
@@ -77,9 +76,9 @@ it("ladder rung 2: no WC shifts falls through to the location's shifts", () => {
     rangeEnd: RANGE_END
   });
   const windows = map.get("w1")!;
-  assertEquals(windows.length, 5);
-  assertEquals(windows[0]?.start, utc("2026-01-05T09:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T17:00:00.000Z"));
+  expect(windows.length).toBe(5);
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T09:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T17:00:00.000Z"));
 });
 
 it("ladder rung 3: no shifts anywhere → stock Mon–Fri 08:00–16:00, none on the weekend", () => {
@@ -91,9 +90,9 @@ it("ladder rung 3: no shifts anywhere → stock Mon–Fri 08:00–16:00, none on
     rangeEnd: RANGE_END
   });
   const windows = map.get("w1")!;
-  assertEquals(windows.length, 5); // Mon–Fri only
-  assertEquals(windows[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(windows.length).toBe(5); // Mon–Fri only
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
   // Saturday 2026-01-10 / Sunday 2026-01-11 produce no windows
   for (const w of windows) {
     const day = getDayOfWeek(
@@ -115,8 +114,8 @@ it("ladder rung 3 honors the location timezone", () => {
   const windows = map.get("w1")!;
   // 08:00 America/New_York on 2026-01-05 = 13:00 UTC (EST, UTC-5);
   // 16:00 local = 21:00 UTC.
-  assertEquals(windows[0]?.start, utc("2026-01-05T13:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T21:00:00.000Z"));
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T13:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T21:00:00.000Z"));
 });
 
 it("ladder: alwaysOn machine is one continuous window across the range", () => {
@@ -128,9 +127,9 @@ it("ladder: alwaysOn machine is one continuous window across the range", () => {
     rangeEnd: RANGE_END
   });
   const windows = map.get("w1")!;
-  assertEquals(windows.length, 1);
-  assertEquals(windows[0]?.start, RANGE_START);
-  assertEquals(windows[0]?.end, RANGE_END);
+  expect(windows.length).toBe(1);
+  expect(windows[0]?.start).toEqual(RANGE_START);
+  expect(windows[0]?.end).toEqual(RANGE_END);
 });
 
 it("ladder: WC shifts win over location shifts (rung 1 before rung 2)", () => {
@@ -142,8 +141,8 @@ it("ladder: WC shifts win over location shifts (rung 1 before rung 2)", () => {
     rangeEnd: RANGE_END
   });
   const windows = map.get("w1")!;
-  assertEquals(windows[0]?.start, utc("2026-01-05T06:00:00.000Z"));
-  assertEquals(windows[0]?.end, utc("2026-01-05T14:00:00.000Z"));
+  expect(windows[0]?.start).toEqual(utc("2026-01-05T06:00:00.000Z"));
+  expect(windows[0]?.end).toEqual(utc("2026-01-05T14:00:00.000Z"));
 });
 
 it("resolveLocationWindows: shifts if present, else the stock week", () => {
@@ -153,8 +152,8 @@ it("resolveLocationWindows: shifts if present, else the stock week", () => {
     rangeStart: RANGE_START,
     rangeEnd: RANGE_END
   });
-  assertEquals(withShifts.length, 5);
-  assertEquals(withShifts[0]?.start, utc("2026-01-05T07:00:00.000Z"));
+  expect(withShifts.length).toBe(5);
+  expect(withShifts[0]?.start).toEqual(utc("2026-01-05T07:00:00.000Z"));
 
   const stock = resolveLocationWindows({
     timezone: "UTC",
@@ -162,9 +161,9 @@ it("resolveLocationWindows: shifts if present, else the stock week", () => {
     rangeStart: RANGE_START,
     rangeEnd: RANGE_END
   });
-  assertEquals(stock.length, 5);
-  assertEquals(stock[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(stock[0]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(stock.length).toBe(5);
+  expect(stock[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(stock[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("intersectWindows: overlap keeps the shared span", () => {
@@ -172,9 +171,9 @@ it("intersectWindows: overlap keeps the shared span", () => {
     [{ start: utc("2026-01-05T08:00:00Z"), end: utc("2026-01-05T16:00:00Z") }],
     [{ start: utc("2026-01-05T12:00:00Z"), end: utc("2026-01-05T20:00:00Z") }]
   );
-  assertEquals(out.length, 1);
-  assertEquals(out[0]?.start, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(out[0]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(out.length).toBe(1);
+  expect(out[0]?.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(out[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("intersectWindows: containment keeps the inner window", () => {
@@ -182,9 +181,9 @@ it("intersectWindows: containment keeps the inner window", () => {
     [{ start: utc("2026-01-05T00:00:00Z"), end: utc("2026-01-06T00:00:00Z") }],
     [{ start: utc("2026-01-05T09:00:00Z"), end: utc("2026-01-05T17:00:00Z") }]
   );
-  assertEquals(out.length, 1);
-  assertEquals(out[0]?.start, utc("2026-01-05T09:00:00.000Z"));
-  assertEquals(out[0]?.end, utc("2026-01-05T17:00:00.000Z"));
+  expect(out.length).toBe(1);
+  expect(out[0]?.start).toEqual(utc("2026-01-05T09:00:00.000Z"));
+  expect(out[0]?.end).toEqual(utc("2026-01-05T17:00:00.000Z"));
 });
 
 it("intersectWindows: disjoint windows produce nothing", () => {
@@ -192,7 +191,7 @@ it("intersectWindows: disjoint windows produce nothing", () => {
     [{ start: utc("2026-01-05T08:00:00Z"), end: utc("2026-01-05T10:00:00Z") }],
     [{ start: utc("2026-01-05T12:00:00Z"), end: utc("2026-01-05T14:00:00Z") }]
   );
-  assertEquals(out.length, 0);
+  expect(out.length).toBe(0);
 });
 
 // --- machine downtime (subtractIntervals) -----------------------------------
@@ -205,11 +204,11 @@ it("downtime: an outage with a planned end splits a day's window in two", () => 
   const out = subtractIntervals(day, [
     { start: utc("2026-01-05T10:00:00Z"), end: utc("2026-01-05T12:00:00Z") }
   ]);
-  assertEquals(out.length, 2);
-  assertEquals(out[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(out[0]?.end, utc("2026-01-05T10:00:00.000Z"));
-  assertEquals(out[1]?.start, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(out[1]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(out.length).toBe(2);
+  expect(out[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(out[0]?.end).toEqual(utc("2026-01-05T10:00:00.000Z"));
+  expect(out[1]?.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(out[1]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("downtime: an open-ended outage empties the week's windows to the horizon", () => {
@@ -221,7 +220,7 @@ it("downtime: an open-ended outage empties the week's windows to the horizon", (
   const out = subtractIntervals(week, [
     { start: utc("2026-01-05T00:00:00Z"), end: utc("2026-02-05T00:00:00Z") }
   ]);
-  assertEquals(out.length, 0);
+  expect(out.length).toBe(0);
 });
 
 it("downtime: no outages (e.g. a Completed dispatch) leaves the windows unchanged", () => {
@@ -229,9 +228,9 @@ it("downtime: no outages (e.g. a Completed dispatch) leaves the windows unchange
     { start: utc("2026-01-05T08:00:00Z"), end: utc("2026-01-05T16:00:00Z") }
   ];
   const out = subtractIntervals(week, []);
-  assertEquals(out.length, 1);
-  assertEquals(out[0]?.start, utc("2026-01-05T08:00:00.000Z"));
-  assertEquals(out[0]?.end, utc("2026-01-05T16:00:00.000Z"));
+  expect(out.length).toBe(1);
+  expect(out[0]?.start).toEqual(utc("2026-01-05T08:00:00.000Z"));
+  expect(out[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
 });
 
 it("downtime: multiple outages in one window split it into the gaps", () => {
@@ -242,11 +241,11 @@ it("downtime: multiple outages in one window split it into the gaps", () => {
     { start: utc("2026-01-05T09:00:00Z"), end: utc("2026-01-05T10:00:00Z") },
     { start: utc("2026-01-05T14:00:00Z"), end: utc("2026-01-05T15:00:00Z") }
   ]);
-  assertEquals(out.length, 3);
-  assertEquals(out[0]?.end, utc("2026-01-05T09:00:00.000Z"));
-  assertEquals(out[1]?.start, utc("2026-01-05T10:00:00.000Z"));
-  assertEquals(out[1]?.end, utc("2026-01-05T14:00:00.000Z"));
-  assertEquals(out[2]?.start, utc("2026-01-05T15:00:00.000Z"));
+  expect(out.length).toBe(3);
+  expect(out[0]?.end).toEqual(utc("2026-01-05T09:00:00.000Z"));
+  expect(out[1]?.start).toEqual(utc("2026-01-05T10:00:00.000Z"));
+  expect(out[1]?.end).toEqual(utc("2026-01-05T14:00:00.000Z"));
+  expect(out[2]?.start).toEqual(utc("2026-01-05T15:00:00.000Z"));
 });
 
 it("intersectWindows: multi-window sweep intersects each overlap once", () => {
@@ -258,11 +257,11 @@ it("intersectWindows: multi-window sweep intersects each overlap once", () => {
     { start: utc("2026-01-05T12:00:00Z"), end: utc("2026-01-06T12:00:00Z") }
   ];
   const out = intersectWindows(machine, person);
-  assertEquals(out.length, 2);
-  assertEquals(out[0]?.start, utc("2026-01-05T12:00:00.000Z"));
-  assertEquals(out[0]?.end, utc("2026-01-05T16:00:00.000Z"));
-  assertEquals(out[1]?.start, utc("2026-01-06T08:00:00.000Z"));
-  assertEquals(out[1]?.end, utc("2026-01-06T12:00:00.000Z"));
+  expect(out.length).toBe(2);
+  expect(out[0]?.start).toEqual(utc("2026-01-05T12:00:00.000Z"));
+  expect(out[0]?.end).toEqual(utc("2026-01-05T16:00:00.000Z"));
+  expect(out[1]?.start).toEqual(utc("2026-01-06T08:00:00.000Z"));
+  expect(out[1]?.end).toEqual(utc("2026-01-06T12:00:00.000Z"));
 });
 
 it("a holiday closes a shift-based work center for the whole local day; a lights-out one keeps running", () => {
@@ -301,8 +300,8 @@ it("a holiday closes a shift-based work center for the whole local day; a lights
     holidayDates: new Set(["2026-10-26"])
   });
 
-  assertEquals(result.get("wc-shift"), [tuesday]);
-  assertEquals(result.get("wc-lights-out"), [around]);
+  expect(result.get("wc-shift")).toEqual([tuesday]);
+  expect(result.get("wc-lights-out")).toEqual([around]);
 });
 
 const dispatch = (
@@ -315,6 +314,8 @@ const dispatch = (
   actualStartTime: null,
   actualEndTime: null,
   createdAt: "2026-01-05T06:00:00Z",
+  status: "In Progress" as const,
+  oeeImpact: "Down" as const,
   ...overrides
 });
 
@@ -332,19 +333,17 @@ it("downtimeOutages: an actual time wins over the planned one, on the dispatch's
       { maintenanceDispatchId: "md-1", workCenterId: "wc-elsewhere" }
     ],
     workCenterIds: ["wc-a", "wc-b"],
+    now: utc("2026-01-06T10:00:00Z"),
     rangeEnd: RANGE_END
   });
   const window = {
     start: utc("2026-01-06T09:00:00Z"),
     end: utc("2026-01-06T12:00:00Z")
   };
-  assertEquals(
-    [...outages],
-    [
-      ["wc-a", [window]],
-      ["wc-b", [window]]
-    ]
-  );
+  expect([...outages]).toEqual([
+    ["wc-a", [window]],
+    ["wc-b", [window]]
+  ]);
 });
 
 it("downtimeOutages: a dispatch with no end is down to the range end, from its creation when it has no start", () => {
@@ -352,9 +351,61 @@ it("downtimeOutages: a dispatch with no end is down to the range end, from its c
     dispatches: [dispatch({})],
     dispatchWorkCenters: [],
     workCenterIds: ["wc-a"],
+    now: utc("2026-01-06T10:00:00Z"),
     rangeEnd: RANGE_END
   });
-  assertEquals(outages.get("wc-a"), [
+  expect(outages.get("wc-a")).toEqual([
     { start: utc("2026-01-05T06:00:00Z"), end: RANGE_END }
   ]);
 });
+
+const PLANNED_END = utc("2026-01-06T12:00:00Z");
+it.each<[string, Parameters<typeof dispatch>[0], number, number]>([
+  ["started, before its planned end", {}, PLANNED_END - 1, PLANNED_END],
+  ["started, at its planned end", {}, PLANNED_END, RANGE_END],
+  [
+    "planned downtime, started",
+    { oeeImpact: "Planned" },
+    PLANNED_END,
+    RANGE_END
+  ],
+  [
+    "machine down, repair not started",
+    { status: "Assigned", actualStartTime: null },
+    PLANNED_END,
+    RANGE_END
+  ],
+  [
+    "planned downtime, never started",
+    { status: "Open", oeeImpact: "Planned", actualStartTime: null },
+    PLANNED_END,
+    PLANNED_END
+  ],
+  [
+    "with an actual end",
+    { actualEndTime: "2026-01-06T11:00:00Z" },
+    PLANNED_END,
+    utc("2026-01-06T11:00:00Z")
+  ]
+])(
+  "downtimeOutages: when an open dispatch ends: %s",
+  (_, overrides, now, end) => {
+    const outages = downtimeOutages({
+      dispatches: [
+        dispatch({
+          plannedStartTime: "2026-01-06T09:00:00Z",
+          plannedEndTime: "2026-01-06T12:00:00Z",
+          actualStartTime: "2026-01-06T09:00:00Z",
+          ...overrides
+        })
+      ],
+      dispatchWorkCenters: [],
+      workCenterIds: ["wc-a"],
+      now,
+      rangeEnd: RANGE_END
+    });
+    expect(outages.get("wc-a")).toEqual([
+      { start: utc("2026-01-06T09:00:00Z"), end }
+    ]);
+  }
+);

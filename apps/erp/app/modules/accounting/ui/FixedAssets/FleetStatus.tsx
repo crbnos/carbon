@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import type { StatusColor } from "@carbon/utils";
+import type { StatusColor } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import type { fleetStatuses } from "../../accounting.models";
 

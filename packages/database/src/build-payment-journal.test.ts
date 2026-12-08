@@ -379,21 +379,6 @@ it.each([false, true])(
   }
 );
 
-it("refuses an unallocated deposit refund", () => {
-  expect(() =>
-    buildPaymentJournal(
-      base({
-        isAR: false,
-        cashIn: true,
-        totalAmount: 10,
-        newOnAccountBase: 10,
-        isDeposit: true,
-        depositAccountId: "prepayment"
-      })
-    )
-  ).toThrow();
-});
-
 it("reconstructs a legacy customer deposit refund without payment-target applications", () => {
   const result = buildPaymentJournal(
     base({

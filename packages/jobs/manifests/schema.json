@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261123091437",
+  "schemaVersion": "20261208113100",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-11-23T10:17:24.743Z",
+  "exportedAt": "2026-12-08T09:33:46.155Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -68,8 +68,8 @@
         "bankForeignCurrencyAccount",
         "prepaymentAccount",
         "payablesAccount",
-        "salesTaxPayableAccount",
-        "purchaseTaxPayableAccount",
+        "taxReceivedAccount",
+        "taxPaidAccount",
         "reverseChargeSalesTaxPayableAccount",
         "retainedEarningsAccount",
         "updatedBy",
@@ -317,7 +317,8 @@
         "updatedBy",
         "updatedAt",
         "decisionSignaturePath",
-        "hasPriorVersion"
+        "hasPriorVersion",
+        "approverId"
       ]
     },
     {
@@ -521,7 +522,12 @@
         "autoPickingListOnRelease",
         "deliveryDateControl",
         "receiptBatchNumbersFromPurchaseOrder",
-        "sequenceWeekNumbering"
+        "sequenceWeekNumbering",
+        "supplierPartNumberDisplay",
+        "customerPartNumberDisplay",
+        "holdUnitsWithOpenIssues",
+        "lastMrpRunStartedAt",
+        "pickMadePartsOnRelease"
       ]
     },
     {
@@ -1817,6 +1823,25 @@
       ]
     },
     {
+      "name": "permission",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "employeeTypeId",
+        "userId",
+        "apiKeyId",
+        "module",
+        "page",
+        "level",
+        "convertedFrom",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "pricingRule",
       "rows": 0,
       "columns": [
@@ -2299,6 +2324,46 @@
       ]
     },
     {
+      "name": "taxCode",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "name",
+        "description",
+        "calculationType",
+        "reportingCategory",
+        "taxesShipping",
+        "invoiceMessage",
+        "countryCode",
+        "state",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
+      ]
+    },
+    {
+      "name": "taxRegistration",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "countryCode",
+        "state",
+        "registrationNumber",
+        "effectiveDate",
+        "endDate",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
+      ]
+    },
+    {
       "name": "terms",
       "rows": 0,
       "columns": [
@@ -2488,7 +2553,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {
@@ -2589,6 +2655,20 @@
       "columns": ["userId", "companyId", "role"]
     },
     {
+      "name": "accountingCutoverItemCost",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "unitCost",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "assemblyComponentMapping",
       "rows": 0,
       "columns": [
@@ -2665,7 +2745,8 @@
         "hiddenComponentNodeIds",
         "usedInStepId",
         "isSubAssembly",
-        "orientation"
+        "orientation",
+        "photoCaptures"
       ]
     },
     {
@@ -2834,7 +2915,9 @@
         "sourcingType",
         "mpn",
         "revisionStatus",
-        "changeOrderId"
+        "changeOrderId",
+        "taxable",
+        "looseKit"
       ]
     },
     {
@@ -3352,7 +3435,8 @@
         "salesContactId",
         "defaultCc",
         "intercompanyCompanyId",
-        "readableId"
+        "readableId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -3455,7 +3539,8 @@
         "customFields",
         "name",
         "tags",
-        "companyId"
+        "companyId",
+        "taxCodeId"
       ]
     },
     {
@@ -3529,7 +3614,8 @@
         "taxExemptionCertificatePath",
         "companyId",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "taxCodeId"
       ]
     },
     {
@@ -3956,7 +4042,9 @@
         "responsibleEmployee",
         "planningHorizonDays",
         "allowCommonSupplyForProjects",
-        "deliveryDateControl"
+        "deliveryDateControl",
+        "planningTimeFenceDays",
+        "autoCreateJobs"
       ]
     },
     {
@@ -4071,6 +4159,25 @@
       ]
     },
     {
+      "name": "jobOperationStepRecordFile",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "stepRecordId",
+        "photoCaptureId",
+        "label",
+        "path",
+        "fileName",
+        "contentType",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "jobOperationStepSlide",
       "rows": 0,
       "columns": [
@@ -4147,8 +4254,14 @@
         "requiresStaffing",
         "responsibleEmployee",
         "inspectionStorageUnitId",
-        "rejectedStorageUnitId"
+        "rejectedStorageUnitId",
+        "planningTimeFenceDays"
       ]
+    },
+    {
+      "name": "locationScheduleRun",
+      "rows": 0,
+      "columns": ["locationId", "companyId", "lastRunStartedAt"]
     },
     {
       "name": "nonConformance",
@@ -4406,7 +4519,8 @@
         "opportunityId",
         "completedDate",
         "customerEngineeringContactId",
-        "emailOrderOnAcceptance"
+        "emailOrderOnAcceptance",
+        "sendViaEmail"
       ]
     },
     {
@@ -4448,7 +4562,9 @@
         "configuration",
         "pricingRuleId",
         "priceTrace",
-        "sortOrder"
+        "sortOrder",
+        "taxCodeId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -4540,7 +4656,8 @@
         "updatedBy",
         "updatedAt",
         "customFields",
-        "invoiceAutomation"
+        "invoiceAutomation",
+        "taxCodeId"
       ]
     },
     {
@@ -5260,7 +5377,8 @@
         "updatedBy",
         "updatedAt",
         "voidedSalesInvoiceId",
-        "invoiceSeparately"
+        "invoiceSeparately",
+        "taxCodeId"
       ]
     },
     {
@@ -5732,7 +5850,8 @@
         "workCenterId",
         "assignee",
         "storageUnitId",
-        "acceptedQuantity"
+        "acceptedQuantity",
+        "acceptedUnitIds"
       ]
     },
     {
@@ -6065,7 +6184,8 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -6166,7 +6286,8 @@
         "description",
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
-        "assemblyInstructionStepId"
+        "assemblyInstructionStepId",
+        "photoCaptures"
       ]
     },
     {
@@ -6365,6 +6486,31 @@
         "scrapReasonId",
         "inspectionId",
         "inspectionSampleId"
+      ]
+    },
+    {
+      "name": "productionRecord",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "jobId",
+        "version",
+        "status",
+        "formatVersion",
+        "snapshot",
+        "snapshotHash",
+        "factsHash",
+        "correctionReason",
+        "previousRecordId",
+        "reviewedBy",
+        "reviewedAt",
+        "confirmedBy",
+        "confirmedAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -6806,7 +6952,8 @@
         "thresholdNoticeFundedCost",
         "runOutNoticeFundedCost",
         "lineItemNumber",
-        "parentLineId"
+        "parentLineId",
+        "taxCodeId"
       ]
     },
     {
@@ -6933,7 +7080,8 @@
         "consumeToProject",
         "receiveToProjectStock",
         "planningGroupId",
-        "customerContractLineId"
+        "customerContractLineId",
+        "createdByMrp"
       ]
     },
     {
@@ -7621,7 +7769,9 @@
         "supplierPartId",
         "projectId",
         "projectElementId",
-        "planningGroupId"
+        "planningGroupId",
+        "taxCodeId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -7638,6 +7788,36 @@
         "createdBy",
         "updatedAt",
         "updatedBy"
+      ]
+    },
+    {
+      "name": "plannedOrder",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "status",
+        "quantity",
+        "scrapQuantity",
+        "quantityTrace",
+        "dueDate",
+        "releaseDate",
+        "periodId",
+        "splitIndex",
+        "lowLevelCode",
+        "supplierId",
+        "firmedBy",
+        "firmedAt",
+        "jobId",
+        "purchaseOrderLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -7673,7 +7853,8 @@
         "fromProjectId",
         "toProjectId",
         "projectStockTransferId",
-        "projectBorrowId"
+        "projectBorrowId",
+        "plannedOrderId"
       ]
     },
     {
@@ -7770,7 +7951,8 @@
         "createdBy",
         "createdAt",
         "updatedBy",
-        "updatedAt"
+        "updatedAt",
+        "taxCodeId"
       ]
     },
     {
@@ -7940,7 +8122,8 @@
         "createdBy",
         "updatedAt",
         "updatedBy",
-        "description"
+        "description",
+        "photoCaptures"
       ]
     },
     {
@@ -8217,7 +8400,11 @@
         "earliestDeliveryDate",
         "deliveryDateCheckedAt",
         "deliveryDateOverriddenBy",
-        "deliveryDateOverriddenAt"
+        "deliveryDateOverriddenAt",
+        "taxCodeId",
+        "partNumberDisplay",
+        "customerPartId",
+        "customerPartRevision"
       ]
     },
     {
@@ -8268,7 +8455,10 @@
         "customerContractInvoiceLineId",
         "projectId",
         "discountPercent",
-        "serviceJobId"
+        "serviceJobId",
+        "taxCodeId",
+        "taxesShipping",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8499,7 +8689,8 @@
         "fulfillmentId",
         "serialNumber",
         "customerContractInvoiceLineId",
-        "previousInvoiceDate"
+        "previousInvoiceDate",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8592,7 +8783,8 @@
         "supplierStatus",
         "intercompanyCompanyId",
         "readableId",
-        "supplierStageId"
+        "supplierStageId",
+        "partNumberDisplay"
       ]
     },
     {
@@ -8884,6 +9076,31 @@
       ]
     },
     {
+      "name": "paymentRequest",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "purchaseInvoiceId",
+        "purchaseOrderId",
+        "requestNumber",
+        "status",
+        "amount",
+        "currencyCode",
+        "dueDate",
+        "description",
+        "documentPath",
+        "isAutomatic",
+        "paymentId",
+        "idempotencyKey",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
+      ]
+    },
+    {
       "name": "purchaseInvoiceLine",
       "rows": 0,
       "columns": [
@@ -8925,7 +9142,8 @@
         "projectId",
         "leaseId",
         "leasePaymentId",
-        "projectElementId"
+        "projectElementId",
+        "taxCodeId"
       ]
     },
     {
@@ -9021,7 +9239,9 @@
         "salesReturnOrderId",
         "purchaseReturnOrderId",
         "customerContractId",
-        "rentalAgreementId"
+        "rentalAgreementId",
+        "taxAmount",
+        "taxCodeId"
       ]
     },
     {
@@ -9290,7 +9510,8 @@
         "updatedBy",
         "supplierTaxAmount",
         "taxPercent",
-        "companyId"
+        "companyId",
+        "taxCodeId"
       ]
     },
     {
@@ -9326,6 +9547,81 @@
         "taxExemptionCertificatePath",
         "companyId",
         "updatedAt",
+        "updatedBy",
+        "taxCodeId"
+      ]
+    },
+    {
+      "name": "taxAuthority",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "name",
+        "supplierId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
+      ]
+    },
+    {
+      "name": "taxCodeComponent",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "taxCodeId",
+        "name",
+        "taxAuthorityId",
+        "taxPercent",
+        "recoverablePercent",
+        "sequence",
+        "isCompound",
+        "taxReceivedAccountId",
+        "taxPaidAccountId",
+        "effectiveDate",
+        "expirationDate",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "taxLedger",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "source",
+        "documentType",
+        "documentId",
+        "documentLineId",
+        "journalId",
+        "postingDate",
+        "taxCodeId",
+        "taxCodeComponentId",
+        "componentName",
+        "taxAuthorityId",
+        "taxPercent",
+        "recoverablePercent",
+        "customerId",
+        "supplierId",
+        "taxableAmount",
+        "taxAmount",
+        "recoverableAmount",
+        "exemptAmount",
+        "documentTaxableAmount",
+        "documentTaxAmount",
+        "currencyCode",
+        "exchangeRate",
+        "taxExemptionReason",
+        "exemptionCertificateNumber",
+        "selfAssessed",
+        "createdBy",
+        "createdAt",
         "updatedBy"
       ]
     },

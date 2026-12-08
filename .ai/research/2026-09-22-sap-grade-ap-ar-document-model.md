@@ -534,4 +534,4 @@ in the reference ERPs.)*
 - `packages/database/supabase/migrations/20260919152233_ramp-integration.sql` — `charge`
 - `packages/database/supabase/functions/post-{purchase-invoice,sales-invoice,payment,memo,charge,receipt}/`
 - `packages/ee/src/ramp/lib/suppliers.ts` — `resolveEmployeeSupplier` (line 235)
-- `.claude/rules/accounting-sync-handlers.md`, `.claude/rules/ramp-integration.md`, `.claude/rules/customer-supplier-database-schema.md`
+- `packages/ee/src/accounting/docs/accounting-sync-handlers.md`, `packages/ee/src/ramp/AGENTS.md`, `apps/erp/app/modules/sales/docs/customer-supplier-database-schema.md`

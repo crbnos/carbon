@@ -31,10 +31,10 @@ import {
   LuPersonStanding,
   LuPlus
 } from "react-icons/lu";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import type { loader } from "~/routes/x+/scrap-parts.$operationId";
-import { scrapPartsValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import type { loader } from "#/routes/x+/scrap-parts.$operationId";
+import { scrapPartsValidator } from "#/services/models";
+import { path } from "#/utils/path";
 import { useScrapReasons } from "./ScrapReason";
 
 type Replacement = "Shelf" | "Water Spider";

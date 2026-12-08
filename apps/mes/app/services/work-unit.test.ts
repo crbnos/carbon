@@ -3,21 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { childrenConsumedInto } from "./operations.service";
+import { type HoldingIssue, unitOnHoldMessage } from "#/utils/unitHold";
 import {
   decideWorkUnit,
   type OperationUnitFacts,
-  resolveWorkUnit,
   SELECT_UNIT_FIRST
 } from "./work-unit.server";
-import {
-  fakeClient,
-  serialOperation,
-  serialUnits
-} from "./work-unit-test-fixture";
 
 const op = "op_2";
 const facts = (over: Partial<OperationUnitFacts> = {}): OperationUnitFacts => ({
+  jobId: "job",
   jobMakeMethodId: "jmm",
   serial: true,
   batch: false,
@@ -259,148 +254,165 @@ describe("decideWorkUnit", () => {
   });
 });
 
-describe("resolveWorkUnit", () => {
-  const tables = (later: boolean) => ({
-    jobOperation: [serialOperation({ id: op, jobMakeMethodId: "jmm", later })],
-    trackedEntity: serialUnits("jmm", op, [{ id: "u1" }, { id: "u2" }])
-  });
-
-  it("reads the operation and its units for the company only", async () => {
-    const fake = fakeClient(tables(true));
-    await resolveWorkUnit({
-      client: fake.client,
-      companyId: "co",
-      operationId: op,
-      requestedUnitId: "u2",
-      mode: "require"
-    });
-    expect(fake.calls.map((call) => call.table)).toEqual([
-      "jobOperation",
-      "trackedEntity",
-      "jobOperationTrackedEntity"
-    ]);
-    for (const call of fake.calls) {
-      expect(call.filters).toContainEqual(["companyId", "co"]);
-    }
-  });
-
-  it("decides first or later from the operation's dependencies", async () => {
-    const first = await resolveWorkUnit({
-      client: fakeClient(tables(false)).client,
-      companyId: "co",
-      operationId: op,
-      mode: "advance"
-    });
-    const later = await resolveWorkUnit({
-      client: fakeClient(tables(true)).client,
-      companyId: "co",
-      operationId: op,
-      mode: "advance"
-    });
-    expect(first).toMatchObject({ kind: "unit", unitId: "u1" });
-    expect(later).toMatchObject({ kind: "refuse", pickUnit: true });
-  });
-
-  it("does not find another company's operation", async () => {
-    expect(
-      await resolveWorkUnit({
-        client: fakeClient(tables(false)).client,
-        companyId: "other",
-        operationId: op,
-        mode: "advance"
-      })
-    ).toMatchObject({ kind: "refuse", pickUnit: false });
-  });
-
-  it("finds a named unit past the first 1000 of a large job", async () => {
-    const many = Array.from({ length: 1001 }, (_, i) => ({ id: `u${i + 1}` }));
-    const fake = fakeClient({
-      jobOperation: [
-        serialOperation({
-          id: op,
-          jobMakeMethodId: "jmm",
-          later: true,
-          extra: { operationQuantity: 1001 }
-        })
-      ],
-      trackedEntity: serialUnits("jmm", op, many)
-    });
-    expect(
-      await resolveWorkUnit({
-        client: fake.client,
-        companyId: "co",
-        operationId: op,
-        requestedUnitId: "u1001",
-        mode: "require"
-      })
-    ).toMatchObject({ kind: "unit", unitId: "u1001", unitIndex: 1000 });
-  });
-
-  it("reads no units for a timer start that names none", async () => {
-    const fake = fakeClient(tables(true));
-    await resolveWorkUnit({
-      client: fake.client,
-      companyId: "co",
-      operationId: op,
-      mode: "optional"
-    });
-    expect(fake.calls.map((call) => call.table)).toEqual(["jobOperation"]);
-  });
+const issue = (
+  readableId: string,
+  over: Partial<HoldingIssue> = {}
+): HoldingIssue => ({
+  id: readableId,
+  readableId,
+  name: "Cracked housing",
+  description: null,
+  type: "Defect",
+  status: "Registered",
+  createdAt: "2026-01-01T00:00:00Z",
+  ...over
 });
 
-describe("childrenConsumedInto", () => {
-  const consumed = (
-    child: string,
-    parent: string,
-    createdAt: string,
-    type = "Consume"
-  ) => ({
-    trackedEntityId: child,
-    companyId: "co",
-    trackedActivity: {
-      type,
-      createdAt,
-      trackedActivityOutput: [{ trackedEntityId: parent }]
-    }
-  });
-  const check = (rows: ReturnType<typeof consumed>[], childIds: string[]) =>
-    childrenConsumedInto(fakeClient({ trackedActivityInput: rows }).client, {
-      companyId: "co",
-      parentTrackedEntityId: "P",
-      childIds
+describe("decideWorkUnit with a unit on hold", () => {
+  const onHold = { u2: [issue("NCR-1")] };
+  const refused = {
+    kind: "refuse",
+    pickUnit: true,
+    message: "This unit is on hold for issue NCR-1"
+  };
+
+  it("keeps a Reserved replacement selectable after ordinary MES scrap with quality holds off", () => {
+    const args = {
+      facts: facts({ operationQuantity: 1 }),
+      units: [unit("scrapped", { status: "Scrapped" }), unit("replacement")]
+    };
+    expect(decide(args)).toMatchObject({
+      kind: "unit",
+      unitId: "replacement",
+      unitIndex: 1
     });
-
-  it("passes parts consumed into the unit", async () => {
-    expect(
-      await check(
-        [
-          consumed("c1", "P", "2026-01-01T00:00:00Z"),
-          consumed("c2", "P", "2026-01-01T00:00:00Z")
-        ],
-        ["c1", "c2"]
-      )
-    ).toEqual({ data: true, error: null });
   });
 
-  it("refuses a part consumed into another unit, or never consumed", async () => {
-    // c1 went into P, was given back, then went into Q.
+  it("selects an appended Reserved replacement without changing its step-record index", () => {
+    const units = [
+      unit("u1", { done: true }),
+      unit("u2", { done: true }),
+      unit("u3"),
+      unit("u4", { done: true }),
+      unit("replacement")
+    ];
+    const args = {
+      units,
+      onHold: { u3: [issue("NCR-3")] },
+      facts: facts({ operationQuantity: 4 })
+    };
+    expect(decide(args)).toMatchObject({
+      kind: "unit",
+      unitId: "replacement",
+      unitIndex: 4,
+      via: "sole"
+    });
     expect(
-      await check(
-        [
-          consumed("c1", "P", "2026-01-01T00:00:00Z"),
-          consumed("c1", "Q", "2026-01-02T00:00:00Z")
-        ],
-        ["c1"]
-      )
-    ).toEqual({ data: false, error: null });
+      decide({ ...args, requestedUnitId: "replacement", mode: "claim" })
+    ).toMatchObject({ kind: "unit", unitId: "replacement" });
+    units[4] = unit("replacement", { done: true });
+    expect(decide({ ...args, onHold: {} })).toMatchObject({ kind: "refuse" });
     expect(
-      await check([consumed("c1", "P", "2026-01-01T00:00:00Z")], ["c1", "c2"])
-    ).toEqual({ data: false, error: null });
+      decide({ ...args, onHold: {}, requestedUnitId: "u3" })
+    ).toMatchObject({ kind: "refuse" });
+  });
+
+  it("refuses every write that needs the unit open, with the issue number", () => {
+    for (const mode of ["require", "advance", "start"] as const) {
+      expect(decide({ onHold, requestedUnitId: "u2", mode })).toEqual(refused);
+    }
     expect(
-      await check(
-        [consumed("c1", "P", "2026-01-01T00:00:00Z", "Unconsume")],
-        ["c1"]
-      )
-    ).toEqual({ data: false, error: null });
+      decide({ onHold, requestedUnitId: "u2", mode: "claim", heldUnitId: "u2" })
+    ).toEqual(refused);
+  });
+
+  it("names every issue that holds the unit", () => {
+    expect(unitOnHoldMessage([issue("NCR-1"), issue("NCR-2")])).toBe(
+      "This unit is on hold for issues NCR-1, NCR-2"
+    );
+  });
+
+  it("lets a quality issue, a correction or an unconsume name it", () => {
+    expect(
+      decide({ onHold, requestedUnitId: "u2", mode: "member" })
+    ).toMatchObject({ kind: "unit", unitId: "u2", via: "named" });
+  });
+
+  it("answers already complete for a unit done here, on hold or not", () => {
+    const answer = decide({
+      onHold: { u1: [issue("NCR-1")] },
+      requestedUnitId: "u1"
+    });
+    expect(answer).toEqual(decide({ requestedUnitId: "u1" }));
+    expect(answer).toMatchObject({ kind: "refuse" });
+  });
+
+  it("still takes a unit that is not on hold", () => {
+    expect(decide({ onHold, requestedUnitId: "u3" })).toMatchObject({
+      kind: "unit",
+      unitId: "u3"
+    });
+  });
+
+  it("skips it for the next unit of a first operation", () => {
+    expect(
+      decide({
+        onHold,
+        facts: facts({ isFirstOperation: true }),
+        mode: "advance"
+      })
+    ).toMatchObject({ kind: "unit", unitId: "u3", unitIndex: 2 });
+  });
+
+  it("takes the other unit as the one left", () => {
+    expect(decide({ onHold })).toMatchObject({
+      kind: "unit",
+      unitId: "u3",
+      via: "sole"
+    });
+  });
+
+  it("refuses, without asking for a unit, when every unit left is on hold", () => {
+    const answer = decide({
+      onHold: { u2: [issue("NCR-1")], u3: [issue("NCR-2")] },
+      mode: "advance"
+    });
+    expect(answer).toEqual({
+      kind: "refuse",
+      pickUnit: false,
+      message: "Every unit left at this operation is on hold"
+    });
+    // Not the answer for a finished operation.
+    expect(answer).not.toEqual(
+      decide({
+        units: [unit("u1", { done: true }), unit("u2", { done: true })],
+        mode: "advance"
+      })
+    );
+  });
+
+  it("starts a timer without it", () => {
+    expect(decide({ onHold, requestedUnitId: "u2", mode: "optional" })).toEqual(
+      { kind: "none" }
+    );
+    expect(
+      decide({
+        onHold,
+        facts: facts({ isFirstOperation: true }),
+        requestedUnitId: "u2",
+        mode: "optional"
+      })
+    ).toMatchObject({ kind: "unit", unitId: "u3", via: "advanced" });
+  });
+
+  it("never holds a lot", () => {
+    expect(
+      decide({
+        onHold: { lot: [issue("NCR-1")] },
+        facts: facts({ serial: false, batch: true }),
+        mode: "advance",
+        units: [unit("lot", { status: "Available" })]
+      })
+    ).toEqual({ kind: "none", lotId: "lot" });
   });
 });

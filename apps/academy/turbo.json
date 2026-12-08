@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turborepo.org/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      "outputs": [".react-router/types/**"]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/locale/locales/en/mes.po",
+        "$TURBO_ROOT$/lingui.config.js"
+      ]
+    }
+  }
+}

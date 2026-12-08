@@ -425,7 +425,7 @@ the execution backend differs for quotes.
 
 - Prior art: [#911 Import BOM & BOP](https://github.com/crbnos/carbon/pull/911),
   [#1194 Parts-with-Methods](https://github.com/crbnos/carbon/pull/1194)
-- Rules: `.claude/rules/csv-import-system.md`, `.claude/rules/quote-discount-system.md`,
+- Rules: `.claude/rules/csv-import-system.md`, `apps/erp/app/modules/sales/docs/quote-discount-system.md`,
   `.claude/rules/workflow-edge-function.md`
 - Code: `apps/erp/app/modules/shared/imports.models.ts`,
   `apps/erp/app/components/ImportCSVModal/`,

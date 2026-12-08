@@ -6,7 +6,7 @@ import { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
 
 export { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
 export { parseJobFilePath } from "@carbon/files/media";
-export { sanitize } from "@carbon/utils";
+export { sanitize } from "@carbon/utils/supabase";
 
 export function ruleError(message: string) {
   return { code: SERVICE_RULE_ERROR_CODE, message };

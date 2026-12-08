@@ -14,7 +14,7 @@ import {
   InputGroup,
   InputLeftElement
 } from "@carbon/react";
-import type { ReportColumnGranularity } from "@carbon/utils";
+import type { ReportColumnGranularity } from "@carbon/utils/accounting";
 import { useLingui } from "@lingui/react/macro";
 import {
   LuColumns3,

@@ -241,7 +241,7 @@ cmd_migrate() {
     && SUPABASE_ANON_KEY="$(cat /run/secrets/anon_key)" \
     SUPABASE_SERVICE_ROLE_KEY="$(cat /run/secrets/service_role_key)" \
     INNGEST_EVENT_KEY="$(cat /run/secrets/inngest_event_key)" \
-    pnpm exec tsx src/seed.ts' >/dev/null
+    pnpm run db:seed' >/dev/null
 
     # Wait for the one-shot job to finish, then ALWAYS surface its logs and abort on
     # failure — a detached job otherwise dies silently and `up` would roll on regardless.

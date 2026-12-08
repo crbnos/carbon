@@ -194,4 +194,4 @@ option. Effort about 2–3 days. Overlaps with B; build B first, then decide.
 - `apps/mes/app/components/Inspection/InspectionMeasurementMatrix.tsx`
 - `apps/mes/app/components/Inspection/InspectionView.tsx`
 - `packages/database/package.json` (export `./inspection-verdict`)
-- `.claude/rules/inspection-system.md` (document the new layout and client verdict)
+- `apps/erp/app/modules/quality/docs/inspection-system.md` (document the new layout and client verdict)

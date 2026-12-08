@@ -151,7 +151,7 @@ export const scarValidator = z.object({
       }
       try {
         return JSON.parse(str);
-        // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
       } catch (e) {
         ctx.addIssue({ code: "custom", message: "Invalid JSON" });
         return z.NEVER;
@@ -159,8 +159,10 @@ export const scarValidator = z.object({
     })
 });
 
-// Unauthenticated: the share link is the only credential, so it states the
-// company and the actor.
+/**
+ * Unauthenticated: the share link is the only credential, so it states the
+ * company and the actor.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(scarValidator).request(args, {
     params: ["id"]

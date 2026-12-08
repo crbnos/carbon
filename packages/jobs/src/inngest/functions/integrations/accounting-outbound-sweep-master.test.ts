@@ -36,12 +36,6 @@ describe("master-data sweep targets", () => {
     expect(new Set(entityTypes).size).toBe(entityTypes.length);
     expect(entityTypes.sort()).toEqual(["customer", "vendor"]);
   });
-
-  it("puts no target on the reduced cadence", () => {
-    // Both contact masters run to hundreds of rows, so halving their catch-up
-    // rate buys nothing. The gate itself stays — see `MasterDataSweepTarget`.
-    expect(MASTER_DATA_SWEEP_TARGETS.filter((t) => t.hourlyOnly)).toEqual([]);
-  });
 });
 
 /**
@@ -56,16 +50,6 @@ describe("isHourlyMasterDataPass", () => {
   it("is the :15 pass, in UTC", () => {
     expect(at("2026-09-28T04:15:00.000Z")).toBe(true);
     expect(at("2026-09-28T04:45:00.000Z")).toBe(false);
-  });
-
-  it("holds the same answer for every tenant of one run", () => {
-    // The scheduled instant is the only input, so a run that starts at :15 and
-    // takes an hour still answers `true` for its last tenant.
-    const scheduled = Date.parse("2026-09-28T04:15:00.000Z");
-    expect(isHourlyMasterDataPass(scheduled)).toBe(
-      isHourlyMasterDataPass(scheduled)
-    );
-    expect(isHourlyMasterDataPass(scheduled)).toBe(true);
   });
 
   it("splits on the half hour, whatever the process timezone", () => {

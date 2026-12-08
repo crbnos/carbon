@@ -18,7 +18,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useCallback, useEffect } from "react";
@@ -100,7 +100,6 @@ const LeaseProperties = () => {
     }
   }, [fetcher.data]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdate = useCallback(
     (field: LeaseDetailField, value: string | null) => {
       if ((lease?.[field] ?? null) === (value || null)) return;
@@ -113,10 +112,10 @@ const LeaseProperties = () => {
         action: path.to.leaseUpdate
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id, lease]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fetcher identity is stable
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -128,12 +127,13 @@ const LeaseProperties = () => {
         action: path.to.customFields
       });
     },
+    // oxlint-disable-next-line react/exhaustive-deps -- fetcher identity is stable
     [id]
   );
 
   if (!lease) return null;
 
-  const canEdit = permissions.can("update", "purchasing");
+  const canEdit = permissions.has({ "purchasing.leases": "Edit" });
   const timingLabel = (value: string) =>
     value === "Advance" ? t`Advance` : t`Arrears`;
 
@@ -298,7 +298,7 @@ const LeaseProperties = () => {
             <Trans>Payment</Trans>
           </span>
           <span>
-            <Money value={lease.paymentAmount} currencyCode={currencyCode} />
+            <Money value={lease.paymentAmount} currency={currencyCode} />
             {Number(lease.assetCount ?? 0) > 1 && (
               <span className="text-muted-foreground">
                 {" "}

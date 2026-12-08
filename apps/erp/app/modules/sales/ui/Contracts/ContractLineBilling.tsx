@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -36,7 +37,7 @@ import {
   toast,
   VStack
 } from "@carbon/react";
-import { BILLABLE_REASON_FUNDING_LIMIT, round } from "@carbon/utils";
+import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {
@@ -47,6 +48,7 @@ import {
 } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { Hidden, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
 import type { ProjectCostType } from "~/modules/projects/projects.models";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
@@ -63,7 +65,6 @@ import {
   ContractLineBillingFields,
   useBillingMethodLabels
 } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import ContractRateCeilings, {
   type CeilingPool,
   type ContractRateCeiling
@@ -351,17 +352,14 @@ function ContractLineBillableItems({
                     {formatQuantity(Number(item.quantity))}
                   </Td>
                   <Td className="text-right whitespace-nowrap">
-                    <ContractMoney
+                    <Money
                       value={item.unitPrice}
-                      currencyCode={currencyCode}
+                      currency={currencyCode}
                       rate
                     />
                   </Td>
                   <Td className="text-right whitespace-nowrap">
-                    <ContractMoney
-                      value={item.amount}
-                      currencyCode={currencyCode}
-                    />
+                    <Money value={item.amount} currency={currencyCode} />
                   </Td>
                   <Td>
                     <BillableItemStatus status={item.status} />

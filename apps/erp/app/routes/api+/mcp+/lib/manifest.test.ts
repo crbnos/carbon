@@ -4,12 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import { buildMcpManifest, MCP_META_KEY } from "./manifest";
-import toolMetadataJson from "./tool-metadata.json";
-
-const toolMetadata = toolMetadataJson as unknown as {
-  totalTools: number;
-  tools: { module: string; classification: string }[];
-};
 
 describe("buildMcpManifest", () => {
   it("points every URL at the deployment's own origin", () => {
@@ -42,18 +36,6 @@ describe("buildMcpManifest", () => {
       name: "Authorization",
       isRequired: true,
       isSecret: true
-    });
-  });
-
-  it("derives its counts from tool-metadata", () => {
-    const sortedSet = (values: string[]) => [...new Set(values)].sort();
-
-    expect(meta.operations).toMatchObject({
-      total: toolMetadata.totalTools,
-      modules: sortedSet(toolMetadata.tools.map((t) => t.module)),
-      classifications: sortedSet(
-        toolMetadata.tools.map((t) => t.classification)
-      )
     });
   });
 

@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ServiceTimeRow, ServiceTimeRowJob } from "@carbon/utils";
+import type {
+  ServiceTimeRow,
+  ServiceTimeRowJob
+} from "@carbon/utils/service-job";
 import { useMemo } from "react";
 import { useChargeNumbers } from "~/components/Form";
 import { useLocations } from "~/components/Form/Location";

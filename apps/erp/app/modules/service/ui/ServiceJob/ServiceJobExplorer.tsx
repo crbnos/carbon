@@ -20,7 +20,8 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { isServiceJobLocked } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { flushSync } from "react-dom";
@@ -39,13 +40,15 @@ import {
 } from "react-icons/lu";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import { LevelLine } from "~/components/TreeView";
 import {
   useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
   useQuantityFormatter,
-  useRouteData
+  useRouteData,
+  useBaseCurrency
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { MethodItemType } from "~/modules/shared/types";
@@ -97,7 +100,8 @@ export function ServiceJobExplorer({
   const job = routeData?.job;
   const permissions = usePermissions();
   const canUpdate =
-    permissions.can("update", "service") && !isServiceJobLocked(job?.status);
+    permissions.has({ "service.jobs": "Edit" }) &&
+    !isServiceJobLocked(job?.status);
   // Only a Billable job has an estimate, and a Sent or Accepted one is fixed.
   const canEditEstimate =
     canUpdate &&
@@ -238,9 +242,17 @@ function ServiceJobExplorerItem({
     getLabel(child).toLowerCase().includes(filterText.toLowerCase())
   );
 
+  // Every section's Add reads the same: these two need an id of their own.
+  const testId =
+    node.key === "estimate"
+      ? getTestId("action", "serviceJob.addEstimateLine")
+      : node.key === "time"
+        ? getTestId("action", "serviceJob.logTime")
+        : undefined;
   const addButton = (
     <IconButton
       aria-label={t`Add`}
+      data-testid={testId}
       size="sm"
       variant="ghost"
       icon={<LuCirclePlus />}
@@ -356,11 +368,11 @@ function ServiceJobExplorerChildItem({
   const [items] = useItems();
   const permissions = usePermissions();
   const formatQuantity = useQuantityFormatter();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatRate = useCurrencyFormatter({ rate: true });
   const editLink = getEditLink(jobId, child);
   const link = editLink ?? getItemLink(child, items);
-  const canDelete = isEditable && permissions.can("delete", "service");
+  const canDelete = isEditable && permissions.has({ "service.jobs": "Full" });
 
   const amount = getChildAmount(child);
   const costSource = getCostSource(child);
@@ -396,7 +408,7 @@ function ServiceJobExplorerChildItem({
       )}
       {amount !== null && (
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {formatMoney.format(amount)}
+          <Money value={amount} currency={baseCurrency} />
         </span>
       )}
     </div>

@@ -4,6 +4,7 @@
 
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { useLoaderQuery } from "@carbon/query";
 import { Avatar, HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
@@ -12,7 +13,6 @@ import { useCompanySettings, useDrawerItem } from "~/hooks";
 import type { getCustomerContacts } from "~/modules/sales/sales.service";
 import type { CustomerContact as CustomerContactType } from "~/modules/sales/types";
 import CustomerContactForm from "~/modules/sales/ui/Customer/CustomerContactForm";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
 
@@ -29,6 +29,8 @@ type CustomerContactSelectProps = Omit<
   warnIfNoEmail?: boolean;
   /** Called when the "selected contact has no email" state changes. */
   onMissingEmailChange?: (missing: boolean) => void;
+  /** Builds a note shown under the field, e.g. who an email goes to. */
+  emailNotice?: (contactName: string) => string;
 };
 
 const CustomerContactPreview = (
@@ -53,6 +55,7 @@ const CustomerContact = ({
   customer,
   warnIfNoEmail,
   onMissingEmailChange,
+  emailNotice,
   ...props
 }: CustomerContactSelectProps) => {
   const { t } = useLingui();
@@ -110,6 +113,13 @@ const CustomerContact = ({
       {missingEmail && (
         <p className="text-sm text-destructive">
           {t`This contact has no email address.`}
+        </p>
+      )}
+      {emailNotice && selected && !missingEmail && (
+        <p className="text-sm text-muted-foreground">
+          {emailNotice(
+            selected.contact?.fullName || selected.contact?.email || ""
+          )}
         </p>
       )}
       {create.item !== null && (

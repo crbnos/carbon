@@ -7,7 +7,7 @@
 // purpose — `Avatar` renders on every page, and importing the renderer would
 // pull its style chunks and hooks into every bundle, client and server.
 
-import type { GeneratedAvatarStyle } from "@carbon/utils";
+import type { GeneratedAvatarStyle } from "@carbon/utils/avatar";
 
 /**
  * Bump when the same value would draw a different picture: a DiceBear

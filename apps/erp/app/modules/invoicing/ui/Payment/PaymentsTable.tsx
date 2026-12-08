@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -33,8 +34,9 @@ import {
 } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions } from "~/hooks";
+import { useBaseCurrency, useCurrencyFormatter, usePermissions } from "~/hooks";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { paymentStatus, paymentType } from "../../invoicing.models";
@@ -53,7 +55,8 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const navigate = useNavigate();
-  const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
+  const baseFormatter = useCurrencyFormatter({ currency: baseCurrency });
   const [customers] = useCustomers();
   const [suppliers] = useSuppliers();
   const deleteModal = useDisclosure();
@@ -83,7 +86,8 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
           disabled={
-            row.status !== "Draft" || !permissions.can("delete", "invoicing")
+            row.status !== "Draft" ||
+            !permissions.has({ "invoicing.payments": "Full" })
           }
           onClick={() => {
             setSelectedPayment(row);
@@ -168,16 +172,21 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
       {
         accessorKey: "totalAmount",
         header: t`Total`,
-        cell: (item) => (
-          <span className="tabular-nums">
-            {currencyFormatter.format(item.getValue<number>())}
-          </span>
+        // In the payment's own currency; the total converts each row to base,
+        // since amounts in different currencies cannot be added.
+        cell: ({ row }) => (
+          <Money
+            value={row.original.totalAmount}
+            currency={row.original.currencyCode}
+          />
         ),
         meta: {
           mobile: "P2",
           icon: <LuCoins />,
           renderTotal: true,
-          formatter: currencyFormatter.format
+          totalValue: (row) => toBaseAmount(row.totalAmount, row.exchangeRate),
+          totalCurrency: baseCurrency,
+          formatter: baseFormatter.format
         }
       },
       {
@@ -208,7 +217,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
         cell: ({ row }) => row.original.reference ?? null
       }
     ],
-    [t, currencyFormatter, customers, suppliers]
+    [t, baseCurrency, baseFormatter, customers, suppliers]
   );
 
   return (
@@ -223,7 +232,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           reference: false
         }}
         primaryAction={
-          permissions.can("create", "invoicing") && (
+          permissions.has({ "invoicing.payments": "Create" }) && (
             <New label={t`Payment`} to={path.to.paymentNew} />
           )
         }

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, RATE_LIMIT, success } from "@carbon/auth";
-import { makeAuthSession, requirePermissions } from "@carbon/auth/auth.server";
+import { authorize, makeAuthSession } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { verifyTotpChallenge } from "@carbon/auth/mfa.server";
 import {
@@ -11,14 +11,14 @@ import {
   setAuthSession
 } from "@carbon/auth/session.server";
 import { Ratelimit, redis } from "@carbon/kv";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { sendMfaEnabledEmail } from "~/services/mfa-email.server";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  await requirePermissions(request, {});
+  await authorize(request);
   const authSession = await requireAuthSession(request);
 
   const ip = getClientIp(request) ?? "127.0.0.1";

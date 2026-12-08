@@ -4,7 +4,7 @@
 
 import { openai } from "@ai-sdk/openai";
 import { getLogger } from "@carbon/logger";
-import { openAiCategorizationModel } from "@carbon/utils";
+import { openAiCategorizationModel } from "@carbon/utils/llm";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type {

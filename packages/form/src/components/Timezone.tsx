@@ -7,7 +7,7 @@ import {
   getTimezoneDisplayName,
   getTimezones,
   type TimezoneGroup
-} from "@carbon/utils";
+} from "@carbon/utils/geo";
 import { useMemo } from "react";
 import type { ComboboxProps } from "./Combobox";
 import Combobox from "./Combobox";

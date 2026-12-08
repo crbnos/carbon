@@ -483,10 +483,10 @@ async function copyOperationChildren(
   await ctx.client.query(
     `INSERT INTO "jobOperationStep"
        ("name", "required", "sortOrder", "type", "unitOfMeasureCode",
-        "minValue", "maxValue", "listValues", "fileTypes", "description",
+        "minValue", "maxValue", "listValues", "photoCaptures", "fileTypes", "description",
         "operationId", "companyId", "createdBy")
      SELECT ps."name", ps."required", ps."sortOrder", ps."type", ps."unitOfMeasureCode",
-            ps."minValue", ps."maxValue", ps."listValues", ps."fileTypes", ps."description",
+            ps."minValue", ps."maxValue", ps."listValues", ps."photoCaptures", ps."fileTypes", ps."description",
             $2, $3, $4
      FROM "procedureStep" ps
      WHERE ps."procedureId" = $1 AND ps."companyId" = $3

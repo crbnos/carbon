@@ -2,19 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// PDF *reading*: text extraction, metadata, page rasterisation. Generation
+// PDF *reading*: text extraction and page rasterisation. Generation
 // (react-pdf templates) is a document concern and lives in @carbon/documents.
 //
 // Built on unpdf, which ships a serverless PDF.js build with the worker
 // inlined — so this runs identically in Node, Deno edge functions, and
 // Workers with no worker-file plumbing. Browser *rendering* is separate:
 // react-pdf carries its own PDF.js instance, registered via `./worker`.
-import {
-  definePDFJSModule,
-  extractText,
-  getDocumentProxy,
-  getMeta
-} from "unpdf";
+import { definePDFJSModule, extractText, getDocumentProxy } from "unpdf";
 
 export const PDF_CONTENT_TYPE = "application/pdf";
 
@@ -59,13 +54,6 @@ export async function extractPdfText(
   };
 }
 
-/** Per-page text, without separators. */
-export async function extractPdfPages(data: PdfBytes): Promise<string[]> {
-  await configured();
-  const { text } = await extractText(toBytes(data));
-  return text;
-}
-
 /**
  * Fully release a document opened with `openPdf`. `cleanup()` only frees page
  * resources — the loading task (transport, worker port) must be destroyed or
@@ -80,15 +68,6 @@ export async function closePdf(pdf: {
   ).loadingTask.destroy();
 }
 
-export async function getPdfPageCount(data: PdfBytes): Promise<number> {
-  const pdf = await openPdf(data);
-  try {
-    return pdf.numPages;
-  } finally {
-    await closePdf(pdf);
-  }
-}
-
 /**
  * Open a document for page-level work (rendering with overlays, custom
  * iteration). Caller owns it: `await closePdf(pdf)` when done.
@@ -96,13 +75,4 @@ export async function getPdfPageCount(data: PdfBytes): Promise<number> {
 export async function openPdf(data: PdfBytes) {
   await configured();
   return getDocumentProxy(toBytes(data));
-}
-
-/** Document info dictionary (Title, Author, CreationDate as Date, …). */
-export async function getPdfMeta(
-  data: PdfBytes
-): Promise<Record<string, unknown>> {
-  await configured();
-  const { info } = await getMeta(toBytes(data), { parseDates: true });
-  return info;
 }

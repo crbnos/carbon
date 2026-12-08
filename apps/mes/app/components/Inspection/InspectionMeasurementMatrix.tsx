@@ -26,7 +26,7 @@ import {
   ToggleGroupItem,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
@@ -42,7 +42,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { MutableRefObject, ReactNode } from "react";
 import {
@@ -65,15 +65,18 @@ import type {
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { path } from "#/utils/path";
 import InspectionGaugePicker from "./InspectionGaugePicker";
+import { FAIL_TONE, PASS_TONE } from "./PassFail";
 
 const logger = getLogger("mes", "inspection");
 
-// A cell save's response payload (the measurement action returns it so the
-// matrix can update without a revalidation roundtrip). Same contract as the
-// ERP quality module's InspectionMeasurementGrid.
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * matrix can update without a revalidation roundtrip). Same contract as the
+ * ERP quality module's InspectionMeasurementGrid.
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -87,9 +90,11 @@ export type MeasurementSaveResult = {
 
 type Verdict = "Pending" | "Passed" | "Failed";
 
-// Synthetic feature id for the single pass/fail row shown when the lot has no
-// inspection document. Its cells write the sample's status directly (via the
-// sample route) rather than a per-feature measurement.
+/**
+ * Synthetic feature id for the single pass/fail row shown when the lot has no
+ * inspection document. Its cells write the sample's status directly (via the
+ * sample route) rather than a per-feature measurement.
+ */
 export const OVERALL_ROW_ID = "__overall__";
 
 // Mirrors RECENT_INSPECTION_GAUGE_LIMIT in packages/database/src/quality.ts
@@ -1498,7 +1503,7 @@ const InspectionMeasurementMatrix = ({
                       {characteristicHeader(characteristic)}
                       {hasFeatures ? (
                         // The click must not toggle the active column.
-                        // biome-ignore lint/a11y/noStaticElementInteractions: only stops the gauge picker's clicks from toggling the column; the picker inside is the control
+                        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops the gauge picker's clicks from toggling the column; the picker inside is the control
                         <div
                           className="-mx-3 -mb-2 mt-2 min-w-0 border-t border-border [&>*]:min-w-0"
                           onClick={(event) => event.stopPropagation()}
@@ -1622,7 +1627,7 @@ const InspectionMeasurementMatrix = ({
                       {hasFeatures ? (
                         // Phones: the gauge sits under the characteristic.
                         // The click must not toggle the active row.
-                        // biome-ignore lint/a11y/noStaticElementInteractions: only stops the gauge picker's clicks from toggling the row; the picker inside is the control
+                        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops the gauge picker's clicks from toggling the row; the picker inside is the control
                         <div
                           className="-mx-2 -mb-2 mt-2 hidden min-w-0 border-t border-border max-md:block [&>*]:min-w-0"
                           onClick={(event) => event.stopPropagation()}
@@ -1838,7 +1843,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center border-r border-border transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Passed"
-            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+            ? PASS_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >
@@ -1854,7 +1859,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Failed"
-            ? "bg-red-500/15 text-red-600 dark:text-red-400"
+            ? FAIL_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >

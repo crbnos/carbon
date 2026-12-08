@@ -3,12 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DOMAIN, getCookieDomain } from "@carbon/auth";
-import type { ModePreference } from "@carbon/utils";
-import {
-  getModeFromCookies,
-  getUiScaleFromCookies,
-  MODE_COOKIE
-} from "@carbon/utils";
+import { getModeFromCookies, MODE_COOKIE } from "@carbon/utils/mode";
+import type { ModePreference } from "@carbon/utils/types";
+import { getUiScaleFromCookies } from "@carbon/utils/ui-scale";
 import * as cookie from "cookie";
 
 /** `mode` is what to render; `modePreference` is what the user chose. */

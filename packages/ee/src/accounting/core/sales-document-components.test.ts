@@ -2,13 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { EPSILON, round } from "@carbon/utils";
+import { EPSILON, round } from "@carbon/database/precision";
 import { describe, expect, it } from "vitest";
 import { SalesInvoiceSchema } from "./models";
 import {
   assertNoAssetDisposalComponents,
   buildSalesDocumentComponents,
-  hasRevenueComponent,
   hasSalesRevenueComponent,
   hasServiceRevenueComponent,
   isRevenueComponent,
@@ -83,6 +82,8 @@ function fixture() {
         addOnCost: 20,
         nonTaxableAddOnCost: 3,
         taxPercent: 0.1,
+        taxCodeId: null as string | null,
+        taxesShipping: false,
         lineAmount: 100
       }
     ]
@@ -237,6 +238,101 @@ describe("buildSalesDocumentComponents", () => {
       itemId: "item"
     });
     expect(result.totalAmount).toBe(17.6);
+  });
+
+  it("taxes header shipping at the line's rate when its code taxes shipping", () => {
+    const source = fixture();
+    source.lines[0] = {
+      ...source.lines[0]!,
+      taxCodeId: "uk20",
+      taxesShipping: true
+    };
+    // The view adds 5 × 10% of header shipping tax.
+    source.totalTax = 13.5;
+    source.totalAmount = 151.5;
+    source.balance = 151.5;
+    const result = build(source);
+    expect(
+      result.components.find((c) => c.kind === "HeaderShipping")
+    ).toMatchObject({
+      id: "invoice:HeaderShipping",
+      taxCodeId: "uk20",
+      taxPercent: 0.1,
+      netAmount: 4,
+      taxAmount: 0.4
+    });
+    expect(result.totalTax).toBe(10.8);
+    expect(
+      round(
+        result.components.reduce((t, c) => t + c.taxAmount, 0),
+        2
+      )
+    ).toBe(10.8);
+  });
+
+  it("sends a non-taxable add-on with no tax code, whatever the line's", () => {
+    const source = fixture();
+    source.lines[0] = { ...source.lines[0]!, taxCodeId: "uk20" };
+    const components = build(source).components;
+    expect(
+      components.find((c) => c.kind === "NonTaxableAddOn")?.taxCodeId
+    ).toBeNull();
+    expect(components.find((c) => c.kind === "Merchandise")?.taxCodeId).toBe(
+      "uk20"
+    );
+  });
+
+  it("splits header shipping into a taxed and an untaxed share by line", () => {
+    const source = fixture();
+    source.currencyCode = "USD";
+    source.exchangeRate = 1;
+    source.headerShippingCost = 10;
+    const plain = {
+      ...source.lines[0]!,
+      convertedUnitPrice: 100,
+      shippingCost: 0,
+      addOnCost: 0,
+      nonTaxableAddOnCost: 0
+    };
+    source.lines = [
+      {
+        ...plain,
+        id: "a",
+        taxPercent: 0.2,
+        taxCodeId: "a",
+        taxesShipping: true
+      },
+      {
+        ...plain,
+        id: "b",
+        taxPercent: 0.1,
+        taxCodeId: "b",
+        taxesShipping: false
+      }
+    ];
+    source.subtotal = 200;
+    source.totalTax = 31;
+    source.totalAmount = 241;
+    source.balance = 241;
+    const header = build(source).components.filter(
+      (c) => c.kind === "HeaderShipping"
+    );
+    expect(header).toEqual([
+      expect.objectContaining({
+        id: "invoice:HeaderShipping",
+        taxCodeId: "a",
+        taxPercent: 0.2,
+        netAmount: 5,
+        taxAmount: 1
+      }),
+      expect.objectContaining({
+        id: "invoice:HeaderShipping:1",
+        taxCodeId: null,
+        taxPercent: 0,
+        netAmount: 5,
+        taxAmount: 0
+      })
+    ]);
   });
 
   it("exports a zero-weight header charge once with its invoice identity", () => {
@@ -751,7 +847,8 @@ describe("fixed-asset disposal components", () => {
     unitAmount: 5000,
     netAmount: 5000,
     taxPercent: 0,
-    taxAmount: 0
+    taxAmount: 0,
+    taxCodeId: null
   };
   const partComponent = {
     ...assetComponent,
@@ -776,8 +873,6 @@ describe("fixed-asset disposal components", () => {
   it("does not count a disposal as revenue", () => {
     expect(isRevenueComponent(assetComponent)).toBe(false);
     expect(isRevenueComponent(partComponent)).toBe(true);
-    expect(hasRevenueComponent([assetComponent])).toBe(false);
-    expect(hasRevenueComponent([assetComponent, partComponent])).toBe(true);
   });
 
   it("refuses a document carrying a disposal, naming the line", () => {
@@ -896,56 +991,4 @@ describe("document rounding residual distribution", () => {
       }
     }
   );
-
-  // Mixed-sign invariant guard (CodeRabbit, #1599). The distributor could place
-  // a residual unit on a component whose sign it then reversed — a negative tax
-  // against positive revenue. That is pinned directly, red-to-green, by
-  // "never reverses a part's sign" in shared/precision.test.ts. This case is the
-  // integration guard: it does NOT by itself reproduce the flip (these numbers
-  // yield a surplus, not the deficit the flip needs), it asserts the invariant
-  // holds for a credit line sitting alongside a positive one.
-  it("never emits a tax whose sign contradicts its own net", () => {
-    const source = {
-      ...fixture(),
-      currencyCode: "USD",
-      exchangeRate: 1,
-      headerShippingCost: 0,
-      lines: [{ credit: -0.4 }, { credit: -0.4 }, { credit: 0.0143 }].map(
-        (row, index) => ({
-          ...fixture().lines[0]!,
-          id: `l${index}`,
-          quantity: 1,
-          unitPrice: row.credit,
-          convertedUnitPrice: row.credit,
-          shippingCost: 0,
-          addOnCost: 0,
-          nonTaxableAddOnCost: 0,
-          taxPercent: 0.07
-        })
-      )
-    };
-    const subtotal = round(-0.4 - 0.4 + 0.0143);
-    const totalTax = round(subtotal * 0.07);
-    const document = build({
-      ...source,
-      subtotal,
-      totalTax,
-      totalAmount: round(subtotal + totalTax),
-      balance: round(subtotal + totalTax)
-    } as ReturnType<typeof fixture>);
-
-    for (const component of document.components) {
-      if (component.taxAmount !== 0 && component.netAmount !== 0) {
-        expect(Math.sign(component.taxAmount)).toBe(
-          Math.sign(component.netAmount)
-        );
-      }
-    }
-    expect(
-      round(
-        document.components.reduce((sum, c) => sum + c.taxAmount, 0),
-        document.decimalPlaces
-      )
-    ).toBe(document.totalTax);
-  });
 });

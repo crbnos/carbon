@@ -30,41 +30,17 @@ OpenClaw runtime (heartbeat · webhooks · cron · sandbox · SQLite)
 
 ## Grooming Contract — questions die here, not in the loop
 
-The conductor loop is unattended: it cannot ask a human anything. Every
-question that would stall a build must be answered **on the issue, at grooming
-time**, and the answers folded into the binding body. HIL development is what
-we are avoiding — the loop either builds or returns; it never waits on a person.
+The conductor loop is unattended: it cannot ask a human anything. Every question that would stall a build must be answered **on the issue, at grooming time**, and the answers folded into the binding body. HIL development is what we are avoiding — the loop either builds or returns; it never waits on a person.
 
 **Pre-dispatch gate.** Before synthesizing a binding and dispatching, verify:
 
-1. **Every acceptance criterion is checked against the current code.** If a
-   criterion's premise doesn't match the code (the described mechanism doesn't
-   exist), or it encodes a product decision no agent can make (default values,
-   intentional behavior changes), post the question as an issue comment, label
-   `agent:needs-grooming`, and do **not** dispatch.
-2. **The repro is confirmed or statically verifiable.** A bug report whose
-   mechanism can't be found in the code needs a human-confirmed repro
-   (screenshot, steps) on the issue first.
-3. **Each criterion has a plausible proof method** — unit test, browser check,
-   or CLI. If browser proof would require heavy test data, either write the
-   data recipe into the binding body (which records/seeds to use, step by
-   step) or state explicitly that the criterion is *expected to ship
-   unverified* for human verification.
-4. **The binding body carries all grooming answers** — resolved questions,
-   repro steps, test-data hints, precedent pointers. The harness feeds it to
-   the doer, judge, and behavior gate.
-5. **The binding is loop-sized: at most ~8 acceptance criteria.** The harness
-   now chunks internally (its planner decomposes any >2-criteria binding into
-   small tasks, each with its own doer session, judge review, and checkpoint
-   commit), so moderate bindings are safe to dispatch as-is. But a binding
-   whose criteria span multiple modules or need >6 tasks is an epic wearing a
-   binding's clothes (#1031: 13 criteria) — label `agent:needs-decomposition`,
-   propose the split, and dispatch the pieces as separate issues.
+1. **Every acceptance criterion is checked against the current code.** If a criterion's premise doesn't match the code (the described mechanism doesn't exist), or it encodes a product decision no agent can make (default values, intentional behavior changes), post the question as an issue comment, label `agent:needs-grooming`, and do **not** dispatch.
+2. **The repro is confirmed or statically verifiable.** A bug report whose mechanism can't be found in the code needs a human-confirmed repro (screenshot, steps) on the issue first.
+3. **Each criterion has a plausible proof method** — unit test, browser check, or CLI. If browser proof would require heavy test data, either write the data recipe into the binding body (which records/seeds to use, step by step) or state explicitly that the criterion is _expected to ship unverified_ for human verification.
+4. **The binding body carries all grooming answers** — resolved questions, repro steps, test-data hints, precedent pointers. The harness feeds it to the doer, judge, and behavior gate.
+5. **The binding is loop-sized: at most ~8 acceptance criteria.** The harness now chunks internally (its planner decomposes any >2-criteria binding into small tasks, each with its own doer session, judge review, and checkpoint commit), so moderate bindings are safe to dispatch as-is. But a binding whose criteria span multiple modules or need >6 tasks is an epic wearing a binding's clothes (#1031: 13 criteria) — label `agent:needs-decomposition`, propose the split, and dispatch the pieces as separate issues.
 
-**After a run**, any `questions` in `outcome.json` (disputed criteria, doer
-assumptions) get posted to the issue. A human answers; the next grooming pass
-folds the answers into the spec **before** any re-dispatch — the same question
-must never block two runs.
+**After a run**, any `questions` in `outcome.json` (disputed criteria, doer assumptions) get posted to the issue. A human answers; the next grooming pass folds the answers into the spec **before** any re-dispatch — the same question must never block two runs.
 
 ## Key Contracts
 
@@ -83,7 +59,7 @@ crbn up --minimal --run 'pnpm --filter @carbon/harness loop <binding-path> --cwd
 ### Outcome handling — the orchestrator's contract
 
 | `outcome.json` | What it means | Orchestrator action |
-|---|---|---|
+| --- | --- | --- |
 | `state: shipped`, no `unverified` | Fully proven, PR open | Comment PR link on issue, drop `agent:working` |
 | `state: shipped` + `unverified` | Work kept & judge-approved; behavior proof was impossible (test data, environment). PR is a **draft** labeled `agent:needs-verification` | Comment PR link + the `unverified` gaps on the issue; label issue `agent:needs-verification`, **not** `agent:blocked` |
 | `state: plateau/blocked/error` + `prUrl` | Partial salvage draft PR (`[partial]`, `Related to #<n>`) — committed work survived | Comment PR link + reason; label `agent:blocked`; the branch/PR carry the work forward |
@@ -95,29 +71,18 @@ crbn up --minimal --run 'pnpm --filter @carbon/harness loop <binding-path> --cwd
 
 ### Crash Recovery — a mechanical protocol, no judgment required
 
-The harness commits and pushes every doer pass to `loop/<id>` as it goes, so a
-dead PID loses at most one uncommitted edit. When a lease is stale (process
-dead, no `outcome.json`):
+The harness commits and pushes every doer pass to `loop/<id>` as it goes, so a dead PID loses at most one uncommitted edit. When a lease is stale (process dead, no `outcome.json`):
 
-1. **Never delete the branch.** GC may remove the *worktree* and Docker
-   volumes; branches on origin (`loop/<id>`, `loop-rescue/<id>/*`) are the
-   work — they stay until their PR closes.
+1. **Never delete the branch.** GC may remove the _worktree_ and Docker volumes; branches on origin (`loop/<id>`, `loop-rescue/<id>/*`) are the work — they stay until their PR closes.
 2. Check origin: `git ls-remote origin "refs/heads/loop/<id>"`.
-   - **Branch exists** → re-dispatch the SAME binding in a worktree based on
-     it: `crbn new loop/<id> --base origin/loop/<id> --yes`, then
-     `git merge origin/main` (always merge before starting), then the normal
-     harness command. The loop re-plans, sees the committed progress, and
-     continues from where it died. `openPr` is idempotent — same branch, same PR.
+   - **Branch exists** → re-dispatch the SAME binding in a worktree based on it: `crbn new loop/<id> --base origin/loop/<id> --yes`, then `git merge origin/main` (always merge before starting), then the normal harness command. The loop re-plans, sees the committed progress, and continues from where it died. `openPr` is idempotent — same branch, same PR.
    - **No branch** → nothing was produced; re-dispatch fresh (base `origin/main`).
-3. Before re-dispatching after a second consecutive crash, capture evidence
-   instead of retrying blind: post the tail (~50 lines) of the dispatch
-   process's stdout/stderr and `.ai/runs/<id>/run.log.jsonl` (if the worktree
-   survives) as an issue comment, label `agent:blocked`.
+3. Before re-dispatching after a second consecutive crash, capture evidence instead of retrying blind: post the tail (~50 lines) of the dispatch process's stdout/stderr and `.ai/runs/<id>/run.log.jsonl` (if the worktree survives) as an issue comment, label `agent:blocked`.
 
 ### Agent Labels
 
 | Label | Meaning |
-|-------|---------|
+| --- | --- |
 | `agent:working` | Build in flight (lease held) |
 | `agent:groomed` | Spec proposed, ready to assign |
 | `agent:needs-decomposition` | Epic-sized, breakdown proposed |

@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import {
@@ -22,7 +23,7 @@ import { path } from "~/utils/path";
  */
 export async function action(args: ActionFunctionArgs) {
   const intent = (await args.request.clone().formData()).get("intent");
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
 
   if (intent === "request") {
     const input = await validator(
@@ -33,12 +34,18 @@ export async function action(args: ActionFunctionArgs) {
     const result = await api.purchasing.requestPurchaseOrderForceDelete({
       purchaseOrderId: orderId,
       reason: input.data.reason,
-      confirmation: input.data.confirmation
+      confirmation: input.data.confirmation,
+      approverId: input.data.approverId
     });
+    if (result.data?.status === "Executed") {
+      return respond(args.request, result).redirect(path.to.purchaseOrders, {
+        message: `${result.data.purchaseOrderReadableId} was force deleted`
+      });
+    }
     return respond(args.request, result).redirect(
       path.to.purchaseOrderDetails(orderId),
       {
-        message: "Force delete requested. Another Admin must approve it."
+        message: "Force delete requested. It waits for an Admin's approval."
       }
     );
   }

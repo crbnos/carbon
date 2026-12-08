@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { getErrorMessage, groupBy, indexByMapped } from "@carbon/utils";
+import { indexByMapped } from "@carbon/utils/arrays";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { groupBy } from "@carbon/utils/object";
 import { sql } from "kysely";
 import { z } from "zod";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";
@@ -21,7 +23,7 @@ const isEmbeddedTable = (table: string): table is EmbeddedTable =>
 /** The `embedding` edge function's batch limit. */
 const MAX_TEXTS_PER_CALL = 100;
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point
+// oxlint-disable-next-line no-control-regex -- stripping control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F]/g;
 
 /** The edge function's own sanitizing: text it would refuse as empty is

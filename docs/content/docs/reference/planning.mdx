@@ -46,7 +46,7 @@ An item's **<Term>replenishment system</Term>** determines where its shortage ap
 
 ## Reading the grid
 
-Each row is an item at the location. **Stock Availability** draws the projected stock for every planning week as one strip; the CSV export keeps a column per week. Weeks are numbered from today ("Present Week", "Week 2", …); to number them by calendar week of the year instead ("Week 44", "Week 45", …), turn on **Settings → Planning → Calendar Weeks**. That setting also numbers the weeks in Demand Forecasts. **1st Negative On Hand** is the first week the projection goes below zero. **Latest Order Date** is the date you must order by to receive in time (the required date less the lead time); it turns red once it has passed. Open a row to see the order drawer.
+Each row is an item at the location. **Stock Availability** draws the projected stock for every planning week as one strip; the CSV export keeps a column per week. Weeks are numbered from today ("Present Week", "Week 2", …); to number them by calendar week of the year instead ("Week 44", "Week 45", …), turn on **Settings → Planning → Calendar Weeks**. That setting also numbers the weeks in Demand Forecasts. **1st Negative On Hand** is the first week the projection goes below zero. **Latest Order Date** is the date you must order by to receive in time (the required date less the lead time); it turns red once it has passed. Both date columns take a date range filter, so you can list what must be ordered this month. Open a row to see the order drawer.
 
 ## Planning actions
 
@@ -58,6 +58,7 @@ Every MRP run leaves a worklist on the planning pages. Each row's **Actions** co
 | **Expedite** / **Defer** | an open PO line or job | Moves the required date (PO line) or the due date (job) to the suggested date. |
 | **Increase** / **Decrease** | an open PO line or job | Sets the line's purchase quantity, or the job's quantity, to the suggested quantity. |
 | **Cancel** | an open PO line or job | Deletes the PO line, or cancels the job, when nothing needs it. |
+| **Overdue** | an open PO line or job | Nothing to apply: the order is overdue and still needed. **Review** opens the order so you can chase it. |
 | **Transfer** | none yet | **Create transfer** makes a Draft project stock transfer from common stock to the project. See [projects with project stock](#projects-with-project-stock). |
 
 **Apply** is offered only while the target can still change from planning: a PO at **"Draft"** or **"Planned"**, a job at **"Draft"** or **"Planned"**. A PO that has been sent or is in approval, a job on the floor, or a PO line whose date the supplier has promised shows **Review** instead, and you make the change on the order itself. Select several rows and choose **Apply Suggested Changes** to apply every open action on them at once. Apply writes the suggestion as it is at that moment: if an MRP run refreshed the action after the page loaded, the refreshed quantity or date is what lands. A job that had no deadline gets a **Soft Deadline** with its new date. Cancelling a PO line deletes it, so it needs the purchasing delete permission.
@@ -76,6 +77,42 @@ The drawer shows the item's suggested orders — the same Order or Make suggesti
 
 A suggested order's **Start By** (**Order By** for a purchase) and **Due Date** stay one lead time apart: change either one and the other follows. A Start By that has already passed is red and has a **Reschedule from today** button, which moves the order to start today and be due a lead time later. A rescheduled job stays **ASAP**, so late work keeps its place at the front of the queue; typing a date yourself makes it a **Soft Deadline**. **Make** and **Order** never create an order that starts in the past: they create the others and leave the late ones in the drawer, as you edited them, with a message to reschedule them. The grid's bulk **Create Jobs** and **Order Items** do the same. When you order only part of a week's suggestion (you removed or lowered a row, or a late one was refused), the rest stays a suggestion for that week.
 
+## Planned orders
+
+A <Term id="planned-order">planned order</Term> is new supply that MRP keeps from one run to the next: one job to make or one purchase to buy, for one item at one location and week. It is not a document. A week's **Order** or **Make** action is the sum of its planned orders, and the drawer offers one suggested order for each of them. A Make planned order also explodes to its components in the same run, so its lot size and scrap reach the parts before any job exists.
+
+MRP makes planned orders only for common stock, for an item with planning settings at the location. A project's own row, a superseded item and an item that a bill of materials builds as Make to Order keep the plain suggestions described above.
+
+| Status | Meaning |
+| --- | --- |
+| **"Planned"** | MRP's own. Each run can change its quantity and dates, or delete it. |
+| **"Firm"** | A person holds it. MRP keeps its quantity and dates, still counts it as supply, and raises an action (Expedite, Defer, Increase, Decrease, Cancel) when it disagrees. |
+| **"Converted"** | A job or PO line now stands for it. Make changes on that document. |
+
+### Firm, Unfirm and edit
+
+The drawer's **Planned Orders** section, above the suggested orders, lists the item's Planned and Firm orders with their release date, due date and quantity. **Firm** holds an order and **Unfirm** gives it back to MRP. Editing the **Quantity** or **Due Date** also firms the order, so on a Planned order the drawer asks first: "Keep your numbers through plan updates?".
+
+A new due date moves the release date by the same number of days, and it must fall inside the planning weeks. MRP runs again after every change, so the week's Order or Make follows at once. A Make planned order needs Edit on **Production → Material Planning**, a Buy one Edit on **Purchasing → Material Planning**. An action on a planned order always offers **Apply**: it changes the planned order, and a **Cancel** deletes it.
+
+### The planning time fence
+
+The <Term id="planning-time-fence">planning time fence</Term> is a number of calendar days from today. Set **Planning time fence (days)** on the location, and override it on the item's planning tab in the **Planning and Sales** section. An empty item field uses the location's value; 0 means no fence. A Planned order released on or before today plus the fence is held like a Firm one, and the drawer marks it **Fence**.
+
+A new need that would start inside the fence is planned to start at the fence end instead, with its due date moved by the same days. MRP adds an **Expedite** on that planned order to the date it is really needed, never before today, so you decide whether to pull it in. On the next run that order is held, and it covers the need from its due date, so MRP does not plan another one for the same shortfall. A held order that nothing needs any more gets a **Cancel**; MRP never deletes it by itself.
+
+<Callout type="info" title="The time fence is not the planning horizon">
+The [planning horizon](#planning-horizon) only filters what the planning pages show. The time fence changes what MRP does: inside it, MRP holds planned orders still and plans new needs at its end.
+</Callout>
+
+### Ordering converts planned orders
+
+**Make** or **Order** converts the planned orders of the week it orders: each job or PO line created marks the planned order it stands for **"Converted"**. A smaller job or line only reduces its planned order, and the rest stays planned. A larger one also takes the excess off the week's next Planned orders.
+
+A Firm order converts only from its own suggested order, or from a job or line of exactly its quantity. The grid's bulk **Create Jobs** and **Order Items** convert the same way.
+
+<Screenshot label="Production order drawer, Planned Orders section with a Firm order and a Planned order marked Fence" caption="Firm, Unfirm and edit planned orders above the suggested jobs." ratio="wide" />
+
 ## Planning horizon
 
 The **Planning Horizon** column is a date per row: today plus the item's horizon in days. A row shows only the actions and suggested orders due on or before that date, so a long planning window does not bury next week's work. Set the company default in **Settings → Planning → Planning Horizon**, and override it per item on the item's planning tab (**Planning Horizon (Days)**). An item set to 0 shows everything MRP plans, whatever the company default.
@@ -87,6 +124,8 @@ Moving the date in the column widens or narrows that one row for this page view 
 MRP suggests **Expedite** or **Defer** only when an open order lands more than the tolerance away from the date it is needed. The default is 7 days. Set it in **Settings → Planning → Reschedule Tolerance**; 0 suggests a move for any date difference.
 
 Two kinds of open order never get a change suggestion. An order due after the planning window (48 weeks) is outside what the check can judge, so it is left alone rather than offered for Cancel. An order that holds the item's safety stock or reorder point is never Cancelled, Decreased or Deferred; it can still be Expedited when demand needs it earlier.
+
+An order that is already overdue cannot be pulled in, so it is never Expedited. If it is still needed, it gets **Overdue** instead: it is always flagged ASAP and is chased on the order, never applied from planning. The reschedule tolerance does not apply: one day late is past due. An overdue order that is not needed for a while still gets a Defer, and an overdue order that is still **"Planned"** keeps its **Release** instead. An order that is not overdue yet but is due sooner than its lead time away gets no suggestion when it lands late: it cannot be pulled in, so the shortfall becomes a new **Order** or **Make** instead.
 
 ## Planning ownership
 
@@ -144,5 +183,5 @@ Another planner applied the same action after this page loaded. Reload the plann
 The target left Draft / Planned between the page load and Apply (the PO was sent or put in approval, the job was released). The action stays open as Review; make the change on the order.
 
 ### Mechanics
-Actions are rows in `planningAction` (`type` Order / Make / Expedite / Defer / Cancel / Increase / Decrease / Release / Transfer / Borrow; `status` Open / Dismissed / Actioned), written by `generatePlanningActions` after every MRP run as a diff against the previous run. Every planning row and action has a netting segment, `planningSegmentId`: `''` is common, a project id is a project with project stock (`project_planning_segment`). A project segment draws only the common segment's true surplus (on-hand that common demand does not need in the window), as a Transfer action, and only for an item whose `itemPlanning.allowCommonSupplyForProjects` is true (the default; set per location by **Common stock for projects** on the item's planning tab). Applying a Transfer creates a Draft `projectStockTransfer` with `planningActionId` and sets `planningAction.projectStockTransferId`. Purchasing actions, and job Expedite / Defer, apply as one transaction per batch: the claim (Open → Actioned) and the change commit together. Job Increase / Decrease / Cancel run one job at a time through postings with their own transactions, each action claimed right before its own change. Every claim returns the action's suggested quantity and date as they are at the claim, and Apply writes those. A date move on a "No Deadline" job sets `deadlineType` to "Soft Deadline". The horizon is `itemPlanning.planningHorizonDays`, else `companySettings.defaultPlanningHorizonDays`; 0 at either level means no horizon. The tolerance is `companySettings.rescheduleToleranceDays`. The owner ladder is `itemPlanning.responsibleEmployee` → `itemPostingGroupResponsibility` → `location.responsibleEmployee` → `companySettings.defaultResponsibleEmployee`.
+Actions are rows in `planningAction` (`type` Order / Make / Expedite / Defer / Cancel / Increase / Decrease / Overdue / Release / Transfer / Borrow; `status` Open / Dismissed / Actioned), written by `generatePlanningActions` after every MRP run as a diff against the previous run. Every planning row and action has a netting segment, `planningSegmentId`: `''` is common, a project id is a project with project stock (`project_planning_segment`). A project segment draws only the common segment's true surplus (on-hand that common demand does not need in the window), as a Transfer action, and only for an item whose `itemPlanning.allowCommonSupplyForProjects` is true (the default; set per location by **Common stock for projects** on the item's planning tab). Applying a Transfer creates a Draft `projectStockTransfer` with `planningActionId` and sets `planningAction.projectStockTransferId`. Purchasing actions, and job Expedite / Defer, apply as one transaction per batch: the claim (Open → Actioned) and the change commit together. Job Increase / Decrease / Cancel run one job at a time through postings with their own transactions, each action claimed right before its own change. Every claim returns the action's suggested quantity and date as they are at the claim, and Apply writes those. A date move on a "No Deadline" job sets `deadlineType` to "Soft Deadline". The horizon is `itemPlanning.planningHorizonDays`, else `companySettings.defaultPlanningHorizonDays`; 0 at either level means no horizon. The tolerance is `companySettings.rescheduleToleranceDays`. The owner ladder is `itemPlanning.responsibleEmployee` → `itemPostingGroupResponsibility` → `location.responsibleEmployee` → `companySettings.defaultResponsibleEmployee`.
 </AgentContext>

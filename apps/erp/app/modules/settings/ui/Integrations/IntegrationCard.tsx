@@ -25,8 +25,10 @@ import { useEffect } from "react";
 import { LuLock } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
-import { isOAuthPopupResult } from "~/modules/settings/oauth-popup";
+import {
+  getIntegrationError,
+  isOAuthPopupResult
+} from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 import { InstallButton } from "./InstallButton";
 import { InstallModeDialog } from "./InstallModeDialog";
@@ -274,7 +276,7 @@ const StatusBadge = ({
         {status !== "sync-off" && (
           <span
             className={cn(
-              "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
+              "absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full opacity-75",
               ping
             )}
           />

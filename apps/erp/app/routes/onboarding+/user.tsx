@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { destroyAuthSession } from "@carbon/auth/session.server";
 import { ValidatedForm, validationError, validator } from "@carbon/form";
@@ -17,7 +17,8 @@ import {
   PrefetchLink,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -37,11 +38,15 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "user");
 
 export async function loader({ request }: ActionFunctionArgs) {
-  const { userId } = await requirePermissions(request, {
-    // Onboarding acts on the user's own account: a portal-only user may still
-    // create a company of their own.
-    allowPortalAccounts: true
-  });
+  const { userId } = await authorize(
+    request,
+    {},
+    {
+      // Onboarding acts on the user's own account: a portal-only user may
+      // still create a company of their own.
+      allowPortalAccounts: true
+    }
+  );
 
   const user = await getUser(getCarbonServiceRole(), userId);
   if (user.error || !user.data) {
@@ -53,11 +58,15 @@ export async function loader({ request }: ActionFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId } = await requirePermissions(request, {
-    // Onboarding acts on the user's own account: a portal-only user may still
-    // create a company of their own.
-    allowPortalAccounts: true
-  });
+  const { userId } = await authorize(
+    request,
+    {},
+    {
+      // Onboarding acts on the user's own account: a portal-only user may
+      // still create a company of their own.
+      allowPortalAccounts: true
+    }
+  );
 
   const validation = await validator(onboardingUserValidator).validate(
     await request.formData()
@@ -107,6 +116,7 @@ export default function OnboardingUser() {
   return (
     <OnboardingCard>
       <ValidatedForm
+        data-testid={getTestId("form", "onboarding.user")}
         autoComplete="off"
         validator={onboardingUserValidator}
         defaultValues={initialValues}

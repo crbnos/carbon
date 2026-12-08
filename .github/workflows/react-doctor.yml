@@ -1,0 +1,39 @@
+name: React Doctor
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+
+concurrency:
+  group: react-doctor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  react-doctor:
+    runs-on: ubuntu-latest
+    steps:
+      # React Doctor compares against the event's base commit
+      # (`pull_request.base.sha`). GitHub's merge commit is built on main as it
+      # is now, so once main moves on, the files main changed since differ from
+      # that base without being the pull request's changes, and the action
+      # gives up on the comparison and lists every issue in the changed files.
+      # The pull request merged into that same base keeps the two in step.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Merge the pull request into its base
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          git -c user.name=react-doctor -c user.email=react-doctor@localhost \
+            merge --no-ff --no-edit "$HEAD_SHA"
+      - uses: millionco/react-doctor@v2

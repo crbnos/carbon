@@ -14,7 +14,7 @@ function Divider() {
         className="absolute inset-0 opacity-40"
         style={{
           background:
-            "linear-gradient(180deg, transparent 0%, rgba(32,32,32,0.18) 50%, transparent 100%)",
+            "linear-gradient(180deg, transparent 0%, rgba(32,32,32,0.18) 50%, transparent 100%)"
         }}
       />
     </span>
@@ -31,13 +31,23 @@ export function SiteHeader() {
         background: "#F5F5F5",
         borderBottom: "1px solid",
         borderColor: "#E8E8E8",
-        boxShadow: "0 1px 0 0 #fff",
+        boxShadow: "0 1px 0 0 #fff"
       }}
     >
       <div className="w-full max-w-360 mx-auto px-5 min-[476px]:px-8 md:px-5 py-[18px] min-[1000px]:py-0 min-[1000px]:pt-[26px] min-[1000px]:pb-[23px] flex items-center justify-between">
         {/* Logo */}
-        <Link className="shrink-0 flex items-center gap-2.5 no-underline" aria-label="Home" href="/">
-          <img src="/carbon-mark-light.svg" alt="" width={22} height={22} className="block" />
+        <Link
+          className="shrink-0 flex items-center gap-2.5 no-underline"
+          aria-label="Home"
+          href="/"
+        >
+          <img
+            src="/carbon-mark-light.svg"
+            alt=""
+            width={22}
+            height={22}
+            className="block"
+          />
           <span className="hidden min-[480px]:inline text-ink-ui text-ed-16 font-semi tracking-[0.16px]">
             Carbon
           </span>
@@ -65,7 +75,9 @@ export function SiteHeader() {
                       <span
                         aria-hidden="true"
                         className={`pointer-events-none absolute inset-0 rounded-sm transition-opacity duration-200 ease-out ${
-                          isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                          isActive
+                            ? "opacity-100"
+                            : "opacity-0 group-hover:opacity-100"
                         } bg-ed-hairline/80`}
                       />
                       <a
@@ -77,7 +89,8 @@ export function SiteHeader() {
                           goTo({ chapter: chapter.index, item: 0 });
                         }}
                       >
-                        {chapter.slug.charAt(0).toUpperCase() + chapter.slug.slice(1)}
+                        {chapter.slug.charAt(0).toUpperCase() +
+                          chapter.slug.slice(1)}
                       </a>
                     </span>
                   </span>
@@ -115,7 +128,9 @@ export function SiteHeader() {
                 className="pointer-events-none absolute inset-0 rounded-lg btn-dark-hover opacity-0 duration-200 ease-out group-hover:opacity-100 transition-opacity"
               />
               <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                <span className="font-book text-ed-15 tracking-[0.15px] text-on-dark">Open Carbon</span>
+                <span className="font-book text-ed-15 tracking-[0.15px] text-on-dark">
+                  Open Carbon
+                </span>
               </span>
             </a>
           </nav>

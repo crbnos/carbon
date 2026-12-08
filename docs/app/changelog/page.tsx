@@ -16,12 +16,12 @@ export const metadata: Metadata = {
     ogTitle: "Changelog",
     description: DESCRIPTION,
     path: "/changelog",
-    eyebrow: "Changelog",
+    eyebrow: "Changelog"
   }),
   alternates: {
     canonical: "/changelog",
-    types: { "application/rss+xml": "/changelog/rss.xml" },
-  },
+    types: { "application/rss+xml": "/changelog/rss.xml" }
+  }
 };
 
 export default function ChangelogPage() {

@@ -24,9 +24,11 @@ export function openModalDialogs(): Element[] {
   return openDialogs().filter((dialog) => !dialog.closest(POPOVER_SELECTOR));
 }
 
-// Dialog layers are not uniform (BottomSheetContent is z-[70], Modal/Drawer
-// are z-50), so DOM order alone can pick a covered dialog. Highest computed
-// z-index wins; later-mounted wins ties (portals append in stacking order).
+/**
+ * Dialog layers are not uniform (BottomSheetContent is z-[70], Modal/Drawer
+ * are z-50), so DOM order alone can pick a covered dialog. Highest computed
+ * z-index wins; later-mounted wins ties (portals append in stacking order).
+ */
 export function topmostOpenDialog(): Element | null {
   let topmost: Element | null = null;
   let topmostZ = Number.NEGATIVE_INFINITY;
@@ -149,6 +151,8 @@ export function returnFocusOnClose(handler?: (event: Event) => void) {
     // next frame, and the list behind it re-renders after. Keep trying briefly.
     let tries = 0;
     const attempt = () => {
+      // A test's page can go away between two tries.
+      if (typeof document === "undefined") return;
       if (restoreLostFocus()) return;
       const active = document.activeElement;
       const lost = !active || active === document.body;

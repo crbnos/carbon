@@ -75,7 +75,7 @@ class TestSpendSyncer extends SpendPushOnlyEntitySyncer<
     );
   }
 
-  protected async shouldSync(context: {
+  protected override async shouldSync(context: {
     entityId: string;
   }): Promise<boolean | string> {
     return this.skipOn.get(context.entityId) ?? true;
@@ -94,7 +94,7 @@ class TestSpendSyncer extends SpendPushOnlyEntitySyncer<
     return `remote-${localId}`;
   }
 
-  protected async linkEntities(
+  protected override async linkEntities(
     tx: KyselyTx,
     localId: string,
     remoteId: string

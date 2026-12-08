@@ -21,8 +21,8 @@ import {
   Toaster,
   TooltipProvider
 } from "@carbon/react";
-import { getPreferenceHeaders } from "@carbon/utils";
 import { faviconLinks } from "@carbon/utils/favicon";
+import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { Messages } from "@lingui/core";
 import { I18nProvider } from "@react-aria/i18n";
 import { Analytics } from "@vercel/analytics/react";

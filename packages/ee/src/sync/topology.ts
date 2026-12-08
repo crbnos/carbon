@@ -172,12 +172,3 @@ export function buildIntegrationTopology(
 
   return { accounting, spend, ledgerOwnership, identityScope };
 }
-
-/** True when any family is posted by something other than Carbon. */
-export function hasDelegatedLedgerFamily(
-  topology: IntegrationTopology
-): boolean {
-  return Object.values(topology.ledgerOwnership).some(
-    (owner) => owner.kind === "external"
-  );
-}

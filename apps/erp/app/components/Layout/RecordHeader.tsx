@@ -390,7 +390,11 @@ export function RecordHeader({
               {menuButton}
             </>
           ) : null}
-          {status}
+          {status ? (
+            <HStack role="group" aria-label={t`Status`}>
+              {status}
+            </HStack>
+          ) : null}
           {toolsPlacement === "end" ? copy : null}
         </HStack>
         <HStack>
