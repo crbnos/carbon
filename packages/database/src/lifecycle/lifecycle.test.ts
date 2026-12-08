@@ -36,7 +36,6 @@ type NotLifecycleEnum =
   | "gaugeCalibrationStatus"
   | "modelProcessingStatus"
   | "documentExtractionStatus"
-  // a run's outcome, written once when the run ends; it never moves
   | "planningRunStatus";
 
 type ColumnEnum<

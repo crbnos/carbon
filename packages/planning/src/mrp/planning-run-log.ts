@@ -82,11 +82,7 @@ export type PlanningActionWriteCounts = {
   deleted: number;
 };
 
-/**
- * What the last attempt of the retry loop reports. `actions` is null when
- * the planned orders saved but the worklist write was pre-empted by a newer
- * run (`writePlanningActions` returned null).
- */
+/** What the retry loop reports; `actions` is null when `worklistSaved` is false. */
 export type PlanningRunAttempt =
   | { skipped: true }
   | {
