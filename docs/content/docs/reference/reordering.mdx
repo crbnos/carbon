@@ -11,8 +11,10 @@ Each part has a **reordering policy** that determines when and how much to reple
 | --- | --- | --- |
 | Manual Reorder | never automatically | nothing: you order by hand |
 | Demand-Based Reorder | demand appears in an accumulation window | enough to cover that window's demand (plus any safety stock), grouped by the demand accumulation period |
-| Fixed Reorder Quantity | on-hand falls to the reorder point | a fixed reorder quantity |
-| Maximum Quantity | on-hand falls to the reorder point | enough to reach the maximum inventory quantity |
+| Fixed Reorder Quantity | on-hand falls to the reorder point | as many fixed reorder quantities as bring it back to the reorder point |
+| Maximum Quantity | on-hand falls to the reorder point | enough to reach the maximum inventory quantity, split into orders of at most the maximum order quantity |
+
+A week can need more than one order. Its orders are due one per working day, Monday to Friday, and a sixth order starts again on Monday. A week has no limit on its number of orders: a part with a maximum order quantity of 1 gets one order per unit it needs.
 
 ## Fields
 

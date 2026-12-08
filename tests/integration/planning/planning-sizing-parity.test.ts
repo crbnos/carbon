@@ -68,6 +68,27 @@ const WORKED: [Case, number][] = [
     },
     8
   ],
+  // ten orders of 1 in one week: more than its five working days
+  [
+    {
+      policy: "Fixed Reorder Quantity",
+      projections: [0],
+      reorderPoint: 10,
+      reorderQuantity: 1
+    },
+    10
+  ],
+  // fifteen orders of 1 fill to the maximum, past the reorder point
+  [
+    {
+      policy: "Maximum Quantity",
+      projections: [0],
+      reorderPoint: 10,
+      maximumInventoryQuantity: 15,
+      maximumOrderQuantity: 1
+    },
+    15
+  ],
   // 18 to the maximum, rounded up to a multiple of 5
   [
     {
