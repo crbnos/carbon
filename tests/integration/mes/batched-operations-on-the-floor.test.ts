@@ -6,6 +6,7 @@
 // while its batch is released; one in no batch, while its job is.
 
 import type { Database } from "@carbon/database";
+import { loader as guidedPage } from "@mes/routes/x+/guided.$operationId";
 import { loader as operationPage } from "@mes/routes/x+/operation.$operationId";
 import { getActiveJobOperationsByLocation } from "@mes/services/operations.service";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
@@ -60,28 +61,45 @@ async function operationsOnTheBoard(company: Company, client: Client) {
   return data!.map((operation) => operation.id);
 }
 
-/** Where opening the operation's page leaves the operator. */
-async function open(company: Company, operationId: string) {
+type Page = (args: Parameters<typeof operationPage>[0]) => Promise<unknown>;
+const pages: Record<string, Page> = {
+  operation: operationPage,
+  guided: guidedPage
+};
+
+/**
+ * Where opening the operation at `/x/<from>/` leaves the operator. It follows
+ * the pages' redirects (a page also sends the operator on to itself, with the
+ * first unit picked) and fails on a redirect loop.
+ */
+async function open(
+  company: Company,
+  operationId: string,
+  from: "operation" | "guided" = "operation"
+) {
   const { headers } = await employeeSession(company, [
     { module: "Production", page: "production.jobs", level: "Edit" }
   ]);
-  const load = (url: URL) =>
-    operationPage({
+  let url = new URL(`http://mes.test/x/${from}/${operationId}`);
+  for (let hop = 0; hop < 4; hop++) {
+    const page = pages[url.pathname.split("/")[2] ?? ""];
+    // A page off the operation screens (the board) ends the visit.
+    if (!page) return url.pathname;
+    const sentTo: URL | null = await page({
       request: new Request(url, { headers }),
       params: { operationId },
       context: {}
     } as unknown as Parameters<typeof operationPage>[0]).then(
-      () => url,
+      () => null,
       (thrown) => {
         if (!(thrown instanceof Response)) throw thrown;
         return new URL(thrown.headers.get("Location")!, url);
       }
     );
-  const url = new URL(`http://mes.test/x/operation/${operationId}`);
-  const sentTo = await load(url);
-  // The page sends the operator on to itself, with the first unit picked.
-  return (sentTo.pathname === url.pathname ? await load(sentTo) : sentTo)
-    .pathname;
+    if (!sentTo) return url.pathname;
+    url = sentTo;
+  }
+  throw new Error(`Opening ${operationId} at /x/${from} loops`);
 }
 
 test.for([
@@ -139,12 +157,15 @@ test("a released batch brings to the floor only its own operations of an unrelea
 
 // A Process operation with steps runs one step at a time on the guided screen.
 // Batch mode lives on the operation screen, so a batch on the floor keeps it there.
+// Each screen sends an operation it does not serve to the other, never in a loop.
 test.for([
-  { batch: null, opensOn: "guided" },
-  { batch: "Active", opensOn: "operation" }
+  { batch: null, from: "operation", opensOn: "guided" },
+  { batch: null, from: "guided", opensOn: "guided" },
+  { batch: "Active", from: "operation", opensOn: "operation" },
+  { batch: "Active", from: "guided", opensOn: "operation" }
 ] as const)(
-  "a Process operation with steps in batch $batch opens on the $opensOn screen",
-  async ({ batch, opensOn }, { company, db }) => {
+  "a Process operation with steps in batch $batch, opened at /x/$from, lands on the $opensOn screen",
+  async ({ batch, from, opensOn }, { company, db }) => {
     const { operationId } = await jobOperation(company, {
       job: "Ready",
       batch
@@ -161,11 +182,24 @@ test.for([
       })
       .execute();
 
-    expect(await open(company, operationId)).toBe(
+    expect(await open(company, operationId, from)).toBe(
       `/x/${opensOn}/${operationId}`
     );
   }
 );
+
+test("a Process operation with no steps, opened at /x/guided, lands on the operation screen", async ({
+  company
+}) => {
+  const { operationId } = await jobOperation(company, {
+    job: "Ready",
+    batch: null
+  });
+
+  expect(await open(company, operationId, "guided")).toBe(
+    `/x/operation/${operationId}`
+  );
+});
 
 test("another company's operation cannot be opened", async ({
   company,
