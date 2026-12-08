@@ -1,0 +1,32 @@
+{
+  "name": "@carbon/parity",
+  "description": "Record, replay and compare HTTP traffic and database effects, to show a replacement behaves as the original did.",
+  "type": "module",
+  "bin": {
+    "parity": "./src/cli.ts"
+  },
+  "dependencies": {
+    "pg": "8.20.0"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@oxc-node/cli": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "8.15.6",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "parity": "oxnode src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "sideEffects": false,
+  "version": "0.0.0"
+}

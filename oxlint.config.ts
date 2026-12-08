@@ -237,7 +237,9 @@ export default defineConfig({
         "packages/database/src/seed*.ts",
         "packages/database/src/check-datasets.ts",
         "packages/database/src/datasets/**",
-        "packages/database/src/authz/cli.ts"
+        "packages/database/src/authz/cli.ts",
+        "packages/database/src/doctor.ts",
+        "packages/parity/src/cli.ts"
       ],
       rules: { "no-console": "off" }
     },
