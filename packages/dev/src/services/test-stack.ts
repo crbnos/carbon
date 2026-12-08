@@ -446,9 +446,9 @@ async function startOn(
     // The SQL tests run psql in this container and read repository files,
     // so the checkout is there, read-only, at /repo.
     if (!fresh) {
-      container = container.withBindMounts([
-        { source: root, target: "/repo", mode: "ro" }
-      ]);
+      container = container
+        .withBindMounts([{ source: root, target: "/repo", mode: "ro" }])
+        .withEntrypoint(["bash", "-c", COPY_DATA_UP, "postgres"]);
     }
     const c = await container.start();
     started.push(c);
@@ -533,6 +533,22 @@ async function startOn(
     stop
   };
 }
+
+/**
+ * Starts Postgres after copying every data file out of the image's layers.
+ * Postgres opens each data file read-write, and the first such open copies
+ * the file into the container's own layer; a second process opening it
+ * meanwhile waits for that copy, and a signal (Postgres sends many) ends the
+ * wait: "could not open file base/5/…: Interrupted system call" (a browser
+ * test's backup, on CI). Opened for append, one at a time before Postgres
+ * starts, every file is copied whole, so no open waits. 5,800 files and
+ * 200 MB: 0.3 s on a Mac.
+ */
+const COPY_DATA_UP = [
+  // The data directory of supabase/postgres.
+  `find /var/lib/postgresql/data -type f -print0 | xargs -0 sh -c 'for f; do : >> "$f"; done' _`,
+  'exec docker-entrypoint.sh "$@"'
+].join("\n");
 
 /** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
 function samlKey(): string {
