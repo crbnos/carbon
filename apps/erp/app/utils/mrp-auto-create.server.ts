@@ -39,8 +39,10 @@ export const mrpAutoCreateJobsFunction = inngest.createFunction(
     );
 
     // A location whose steps fail costs only itself, as in the MRP cron.
+    // Locations go one at a time: a release runs a company-wide MRP.
     for (const locationId of locationIds) {
       try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         const jobIds = await step.run(`make-${locationId}`, () =>
           makeAutoJobs({ companyId, locationId, userId })
         );

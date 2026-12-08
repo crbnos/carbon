@@ -33317,6 +33317,8 @@ export async function createPlannedJobs(
 
     for (const index of placeable) {
       const order = item.orders[index]!;
+      // One at a time: each job takes the next number of the job sequence.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const created = await insertJob(
         client,
         db,
@@ -33435,6 +33437,8 @@ export async function createPlannedJobs(
   // `warnings`, so a retry cannot make it a second time. This also
   // recalculates each job's requirements.
   for (const job of createdJobs) {
+    // One at a time: copying a method and recalculating a job is a heavy write.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const method = await upsertJobMethod(client, db, "itemToJob", {
       sourceId: job.itemId,
       targetId: job.id,
@@ -33707,6 +33711,7 @@ export async function createAutoJobs(
         release
     );
     for (let i = 0; i < group.length; i += AUTO_CREATE_ITEM_BATCH_SIZE) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const made = await createPlannedJobs(ctx, {
         locationId,
         items: group.slice(i, i + AUTO_CREATE_ITEM_BATCH_SIZE),
