@@ -4,7 +4,7 @@
 
 // A free serial kit starts a unit on a released job with room, and cannot start a second.
 
-import { type Company, createCompany } from "@tests/helpers/company";
+import { type Company, createCompany, createJob } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { jobNeedingKit, materialIdOf } from "@tests/helpers/serial-kit";
 import { expect, test } from "@tests/helpers/test";
@@ -22,6 +22,25 @@ async function unitsOf(f: Company, makeMethodId: string) {
     .execute();
 }
 
+/** Posts a start at `operationId` that fills `materialId` with the scanned unit. */
+function startUnit(
+  f: Company,
+  args: { operationId: string; materialId: string; trackedEntityId: string }
+) {
+  return invokePosting(
+    handlesOf(f.ctx),
+    "issue",
+    {
+      type: "trackedEntityToNewUnit",
+      jobOperationId: args.operationId,
+      materialId: args.materialId,
+      trackedEntityId: args.trackedEntityId,
+      quantity: 1
+    },
+    issue
+  );
+}
+
 test("a free kit starts a unit on a released job with room, and cannot start a second", async ({
   db
 }) => {
@@ -29,18 +48,7 @@ test("a free kit starts a unit on a released job with room, and cannot start a s
   const job = await jobNeedingKit(f, 2);
   const materialId = await materialIdOf(f, job.jobId, job.kitItemId);
   const start = (trackedEntityId: string) =>
-    invokePosting(
-      handlesOf(f.ctx),
-      "issue",
-      {
-        type: "trackedEntityToNewUnit",
-        jobOperationId: job.operationId,
-        materialId,
-        trackedEntityId,
-        quantity: 1
-      },
-      issue
-    );
+    startUnit(f, { operationId: job.operationId, materialId, trackedEntityId });
 
   // Two units already exist for a job of quantity two: no room for another.
   const full = await start(job.kitId);
@@ -70,4 +78,48 @@ test("a free kit starts a unit on a released job with room, and cannot start a s
   const again = await start(job.kitId);
   expect(again.error).toMatchObject({ status: 400 });
   expect(await unitsOf(f, job.makeMethodId)).toHaveLength(3);
+});
+
+test("a material of another job cannot start a unit here", async ({ db }) => {
+  const f = await createCompany(db);
+  const job = await jobNeedingKit(f, 2);
+  await f.db
+    .updateTable("job")
+    .set({ quantity: 3 })
+    .where("id", "=", job.jobId)
+    .execute();
+  const other = await createJob(f, "other");
+  expect(other.materialId).toEqual(expect.any(String));
+
+  const refused = await startUnit(f, {
+    operationId: job.operationId,
+    materialId: other.materialId,
+    trackedEntityId: job.kitId
+  });
+  expect(refused.error).toMatchObject({ status: 400 });
+  expect(await unitsOf(f, job.makeMethodId)).toHaveLength(2);
+});
+
+test("a closed operation cannot start a unit", async ({ db }) => {
+  const f = await createCompany(db);
+  const job = await jobNeedingKit(f, 2);
+  const materialId = await materialIdOf(f, job.jobId, job.kitItemId);
+  await f.db
+    .updateTable("job")
+    .set({ quantity: 3 })
+    .where("id", "=", job.jobId)
+    .execute();
+  await f.db
+    .updateTable("jobOperation")
+    .set({ status: "Canceled" })
+    .where("id", "=", job.operationId)
+    .execute();
+
+  const refused = await startUnit(f, {
+    operationId: job.operationId,
+    materialId,
+    trackedEntityId: job.kitId
+  });
+  expect(refused.error).toMatchObject({ status: 400 });
+  expect(await unitsOf(f, job.makeMethodId)).toHaveLength(2);
 });

@@ -1234,6 +1234,7 @@ async function getStartOption(
   if (rootFirsts.length === 0) return { error: false, option: null };
 
   const rootIds = [...jobQuantity.keys()];
+  // Ordered by id, so each page continues where the last ended.
   const units = await fetchAllRecords(() =>
     client
       .from("trackedEntity")
@@ -1241,6 +1242,7 @@ async function getStartOption(
       .in("attributes->>Job Make Method", rootIds)
       .eq("companyId", companyId)
       .neq("status", "Scrapped")
+      .order("id")
   );
   if (units.error) {
     log.error("Could not count the units of a job", {

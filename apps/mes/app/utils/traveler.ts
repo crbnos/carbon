@@ -293,7 +293,7 @@ export type TravelerStartMaterial = TravelerMaterial & {
   quantity: number;
 };
 
-/** The first operation a free serial unit starts at, and the material it fills; null when no job has room. */
+/** The first operation a free serial unit starts at, and the material it fills; null when no job can start one. */
 export function pickTravelerStart({
   operations,
   materials,

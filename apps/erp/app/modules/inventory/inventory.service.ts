@@ -31241,6 +31241,7 @@ async function startTrackedEntityUnit(
       .select([
         "jobOperation.jobId",
         "jobOperation.jobMakeMethodId",
+        "jobOperation.status",
         "jobMakeMethod.parentMaterialId"
       ])
       .where("jobOperation.id", "=", jobOperationId)
@@ -31252,6 +31253,9 @@ async function startTrackedEntityUnit(
     // Only the job's own make method starts units: its quantity caps them.
     if (operation.parentMaterialId) {
       throw new InvalidInputError("Only the job's own units start from a scan");
+    }
+    if (operation.status === "Done" || operation.status === "Canceled") {
+      throw new InvalidInputError("This operation is already closed");
     }
 
     // A new unit has no work done, so it starts at the first operation.
@@ -31269,6 +31273,23 @@ async function startTrackedEntityUnit(
       .executeTakeFirst();
     if (earlier) {
       throw new InvalidInputError("Only the first operation starts a unit");
+    }
+
+    // The requirement must sit on this operation and take the scanned unit's item.
+    const requirement = await trx
+      .selectFrom("jobMaterial")
+      .innerJoin("trackedEntity", "trackedEntity.itemId", "jobMaterial.itemId")
+      .select("jobMaterial.id")
+      .where("jobMaterial.id", "=", args.materialId)
+      .where("jobMaterial.jobOperationId", "=", jobOperationId)
+      .where("jobMaterial.companyId", "=", companyId)
+      .where("trackedEntity.id", "=", args.trackedEntityId)
+      .where("trackedEntity.companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!requirement) {
+      throw new InvalidInputError(
+        "This operation does not take this unit's item"
+      );
     }
 
     // Locked first, so every start on this job runs one after the other.
