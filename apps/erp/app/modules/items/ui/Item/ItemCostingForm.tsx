@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
 import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import {
@@ -123,11 +124,14 @@ function UnitCostField({
   replenishmentSystem,
   formatOptions
 }: {
-  replenishmentSystem: string;
+  replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
   formatOptions: ReturnType<typeof INPUT_FORMAT.rate>;
 }) {
   const { t } = useLingui();
-  const [costingMethod] = useControlField<string>("costingMethod");
+  const [costingMethod] =
+    useControlField<Database["public"]["Enums"]["itemCostingMethod"]>(
+      "costingMethod"
+    );
 
   // Postings keep an Average item's cost as a moving average. For the other
   // methods, a bought item's cost is rewritten from a year of purchase
