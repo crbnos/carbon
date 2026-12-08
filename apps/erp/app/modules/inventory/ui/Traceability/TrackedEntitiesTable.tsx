@@ -34,7 +34,8 @@ import { trackedEntityStatus } from "~/modules/inventory/inventory.models";
 import {
   type BatchPropertyColumn,
   batchPropertyExportValue,
-  batchPropertyValue
+  batchPropertyValue,
+  trackedEntityItemId
 } from "~/modules/inventory/inventory.utils";
 import type { TrackedEntity } from "~/modules/inventory/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
@@ -80,6 +81,21 @@ const TrackedEntitiesTable = memo(
     const permissions = usePermissions();
     const numberFormatter = useNumberFormatter();
     const [items] = useItems();
+    const itemReadableIds = useMemo(
+      () =>
+        new Map(items.map((item) => [item.id, item.readableIdWithRevision])),
+      [items]
+    );
+    const entityItemLabel = useCallback(
+      (entity: TrackedEntity) => {
+        const itemId = trackedEntityItemId(entity);
+        return (
+          (itemId ? itemReadableIds.get(itemId) : undefined) ??
+          entity.sourceDocumentReadableId
+        );
+      },
+      [itemReadableIds]
+    );
 
     // Edit-expiry modal state. Holds the entity being edited so the modal
     // can pre-fill its form. Lives at table level so the row context-menu
@@ -95,14 +111,14 @@ const TrackedEntitiesTable = memo(
     const columns = useMemo<ColumnDef<(typeof data)[number]>[]>(
       () => [
         {
-          accessorKey: "sourceDocumentId",
+          accessorKey: "itemId",
           header: t`Entity`,
           cell: ({ row }) => (
             <Hyperlink
               to={`${path.to.traceabilityGraph}?trackedEntityId=${row.original.id}`}
             >
               <div className="flex flex-col items-start gap-0">
-                <span>{row.original.sourceDocumentReadableId}</span>
+                <span>{entityItemLabel(row.original)}</span>
                 <span className="text-xs text-muted-foreground">
                   {row.original.id}
                 </span>
@@ -112,7 +128,8 @@ const TrackedEntitiesTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuBookMarked />,
-
+            // Without this the exporter writes the item's name, not its number.
+            exportValue: (row) => entityItemLabel(row),
             filter: {
               type: "static",
               options: items.map((i) => ({
@@ -268,6 +285,7 @@ const TrackedEntitiesTable = memo(
       [
         numberFormatter,
         items,
+        entityItemLabel,
         t,
         nearExpiryWarningDays,
         formatDate,
