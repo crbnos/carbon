@@ -13764,10 +13764,6 @@ msgid "Failed to create asset class"
 msgstr "자산 클래스 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "소모품 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "고객 포털 생성 실패: {0}"
 
@@ -13786,23 +13782,12 @@ msgid "Failed to create gauge type: {0}"
 msgstr "계측기 유형 생성 실패: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "자재 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "견적 거절 사유 생성 실패: {0}"
-
-msgid "Failed to create part"
-msgstr "부품 생성 실패"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "반품 사유 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "서비스 생성 실패: {0}"
 
 msgid "Failed to create supplier contact"
 msgstr "공급업체 담당자 생성에 실패했습니다"
@@ -13822,10 +13807,6 @@ msgstr "요소 생성에 실패했습니다"
 
 msgid "Failed to create the label"
 msgstr "라벨 생성 실패"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "공구 생성 실패: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
