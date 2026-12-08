@@ -110,7 +110,7 @@ import { z } from "zod";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import {
   notifyScheduleInputsChanged,
-  replanAfterChange
+  requestMrpRun
 } from "~/modules/production/production.service";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import {
@@ -1097,8 +1097,7 @@ const employeeOrNone = z.string().min(1).nullable();
  * their weeks by calendar week (ISO 8601 week of the year) rather than
  * counting from the present week, and whether Fixed Reorder Quantity and
  * Maximum Quantity items plan from stock levels alone, counting no demand.
- * Changing that last one runs MRP for the company once it is saved; a failed
- * run leaves the setting saved for the next scheduled run.
+ * Changing that last one queues an MRP run for the company once it is saved.
  *
  * @mcp
  */
@@ -1236,9 +1235,9 @@ export const updatePlanningSettings = defineServiceFn({
     }
 
     // The grids read this setting live, but the worklist and planned orders
-    // only change on a run: re-plan now, not at the next scheduled run.
+    // only change on a run: queue one now rather than wait for the schedule.
     if (settings.planReorderPointItemsFromStock !== undefined) {
-      await replanAfterChange(ctx, "planning from stock levels changed");
+      await requestMrpRun(ctx, "planning from stock levels changed");
     }
     return input;
   }

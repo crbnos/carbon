@@ -9,6 +9,7 @@ import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { type Company, seed, USER } from "@tests/helpers/company";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { updatePlanningSettings } from "~/modules/settings/settings.server";
@@ -284,12 +285,20 @@ test("a Maximum Quantity item plans from its orders, not its forecast, and still
   );
 });
 
-/** Turns planning from stock levels on or off, as Settings → Planning does. */
-const planFromStock = async (ctx: ServiceContext, enabled: boolean) => {
+/** Turns planning from stock levels on or off, as Settings → Planning does:
+ *  returns the MRP runs the save queued for the company so far. */
+const planFromStock = async (
+  ctx: ServiceContext,
+  company: Company,
+  enabled: boolean
+) => {
   const result = await updatePlanningSettings(ctx, {
     planReorderPointItemsFromStock: enabled
   });
   expect(result.error).toBeNull();
+  return receivedEvents({ companyId: company.companyId }).filter(
+    ({ name }) => name === "carbon/mrp.requested"
+  ).length;
 };
 
 /** The part's Order actions on the worklist: how many, the first week's first. */
@@ -323,9 +332,10 @@ test("a company planning from stock levels buys a Maximum Quantity item to its m
     reorderPoint: 2,
     maximumInventoryQuantity: 8
   });
-  // A settings admin who may not run MRP turns it on: saving it re-plans.
+  // Saving it queues a re-plan, run here as the job would run it.
   const admin = as.employee({ "settings.planning": "all" });
-  await planFromStock(admin, true);
+  expect(await planFromStock(admin, company, true)).toBe(1);
+  await run(company, client);
   await run(otherCompany, client);
 
   // Stock 0 is under the reorder point: buy 8 to the maximum, and nothing
@@ -348,7 +358,8 @@ test("a company planning from stock levels buys a Maximum Quantity item to its m
 
   // Switched back, the next run buys for the sale again: 8 now, and in week
   // 3 the sale takes stock to 8 - 10 = -2, so 10 more fill it to the maximum.
-  await planFromStock(admin, false);
+  expect(await planFromStock(admin, company, false)).toBe(2);
+  await run(company, client);
   expect(await planned(company)).toBe(18);
   expect(await purchasingRow(company)).not.toEqual(
     await purchasingRow(otherCompany)

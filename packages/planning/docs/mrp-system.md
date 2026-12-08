@@ -31,7 +31,8 @@ cd tests && pnpm exec vitest list integration/planning
 - A source line with no location is skipped (`planCompany`).
 - A run throws when the consumption window cannot be read (`runMrp`).
 - The cron throws when `mrpRunTime` or `company` cannot be read (`mrpFunction`).
-- A failed re-plan never fails the change (`replanAfterChange`): a planned order firmed or edited, an item's planning saved, or planning from stock levels switched (`updatePlanningSettings`).
+- A failed re-plan never fails the change (`replanAfterChange`): a planned order firmed or edited, or an item's planning saved.
+- Switching planning from stock levels queues a run, never runs one in the request (`requestMrpRun`, `mrpRequestedFunction`).
 - The drawer cannot move a supplier-promised due date (`updatePlanningPurchaseOrderLine`).
 - An assignee must pass `isActiveCompanyEmployee` (`assignProductionPlanningActions`, `assignPurchasingPlanningActions`).
 

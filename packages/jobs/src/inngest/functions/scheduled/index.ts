@@ -8,7 +8,7 @@ export {
   dispatchFunction,
   generateMaintenanceForScheduleFunction
 } from "./dispatch";
-export { mrpFunction } from "./mrp";
+export { mrpFunction, mrpRequestedFunction } from "./mrp";
 export { nightlyReplanFunction } from "./nightly-replan";
 export { notificationDigestFunction } from "./notification-digest";
 export { purgeInactiveCompaniesFunction } from "./purge-inactive-companies";
