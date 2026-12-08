@@ -133,7 +133,8 @@ import type {
   JobMaterial,
   JobOperationStep,
   OperationWithDetails,
-  ProductionEvent as ProductionEventType
+  ProductionEvent as ProductionEventType,
+  StorageItem
 } from "#/services/types";
 import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
@@ -339,12 +340,25 @@ type Operation = {
   jobDeadlineType?: string | null;
   reworkId?: string | null;
   jobMakeMethodId?: string | null;
+  /** Assembly turns on the assembly-only behavior; Process (guided) does not. */
+  operationType?: string | null;
+  workInstruction?: unknown;
+  jobId?: string;
+  parentMaterialId?: string | null;
+  itemId?: string | null;
+  jobDueDate?: string | null;
+  operationDueDate?: string | null;
+  projectedCompletionAt?: string | null;
 };
 
 type Props = {
   abilityWarning?: AbilityShortfall | null;
   operationId: string;
-  job: { itemReadableIdWithRevision?: string | null } | null;
+  job: {
+    id?: string;
+    itemReadableIdWithRevision?: string | null;
+    customer?: { name: string | null } | null;
+  } | null;
   operation: Operation | null;
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
@@ -397,6 +411,10 @@ type Props = {
   modelPath?: string | null;
   slideModels?: Record<string, SlideModel> | null;
   assemblyPlayback?: AssemblyPlayback | null;
+  /** The job's, quote or order line's and item's files, streamed. */
+  files?: Promise<StorageItem[]>;
+  /** The job's open pick lists, for the job links in the More sheet. */
+  pickingLists?: { id: string; pickingListId: string }[];
 };
 
 // Real Carbon item types, in display order. Fasteners is NOT a Carbon concept.
@@ -568,8 +586,14 @@ export function AssemblyView({
   modelPath,
   slideModels,
   assemblyPlayback,
+  files,
+  pickingLists = [],
   productionQuantities = { scrap: 0, production: 0, rework: 0 }
 }: Props) {
+  // Process operations with steps share this screen (the guided route). The
+  // assembly-only behavior below (automatic unit completion, Labor driven by
+  // step records, General parts on the first step only) is for builds.
+  const isAssembly = operation?.operationType === "Assembly";
   const bottomBarRef = useMesBottomBar();
   const user = useUser();
   const { carbon } = useCarbon();
@@ -838,7 +862,11 @@ export function AssemblyView({
   // parts sort first, General after.
   const visibleMaterials: any[] = allMaterials
     .filter(
-      (m) => isOnCurrentStep(m) || (currentStep === 0 && isGeneralMaterial(m))
+      (m) =>
+        isOnCurrentStep(m) ||
+        // A Process operation's steps are checks, not build steps: its
+        // unlinked parts show on every step, as on the operation view.
+        ((currentStep === 0 || !isAssembly) && isGeneralMaterial(m))
     )
     .sort((a, b) => {
       const r = (isOnCurrentStep(a) ? 0 : 1) - (isOnCurrentStep(b) ? 0 : 1);
@@ -1423,8 +1451,10 @@ export function AssemblyView({
 
     // Start the labor clock on the first completion when nothing is running yet.
     // Skip it on the completion that finishes the whole operation — the stop
-    // effect below handles that and a zero-length event helps no one.
+    // effect below handles that and a zero-length event helps no one. Process
+    // timers stay manual: this exclusive start would end a running Machine timer.
     if (
+      isAssembly &&
       operation &&
       !openLaborEvent &&
       !allStepsRecorded &&
@@ -1550,7 +1580,9 @@ export function AssemblyView({
   useEffect(() => {
     const wasAllDone = allDoneRef.current;
     allDoneRef.current = allStepsRecorded;
+    // Process timers stay manual: the operator ends their own Labor.
     if (
+      isAssembly &&
       !wasAllDone &&
       allStepsRecorded &&
       operation &&
@@ -1581,7 +1613,10 @@ export function AssemblyView({
   const unitsRemaining = unitCount - quantityComplete;
   const autoCompleteSubmittedRef = useRef(false);
   useEffect(() => {
-    if (!isMultiQuantity || unitsRemaining <= 0 || writesBlocked) return;
+    // Process quantity is logged with Complete, as on the operation view: a
+    // recorded step never posts a unit there.
+    if (!isAssembly || !isMultiQuantity || unitsRemaining <= 0 || writesBlocked)
+      return;
     // Only auto-complete the unit currently being built. Guards against
     // re-completing an already-finished unit whose step records still read
     // "done" if the operator navigates back to it. Serial parents may be worked
@@ -1644,7 +1679,7 @@ export function AssemblyView({
       );
     }
     // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on all-complete
-  }, [allStepsRecorded, isMultiQuantity, unitsRemaining]);
+  }, [allStepsRecorded, isMultiQuantity, unitsRemaining, isAssembly]);
 
   // Re-arm auto-complete when a completion POST fails. complete.tsx returns
   // data({}, flash-error) on any failure (insufficient stock, serial-mint
