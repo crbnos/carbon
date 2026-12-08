@@ -7934,26 +7934,6 @@ export const getPickingListAvailability = defineServiceFn({
 });
 
 /**
- * The recommended tracked entities (serial/batch lots) for each tracked picking line, in pick order — surfaced as at-a-glance subtext before the picker opens
- *
- * @mcp read
- */
-export const getPickingListRecommendations = defineServiceFn({
-  input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
-  async run(ctx, input) {
-    const owned = await refuseUnlessOwned(ctx, "pickingList", {
-      id: input.pickingListId
-    });
-    if (owned) return owned;
-    return await service.getPickingListRecommendations(
-      ctx.asCaller.supabase,
-      input.pickingListId as never
-    );
-  }
-});
-
-/**
  * Get picking list line
  *
  * @mcp read

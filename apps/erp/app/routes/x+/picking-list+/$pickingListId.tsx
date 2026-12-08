@@ -100,11 +100,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ...line,
       liveStorageUnits: liveBins.data.get(line.id) ?? []
     })),
-    // Deferred (not awaited): recommended serial/batch lots per line, streamed in
-    // after the list paints so the at-a-glance subtext never blocks first render.
-    recommendations: api.inventory
-      .getPickingListRecommendations({ pickingListId })
-      .then(dataOrThrow),
     // Deferred: the jobs the list picks for, listed under Documents.
     relatedItems: api.inventory
       .getPickingListRelatedItems({ pickingListId })

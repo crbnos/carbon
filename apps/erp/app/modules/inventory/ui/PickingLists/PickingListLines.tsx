@@ -26,7 +26,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   HStack,
-  Skeleton,
   Status,
   Tooltip,
   TooltipContent,
@@ -37,7 +36,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
 import {
   LuChevronDown,
   LuCirclePlus,
@@ -45,7 +44,7 @@ import {
   LuTriangleAlert,
   LuUndo2
 } from "react-icons/lu";
-import { Await, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import { Empty, ItemThumbnail } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePercentFormatter, usePermissions } from "~/hooks";
@@ -55,8 +54,7 @@ import { isPickingListLocked } from "../../inventory.models";
 import type {
   getPickingList,
   getPickingListLines,
-  PickingListLiveBin,
-  PickingListRecommendation
+  PickingListLiveBin
 } from "../../inventory.service";
 import { ShortPickModal } from "./ShortPickModal";
 
@@ -104,15 +102,10 @@ type PickingListLine = PickingListLineData[number] & {
   liveStorageUnits?: PickingListLiveBin[];
 };
 
-type RecommendationsPromise = Promise<
-  Record<string, PickingListRecommendation[]>
->;
-
 type PickingListLinesProps = {
   pickingListLines: PickingListLine[];
   pickingListId: string;
   pickingList: PickingListData;
-  recommendations: RecommendationsPromise;
 };
 
 // A "kit" is the box a kitter fills for one job operation. Parts must not be
@@ -129,8 +122,7 @@ type Kit = {
 const PickingListLines = ({
   pickingListLines,
   pickingListId,
-  pickingList,
-  recommendations
+  pickingList
 }: PickingListLinesProps) => {
   const isLocked = isPickingListLocked(pickingList?.status);
   const kits = useMemo(() => {
@@ -205,7 +197,6 @@ const PickingListLines = ({
           lineNumbers={lineNumbers}
           pickingListId={pickingListId}
           isLocked={isLocked}
-          recommendations={recommendations}
         />
       ))}
     </VStack>
@@ -216,14 +207,12 @@ function PickingKitCard({
   kit,
   lineNumbers,
   pickingListId,
-  isLocked,
-  recommendations
+  isLocked
 }: {
   kit: Kit;
   lineNumbers: Map<string, number>;
   pickingListId: string;
   isLocked: boolean;
-  recommendations: RecommendationsPromise;
 }) {
   const totalToPick = kit.lines.reduce(
     (sum, l) => sum + Number(l.quantityToPick ?? 0),
@@ -263,7 +252,6 @@ function PickingKitCard({
               pickingListId={pickingListId}
               isLast
               isLocked={isLocked}
-              recommendations={recommendations}
             />
           </Card>
         ))}
@@ -297,7 +285,6 @@ function PickingKitCard({
               pickingListId={pickingListId}
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
-              recommendations={recommendations}
             />
           ))}
         </div>
@@ -316,15 +303,13 @@ function PickingListLineItem({
   lineNumber,
   pickingListId,
   isLast,
-  isLocked,
-  recommendations
+  isLocked
 }: {
   line: PickingListLine;
   lineNumber?: number;
   pickingListId: string;
   isLast: boolean;
   isLocked: boolean;
-  recommendations: RecommendationsPromise;
 }) {
   const permissions = usePermissions();
   const { t } = useLingui();
@@ -606,9 +591,6 @@ function PickingListLineItem({
               )}
             </p>
           )}
-          {isTracked && !isPicked && (
-            <RecommendedLots resolve={recommendations} lineId={line.id} />
-          )}
         </VStack>
         {isPhone && isShort && (
           <Status color="orange" disableTooltip className="ml-auto shrink-0">
@@ -725,44 +707,6 @@ function PickingListLineItem({
         onClose={picker.onClose}
       />
     </div>
-  );
-}
-
-/**
- * At-a-glance recommended serial/batch numbers for a tracked line, streamed in
- * from the deferred list-wide recommendations so the row paints immediately.
- * Rendered as readable monospace chips, no label — the chips speak for themselves.
- */
-function RecommendedLots({
-  resolve,
-  lineId
-}: {
-  resolve: RecommendationsPromise;
-  lineId: string;
-}) {
-  return (
-    <Suspense
-      fallback={<Skeleton className="mt-2 h-6 w-36 rounded-md sm:h-5" />}
-    >
-      <Await resolve={resolve} errorElement={null}>
-        {(byLine) => {
-          const lots = byLine?.[lineId] ?? [];
-          if (lots.length === 0) return null;
-          return (
-            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 text-base sm:text-sm">
-              {lots.map((lot) => (
-                <span
-                  key={lot.trackedEntityId}
-                  className="max-w-full truncate rounded-md border border-border bg-muted px-2 py-0.5 font-mono tabular-nums text-foreground"
-                >
-                  {lot.readableId ?? lot.trackedEntityId}
-                </span>
-              ))}
-            </div>
-          );
-        }}
-      </Await>
-    </Suspense>
   );
 }
 

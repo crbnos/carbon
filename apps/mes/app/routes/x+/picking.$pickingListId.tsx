@@ -34,7 +34,6 @@ import {
   ModalOverlay,
   ModalTitle,
   SidebarTrigger,
-  Skeleton,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -47,7 +46,6 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type ComponentProps,
-  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -63,15 +61,13 @@ import {
   LuUndo2
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Await, useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { Enumerable } from "#/components/Enumerable";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import { PickingListStatus } from "#/components/PickingListStatus";
 import { ShortPickModal } from "#/components/ShortPickModal";
-import type { PickingListRecommendation } from "#/services/inventory.service";
-import { getPickingListRecommendations } from "#/services/inventory.service";
 import { isPickingListLocked } from "#/services/models";
 import type { UnresolvedPickingListLine } from "#/services/picking.service";
 import { getPickingListForExecution } from "#/services/picking.service";
@@ -126,12 +122,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Response("Picking list not found", { status: 404 });
   }
 
-  return {
-    pickingList: result.data,
-    // Deferred (not awaited): recommended serial/batch lots per line, streamed in
-    // after the list paints so the at-a-glance subtext never blocks first render.
-    recommendations: getPickingListRecommendations(client, pickingListId)
-  };
+  return { pickingList: result.data };
 }
 
 type Line = NonNullable<
@@ -149,14 +140,10 @@ interface Kit {
   lines: Line[];
 }
 
-type RecommendationsPromise = Promise<
-  Record<string, PickingListRecommendation[]>
->;
-
 export default function PickingExecutionRoute() {
   const bottomBarRef = useMesBottomBar();
   const { isPhone } = useViewport();
-  const { pickingList, recommendations } = useLoaderData<typeof loader>();
+  const { pickingList } = useLoaderData<typeof loader>();
 
   const lines = pickingList.lines ?? [];
   const isLocked = isPickingListLocked(pickingList.status);
@@ -248,7 +235,6 @@ export default function PickingExecutionRoute() {
                 status={index === 0 ? pickingList.status : undefined}
                 pickingListId={pickingList.id}
                 isLocked={isLocked}
-                recommendations={recommendations}
               />
             ))}
           </VStack>
@@ -501,8 +487,7 @@ function PickingKitCard({
   lineNumbers,
   status,
   pickingListId,
-  isLocked,
-  recommendations
+  isLocked
 }: {
   kit: Kit;
   lineNumbers: Map<string, number>;
@@ -510,7 +495,6 @@ function PickingKitCard({
   status?: ComponentProps<typeof PickingListStatus>["status"];
   pickingListId: string;
   isLocked: boolean;
-  recommendations: RecommendationsPromise;
 }) {
   const totalToPick = kit.lines.reduce(
     (sum, l) => sum + Number(l.quantityToPick ?? 0),
@@ -558,7 +542,6 @@ function PickingKitCard({
               pickingListId={pickingListId}
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
-              recommendations={recommendations}
             />
           ))}
         </div>
@@ -572,15 +555,13 @@ function PickLineItem({
   lineNumber,
   pickingListId,
   isLast,
-  isLocked,
-  recommendations
+  isLocked
 }: {
   line: Line;
   lineNumber?: number;
   pickingListId: string;
   isLast: boolean;
   isLocked: boolean;
-  recommendations: RecommendationsPromise;
 }) {
   const { t } = useLingui();
   const [items] = useItems();
@@ -859,9 +840,6 @@ function PickLineItem({
                 )}
               </p>
             )}
-            {isTracked && !isFullyPicked && (
-              <RecommendedLots resolve={recommendations} lineId={line.id} />
-            )}
           </VStack>
         </HStack>
         <div className="shrink-0 sm:hidden">{quantityBadge}</div>
@@ -1071,42 +1049,5 @@ function PickLineItem({
         onClose={picker.onClose}
       />
     </div>
-  );
-}
-
-/**
- * At-a-glance recommended serial/batch numbers for a tracked line, streamed in
- * from the deferred list-wide recommendations so the row paints immediately.
- * Rendered as large, touch-readable monospace chips, no label — the chips
- * speak for themselves.
- */
-function RecommendedLots({
-  resolve,
-  lineId
-}: {
-  resolve: RecommendationsPromise;
-  lineId: string;
-}) {
-  return (
-    <Suspense fallback={<Skeleton className="mt-2 h-8 w-44 rounded-md" />}>
-      <Await resolve={resolve} errorElement={null}>
-        {(byLine) => {
-          const lots = byLine?.[lineId] ?? [];
-          if (lots.length === 0) return null;
-          return (
-            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-base">
-              {lots.map((lot) => (
-                <span
-                  key={lot.trackedEntityId}
-                  className="max-w-full truncate rounded-md border border-border bg-background px-3 py-1 font-mono tabular-nums text-foreground shadow-sm"
-                >
-                  {lot.readableId ?? lot.trackedEntityId}
-                </span>
-              ))}
-            </div>
-          );
-        }}
-      </Await>
-    </Suspense>
   );
 }
