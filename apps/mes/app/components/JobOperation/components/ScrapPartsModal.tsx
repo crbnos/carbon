@@ -260,8 +260,8 @@ function useScrapReasonChoice() {
 
 /**
  * Scrap the parts one mistake ruined at an operation (loose parts, or parts
- * inside a kit), with the water spider bringing replacements, laid out as a till: the
- * parts on the left, tapped onto the ticket on the right. The dialog mounts
+ * inside a kit), with the water spider bringing replacements, laid out as a
+ * till: the parts on the left, tapped onto the ticket on the right. The dialog mounts
  * its content per open, so each open loads afresh and is one idempotency key.
  */
 function ScrapPartsForm({
@@ -273,7 +273,6 @@ function ScrapPartsForm({
   focusMaterialId?: string;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
   const loaded = useLoaderQuery<typeof loader>(path.to.scrapParts(operationId));
   // nanoid, not crypto.randomUUID: a station on plain HTTP has no secure
   // context.
@@ -293,24 +292,9 @@ function ScrapPartsForm({
     ticketReasons
   } = useScrapReasonChoice();
 
-  const missing =
-    total === 0 ? t`Tap the ruined parts` : !reasonId ? t`Say why` : null;
+  const missing = useMissingStep(total, reasonId);
 
-  const action = useAction<{ success: boolean; message: string }>({
-    onSuccess: () => {
-      if (reasonId) rememberReason(reasonId);
-      toast.success(
-        [
-          t`Scrapped. The water spider is bringing replacements.`,
-          anyTracked ? t`Scan the replacement serials and batches in.` : ""
-        ]
-          .filter(Boolean)
-          .join(" ")
-      );
-      onClose();
-    },
-    onError: (data) => toast.error(data.message)
-  });
+  const action = useScrapAction({ reasonId, anyTracked, onClose });
 
   return (
     <ValidatedForm
@@ -357,21 +341,11 @@ function ScrapPartsForm({
             countOf={countOf}
             onTap={tap}
             footer={
-              <Button
-                size="lg"
-                className="h-16 w-full justify-between text-lg md:hidden"
-                isDisabled={total === 0}
-                rightIcon={<LuChevronRight />}
+              <ReviewButton
+                parts={counted.length}
+                total={total}
                 onClick={() => setStep("review")}
-              >
-                {total === 0 ? (
-                  <Trans>Tap the ruined parts</Trans>
-                ) : (
-                  <Trans>
-                    {counted.length} parts · {total} to scrap
-                  </Trans>
-                )}
-              </Button>
+              />
             }
           />
 
@@ -382,60 +356,19 @@ function ScrapPartsForm({
             )}
           >
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 md:p-5">
-              <Section
-                title={t`Scrapping`}
-                action={
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="md:hidden"
-                    leftIcon={<LuChevronLeft />}
-                    onClick={() => setStep("parts")}
-                  >
-                    <Trans>Parts</Trans>
-                  </Button>
-                }
-              >
-                {counted.length === 0 ? (
-                  <p className="rounded-xl border-2 border-dashed p-6 text-center text-muted-foreground">
-                    <Trans>Tap a part to add it. Tap again for one more.</Trans>
-                  </p>
-                ) : (
-                  counted.map((unit) => (
-                    <TicketLine
-                      key={unit.key}
-                      unit={unit}
-                      value={countOf(unit.key)}
-                      onChange={(value) => setCount(unit, value)}
-                    />
-                  ))
-                )}
-              </Section>
-
-              <Section title={t`Why`}>
-                <div className="grid grid-cols-2 gap-2">
-                  {ticketReasons.map((reason) => (
-                    <Tile
-                      key={reason.value}
-                      selected={reason.value === reasonId}
-                      onClick={() => setPickedReasonId(reason.value)}
-                    >
-                      {reason.label}
-                    </Tile>
-                  ))}
-                </div>
-                {reasons.length > TICKET_REASONS && (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="h-14 w-full justify-between text-base"
-                    rightIcon={<LuChevronRight />}
-                    onClick={() => setView("reasons")}
-                  >
-                    <Trans>All {reasons.length} reasons</Trans>
-                  </Button>
-                )}
-              </Section>
+              <TicketParts
+                counted={counted}
+                countOf={countOf}
+                onChange={setCount}
+                onBack={() => setStep("parts")}
+              />
+              <TicketReasons
+                shown={ticketReasons}
+                reasonCount={reasons.length}
+                pickedId={reasonId}
+                onPick={setPickedReasonId}
+                onShowAll={() => setView("reasons")}
+              />
             </div>
 
             <div className="flex flex-col gap-2 border-t bg-card p-4 md:p-5">
@@ -452,11 +385,7 @@ function ScrapPartsForm({
                 isLoading={action.isPending}
                 isDisabled={action.isPending || missing !== null}
               >
-                {total > 0 ? (
-                  <Trans>Scrap {total}</Trans>
-                ) : (
-                  <Trans>Scrap</Trans>
-                )}
+                <ScrapLabel total={total} />
               </Button>
             </div>
           </aside>
@@ -464,6 +393,164 @@ function ScrapPartsForm({
       )}
     </ValidatedForm>
   );
+}
+
+/** Posts the scrap; on success remembers the reason and tells the operator. */
+function useScrapAction({
+  reasonId,
+  anyTracked,
+  onClose
+}: {
+  reasonId: string | null;
+  anyTracked: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  return useAction<{ success: boolean; message: string }>({
+    onSuccess: () => {
+      if (reasonId) rememberReason(reasonId);
+      toast.success(
+        [
+          t`Scrapped. The water spider is bringing replacements.`,
+          anyTracked ? t`Scan the replacement serials and batches in.` : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+      onClose();
+    },
+    onError: (data) => toast.error(data.message)
+  });
+}
+
+/** What is still needed before the scrap can post, or null when nothing is. */
+function useMissingStep(total: number, reasonId: string | null) {
+  const { t } = useLingui();
+  if (total === 0) return t`Tap the ruined parts`;
+  if (!reasonId) return t`Say why`;
+  return null;
+}
+
+/** On a phone, moves from the parts to the ticket. */
+function ReviewButton({
+  parts,
+  total,
+  onClick
+}: {
+  parts: number;
+  total: number;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      size="lg"
+      className="h-16 w-full justify-between text-lg md:hidden"
+      isDisabled={total === 0}
+      rightIcon={<LuChevronRight />}
+      onClick={onClick}
+    >
+      {total === 0 ? (
+        <Trans>Tap the ruined parts</Trans>
+      ) : (
+        <Trans>
+          {parts} parts · {total} to scrap
+        </Trans>
+      )}
+    </Button>
+  );
+}
+
+/** The parts on the ticket, each with its count. */
+function TicketParts({
+  counted,
+  countOf,
+  onChange,
+  onBack
+}: {
+  counted: Unit[];
+  countOf: (key: string) => number;
+  onChange: (unit: Unit, value: number) => void;
+  onBack: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section
+      title={t`Scrapping`}
+      action={
+        <Button
+          variant="secondary"
+          size="lg"
+          className="md:hidden"
+          leftIcon={<LuChevronLeft />}
+          onClick={onBack}
+        >
+          <Trans>Parts</Trans>
+        </Button>
+      }
+    >
+      {counted.length === 0 ? (
+        <p className="rounded-xl border-2 border-dashed p-6 text-center text-muted-foreground">
+          <Trans>Tap a part to add it. Tap again for one more.</Trans>
+        </p>
+      ) : (
+        counted.map((unit) => (
+          <TicketLine
+            key={unit.key}
+            unit={unit}
+            value={countOf(unit.key)}
+            onChange={(value) => onChange(unit, value)}
+          />
+        ))
+      )}
+    </Section>
+  );
+}
+
+/** The reasons on the ticket, and the way to all of them when there are many. */
+function TicketReasons({
+  shown,
+  reasonCount,
+  pickedId,
+  onPick,
+  onShowAll
+}: {
+  shown: Reason[];
+  reasonCount: number;
+  pickedId: string | null;
+  onPick: (id: string) => void;
+  onShowAll: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Why`}>
+      <div className="grid grid-cols-2 gap-2">
+        {shown.map((reason) => (
+          <Tile
+            key={reason.value}
+            selected={reason.value === pickedId}
+            onClick={() => onPick(reason.value)}
+          >
+            {reason.label}
+          </Tile>
+        ))}
+      </div>
+      {reasonCount > TICKET_REASONS && (
+        <Button
+          variant="secondary"
+          size="lg"
+          className="h-14 w-full justify-between text-base"
+          rightIcon={<LuChevronRight />}
+          onClick={onShowAll}
+        >
+          <Trans>All {reasonCount} reasons</Trans>
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+function ScrapLabel({ total }: { total: number }) {
+  return total > 0 ? <Trans>Scrap {total}</Trans> : <Trans>Scrap</Trans>;
 }
 
 /** The parts to pick from: search, filters and a grid of tiles. */

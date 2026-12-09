@@ -123,10 +123,6 @@ msgstr "{0} adet / {1} adet tamamlandı"
 msgid "{0} of {1} completed"
 msgstr "{0} adet tamamlandı"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} parça · {total} fire"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} kuyrukta"
@@ -247,6 +243,9 @@ msgstr "{onHand} elde · {demand} ihtiyacından {covers} karşılıyor"
 
 msgid "{open} open"
 msgstr "{open} açık"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} parça · {total} fire"
 
 msgid "{quantity} on this operation"
 msgstr "Bu operasyonda {quantity}"
@@ -428,12 +427,11 @@ msgstr "Tümü"
 msgid "All {0}"
 msgstr "Tümü {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "Tüm {0} neden"
-
 msgid "All {max}"
 msgstr "Tümü {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Tüm {reasonCount} neden"
 
 msgid "All clear"
 msgstr "Tamamen temiz"

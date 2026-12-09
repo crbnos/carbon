@@ -123,10 +123,6 @@ msgstr "{1} 중 {0} 완료"
 msgid "{0} of {1} completed"
 msgstr "{1} 중 {0} 완료됨"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "부품 {0}개 · 스크랩 대상 {total}개"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} 대기열"
@@ -247,6 +243,9 @@ msgstr "재고 {onHand} · {demand} 중 {covers} 충당"
 
 msgid "{open} open"
 msgstr "{open} 미결"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "부품 {parts}개 · 스크랩 대상 {total}개"
 
 msgid "{quantity} on this operation"
 msgstr "이 공정에 {quantity}"
@@ -428,12 +427,11 @@ msgstr "전체"
 msgid "All {0}"
 msgstr "전체 {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "전체 사유 {0}개"
-
 msgid "All {max}"
 msgstr "전체 {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "전체 사유 {reasonCount}개"
 
 msgid "All clear"
 msgstr "모두 정상"

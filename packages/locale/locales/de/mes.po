@@ -123,10 +123,6 @@ msgstr "{0} von {1} abgeschlossen"
 msgid "{0} of {1} completed"
 msgstr "{0} von {1} abgeschlossen"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} Teile · {total} als Ausschuss"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} in Warteschlange"
@@ -247,6 +243,9 @@ msgstr "{onHand} vorhanden · deckt {covers} von {demand}"
 
 msgid "{open} open"
 msgstr "{open} offen"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} Teile · {total} als Ausschuss"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} an diesem Arbeitsgang"
@@ -428,12 +427,11 @@ msgstr "Alle"
 msgid "All {0}"
 msgstr "Alle {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "Alle {0} Gründe"
-
 msgid "All {max}"
 msgstr "Alle {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Alle {reasonCount} Gründe"
 
 msgid "All clear"
 msgstr "Alles klar"

@@ -123,10 +123,6 @@ msgstr "{0} / {1} 完了"
 msgid "{0} of {1} completed"
 msgstr "{0} / {1} 完了済み"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "部品 {0} 件 · スクラップ合計 {total}"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0}件がキュー待ちです"
@@ -247,6 +243,9 @@ msgstr "手持ち {onHand} · {demand} のうち {covers} をカバー"
 
 msgid "{open} open"
 msgstr "{open} 件オープン"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "部品 {parts} 件 · スクラップ合計 {total}"
 
 msgid "{quantity} on this operation"
 msgstr "この工程に {quantity}"
@@ -428,12 +427,11 @@ msgstr "すべて"
 msgid "All {0}"
 msgstr "すべて {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "すべての理由 {0} 件"
-
 msgid "All {max}"
 msgstr "すべて {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "すべての理由 {reasonCount} 件"
 
 msgid "All clear"
 msgstr "異常なし"

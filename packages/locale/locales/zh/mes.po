@@ -123,10 +123,6 @@ msgstr "{0} / {1} 已完成"
 msgid "{0} of {1} completed"
 msgstr "{0} / {1} 已完成"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} 个零件 · {total} 个待报废"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} 排队中"
@@ -247,6 +243,9 @@ msgstr "现有 {onHand} · 可覆盖 {demand} 中的 {covers}"
 
 msgid "{open} open"
 msgstr "{open} 未结"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} 个零件 · {total} 个待报废"
 
 msgid "{quantity} on this operation"
 msgstr "本工序 {quantity}"
@@ -428,12 +427,11 @@ msgstr "全部"
 msgid "All {0}"
 msgstr "全部 {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "全部 {0} 个原因"
-
 msgid "All {max}"
 msgstr "全部 {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "全部 {reasonCount} 个原因"
 
 msgid "All clear"
 msgstr "一切正常"

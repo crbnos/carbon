@@ -123,10 +123,6 @@ msgstr "{0} de {1} completados"
 msgid "{0} of {1} completed"
 msgstr "{0} de {1} completados"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} piezas · {total} a desperdicio"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} en cola"
@@ -247,6 +243,9 @@ msgstr "{onHand} en existencias · cubre {covers} de {demand}"
 
 msgid "{open} open"
 msgstr "{open} abiertos"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} piezas · {total} a desperdicio"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} en esta operación"
@@ -428,12 +427,11 @@ msgstr "Todos"
 msgid "All {0}"
 msgstr "Todos ({0})"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "Todos los motivos ({0})"
-
 msgid "All {max}"
 msgstr "Todos los {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Todos los motivos ({reasonCount})"
 
 msgid "All clear"
 msgstr "Todo despejado"

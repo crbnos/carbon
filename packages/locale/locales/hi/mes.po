@@ -123,10 +123,6 @@ msgstr "{0} में से {1} पूर्ण"
 msgid "{0} of {1} completed"
 msgstr "{0} में से {1} पूर्ण"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} पार्ट · {total} स्क्रैप होने हैं"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} कतार में"
@@ -247,6 +243,9 @@ msgstr "{onHand} हाथ में · {demand} में से {covers} क�
 
 msgid "{open} open"
 msgstr "{open} खुले"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} पार्ट · {total} स्क्रैप होने हैं"
 
 msgid "{quantity} on this operation"
 msgstr "इस ऑपरेशन पर {quantity}"
@@ -428,12 +427,11 @@ msgstr "सभी"
 msgid "All {0}"
 msgstr "सभी {0}"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "सभी {0} कारण"
-
 msgid "All {max}"
 msgstr "सभी {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "सभी {reasonCount} कारण"
 
 msgid "All clear"
 msgstr "सब कुछ स्पष्ट"

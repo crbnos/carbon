@@ -123,10 +123,6 @@ msgstr "{0} из {1} завершено"
 msgid "{0} of {1} completed"
 msgstr "{0} из {1} завершено"
 
-#. placeholder {0}: counted.length
-msgid "{0} parts · {total} to scrap"
-msgstr "{0} деталей · {total} в брак"
-
 #. placeholder {0}: rows.length
 msgid "{0} queued"
 msgstr "{0} в очереди"
@@ -247,6 +243,9 @@ msgstr "{onHand} в наличии · покрывает {covers} из {demand}"
 
 msgid "{open} open"
 msgstr "{open} открыто"
+
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} деталей · {total} в брак"
 
 msgid "{quantity} on this operation"
 msgstr "{quantity} на этой операции"
@@ -428,12 +427,11 @@ msgstr "Все"
 msgid "All {0}"
 msgstr "Все ({0})"
 
-#. placeholder {0}: reasons.length
-msgid "All {0} reasons"
-msgstr "Все причины ({0})"
-
 msgid "All {max}"
 msgstr "Все {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Все причины ({reasonCount})"
 
 msgid "All clear"
 msgstr "Все в порядке"
