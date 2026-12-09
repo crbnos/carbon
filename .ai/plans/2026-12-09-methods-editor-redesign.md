@@ -36,11 +36,11 @@ This file is the live tracker. `/execute` ticks the Progress list.
 
 ## Progress
 
-- [ ] Task 1: Migration — lineage, revision and snapshot columns
-- [ ] Task 2: Migration — new tables and the step-record FK
-- [ ] Task 3: Migration — lineage backfill and NOT VALID checks
-- [ ] Task 4: Authz rules, attachments, backups, datasets
-- [ ] Task 5: Apply migrations and generate types
+- [x] Task 1: Migration — lineage, revision and snapshot columns
+- [x] Task 2: Migration — new tables and the step-record FK
+- [x] Task 3: Migration — lineage backfill and NOT VALID checks
+- [x] Task 4: Authz rules, attachments, backups, datasets
+- [x] Task 5: Apply migrations and generate types
 - [ ] Task 6: Changeset models
 - [ ] Task 7: Root adapters and `readMethodDocument`
 - [ ] Task 8: `planMethodChange` — create, update, delete, move, diff

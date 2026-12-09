@@ -658,6 +658,14 @@ export const Constants = {
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
       methodOperationOrder: ["After Previous", "With Previous"],
+      methodRevisionSource: [
+        "Editor",
+        "API",
+        "Sync",
+        "Copy",
+        "Upgrade",
+        "Change Notice"
+      ],
       methodType: ["Purchase to Order", "Pull from Inventory", "Make to Order"],
       modelProcessingStatus: [
         "Idle",
