@@ -125,7 +125,7 @@ msgstr "{0} z {1} ukończonych"
 
 #. placeholder {0}: counted.length
 msgid "{0} parts · {total} to scrap"
-msgstr ""
+msgstr "{0} części · {total} na braki"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -218,7 +218,7 @@ msgid "{label}, overdue"
 msgstr "{label}, po terminie"
 
 msgid "{label}: {value}. Type a count"
-msgstr ""
+msgstr "{label}: {value}. Wpisz liczbę"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} zeskanowanych sztuk nie zostało wydanych. Skanuj je ponownie."
@@ -249,7 +249,7 @@ msgid "{open} open"
 msgstr "{open} otwarte"
 
 msgid "{quantity} on this operation"
-msgstr ""
+msgstr "{quantity} w tej operacji"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -300,7 +300,7 @@ msgid "A value is not valid."
 msgstr "Wartość nie jest ważna."
 
 msgid "A-Z"
-msgstr ""
+msgstr "A-Z"
 
 msgid "About"
 msgstr "O programie"
@@ -426,14 +426,14 @@ msgstr "Wszystkie"
 
 #. placeholder {0}: units.length
 msgid "All {0}"
-msgstr ""
+msgstr "Wszystkie {0}"
 
 #. placeholder {0}: reasons.length
 msgid "All {0} reasons"
-msgstr ""
+msgstr "Wszystkie {0} przyczyn"
 
 msgid "All {max}"
-msgstr ""
+msgstr "Wszystkie {max}"
 
 msgid "All clear"
 msgstr "Wszystko jasne"
@@ -488,7 +488,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Poz. {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Czy nadal pracujesz?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Czy na pewno chcesz usunąć ten klucz dostępu? Nie będziesz już mógł go używać do logowania."
@@ -583,7 +583,7 @@ msgstr "Partia produkcyjna {0}"
 
 #. placeholder {0}: entity.readableId
 msgid "Batch {0} · {used} used"
-msgstr ""
+msgstr "Partia produkcyjna {0} · wykorzystano {used}"
 
 msgid "Batch Details"
 msgstr "Szczegóły partii produkcyjnej"
@@ -939,7 +939,7 @@ msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
 
 msgid "Counted {countedCount}"
-msgstr ""
+msgstr "Policzono {countedCount}"
 
 msgid "Country code"
 msgstr "Kod kraju"
@@ -1003,7 +1003,7 @@ msgid "Delete {stepLabel}"
 msgstr "Usuń {stepLabel}"
 
 msgid "Delete a digit"
-msgstr ""
+msgstr "Usuń cyfrę"
 
 msgid "Delete passkey"
 msgstr "Usuń klucz dostępu"
@@ -1632,7 +1632,7 @@ msgid "Kit"
 msgstr "Zestaw"
 
 msgid "Kit {kit}"
-msgstr ""
+msgstr "Zestaw {kit}"
 
 msgid "Kit rack"
 msgstr "Stojak na zestawy"
@@ -1864,7 +1864,7 @@ msgid "matches"
 msgstr "pasuje do"
 
 msgid "Matching"
-msgstr ""
+msgstr "Pasujące"
 
 msgid "Material requested"
 msgstr "Zażądano materiału"
@@ -1885,7 +1885,7 @@ msgid "Message"
 msgstr "Wiadomość"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Wersja metody:"
 
 msgid "Metric"
 msgstr "Metryczny"
@@ -2131,7 +2131,7 @@ msgid "No printer configured"
 msgstr "Brak skonfigurowanej drukarki"
 
 msgid "No reasons match."
-msgstr ""
+msgstr "Żadna przyczyna nie pasuje."
 
 msgid "No recent operations"
 msgstr "Brak ostatnich operacji"
@@ -2215,7 +2215,7 @@ msgid "No work centers exist"
 msgstr "Brak stanowisk roboczych"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Nie, zatrzymaj licznik"
 
 msgid "Non-nettable"
 msgstr "Nieuwzględniany w MRP"
@@ -2264,7 +2264,7 @@ msgid "Nothing matches your search."
 msgstr "Nic nie pasuje do wyszukiwania."
 
 msgid "Nothing matches."
-msgstr ""
+msgstr "Nic nie pasuje."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Nic na tej operacji nie może jeszcze trafić na braki. Numery seryjne i partie produkcyjne pojawią się po wydaniu."
@@ -2791,7 +2791,7 @@ msgid "Recent"
 msgstr "Ostatnie"
 
 msgid "Recent here"
-msgstr ""
+msgstr "Ostatnie tutaj"
 
 msgid "Recently used"
 msgstr "Ostatnio używane"
@@ -2897,7 +2897,7 @@ msgid "Repairable"
 msgstr "Do naprawy"
 
 msgid "Replacement requested: {requested}"
-msgstr ""
+msgstr "Zażądano uzupełnienia: {requested}"
 
 msgid "Request material"
 msgstr "Zamów materiał"
@@ -2987,7 +2987,7 @@ msgid "Saving {0}/{1}"
 msgstr "Zapisywanie {0}/{1}"
 
 msgid "Say why"
-msgstr ""
+msgstr "Podaj powód"
 
 msgid "Scan"
 msgstr "Skanuj"
@@ -3080,7 +3080,7 @@ msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Oddano na braki. Osoba zaopatrująca linię przynosi zamienniki."
 
 msgid "Scrapping"
-msgstr ""
+msgstr "Odrzucanie"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Złomowanie numeru seryjnego {trackedEntityReadableId}"
@@ -3128,7 +3128,7 @@ msgid "Search operators..."
 msgstr "Szukaj operatorów..."
 
 msgid "Search or scan a part, serial or batch"
-msgstr ""
+msgstr "Szukaj lub skanuj część, numer seryjny lub partię produkcyjną"
 
 msgid "Search parts, consumables and tools"
 msgstr "Szukaj części, materiałów eksploatacyjnych i narzędzi"
@@ -3233,7 +3233,7 @@ msgstr "Seryjny"
 
 #. placeholder {0}: entity.readableId
 msgid "Serial {0}"
-msgstr ""
+msgstr "Numer seryjny {0}"
 
 msgid "Serial number"
 msgstr "Numer seryjny"
@@ -3274,7 +3274,7 @@ msgid "Session locked"
 msgstr "Sesja zablokowana"
 
 msgid "Set {typed}"
-msgstr ""
+msgstr "Ustaw {typed}"
 
 msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
@@ -3329,7 +3329,7 @@ msgstr "Pokaż legendę"
 
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
-msgstr ""
+msgstr "Pokaż więcej (ukrytych: {0})"
 
 msgid "Shuffle"
 msgstr "Tasuj"
@@ -3555,7 +3555,7 @@ msgid "Tag"
 msgstr "Tag"
 
 msgid "Take {label} off"
-msgstr ""
+msgstr "Zdejmij {label}"
 
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Zrób zdjęcie dla: {missingPhotoLabels}"
@@ -3576,13 +3576,13 @@ msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to
 msgstr "Kliknij dzień, aby dodać czas do {selectedLabel}. Przeciągnij dolną krawędź paska, aby zmienić liczbę godzin."
 
 msgid "Tap a part to add it. Tap again for one more."
-msgstr ""
+msgstr "Dotknij części, aby ją dodać. Dotknij ponownie, aby dodać jeszcze jedną."
 
 msgid "Tap the ruined parts"
-msgstr ""
+msgstr "Dotknij zepsutych części"
 
 msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr ""
+msgstr "Dotknij tego, co jest zepsute, i podaj powód. Goniec materiałowy przyniesie zamiennik."
 
 msgid "Text color"
 msgstr "Kolor tekstu"
@@ -3654,7 +3654,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "Wartości naruszają regułę „{constraint}\"."
 
 msgid "The water spider is bringing {requested} to replace scrap."
-msgstr ""
+msgstr "Goniec materiałowy przynosi {requested}, aby zastąpić braki."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Ich widoki usunięto z tego kroku. Pozostają w rekordzie."
@@ -3690,7 +3690,7 @@ msgid "This batch has no work instructions."
 msgstr "Ta partia produkcyjna nie ma instrukcji roboczych."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Zostanie zamknięte, a licznik czasu zatrzyma się za {seconds} s, jeśli nie odpowiesz."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Te informacje będą widoczne dla wszystkich użytkowników, więc uważaj, co udostępniasz."
@@ -3960,7 +3960,7 @@ msgid "Up next"
 msgstr "Następnie"
 
 msgid "Up to {max}"
-msgstr ""
+msgstr "Do {max}"
 
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Do {maxAllocatable} jednostek(i) można przydzielić; reszta jest rejestrowana bez księgowania."
@@ -4069,7 +4069,7 @@ msgid "Whole batch"
 msgstr "Całą partię produkcyjną"
 
 msgid "Why"
-msgstr ""
+msgstr "Powód"
 
 msgid "Winding"
 msgstr "Zygzak"
@@ -4102,7 +4102,7 @@ msgid "Yes"
 msgstr "Tak"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Tak, nadal pracuję"
 
 msgid "You can still start this operation."
 msgstr "Możesz nadal rozpocząć tę operację."
@@ -4148,4 +4148,4 @@ msgid "Your station: {0}"
 msgstr "Twoja stacja: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Licznik czasu działa, ale przez {timeoutMinutes} min nie używano tego ekranu."

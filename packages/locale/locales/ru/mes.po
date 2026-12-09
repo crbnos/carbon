@@ -125,7 +125,7 @@ msgstr "{0} из {1} завершено"
 
 #. placeholder {0}: counted.length
 msgid "{0} parts · {total} to scrap"
-msgstr ""
+msgstr "{0} деталей · {total} в брак"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -218,7 +218,7 @@ msgid "{label}, overdue"
 msgstr "{label}, просрочено"
 
 msgid "{label}: {value}. Type a count"
-msgstr ""
+msgstr "{label}: {value}. Введите количество"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} отсканированных единиц не были списаны. Отсканируйте их снова."
@@ -249,7 +249,7 @@ msgid "{open} open"
 msgstr "{open} открыто"
 
 msgid "{quantity} on this operation"
-msgstr ""
+msgstr "{quantity} на этой операции"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -300,7 +300,7 @@ msgid "A value is not valid."
 msgstr "Значение недопустимо."
 
 msgid "A-Z"
-msgstr ""
+msgstr "А–Я"
 
 msgid "About"
 msgstr "О системе"
@@ -426,14 +426,14 @@ msgstr "Все"
 
 #. placeholder {0}: units.length
 msgid "All {0}"
-msgstr ""
+msgstr "Все ({0})"
 
 #. placeholder {0}: reasons.length
 msgid "All {0} reasons"
-msgstr ""
+msgstr "Все причины ({0})"
 
 msgid "All {max}"
-msgstr ""
+msgstr "Все {max}"
 
 msgid "All clear"
 msgstr "Все в порядке"
@@ -488,7 +488,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Ур. {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Вы еще работаете?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Вы уверены, что хотите удалить этот ключ доступа? Вы больше не сможете использовать его для входа."
@@ -583,7 +583,7 @@ msgstr "Серия {0}"
 
 #. placeholder {0}: entity.readableId
 msgid "Batch {0} · {used} used"
-msgstr ""
+msgstr "Серия {0} · использовано {used}"
 
 msgid "Batch Details"
 msgstr "Детали серии"
@@ -939,7 +939,7 @@ msgid "Couldn't load the details"
 msgstr "Не удалось загрузить сведения"
 
 msgid "Counted {countedCount}"
-msgstr ""
+msgstr "Подсчитано {countedCount}"
 
 msgid "Country code"
 msgstr "Код страны"
@@ -1003,7 +1003,7 @@ msgid "Delete {stepLabel}"
 msgstr "Удалить {stepLabel}"
 
 msgid "Delete a digit"
-msgstr ""
+msgstr "Удалить цифру"
 
 msgid "Delete passkey"
 msgstr "Удалить ключ доступа"
@@ -1632,7 +1632,7 @@ msgid "Kit"
 msgstr "Комплект"
 
 msgid "Kit {kit}"
-msgstr ""
+msgstr "Комплект {kit}"
 
 msgid "Kit rack"
 msgstr "Стойка для комплектов"
@@ -1864,7 +1864,7 @@ msgid "matches"
 msgstr "соответствует"
 
 msgid "Matching"
-msgstr ""
+msgstr "Совпадения"
 
 msgid "Material requested"
 msgstr "Материал запрошен"
@@ -1885,7 +1885,7 @@ msgid "Message"
 msgstr "Сообщение"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Версия метода:"
 
 msgid "Metric"
 msgstr "Метрическая"
@@ -2131,7 +2131,7 @@ msgid "No printer configured"
 msgstr "Принтер не настроен"
 
 msgid "No reasons match."
-msgstr ""
+msgstr "Нет подходящих причин."
 
 msgid "No recent operations"
 msgstr "Нет недавних операций"
@@ -2215,7 +2215,7 @@ msgid "No work centers exist"
 msgstr "Рабочие центры отсутствуют"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Нет, остановить таймер"
 
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
@@ -2264,7 +2264,7 @@ msgid "Nothing matches your search."
 msgstr "Ничего не совпадает с вашим поиском."
 
 msgid "Nothing matches."
-msgstr ""
+msgstr "Ничего не найдено."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "По этой операции пока нечего списать в брак. Серийные номера и серии появятся после списания в производство."
@@ -2791,7 +2791,7 @@ msgid "Recent"
 msgstr "Недавние"
 
 msgid "Recent here"
-msgstr ""
+msgstr "Недавние здесь"
 
 msgid "Recently used"
 msgstr "Недавно использованные"
@@ -2897,7 +2897,7 @@ msgid "Repairable"
 msgstr "Подлежит ремонту"
 
 msgid "Replacement requested: {requested}"
-msgstr ""
+msgstr "Запрошена замена: {requested}"
 
 msgid "Request material"
 msgstr "Запросить материал"
@@ -2987,7 +2987,7 @@ msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
 
 msgid "Say why"
-msgstr ""
+msgstr "Укажите причину"
 
 msgid "Scan"
 msgstr "Сканировать"
@@ -3080,7 +3080,7 @@ msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Списано в брак. Раздатчик подает замены."
 
 msgid "Scrapping"
-msgstr ""
+msgstr "Списание в брак"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Списание серийного номера {trackedEntityReadableId}"
@@ -3128,7 +3128,7 @@ msgid "Search operators..."
 msgstr "Поиск операторов..."
 
 msgid "Search or scan a part, serial or batch"
-msgstr ""
+msgstr "Найдите или отсканируйте деталь, серийный номер или серию"
 
 msgid "Search parts, consumables and tools"
 msgstr "Поиск деталей, расходных материалов и инструментов"
@@ -3233,7 +3233,7 @@ msgstr "Серийный"
 
 #. placeholder {0}: entity.readableId
 msgid "Serial {0}"
-msgstr ""
+msgstr "Серийный номер {0}"
 
 msgid "Serial number"
 msgstr "Серийный номер"
@@ -3274,7 +3274,7 @@ msgid "Session locked"
 msgstr "Сеанс заблокирован"
 
 msgid "Set {typed}"
-msgstr ""
+msgstr "Установить {typed}"
 
 msgid "Set Clock Out"
 msgstr "Установить окончание работы"
@@ -3329,7 +3329,7 @@ msgstr "Показать легенду"
 
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
-msgstr ""
+msgstr "Показать еще ({0} скрыто)"
 
 msgid "Shuffle"
 msgstr "Перемешать"
@@ -3555,7 +3555,7 @@ msgid "Tag"
 msgstr "Тег"
 
 msgid "Take {label} off"
-msgstr ""
+msgstr "Снять {label}"
 
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Сделайте фото для: {missingPhotoLabels}"
@@ -3576,13 +3576,13 @@ msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to
 msgstr "Коснитесь дня, чтобы добавить время к {selectedLabel}. Перетащите нижний край столбца, чтобы изменить его часы."
 
 msgid "Tap a part to add it. Tap again for one more."
-msgstr ""
+msgstr "Нажмите на деталь, чтобы добавить ее. Нажмите еще раз, чтобы добавить еще одну."
 
 msgid "Tap the ruined parts"
-msgstr ""
+msgstr "Нажмите на испорченные детали"
 
 msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr ""
+msgstr "Нажмите на испорченное и укажите причину. Раздатчик материалов принесет замену."
 
 msgid "Text color"
 msgstr "Цвет текста"
@@ -3654,7 +3654,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "Значения нарушают правило «{constraint}»."
 
 msgid "The water spider is bringing {requested} to replace scrap."
-msgstr ""
+msgstr "Раздатчик материалов несет {requested} для замены брака."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Их ракурсы удалены из этого шага. Фото остаются в записи."
@@ -3690,7 +3690,7 @@ msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Если не ответить, через {seconds} с это закроется и таймер остановится."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."
@@ -3960,7 +3960,7 @@ msgid "Up next"
 msgstr "Следующее"
 
 msgid "Up to {max}"
-msgstr ""
+msgstr "До {max}"
 
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Можно распределить до {maxAllocatable} единиц(ы); остальное записывается без проведения."
@@ -4069,7 +4069,7 @@ msgid "Whole batch"
 msgstr "Вся серия"
 
 msgid "Why"
-msgstr ""
+msgstr "Причина"
 
 msgid "Winding"
 msgstr "Змейкой"
@@ -4102,7 +4102,7 @@ msgid "Yes"
 msgstr "Да"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Да, я еще работаю"
 
 msgid "You can still start this operation."
 msgstr "Вы все еще можете начать эту операцию."
@@ -4148,4 +4148,4 @@ msgid "Your station: {0}"
 msgstr "Ваша станция: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Таймер работает, но этим экраном не пользовались {timeoutMinutes} мин."
