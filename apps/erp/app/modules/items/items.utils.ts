@@ -14,12 +14,21 @@ import type {
   SupplierPartPricing,
   SupplierPriceMap
 } from "../shared/shared.models";
-import { lookupBuyPriceFromMap, valuesEqual } from "../shared/shared.utils";
+import {
+  BASE_IGNORED_FIELDS,
+  comparedFields,
+  diffRows,
+  lookupBuyPriceFromMap,
+  valuesEqual
+} from "../shared/shared.utils";
 import type {
   EntityRef,
   MethodChange,
+  MethodDiffEntry,
   MethodEntity,
-  MethodRoot
+  MethodRoot,
+  OperationChildrenDiff,
+  OperationDiffEntry
 } from "./items.models";
 
 const logger = getLogger("erp", "items");
@@ -2162,4 +2171,348 @@ export function methodRolloutState(
       doc.rows.step.some((row) => recorded.stepIdsWithRecords.has(row.id)) ||
       doc.rows.material.some((row) => recorded.materialIssued.has(row.id)));
   return touched ? "ready" : "ready_unstarted";
+}
+
+// =============================================================================
+// Change Notices — the reusable method-diff engine (Q5 git-style end-state).
+//
+// `diffMethod` is a PURE function (no DB access, unit-testable): it compares two
+// method snapshots (a `base` = the current live method, a `target` = the CO's
+// staged desired end-state) and classifies every material / operation as
+// added / removed / modified / unchanged, plus a column-by-column attribute diff.
+// The same shape is reused for the pre-release "tips" (staged-vs-live) and the
+// post-release oldRev↔newRev redline (Task 17).
+//
+// `getChangeNoticeDiff` is the DB-facing wrapper: for each affected item it reads
+// the current source method live + the staged rows, runs `diffMethod`, and also
+// returns the manual supersession declarations. Reads are flat selects + JS
+// stitch (no composite-FK PostgREST embeds — the erp TS2589 budget; see lessons).
+// =============================================================================
+
+/** A plain record: DB rows pass straight through; the engine reads only the compared fields and the identity keys. */
+export type Row = Record<string, unknown>;
+
+/**
+ * The pointer that pairs a target row with its base row: `sourceMaterialId`
+ * for materials, `sourceOperationId` for operations, `sourceId` for steps,
+ * parameters and tools. Null marks an added row.
+ */
+export const MATERIAL_SOURCE_KEY = "sourceMaterialId";
+export const OPERATION_SOURCE_KEY = "sourceOperationId";
+export const CHILD_SOURCE_KEY = "sourceId";
+
+// Never compared — the change-notice linkage columns, on top of the shared
+// audit / tenancy set (`BASE_IGNORED_FIELDS`). The compared set for every staged
+// entity is derived as (staged row keys − both sets), so adding a mirrored
+// business column to a staged table automatically includes it in the diff; only
+// genuine noise columns need listing here.
+const ITEM_IGNORED_FIELDS = [
+  "changeOrderId",
+  "affectedItemId",
+  "sourceMaterialId",
+  "sourceOperationId",
+  "sourceId",
+  "stagedOperationId",
+  // v2: base and draft rows live on different real methods/operations, so these
+  // linkage columns always differ and must never count as a business change.
+  "makeMethodId",
+  "operationId"
+];
+
+const ITEM_COMPARE_IGNORED: ReadonlySet<string> = new Set([
+  ...BASE_IGNORED_FIELDS,
+  ...ITEM_IGNORED_FIELDS
+]);
+
+// Match target rows to base rows by the given source-pointer key (see
+// `diffRows` in `../shared/shared.utils`), ignoring the change-notice linkage columns.
+function diffItemRows(base: Row[], target: Row[], sourceKey: string) {
+  return diffRows(base, target, {
+    key: sourceKey,
+    ignoredFields: ITEM_IGNORED_FIELDS
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Operation children (steps / parameters / tools)
+// -----------------------------------------------------------------------------
+
+/**
+ * The three staged child buckets for a single operation, keyed by the staged
+ * operation's id. Both the live (base) children and the staged (target) children
+ * share this shape.
+ */
+export type OperationChildren = {
+  steps: Row[];
+  parameters: Row[];
+  tools: Row[];
+};
+
+// OperationChildrenDiff and OperationDiffEntry now live in items.models
+// (imported + re-exported above) so ChangeNoticeItemDiff can reference them
+// without a circular import. Their shape is unchanged (Row = Record<string,
+// unknown>, the same as MethodDiffEntry's generic here).
+
+/**
+ * Base/target children keyed by operation id. For target (staged) operations the
+ * key is the staged operation's own id; for base (live) operations it's the live
+ * operation's id. Matching a staged operation to its base children goes through
+ * the operation's `sourceOperationId`.
+ */
+export type ChildrenByOperationId = Record<string, OperationChildren>;
+
+export function emptyChildren(): OperationChildren {
+  return { steps: [], parameters: [], tools: [] };
+}
+
+// Diff one operation's children. `base`/`target` are the live/staged child
+// buckets; each bucket is matched by `sourceId` over its own compare-field set.
+function diffOperationChildren(
+  base: OperationChildren,
+  target: OperationChildren
+): OperationChildrenDiff {
+  return {
+    steps: diffItemRows(base.steps, target.steps, CHILD_SOURCE_KEY),
+    parameters: diffItemRows(
+      base.parameters,
+      target.parameters,
+      CHILD_SOURCE_KEY
+    ),
+    tools: diffItemRows(base.tools, target.tools, CHILD_SOURCE_KEY)
+  };
+}
+
+// Diff operations AND, when child buckets are supplied, attach a per-operation
+// child diff. Matches operations exactly like diffRows (by `sourceOperationId`);
+// for each entry it pairs the base children (via the matched base operation id)
+// with the target children (via the staged operation id) and runs
+// `diffOperationChildren`. When no child maps are supplied it degrades to the
+// plain operation diff (identical to `diffRows`), so existing callers/tests are
+// unaffected.
+function diffOperations(
+  base: Row[],
+  target: Row[],
+  baseChildren?: ChildrenByOperationId,
+  targetChildren?: ChildrenByOperationId
+): OperationDiffEntry[] {
+  const entries = diffItemRows(
+    base,
+    target,
+    OPERATION_SOURCE_KEY
+  ) as OperationDiffEntry[];
+
+  if (!baseChildren && !targetChildren) return entries;
+
+  for (const entry of entries) {
+    const baseId = (entry.before as { id?: string } | null)?.id;
+    const targetId = (entry.after as { id?: string } | null)?.id;
+    const baseKids = (baseId && baseChildren?.[baseId]) || emptyChildren();
+    const targetKids =
+      (targetId && targetChildren?.[targetId]) || emptyChildren();
+    entry.children = diffOperationChildren(baseKids, targetKids);
+  }
+
+  return entries;
+}
+
+// Column-by-column diff of two attribute objects. Every key present in either
+// object (minus the ignored audit/linkage set) is compared; each changed column
+// becomes one MethodDiffEntry whose `changedFields` holds the single field. When
+// nothing changed a single "unchanged" entry is returned so callers can render
+// "no attribute changes" uniformly.
+function diffAttributes(
+  base: Row | null,
+  target: Row | null
+): MethodDiffEntry<Row>[] {
+  const b = base ?? {};
+  const t = target ?? {};
+  // Net-new item (a New Part has no predecessor): surface every attribute as an
+  // addition — the whole item is new — mirroring how a BOM/BOP with no base
+  // method renders all of its rows as `added`. The viewer draws the full property
+  // list in green rather than per-field old→new pairs.
+  if (!base && target) {
+    return [{ status: "added", before: null, after: target }];
+  }
+  // Compare only the columns the CO staged (target), minus audit/linkage — the
+  // live source select carries extra columns (e.g. modelUploadId) the staged row
+  // doesn't mirror, and comparing those against `undefined` would be spurious.
+  const keys = target ? comparedFields(target, ITEM_COMPARE_IGNORED) : [];
+
+  const entries: MethodDiffEntry<Row>[] = [];
+  for (const key of keys) {
+    if (valuesEqual(b[key], t[key])) continue;
+    entries.push({
+      status: "modified",
+      before: base,
+      after: target,
+      changedFields: {
+        [key]: { before: b[key] ?? null, after: t[key] ?? null }
+      }
+    });
+  }
+
+  if (entries.length === 0) {
+    return [{ status: "unchanged", before: base, after: target }];
+  }
+  return entries;
+}
+
+// Supplier parts of a draft item against the item it was drafted from. A
+// Revision draft starts with a copy of the source revision's supplier parts
+// (createRevision), so only what the user changed on the CO line shows: a
+// supplier has at most one supplier part per item, so the supplier pairs the
+// two sides. A Replacement Part or New Part draft starts with none — a null
+// base — and every supplier part is an addition.
+function diffSupplierParts(
+  base: Row[] | null,
+  target: Row[]
+): MethodDiffEntry<Row>[] {
+  // The two sides are different items by construction; that is not a change.
+  const withoutItem = ({ itemId: _itemId, ...row }: Row): Row => row;
+  const baseRows = (base ?? []).map(withoutItem);
+  const targetRows = target.map(withoutItem);
+  correlate(baseRows, targetRows, "supplierId", CHILD_SOURCE_KEY);
+  return diffItemRows(baseRows, targetRows, CHILD_SOURCE_KEY);
+}
+
+// -----------------------------------------------------------------------------
+// The pure diff engine
+// -----------------------------------------------------------------------------
+
+export type DiffMethodInput = {
+  baseMaterials: Row[];
+  targetMaterials: Row[];
+  baseOperations: Row[];
+  targetOperations: Row[];
+  baseAttributes?: Row | null;
+  targetAttributes?: Row | null;
+  // Optional per-operation children (steps/parameters/tools), keyed by operation
+  // id (live op id for base, staged op id for target). When omitted, operation
+  // entries carry no `children` and the result is identical to the pre-Task-16
+  // shape.
+  baseOperationChildren?: ChildrenByOperationId;
+  targetOperationChildren?: ChildrenByOperationId;
+  // Optional supplier parts of the draft item (target) and of the item it was
+  // drafted from (base). A null/omitted base means the draft started with none,
+  // so every target supplier part is an addition.
+  baseSupplierParts?: Row[] | null;
+  targetSupplierParts?: Row[];
+  /**
+   * Pair each target row with the base row of the same `lineageId`, in place
+   * of the source pointers: a method and its copies, or two of its versions,
+   * share lineage. A renamed step is then modified, not removed and added.
+   */
+  pairBy?: "lineageId";
+};
+
+export type DiffMethodResult = {
+  materials: MethodDiffEntry<Row>[];
+  // Operations may carry an optional child-level diff (see OperationDiffEntry).
+  // OperationDiffEntry is a superset of MethodDiffEntry<Row>, so consumers typed
+  // against MethodDiffEntry<Row>[] keep working.
+  operations: OperationDiffEntry[];
+  attributes: MethodDiffEntry<Row>[];
+  supplierParts: MethodDiffEntry<Row>[];
+};
+
+/**
+ * PURE. Compares two method snapshots. No DB access — the caller supplies plain
+ * rows (live method rows as `base`, CO-staged rows as `target`), and optionally
+ * the per-operation child buckets to also diff steps/parameters/tools, and the
+ * two items' supplier parts.
+ */
+export function diffMethod(raw: DiffMethodInput): DiffMethodResult {
+  const input = raw.pairBy === "lineageId" ? pairByLineage(raw) : raw;
+  return {
+    materials: diffItemRows(
+      input.baseMaterials,
+      input.targetMaterials,
+      MATERIAL_SOURCE_KEY
+    ),
+    operations: diffOperations(
+      input.baseOperations,
+      input.targetOperations,
+      input.baseOperationChildren,
+      input.targetOperationChildren
+    ),
+    attributes: diffAttributes(
+      input.baseAttributes ?? null,
+      input.targetAttributes ?? null
+    ),
+    supplierParts: diffSupplierParts(
+      input.baseSupplierParts ?? null,
+      input.targetSupplierParts ?? []
+    )
+  };
+}
+
+/** The input with every target row's source pointer set from its lineage. */
+function pairByLineage(input: DiffMethodInput): DiffMethodInput {
+  const idByLineage = (rows: Row[]) =>
+    new Map(rows.map((row) => [row.lineageId, row.id]));
+  const pair = (rows: Row[], base: Map<unknown, unknown>, key: string) =>
+    rows.map((row) => ({ ...row, [key]: base.get(row.lineageId) ?? null }));
+  // A child pairs across operations too: a step moved to another operation
+  // keeps its lineage.
+  const baseChildren = Object.values(input.baseOperationChildren ?? {});
+  const childIds = (kind: keyof OperationChildren) =>
+    idByLineage(baseChildren.flatMap((children) => children[kind]));
+  const steps = childIds("steps");
+  const parameters = childIds("parameters");
+  const tools = childIds("tools");
+  return {
+    ...input,
+    targetMaterials: pair(
+      input.targetMaterials,
+      idByLineage(input.baseMaterials),
+      MATERIAL_SOURCE_KEY
+    ),
+    targetOperations: pair(
+      input.targetOperations,
+      idByLineage(input.baseOperations),
+      OPERATION_SOURCE_KEY
+    ),
+    targetOperationChildren:
+      input.targetOperationChildren &&
+      Object.fromEntries(
+        Object.entries(input.targetOperationChildren).map(([op, children]) => [
+          op,
+          {
+            steps: pair(children.steps, steps, CHILD_SOURCE_KEY),
+            parameters: pair(children.parameters, parameters, CHILD_SOURCE_KEY),
+            tools: pair(children.tools, tools, CHILD_SOURCE_KEY)
+          }
+        ])
+      )
+  };
+}
+
+/**
+ * Sets each target row's source pointer by matching it to a base row on a
+ * natural key, first unmatched wins: a draft copied from the base method has
+ * no back-pointers. An unmatched target row is an add; an unmatched base row
+ * is a remove.
+ */
+export function correlate(
+  base: Row[],
+  target: Row[],
+  keyField: string,
+  sourceKey: string
+): void {
+  const usedBaseIds = new Set<string>();
+  for (const t of target) {
+    const key = t[keyField];
+    const match = base.find(
+      (b) =>
+        b[keyField] === key &&
+        typeof b.id === "string" &&
+        !usedBaseIds.has(b.id)
+    );
+    if (match && typeof match.id === "string") {
+      usedBaseIds.add(match.id);
+      t[sourceKey] = match.id;
+    } else {
+      t[sourceKey] = null;
+    }
+  }
 }
