@@ -1145,6 +1145,115 @@ export function purchaseOrderLineDeleteRefusal(
     : null;
 }
 
+/** The order a release or a move puts outside processing lines on. */
+export type OutsideProcessingTarget = {
+  purchaseOrderId: string;
+  status: string | null;
+  supplierId: string | null;
+  currencyCode: string | null;
+  purchaseOrderType: string | null;
+};
+
+/**
+ * Why outside processing lines may not go on this order, or null. The order
+ * takes them only before it goes to the supplier, from the same supplier in
+ * the same currency, and only as an Outside Processing order: receipt posting
+ * reads the order type to post the cost to the job.
+ */
+export function outsideProcessingTargetRefusal(
+  target: OutsideProcessingTarget | null | undefined,
+  expected: { supplierId: string; currencyCode: string }
+): string | null {
+  if (!target) return "Purchase order not found";
+  const id = target.purchaseOrderId;
+  if (target.purchaseOrderType !== "Outside Processing") {
+    return `${id} is not an outside processing purchase order`;
+  }
+  if (!purchaseOrderStatus.is("staging", target.status)) {
+    return `${id} is ${target.status}. Outside processing lines go only on a Draft or Planned purchase order.`;
+  }
+  if (target.supplierId !== expected.supplierId) {
+    return `${id} is for another supplier`;
+  }
+  if (target.currencyCode !== expected.currencyCode) {
+    return `${id} is in ${target.currencyCode}, not ${expected.currencyCode}`;
+  }
+  return null;
+}
+
+/** The order lines move from, as `movePurchaseOrderLines` reads it. */
+export type PurchaseOrderMoveSource = {
+  purchaseOrderId: string;
+  status: string | null;
+  /** The versions the order keeps of its lines. */
+  versions: number;
+};
+
+/**
+ * Why lines may not move off this order, or null. A version holds the lines
+ * under this order, so restoring it would bring a moved line back.
+ */
+export function purchaseOrderMoveSourceRefusal(
+  source: PurchaseOrderMoveSource | null | undefined
+): string | null {
+  if (!source) return "Purchase order not found";
+  if (!purchaseOrderStatus.is("staging", source.status)) {
+    return `${source.purchaseOrderId} is ${source.status}. Lines move only off a Draft or Planned purchase order.`;
+  }
+  if (source.versions > 0) {
+    return `${source.purchaseOrderId} has a saved version. Lines on it cannot move.`;
+  }
+  return null;
+}
+
+/** A line to move, with the rows of other documents that name it. */
+export type PurchaseOrderMoveLine = {
+  jobReadableId: string | null;
+  jobOperationId: string | null;
+  quantityShipped: number | null;
+  quantityReceived: number | null;
+  quantityInvoiced: number | null;
+  /** Shipment, receipt and fixed asset receipt lines. */
+  shipmentOrReceiptLines: number;
+  purchaseInvoiceLines: number;
+  nonConformanceLines: number;
+  purchaseReturnLines: number;
+};
+
+/**
+ * Why this line may not move to another order, or null. Only an outside
+ * processing line moves, and only while no other document names it: those
+ * documents point at the order it is on.
+ */
+export function purchaseOrderLineMoveRefusal(
+  line: PurchaseOrderMoveLine
+): string | null {
+  if (!line.jobOperationId) {
+    return "Only an outside processing line can move to another purchase order";
+  }
+  const name = line.jobReadableId ? `Job ${line.jobReadableId}` : "The line";
+  if (
+    (line.quantityShipped ?? 0) > 0 ||
+    (line.quantityReceived ?? 0) > 0 ||
+    (line.quantityInvoiced ?? 0) > 0
+  ) {
+    return `${name} has a quantity shipped, received or invoiced on this purchase order`;
+  }
+  if (line.shipmentOrReceiptLines > 0) {
+    return `${name} has a shipment or receipt line on this purchase order`;
+  }
+  if (line.purchaseInvoiceLines > 0) {
+    return `${name} has a purchase invoice line on this purchase order`;
+  }
+  if (line.nonConformanceLines > 0) {
+    return `${name} has a non-conformance on this purchase order`;
+  }
+  if (line.purchaseReturnLines > 0) {
+    return `${name} has a purchase return line on this purchase order`;
+  }
+  return null;
+}
+
 /**
  * Whether a released order's total is above what was approved. With no
  * approved request the order was released without one (no rule matched at
