@@ -7,21 +7,18 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { deleteQuoteOperationParameter } from "~/modules/sales/sales.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, { "sales.quotes": "Full" });
+  const { api } = await authorize(request);
 
   const { id } = params;
   if (!id) {
     throw new Error("id not found");
   }
 
-  const deleteOperationParameter = await deleteQuoteOperationParameter(
-    client,
-    id
-  );
+  const deleteOperationParameter =
+    await api.sales.deleteQuoteOperationParameter({ id });
   if (deleteOperationParameter.error) {
     return data(
       {

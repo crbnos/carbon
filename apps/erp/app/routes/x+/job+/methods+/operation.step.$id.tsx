@@ -8,14 +8,11 @@ import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertJobOperationStep } from "~/modules/production/production.service";
 import { operationStepValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.jobs": "Edit"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Edit" });
 
   const { id } = params;
   if (!id) {
@@ -31,33 +28,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id: _id, ...d } = validation.data;
 
-  const update = await upsertJobOperationStep(client, {
-    id,
+  const update = await api.production.updateJobOperationStep({
     ...d,
+    id,
     minValue: d.minValue ?? null,
-    maxValue: d.maxValue ?? null,
-    companyId,
-    updatedBy: userId,
-    updatedAt: new Date().toISOString()
+    maxValue: d.maxValue ?? null
   });
   if (update.error) {
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(update.error, "Failed to update job operation attribute")
-      )
-    );
-  }
-
-  const operationAttributeId = update.data?.id;
-  if (!operationAttributeId) {
-    return data(
-      {
-        id: null
-      },
+      { id: null },
       await flash(
         request,
         error(update.error, "Failed to update job operation attribute")
@@ -66,7 +45,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   return data(
-    { id: operationAttributeId },
+    { id: update.data.id },
     await flash(request, success("Job operation attribute updated"))
   );
 }

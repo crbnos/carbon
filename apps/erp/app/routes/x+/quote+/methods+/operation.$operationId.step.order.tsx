@@ -7,13 +7,10 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { updateQuoteOperationStepOrder } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "sales.quotes": "Edit"
-  });
+  const { api } = await authorize(request, { "sales.quotes": "Edit" });
 
   const formData = await request.formData();
   const updateMap = formData.get("updates") as string;
@@ -34,25 +31,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const updates = Object.entries(JSON.parse(updateMap)).map(
-    ([id, sortOrderString]) => ({
-      id,
-      sortOrder: Number(sortOrderString),
-      updatedBy: userId
-    })
+    ([id, sortOrderString]) => ({ id, sortOrder: Number(sortOrderString) })
   );
 
-  const updateSortOrders = await updateQuoteOperationStepOrder(client, updates);
-  if (updateSortOrders.some((update) => update.error))
+  const updated = await api.production.updateQuoteOperationStepOrder({
+    operationId,
+    updates
+  });
+  if (updated.error) {
     return data(
       {},
-      await flash(
-        request,
-        error(
-          updateSortOrders.find((update) => update.error)?.error,
-          "Failed to update sort order"
-        )
-      )
+      await flash(request, error(updated.error, "Failed to update sort order"))
     );
+  }
 
   return { success: true };
 }

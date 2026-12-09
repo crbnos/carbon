@@ -5,84 +5,48 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { methodOperationValidator } from "~/modules/items/items.models";
-import {
-  checkRevisionLock,
-  upsertMethodOperation
-} from "~/modules/items/items.service";
 import { setCustomFields } from "~/utils/form";
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
-    request,
-    anyOf(ITEM_PAGES, "Create")
-  );
-
   const formData = await request.formData();
   const validation = await validator(methodOperationValidator).validate(
     formData
   );
-
   if (validation.error) {
     return validationError(validation.error);
   }
 
-  const operationData = validation.data;
-
-  // Release-lock gate: enforce -> block; warn -> proceed + flash; off -> no-op.
-  const lock = await checkRevisionLock(client, {
-    kind: "makeMethod",
-    id: operationData.makeMethodId,
-    companyId
-  });
-  if (!lock.ok) {
-    return validationError({
-      fieldErrors: { description: lock.message }
-    });
-  }
-
-  const insertMethodOperation = await upsertMethodOperation(client, {
-    ...operationData,
-    companyId,
-    createdBy: userId,
+  const { api } = await authorize(request);
+  const result = await api.items.createMethodOperation({
+    ...validation.data,
     customFields: setCustomFields(formData)
   });
-  if (insertMethodOperation.error) {
+  if (result.error) {
+    if (result.error.category === "rule") {
+      return validationError({
+        fieldErrors: { description: result.error.message }
+      });
+    }
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(insertMethodOperation.error, "Failed to insert method operation")
-      )
+      { id: null },
+      await flash(request, error(null, result.error.message))
     );
   }
 
-  const methodOperationId = insertMethodOperation.data?.id;
-  if (!methodOperationId) {
-    return data(
-      {
-        id: null
-      },
-      await flash(request, error(null, "Failed to insert method operation"))
-    );
-  }
-
-  const result = {
-    id: methodOperationId,
+  const notice =
+    "notice" in result.data ? String(result.data.notice) : undefined;
+  const response = {
+    id: result.data.id,
     success: true,
     message: "Operation created"
   };
-
-  if (lock.warn) {
-    return data(result, await flash(request, success(lock.message)));
+  if (notice) {
+    return data(response, await flash(request, success(notice)));
   }
-
-  return result;
+  return response;
 }

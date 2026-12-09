@@ -7,12 +7,13 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { setJobMaterialStepLink } from "~/modules/production/production.service";
 
 /** Toggle a part↔step link from the step editor's "Parts" picker (job tier). */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, { "production.jobs": "Edit" });
+  const { client, api } = await authorize(request, {
+    "production.jobs": "Edit"
+  });
 
   const formData = await request.formData();
   const jobMaterialId = String(formData.get("materialId") ?? "");
@@ -63,7 +64,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
   }
 
-  const result = await setJobMaterialStepLink(client, {
+  const result = await api.production.setJobMaterialStepLink({
     jobMaterialId,
     jobOperationStepId,
     linked,

@@ -43,6 +43,7 @@ import { colorNames } from "@carbon/utils/color";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { unchecked } from "@carbon/utils/object";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { breakQuantities } from "@carbon/utils/rules";
@@ -64,7 +65,10 @@ import {
 } from "~/modules/documents/documents.service";
 import { stripeCustomerActions } from "~/modules/invoicing/invoicing.models";
 import { linkStripeCustomerForBilling } from "~/modules/invoicing/invoicing.service";
+import { methodCommitFieldsValidator } from "~/modules/items/items.models";
 import {
+  commitMethodRows,
+  runMethodCommit,
   getUnreleasedChangeOrderIssue,
   resolveItemIdFromExtractedText,
   upsertPart
@@ -84,6 +88,7 @@ import {
 } from "~/modules/settings/settings.service";
 import {
   inspectionPlanRequired,
+  normalizeOperationSourceIds,
   optionalTiptapDoc,
   requiredTiptapDoc
 } from "~/modules/shared/shared.models";
@@ -106,8 +111,8 @@ import { inheritableInvoiceAutomations } from "../settings/settings.models";
 import {
   invokeCreate,
   invokePosting,
-  setOperationWorkInstruction,
-  withOperationStandards
+  withOperationStandards,
+  workInstructionFromText
 } from "../shared/shared.service";
 import {
   baseQuoteOperationValidator,
@@ -4011,32 +4016,44 @@ export const createQuoteMaterial = defineServiceFn({
 
   async run(ctx, { customFields, ...material }) {
     const serviceRole = ctx.asSystem.supabase;
-    const { quoteId, quoteLineId } = material;
+    const {
+      id: sentId,
+      quoteId,
+      quoteLineId,
+      quoteMakeMethodId,
+      quoteOperationId,
+      ...fields
+    } = material;
     const refused = await service.refuseUnlessQuoteMethodRows(ctx, {
       quoteId,
       quoteLineId,
-      quoteMakeMethodId: material.quoteMakeMethodId,
-      quoteOperationId: material.quoteOperationId
+      quoteMakeMethodId,
+      quoteOperationId
     });
     if (refused) return refused;
 
-    const inserted = await service.upsertQuoteMaterial(serviceRole, {
-      ...material,
-      companyId: ctx.company.id,
-      createdBy: ctx.auditUserId,
-      customFields
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { method: quoteMakeMethodId },
+      changes: [
+        {
+          op: "create",
+          entity: "material",
+          ref: "material",
+          ...(sentId && { id: sentId }),
+          ...(quoteOperationId && { parent: { id: quoteOperationId } }),
+          fields: service.definedFields({ ...fields, customFields })
+        }
+      ],
+      message: `Add material ${fields.itemId}`
     });
-    if (inserted.error || !inserted.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to insert quote material",
-        inserted.error
-      );
-    }
-    const id = inserted.data.id;
+    if (committed instanceof CarbonError) return committed;
+    // A sent id that names a material updates it; only a new one gets a method.
+    const created = committed.created.material;
+    const id = created?.id ?? sentId!;
 
     let warning: string | null = null;
-    if (material.methodType === "Make to Order") {
+    if (created && material.methodType === "Make to Order") {
       const withMethod = await serviceRole
         .from("quoteMaterialWithMakeMethodId")
         .select("*")
@@ -4086,34 +4103,70 @@ export const updateQuoteMaterial = defineServiceFn({
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...material }) {
-    const { quoteId, quoteLineId } = material;
+    const {
+      id,
+      quoteId,
+      quoteLineId,
+      quoteMakeMethodId: _quoteMakeMethodId,
+      quoteOperationId,
+      ...fields
+    } = material;
     const refused =
-      (await refuseUnlessOwned(ctx, "quoteMaterial", {
-        id: material.id,
-        quoteLineId
-      })) ??
+      (await refuseUnlessOwned(ctx, "quoteMaterial", { id, quoteLineId })) ??
       (await service.refuseUnlessQuoteMethodRows(ctx, {
         quoteId,
         quoteLineId,
-        quoteOperationId: material.quoteOperationId
+        quoteOperationId
       }));
     if (refused) return refused;
 
-    const updated = await service.upsertQuoteMaterial(ctx.asSystem.supabase, {
-      ...material,
-      companyId: ctx.company.id,
-      updatedBy: ctx.auditUserId,
-      customFields
-    });
-    if (updated.error || !updated.data?.id) {
+    // Left out, the operation is cleared, as the form's empty choice means.
+    const current = await ctx.asSystem.supabase
+      .from("quoteMaterial")
+      .select("quoteOperationId")
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .single();
+    if (current.error) {
       return ctx.error(
         "internal",
-        "Failed to update quote material",
-        updated.error
+        "Failed to read the quote material",
+        current.error
       );
     }
+    const unassign = !quoteOperationId && current.data.quoteOperationId;
+
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "material", id },
+      changes: [
+        {
+          op: "update",
+          entity: "material",
+          id,
+          fields: service.definedFields({
+            ...fields,
+            customFields
+          })
+        },
+        ...(quoteOperationId || unassign
+          ? [
+              {
+                op: "move" as const,
+                entity: "material" as const,
+                id,
+                to: {
+                  operation: quoteOperationId ? { id: quoteOperationId } : null
+                }
+              }
+            ]
+          : [])
+      ],
+      message: `Update material ${fields.itemId}`
+    });
+    if (committed instanceof CarbonError) return committed;
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
-    return { id: updated.data.id, methodType: updated.data.methodType };
+    return { id, methodType: material.methodType };
   }
 });
 
@@ -4139,17 +4192,13 @@ export const deleteQuoteMaterialAndReprice = defineServiceFn({
       (await refuseUnlessOwned(ctx, "quoteMaterial", { id, quoteLineId }));
     if (refused) return refused;
 
-    const deleted = await service.deleteQuoteMaterial(
-      ctx.asCaller.supabase,
-      id
-    );
-    if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete quote material",
-        deleted.error
-      );
-    }
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "material", id },
+      changes: [{ op: "delete", entity: "material", id }],
+      message: "Delete material"
+    });
+    if (committed instanceof CarbonError) return committed;
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { id };
   }
@@ -4161,7 +4210,7 @@ export const deleteQuoteMaterialAndReprice = defineServiceFn({
  *
  * @remarks
  * The bill of material's Delete Selected. The line must be this company's;
- * only materials of that line are deleted.
+ * only materials of that line are deleted, and they must share a make method.
  */
 export const deleteQuoteMaterialsAndReprice = defineServiceFn({
   input: z.object({
@@ -4178,18 +4227,39 @@ export const deleteQuoteMaterialsAndReprice = defineServiceFn({
     });
     if (refused) return refused;
 
-    const deleted = await ctx.asCaller.supabase
+    const materials = await ctx.asSystem.supabase
       .from("quoteMaterial")
-      .delete()
+      .select("id, quoteMakeMethodId")
       .in("id", ids)
       .eq("quoteLineId", quoteLineId)
       .eq("companyId", ctx.company.id);
-    if (deleted.error) {
+    if (materials.error) {
       return ctx.error(
         "internal",
-        "Failed to delete quote materials",
-        deleted.error
+        "Failed to load the quote materials",
+        materials.error
       );
+    }
+    const methods = new Set(materials.data.map((m) => m.quoteMakeMethodId));
+    if (methods.size > 1) {
+      return ctx.error(
+        "validation",
+        "The materials must belong to one make method"
+      );
+    }
+    const [method] = methods;
+    if (method) {
+      const committed = await commitMethodRows(ctx, {
+        type: "quote",
+        on: { method },
+        changes: materials.data.map((m) => ({
+          op: "delete" as const,
+          entity: "material" as const,
+          id: m.id
+        })),
+        message: `Delete ${materials.data.length} materials`
+      });
+      if (committed instanceof CarbonError) return committed;
     }
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { ids };
@@ -4206,7 +4276,7 @@ const quoteOperationFields = baseQuoteOperationValidator.extend({
 const quoteOperationInput = quoteOperationFields.refine(
   ...inspectionPlanRequired
 );
-// A new operation's id is optional: the table makes one.
+// A new operation's id is optional: sent, it is the new row's id, or names the operation to update.
 const newQuoteOperationInput = quoteOperationFields
   .extend({ id: z.string().min(1).optional() })
   .refine(...inspectionPlanRequired);
@@ -4230,25 +4300,37 @@ export const createQuoteOperation = defineServiceFn({
   async run(ctx, { customFields, ...input }) {
     const operation = await withOperationStandards(ctx, input);
     if (operation instanceof CarbonError) return operation;
-    const { quoteId, quoteLineId } = operation;
+    const {
+      id: sentId,
+      quoteId,
+      quoteLineId,
+      quoteMakeMethodId,
+      ...fields
+    } = normalizeOperationSourceIds(operation);
     const refused = await service.refuseUnlessQuoteMethodRows(ctx, {
       quoteId,
       quoteLineId,
-      quoteMakeMethodId: operation.quoteMakeMethodId
+      quoteMakeMethodId
     });
     if (refused) return refused;
 
-    const inserted = await service.upsertQuoteOperation(ctx.asCaller.supabase, {
-      ...operation,
-      companyId: ctx.company.id,
-      createdBy: ctx.auditUserId,
-      customFields
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { method: quoteMakeMethodId },
+      changes: [
+        {
+          op: "create",
+          entity: "operation",
+          ref: "operation",
+          ...(sentId && { id: sentId }),
+          fields: service.definedFields({ ...fields, customFields })
+        }
+      ],
+      message: `Add operation ${fields.description ?? ""}`.trim()
     });
-    const row = unwrap(ctx, inserted);
-    if (row instanceof CarbonError) return row;
-    if (!row) return ctx.error("internal", "Failed to insert quote operation");
+    if (committed instanceof CarbonError) return committed;
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
-    return { id: row.id };
+    return { id: committed.created.operation?.id ?? sentId! };
   }
 });
 
@@ -4265,34 +4347,37 @@ export const updateQuoteOperation = defineServiceFn({
   permission: { "sales.quotes": "Create" },
 
   async run(ctx, { customFields, ...operation }) {
-    const { quoteId, quoteLineId } = operation;
+    const {
+      id,
+      quoteId,
+      quoteLineId,
+      quoteMakeMethodId: _quoteMakeMethodId,
+      ...fields
+    } = normalizeOperationSourceIds(operation);
     const refused =
       (await refuseUnlessOwned(ctx, "quoteLine", {
         id: quoteLineId,
         quoteId
       })) ??
-      (await refuseUnlessOwned(ctx, "quoteOperation", {
-        id: operation.id,
-        quoteLineId
-      }));
+      (await refuseUnlessOwned(ctx, "quoteOperation", { id, quoteLineId }));
     if (refused) return refused;
 
-    const updated = await service.upsertQuoteOperation(ctx.asCaller.supabase, {
-      ...operation,
-      companyId: ctx.company.id,
-      updatedBy: ctx.auditUserId,
-      // Left out, the custom fields are kept (sanitize writes undefined as null).
-      ...(customFields !== undefined && { customFields })
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id },
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          id,
+          fields: service.definedFields({ ...fields, customFields })
+        }
+      ],
+      message: `Update operation ${fields.description ?? ""}`.trim()
     });
-    if (updated.error || !updated.data?.id) {
-      return ctx.error(
-        "internal",
-        "Failed to update quote operation",
-        updated.error
-      );
-    }
+    if (committed instanceof CarbonError) return committed;
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
-    return { id: updated.data.id };
+    return { id };
   }
 });
 
@@ -4314,7 +4399,21 @@ export const setQuoteOperationWorkInstruction = defineServiceFn({
   permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { id, text }) {
-    return setOperationWorkInstruction(ctx, "quoteOperation", id, text);
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id },
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          id,
+          fields: { workInstruction: workInstructionFromText(text) }
+        }
+      ],
+      message: "Update work instruction"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id };
   }
 });
 
@@ -4328,31 +4427,29 @@ export const deleteQuoteOperationAndReprice = defineServiceFn({
   permission: { "sales.quotes": "Full" },
 
   async run(ctx, { id }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const operation = await client
+    const operation = await ctx.asCaller.supabase
       .from("quoteOperation")
       .select("quoteId, quoteLineId")
       .eq("id", id)
-      .eq("companyId", companyId)
-      .single();
-
-    const deleted = await requireAffected(
-      client
-        .from("quoteOperation")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-    if (deleted.error) {
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (operation.error) {
       return ctx.error(
         "internal",
-        "Failed to delete quote operation",
-        deleted.error
+        "Failed to load the quote operation",
+        operation.error
       );
     }
-    if (operation.data) await service.repriceQuoteLine(ctx, operation.data);
+    if (!operation.data) return ctx.error("notFound", "Operation not found");
+
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id },
+      changes: [{ op: "delete", entity: "operation", id }],
+      message: "Delete operation"
+    });
+    if (committed instanceof CarbonError) return committed;
+    await service.repriceQuoteLine(ctx, operation.data);
     return { id };
   }
 });
@@ -4363,20 +4460,18 @@ export const deleteQuoteOperationAndReprice = defineServiceFn({
  *
  * @remarks
  * The bill of process's Delete Selected. Every operation must belong to the
- * same quote line.
+ * same quote line and make method.
  */
 export const deleteQuoteOperationsAndReprice = defineServiceFn({
   input: z.object({ ids: z.array(z.string()).min(1) }),
   permission: { "sales.quotes": "Full" },
 
   async run(ctx, { ids }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const operations = await client
+    const operations = await ctx.asCaller.supabase
       .from("quoteOperation")
-      .select("quoteId, quoteLineId")
+      .select("id, quoteId, quoteLineId, quoteMakeMethodId")
       .in("id", ids)
-      .eq("companyId", companyId);
+      .eq("companyId", ctx.company.id);
     if (operations.error) {
       return ctx.error(
         "internal",
@@ -4393,26 +4488,31 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
         "The operations must belong to one quote line"
       );
     }
-    const [[quoteLineId, quoteId]] = lines;
-
-    const deleted = await client
-      .from("quoteOperation")
-      .delete()
-      .in("id", ids)
-      .eq("quoteLineId", quoteLineId)
-      .eq("companyId", companyId);
-    if (deleted.error) {
+    const methods = new Set(operations.data.map((op) => op.quoteMakeMethodId));
+    if (methods.size !== 1) {
       return ctx.error(
-        "internal",
-        "Failed to delete quote operations",
-        deleted.error
+        "validation",
+        "The operations must belong to one make method"
       );
     }
+    const [[quoteLineId, quoteId]] = lines;
+    const [method] = methods;
+
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { method: method! },
+      changes: operations.data.map((op) => ({
+        op: "delete" as const,
+        entity: "operation" as const,
+        id: op.id
+      })),
+      message: `Delete ${operations.data.length} operations`
+    });
+    if (committed instanceof CarbonError) return committed;
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
     return { ids };
   }
 });
-
 // --- Contracts --------------------------------------------------------------
 /**
  * Create a Draft contract.
@@ -6709,14 +6809,15 @@ export const deleteQuoteLine = defineServiceFn({
 export const deleteQuoteOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "sales.quotes": "Full" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteQuoteOperationStep(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "step", id },
+      changes: [{ op: "delete", entity: "step", id }],
+      message: "Delete step"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return [{ id }];
   }
 });
 
@@ -6728,14 +6829,15 @@ export const deleteQuoteOperationStep = defineServiceFn({
 export const deleteQuoteOperationParameter = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "sales.quotes": "Full" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteQuoteOperationParameter(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "parameter", id },
+      changes: [{ op: "delete", entity: "parameter", id }],
+      message: "Delete parameter"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return [{ id }];
   }
 });
 
@@ -6747,14 +6849,15 @@ export const deleteQuoteOperationParameter = defineServiceFn({
 export const deleteQuoteOperationTool = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: { "sales.quotes": "Full" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteQuoteOperationTool(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "tool", id },
+      changes: [{ op: "delete", entity: "tool", id }],
+      message: "Delete tool"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return [{ id }];
   }
 });
 
@@ -9076,14 +9179,21 @@ export const updateQuoteMaterialOrder = defineServiceFn({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
   permission: { "sales.quotes": "Edit" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      ...(await service.updateQuoteMaterialOrder(
-        ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
-      ))
-    );
+  async run(ctx, { updates }) {
+    if (updates.length === 0) return [];
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "material", id: updates[0]!.id },
+      changes: updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "material" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder materials"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return updates.map(() => null);
   }
 });
 
@@ -9097,14 +9207,21 @@ export const updateQuoteOperationOrder = defineServiceFn({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
   permission: { "sales.quotes": "Edit" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      ...(await service.updateQuoteOperationOrder(
-        ctx.asCaller.supabase,
-        payload(ctx, input.updates).forUpdate() as never
-      ))
-    );
+  async run(ctx, { updates }) {
+    if (updates.length === 0) return [];
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id: updates[0]!.id },
+      changes: updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "operation" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder operations"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return updates.map(() => null);
   }
 });
 
@@ -9369,6 +9486,8 @@ export const repriceQuoteLineFromRules = defineServiceFn({
  * @remarks
  * Upsert quote operation step
  *
+ * @param operationId - See sales_getQuoteOperationsByLine.
+ *
  * @mcp
  */
 export const createQuoteOperationStep = defineServiceFn({
@@ -9399,14 +9518,29 @@ export const createQuoteOperationStep = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: { "sales.quotes": "Create" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _updatedAt, ...input }) {
+    const { photoCaptures, ...step } = input;
+    const fields = service.definedFields({
+      ...step,
+      ...photoCapturesColumn(step.type, photoCaptures as never)
+    });
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id: operationId },
+      changes: [
+        {
+          op: "create",
+          entity: "step",
+          ref: "step",
+          ...(id && { id }),
+          parent: { id: operationId },
+          fields
+        }
+      ],
+      message: `Add step ${step.name}`
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id: committed.created.step?.id ?? id! };
   }
 });
 
@@ -9415,6 +9549,8 @@ export const createQuoteOperationStep = defineServiceFn({
  *
  * @remarks
  * Upsert quote operation step
+ *
+ * @param operationId - See sales_getQuoteOperationsByLine.
  *
  * @mcp
  */
@@ -9448,14 +9584,32 @@ export const updateQuoteOperationStep = defineServiceFn({
     })
     .required({ id: true }),
   permission: { "sales.quotes": "Edit" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _updatedAt, ...input }) {
+    const { photoCaptures, ...step } = input;
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "step", id },
+      changes: [
+        {
+          op: "update",
+          entity: "step",
+          id,
+          fields: service.definedFields({
+            ...step,
+            ...photoCapturesColumn(step.type, photoCaptures as never)
+          })
+        },
+        {
+          op: "move",
+          entity: "step",
+          id,
+          to: { operation: { id: operationId } }
+        }
+      ],
+      message: `Update step ${step.name}`
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id };
   }
 });
 
@@ -9464,6 +9618,8 @@ export const updateQuoteOperationStep = defineServiceFn({
  *
  * @remarks
  * Upsert quote operation parameter
+ *
+ * @param operationId - See sales_getQuoteOperationsByLine.
  *
  * @mcp
  */
@@ -9479,14 +9635,24 @@ export const createQuoteOperationParameter = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: { "sales.quotes": "Create" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationParameter(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _updatedAt, ...input }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id: operationId },
+      changes: [
+        {
+          op: "create",
+          entity: "parameter",
+          ref: "parameter",
+          ...(id && { id }),
+          parent: { id: operationId },
+          fields: service.definedFields(input)
+        }
+      ],
+      message: "Add parameter"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id: committed.created.parameter?.id ?? id! };
   }
 });
 
@@ -9495,6 +9661,8 @@ export const createQuoteOperationParameter = defineServiceFn({
  *
  * @remarks
  * Upsert quote operation parameter
+ *
+ * @param operationId - See sales_getQuoteOperationsByLine.
  *
  * @mcp
  */
@@ -9512,14 +9680,25 @@ export const updateQuoteOperationParameter = defineServiceFn({
     })
     .required({ id: true }),
   permission: { "sales.quotes": "Edit" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationParameter(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
+  async run(
+    ctx,
+    { id, operationId: _operationId, updatedAt: _updatedAt, ...input }
+  ) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "parameter", id },
+      changes: [
+        {
+          op: "update",
+          entity: "parameter",
+          id,
+          fields: service.definedFields(input)
+        }
+      ],
+      message: "Update parameter"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id };
   }
 });
 
@@ -9528,6 +9707,8 @@ export const updateQuoteOperationParameter = defineServiceFn({
  *
  * @remarks
  * Upsert quote operation tool
+ *
+ * @param operationId - See sales_getQuoteOperationsByLine.
  *
  * @mcp
  */
@@ -9543,14 +9724,24 @@ export const createQuoteOperationTool = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: { "sales.quotes": "Create" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationTool(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _updatedAt, ...input }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id: operationId },
+      changes: [
+        {
+          op: "create",
+          entity: "tool",
+          ref: "tool",
+          ...(id && { id }),
+          parent: { id: operationId },
+          fields: service.definedFields(input)
+        }
+      ],
+      message: "Add tool"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id: committed.created.tool?.id ?? id! };
   }
 });
 
@@ -9559,6 +9750,8 @@ export const createQuoteOperationTool = defineServiceFn({
  *
  * @remarks
  * Upsert quote operation tool
+ *
+ * @param operationId - See sales_getQuoteOperationsByLine.
  *
  * @mcp
  */
@@ -9576,14 +9769,28 @@ export const updateQuoteOperationTool = defineServiceFn({
     })
     .required({ id: true }),
   permission: { "sales.quotes": "Edit" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertQuoteOperationTool(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _updatedAt, ...input }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "tool", id },
+      changes: [
+        {
+          op: "update",
+          entity: "tool",
+          id,
+          fields: service.definedFields(input)
+        },
+        {
+          op: "move",
+          entity: "tool",
+          id,
+          to: { operation: { id: operationId } }
+        }
+      ],
+      message: "Update tool"
+    });
+    if (committed instanceof CarbonError) return committed;
+    return { id };
   }
 });
 
@@ -12703,4 +12910,26 @@ export const unassignSalesRule = defineServiceFn({
       return service.salesRulesEntitlementRefusal(ctx, err);
     }
   }
+});
+
+/**
+ * Commit a changeset to a quote line's method
+ *
+ * @remarks
+ * Applies every change to one level of a Draft quote line's method as one
+ * revision, or none, with the conflict and refusal rules of
+ * `items_commitItemMethod`.
+ *
+ * @param quoteMakeMethodId - The quote make method the changes are on
+ * @param baseRevision - The quote line's method revision the changes were made on
+ *
+ * @mcp
+ */
+export const commitQuoteMethod = defineServiceFn({
+  input: methodCommitFieldsValidator.extend({
+    quoteMakeMethodId: z.string().min(1)
+  }),
+  permission: { "sales.quotes": "Edit" },
+  run: (ctx, { quoteMakeMethodId, ...input }) =>
+    runMethodCommit(ctx, { type: "quote", id: quoteMakeMethodId }, input)
 });

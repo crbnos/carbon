@@ -5,23 +5,13 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  checkRevisionLock,
-  upsertMethodOperationTool
-} from "~/modules/items/items.service";
 import { operationToolValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
-    request,
-    anyOf(ITEM_PAGES, "Edit")
-  );
-
   const { id } = params;
   if (!id) {
     return { success: false, message: "Invalid operation tool id" };
@@ -29,59 +19,26 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const formData = await request.formData();
   const validation = await validator(operationToolValidator).validate(formData);
-
   if (validation.error) {
     return { success: false, message: "Invalid form data" };
   }
 
-  const { id: _id, ...d } = validation.data;
-
-  // Tool↔step links are managed by the step editor (methodOperationStepTool route), so this
-  // edit deliberately leaves them untouched.
-
-  // Release-lock gate: enforce -> block; warn -> proceed + flash; off -> no-op.
-  const lock = await checkRevisionLock(client, { kind: "tool", id, companyId });
-  if (!lock.ok) {
-    return data({ id: null }, await flash(request, error(null, lock.message)));
-  }
-
-  const update = await upsertMethodOperationTool(client, {
-    id,
-    ...d,
-    companyId,
-    updatedBy: userId,
-    updatedAt: new Date().toISOString()
+  const { api } = await authorize(request);
+  const result = await api.items.updateMethodOperationTool({
+    ...validation.data,
+    id
   });
-  if (update.error) {
+  if (result.error) {
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(update.error, "Failed to update method operation tool")
-      )
+      { id: null },
+      await flash(request, error(null, result.error.message))
     );
   }
 
-  const methodOperationToolId = update.data?.id;
-  if (!methodOperationToolId) {
-    return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(update.error, "Failed to update method operation tool")
-      )
-    );
-  }
-
+  const notice =
+    "notice" in result.data ? String(result.data.notice) : undefined;
   return data(
-    { id: methodOperationToolId },
-    await flash(
-      request,
-      success(lock.warn ? lock.message : "Method operation tool updated")
-    )
+    { id: result.data.id },
+    await flash(request, success(notice ?? "Method operation tool updated"))
   );
 }

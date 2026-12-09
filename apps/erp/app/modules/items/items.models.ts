@@ -1630,7 +1630,8 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
     op: z.literal("move"),
     entity: z.enum(["operation", "step", "material", "tool"]),
     lineageId: z.string().min(1),
-    to: z.object({ operation: entityRefValidator.optional() }),
+    /** `operation: null` takes a part off every operation. */
+    to: z.object({ operation: entityRefValidator.nullable().optional() }),
     position: positionValidator.optional()
   }),
   z.object({
@@ -1653,6 +1654,15 @@ export const methodDraftValidator = z.object({
   baseRevision: z.number().int().min(0),
   changes: z.array(methodChangeValidator).max(2000),
   baseValues: z.record(z.string(), z.unknown())
+});
+
+/** What every commit operation takes besides the method it names. */
+export const methodCommitFieldsValidator = z.object({
+  baseRevision: z.number().int().min(0),
+  message: z.string().trim().min(1).max(500),
+  changes: z.array(methodChangeValidator).min(1).max(2000),
+  source: z.enum(["Editor", "API"]).default("API"),
+  idempotencyKey: z.string().min(1).max(200).optional()
 });
 
 export type MethodRoot = z.infer<typeof methodRootValidator>;

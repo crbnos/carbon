@@ -5,58 +5,29 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  checkRevisionLock,
-  deleteMethodOperationParameter
-} from "~/modules/items/items.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(
-    request,
-    anyOf(ITEM_PAGES, "Full")
-  );
-
   const { id } = params;
   if (!id) {
     throw new Error("id not found");
   }
 
-  // Release-lock gate: enforce -> block; warn -> proceed + flash; off -> no-op.
-  const lock = await checkRevisionLock(client, {
-    kind: "parameter",
-    id,
-    companyId
-  });
-  if (!lock.ok) {
-    return data({ id: null }, await flash(request, error(null, lock.message)));
-  }
-
-  const deleteOperationParameter = await deleteMethodOperationParameter(
-    client,
-    id
-  );
-  if (deleteOperationParameter.error) {
+  const { api } = await authorize(request);
+  const result = await api.items.deleteMethodOperationParameter({ id });
+  if (result.error) {
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(
-          deleteOperationParameter.error,
-          "Failed to delete method operation parameter"
-        )
-      )
+      { id: null },
+      await flash(request, error(null, result.error.message))
     );
   }
 
-  if (lock.warn) {
-    return data({}, await flash(request, success(lock.message)));
+  const notice =
+    "notice" in result.data ? String(result.data.notice) : undefined;
+  if (notice) {
+    return data({}, await flash(request, success(notice)));
   }
-
   return {};
 }

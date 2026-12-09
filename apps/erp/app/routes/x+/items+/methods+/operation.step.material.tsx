@@ -5,21 +5,14 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  assertMethodOperationIsDraft,
-  setMethodMaterialStepLink
-} from "~/modules/items/items.service";
 
 /**
  * Toggle a part↔step link from the step editor's "Parts" picker (method/item tier).
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, anyOf(ITEM_PAGES, "Edit"));
-
   const formData = await request.formData();
   const methodMaterialId = String(formData.get("materialId") ?? "");
   const methodOperationStepId = String(formData.get("stepId") ?? "");
@@ -40,33 +33,8 @@ export async function action({ request }: ActionFunctionArgs) {
     return data({ success: false }, { status: 400 });
   }
 
-  const step = await client
-    .from("methodOperationStep")
-    .select("operationId")
-    .eq("id", methodOperationStepId)
-    .single();
-  if (step.error || !step.data) {
-    return data({ success: false }, { status: 404 });
-  }
-  await assertMethodOperationIsDraft(client, step.data.operationId);
-
-  // A step's share can never exceed the BOM line quantity — the line is the
-  // source of truth for what the method requires.
-  if (linked && quantity !== null) {
-    const material = await client
-      .from("methodMaterial")
-      .select("quantity")
-      .eq("id", methodMaterialId)
-      .single();
-    if (material.error || !material.data) {
-      return data({ success: false }, { status: 404 });
-    }
-    if (material.data.quantity !== null && quantity > material.data.quantity) {
-      return data({ success: false }, { status: 400 });
-    }
-  }
-
-  const result = await setMethodMaterialStepLink(client, {
+  const { api } = await authorize(request);
+  const result = await api.items.setMethodMaterialStepLink({
     methodMaterialId,
     methodOperationStepId,
     linked,
@@ -75,7 +43,7 @@ export async function action({ request }: ActionFunctionArgs) {
   if (result.error) {
     return data(
       { success: false },
-      await flash(request, error(result.error, "Failed to update step parts"))
+      await flash(request, error(null, result.error.message))
     );
   }
 

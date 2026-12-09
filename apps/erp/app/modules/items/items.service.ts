@@ -71,7 +71,6 @@ import {
   getMaterialDescription
 } from "@carbon/utils/items";
 import { pick } from "@carbon/utils/object";
-import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -96,13 +95,6 @@ import { ruleError, SERVICE_RULE_ERROR_CODE, sanitize } from "~/utils/supabase";
 import { makeToAssetItemError } from "../production/production.models";
 import * as productionPostings from "../production/production.service";
 import type { nonConformancePriority } from "../quality/quality.models";
-import type {
-  operationParameterValidator,
-  operationStepSlideValidator,
-  operationStepValidator,
-  operationToolValidator
-} from "../shared/shared.models";
-import { normalizeOperationSourceIds } from "../shared/shared.models";
 import * as sharedPostings from "../shared/shared.service";
 import { invokePosting, updateSortOrder } from "../shared/shared.service";
 import {
@@ -158,8 +150,6 @@ import {
   type materialValidator,
   type methodCorrectionTriggerValidator,
   type methodCorrectionValidator,
-  type methodMaterialValidator,
-  type methodOperationValidator,
   type OperationChildrenDiff,
   type OperationDiffEntry,
   type partValidator,
@@ -972,15 +962,6 @@ export async function deleteMaterialSubstance(
   );
 }
 
-export async function deleteMethodMaterial(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodMaterial").delete().eq("id", id).select("id")
-  );
-}
-
 export async function assertMethodOperationIsDraft(
   client: SupabaseClient<Database>,
   operationId: string
@@ -1001,55 +982,6 @@ export async function assertMethodOperationIsDraft(
       `Cannot modify steps on a method version with status "${status}". Only Draft versions can be modified.`
     );
   }
-}
-
-export async function deleteMethodOperation(
-  client: SupabaseClient<Database>,
-  methodOperationId: string
-) {
-  return requireAffected(
-    client
-      .from("methodOperation")
-      .delete()
-      .eq("id", methodOperationId)
-      .select("id")
-  );
-}
-
-export async function deleteMethodOperationStep(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationStep").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationStepSlide(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationStepSlide").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationParameter(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationParameter").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationTool(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationTool").delete().eq("id", id).select("id")
-  );
 }
 
 export async function deleteUnitOfMeasure(
@@ -3865,7 +3797,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
         ? {
             methodType: "Make to Order" as const,
             // materialMakeMethodId points at the component item's active make
-            // method (mirrors upsertMethodMaterial). Resolved with a correlated
+            // method (mirrors methodMaterialSourcing). Resolved with a correlated
             // subquery so a single statement covers every item; null when the
             // component has no active make method.
             materialMakeMethodId: eb
@@ -5192,203 +5124,6 @@ async function resolveMethodMaterialStorageUnitIds(
   return current;
 }
 
-export async function upsertMethodMaterial(
-  client: SupabaseClient<Database>,
-
-  methodMaterial:
-    | (Omit<z.infer<typeof methodMaterialValidator>, "id"> & {
-        id?: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof methodMaterialValidator> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  // The MCP/API path skips methodMaterialValidator, and the insert spreads the
-  // id over the column default — so a blank id was stored as "" and the next
-  // blank create collided with it. A create may leave the id out: the column
-  // default makes one.
-  const blankId = methodMaterial.id !== undefined && !methodMaterial.id.trim();
-  if (blankId || ("updatedBy" in methodMaterial && !methodMaterial.id)) {
-    return {
-      data: null,
-      error: { message: "Material ID is required" }
-    };
-  }
-  if ("createdBy" in methodMaterial) {
-    const refusal = await correctionMembershipRefusal(client, {
-      methodCorrectionId: methodMaterial.methodCorrectionId,
-      makeMethodId: methodMaterial.makeMethodId,
-      companyId: methodMaterial.companyId
-    });
-    if (refusal) return refusal;
-  }
-
-  // sourcingType and methodType are item-level properties (edited in the
-  // item's Properties sidebar). A methodMaterial is a read-only mirror of its
-  // component item, so derive both from the item rather than trusting the
-  // submitted form values.
-  if (methodMaterial.itemId) {
-    const item = await client
-      .from("item")
-      .select("defaultMethodType, sourcingType")
-      .eq("id", methodMaterial.itemId)
-      .single();
-
-    if (item.error) return item;
-    methodMaterial.methodType =
-      item.data.defaultMethodType ?? methodMaterial.methodType;
-    methodMaterial.sourcingType = item.data.sourcingType;
-  }
-
-  let materialMakeMethodId: string | null = null;
-  if (methodMaterial.methodType === "Make to Order") {
-    const makeMethod = await client
-      .from("activeMakeMethods")
-      .select("id, version")
-      .eq("itemId", methodMaterial.itemId!)
-      .single();
-
-    if (makeMethod.error) return makeMethod;
-    materialMakeMethodId = makeMethod.data?.id;
-  }
-
-  if ("createdBy" in methodMaterial) {
-    // On create, an omitted / null storageUnitIds normalizes to `{}`, then the
-    // child item's default location/storage-unit picks seed any locations the
-    // caller didn't specify. Respects supplied values; adds sensible defaults.
-    const seededStorageUnitIds = await resolveMethodMaterialStorageUnitIds(
-      client,
-      {
-        itemId: methodMaterial.itemId,
-        companyId: methodMaterial.companyId,
-        current: normalizeStorageUnitIds(methodMaterial.storageUnitIds)
-      }
-    );
-    return client
-      .from("methodMaterial")
-      .insert([
-        {
-          ...methodMaterial,
-          itemId: methodMaterial.itemId!,
-          storageUnitIds: seededStorageUnitIds,
-          materialMakeMethodId
-        }
-      ])
-      .select("id")
-      .single();
-  }
-  // On update, an OMITTED storageUnitIds preserves the stored value (drop the key
-  // so `sanitize` can't null it), while an explicit null / {} / map is written —
-  // null and {} both clear it. The web form always submits the field, so its
-  // behavior is unchanged; only the MCP/API caller can omit it.
-  // Membership in a correction is set on create and never moved by an update.
-  if ("updatedBy" in methodMaterial) {
-    delete (methodMaterial as { methodCorrectionId?: string })
-      .methodCorrectionId;
-  }
-  if (methodMaterial.storageUnitIds === undefined) {
-    const { storageUnitIds: _omitted, ...preserved } = methodMaterial;
-    return client
-      .from("methodMaterial")
-      .update(sanitize({ ...preserved, materialMakeMethodId }))
-      .eq("id", methodMaterial.id)
-      .select("id")
-      .single();
-  }
-  return client
-    .from("methodMaterial")
-    .update(
-      sanitize({
-        ...methodMaterial,
-        materialMakeMethodId,
-        storageUnitIds: normalizeStorageUnitIds(methodMaterial.storageUnitIds)
-      })
-    )
-    .eq("id", methodMaterial.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperation(
-  client: SupabaseClient<Database>,
-
-  methodOperation:
-    | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof methodOperationValidator> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("createdBy" in methodOperation) {
-    const refusal = await correctionMembershipRefusal(client, {
-      methodCorrectionId: methodOperation.methodCorrectionId,
-      makeMethodId: methodOperation.makeMethodId,
-      companyId: methodOperation.companyId
-    });
-    if (refusal) return refusal;
-    return client
-      .from("methodOperation")
-      .insert([normalizeOperationSourceIds(methodOperation)])
-      .select("id")
-      .single();
-  }
-  // Membership in a correction is set on create and never moved by an update:
-  // an edit form that leaves the field out must not pull a correction
-  // operation into the normal routing.
-  const { methodCorrectionId: _membership, ...update } = methodOperation;
-  return client
-    .from("methodOperation")
-    .update(sanitize(normalizeOperationSourceIds(update)))
-    .eq("id", methodOperation.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Refuses a new operation or material that names a correction of another make
- * method: the foreign key only checks that the correction exists.
- */
-async function correctionMembershipRefusal(
-  client: SupabaseClient<Database>,
-  args: {
-    methodCorrectionId?: string | null;
-    makeMethodId: string;
-    companyId: string;
-  }
-) {
-  if (!args.methodCorrectionId) return null;
-  const correction = await client
-    .from("methodCorrection")
-    .select("id")
-    .eq("id", args.methodCorrectionId)
-    .eq("makeMethodId", args.makeMethodId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
-  if (correction.error) return { data: null, error: correction.error };
-  if (!correction.data) {
-    return {
-      data: null,
-      error: { message: "The correction is not on this make method" }
-    };
-  }
-  return null;
-}
-
 /** A make method's corrections, in display order. */
 export async function getMethodCorrections(
   client: SupabaseClient<Database>,
@@ -5645,385 +5380,6 @@ export async function setMethodCorrectionTrigger(
     })
     .select("id")
     .single();
-}
-
-export async function upsertMethodOperationStep(
-  client: SupabaseClient<Database>,
-  methodOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        id: string;
-        minValue: number | null;
-        maxValue: number | null;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in methodOperationStep) {
-    const { photoCaptures, ...step } = methodOperationStep;
-    return client
-      .from("methodOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
-      .select("id")
-      .single();
-  }
-
-  const { photoCaptures, ...step } = methodOperationStep;
-  return client
-    .from("methodOperationStep")
-    .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
-    )
-    .eq("id", step.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Clone a step within the same operation: a "(copy)" appended after all siblings,
- * carrying its reference slides (image + caption + size + annotations, incl. tool
- * hotspots). Sequential supabase writes — a step is created first, then its slides,
- * so a slide-copy failure surfaces without a half-written step blocking the editor.
- */
-export async function duplicateMethodOperationStep(
-  client: SupabaseClient<Database>,
-  args: { id: string; companyId: string; createdBy: string }
-): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
-  const source = await client
-    .from("methodOperationStep")
-    .select("*")
-    .eq("id", args.id)
-    .single();
-  if (source.error || !source.data) {
-    return { data: null, error: source.error };
-  }
-  const src = source.data;
-
-  // Append after the highest sortOrder in the operation.
-  const siblings = await client
-    .from("methodOperationStep")
-    .select("sortOrder")
-    .eq("operationId", src.operationId);
-  const nextSortOrder =
-    (siblings.data ?? []).reduce(
-      (max, s) => Math.max(max, s.sortOrder ?? 0),
-      0
-    ) + 1;
-
-  const insert = await client
-    .from("methodOperationStep")
-    .insert({
-      operationId: src.operationId,
-      name: `${src.name} (copy)`,
-      description: src.description,
-      type: src.type,
-      unitOfMeasureCode: src.unitOfMeasureCode,
-      minValue: src.minValue,
-      maxValue: src.maxValue,
-      listValues: src.listValues,
-      photoCaptures: src.photoCaptures,
-      sortOrder: nextSortOrder,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    })
-    .select("id")
-    .single();
-  if (insert.error || !insert.data) {
-    return { data: null, error: insert.error };
-  }
-  const newStepId = insert.data.id;
-
-  // select("*") (not an explicit column list) so `size`/`annotations` — added by the
-  // step-slide migration — resolve once types are regenerated, without a bad column in
-  // the select string poisoning the whole row type before then.
-  const slides = await client
-    .from("methodOperationStepSlide")
-    .select("*")
-    .eq("stepId", args.id);
-  if (slides.error) {
-    return { data: null, error: slides.error };
-  }
-  if (slides.data && slides.data.length > 0) {
-    const slideRows = slides.data.map((s) => ({
-      stepId: newStepId,
-      imagePath: s.imagePath,
-      modelUploadId: s.modelUploadId,
-      caption: s.caption,
-      sortOrder: s.sortOrder,
-      size: s.size,
-      annotations: s.annotations,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    }));
-    const slideInsert = await client
-      .from("methodOperationStepSlide")
-      .insert(slideRows);
-    if (slideInsert.error) {
-      return { data: null, error: slideInsert.error };
-    }
-  }
-
-  // Copy step-scoped tool links. A tool with NO join rows is operation-level (shown on
-  // every step) and needs nothing copied; only tools scoped to this specific step carry
-  // a row here, and those must be repointed at the clone or the copy silently loses them.
-  const toolLinks = await client
-    .from("methodOperationToolStep")
-    .select("methodOperationToolId")
-    .eq("methodOperationStepId", args.id);
-  if (toolLinks.error) {
-    return { data: null, error: toolLinks.error };
-  }
-  if (toolLinks.data && toolLinks.data.length > 0) {
-    const toolLinkInsert = await client.from("methodOperationToolStep").insert(
-      toolLinks.data.map((l) => ({
-        methodOperationToolId: l.methodOperationToolId,
-        methodOperationStepId: newStepId
-      }))
-    );
-    if (toolLinkInsert.error) {
-      return { data: null, error: toolLinkInsert.error };
-    }
-  }
-
-  // Copy step-scoped part/material links (same operation-level-vs-scoped semantics as tools).
-  // Pre-migration schema: no quantity column — copy the bare links instead.
-  let materialLinks = await client
-    .from("methodMaterialStep")
-    .select("methodMaterialId, quantity")
-    .eq("methodOperationStepId", args.id);
-  if (isMissingQuantityColumn(materialLinks.error)) {
-    materialLinks = (await client
-      .from("methodMaterialStep")
-      .select("methodMaterialId")
-      .eq("methodOperationStepId", args.id)) as unknown as typeof materialLinks;
-  }
-  if (materialLinks.error) {
-    return { data: null, error: materialLinks.error };
-  }
-  if (materialLinks.data && materialLinks.data.length > 0) {
-    const materialLinkInsert = await client.from("methodMaterialStep").insert(
-      materialLinks.data.map((l) => ({
-        methodMaterialId: l.methodMaterialId,
-        methodOperationStepId: newStepId,
-        ...(l.quantity != null ? { quantity: l.quantity } : {})
-      }))
-    );
-    if (materialLinkInsert.error) {
-      return { data: null, error: materialLinkInsert.error };
-    }
-  }
-
-  return { data: { id: newStepId }, error: null };
-}
-
-export async function upsertMethodOperationStepSlide(
-  client: SupabaseClient<Database>,
-  slide:
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in slide) {
-    return client
-      .from("methodOperationStepSlide")
-      .insert(slide)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationStepSlide")
-    .update(sanitize(slide))
-    .eq("id", slide.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperationParameter(
-  client: SupabaseClient<Database>,
-  methodOperationParameter:
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in methodOperationParameter) {
-    return client
-      .from("methodOperationParameter")
-      .insert(methodOperationParameter)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationParameter")
-    .update(sanitize(methodOperationParameter))
-    .eq("id", methodOperationParameter.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperationTool(
-  client: SupabaseClient<Database>,
-  methodOperationTool:
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in methodOperationTool) {
-    return client
-      .from("methodOperationTool")
-      .insert(methodOperationTool)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationTool")
-    .update(sanitize(methodOperationTool))
-    .eq("id", methodOperationTool.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
- * `linked` true = link the material to the step, false = unlink. Idempotent on link.
- * `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
- * re-linking an existing link updates the quantity, so the same call edits a split.
- */
-export async function setMethodMaterialStepLink(
-  client: SupabaseClient<Database>,
-  args: {
-    methodMaterialId: string;
-    methodOperationStepId: string;
-    linked: boolean;
-    quantity?: number | null;
-  }
-) {
-  if (args.linked) {
-    return client.from("methodMaterialStep").upsert(
-      [
-        {
-          methodMaterialId: args.methodMaterialId,
-          methodOperationStepId: args.methodOperationStepId,
-          // Omit the column when unset so the default link path still works
-          // against a pre-migration schema (see isMissingQuantityColumn).
-          ...(args.quantity != null ? { quantity: args.quantity } : {})
-        }
-      ],
-      {
-        onConflict: "methodMaterialId,methodOperationStepId"
-      }
-    );
-  }
-  return client
-    .from("methodMaterialStep")
-    .delete()
-    .eq("methodMaterialId", args.methodMaterialId)
-    .eq("methodOperationStepId", args.methodOperationStepId);
-}
-
-/**
- * Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
- * Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
- * tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
- * row the operation's Tools tab would create) before linking it to the step. Unlink
- * removes only the step link; the operation tool row stays (the Tools tab owns it).
- * Twin of setMethodMaterialStepLink.
- */
-export async function setMethodOperationToolStepLink(
-  client: SupabaseClient<Database>,
-  args: {
-    operationId: string;
-    toolId: string;
-    methodOperationStepId: string;
-    linked: boolean;
-    companyId: string;
-    createdBy: string;
-  }
-) {
-  const existingTool = await client
-    .from("methodOperationTool")
-    .select("id")
-    .eq("operationId", args.operationId)
-    .eq("toolId", args.toolId)
-    .order("createdAt", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (existingTool.error) return existingTool;
-  let methodOperationToolId = existingTool.data?.id;
-
-  if (args.linked) {
-    if (!methodOperationToolId) {
-      const created = await client
-        .from("methodOperationTool")
-        .insert({
-          operationId: args.operationId,
-          toolId: args.toolId,
-          quantity: 1,
-          companyId: args.companyId,
-          createdBy: args.createdBy
-        })
-        .select("id")
-        .single();
-      if (created.error) return created;
-      methodOperationToolId = created.data.id;
-    }
-    return client.from("methodOperationToolStep").upsert(
-      [
-        {
-          methodOperationToolId,
-          methodOperationStepId: args.methodOperationStepId
-        }
-      ],
-      {
-        onConflict: "methodOperationToolId,methodOperationStepId",
-        ignoreDuplicates: true
-      }
-    );
-  }
-  if (!methodOperationToolId) return { data: null, error: null };
-  return client
-    .from("methodOperationToolStep")
-    .delete()
-    .eq("methodOperationToolId", methodOperationToolId)
-    .eq("methodOperationStepId", args.methodOperationStepId);
 }
 
 type MaterialPropertyPlan = {
@@ -10701,31 +10057,6 @@ export async function checkRevisionLock(
  * The first refusal among several locks, else the first warning. An update
  * that can move a row checks both the method it leaves and the one it joins.
  */
-/**
- * The one make method that every row in `ids` belongs to, or null when the
- * rows are missing or span several methods. A bulk bill of material or bill of
- * process write checks one method's lock, so its rows must share it.
- */
-export async function getSingleMakeMethodId(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  table: "methodMaterial" | "methodOperation",
-  ids: string[]
-) {
-  const rows = await client
-    .from(table)
-    .select("makeMethodId")
-    .in("id", ids)
-    .eq("companyId", companyId);
-  const makeMethodIds = new Set(
-    (rows.data ?? []).map((row) => row.makeMethodId)
-  );
-  return {
-    data: makeMethodIds.size === 1 ? [...makeMethodIds][0] : null,
-    error: rows.error
-  };
-}
-
 export async function checkRevisionLocks(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -12580,62 +11911,6 @@ export function changeNoticeRefusal(
 }
 
 /**
- * Write a drag-sort of one make method's materials or operations: one
- * statement, scoped to the company and the method, all or nothing.
- */
-export async function reorderMethodRows(
-  ctx: ServiceContext,
-  table: "methodMaterial" | "methodOperation",
-  updates: { id: string; order: number }[]
-) {
-  if (updates.length === 0) return { ids: [] as string[], notice: undefined };
-  const companyId = ctx.company.id;
-  // Both tables carry makeMethodId; the cast only gives supabase-js one table to type.
-  const rows = await ctx.asCaller.supabase
-    .from(table as "methodMaterial")
-    .select("makeMethodId")
-    .in(
-      "id",
-      updates.map((update) => update.id)
-    )
-    .eq("companyId", companyId);
-  if (rows.error) {
-    return ctx.error("internal", "Failed to update sort order", rows.error);
-  }
-  const [makeMethodId, ...others] = pluckUnique(
-    rows.data,
-    (row) => row.makeMethodId
-  );
-  if (
-    !makeMethodId ||
-    others.length > 0 ||
-    rows.data.length !== updates.length
-  ) {
-    return ctx.error("rule", "The rows must belong to one make method");
-  }
-
-  const lock = await checkRevisionLock(ctx.asCaller.supabase, {
-    kind: "makeMethod",
-    id: makeMethodId,
-    companyId
-  });
-  if (!lock.ok) return ctx.error("rule", lock.message);
-
-  await updateSortOrder(ctx.asSystem.pg, {
-    table,
-    column: "order",
-    companyId,
-    userId: ctx.auditUserId,
-    parent: { column: "makeMethodId", id: makeMethodId },
-    updates: updates.map(({ id, order }) => ({ id, sortOrder: order }))
-  });
-  return {
-    ids: updates.map((update) => update.id),
-    notice: lock.warn ? lock.message : undefined
-  };
-}
-
-/**
  * Why a job cannot be created from these records, or null: every id must be
  * this company's (the job is written with the service role), the item must
  * not be one an unreleased change notice holds (the job would take its draft
@@ -13746,6 +13021,14 @@ const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
   ]
 };
 
+/** Fields only one root type's table has. */
+const ROOT_EDITABLE_FIELDS: Partial<
+  Record<MethodRootType, Partial<Record<MethodRowEntity, readonly string[]>>>
+> = {
+  quote: { material: ["unitCostSource"] },
+  job: { material: ["requiresBatchTracking", "requiresSerialTracking"] }
+};
+
 const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
 const materialStepKey = (materialId: string, stepId: string) =>
   `${materialId}|${stepId}`;
@@ -13883,7 +13166,10 @@ export function planMethodChange(
     report: MethodEntity
   ) => {
     const unknown = Object.keys(fields).filter(
-      (f) => !EDITABLE_FIELDS[entity].includes(f) && f !== ORDER_COLUMN[entity]
+      (f) =>
+        !EDITABLE_FIELDS[entity].includes(f) &&
+        !ROOT_EDITABLE_FIELDS[type]?.[entity]?.includes(f) &&
+        f !== ORDER_COLUMN[entity]
     );
     for (const field of unknown) {
       refuse(
@@ -14315,6 +13601,27 @@ export function planMethodChange(
       }
       const row = rows[moved].get(id)!;
       const fields: RevisionChange["fields"] = {};
+      // A part may also sit on no operation: issued with the first one.
+      if (
+        change.to.operation === null &&
+        moved === "material" &&
+        row[t.materialOperation] != null
+      ) {
+        if (recorded?.materialIssued.has(id)) {
+          refuse(
+            "material_issued",
+            "material",
+            change.lineageId,
+            "An issued material stays on its operation"
+          );
+          continue;
+        }
+        fields[t.materialOperation] = {
+          before: lin("operation", row[t.materialOperation] as string),
+          after: null
+        };
+        row[t.materialOperation] = null;
+      }
       if (change.to.operation && moved !== "operation") {
         const target = resolve("operation", change.to.operation);
         const column =
@@ -15432,7 +14739,7 @@ export type MethodRowChange =
       op: "move";
       entity: "operation" | "step" | "material" | "tool";
       id: string;
-      to: { operation?: MethodRowRef };
+      to: { operation?: MethodRowRef | null };
       position?: { after: MethodRowRef | null };
     }
   | { op: "delete"; entity: MethodEntity; id: string };
@@ -15621,4 +14928,199 @@ export async function commitMethodRows(
     if (result.ok || result.error !== "revision_conflict") break;
   }
   return methodCommitOutcome(ctx, result);
+}
+
+/** The keys a per-row operation sends that are no field: ids, parents, the level and audit columns. */
+const METHOD_ROW_KEYS = new Set([
+  "id",
+  "companyId",
+  "createdBy",
+  "createdAt",
+  "updatedBy",
+  "updatedAt",
+  "makeMethodId",
+  "methodCorrectionId",
+  "methodOperationId",
+  "operationId",
+  "stepId"
+]);
+
+/**
+ * The fields of a per-row operation's input, as its upsert wrote them: a
+ * create leaves an unset field to its default, and an update clears a key it
+ * sends without a value (`sanitize`).
+ */
+export function methodRowFields(
+  input: Record<string, unknown>,
+  mode: "create" | "update"
+): Record<string, unknown> {
+  const fields = Object.fromEntries(
+    Object.entries(input).filter(
+      ([key, value]) =>
+        !METHOD_ROW_KEYS.has(key) && (mode === "update" || value !== undefined)
+    )
+  );
+  return mode === "update" ? sanitize(fields) : fields;
+}
+
+/**
+ * A method material's sourcing as the bill of material writes it: the method
+ * and sourcing type of the component item, the active make method of a Make
+ * to Order part, and on create the item's default storage units. An update
+ * that leaves `storageUnitIds` out keeps the stored map.
+ */
+export async function methodMaterialSourcing(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  material: {
+    itemId?: string;
+    methodType: string;
+    sourcingType: string;
+    storageUnitIds?: unknown;
+  },
+  mode: "create" | "update"
+) {
+  let { methodType, sourcingType } = material;
+  if (material.itemId) {
+    const item = await client
+      .from("item")
+      .select("defaultMethodType, sourcingType")
+      .eq("id", material.itemId)
+      .eq("companyId", companyId)
+      .single();
+    if (item.error) return { data: null, error: item.error };
+    methodType = item.data.defaultMethodType ?? methodType;
+    sourcingType = item.data.sourcingType;
+  }
+
+  let materialMakeMethodId: string | null = null;
+  if (methodType === "Make to Order") {
+    const makeMethod = await client
+      .from("activeMakeMethods")
+      .select("id")
+      .eq("itemId", material.itemId!)
+      .single();
+    if (makeMethod.error) return { data: null, error: makeMethod.error };
+    materialMakeMethodId = makeMethod.data?.id ?? null;
+  }
+
+  const storageUnitIds =
+    mode === "create"
+      ? await resolveMethodMaterialStorageUnitIds(client, {
+          itemId: material.itemId,
+          companyId,
+          current: normalizeStorageUnitIds(material.storageUnitIds)
+        })
+      : material.storageUnitIds === undefined
+        ? undefined
+        : normalizeStorageUnitIds(material.storageUnitIds);
+
+  return {
+    data: {
+      methodType,
+      sourcingType,
+      materialMakeMethodId,
+      ...(storageUnitIds !== undefined && { storageUnitIds })
+    },
+    error: null
+  };
+}
+
+/**
+ * Commit a per-row operation's changes to an item method and answer `value`
+ * of the commit, with the release-control warning as `notice` when the
+ * company warns, as `withLockNotice` gives it.
+ */
+export async function commitItemMethodRows<T>(
+  ctx: ServiceContext,
+  input: {
+    on:
+      | { method: string; correctionId?: string }
+      | { entity: MethodRowEntity; id: string };
+    changes: MethodRowChange[];
+    message: string;
+  },
+  value: (commit: Extract<MethodCommitResult, { ok: true }>) => T
+) {
+  const result = await commitMethodRows(ctx, { type: "make", ...input });
+  if (result instanceof CarbonError) return result;
+  const lock: LockCheck = result.warning
+    ? { ok: true, warn: true, message: result.warning }
+    : { ok: true, warn: false };
+  return withLockNotice(lock, value(result));
+}
+
+/**
+ * The changes that copy a step within its operation: a "(copy)" after its
+ * siblings, with its slides and the tools and parts scoped to it. A tool or
+ * part with no step link is the operation's, on every step, and needs none.
+ */
+export async function methodStepCopy(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  stepId: string
+) {
+  const [step, slides, tools, parts] = await Promise.all([
+    client
+      .from("methodOperationStep")
+      .select(
+        "name, operationId, description, type, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures"
+      )
+      .eq("id", stepId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("methodOperationStepSlide")
+      .select("imagePath, modelUploadId, caption, sortOrder, size, annotations")
+      .eq("stepId", stepId)
+      .eq("companyId", companyId),
+    client
+      .from("methodOperationToolStep")
+      .select("methodOperationToolId")
+      .eq("methodOperationStepId", stepId),
+    client
+      .from("methodMaterialStep")
+      .select("methodMaterialId, quantity")
+      .eq("methodOperationStepId", stepId)
+  ]);
+  const error = step.error ?? slides.error ?? tools.error ?? parts.error;
+  if (error) return { data: null, error };
+  if (!step.data) return { data: null, error: null };
+
+  const { name, operationId, ...fields } = step.data;
+  const parent = { ref: "step" };
+  const changes: MethodRowChange[] = [
+    {
+      op: "create",
+      entity: "step",
+      ref: "step",
+      parent: { id: operationId },
+      fields: { ...fields, name: `${name} (copy)` }
+    },
+    ...(slides.data ?? []).map((slide, index): MethodRowChange => ({
+      op: "create",
+      entity: "slide",
+      ref: `slide:${index}`,
+      parent,
+      fields: slide
+    })),
+    ...(tools.data ?? []).map((link, index): MethodRowChange => ({
+      op: "create",
+      entity: "toolStep",
+      ref: `tool:${index}`,
+      parent,
+      fields: { tool: { id: link.methodOperationToolId } }
+    })),
+    ...(parts.data ?? []).map((link, index): MethodRowChange => ({
+      op: "create",
+      entity: "materialStep",
+      ref: `part:${index}`,
+      parent,
+      fields: {
+        material: { id: link.methodMaterialId },
+        ...(link.quantity != null && { quantity: link.quantity })
+      }
+    }))
+  ];
+  return { data: { name, changes }, error: null };
 }

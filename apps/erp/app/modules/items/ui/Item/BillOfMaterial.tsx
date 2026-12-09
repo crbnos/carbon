@@ -914,7 +914,7 @@ function MaterialForm({
         />
         {/* methodType and sourcingType are item-level properties; the fields
             above are read-only mirrors. They're still submitted to satisfy
-            methodMaterialValidator, but upsertMethodMaterial re-derives both
+            methodMaterialValidator, but methodMaterialSourcing re-derives both
             from the component item, so the submitted values are display-only —
             don't treat them as the source of truth. */}
         {!showSourcing && (

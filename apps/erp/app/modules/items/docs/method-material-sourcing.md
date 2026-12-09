@@ -13,7 +13,7 @@ The database tests have none for sourcing. Write a title as the rule ("a Draft m
 
 ## Rules no test proves yet
 
-- A saved method line takes `sourcingType` and `methodType` from its component item; the submitted values are ignored (`upsertMethodMaterial`).
+- A saved method line takes `sourcingType` and `methodType` from its component item; the submitted values are ignored (`methodMaterialSourcing`).
 - Drop Ship sets the method type to Purchase to Order, Ship from Inventory sets Pull from Inventory, Specified leaves it (`deriveItemMethodUpdate`).
 - Make or Buy as replenishment sets the method type (Make to Order, Purchase to Order); a concrete method type sets the replenishment back (`deriveItemMethodUpdate`).
 - A line set to Make to Order points at the component's active make method, or at none (`cascadeSourcingAndMethodTypeToMethodMaterials`).
@@ -24,7 +24,7 @@ The database tests have none for sourcing. Write a title as the rule ("a Draft m
 - The interlock of the three item fields: `deriveItemMethodUpdate` (`items.models.ts`).
 - The write and the cascade: `setItemSourcing`, then `updateItemMethodAndSourcing`.
 - A change notice writes the same fields through `updateItemMethodAndSourcing` (`settings.service.ts`).
-- The line save: `upsertMethodMaterial`.
+- The line save: `createMethodMaterial` and `updateMethodMaterial` (`items.server.ts`), which derive it with `methodMaterialSourcing`.
 - When the Sourcing control shows: `useIsComponentOfBuyAndMake` (`SourcingTypeProperty.tsx`).
 
 ## Domain terms

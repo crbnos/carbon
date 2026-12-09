@@ -7,7 +7,6 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { setJobOperationToolStepLink } from "~/modules/production/production.service";
 
 /**
  * Toggle a tool↔step link from the step editor's "Tools" picker (job tier).
@@ -16,7 +15,7 @@ import { setJobOperationToolStepLink } from "~/modules/production/production.ser
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
+  const { client, api } = await authorize(request, {
     "production.jobs": "Edit"
   });
 
@@ -43,13 +42,11 @@ export async function action({ request }: ActionFunctionArgs) {
     return data({ success: false }, { status: 404 });
   }
 
-  const result = await setJobOperationToolStepLink(client, {
+  const result = await api.production.setJobOperationToolStepLink({
     operationId: step.data.operationId,
     toolId,
     jobOperationStepId,
-    linked,
-    companyId,
-    createdBy: userId
+    linked
   });
   if (result.error) {
     return data(

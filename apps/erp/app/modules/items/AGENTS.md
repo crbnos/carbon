@@ -23,7 +23,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - A sales order line, a purchase order line and a job refuse an item an unreleased change notice made (`getUnreleasedChangeOrderIssue`, `getUnreleasedChangeOrderItems`). Only the activation is tested.
 - A sourcing change on an item reaches its lines on Draft methods only (`updateItemMethodAndSourcing`).
 - A successor that would close a loop is refused (`setItemSupersession`).
-- A step, slide or step link changes only on a Draft method (`methodStepRefusal`).
+- A method row, step, slide or step link changes only on a Draft method (`methodNotEditable`, the commit engine).
 - Each is never turned off (`updateUnitsOfMeasureActive`), and a unit of measure in use is not deleted (`prevent_unit_of_measure_deletion_when_in_use`).
 
 ## Where to start reading

@@ -5,21 +5,12 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  assertMethodOperationIsDraft,
-  checkRevisionLock
-} from "~/modules/items/items.service";
-import { updateMethodOperationStepOrder } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
-    request,
-    anyOf(ITEM_PAGES, "Edit")
-  );
+  const { api } = await authorize(request);
 
   const formData = await request.formData();
   const updateMap = formData.get("updates") as string;
@@ -39,44 +30,27 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  // Release-lock gate: enforce -> block; warn -> proceed + flash; off -> no-op.
-  const lock = await checkRevisionLock(client, {
-    kind: "operation",
-    id: operationId,
-    companyId
-  });
-  if (!lock.ok) {
-    return data({}, await flash(request, error(null, lock.message)));
-  }
-
-  await assertMethodOperationIsDraft(client, operationId);
-
   const updates = Object.entries(JSON.parse(updateMap)).map(
-    ([id, sortOrderString]) => ({
-      id,
-      sortOrder: Number(sortOrderString),
-      updatedBy: userId
-    })
+    ([id, sortOrderString]) => ({ id, sortOrder: Number(sortOrderString) })
   );
 
-  const updateSortOrders = await updateMethodOperationStepOrder(
-    client,
+  const updated = await api.production.updateMethodOperationStepOrder({
+    operationId,
     updates
-  );
-  if (updateSortOrders.some((update) => update.error))
+  });
+  if (updated.error) {
     return data(
       {},
-      await flash(
-        request,
-        error(
-          updateSortOrders.find((update) => update.error)?.error,
-          "Failed to update sort order"
-        )
-      )
+      await flash(request, error(updated.error, "Failed to update sort order"))
     );
+  }
 
-  if (lock.warn) {
-    return data({ success: true }, await flash(request, success(lock.message)));
+  // Release control that warns rather than refuses.
+  if ("notice" in updated.data && typeof updated.data.notice === "string") {
+    return data(
+      { success: true },
+      await flash(request, success(updated.data.notice))
+    );
   }
 
   return { success: true };

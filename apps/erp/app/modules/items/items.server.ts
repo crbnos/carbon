@@ -30,7 +30,7 @@ import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import { isUniqueViolation } from "@carbon/utils/errors";
-import { requireAffected } from "@carbon/utils/require-affected";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
@@ -42,6 +42,7 @@ import {
   itemDescriptionNote,
   itemNameNote,
   methodType,
+  normalizeOperationSourceIds,
   optionalTiptapDoc,
   requiredTiptapDoc,
   sourcingType
@@ -60,7 +61,7 @@ import {
 import { isAssemblerServiceHealthy } from "../production/production.service";
 import {
   invokePosting,
-  setOperationWorkInstruction
+  workInstructionFromText
 } from "../shared/shared.service";
 import {
   applyStorageAndShelfLifeRefines,
@@ -78,7 +79,7 @@ import {
   itemSupersessionValidator,
   itemTrackingTypes,
   makeMethodVersionValidator,
-  methodChangeValidator,
+  methodCommitFieldsValidator,
   partFields,
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
@@ -1282,27 +1283,14 @@ export const deleteMethodOperation = defineServiceFn({
   permission: service.itemRule("Full", { id: "id", from: "methodOperation" }),
 
   async run(ctx, { id }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const lock = await service.checkRevisionLock(client, {
-      kind: "operation",
-      id,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id },
+      changes: [{ op: "delete", entity: "operation", id }],
+      message: "Delete operation"
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
-
-    const deleted = await requireAffected(
-      client
-        .from("methodOperation")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-    if (deleted.error) {
-      return ctx.error("internal", deleted.error.message, deleted.error);
-    }
-    return { id, notice: lock.warn ? lock.message : undefined };
+    if (result instanceof CarbonError) return result;
+    return { id, notice: result.warning };
   }
 });
 
@@ -1319,44 +1307,18 @@ export const deleteMethodOperations = defineServiceFn({
   permission: service.itemRule("Full", { id: "ids", from: "methodOperation" }),
 
   async run(ctx, { ids }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const makeMethod = await service.getSingleMakeMethodId(
-      client,
-      companyId,
-      "methodOperation",
-      ids
-    );
-    if (makeMethod.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the operations",
-        makeMethod.error
-      );
-    }
-    if (!makeMethod.data) {
-      return ctx.error(
-        "validation",
-        "The operations must belong to one bill of process"
-      );
-    }
-    const lock = await service.checkRevisionLock(client, {
-      kind: "makeMethod",
-      id: makeMethod.data,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: ids[0]! },
+      changes: ids.map((id) => ({
+        op: "delete" as const,
+        entity: "operation" as const,
+        id
+      })),
+      message: `Delete ${ids.length} operations`
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
-
-    const deleted = await client
-      .from("methodOperation")
-      .delete()
-      .in("id", ids)
-      .eq("makeMethodId", makeMethod.data)
-      .eq("companyId", companyId);
-    if (deleted.error) {
-      return ctx.error("internal", deleted.error.message, deleted.error);
-    }
-    return { ids, notice: lock.warn ? lock.message : undefined };
+    if (result instanceof CarbonError) return result;
+    return { ids, notice: result.warning };
   }
 });
 
@@ -2244,22 +2206,15 @@ export const deleteMaterialSubstance = defineServiceFn({
 export const deleteMethodMaterial = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: service.itemRule("Full", { id: "id", from: "methodMaterial" }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "material", id: input.id }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodMaterial(
-          ctx.asCaller.supabase,
-          input.id as never
-        )
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "material", id },
+        changes: [{ op: "delete", entity: "material", id }],
+        message: "Delete material"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2277,48 +2232,18 @@ export const deleteMethodMaterials = defineServiceFn({
   permission: service.itemRule("Full", { id: "ids", from: "methodMaterial" }),
 
   async run(ctx, { ids }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const makeMethod = await service.getSingleMakeMethodId(
-      client,
-      companyId,
-      "methodMaterial",
-      ids
-    );
-    if (makeMethod.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the materials",
-        makeMethod.error
-      );
-    }
-    if (!makeMethod.data) {
-      return ctx.error(
-        "validation",
-        "The materials must belong to one bill of material"
-      );
-    }
-    const lock = await service.checkRevisionLock(client, {
-      kind: "makeMethod",
-      id: makeMethod.data,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: ids[0]! },
+      changes: ids.map((id) => ({
+        op: "delete" as const,
+        entity: "material" as const,
+        id
+      })),
+      message: `Delete ${ids.length} materials`
     });
-    if (!lock.ok) return ctx.error("rule", lock.message);
-
-    const deleted = await client
-      .from("methodMaterial")
-      .delete()
-      .in("id", ids)
-      .eq("makeMethodId", makeMethod.data)
-      .eq("companyId", companyId);
-    if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete method material",
-        deleted.error
-      );
-    }
-    return { ids, notice: lock.warn ? lock.message : undefined };
+    if (result instanceof CarbonError) return result;
+    return { ids, notice: result.warning };
   }
 });
 
@@ -2360,25 +2285,15 @@ export const deleteMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLock(ctx.asCaller.supabase, {
-      kind: "step",
-      id: input.id,
-      companyId: ctx.company.id
-    });
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { stepId: input.id }
-    );
-    if (refusal) return ctx.error("rule", refusal);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationStep(ctx.asCaller.supabase, input.id)
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "step", id },
+        changes: [{ op: "delete", entity: "step", id }],
+        message: "Delete step"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2394,20 +2309,15 @@ export const deleteMethodOperationStepSlide = defineServiceFn({
     id: "id",
     from: "methodOperationStepSlide"
   }),
-  async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { slideId: input.id }
-    );
-    if (refusal) return ctx.error("rule", refusal);
-    return unwrap(
-      ctx,
-      await service.deleteMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
-    );
+  async run(ctx, { id }) {
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "slide", id },
+      changes: [{ op: "delete", entity: "slide", id }],
+      message: "Delete slide"
+    });
+    if (result instanceof CarbonError) return result;
+    return [{ id }];
   }
 });
 
@@ -2422,22 +2332,15 @@ export const deleteMethodOperationParameter = defineServiceFn({
     id: "id",
     from: "methodOperationParameter"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "parameter", id: input.id }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationParameter(
-          ctx.asCaller.supabase,
-          input.id as never
-        )
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "parameter", id },
+        changes: [{ op: "delete", entity: "parameter", id }],
+        message: "Delete parameter"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2453,22 +2356,15 @@ export const deleteMethodOperationTool = defineServiceFn({
     id: "id",
     from: "methodOperationTool"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "tool", id: input.id }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationTool(
-          ctx.asCaller.supabase,
-          input.id as never
-        )
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "tool", id },
+        changes: [{ op: "delete", entity: "tool", id }],
+        message: "Delete tool"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -4184,7 +4080,24 @@ export const updateMaterialOrder = defineServiceFn({
       );
       if (refused) return refused;
     }
-    return service.reorderMethodRows(ctx, "methodMaterial", input.updates);
+    if (input.updates.length === 0)
+      return { ids: [] as string[], notice: undefined };
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: input.updates[0]!.id },
+      changes: input.updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "material" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder materials"
+    });
+    if (result instanceof CarbonError) return result;
+    return {
+      ids: input.updates.map((update) => update.id),
+      notice: result.warning
+    };
   }
 });
 
@@ -4215,7 +4128,24 @@ export const updateOperationOrder = defineServiceFn({
       );
       if (refused) return refused;
     }
-    return service.reorderMethodRows(ctx, "methodOperation", input.updates);
+    if (input.updates.length === 0)
+      return { ids: [] as string[], notice: undefined };
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: input.updates[0]!.id },
+      changes: input.updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "operation" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder operations"
+    });
+    if (result instanceof CarbonError) return result;
+    return {
+      ids: input.updates.map((update) => update.id),
+      notice: result.warning
+    };
   }
 });
 
@@ -4904,21 +4834,48 @@ export const createMethodMaterial = defineServiceFn({
     from: "makeMethod"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
+    const sourcing = await service.methodMaterialSourcing(
       ctx.asCaller.supabase,
       ctx.company.id,
-      [{ kind: "makeMethod", id: input.makeMethodId }]
+      input,
+      "create"
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodMaterial(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
-        )
-      )
+    if (sourcing.error) {
+      return ctx.error(
+        "internal",
+        "Failed to load the material's item",
+        sourcing.error
+      );
+    }
+    const id = input.id?.trim() || undefined;
+    if (input.id !== undefined && !id) {
+      return ctx.error("validation", "Material ID is required");
+    }
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: {
+          method: input.makeMethodId,
+          correctionId: (input.methodCorrectionId as string | null) || undefined
+        },
+        changes: [
+          {
+            op: "create",
+            entity: "material",
+            ref: "material",
+            id,
+            parent: input.methodOperationId
+              ? { id: input.methodOperationId }
+              : undefined,
+            fields: {
+              ...service.methodRowFields(input, "create"),
+              ...sourcing.data
+            }
+          }
+        ],
+        message: "Add material"
+      },
+      (commit) => ({ id: commit.created.material?.id ?? id! })
     );
   }
 });
@@ -4960,24 +4917,51 @@ export const updateMethodMaterial = defineServiceFn({
   // The route gated on create; the write runs under the update policy.
   permission: service.itemRule("Edit", { id: "id", from: "methodMaterial" }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
+    if (!input.id.trim())
+      return ctx.error("validation", "Material ID is required");
+    const sourcing = await service.methodMaterialSourcing(
       ctx.asCaller.supabase,
       ctx.company.id,
-      [
-        { kind: "material", id: input.id },
-        { kind: "makeMethod", id: input.makeMethodId }
-      ]
+      input,
+      "update"
     );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodMaterial(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
-        )
-      )
+    if (sourcing.error) {
+      return ctx.error(
+        "internal",
+        "Failed to load the material's item",
+        sourcing.error
+      );
+    }
+    const { storageUnitIds: _storage, ...fields } = service.methodRowFields(
+      input,
+      "update"
+    );
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "material", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "material",
+            id: input.id,
+            fields: { ...fields, ...sourcing.data }
+          },
+          // An empty operation takes the part off its operation, as before.
+          {
+            op: "move" as const,
+            entity: "material" as const,
+            id: input.id,
+            to: {
+              operation: input.methodOperationId
+                ? { id: input.methodOperationId }
+                : null
+            }
+          }
+        ],
+        message: "Update material"
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5072,21 +5056,28 @@ export const createMethodOperation = defineServiceFn({
     from: "makeMethod"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "makeMethod", id: input.makeMethodId }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperation(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: {
+          method: input.makeMethodId,
+          correctionId: (input.methodCorrectionId as string | null) || undefined
+        },
+        changes: [
+          {
+            op: "create",
+            entity: "operation",
+            ref: "operation",
+            id: input.id,
+            fields: service.methodRowFields(
+              normalizeOperationSourceIds(input),
+              "create"
+            )
+          }
+        ],
+        message: `Add operation ${input.description}`.trim()
+      },
+      (commit) => ({ id: commit.created.operation?.id ?? input.id! })
     );
   }
 });
@@ -5181,24 +5172,24 @@ export const updateMethodOperation = defineServiceFn({
   // The route gated on create; the write runs under the update policy.
   permission: service.itemRule("Edit", { id: "id", from: "methodOperation" }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "operation", id: input.id },
-        { kind: "makeMethod", id: input.makeMethodId }
-      ]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperation(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "operation",
+            id: input.id,
+            fields: service.methodRowFields(
+              normalizeOperationSourceIds(input),
+              "update"
+            )
+          }
+        ],
+        message: `Update operation ${input.description}`.trim()
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5222,21 +5213,21 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
   permission: service.itemRule("Edit", { id: "id", from: "methodOperation" }),
 
   async run(ctx, { id, text }) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    const notDraft = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { operationId: id }
-    );
-    if (notDraft) return ctx.error("rule", notDraft);
-    return service.withLockNotice(
-      lock,
-      await setOperationWorkInstruction(ctx, "methodOperation", id, text)
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id },
+        changes: [
+          {
+            op: "update",
+            entity: "workInstruction",
+            id,
+            fields: { workInstruction: workInstructionFromText(text) }
+          }
+        ],
+        message: "Update work instruction"
+      },
+      () => ({ id })
     );
   }
 });
@@ -5251,7 +5242,7 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
  */
 export const createMethodOperationStep = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     name: z.string().min(1),
     description: requiredTiptapDoc,
     type: z.enum([
@@ -5280,28 +5271,27 @@ export const createMethodOperationStep = defineServiceFn({
     id: "operationId",
     from: "methodOperation"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLock(ctx.asCaller.supabase, {
-      kind: "operation",
-      id: input.operationId,
-      companyId: ctx.company.id
-    });
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { operationId: input.operationId }
-    );
-    if (refusal) return ctx.error("rule", refusal);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationStep(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
-        )
-      )
+  async run(ctx, { photoCaptures, ...input }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "step",
+            ref: "step",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: {
+              ...service.methodRowFields(input, "create"),
+              ...photoCapturesColumn(input.type, photoCaptures as never)
+            }
+          }
+        ],
+        message: `Add step ${input.name}`
+      },
+      (commit) => ({ id: commit.created.step?.id ?? input.id! })
     );
   }
 });
@@ -5317,7 +5307,7 @@ export const createMethodOperationStep = defineServiceFn({
 export const updateMethodOperationStep = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       name: z.string().min(1),
       description: requiredTiptapDoc,
       type: z.enum([
@@ -5347,36 +5337,31 @@ export const updateMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "step", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    for (const ref of [
-      { stepId: input.id },
-      { operationId: input.operationId }
-    ]) {
-      const refusal = await service.methodStepRefusal(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        ref
-      );
-      if (refusal) return ctx.error("rule", refusal);
-    }
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationStep(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
-        )
-      )
+  async run(ctx, { photoCaptures, ...input }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "step", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "step",
+            id: input.id,
+            fields: {
+              ...service.methodRowFields(input, "update"),
+              ...photoCapturesColumn(input.type, photoCaptures as never)
+            }
+          },
+          {
+            op: "move",
+            entity: "step",
+            id: input.id,
+            to: { operation: { id: input.operationId } }
+          }
+        ],
+        message: `Update step ${input.name}`
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5392,20 +5377,24 @@ export const duplicateMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
+  async run(ctx, { id }) {
+    const copy = await service.methodStepCopy(
       ctx.asCaller.supabase,
       ctx.company.id,
-      { stepId: input.id }
+      id
     );
-    if (refusal) return ctx.error("rule", refusal);
-    return unwrap(
-      ctx,
-      await service.duplicateMethodOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
-      )
-    );
+    if (copy.error) {
+      return ctx.error("internal", "Failed to load the step", copy.error);
+    }
+    if (!copy.data) return ctx.error("notFound", "The step is not found");
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "step", id },
+      changes: copy.data.changes,
+      message: `Duplicate step ${copy.data.name}`
+    });
+    if (result instanceof CarbonError) return result;
+    return { id: result.created.step!.id };
   }
 });
 
@@ -5449,19 +5438,23 @@ export const createMethodOperationStepSlide = defineServiceFn({
     from: "methodOperationStep"
   }),
   async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { stepId: input.stepId }
-    );
-    if (refusal) return ctx.error("rule", refusal);
-    return unwrap(
-      ctx,
-      await service.upsertMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
-      )
-    );
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "step", id: input.stepId },
+      changes: [
+        {
+          op: "create",
+          entity: "slide",
+          ref: "slide",
+          id: input.id,
+          parent: { id: input.stepId },
+          fields: service.methodRowFields(input, "create")
+        }
+      ],
+      message: "Add slide"
+    });
+    if (result instanceof CarbonError) return result;
+    return { id: result.created.slide?.id ?? input.id! };
   }
 });
 
@@ -5507,21 +5500,21 @@ export const updateMethodOperationStepSlide = defineServiceFn({
     from: "methodOperationStepSlide"
   }),
   async run(ctx, input) {
-    for (const ref of [{ slideId: input.id }, { stepId: input.stepId }]) {
-      const refusal = await service.methodStepRefusal(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        ref
-      );
-      if (refusal) return ctx.error("rule", refusal);
-    }
-    return unwrap(
-      ctx,
-      await service.upsertMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "slide", id: input.id },
+      changes: [
+        {
+          op: "update",
+          entity: "slide",
+          id: input.id,
+          fields: service.methodRowFields(input, "update")
+        }
+      ],
+      message: "Update slide"
+    });
+    if (result instanceof CarbonError) return result;
+    return { id: input.id };
   }
 });
 
@@ -5535,7 +5528,7 @@ export const updateMethodOperationStepSlide = defineServiceFn({
  */
 export const createMethodOperationParameter = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     key: z.string().min(1),
     value: z.string().min(1),
     id: z
@@ -5549,21 +5542,23 @@ export const createMethodOperationParameter = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id: input.operationId }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationParameter(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "parameter",
+            ref: "parameter",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: service.methodRowFields(input, "create")
+          }
+        ],
+        message: `Add parameter ${input.key}`
+      },
+      (commit) => ({ id: commit.created.parameter?.id ?? input.id! })
     );
   }
 });
@@ -5579,7 +5574,7 @@ export const createMethodOperationParameter = defineServiceFn({
 export const updateMethodOperationParameter = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       key: z.string().min(1),
       value: z.string().min(1),
       id: z
@@ -5594,24 +5589,21 @@ export const updateMethodOperationParameter = defineServiceFn({
     from: "methodOperationParameter"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "parameter", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationParameter(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "parameter", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "parameter",
+            id: input.id,
+            fields: service.methodRowFields(input, "update")
+          }
+        ],
+        message: `Update parameter ${input.key}`
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5626,7 +5618,7 @@ export const updateMethodOperationParameter = defineServiceFn({
  */
 export const createMethodOperationTool = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     toolId: z.string().min(1),
     quantity: z.number().min(0.000001),
     id: z
@@ -5640,21 +5632,23 @@ export const createMethodOperationTool = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id: input.operationId }]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationTool(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "tool",
+            ref: "tool",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: service.methodRowFields(input, "create")
+          }
+        ],
+        message: "Add tool"
+      },
+      (commit) => ({ id: commit.created.tool?.id ?? input.id! })
     );
   }
 });
@@ -5670,7 +5664,7 @@ export const createMethodOperationTool = defineServiceFn({
 export const updateMethodOperationTool = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
       id: z
@@ -5685,24 +5679,27 @@ export const updateMethodOperationTool = defineServiceFn({
     from: "methodOperationTool"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "tool", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return ctx.error("rule", lock.message);
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationTool(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate() as never
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "tool", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "tool",
+            id: input.id,
+            fields: service.methodRowFields(input, "update")
+          },
+          {
+            op: "move",
+            entity: "tool",
+            id: input.id,
+            to: { operation: { id: input.operationId } }
+          }
+        ],
+        message: "Update tool"
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5725,10 +5722,6 @@ export const setMethodMaterialStepLink = defineServiceFn({
   }),
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
-    const refusal = await service.methodStepRefusal(client, ctx.company.id, {
-      stepId: input.methodOperationStepId
-    });
-    if (refusal) return ctx.error("rule", refusal);
 
     // A step's share never exceeds the bill of materials line: the line is what
     // the method requires. A step that uses none of a part is unlinked instead.
@@ -5763,15 +5756,51 @@ export const setMethodMaterialStepLink = defineServiceFn({
       }
     }
 
-    return unwrap(
-      ctx,
-      await service.setMethodMaterialStepLink(client, {
-        methodMaterialId: input.methodMaterialId,
-        methodOperationStepId: input.methodOperationStepId,
-        linked: input.linked,
-        quantity: input.quantity
-      })
-    );
+    const link = await client
+      .from("methodMaterialStep")
+      .select("quantity")
+      .eq("methodMaterialId", input.methodMaterialId)
+      .eq("methodOperationStepId", input.methodOperationStepId)
+      .maybeSingle();
+    if (link.error) {
+      return ctx.error(
+        "internal",
+        "Failed to load the step's part",
+        link.error
+      );
+    }
+    const key = `${input.methodMaterialId}:${input.methodOperationStepId}`;
+    const quantity = input.quantity ?? undefined;
+    const change: service.MethodRowChange | null = !input.linked
+      ? link.data && { op: "delete", entity: "materialStep", id: key }
+      : !link.data
+        ? {
+            op: "create",
+            entity: "materialStep",
+            ref: "link",
+            parent: { id: input.methodOperationStepId },
+            fields: { material: { id: input.methodMaterialId }, quantity }
+          }
+        : quantity !== undefined && quantity !== link.data.quantity
+          ? {
+              op: "update",
+              entity: "materialStep",
+              id: key,
+              fields: { quantity }
+            }
+          : null;
+    // Linking a linked part or unlinking an unlinked one changes nothing.
+    if (!change) return null;
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: input.methodMaterialId },
+      changes: [change],
+      message: input.linked
+        ? "Link a part to a step"
+        : "Unlink a part from a step"
+    });
+    if (result instanceof CarbonError) return result;
+    return null;
   }
 });
 
@@ -5805,22 +5834,63 @@ export const setMethodOperationToolStepLink = defineServiceFn({
     if (step.data?.operationId !== input.operationId) {
       return ctx.error("notFound", "The step is not on this operation");
     }
-    const refusal = await service.methodStepRefusal(client, ctx.company.id, {
-      operationId: input.operationId
+    // `toolId` is the tool item: linking one the operation lacks adds it with
+    // quantity 1, as the operation's Tools tab would. Unlinking keeps the row.
+    const tool = await client
+      .from("methodOperationTool")
+      .select("id, methodOperationToolStep(methodOperationStepId)")
+      .eq("operationId", input.operationId)
+      .eq("toolId", input.toolId)
+      .eq("companyId", ctx.company.id)
+      .eq(
+        "methodOperationToolStep.methodOperationStepId",
+        input.methodOperationStepId
+      )
+      .order("createdAt", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (tool.error) {
+      return ctx.error(
+        "internal",
+        "Failed to load the operation's tool",
+        tool.error
+      );
+    }
+    const linked = (tool.data?.methodOperationToolStep.length ?? 0) > 0;
+    if (input.linked === linked) return null;
+    const stepId = input.methodOperationStepId;
+    const changes: service.MethodRowChange[] = !input.linked
+      ? [{ op: "delete", entity: "toolStep", id: `${tool.data!.id}:${stepId}` }]
+      : [
+          ...(tool.data
+            ? []
+            : [
+                {
+                  op: "create" as const,
+                  entity: "tool" as const,
+                  ref: "tool",
+                  parent: { id: input.operationId },
+                  fields: { toolId: input.toolId, quantity: 1 }
+                }
+              ]),
+          {
+            op: "create",
+            entity: "toolStep",
+            ref: "link",
+            parent: { id: stepId },
+            fields: { tool: tool.data ? { id: tool.data.id } : { ref: "tool" } }
+          }
+        ];
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: input.operationId },
+      changes,
+      message: input.linked
+        ? "Link a tool to a step"
+        : "Unlink a tool from a step"
     });
-    if (refusal) return ctx.error("rule", refusal);
-
-    return unwrap(
-      ctx,
-      await service.setMethodOperationToolStepLink(client, {
-        operationId: input.operationId,
-        toolId: input.toolId,
-        methodOperationStepId: input.methodOperationStepId,
-        linked: input.linked,
-        companyId: ctx.company.id,
-        createdBy: ctx.auditUserId
-      })
-    );
+    if (result instanceof CarbonError) return result;
+    return null;
   }
 });
 
@@ -7608,14 +7678,6 @@ export const getBuildableQuantity = defineServiceFn({
   }
 });
 
-const methodCommitFields = {
-  baseRevision: z.number().int().min(0),
-  message: z.string().trim().min(1).max(500),
-  changes: z.array(methodChangeValidator).min(1).max(2000),
-  source: z.enum(["Editor", "API"]).default("API"),
-  idempotencyKey: z.string().min(1).max(200).optional()
-};
-
 /**
  * Commit a changeset to an item's make method
  *
@@ -7634,7 +7696,9 @@ const methodCommitFields = {
  * @mcp
  */
 export const commitItemMethod = defineServiceFn({
-  input: z.object({ makeMethodId: z.string().min(1), ...methodCommitFields }),
+  input: methodCommitFieldsValidator.extend({
+    makeMethodId: z.string().min(1)
+  }),
   permission: service.itemRule("Edit", {
     id: "makeMethodId",
     from: "makeMethod",
@@ -7642,55 +7706,4 @@ export const commitItemMethod = defineServiceFn({
   }),
   run: (ctx, { makeMethodId, ...input }) =>
     service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
-});
-
-/**
- * Commit a changeset to a quote line's method
- *
- * @remarks
- * Applies every change to one level of a Draft quote line's method as one
- * revision, or none, with the conflict and refusal rules of
- * `commitItemMethod`.
- *
- * @param quoteMakeMethodId - The quote make method the changes are on
- * @param baseRevision - The quote line's method revision the changes were made on
- *
- * @mcp
- */
-export const commitQuoteMethod = defineServiceFn({
-  input: z.object({
-    quoteMakeMethodId: z.string().min(1),
-    ...methodCommitFields
-  }),
-  permission: { "sales.quotes": "Edit" },
-  run: (ctx, { quoteMakeMethodId, ...input }) =>
-    service.runMethodCommit(
-      ctx,
-      { type: "quote", id: quoteMakeMethodId },
-      input
-    )
-});
-
-/**
- * Commit a changeset to a job's method
- *
- * @remarks
- * Applies every change to one level of an open job's method as one revision,
- * or none, with the conflict and refusal rules of `commitItemMethod`. Work
- * the floor recorded is refused: an operation with production, a step with
- * results, an issued material.
- *
- * @param jobMakeMethodId - The job make method the changes are on
- * @param baseRevision - The job's method revision the changes were made on
- *
- * @mcp
- */
-export const commitJobMethod = defineServiceFn({
-  input: z.object({
-    jobMakeMethodId: z.string().min(1),
-    ...methodCommitFields
-  }),
-  permission: { "production.jobs": "Edit" },
-  run: (ctx, { jobMakeMethodId, ...input }) =>
-    service.runMethodCommit(ctx, { type: "job", id: jobMakeMethodId }, input)
 });

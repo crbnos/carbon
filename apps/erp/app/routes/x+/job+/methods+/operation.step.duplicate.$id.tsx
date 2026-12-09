@@ -7,24 +7,17 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { duplicateJobOperationStep } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.jobs": "Create"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Create" });
 
   const { id } = params;
   if (!id) {
     throw new Error("id not found");
   }
 
-  const duplicate = await duplicateJobOperationStep(client, {
-    id,
-    companyId,
-    createdBy: userId
-  });
+  const duplicate = await api.production.duplicateJobOperationStep({ id });
   if (duplicate.error) {
     return data(
       { id: null },
@@ -35,5 +28,5 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  return { id: duplicate.data?.id ?? null };
+  return { id: duplicate.data.id };
 }

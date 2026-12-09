@@ -48,9 +48,9 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 10: `planMethodChange` — job, quote and kit rules
 - [x] Task 11: `commitMethodChange` and `stampMethodRevision`
 - [x] Task 12: Concurrency and idempotency integration tests
-- [ ] Task 13: Item operations through the commit engine
-- [ ] Task 14: Quote operations through the commit engine
-- [ ] Task 15: Job operations through the commit engine
+- [x] Task 13: Item operations through the commit engine
+- [x] Task 14: Quote operations through the commit engine
+- [x] Task 15: Job operations through the commit engine
 - [ ] Task 16: Copy paths carry lineage, uses and stamps
 - [ ] Task 17: Sync, import and change notice paths stamp
 - [ ] Task 18: Check `method-writes-through-commit`
@@ -378,7 +378,7 @@ cd apps/erp && pnpm exec vitest run app/modules/items/items.service.test.ts -t "
 9. Map the results to error categories: `revision_conflict` to `conflict` (409), `change_refused` and `method_not_editable` to `rule` (422). Put the details in `cause`.
 10. Tag the operation `@mcp`.
 
-**Deviation (executed):** a published keyed permission must name a page gate for every value, and make methods are gated per item type (`itemRule`). So step 8 ships 3 operations: `commitItemMethod` (`itemRule("Edit")`), `commitQuoteMethod` (`sales.quotes` Edit) and `commitJobMethod` (`production.jobs` Edit). They share `runMethodCommit`.
+**Deviation (executed):** a published keyed permission must name a page gate for every value, and make methods are gated per item type (`itemRule`). So step 8 ships 3 operations: `items.commitItemMethod` (`itemRule("Edit")`), `sales.commitQuoteMethod` (`sales.quotes` Edit) and `production.commitJobMethod` (`production.jobs` Edit), each in the module whose page gates it (an `items_*` tool gates on parts). They share `runMethodCommit`.
 
 **Verify:**
 

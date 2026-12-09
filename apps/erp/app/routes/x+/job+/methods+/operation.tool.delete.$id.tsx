@@ -7,26 +7,23 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { deleteJobOperationTool } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(request, { "production.jobs": "Full" });
+  const { api } = await authorize(request, { "production.jobs": "Full" });
 
   const { id } = params;
   if (!id) {
     throw new Error("id not found");
   }
 
-  const deleteOperationTool = await deleteJobOperationTool(client, id);
-  if (deleteOperationTool.error) {
+  const deleted = await api.production.deleteJobOperationTool({ id });
+  if (deleted.error) {
     return data(
-      {
-        id: null
-      },
+      { id: null },
       await flash(
         request,
-        error(deleteOperationTool.error, "Failed to delete job operation tool")
+        error(deleted.error, "Failed to delete job operation tool")
       )
     );
   }

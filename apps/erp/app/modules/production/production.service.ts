@@ -221,7 +221,9 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
 import {
+  commitMethodRows,
   getUnreleasedChangeOrderItems,
+  type MethodRowChange,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import {
@@ -268,10 +270,7 @@ import { getEmployeeJob } from "../people/people.service";
 import { resolveJobConfiguration } from "../sales/sales.utils";
 import {
   normalizeOperationSourceIds,
-  type operationParameterValidator,
-  type operationStepSlideValidator,
-  type operationStepValidator,
-  type operationToolValidator
+  type operationStepSlideValidator
 } from "../shared/shared.models";
 import type { MethodType } from "../shared/types";
 import {
@@ -847,42 +846,6 @@ export function nextJobPriority(
   return (beforePriority + afterPriority) / 2;
 }
 
-export async function deleteJobOperationStep(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("jobOperationStep").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteJobOperationStepSlide(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("jobOperationStepSlide").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteJobOperationParameter(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("jobOperationParameter").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteJobOperationTool(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("jobOperationTool").delete().eq("id", id).select("id")
-  );
-}
-
 export async function deleteProcedure(
   client: SupabaseClient<Database>,
   procedureId: string
@@ -1125,6 +1088,7 @@ export async function deleteProductionQuantity(
   }
 
   const reopened = await db
+    // execution-state write
     .updateTable("jobOperation")
     .set({
       status: "In Progress",
@@ -1149,6 +1113,7 @@ export async function deleteProductionQuantity(
     // Inverse of sync_finish_job_operation's unlock: an operation its Done
     // made Ready, and that has not started, waits for it again.
     await db
+      // execution-state write
       .updateTable("jobOperation")
       .set({
         status: "Waiting",
@@ -4592,20 +4557,6 @@ export function jobStatusMoment(change: {
   return null;
 }
 
-export async function updateJobMaterialOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    order: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, order, updatedBy }) =>
-    client.from("jobMaterial").update({ order, updatedBy }).eq("id", id)
-  );
-  return Promise.all(updatePromises);
-}
-
 /** A job's operations in their new order, as one statement scoped to the job. Throws. */
 export async function updateJobOperationOrder(
   db: Kysely<KyselyDatabase>,
@@ -4622,23 +4573,6 @@ export async function updateJobOperationOrder(
     parent: { column: "jobId", id: jobId },
     updates
   });
-}
-
-export async function updateJobOperationStepOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    sortOrder: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
-    client
-      .from("jobOperationStep")
-      .update({ sortOrder, updatedBy })
-      .eq("id", id)
-  );
-  return Promise.all(updatePromises);
 }
 
 export async function updateKanbanJob(
@@ -4659,23 +4593,6 @@ export async function updateKanbanJob(
       .eq("companyId", companyId)
       .select("id")
   );
-}
-
-export async function updateQuoteOperationStepOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    sortOrder: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
-    client
-      .from("quoteOperationStep")
-      .update({ sortOrder, updatedBy })
-      .eq("id", id)
-  );
-  return Promise.all(updatePromises);
 }
 
 export async function updateMethodOperationStepOrder(
@@ -5718,252 +5635,93 @@ export async function upsertJobOperation(
   return operationInsert;
 }
 
-export async function upsertJobOperationStep(
-  client: SupabaseClient<Database>,
-  jobOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        id: string;
-        minValue: number | null;
-        maxValue: number | null;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in jobOperationStep) {
-    const { photoCaptures, ...step } = jobOperationStep;
-    return client
-      .from("jobOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
-      .select("id")
-      .single();
-  }
-
-  const { photoCaptures, ...step } = jobOperationStep;
-  return client
-    .from("jobOperationStep")
-    .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
-    )
-    .eq("id", step.id)
-    .select("id")
-    .single();
-}
-
 /**
- * Job-tier twin of duplicateMethodOperationStep (items.service.ts). Deep-copies a job
- * step's DEFINITION — the step row, its slides (incl. size/annotations), and its
- * step-scoped tool + part/material links — but NOT its jobOperationStepRecord rows: those
- * are captured operator results, not part of the template, and must start empty on a copy.
- * NCR linkage (nonConformance*Id) is intentionally dropped so a clone isn't a second step
- * claiming the same containment action.
+ * Job-tier twin of duplicateMethodOperationStep (items.service.ts), as one
+ * commit. Copies a job step's DEFINITION — the step row, its slides (incl.
+ * size/annotations), and its step-scoped tool + part/material links — but NOT
+ * its jobOperationStepRecord rows: those are captured operator results, not
+ * part of the template, and must start empty on a copy. NCR linkage
+ * (nonConformance*Id) is intentionally dropped so a clone isn't a second step
+ * claiming the same containment action. The copy goes last on its operation.
  */
 export async function duplicateJobOperationStep(
-  client: SupabaseClient<Database>,
-  args: { id: string; companyId: string; createdBy: string }
-): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
-  const source = await client
-    .from("jobOperationStep")
-    .select("*")
-    .eq("id", args.id)
-    .single();
-  if (source.error || !source.data) {
-    return { data: null, error: source.error };
-  }
-  const src = source.data;
-
-  // Append after the highest sortOrder in the operation.
-  const siblings = await client
-    .from("jobOperationStep")
-    .select("sortOrder")
-    .eq("operationId", src.operationId);
-  const nextSortOrder =
-    (siblings.data ?? []).reduce(
-      (max, s) => Math.max(max, s.sortOrder ?? 0),
-      0
-    ) + 1;
-
-  const insert = await client
-    .from("jobOperationStep")
-    .insert({
-      operationId: src.operationId,
-      name: `${src.name} (copy)`,
-      description: src.description,
-      type: src.type,
-      unitOfMeasureCode: src.unitOfMeasureCode,
-      minValue: src.minValue,
-      maxValue: src.maxValue,
-      listValues: src.listValues,
-      photoCaptures: src.photoCaptures,
-      sortOrder: nextSortOrder,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    })
-    .select("id")
-    .single();
-  if (insert.error || !insert.data) {
-    return { data: null, error: insert.error };
-  }
-  const newStepId = insert.data.id;
-
-  const slides = await client
-    .from("jobOperationStepSlide")
-    .select("*")
-    .eq("stepId", args.id);
-  if (slides.error) {
-    return { data: null, error: slides.error };
-  }
-  if (slides.data && slides.data.length > 0) {
-    const slideRows = slides.data.map((s) => ({
-      stepId: newStepId,
-      imagePath: s.imagePath,
-      modelUploadId: s.modelUploadId,
-      caption: s.caption,
-      sortOrder: s.sortOrder,
-      size: s.size,
-      annotations: s.annotations,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    }));
-    const slideInsert = await client
+  ctx: ServiceContext,
+  id: string
+): Promise<{ id: string } | CarbonError> {
+  const client = ctx.asCaller.supabase;
+  const [source, slides, toolLinks, materialLinks] = await Promise.all([
+    client
+      .from("jobOperationStep")
+      .select(
+        "operationId, name, description, type, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures"
+      )
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle(),
+    client
       .from("jobOperationStepSlide")
-      .insert(slideRows);
-    if (slideInsert.error) {
-      return { data: null, error: slideInsert.error };
-    }
-  }
-
-  // Copy step-scoped tool links. No join rows = operation-level (shown on every step) and
-  // needs nothing copied; only tools scoped to this step carry a row to repoint at the clone.
-  const toolLinks = await client
-    .from("jobOperationToolStep")
-    .select("jobOperationToolId")
-    .eq("jobOperationStepId", args.id);
-  if (toolLinks.error) {
-    return { data: null, error: toolLinks.error };
-  }
-  if (toolLinks.data && toolLinks.data.length > 0) {
-    const toolLinkInsert = await client.from("jobOperationToolStep").insert(
-      toolLinks.data.map((l) => ({
-        jobOperationToolId: l.jobOperationToolId,
-        jobOperationStepId: newStepId
-      }))
-    );
-    if (toolLinkInsert.error) {
-      return { data: null, error: toolLinkInsert.error };
-    }
-  }
-
-  // Copy step-scoped part/material links (same operation-level-vs-scoped semantics as tools).
-  // Pre-migration schema: no quantity column — copy the bare links instead.
-  let materialLinks = await client
-    .from("jobMaterialStep")
-    .select("jobMaterialId, quantity")
-    .eq("jobOperationStepId", args.id);
-  if (isMissingQuantityColumn(materialLinks.error)) {
-    materialLinks = (await client
+      .select("imagePath, modelUploadId, caption, sortOrder, size, annotations")
+      .eq("stepId", id)
+      .eq("companyId", ctx.company.id),
+    client
+      .from("jobOperationToolStep")
+      .select("jobOperationToolId")
+      .eq("jobOperationStepId", id),
+    client
       .from("jobMaterialStep")
-      .select("jobMaterialId")
-      .eq("jobOperationStepId", args.id)) as unknown as typeof materialLinks;
-  }
-  if (materialLinks.error) {
-    return { data: null, error: materialLinks.error };
-  }
-  if (materialLinks.data && materialLinks.data.length > 0) {
-    const materialLinkInsert = await client.from("jobMaterialStep").insert(
-      materialLinks.data.map((l) => ({
-        jobMaterialId: l.jobMaterialId,
-        jobOperationStepId: newStepId,
-        ...(l.quantity != null ? { quantity: l.quantity } : {})
-      }))
-    );
-    if (materialLinkInsert.error) {
-      return { data: null, error: materialLinkInsert.error };
-    }
-  }
+      .select("jobMaterialId, quantity")
+      .eq("jobOperationStepId", id)
+  ]);
+  const failed =
+    source.error ?? slides.error ?? toolLinks.error ?? materialLinks.error;
+  if (failed) return ctx.error("internal", "Failed to read the step", failed);
+  if (!source.data) return ctx.error("notFound", "Step not found");
+  const { operationId, name, ...step } = source.data;
 
-  return { data: { id: newStepId }, error: null };
-}
-
-/**
- * Job-tier twin of upsertMethodOperationStepSlide (items.service.ts). Same generic
- * validator; `stepId` here is a jobOperationStep id. On update we sanitize() so an
- * omitted optional field (caption-only save) never wipes size/annotations.
- */
-export async function upsertJobOperationStepSlide(
-  client: SupabaseClient<Database>,
-  slide:
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        companyId: string;
-        createdBy: string;
+  const changes: MethodRowChange[] = [
+    {
+      op: "create",
+      entity: "step",
+      ref: "step",
+      parent: { id: operationId },
+      fields: methodRowFields({ ...step, name: `${name} (copy)` }, [], {
+        create: true
       })
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in slide) {
-    return client
-      .from("jobOperationStepSlide")
-      .insert(slide)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("jobOperationStepSlide")
-    .update(sanitize(slide))
-    .eq("id", slide.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertJobOperationParameter(
-  client: SupabaseClient<Database>,
-  jobOperationParameter:
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in jobOperationParameter) {
-    return client
-      .from("jobOperationParameter")
-      .insert(jobOperationParameter)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("jobOperationParameter")
-    .update(sanitize(jobOperationParameter))
-    .eq("id", jobOperationParameter.id)
-    .select("id")
-    .single();
+    },
+    ...(slides.data ?? []).map((slide, i): MethodRowChange => ({
+      op: "create",
+      entity: "slide",
+      ref: `slide-${i}`,
+      parent: { ref: "step" },
+      fields: methodRowFields(slide, [], { create: true })
+    })),
+    // No join rows = operation-level (shown on every step): nothing to copy.
+    ...(toolLinks.data ?? []).map((link, i): MethodRowChange => ({
+      op: "create",
+      entity: "toolStep",
+      ref: `tool-${i}`,
+      parent: { ref: "step" },
+      fields: { tool: { id: link.jobOperationToolId } }
+    })),
+    ...(materialLinks.data ?? []).map((link, i): MethodRowChange => ({
+      op: "create",
+      entity: "materialStep",
+      ref: `material-${i}`,
+      parent: { ref: "step" },
+      fields: {
+        material: { id: link.jobMaterialId },
+        ...(link.quantity != null ? { quantity: link.quantity } : {})
+      }
+    }))
+  ];
+  const committed = await commitMethodRows(ctx, {
+    type: "job",
+    on: { entity: "operation", id: operationId },
+    changes,
+    message: `Duplicate step ${name}`
+  });
+  if (committed instanceof CarbonError) return committed;
+  return { id: committed.created.step!.id };
 }
 
 /**
@@ -6013,181 +5771,136 @@ export async function getJobPromiseDate(
   };
 }
 
-export async function upsertJobOperationTool(
-  client: SupabaseClient<Database>,
-  jobOperationTool:
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt: string;
-      })
-) {
-  if ("createdBy" in jobOperationTool) {
-    return client
-      .from("jobOperationTool")
-      .insert(jobOperationTool)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("jobOperationTool")
-    .update(sanitize(jobOperationTool))
-    .eq("id", jobOperationTool.id)
-    .select("id")
-    .single();
-}
-
 /**
- * Replaces a job material's step links (part ↔ step is many-to-many) by
- * delete-then-insert.
- */
-export async function replaceJobMaterialSteps(
-  client: SupabaseClient<Database>,
-  jobMaterialId: string,
-  jobOperationStepIds: string[]
-) {
-  // Per-step quantities are edited from the step side; a BOM-side rewrite of the
-  // step set must not wipe them, so carry each retained step's quantity across
-  // the delete-then-insert. Pre-migration schema: quantities don't exist, so
-  // fall back to the bare link set.
-  let quantityByStepId = new Map<string, number | null>();
-  const existing = await client
-    .from("jobMaterialStep")
-    .select("jobOperationStepId, quantity")
-    .eq("jobMaterialId", jobMaterialId);
-  if (existing.error && !isMissingQuantityColumn(existing.error)) {
-    return existing;
-  }
-  if (!existing.error) {
-    quantityByStepId = new Map(
-      (existing.data ?? []).map((l) => [l.jobOperationStepId, l.quantity])
-    );
-  }
-  const del = await client
-    .from("jobMaterialStep")
-    .delete()
-    .eq("jobMaterialId", jobMaterialId);
-  if (del.error || jobOperationStepIds.length === 0) return del;
-  return client.from("jobMaterialStep").insert(
-    jobOperationStepIds.map((jobOperationStepId) => {
-      const quantity = quantityByStepId.get(jobOperationStepId);
-      return {
-        jobMaterialId,
-        jobOperationStepId,
-        ...(quantity != null ? { quantity } : {})
-      };
-    })
-  );
-}
-
-/**
- * Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
- * `linked` true = link the material to the step, false = unlink. Idempotent on link.
- * `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
- * re-linking an existing link updates the quantity, so the same call edits a split.
+ * Toggle a single part↔step link from the STEP side (the step editor's Parts
+ * picker), as one commit. `linked` true = link the material to the step, false
+ * = unlink; unlinking a link that is not there changes nothing. `quantity` is
+ * the per-step share of the BOM line (null = the full line quantity);
+ * re-linking an existing link updates the quantity, so the same call edits a
+ * split.
  */
 export async function setJobMaterialStepLink(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   args: {
     jobMaterialId: string;
     jobOperationStepId: string;
     linked: boolean;
     quantity?: number | null;
   }
-) {
-  if (args.linked) {
-    return client.from("jobMaterialStep").upsert(
-      [
-        {
-          jobMaterialId: args.jobMaterialId,
-          jobOperationStepId: args.jobOperationStepId,
-          // Omit the column when unset so the default link path still works
-          // against a pre-migration schema (see isMissingQuantityColumn).
-          ...(args.quantity != null ? { quantity: args.quantity } : {})
-        }
-      ],
-      {
-        onConflict: "jobMaterialId,jobOperationStepId"
-      }
-    );
-  }
-  return client
-    .from("jobMaterialStep")
-    .delete()
-    .eq("jobMaterialId", args.jobMaterialId)
-    .eq("jobOperationStepId", args.jobOperationStepId);
+): Promise<null | CarbonError> {
+  const [material, link] = await Promise.all([
+    ctx.asCaller.supabase
+      .from("jobMaterial")
+      .select("quantity")
+      .eq("id", args.jobMaterialId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle(),
+    ctx.asCaller.supabase
+      .from("jobMaterialStep")
+      .select("jobMaterialId")
+      .eq("jobMaterialId", args.jobMaterialId)
+      .eq("jobOperationStepId", args.jobOperationStepId)
+      .maybeSingle()
+  ]);
+  const failed = material.error ?? link.error;
+  if (failed) return ctx.error("internal", "Failed to read the link", failed);
+  if (!material.data) return ctx.error("notFound", "The material is not found");
+  if (!args.linked && !link.data) return null;
+
+  const key = `${args.jobMaterialId}:${args.jobOperationStepId}`;
+  const quantity = args.quantity ?? material.data.quantity;
+  const change: MethodRowChange = !args.linked
+    ? { op: "delete", entity: "materialStep", id: key }
+    : link.data
+      ? { op: "update", entity: "materialStep", id: key, fields: { quantity } }
+      : {
+          op: "create",
+          entity: "materialStep",
+          ref: "link",
+          parent: { id: args.jobOperationStepId },
+          fields: { material: { id: args.jobMaterialId }, quantity }
+        };
+  const committed = await commitMethodRows(ctx, {
+    type: "job",
+    on: { entity: "step", id: args.jobOperationStepId },
+    changes: [change],
+    message: args.linked ? "Link part to step" : "Unlink part from step"
+  });
+  return committed instanceof CarbonError ? committed : null;
 }
 
 /**
- * Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
- * Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
- * tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
- * row the operation's Tools tab would create) before linking it to the step. Unlink
- * removes only the step link; the operation tool row stays (the Tools tab owns it).
- * Twin of setJobMaterialStepLink.
+ * Toggle a single tool↔step link from the STEP side (the step editor's Tools
+ * picker), as one commit. Takes the tool ITEM id: the picker offers the whole
+ * tool library, and choosing a tool implicitly ensures the operation-level
+ * tool row exists (quantity 1 — the same row the operation's Tools tab would
+ * create) before linking it to the step. Unlink removes only the step link;
+ * the operation tool row stays (the Tools tab owns it). Twin of
+ * setJobMaterialStepLink.
  */
 export async function setJobOperationToolStepLink(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   args: {
     operationId: string;
     toolId: string;
     jobOperationStepId: string;
     linked: boolean;
-    companyId: string;
-    createdBy: string;
   }
-) {
+): Promise<null | CarbonError> {
+  const client = ctx.asCaller.supabase;
   const existingTool = await client
     .from("jobOperationTool")
-    .select("id")
+    .select("id, jobOperationToolStep(jobOperationStepId)")
     .eq("operationId", args.operationId)
     .eq("toolId", args.toolId)
+    .eq("companyId", ctx.company.id)
     .order("createdAt", { ascending: true })
     .limit(1)
     .maybeSingle();
-  if (existingTool.error) return existingTool;
-  let jobOperationToolId = existingTool.data?.id;
-
-  if (args.linked) {
-    if (!jobOperationToolId) {
-      const created = await client
-        .from("jobOperationTool")
-        .insert({
-          operationId: args.operationId,
-          toolId: args.toolId,
-          quantity: 1,
-          companyId: args.companyId,
-          createdBy: args.createdBy
-        })
-        .select("id")
-        .single();
-      if (created.error) return created;
-      jobOperationToolId = created.data.id;
-    }
-    return client.from("jobOperationToolStep").upsert(
-      [
-        {
-          jobOperationToolId,
-          jobOperationStepId: args.jobOperationStepId
-        }
-      ],
-      {
-        onConflict: "jobOperationToolId,jobOperationStepId",
-        ignoreDuplicates: true
-      }
-    );
+  if (existingTool.error) {
+    return ctx.error("internal", "Failed to read the tool", existingTool.error);
   }
-  if (!jobOperationToolId) return { data: null, error: null };
-  return client
-    .from("jobOperationToolStep")
-    .delete()
-    .eq("jobOperationToolId", jobOperationToolId)
-    .eq("jobOperationStepId", args.jobOperationStepId);
+  const toolRowId = existingTool.data?.id;
+  const isLinked = (existingTool.data?.jobOperationToolStep ?? []).some(
+    (link) => link.jobOperationStepId === args.jobOperationStepId
+  );
+  if (args.linked === isLinked) return null;
+
+  const changes: MethodRowChange[] = !args.linked
+    ? [
+        {
+          op: "delete",
+          entity: "toolStep",
+          id: `${toolRowId}:${args.jobOperationStepId}`
+        }
+      ]
+    : [
+        ...(toolRowId
+          ? []
+          : [
+              {
+                op: "create",
+                entity: "tool",
+                ref: "tool",
+                parent: { id: args.operationId },
+                fields: { toolId: args.toolId, quantity: 1 }
+              } satisfies MethodRowChange
+            ]),
+        {
+          op: "create",
+          entity: "toolStep",
+          ref: "link",
+          parent: { id: args.jobOperationStepId },
+          fields: { tool: toolRowId ? { id: toolRowId } : { ref: "tool" } }
+        }
+      ];
+  const committed = await commitMethodRows(ctx, {
+    type: "job",
+    on: { entity: "operation", id: args.operationId },
+    changes,
+    message: args.linked ? "Link tool to step" : "Unlink tool from step"
+  });
+  return committed instanceof CarbonError ? committed : null;
 }
 
 /** The copy only; `copyMethodToJob` also recalculates the job. */
@@ -15505,7 +15218,7 @@ export async function stampSupplierChoices(
   const [operations, supplierProcesses] = await Promise.all([
     system
       .from("jobOperation")
-      .select("id, processId")
+      .select("id, processId, jobMakeMethodId")
       .in("jobId", jobIds)
       .eq("companyId", companyId)
       .in(
@@ -15551,22 +15264,17 @@ export async function stampSupplierChoices(
     }
   }
 
-  const updates = await Promise.all(
-    entries.map(([operationId, supplierProcessId]) =>
-      system
-        .from("jobOperation")
-        .update({
-          operationSupplierProcessId: supplierProcessId,
-          updatedBy: ctx.auditUserId
-        })
-        .eq("id", operationId)
-        .eq("companyId", companyId)
-    )
+  return commitJobMethodLevels(
+    ctx,
+    operations.data,
+    (id) => ({
+      op: "update",
+      entity: "operation",
+      id,
+      fields: { operationSupplierProcessId: choices[id] }
+    }),
+    "Choose outside processing suppliers"
   );
-  const failed = updates.find((update) => update.error)?.error;
-  return failed
-    ? ctx.error("internal", "Failed to save the supplier choice", failed)
-    : null;
 }
 
 export type JobStatus = (typeof jobStatuses)[number];
@@ -16199,6 +15907,106 @@ export async function requireJobChildren(
     return ctx.error("notFound", "Operation not found");
   }
   return null;
+}
+
+/**
+ * A method row change's fields: what the caller sent, less `omit` (ids and
+ * parents the commit derives). A create also leaves out nulls: an unset
+ * column is null already.
+ */
+export function methodRowFields(
+  input: Record<string, unknown>,
+  omit: readonly string[],
+  { create = false }: { create?: boolean } = {}
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(input).filter(
+      ([key, value]) =>
+        value !== undefined &&
+        !(create && value === null) &&
+        !omit.includes(key)
+    )
+  );
+}
+
+/**
+ * Commit one change per row to rows that may sit on several levels of a job's
+ * method: one commit per make-method level, as each level is its own document.
+ * A refusal stops before the next level.
+ */
+export async function commitJobMethodLevels(
+  ctx: ServiceContext,
+  rows: { id: string; jobMakeMethodId: string | null }[],
+  change: (id: string) => MethodRowChange,
+  message: string
+): Promise<CarbonError | null> {
+  if (rows.some((row) => !row.jobMakeMethodId))
+    return ctx.error("notFound", "The job method is not found");
+  const levels = groupBy(rows, (row) => row.jobMakeMethodId!);
+  for (const [method, levelRows] of Object.entries(levels)) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { method },
+      changes: levelRows.map((row) => change(row.id)),
+      message
+    });
+    if (committed instanceof CarbonError) return committed;
+  }
+  return null;
+}
+
+/**
+ * Create a step, slide, parameter or tool of a job operation, as one commit:
+ * a create that sends the `id` of a row already there updates it. With
+ * `update`, the row must exist, and a step or tool sent with another operation
+ * moves to it; a slide or parameter stays on its parent.
+ */
+export async function upsertJobMethodRow(
+  ctx: ServiceContext,
+  entity: "step" | "slide" | "parameter" | "tool",
+  input: { id?: string; parentId: string; fields: Record<string, unknown> },
+  { update = false }: { update?: boolean } = {}
+): Promise<{ id: string } | CarbonError> {
+  const { id, parentId } = input;
+  const changes: MethodRowChange[] =
+    update && id
+      ? [
+          {
+            op: "update",
+            entity,
+            id,
+            fields: methodRowFields(input.fields, [])
+          }
+        ]
+      : [
+          {
+            op: "create",
+            entity,
+            ref: "row",
+            ...(id ? { id } : {}),
+            parent: { id: parentId },
+            fields: methodRowFields(input.fields, [], { create: !id })
+          }
+        ];
+  if (update && id && (entity === "step" || entity === "tool")) {
+    changes.push({
+      op: "move",
+      entity,
+      id,
+      to: { operation: { id: parentId } }
+    });
+  }
+  const committed = await commitMethodRows(ctx, {
+    type: "job",
+    on:
+      update && id
+        ? { entity, id }
+        : { entity: entity === "slide" ? "step" : "operation", id: parentId },
+    changes,
+    message: `${update ? "Update" : "Add"} ${entity}`
+  });
+  if (committed instanceof CarbonError) return committed;
+  return { id: committed.created.row?.id ?? id! };
 }
 
 /** Recalculate one make method's requirements, and the job's dependencies. */
@@ -28644,6 +28452,7 @@ const updateJobQuantities = async (
     (c) => c.hasJobMaterial && !reworkMaterialIds.has(c.id)
   );
   if (materialRows.length > 0) {
+    // execution-state write
     await sql`
       UPDATE "jobMaterial" AS m
       SET "scrapQuantity" = v.scrap::numeric,
@@ -28678,6 +28487,7 @@ const updateJobQuantities = async (
       `.execute(trx);
     }
 
+    // execution-state write
     await sql`
       UPDATE "jobOperation" AS op
       SET "targetQuantity" = v.target::numeric,
@@ -31109,6 +30919,7 @@ async function completeBatch(
     // Done flip no longer reaches them.
     if (excludedIds.length > 0) {
       const detached = await trx
+        // execution-state write
         .updateTable("jobOperation")
         .set({ jobOperationBatchId: null, updatedBy: userId })
         .where("id", "in", excludedIds)
@@ -31360,6 +31171,7 @@ async function completeBatch(
     await db.transaction().execute(async (trx) => {
       await lockBatchJobs(trx, batchId, companyId);
       await trx
+        // execution-state write
         .updateTable("jobOperation")
         .set({ status: "Done", updatedBy: userId })
         .where("id", "in", finished)
@@ -31415,6 +31227,7 @@ async function completeBatch(
       .execute();
     if (partialOperations.length) {
       await trx
+        // execution-state write
         .updateTable("jobOperation")
         .set({ jobOperationBatchId: null, updatedBy: userId })
         .where("companyId", "=", companyId)
@@ -31587,6 +31400,7 @@ export async function batchOperation(
         // the IS NULL predicate + row-count assert is what actually serializes
         // the claim (assertEligible is not FOR UPDATE).
         const claimed = await trx
+          // execution-state write
           .updateTable("jobOperation")
           .set(memberUpdate)
           .where("id", "in", payload.jobOperationIds)
@@ -31671,6 +31485,7 @@ export async function batchOperation(
         };
         if (batch.workCenterId) memberUpdate.workCenterId = batch.workCenterId;
         const claimed = await trx
+          // execution-state write
           .updateTable("jobOperation")
           .set(memberUpdate)
           .where("id", "in", payload.jobOperationIds)
@@ -31716,6 +31531,7 @@ export async function batchOperation(
         // Count actual detaches — an id that isn't a member of this batch
         // (already removed, or never belonged) must not be reported removed.
         const removedResult = await trx
+          // execution-state write
           .updateTable("jobOperation")
           .set({ jobOperationBatchId: null, updatedBy: userId })
           .where("id", "in", payload.jobOperationIds)
@@ -31793,6 +31609,7 @@ export async function batchOperation(
         // on the members too — otherwise they keep a stale workCenterId the
         // header no longer has.
         await trx
+          // execution-state write
           .updateTable("jobOperation")
           .set({ workCenterId: nextWorkCenterId, updatedBy: userId })
           .where("jobOperationBatchId", "=", payload.batchId)
@@ -31938,6 +31755,7 @@ export async function batchOperation(
           );
         }
         const members = await trx
+          // execution-state write
           .updateTable("jobOperation")
           .set({ jobOperationBatchId: null, updatedBy: userId })
           .where("jobOperationBatchId", "=", payload.batchId)

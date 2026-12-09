@@ -8,14 +8,11 @@ import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertJobOperationTool } from "~/modules/production/production.service";
 import { operationToolValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.jobs": "Edit"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Edit" });
 
   const { id } = params;
   if (!id) {
@@ -29,35 +26,15 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return { success: false, message: "Invalid form data" };
   }
 
-  const { id: _id, ...d } = validation.data;
-
   // Tool↔step links are managed by the step editor (jobOperationStepTool route), so this
   // edit deliberately leaves them untouched.
-  const update = await upsertJobOperationTool(client, {
-    id,
-    ...d,
-    companyId,
-    updatedBy: userId,
-    updatedAt: new Date().toISOString()
+  const update = await api.production.updateJobOperationTool({
+    ...validation.data,
+    id
   });
   if (update.error) {
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(update.error, "Failed to update job operation tool")
-      )
-    );
-  }
-
-  const operationToolId = update.data?.id;
-  if (!operationToolId) {
-    return data(
-      {
-        id: null
-      },
+      { id: null },
       await flash(
         request,
         error(update.error, "Failed to update job operation tool")
@@ -66,7 +43,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   return data(
-    { id: operationToolId },
+    { id: update.data.id },
     await flash(request, success("Job operation tool updated"))
   );
 }

@@ -8,7 +8,6 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertJobOperationStepSlide } from "~/modules/production/production.service";
 import { operationStepSlideValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -18,7 +17,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // matching permission so a create-only user can't edit an existing slide by passing an `id`.
   const formData = await request.formData();
   const isUpdate = Boolean(formData.get("id"));
-  const { client, companyId, userId } = await authorize(
+  const { api } = await authorize(
     request,
     isUpdate ? { "production.jobs": "Edit" } : { "production.jobs": "Create" }
   );
@@ -32,47 +31,18 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   // Same route handles create (upload) and edit (caption/size/annotations): an `id` means
-  // update the existing slide, otherwise insert. On update we send ONLY the fields actually
-  // submitted — upsert runs sanitize() (undefined → null), so a caption-only save never
-  // wipes size/annotations. stepId (a jobOperationStep id) is always present; the slide's
-  // content is imagePath (image slide) XOR modelUploadId (3D model slide).
-  const {
-    id,
-    stepId,
-    imagePath,
-    modelUploadId,
-    caption,
-    sortOrder,
-    size,
-    annotations
-  } = validation.data;
-  const upsert = await upsertJobOperationStepSlide(
-    client,
-    id
-      ? {
-          id,
-          stepId,
-          updatedBy: userId,
-          updatedAt: new Date().toISOString(),
-          ...(imagePath !== undefined ? { imagePath } : {}),
-          ...(modelUploadId !== undefined ? { modelUploadId } : {}),
-          ...(caption !== undefined ? { caption } : {}),
-          ...(sortOrder !== undefined ? { sortOrder } : {}),
-          ...(size !== undefined ? { size } : {}),
-          ...(annotations !== undefined ? { annotations } : {})
-        }
-      : {
-          stepId,
-          imagePath,
-          modelUploadId,
-          caption,
-          sortOrder,
-          size,
-          annotations,
-          companyId,
-          createdBy: userId
-        }
-  );
+  // update the existing slide, otherwise insert. A field left out is not sent, so a
+  // caption-only save never wipes size/annotations. The slide's content is imagePath
+  // (image slide) XOR modelUploadId (3D model slide).
+  const slide = Object.fromEntries(
+    Object.entries(validation.data).filter(([, value]) => value !== undefined)
+  ) as typeof validation.data;
+  const upsert = slide.id
+    ? await api.production.updateJobOperationStepSlide({
+        ...slide,
+        id: slide.id
+      })
+    : await api.production.createJobOperationStepSlide(slide);
   if (upsert.error) {
     return data(
       { id: null },
@@ -83,5 +53,5 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  return { id: upsert.data?.id ?? null };
+  return { id: upsert.data.id };
 }

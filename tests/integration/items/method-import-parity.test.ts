@@ -4,7 +4,7 @@
 
 // The method import writes the same rows as the BOM and Bill of Process
 // editors. One method is built the way the editors' routes build it (their
-// form validators, then the building blocks), the other by the import from a
+// form validators, then the operations they call), the other by the import from a
 // CSV with the same content; every column but ids, owners and timestamps must
 // match. Runs against the local stack (database and PostgREST); skips without.
 
@@ -18,20 +18,12 @@ import {
   methodMaterialValidator,
   methodOperationValidator
 } from "~/modules/items/items.models";
-import {
-  upsertMethodMaterial,
-  upsertMethodOperation,
-  upsertMethodOperationParameter,
-  upsertMethodOperationStep,
-  upsertMethodOperationTool
-} from "~/modules/items/items.service";
+import * as items from "~/modules/items/items.server";
 import {
   operationParameterValidator,
   operationStepValidator,
   operationToolValidator
 } from "~/modules/shared/shared.models";
-
-const USER = "system";
 
 // The BOM lines and operations both paths build, as a person would enter them
 // in the editors: pick the item (or process) and type what differs.
@@ -78,6 +70,7 @@ async function snapshot(db: Kysely<KyselyDatabase>, makeMethodId: string) {
   const strip = (row: Record<string, unknown>) => {
     const {
       id: _id,
+      lineageId: _lineageId,
       makeMethodId: _makeMethodId,
       operationId,
       createdAt: _createdAt,
@@ -104,7 +97,7 @@ async function snapshot(db: Kysely<KyselyDatabase>, makeMethodId: string) {
 describe("method import parity with the editors", () => {
   test("an imported BOM and BOP match the editors' rows", async ({ db }) => {
     const f = await createMethodImport(db);
-    const client = f.client!;
+    const ctx = f.ctx!;
     const viaEditor = await f.methodOf("ASSY");
 
     // --- the editors -----------------------------------------------------
@@ -135,10 +128,8 @@ describe("method import parity with the editors", () => {
         unitOfMeasureCode: item.unitOfMeasureCode,
         storageUnitIds: "{}"
       });
-      const result = await upsertMethodMaterial(client, {
+      const result = await items.createMethodMaterial(ctx, {
         ...form,
-        companyId: f.companyId,
-        createdBy: USER,
         customFields: {}
       });
       expect(result.error).toBeNull();
@@ -186,10 +177,8 @@ describe("method import parity with the editors", () => {
         ...values
       });
       const { id: _id, ...operation } = form;
-      const result = await upsertMethodOperation(client, {
+      const result = await items.createMethodOperation(ctx, {
         ...operation,
-        companyId: f.companyId,
-        createdBy: USER,
         customFields: {}
       });
       expect(result.error).toBeNull();
@@ -219,11 +208,7 @@ describe("method import parity with the editors", () => {
     for (const values of steps) {
       const { id: _id, ...step } =
         await operationStepValidator.parseAsync(values);
-      const result = await upsertMethodOperationStep(client, {
-        ...step,
-        companyId: f.companyId,
-        createdBy: USER
-      });
+      const result = await items.createMethodOperationStep(ctx, step);
       expect(result.error).toBeNull();
     }
     {
@@ -232,11 +217,7 @@ describe("method import parity with the editors", () => {
         toolId: f.itemId("TOOL-1"),
         quantity: "1"
       });
-      const result = await upsertMethodOperationTool(client, {
-        ...tool,
-        companyId: f.companyId,
-        createdBy: USER
-      });
+      const result = await items.createMethodOperationTool(ctx, tool);
       expect(result.error).toBeNull();
     }
     {
@@ -246,11 +227,7 @@ describe("method import parity with the editors", () => {
           key: "Feed",
           value: "0.2"
         });
-      const result = await upsertMethodOperationParameter(client, {
-        ...parameter,
-        companyId: f.companyId,
-        createdBy: USER
-      });
+      const result = await items.createMethodOperationParameter(ctx, parameter);
       expect(result.error).toBeNull();
     }
 

@@ -8,14 +8,11 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertQuoteOperationParameter } from "~/modules/sales/sales.service";
 import { operationParameterValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.quotes": "Create"
-  });
+  const { api } = await authorize(request);
 
   const formData = await request.formData();
   const validation = await validator(operationParameterValidator).validate(
@@ -26,11 +23,7 @@ export async function action({ request }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const insert = await upsertQuoteOperationParameter(client, {
-    ...validation.data,
-    companyId,
-    createdBy: userId
-  });
+  const insert = await api.sales.createQuoteOperationParameter(validation.data);
   if (insert.error) {
     return data(
       {

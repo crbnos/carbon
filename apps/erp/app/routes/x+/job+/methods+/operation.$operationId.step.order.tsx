@@ -7,25 +7,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { updateJobOperationStepOrder } from "~/modules/production/production.service";
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "production.jobs": "Edit"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Edit" });
 
-  const formData = await request.formData();
-  const updateMap = formData.get("updates") as string;
-
-  const { operationId } = params;
-  if (!operationId) {
-    return data(
-      {},
-      await flash(request, error(null, "Failed to receive an operation id"))
-    );
-  }
-
+  const updateMap = (await request.formData()).get("updates") as string;
   if (!updateMap) {
     return data(
       {},
@@ -33,26 +20,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const updates = Object.entries(JSON.parse(updateMap)).map(
-    ([id, sortOrderString]) => ({
-      id,
-      sortOrder: Number(sortOrderString),
-      updatedBy: userId
-    })
-  );
+  const updates = Object.entries(JSON.parse(updateMap)).map(([id, value]) => ({
+    id,
+    sortOrder: Number(value)
+  }));
 
-  const updateSortOrders = await updateJobOperationStepOrder(client, updates);
-  if (updateSortOrders.some((update) => update.error))
+  const updated = await api.production.updateJobOperationStepOrder({ updates });
+  if (updated.error) {
     return data(
       {},
-      await flash(
-        request,
-        error(
-          updateSortOrders.find((update) => update.error)?.error,
-          "Failed to update sort order"
-        )
-      )
+      await flash(request, error(updated.error, "Failed to update sort order"))
     );
+  }
 
   return { success: true };
 }

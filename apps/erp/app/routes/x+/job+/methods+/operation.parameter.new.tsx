@@ -8,14 +8,11 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { upsertJobOperationParameter } from "~/modules/production/production.service";
 import { operationParameterValidator } from "~/modules/shared/shared.models";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.jobs": "Create"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Create" });
 
   const formData = await request.formData();
   const validation = await validator(operationParameterValidator).validate(
@@ -26,16 +23,12 @@ export async function action({ request }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const insert = await upsertJobOperationParameter(client, {
-    ...validation.data,
-    companyId,
-    createdBy: userId
-  });
+  const insert = await api.production.createJobOperationParameter(
+    validation.data
+  );
   if (insert.error) {
     return data(
-      {
-        id: null
-      },
+      { id: null },
       await flash(
         request,
         error(insert.error, "Failed to insert job operation parameter")
@@ -43,18 +36,5 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const jobOperationParameterId = insert.data?.id;
-  if (!jobOperationParameterId) {
-    return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(insert.error, "Failed to insert job operation parameter")
-      )
-    );
-  }
-
-  return { id: jobOperationParameterId };
+  return { id: insert.data.id };
 }

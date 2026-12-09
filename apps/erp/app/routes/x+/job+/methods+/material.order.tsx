@@ -7,13 +7,10 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { updateJobMaterialOrder } from "~/modules/production/production.service";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "production.jobs": "Edit"
-  });
+  const { api } = await authorize(request, { "production.jobs": "Edit" });
 
   const updateMap = (await request.formData()).get("updates") as string;
   if (!updateMap) {
@@ -23,26 +20,18 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const updates = Object.entries(JSON.parse(updateMap)).map(
-    ([id, orderString]) => ({
-      id,
-      order: Number(orderString),
-      updatedBy: userId
-    })
-  );
+  const updates = Object.entries(JSON.parse(updateMap)).map(([id, value]) => ({
+    id,
+    order: Number(value)
+  }));
 
-  const updateSortOrders = await updateJobMaterialOrder(client, updates);
-  if (updateSortOrders.some((update) => update.error))
+  const updated = await api.production.updateJobMaterialOrder({ updates });
+  if (updated.error) {
     return data(
       {},
-      await flash(
-        request,
-        error(
-          updateSortOrders.find((update) => update.error)?.error,
-          "Failed to update sort order"
-        )
-      )
+      await flash(request, error(updated.error, "Failed to update sort order"))
     );
+  }
 
   return null;
 }

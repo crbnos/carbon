@@ -5,84 +5,43 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { methodMaterialValidator } from "~/modules/items/items.models";
-import {
-  checkRevisionLock,
-  upsertMethodMaterial
-} from "~/modules/items/items.service";
 import { setCustomFields } from "~/utils/form";
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
-    request,
-    anyOf(ITEM_PAGES, "Create")
-  );
-
   const formData = await request.formData();
   const validation = await validator(methodMaterialValidator).validate(
     formData
   );
-
   if (validation.error) {
     return validationError(validation.error);
   }
 
-  // Release-lock gate: block edits to a released (Production) revision unless a
-  // change notice is used. enforce -> block; warn -> proceed + flash; off -> no-op.
-  const lock = await checkRevisionLock(client, {
-    kind: "makeMethod",
-    id: validation.data.makeMethodId,
-    companyId
-  });
-  if (!lock.ok) {
-    return data({ id: null }, await flash(request, error(null, lock.message)));
-  }
-
-  const insertMethodMaterial = await upsertMethodMaterial(client, {
+  const { api } = await authorize(request);
+  const result = await api.items.createMethodMaterial({
     ...validation.data,
-    companyId,
-    createdBy: userId,
     customFields: setCustomFields(formData)
   });
-
-  if (insertMethodMaterial.error) {
+  if (result.error) {
     return data(
-      {
-        id: null
-      },
-      await flash(
-        request,
-        error(insertMethodMaterial.error, "Failed to insert method material")
-      )
+      { id: null },
+      await flash(request, error(null, result.error.message))
     );
   }
 
-  const methodMaterialId = insertMethodMaterial.data?.id;
-  if (!methodMaterialId) {
-    return data(
-      {
-        id: null
-      },
-      await flash(request, error(null, "Failed to insert method material"))
-    );
-  }
-
-  // Part ↔ step links are managed from the STEP side (the BoP step editor's "Parts" picker),
-  // so the material save no longer touches methodMaterialStep.
-  const result = {
-    id: methodMaterialId,
+  const notice =
+    "notice" in result.data ? String(result.data.notice) : undefined;
+  const response = {
+    id: result.data.id,
     success: true,
     message: "Material created"
   };
-
-  if (lock.warn) {
-    return data(result, await flash(request, success(lock.message)));
+  if (notice) {
+    return data(response, await flash(request, success(notice)));
   }
-
-  return result;
+  return response;
 }
