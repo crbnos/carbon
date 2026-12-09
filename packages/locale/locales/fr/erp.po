@@ -14082,14 +14082,8 @@ msgstr "Échec de l'enregistrement du plan de contrôle"
 msgid "Failed to save measurement"
 msgstr "Impossible d'enregistrer la mesure"
 
-msgid "Failed to save parts"
-msgstr "Échec de l'enregistrement des pièces"
-
 msgid "Failed to save result"
 msgstr "Impossible d'enregistrer le résultat"
-
-msgid "Failed to save slides"
-msgstr "Échec de l'enregistrement des diapositives"
 
 msgid "Failed to save the change"
 msgstr "Impossible d'enregistrer la modification"
@@ -14102,6 +14096,9 @@ msgstr "Impossible d'enregistrer le coût"
 
 msgid "Failed to save the earned value"
 msgstr "Impossible d'enregistrer la valeur acquise"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Échec de l'enregistrement des outils"

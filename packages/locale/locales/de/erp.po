@@ -14082,14 +14082,8 @@ msgstr "Prüfplan konnte nicht gespeichert werden"
 msgid "Failed to save measurement"
 msgstr "Messung konnte nicht gespeichert werden"
 
-msgid "Failed to save parts"
-msgstr "Teile konnten nicht gespeichert werden"
-
 msgid "Failed to save result"
 msgstr "Ergebnis konnte nicht gespeichert werden"
-
-msgid "Failed to save slides"
-msgstr "Folien konnten nicht gespeichert werden"
 
 msgid "Failed to save the change"
 msgstr "Fehler beim Speichern der Änderung"
@@ -14102,6 +14096,9 @@ msgstr "Kosten konnten nicht gespeichert werden"
 
 msgid "Failed to save the earned value"
 msgstr "Fehler beim Speichern des Leistungswerts"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Werkzeuge konnten nicht gespeichert werden"

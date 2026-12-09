@@ -14082,14 +14082,8 @@ msgstr "未能保存检验计划"
 msgid "Failed to save measurement"
 msgstr "保存测量值失败"
 
-msgid "Failed to save parts"
-msgstr "保存零件失败"
-
 msgid "Failed to save result"
 msgstr "未能保存结果"
-
-msgid "Failed to save slides"
-msgstr "保存幻灯片失败"
 
 msgid "Failed to save the change"
 msgstr "保存更改失败"
@@ -14102,6 +14096,9 @@ msgstr "保存成本失败"
 
 msgid "Failed to save the earned value"
 msgstr "保存已赚值失败"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "保存工具失败"

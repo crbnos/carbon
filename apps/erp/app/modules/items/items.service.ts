@@ -84,6 +84,10 @@ import {
   getCompanySettings,
   loadMethodWriteRefusals
 } from "~/modules/settings/settings.service";
+import type {
+  newStepPartValidator,
+  newStepSlideValidator
+} from "~/modules/shared/shared.models";
 import type { ListItem } from "~/types";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
@@ -2827,43 +2831,65 @@ export async function updateConfigurationParameterGroupOrder(
 }
 
 export async function updateDefaultRevision(
-  client: SupabaseClient<Database>,
-  data: {
-    id: string;
-    updatedBy: string;
+  db: Kysely<KyselyDatabase>,
+  data: { id: string; updatedBy: string; companyId: string }
+): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
+  try {
+    return await withTransaction(db, async (tx) => {
+      const item = await tx
+        .selectFrom("item")
+        .select(["readableId", "type"])
+        .where("id", "=", data.id)
+        .where("companyId", "=", data.companyId)
+        .executeTakeFirst();
+      if (!item) return { data: null, error: { message: "Item not found" } };
+      const active = await tx
+        .selectFrom("activeMakeMethods")
+        .select("id")
+        .where("itemId", "=", data.id)
+        .where("companyId", "=", data.companyId)
+        .executeTakeFirst();
+      const revisions = tx
+        .selectFrom("item")
+        .select("id")
+        .where("readableId", "=", item.readableId)
+        .where("type", "=", item.type)
+        .where("companyId", "=", data.companyId);
+      // Stamp first: a commit locks the method before its rows, and so must this.
+      const methods = await tx
+        .selectFrom("methodMaterial")
+        .select("makeMethodId")
+        .distinct()
+        .where("itemId", "in", revisions)
+        .where("companyId", "=", data.companyId)
+        .execute();
+      const makeMethodIds = methods.map((m) => m.makeMethodId);
+      if (makeMethodIds.length === 0)
+        return { data: { id: data.id }, error: null };
+      await stampMakeMethods(tx, makeMethodIds, {
+        source: "Sync",
+        message: "Updated to the item's default revision",
+        summary: { op: "sync", source: "item", itemIds: [data.id] },
+        userId: data.updatedBy,
+        companyId: data.companyId
+      });
+      await tx
+        .updateTable("methodMaterial")
+        .set({
+          itemId: data.id,
+          materialMakeMethodId: active?.id ?? null,
+          updatedBy: data.updatedBy,
+          updatedAt: datetime.timestamp()
+        })
+        .where("itemId", "in", revisions)
+        .where("makeMethodId", "in", makeMethodIds)
+        .where("companyId", "=", data.companyId)
+        .execute();
+      return { data: { id: data.id }, error: null };
+    });
+  } catch (error) {
+    return { data: null, error: error as { message: string } };
   }
-) {
-  const [item, makeMethod] = await Promise.all([
-    client
-      .from("item")
-      .select("id,readableId, readableIdWithRevision, type, companyId")
-      .eq("id", data.id)
-      .single(),
-    client
-      .from("activeMakeMethods")
-      .select("id, version")
-      .eq("itemId", data.id)
-      .maybeSingle()
-  ]);
-  if (item.error) return item;
-  const { readableId, type, companyId } = item.data;
-  if (!companyId) return item;
-  const relatedItems = await client
-    .from("item")
-    .select("id")
-    .eq("readableId", readableId)
-    .eq("type", type)
-    .eq("companyId", companyId);
-
-  const itemIds = relatedItems.data?.map((item) => item.id) ?? [];
-
-  return client
-    .from("methodMaterial")
-    .update({
-      itemId: item.data.id,
-      materialMakeMethodId: makeMethod.data?.id
-    })
-    .in("itemId", itemIds);
 }
 
 /**
@@ -3789,6 +3815,25 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
   };
   if (args.newSourcingType) baseSet.sourcingType = args.newSourcingType;
 
+  // Stamp first: a commit locks the method before its rows, and so must this.
+  const methods = await trx
+    .selectFrom("methodMaterial")
+    .select("makeMethodId")
+    .distinct()
+    .where("itemId", "in", args.itemIds)
+    .where("companyId", "=", args.companyId)
+    .where(onDraftMakeMethod)
+    .execute();
+  const makeMethodIds = methods.map((m) => m.makeMethodId);
+  if (makeMethodIds.length === 0) return;
+  await stampMakeMethods(trx, makeMethodIds, {
+    source: "Sync",
+    message: "Updated from the item's sourcing",
+    summary: { op: "sync", source: "item", itemIds: args.itemIds },
+    userId: args.userId,
+    companyId: args.companyId
+  });
+
   await trx
     .updateTable("methodMaterial")
     .set((eb) => ({
@@ -3816,6 +3861,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
           : {})
     }))
     .where("itemId", "in", args.itemIds)
+    .where("makeMethodId", "in", makeMethodIds)
     .where("companyId", "=", args.companyId)
     .where(onDraftMakeMethod)
     .execute();
@@ -7545,6 +7591,7 @@ async function deleteChangeNoticeDrafts(
 
   // One draft may use another's item, which a bill of material restricts.
   // Only the drafts' own materials: any other use still refuses the delete.
+  // deleted with its method
   await trx
     .deleteFrom("methodMaterial")
     .where("companyId", "=", companyId)
@@ -11488,6 +11535,8 @@ export async function syncMakeMethod(
               .where("methodCorrectionId", "is", null)
               .execute();
 
+            // Each make method the sync writes is a root: one commit each.
+            const writtenMethodIds = new Set([activeMakeMethodId]);
             // Track newly created items and make methods to avoid duplicate inserts
             const newlyCreatedItemsByPartId = new Map<string, string>();
             const newlyCreatedMakeMethodsByItemId = new Map<
@@ -11856,6 +11905,7 @@ export async function syncMakeMethod(
                 .execute();
 
               if (materialMakeMethodId && !refusal) {
+                writtenMethodIds.add(materialMakeMethodId);
                 await trx
                   .deleteFrom("methodMaterial")
                   .where("makeMethodId", "=", materialMakeMethodId)
@@ -11874,6 +11924,18 @@ export async function syncMakeMethod(
             for await (const node of tree) {
               await traverseTree(node, activeMakeMethodId, index);
               index++;
+            }
+            // The methods are locked above (lockItemMakeMethods), or new in
+            // this transaction, so the stamps can come last.
+            for (const id of [...writtenMethodIds].sort()) {
+              await stampMethodRevision(trx, {
+                root: { type: "make", id },
+                source: "Sync",
+                message: "Synced from Onshape",
+                summary: { op: "sync", source: "onshape", makeMethodId },
+                userId,
+                companyId
+              });
             }
           });
       }
@@ -14659,6 +14721,60 @@ export async function stampMethodRevision(
   });
 }
 
+/**
+ * Record one bulk write that changed many item methods (a sourcing cascade, a
+ * repointed reference) as one commit on each. Locks the methods in id order,
+ * so two such writes never deadlock, then stamps them in one statement each.
+ */
+export async function stampMakeMethods(
+  db: Kysely<KyselyDatabase>,
+  makeMethodIds: string[],
+  input: {
+    source: MethodRevisionSource;
+    message: string;
+    summary: Record<string, unknown>;
+    userId: string;
+    companyId: string;
+  }
+): Promise<void> {
+  const ids = [...new Set(makeMethodIds)].sort();
+  if (ids.length === 0) return;
+  await withTransaction(db, async (tx) => {
+    await tx
+      .selectFrom("makeMethod")
+      .select("id")
+      .where("id", "in", ids)
+      .where("companyId", "=", input.companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    const stamped = await tx
+      .updateTable("makeMethod")
+      .set({ revision: sql`revision + 1` })
+      .where("id", "in", ids)
+      .where("companyId", "=", input.companyId)
+      .returning(["id", "revision"])
+      .execute();
+    if (stamped.length === 0) return;
+    await tx
+      .insertInto("methodRevision")
+      .values(
+        stamped.map(({ id, revision }) => ({
+          companyId: input.companyId,
+          [ROOT_COLUMN.make]: id,
+          revision,
+          baseRevision: revision - 1,
+          source: input.source,
+          message: input.message,
+          changes: JSON.stringify([input.summary]),
+          idempotencyKey: `${input.source}:${id}:${revision}`,
+          createdBy: input.userId
+        }))
+      )
+      .execute();
+  });
+}
+
 /** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */
 export async function runMethodCommit(
   ctx: ServiceContext,
@@ -14961,6 +15077,38 @@ export function methodRowFields(
     )
   );
   return mode === "update" ? sanitize(fields) : fields;
+}
+
+/**
+ * The creates for the slides and parts a new step is made with, under the
+ * step created as `ref: "step"` in the same change.
+ */
+export function newStepChildChanges({
+  slides = [],
+  parts = []
+}: {
+  slides?: z.infer<typeof newStepSlideValidator>[];
+  parts?: z.infer<typeof newStepPartValidator>[];
+}): MethodRowChange[] {
+  return [
+    ...slides.map((slide, index): MethodRowChange => ({
+      op: "create",
+      entity: "slide",
+      ref: `slide${index}`,
+      parent: { ref: "step" },
+      fields: { ...slide, sortOrder: index + 1 }
+    })),
+    ...parts.map(({ materialId, quantity }, index): MethodRowChange => ({
+      op: "create",
+      entity: "materialStep",
+      ref: `part${index}`,
+      parent: { ref: "step" },
+      fields: {
+        material: { id: materialId },
+        ...(quantity != null && { quantity })
+      }
+    }))
+  ];
 }
 
 /**

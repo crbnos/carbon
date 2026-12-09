@@ -49,7 +49,6 @@ import {
 import { Editor } from "@carbon/react/Editor";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { distinctItemText } from "@carbon/utils/items";
-import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
 import { motion, Reorder, useDragControls } from "motion/react";
@@ -290,12 +289,10 @@ const QuoteBillOfProcess = ({
   operations: initialOperations,
   tags
 }: QuoteBillOfProcessProps) => {
-  const { carbon } = useCarbon();
   const sortOrderFetcher = useFetcher<{}>();
   // A failed delete is toasted.
   const deleteOperationFetcher = useAction();
   const permissions = usePermissions();
-  const { id: userId } = useUser();
 
   const [allItems] = useItems();
 
@@ -395,15 +392,16 @@ const QuoteBillOfProcess = ({
 
   const onUpdateWorkInstruction = useDebounce(
     async (content: JSONContent) => {
-      if (selectedItemId !== null && !temporaryItems[selectedItemId])
-        await carbon
-          ?.from("quoteOperation")
-          .update({
-            workInstruction: content,
-            updatedAt: today(getLocalTimeZone()).toString(),
-            updatedBy: userId
-          })
-          .eq("id", selectedItemId!);
+      if (selectedItemId === null || temporaryItems[selectedItemId]) return;
+      const response = await fetch(
+        path.to.quoteOperationWorkInstruction(selectedItemId),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content })
+        }
+      );
+      if (!response.ok) toast.error(t`Failed to save the work instruction`);
     },
     2500,
     true

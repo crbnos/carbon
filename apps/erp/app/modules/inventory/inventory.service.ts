@@ -22010,6 +22010,7 @@ export async function postShipment(
                   jobOperationIds: [...shippedJobOperationIds]
                 });
                 await trx
+                  // execution-state write
                   .updateTable("jobOperation")
                   .set({ status: "In Progress" })
                   .where("id", "in", [...shippedJobOperationIds])
@@ -24261,6 +24262,7 @@ export async function postShipment(
                   jobOperationIds: [...shippedJobOperationIds]
                 });
                 await trx
+                  // execution-state write
                   .updateTable("jobOperation")
                   .set({ status: "Ready" })
                   .where("id", "in", [...shippedJobOperationIds])
@@ -28353,6 +28355,7 @@ async function pointJobMaterialAtLineside(
 ) {
   if (!line.toStorageUnitId) return;
   await trx
+    // execution-state write
     .updateTable("jobMaterial")
     .set({
       storageUnitId: line.toStorageUnitId,
@@ -28372,6 +28375,7 @@ async function restoreJobMaterialSource(
   companyId: string
 ) {
   await trx
+    // execution-state write
     .updateTable("jobMaterial")
     .set({
       storageUnitId: line.storageUnitId,
@@ -29145,6 +29149,7 @@ export async function applyScrapReplacement(
   const totalScrapped = Number(scrapTotal?.quantity ?? 0);
 
   await trx
+    // execution-state write
     .updateTable("jobOperation")
     .set({
       status: "Ready",
@@ -31619,6 +31624,7 @@ async function consumeTrackedEntitiesIntoOperation(
         .executeTakeFirst();
 
       const newJobMaterial = await trx
+        // execution-state write
         .insertInto("jobMaterial")
         .values({
           companyId,
@@ -31682,6 +31688,7 @@ async function consumeTrackedEntitiesIntoOperation(
       .executeTakeFirst();
 
     const newJobMaterial = await trx
+      // execution-state write
       .insertInto("jobMaterial")
       .values({
         companyId,
@@ -31709,6 +31716,7 @@ async function consumeTrackedEntitiesIntoOperation(
     // (assembly view), so it shows on that step rather than as General.
     if (jobOperationStepId) {
       await trx
+        // execution-state write
         .insertInto("jobMaterialStep")
         .values({
           jobMaterialId: actualMaterialId,
@@ -32075,6 +32083,7 @@ async function consumeTrackedEntitiesIntoOperation(
     // over-issue reads the material unlocked, and a write of that read would
     // drop an issue that committed since.
     const updated = await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         quantityIssued: sql<number>`coalesce(${eb.ref("quantityIssued")}, 0) + ${totalChildQuantity}`
@@ -32589,6 +32598,7 @@ async function scrapConsumedEntity(
   if (!entity.kitReadableId) {
     // Consumed into the material: its requirement reopens.
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - ${quantity})`
@@ -32610,6 +32620,7 @@ async function scrapConsumedEntity(
     .executeTakeFirst();
   if (existing) {
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         estimatedQuantity: sql<number>`coalesce(${eb.ref("estimatedQuantity")}, 0) + ${quantity}`
@@ -32620,6 +32631,7 @@ async function scrapConsumedEntity(
     return;
   }
   await trx
+    // execution-state write
     .insertInto("jobMaterial")
     .values({
       companyId,
@@ -34478,6 +34490,7 @@ export async function issueMaterial(
           }
 
           await trx
+            // execution-state write
             .updateTable("jobMaterial")
             .set({
               // A positive adjustment returns material to inventory, so it
@@ -34572,6 +34585,7 @@ export async function issueMaterial(
             .executeTakeFirst();
 
           const newJobMaterial = await trx
+            // execution-state write
             .insertInto("jobMaterial")
             .values({
               companyId,
@@ -34596,6 +34610,7 @@ export async function issueMaterial(
           // view), so it shows on that step rather than as a General material.
           if (jobOperationStepId && newJobMaterial?.id) {
             await trx
+              // execution-state write
               .insertInto("jobMaterialStep")
               .values({
                 jobMaterialId: newJobMaterial.id,
@@ -35287,6 +35302,7 @@ export async function issueMaterial(
             Number(material.quantityIssued) || 0
           );
           await trx
+            // execution-state write
             .updateTable("jobMaterial")
             .set({
               quantityIssued: Math.max(
@@ -36181,6 +36197,7 @@ export async function issueMaterial(
         );
 
         await trx
+          // execution-state write
           .updateTable("jobMaterial")
           .set({
             quantityIssued: newQuantityIssued

@@ -45,6 +45,7 @@ import {
   itemRule,
   jobCreationRefusal,
   type MethodRowChange,
+  newStepChildChanges,
   saveMethodRefusal,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
@@ -56,8 +57,11 @@ import {
   jobOperationDescriptionNote,
   methodItemType,
   methodType,
+  newStepPartValidator,
+  newStepSlideValidator,
   normalizeOperationSourceIds,
   optionalTiptapDoc,
+  workInstructionInput,
   requiredTiptapDoc
 } from "~/modules/shared/shared.models";
 import {
@@ -3160,6 +3164,63 @@ export const updateJobOperation = defineServiceFn({
 });
 
 /**
+ * Set one quantity of a job operation.
+ *
+ * @remarks
+ * The planned `operationQuantity` is a change to the job's method and makes a
+ * method revision. The completed, scrapped and reworked counts are what the
+ * floor recorded, set as a correction.
+ *
+ * @mcp
+ */
+export const setJobOperationQuantity = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1).describe("See production_getJobOperationsList."),
+    column: z.enum([
+      "operationQuantity",
+      "quantityComplete",
+      "quantityScrapped",
+      "quantityReworked"
+    ]),
+    value: z.number().min(0)
+  }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(ctx, { id, column, value }) {
+    if (column === "operationQuantity") {
+      const committed = await commitMethodRows(ctx, {
+        type: "job",
+        on: { entity: "operation", id },
+        changes: [
+          { op: "update", entity: "operation", id, fields: { [column]: value } }
+        ],
+        message: "Set operation quantity"
+      });
+      if (committed instanceof CarbonError) return committed;
+      return { id };
+    }
+    const count: Partial<Record<typeof column, number>> = { [column]: value };
+    // execution-state write
+    const updated = await ctx.asCaller.supabase
+      .from("jobOperation")
+      .update({ ...count, updatedBy: ctx.auditUserId })
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .select("id")
+      .maybeSingle();
+    if (updated.error) {
+      return ctx.error(
+        "internal",
+        "Failed to update the operation",
+        updated.error
+      );
+    }
+    if (!updated.data) return ctx.error("notFound", "Job operation not found");
+    return { id };
+  }
+});
+
+/**
  * Set the work instruction of a job operation.
  *
  * @remarks
@@ -3169,12 +3230,13 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code, or the editor's document.
+ *   Empty text clears it.
  *
  * @mcp
  */
 export const setJobOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  input: z.object({ id: z.string().min(1), text: workInstructionInput }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, text }) {
@@ -3186,7 +3248,10 @@ export const setJobOperationWorkInstruction = defineServiceFn({
           op: "update",
           entity: "operation",
           id,
-          fields: { workInstruction: workInstructionFromText(text) }
+          fields: {
+            workInstruction:
+              typeof text === "string" ? workInstructionFromText(text) : text
+          }
         }
       ],
       message: "Set work instruction"
@@ -8703,6 +8768,8 @@ export const createJobOperationStep = defineServiceFn({
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
     sortOrder: z.number().min(0).optional(),
+    slides: z.array(newStepSlideValidator).max(50).optional(),
+    parts: z.array(newStepPartValidator).max(500).optional(),
     id: z
       .string()
       .describe("Send to update that record; omit to create a new one.")
@@ -8710,15 +8777,35 @@ export const createJobOperationStep = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: { "production.jobs": "Create" },
-  async run(ctx, { id, operationId, updatedAt: _, photoCaptures, ...step }) {
-    return service.upsertJobMethodRow(ctx, "step", {
-      id,
-      parentId: operationId,
-      fields: {
-        ...step,
-        ...photoCapturesColumn(step.type, photoCaptures as never)
-      }
+  async run(
+    ctx,
+    { id, operationId, updatedAt: _, photoCaptures, slides, parts, ...step }
+  ) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "operation", id: operationId },
+      changes: [
+        {
+          op: "create",
+          entity: "step",
+          ref: "step",
+          ...(id && { id }),
+          parent: { id: operationId },
+          fields: service.methodRowFields(
+            {
+              ...step,
+              ...photoCapturesColumn(step.type, photoCaptures as never)
+            },
+            [],
+            { create: !id }
+          )
+        },
+        ...newStepChildChanges({ slides, parts })
+      ],
+      message: `Add step ${step.name}`
     });
+    if (committed instanceof CarbonError) return committed;
+    return { id: committed.created.step?.id ?? id! };
   }
 });
 

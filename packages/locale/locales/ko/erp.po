@@ -14082,14 +14082,8 @@ msgstr "검사 계획 저장에 실패했습니다"
 msgid "Failed to save measurement"
 msgstr "측정값 저장 실패"
 
-msgid "Failed to save parts"
-msgstr "부품 저장 실패"
-
 msgid "Failed to save result"
 msgstr "결과 저장 실패"
-
-msgid "Failed to save slides"
-msgstr "슬라이드 저장 실패"
 
 msgid "Failed to save the change"
 msgstr "변경 사항을 저장하지 못했습니다."
@@ -14102,6 +14096,9 @@ msgstr "원가 저장 실패"
 
 msgid "Failed to save the earned value"
 msgstr "획득 가치를 저장할 수 없습니다"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "도구 저장 실패"

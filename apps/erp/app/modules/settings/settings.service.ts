@@ -308,6 +308,7 @@ import {
   methodWriteRefusal,
   type ReleaseControl,
   requireChangeNoticeEditable,
+  stampMethodRevision,
   updateDefaultRevision,
   updateItemMethodAndSourcing,
   upsertPart
@@ -5514,6 +5515,23 @@ export type OwnedMethodLine = {
 };
 const onshapePushLogger = getLogger("erp", "settings", "onshape", "push");
 
+/** One commit per make method an Onshape push writes, in its transaction and in id order. */
+async function stampOnshapePush(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodIds: string[],
+  args: { companyId: string; userId: string }
+) {
+  for (const id of [...new Set(makeMethodIds)].sort()) {
+    await stampMethodRevision(trx, {
+      root: { type: "make", id },
+      source: "Sync",
+      message: "Synced from Onshape",
+      summary: { op: "sync", source: "onshape" },
+      ...args
+    });
+  }
+}
+
 /**
  * Replace an item's Onshape link in one transaction: delete any row for this
  * item or this externalId, then insert. Both unique indexes need the deletes first.
@@ -5593,6 +5611,11 @@ export async function insertOwnedMethodLines(
   const now = datetime.timestamp();
   try {
     const mappingIds = await db.transaction().execute(async (trx) => {
+      await stampOnshapePush(
+        trx,
+        lines.map((line) => line.row.makeMethodId),
+        { companyId, userId }
+      );
       const inserted = await trx
         .insertInto("methodMaterial")
         .values(
@@ -5668,6 +5691,14 @@ export async function claimManualMethodLine(
   const now = datetime.timestamp();
   try {
     const mappingId = await db.transaction().execute(async (trx) => {
+      const line = await trx
+        .selectFrom("methodMaterial")
+        .select("makeMethodId")
+        .where("id", "=", lineId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!line) throw new Error("the line no longer exists");
+      await stampOnshapePush(trx, [line.makeMethodId], { companyId, userId });
       const updated = await trx
         .updateTable("methodMaterial")
         .set({ ...args.update, updatedBy: userId, updatedAt: now })
@@ -9481,9 +9512,10 @@ export async function pushOnshapeRelease(
   if (makeDefault && !changeNotice) {
     for (const entry of created) {
       if (!entry.baseItemId) continue; // brand-new item: it is the only revision
-      const updated = await updateDefaultRevision(client, {
+      const updated = await updateDefaultRevision(ctx.asSystem.pg, {
         id: entry.itemId,
-        updatedBy: userId
+        updatedBy: userId,
+        companyId
       });
       if (updated.error) {
         summary.errors.push(

@@ -276,7 +276,6 @@ import {
 import { isSalesInvoiceLocked } from "../invoicing/invoicing.models";
 import { ACTIVE_JOB_STATUSES } from "../production/production.models";
 import * as productionPostings from "../production/production.service";
-import { normalizeOperationSourceIds } from "../shared/shared.models";
 import * as sharedPostings from "../shared/shared.service";
 import {
   lookupBuyPriceFromMap,
@@ -305,8 +304,6 @@ import type {
   quoteDeliveryDateCheckValidator,
   quoteLineAdditionalChargesValidator,
   quoteLineValidator,
-  quoteMaterialValidator,
-  quoteOperationValidator,
   quotePaymentValidator,
   quoteShipmentValidator,
   quoteStatusType,
@@ -823,6 +820,7 @@ export async function updateQuoteMaterialUnitCosts(
   const values = costs.map(
     (cost) => sql`(${cost.id}::text, ${cost.unitCost}::numeric)`
   );
+  // execution-state write (a derived cost, not planning)
   await sql`
     UPDATE "quoteMaterial" AS m
     SET "unitCost" = v."unitCost"
@@ -5904,54 +5902,6 @@ export async function upsertQuoteLineMethod(
   );
 }
 
-export async function upsertQuoteMaterial(
-  client: SupabaseClient<Database>,
-  quoteMaterial:
-    | (Omit<z.infer<typeof quoteMaterialValidator>, "id"> & {
-        id?: string;
-        quoteId: string;
-        quoteLineId: string;
-        quoteOperationId?: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof quoteMaterialValidator> & {
-        quoteId: string;
-        quoteLineId: string;
-        quoteOperationId?: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("updatedBy" in quoteMaterial) {
-    // A material never moves between quotes, lines, make methods or tenants —
-    // strip the parent columns so an update cannot re-parent the row, and
-    // scope it to the caller's company (callers may pass a service-role client).
-    const {
-      id,
-      companyId,
-      quoteId: _quoteId,
-      quoteLineId: _quoteLineId,
-      quoteMakeMethodId: _quoteMakeMethodId,
-      ...update
-    } = quoteMaterial;
-    return client
-      .from("quoteMaterial")
-      .update(sanitize(update))
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id, methodType")
-      .single();
-  }
-  return client
-    .from("quoteMaterial")
-    .insert([quoteMaterial])
-    .select("id, methodType")
-    .single();
-}
-
 export async function upsertQuoteMaterialMakeMethod(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -6020,58 +5970,6 @@ export async function upsertQuoteMaterialMakeMethod(
   }
 
   return { data: null, error: null };
-}
-
-export async function upsertQuoteOperation(
-  client: SupabaseClient<Database>,
-  operation:
-    | (Omit<z.infer<typeof quoteOperationValidator>, "id"> & {
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof quoteOperationValidator> & {
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof quoteOperationValidator>, "id"> & {
-        id: string;
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("createdBy" in operation) {
-    return client
-      .from("quoteOperation")
-      .insert([normalizeOperationSourceIds(operation)])
-      .select("id")
-      .single();
-  }
-  // An operation never moves between quotes, lines, make methods or tenants —
-  // strip the parent columns so an update cannot re-parent the row.
-  const {
-    id,
-    companyId,
-    quoteId: _quoteId,
-    quoteLineId: _quoteLineId,
-    quoteMakeMethodId: _quoteMakeMethodId,
-    ...update
-  } = operation;
-  return client
-    .from("quoteOperation")
-    .update(sanitize(normalizeOperationSourceIds(update)))
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
 }
 
 export async function upsertQuotePayment(

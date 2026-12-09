@@ -69,7 +69,7 @@ import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
@@ -569,7 +569,6 @@ const JobBillOfProcess = ({
   const deleteOperationFetcher = useAction();
   const permissions = usePermissions();
   const {
-    id: userId,
     company: { id: companyId }
   } = useUser();
 
@@ -767,15 +766,16 @@ const JobBillOfProcess = ({
 
   const onUpdateWorkInstruction = useDebounce(
     async (content: JSONContent) => {
-      if (selectedItemId !== null && !temporaryItems[selectedItemId])
-        await carbon
-          ?.from("jobOperation")
-          .update({
-            workInstruction: content,
-            updatedAt: today(getLocalTimeZone()).toString(),
-            updatedBy: userId
-          })
-          .eq("id", selectedItemId!);
+      if (selectedItemId === null || temporaryItems[selectedItemId]) return;
+      const response = await fetch(
+        path.to.jobOperationWorkInstruction(selectedItemId),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content })
+        }
+      );
+      if (!response.ok) toast.error(t`Failed to save the work instruction`);
     },
     2500,
     true
@@ -1263,7 +1263,6 @@ function StepsForm({
 
   const { carbon } = useCarbon();
   const {
-    id: userId,
     company: { id: companyId }
   } = useUser();
   const [allItems] = useItems();
@@ -1420,85 +1419,19 @@ function StepsForm({
     }
   };
 
-  // When the new step is created, attach any buffered slides to it, then revalidate so they
-  // show on the step and reset the buffer for the next step.
-  useEffect(() => {
-    const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftSlides.length === 0 || !carbon) return;
-    let cancelled = false;
-    // Snapshot the batch so anything added for the next step survives this save.
-    const batch = draftSlides;
-    (async () => {
-      const slideRows = batch.map((slide, index) => ({
-        stepId: newStepId,
-        imagePath: slide.imagePath,
-        modelUploadId: slide.modelUploadId,
-        caption: slide.caption || null,
-        sortOrder: index + 1,
-        size: slide.size,
-        annotations: slide.annotations,
-        companyId,
-        createdBy: userId
-      }));
-      const { error } = await carbon
-        .from("jobOperationStepSlide")
-        .insert(slideRows);
-      if (cancelled) return;
-      if (error) {
-        toastError(t`Failed to save slides`, error);
-        return;
-      }
-      const savedIds = new Set(batch.map((slide) => slide.id));
-      setDraftSlides((prev) => prev.filter((slide) => !savedIds.has(slide.id)));
-      revalidator.revalidate();
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- keyed off the created step id
-  }, [fetcher.data]);
-
-  // When the new step is created, attach any buffered parts, then revalidate + reset.
-  useEffect(() => {
-    const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftParts.length === 0 || !carbon) return;
-    let cancelled = false;
-    const batch = draftParts;
-    (async () => {
-      // Omit the quantity column when unset so the default path still works
-      // against a pre-migration schema (the column only ships on main).
-      const { error } = await carbon.from("jobMaterialStep").insert(
-        batch.map((jobMaterialId) => ({
-          jobMaterialId,
-          jobOperationStepId: newStepId,
-          ...(draftPartQuantities[jobMaterialId] != null
-            ? { quantity: draftPartQuantities[jobMaterialId] }
-            : {})
-        }))
-      );
-      if (cancelled) return;
-      if (error) {
-        toastError(t`Failed to save parts`, error);
-        return;
-      }
-      const savedIds = new Set(batch);
-      setDraftParts((prev) => prev.filter((id) => !savedIds.has(id)));
-      setDraftPartQuantities({});
-      revalidator.revalidate();
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- keyed off the created step id
-  }, [fetcher.data]);
-
-  // When the new step is created, attach any buffered tools, then revalidate + reset.
+  // When the new step is created, clear the drafts it was sent with, then attach any
+  // buffered tools and revalidate.
   // Goes through the step-tool route (not a direct insert) because the buffer holds
   // tool ITEM ids and the operation tool row may not exist yet — the route creates
   // it before linking. Sequential so a repeated tool never races its own creation.
   useEffect(() => {
     const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftTools.length === 0 || !carbon) return;
+    if (!newStepId) return;
+    // The slides and parts were committed with the step.
+    setDraftSlides([]);
+    setDraftParts([]);
+    setDraftPartQuantities({});
+    if (draftTools.length === 0 || !carbon) return;
     let cancelled = false;
     const batch = draftTools;
     (async () => {
@@ -1599,6 +1532,26 @@ function StepsForm({
           <Hidden name="operationId" />
           <Hidden name="sortOrder" />
           <Hidden name="description" value={JSON.stringify(description)} />
+          <Hidden
+            name="slides"
+            value={JSON.stringify(
+              draftSlides.map(({ id: _, caption, ...slide }) => ({
+                ...slide,
+                imagePath: slide.imagePath ?? undefined,
+                modelUploadId: slide.modelUploadId ?? undefined,
+                caption: caption || undefined
+              }))
+            )}
+          />
+          <Hidden
+            name="parts"
+            value={JSON.stringify(
+              draftParts.map((materialId) => ({
+                materialId,
+                quantity: draftPartQuantities[materialId] ?? null
+              }))
+            )}
+          />
           <VStack spacing={4}>
             <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               <SelectControlled

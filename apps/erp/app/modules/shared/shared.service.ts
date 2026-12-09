@@ -274,7 +274,9 @@ import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   type LockCheck,
-  type ReleaseControl
+  type ReleaseControl,
+  stampMakeMethods,
+  stampMethodRevision
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {
@@ -5126,6 +5128,20 @@ async function writeGroup(
       if (lock.warn && totalMethodRows(added) > addedBefore) {
         warnings.add(`Part ${partLabel}: ${lock.message}`);
       }
+      // The version is locked above, so its commit can come after its rows.
+      if (totalMethodRows(added) > addedBefore) {
+        await stampMethodRevision(trx, {
+          root: { type: "make", id: makeMethodId },
+          source: "Copy",
+          message: "Imported from a file",
+          summary: {
+            op: "import",
+            rows: totalMethodRows(added) - addedBefore
+          },
+          userId,
+          companyId
+        });
+      }
     }
 
     if (issues.length > 0) throw new MethodImportRefused(issues);
@@ -9791,6 +9807,25 @@ export async function convertDocument(
           .execute();
 
         if (relatedMakeMethodIds.length > 0) {
+          // Stamp first: a commit locks the method before its rows.
+          const parents = await trx
+            .selectFrom("methodMaterial")
+            .select("makeMethodId")
+            .distinct()
+            .where("materialMakeMethodId", "in", relatedMakeMethodIds)
+            .where("companyId", "=", companyId)
+            .execute();
+          await stampMakeMethods(
+            trx,
+            parents.map((p) => p.makeMethodId),
+            {
+              source: "Sync",
+              message: "Updated to the component's active version",
+              summary: { op: "sync", source: "activation", makeMethodId },
+              userId,
+              companyId
+            }
+          );
           await trx
             .updateTable("methodMaterial")
             .set({ materialMakeMethodId: makeMethodId })

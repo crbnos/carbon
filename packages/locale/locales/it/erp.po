@@ -14082,14 +14082,8 @@ msgstr "Impossibile salvare il piano di controllo"
 msgid "Failed to save measurement"
 msgstr "Impossibile salvare la misurazione"
 
-msgid "Failed to save parts"
-msgstr "Impossibile salvare i componenti"
-
 msgid "Failed to save result"
 msgstr "Impossibile salvare il risultato"
-
-msgid "Failed to save slides"
-msgstr "Errore nel salvataggio delle diapositive"
 
 msgid "Failed to save the change"
 msgstr "Impossibile salvare la modifica"
@@ -14102,6 +14096,9 @@ msgstr "Impossibile salvare il costo"
 
 msgid "Failed to save the earned value"
 msgstr "Impossibile salvare il valore realizzato"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Errore nel salvataggio degli strumenti"

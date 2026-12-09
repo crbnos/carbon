@@ -56,7 +56,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
 import { motion, Reorder, useDragControls } from "motion/react";
@@ -299,10 +298,8 @@ const BillOfProcess = ({
 
   const makeMethodId = makeMethod.id;
 
-  const { carbon } = useCarbon();
   const sortOrderFetcher = useFetcher<{}>();
   const deleteOperationFetcher = useAction();
-  const { id: userId } = useUser();
 
   const materialItemIds = useMemo(
     () => new Set((materials ?? []).map((m) => m.itemId)),
@@ -399,16 +396,13 @@ const BillOfProcess = ({
 
   const onUpdateWorkInstruction = useDebounce(
     async (id: string, content: JSONContent) => {
-      if (!temporaryItems[id]) {
-        await carbon
-          ?.from("methodOperation")
-          .update({
-            workInstruction: content,
-            updatedAt: today(getLocalTimeZone()).toString(),
-            updatedBy: userId
-          })
-          .eq("id", id);
-      }
+      if (temporaryItems[id]) return;
+      const response = await fetch(path.to.methodOperationWorkInstruction(id), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+      });
+      if (!response.ok) toast.error(t`Failed to save the work instruction`);
     },
     1000,
     true
@@ -2190,80 +2184,19 @@ function AttributesForm({
     }
   };
 
-  // When the new step is created, attach any buffered slides to it, then revalidate so
-  // they show on the step and reset the buffer for the next step.
-  useEffect(() => {
-    const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftSlides.length === 0 || !carbon) return;
-    let cancelled = false;
-    (async () => {
-      const slideRows = draftSlides.map((slide, index) => ({
-        stepId: newStepId,
-        imagePath: slide.imagePath,
-        modelUploadId: slide.modelUploadId,
-        caption: slide.caption || null,
-        sortOrder: index + 1,
-        size: slide.size,
-        annotations: slide.annotations,
-        companyId,
-        createdBy: user.id
-      }));
-      const { error } = await carbon
-        .from("methodOperationStepSlide")
-        .insert(slideRows);
-      if (cancelled) return;
-      if (error) {
-        toastError(t`Failed to save slides`, error);
-        return;
-      }
-      setDraftSlides([]);
-      revalidator.revalidate();
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- keyed off the created step id
-  }, [fetcher.data]);
-
-  // When the new step is created, attach any buffered parts, then revalidate + reset.
-  useEffect(() => {
-    const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftParts.length === 0 || !carbon) return;
-    let cancelled = false;
-    (async () => {
-      // Omit the quantity column when unset so the default path still works
-      // against a pre-migration schema (the column only ships on main).
-      const { error } = await carbon.from("methodMaterialStep").insert(
-        draftParts.map((methodMaterialId) => ({
-          methodMaterialId,
-          methodOperationStepId: newStepId,
-          ...(draftPartQuantities[methodMaterialId] != null
-            ? { quantity: draftPartQuantities[methodMaterialId] }
-            : {})
-        }))
-      );
-      if (cancelled) return;
-      if (error) {
-        toastError(t`Failed to save parts`, error);
-        return;
-      }
-      setDraftParts([]);
-      setDraftPartQuantities({});
-      revalidator.revalidate();
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- keyed off the created step id
-  }, [fetcher.data]);
-
-  // When the new step is created, attach any buffered tools, then revalidate + reset.
+  // When the new step is created, clear the drafts it was sent with, then attach any
+  // buffered tools and revalidate.
   // Goes through the step-tool route (not a direct insert) because the buffer holds
   // tool ITEM ids and the operation tool row may not exist yet — the route creates
   // it before linking. Sequential so a repeated tool never races its own creation.
   useEffect(() => {
     const newStepId = (fetcher.data as { id?: string | null } | undefined)?.id;
-    if (!newStepId || draftTools.length === 0 || !carbon) return;
+    if (!newStepId) return;
+    // The slides and parts were committed with the step.
+    setDraftSlides([]);
+    setDraftParts([]);
+    setDraftPartQuantities({});
+    if (draftTools.length === 0 || !carbon) return;
     let cancelled = false;
     (async () => {
       let failed = false;
@@ -2356,6 +2289,26 @@ function AttributesForm({
           <Hidden name="operationId" />
           <Hidden name="sortOrder" />
           <Hidden name="description" value={JSON.stringify(description)} />
+          <Hidden
+            name="slides"
+            value={JSON.stringify(
+              draftSlides.map(({ id: _, caption, ...slide }) => ({
+                ...slide,
+                imagePath: slide.imagePath ?? undefined,
+                modelUploadId: slide.modelUploadId ?? undefined,
+                caption: caption || undefined
+              }))
+            )}
+          />
+          <Hidden
+            name="parts"
+            value={JSON.stringify(
+              draftParts.map((materialId) => ({
+                materialId,
+                quantity: draftPartQuantities[materialId] ?? null
+              }))
+            )}
+          />
           <VStack spacing={4}>
             <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               <SelectControlled

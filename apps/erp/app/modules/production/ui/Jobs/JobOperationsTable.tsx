@@ -2,10 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCarbon } from "@carbon/auth";
 import { Button, HStack } from "@carbon/react";
-import { unchecked } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
+import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
 import { AiOutlinePartition } from "react-icons/ai";
@@ -23,7 +22,7 @@ import { useFetcher, useFetchers, useParams } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import { Enumerable } from "~/components/Enumerable";
-import { usePermissions, useUser } from "~/hooks";
+import { usePermissions } from "~/hooks";
 import { operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import type { JobOperation } from "../../types";
@@ -150,22 +149,18 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
     ];
   }, [jobId, t]);
 
-  const { carbon } = useCarbon();
-  const { id: userId } = useUser();
   const onCellEdit = useCallback(
-    async (id: string, value: unknown, row: JobOperation) => {
-      if (!carbon) throw new Error("Carbon client not found");
-      return await carbon
-        .from("jobOperation")
-        .update(
-          unchecked({
-            [id]: value,
-            updatedBy: userId
-          })
-        )
-        .eq("id", row.id!);
+    async (column: string, value: unknown, row: JobOperation) => {
+      const response = await fetch(path.to.jobOperationQuantity(row.id!), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ column, value: Number(value) })
+      });
+      return {
+        error: response.ok ? null : new Error("Failed to save the quantity")
+      } as unknown as PostgrestSingleResponse<unknown>;
     },
-    [carbon, userId]
+    []
   );
 
   const editableComponents = useMemo(() => {

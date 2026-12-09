@@ -1742,6 +1742,10 @@ export const path = {
       generatePath(`${x}/job/methods/${jobId}/operation/delete`),
     jobOperationsOrder: (jobId: string) =>
       generatePath(`${x}/job/methods/${jobId}/operation/order`),
+    jobOperationQuantity: (id: string) =>
+      generatePath(`${x}/job/methods/operation/${id}/quantity`),
+    jobOperationWorkInstruction: (id: string) =>
+      generatePath(`${x}/job/methods/operation/${id}/work-instruction`),
     jobOperationTool: (id: string) =>
       generatePath(`${x}/job/methods/operation/tool/${id}`),
     jobProductionEvent: (jobId: string, eventId: string) =>
@@ -1890,6 +1894,8 @@ export const path = {
     methodMaterialsOrder: `${x}/items/methods/material/order`,
     methodOperation: (id: string) =>
       generatePath(`${x}/items/methods/operation/${id}`),
+    methodOperationWorkInstruction: (id: string) =>
+      generatePath(`${x}/items/methods/operation/${id}/work-instruction`),
     methodOperationParameter: (id: string) =>
       generatePath(`${x}/items/methods/operation/parameter/${id}`),
     methodOperationStep: (id: string) =>
@@ -2543,6 +2549,8 @@ export const path = {
       generatePath(`${x}/quote/methods/operation/parameter/${id}`),
     quoteOperationStep: (id: string) =>
       generatePath(`${x}/quote/methods/operation/step/${id}`),
+    quoteOperationWorkInstruction: (id: string) =>
+      generatePath(`${x}/quote/methods/operation/${id}/work-instruction`),
     quoteOperationStepOrder: (operationId: string) =>
       generatePath(`${x}/quote/methods/operation/${operationId}/step/order`),
     quoteOperationsDelete: `${x}/quote/methods/operation/delete`,

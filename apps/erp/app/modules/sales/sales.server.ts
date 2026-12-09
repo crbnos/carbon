@@ -90,6 +90,7 @@ import {
   inspectionPlanRequired,
   normalizeOperationSourceIds,
   optionalTiptapDoc,
+  workInstructionInput,
   requiredTiptapDoc
 } from "~/modules/shared/shared.models";
 import {
@@ -4390,12 +4391,13 @@ export const updateQuoteOperation = defineServiceFn({
  *
  * @param id - The quote operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code, or the editor's document.
+ *   Empty text clears it.
  *
  * @mcp
  */
 export const setQuoteOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  input: z.object({ id: z.string().min(1), text: workInstructionInput }),
   permission: { "sales.quotes": "Edit" },
 
   async run(ctx, { id, text }) {
@@ -4407,7 +4409,10 @@ export const setQuoteOperationWorkInstruction = defineServiceFn({
           op: "update",
           entity: "operation",
           id,
-          fields: { workInstruction: workInstructionFromText(text) }
+          fields: {
+            workInstruction:
+              typeof text === "string" ? workInstructionFromText(text) : text
+          }
         }
       ],
       message: "Update work instruction"

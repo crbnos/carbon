@@ -51,8 +51,8 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 13: Item operations through the commit engine
 - [x] Task 14: Quote operations through the commit engine
 - [x] Task 15: Job operations through the commit engine
-- [ ] Task 16: Copy paths carry lineage, uses and stamps
-- [ ] Task 17: Sync, import and change notice paths stamp
+- [x] Task 16: Copy paths carry lineage, uses and stamps
+- [x] Task 17: Sync, import and change notice paths stamp
 - [ ] Task 18: Check `method-writes-through-commit`
 - [ ] Task 19: Snapshot builder and hash
 - [ ] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job
@@ -514,6 +514,8 @@ cd tests && pnpm exec vitest run integration/production/method-lineage-copy inte
 # Expected: pass
 ```
 
+**Deviation (executed):** `sourceSnapshotId` (steps 5–6) moves to Task 20, where the snapshots exist. A configured bill of process that names one operation twice gives the repeat a fresh lineage (`uniqueLineage`), so the unique index holds. Rework and re-inspection steps copied into the same level take a fresh lineage.
+
 ## Task 17: Sync, import and change notice paths stamp
 
 **Depends on:** 11
@@ -539,6 +541,8 @@ cd tests && pnpm exec vitest run integration/production/method-lineage-copy inte
 cd tests && pnpm exec vitest run integration/items integration/production
 # Expected: pass
 ```
+
+**Deviation (executed):** `createChangeNoticeDraftMethod` writes its rows through `getMethod`, so they are stamped `Copy`, not `Change Notice`. `deleteChangeNoticeDrafts` deletes the draft roots with their rows, so it takes no stamp (marked `// deleted with its method`). Sourcing cascades and repointed references (`cascadeSourcing…`, `updateDefaultRevision`, activation, inspection document activation) stamp every method they change with `stampMakeMethods`, locking the methods before their rows. `updateDefaultRevision` became one Kysely transaction. STOPPED, not stamped: the Onshape line push and release deletes (settings.service.ts), Paperless `createPartFromComponent` and `insertQuoteLines`, and the MES inspection steps route write through the Supabase client with no transaction.
 
 ## Task 18: Check `method-writes-through-commit`
 

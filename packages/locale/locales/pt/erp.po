@@ -14082,14 +14082,8 @@ msgstr "Falha ao salvar plano de inspeção"
 msgid "Failed to save measurement"
 msgstr "Falha ao salvar medição"
 
-msgid "Failed to save parts"
-msgstr "Falha ao salvar peças"
-
 msgid "Failed to save result"
 msgstr "Falha ao salvar resultado"
-
-msgid "Failed to save slides"
-msgstr "Falha ao salvar slides"
 
 msgid "Failed to save the change"
 msgstr "Falha ao salvar a alteração"
@@ -14102,6 +14096,9 @@ msgstr "Falha ao salvar o custo"
 
 msgid "Failed to save the earned value"
 msgstr "Falha ao salvar o valor realizado"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Falha ao salvar ferramentas"

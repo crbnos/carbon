@@ -14082,14 +14082,8 @@ msgstr "Nie udało się zapisać planu kontroli"
 msgid "Failed to save measurement"
 msgstr "Nie udało się zapisać pomiaru"
 
-msgid "Failed to save parts"
-msgstr "Nie udało się zapisać części"
-
 msgid "Failed to save result"
 msgstr "Nie udało się zapisać wyniku"
-
-msgid "Failed to save slides"
-msgstr "Nie udało się zapisać slajdów"
 
 msgid "Failed to save the change"
 msgstr "Nie udało się zapisać zmiany"
@@ -14102,6 +14096,9 @@ msgstr "Nie udało się zapisać kosztu"
 
 msgid "Failed to save the earned value"
 msgstr "Nie udało się zapisać uzyskanej wartości"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Nie udało się zapisać narzędzi"

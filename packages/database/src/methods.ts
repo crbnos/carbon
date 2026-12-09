@@ -24,7 +24,7 @@ import { type AnyPostgresClient, isKysely } from "./utils.ts";
 
 export type JobMethod = NonNullable<
   Awaited<ReturnType<typeof getJobMethodTreeArray>>["data"]
->[number];
+>[number] & { lineageId?: string | null };
 
 export type JobMethodTreeItem = {
   id: string;
@@ -43,8 +43,10 @@ export async function getJobMethodTree(
   parentMaterialId: string | null = null
 ) {
   if (isKysely(client)) {
+    // The line's lineage, which its copies keep (the PostgREST path has none).
     const { rows } = await sql<JobMethod>`
-      SELECT * FROM get_job_methods_by_method_id(${methodId})
+      SELECT t.*, m."lineageId" FROM get_job_methods_by_method_id(${methodId}) t
+      LEFT JOIN "jobMaterial" m ON m.id = t."methodMaterialId"
     `.execute(client);
     return {
       data: getJobMethodTreeArrayToTree(rows, parentMaterialId),
@@ -141,7 +143,7 @@ export async function traverseJobMethodAsync(
 
 export type QuoteMethod = NonNullable<
   Awaited<ReturnType<typeof getQuoteMethodTreeArray>>["data"]
->[number];
+>[number] & { lineageId?: string | null };
 export type QuoteMethodTreeItem = {
   id: string;
   data: QuoteMethod;
@@ -155,8 +157,10 @@ export async function getQuoteMethodTree(
   parentMaterialId: string | null = null
 ) {
   if (isKysely(client)) {
+    // The line's lineage, which its copies keep (the PostgREST path has none).
     const { rows } = await sql<QuoteMethod>`
-      SELECT * FROM get_quote_methods_by_method_id(${methodId})
+      SELECT t.*, m."lineageId" FROM get_quote_methods_by_method_id(${methodId}) t
+      LEFT JOIN "quoteMaterial" m ON m.id = t."methodMaterialId"
     `.execute(client);
     return {
       data: getQuoteMethodTreeArrayToTree(rows, parentMaterialId),
@@ -743,6 +747,7 @@ export async function calculateQuoteLinePrices(
     await updateRowsById(client, "quoteMaterial", companyId, priceChanges);
   } else {
     for (const change of priceChanges) {
+      // execution-state write (a derived cost, not planning)
       await client
         .from("quoteMaterial")
         .update(change.data)

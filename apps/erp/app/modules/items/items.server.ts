@@ -42,8 +42,11 @@ import {
   itemDescriptionNote,
   itemNameNote,
   methodType,
+  newStepPartValidator,
+  newStepSlideValidator,
   normalizeOperationSourceIds,
   optionalTiptapDoc,
+  workInstructionInput,
   requiredTiptapDoc,
   sourcingType
 } from "~/modules/shared/shared.models";
@@ -3991,10 +3994,11 @@ export const updateDefaultRevision = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.updateDefaultRevision(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+      await service.updateDefaultRevision(ctx.asSystem.pg, {
+        id: input.id,
+        updatedBy: ctx.auditUserId,
+        companyId: ctx.company.id
+      })
     );
   }
 });
@@ -5204,12 +5208,13 @@ export const updateMethodOperation = defineServiceFn({
  *
  * @param id - The method operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code, or the editor's document.
+ *   Empty text clears it.
  *
  * @mcp
  */
 export const setMethodOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  input: z.object({ id: z.string().min(1), text: workInstructionInput }),
   permission: service.itemRule("Edit", { id: "id", from: "methodOperation" }),
 
   async run(ctx, { id, text }) {
@@ -5222,7 +5227,10 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
             op: "update",
             entity: "workInstruction",
             id,
-            fields: { workInstruction: workInstructionFromText(text) }
+            fields: {
+              workInstruction:
+                typeof text === "string" ? workInstructionFromText(text) : text
+            }
           }
         ],
         message: "Update work instruction"
@@ -5261,6 +5269,8 @@ export const createMethodOperationStep = defineServiceFn({
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
     sortOrder: z.number().min(0).optional(),
+    slides: z.array(newStepSlideValidator).max(50).optional(),
+    parts: z.array(newStepPartValidator).max(500).optional(),
     id: z
       .string()
       .describe("Send to update that record; omit to create a new one.")
@@ -5271,7 +5281,7 @@ export const createMethodOperationStep = defineServiceFn({
     id: "operationId",
     from: "methodOperation"
   }),
-  async run(ctx, { photoCaptures, ...input }) {
+  async run(ctx, { photoCaptures, slides, parts, ...input }) {
     return service.commitItemMethodRows(
       ctx,
       {
@@ -5287,7 +5297,8 @@ export const createMethodOperationStep = defineServiceFn({
               ...service.methodRowFields(input, "create"),
               ...photoCapturesColumn(input.type, photoCaptures as never)
             }
-          }
+          },
+          ...service.newStepChildChanges({ slides, parts })
         ],
         message: `Add step ${input.name}`
       },

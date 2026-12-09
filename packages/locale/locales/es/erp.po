@@ -14082,14 +14082,8 @@ msgstr "No se pudo guardar el plan de inspección"
 msgid "Failed to save measurement"
 msgstr "Error al guardar la medición"
 
-msgid "Failed to save parts"
-msgstr "Error al guardar piezas"
-
 msgid "Failed to save result"
 msgstr "Error al guardar resultado"
-
-msgid "Failed to save slides"
-msgstr "Error al guardar diapositivas"
 
 msgid "Failed to save the change"
 msgstr "Error al guardar el cambio"
@@ -14102,6 +14096,9 @@ msgstr "Error al Guardar el Costo"
 
 msgid "Failed to save the earned value"
 msgstr "Error al guardar el valor devengado"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Error al guardar herramientas"

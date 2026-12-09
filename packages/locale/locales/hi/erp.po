@@ -14082,14 +14082,8 @@ msgstr "निरीक्षण योजना को सहेजने म�
 msgid "Failed to save measurement"
 msgstr "माप को सहेजने में विफल"
 
-msgid "Failed to save parts"
-msgstr "पार्ट्स सहेजने में विफल"
-
 msgid "Failed to save result"
 msgstr "परिणाम को सहेजने में विफल रहा"
-
-msgid "Failed to save slides"
-msgstr "स्लाइड्स को सहेजने में विफल"
 
 msgid "Failed to save the change"
 msgstr "परिवर्तन को सहेजने में विफल"
@@ -14102,6 +14096,9 @@ msgstr "लागत सहेजने में विफल"
 
 msgid "Failed to save the earned value"
 msgstr "अर्जित मूल्य सहेजने में विफल"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "उपकरणों को सहेजने में विफल"

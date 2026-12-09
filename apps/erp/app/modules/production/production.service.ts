@@ -220,10 +220,12 @@ import {
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import type { MethodRoot } from "~/modules/items/items.models";
 import {
   commitMethodRows,
   getUnreleasedChangeOrderItems,
   type MethodRowChange,
+  stampMethodRevision,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import {
@@ -268,10 +270,7 @@ import * as inventoryPostings from "../inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "../inventory/inventory.utils";
 import { getEmployeeJob } from "../people/people.service";
 import { resolveJobConfiguration } from "../sales/sales.utils";
-import {
-  normalizeOperationSourceIds,
-  type operationStepSlideValidator
-} from "../shared/shared.models";
+import { type operationStepSlideValidator } from "../shared/shared.models";
 import type { MethodType } from "../shared/types";
 import {
   isBatchDissolvable,
@@ -291,8 +290,6 @@ import {
   JOB_LOCKED_MESSAGE,
   JOB_LOCKED_STATUSES,
   JOB_SUPPLY_STATUS_PRIORITY,
-  type jobMaterialValidator,
-  type jobOperationValidator,
   type jobStatus as jobStatuses,
   type jobValidator,
   makeToAssetReleaseError,
@@ -4595,23 +4592,6 @@ export async function updateKanbanJob(
   );
 }
 
-export async function updateMethodOperationStepOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    sortOrder: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
-    client
-      .from("methodOperationStep")
-      .update({ sortOrder, updatedBy })
-      .eq("id", id)
-  );
-  return Promise.all(updatePromises);
-}
-
 /**
  * Returns picked-but-unconsumed material an operation left at lineside once it
  * is Done; when that completed the job, the whole job's remainder. Pass a
@@ -5511,128 +5491,6 @@ export async function upsertJob(
       .select("id")
       .single();
   }
-}
-
-export async function upsertJobMaterial(
-  client: SupabaseClient<Database>,
-  jobMaterial:
-    | (Omit<z.infer<typeof jobMaterialValidator>, "id"> & {
-        id?: string;
-        jobId: string;
-        jobOperationId?: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof jobMaterialValidator> & {
-        jobId: string;
-        jobOperationId?: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("updatedBy" in jobMaterial) {
-    // A material never moves between jobs, make methods or tenants — strip the
-    // parent columns so an update cannot re-parent the row, and scope it to
-    // the caller's company (callers may pass a service-role client).
-    const {
-      id,
-      companyId,
-      jobId: _jobId,
-      jobMakeMethodId: _jobMakeMethodId,
-      ...update
-    } = jobMaterial;
-    return client
-      .from("jobMaterial")
-      .update(sanitize(update))
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id, methodType")
-      .single();
-  }
-  return client
-    .from("jobMaterial")
-    .insert([jobMaterial])
-    .select("id, methodType")
-    .single();
-}
-
-/** The row write only; `createJobOperation` / `updateJobOperation` are the operations. */
-export async function upsertJobOperation(
-  client: SupabaseClient<Database>,
-  db: Kysely<KyselyDatabase>,
-  jobOperation:
-    | (Omit<z.infer<typeof jobOperationValidator>, "id"> & {
-        id?: string;
-        jobId: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof jobOperationValidator> & {
-        jobId: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  const normalized = normalizeOperationSourceIds(jobOperation);
-  if ("updatedBy" in normalized) {
-    // An operation never moves between jobs, make methods or tenants — strip
-    // the parent columns so an update cannot re-parent the row.
-    const {
-      id,
-      companyId,
-      jobId: _jobId,
-      jobMakeMethodId: _jobMakeMethodId,
-      ...update
-    } = normalized;
-    return client
-      .from("jobOperation")
-      .update(sanitize(update))
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id")
-      .single();
-  }
-  const operationInsert = await client
-    .from("jobOperation")
-    .insert([normalized])
-    .select("id")
-    .single();
-
-  if (operationInsert.error) {
-    return operationInsert;
-  }
-  const operationId = operationInsert.data?.id;
-  if (!operationId) return operationInsert;
-
-  if (normalized.procedureId && "createdBy" in normalized) {
-    const { error } = await invokePosting(
-      {
-        client,
-        db,
-        companyId: normalized.companyId,
-        userId: normalized.createdBy
-      },
-      "get-method",
-      {
-        type: "procedureToOperation",
-        sourceId: normalized.procedureId,
-        targetId: operationId
-      },
-      getMethod,
-      { as: getMethodPermission }
-    );
-    if (error) {
-      return {
-        data: null,
-        error: { message: "Failed to get procedure" } as PostgrestError
-      };
-    }
-  }
-  return operationInsert;
 }
 
 /**
@@ -9360,32 +9218,7 @@ export async function activateAssemblyInstructionVersion(
 
     const staleOpIds = (staleOps.data ?? []).map((o) => o.id);
     if (staleOpIds.length > 0) {
-      // Production → Jobs owns the operations: repointed on the system
-      // handle (the caller's assembly permission is the gate), this company's only.
-      try {
-        await db
-          .updateTable("jobOperation")
-          .set({ assemblyInstructionId: id })
-          .where("companyId", "=", companyId)
-          .where("id", "in", staleOpIds)
-          .execute();
-      } catch (error) {
-        return {
-          data: null,
-          error: {
-            name: "PostgrestError",
-            code: "",
-            message:
-              error instanceof Error
-                ? error.message
-                : "Failed to repoint job operations",
-            details: "",
-            hint: ""
-          } as PostgrestError
-        };
-      }
-
-      // Migrate step markers v(old) -> v(new) by lineage group before syncing.
+      // Step markers move v(old) -> v(new) by lineage group with the repoint.
       // Without this the job's steps still point at the old version's step ids,
       // MES cannot match them (AssemblyView findIndex -> -1), and playback
       // silently degrades to a static model on every step.
@@ -9409,29 +9242,65 @@ export async function activateAssemblyInstructionVersion(
         newStepRows.data ?? []
       );
 
-      // One statement, one transaction: the repoint above has already committed,
-      // so until every marker moves, these operations point at the new version
-      // while their steps still name the old one — precisely the state MES reads
-      // as "no playback". Migrating them row by row would expose that window on
-      // every activation, and an error midway would leave the operation split
-      // across two versions with no rollback and no way to re-run (the new
-      // version is Published by then, so it is no longer a "stale" source).
-      if (remap.size > 0) {
-        const pairs = sql.join(
-          [...remap].map(
-            ([oldStepId, newStepId]) => sql`(${oldStepId}, ${newStepId})`
-          )
-        );
+      // Production → Jobs owns the operations: repointed on the system
+      // handle (the caller's assembly permission is the gate), this company's
+      // only. The repoint, the marker move and each job's commit are one
+      // transaction: an operation never points at the new version while its
+      // steps still name the old one, the state MES reads as "no playback".
+      try {
         await db.transaction().execute(async (trx) => {
-          await sql`
-            UPDATE "jobOperationStep" AS s
-            SET "assemblyInstructionStepId" = r."newStepId"
-            FROM (VALUES ${pairs}) AS r("oldStepId", "newStepId")
-            WHERE s."assemblyInstructionStepId" = r."oldStepId"
-              AND s."companyId" = ${companyId}
-              AND s."operationId" = ANY(${staleOpIds})
-          `.execute(trx);
+          const { rows: roots } = await sql<{ id: string }>`
+            SELECT DISTINCT r.id FROM "jobOperation" o
+            JOIN "jobMakeMethod" r ON r."jobId" = o."jobId"
+              AND r."companyId" = o."companyId" AND r."parentMaterialId" IS NULL
+            WHERE o.id = ANY(${staleOpIds}) AND o."companyId" = ${companyId}
+            ORDER BY r.id`.execute(trx);
+          for (const root of roots) {
+            await stampMethodRevision(trx, {
+              root: { type: "job", id: root.id },
+              source: "Sync",
+              message: "Moved to the published assembly instruction",
+              summary: { op: "sync", assemblyInstructionId: id },
+              userId,
+              companyId
+            });
+          }
+          await trx
+            .updateTable("jobOperation")
+            .set({ assemblyInstructionId: id })
+            .where("companyId", "=", companyId)
+            .where("id", "in", staleOpIds)
+            .execute();
+          if (remap.size > 0) {
+            const pairs = sql.join(
+              [...remap].map(
+                ([oldStepId, newStepId]) => sql`(${oldStepId}, ${newStepId})`
+              )
+            );
+            await sql`
+              UPDATE "jobOperationStep" AS s
+              SET "assemblyInstructionStepId" = r."newStepId"
+              FROM (VALUES ${pairs}) AS r("oldStepId", "newStepId")
+              WHERE s."assemblyInstructionStepId" = r."oldStepId"
+                AND s."companyId" = ${companyId}
+                AND s."operationId" = ANY(${staleOpIds})
+            `.execute(trx);
+          }
         });
+      } catch (error) {
+        return {
+          data: null,
+          error: {
+            name: "PostgrestError",
+            code: "",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Failed to repoint job operations",
+            details: "",
+            hint: ""
+          } as PostgrestError
+        };
       }
 
       // Reconcile added/deleted steps. Marker-matched steps UPDATE in place, so
@@ -11693,13 +11562,23 @@ export async function syncAssemblyInstructionToOperation(
           .onRef("job.id", "=", "jobOperation.jobId")
           .onRef("job.companyId", "=", "jobOperation.companyId")
       )
-      .select(["jobOperation.id", "job.status"])
+      .select(["jobOperation.id", "jobOperation.jobMakeMethodId", "job.status"])
       .where("jobOperation.id", "=", operationId)
       .where("jobOperation.companyId", "=", companyId)
       .executeTakeFirst();
     if (!operation) throw new Error("Operation not found");
     if (isJobLocked(operation.status)) {
       throw new Error("This job is locked — steps can't be synced to it");
+    }
+    if (operation.jobMakeMethodId) {
+      await stampMethodRevision(trx, {
+        root: { type: "job", id: operation.jobMakeMethodId },
+        source: "Sync",
+        message: "Synced the assembly instruction",
+        summary: { op: "sync", operationId, assemblyInstructionId },
+        userId,
+        companyId
+      });
     }
 
     const instruction = await trx
@@ -16847,6 +16726,7 @@ async function copyStepSlides(
       // A raw array reaches Postgres as an array literal: `[]` was stored as
       // the jsonb object `{}`, and a slide with pins failed the insert.
       annotations: toJson(sl.annotations ?? []),
+      lineageId: sl.lineageId,
       companyId,
       createdBy: userId
     }))
@@ -16857,6 +16737,193 @@ async function copyStepSlides(
       .insertInto(targetTable as any)
       .values(rows as any)
       .execute();
+  }
+  // A step copied twice into one level gives its slides twice.
+  const sources = steps.map((step) => step.sourceStepId);
+  if (new Set(sources).size < sources.length) {
+    const target = targetTable.replace(
+      "OperationStepSlide",
+      ""
+    ) as LineageTarget;
+    await freshenRepeatedLineage(trx, target, "slide", {
+      parentIds: steps.map((step) => step.stepId),
+      companyId
+    });
+  }
+}
+
+/**
+ * Records a copy into a method as one commit of its tree root, in the copy's
+ * transaction: an editor holding the old revision then gets a conflict.
+ */
+async function stampCopy(
+  trx: Transaction<KyselyDatabase>,
+  root: MethodRoot,
+  source: { type: string; id: string },
+  companyId: string,
+  userId: string
+) {
+  await stampMethodRevision(trx, {
+    root,
+    source: "Copy",
+    message: `Copied (${source.type})`,
+    summary: { op: "copy", source },
+    userId,
+    companyId
+  });
+}
+
+/**
+ * Records a bulk write to a job's method (a sync, a rework) as one commit of
+ * its root, in the writer's transaction. Call it first: every method writer
+ * locks the root before the rows.
+ */
+async function stampJobMethod(
+  trx: Transaction<KyselyDatabase>,
+  jobId: string,
+  input: { message: string; summary: Record<string, unknown> } & {
+    companyId: string;
+    userId: string;
+  }
+) {
+  const root = await trx
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", jobId)
+    .where("parentMaterialId", "is", null)
+    .where("companyId", "=", input.companyId)
+    .executeTakeFirst();
+  if (!root) return;
+  await stampMethodRevision(trx, {
+    root: { type: "job", id: root.id },
+    source: "Sync",
+    ...input
+  });
+}
+
+type LineageTarget = "job" | "quote" | "method";
+
+const LINEAGE_LEVEL = {
+  job: "jobMakeMethodId",
+  quote: "quoteMakeMethodId",
+  method: "makeMethodId"
+} as const;
+
+/**
+ * Copied rows keep their source's lineage, but a lineage names one row per
+ * method level: when a copy puts the same source row into one level twice (a
+ * configured bill of process naming an operation twice), the later copies
+ * drop it and take a fresh one from the column default.
+ */
+function uniqueLineage<T extends { lineageId?: string | null }>(
+  rows: T[],
+  level: (row: T) => unknown
+): T[] {
+  const seen = new Set<string>();
+  return rows.map((row) => {
+    if (!row.lineageId) return row;
+    const key = `${String(level(row))}\u0000${row.lineageId}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      return row;
+    }
+    const { lineageId: _lineageId, ...rest } = row;
+    return rest as T;
+  });
+}
+
+/**
+ * The child-row twin of `uniqueLineage`, run after the insert because a
+ * child's level is its operation's: within each level the first copy (by
+ * operation order) keeps a repeated lineage and the others get a fresh one.
+ * One statement for every operation (`parentIds`; a slide's are steps).
+ */
+async function freshenRepeatedLineage(
+  trx: Transaction<KyselyDatabase>,
+  target: LineageTarget,
+  entity: "step" | "parameter" | "tool" | "slide",
+  args: { parentIds: string[]; companyId: string }
+) {
+  if (args.parentIds.length === 0) return;
+  const table = sql.table(
+    `${target}Operation${entity === "slide" ? "StepSlide" : entity[0]!.toUpperCase() + entity.slice(1)}`
+  );
+  const operation = sql.table(`${target}Operation`);
+  const parent =
+    entity === "slide"
+      ? sql`JOIN ${sql.table(`${target}OperationStep`)} s ON s.id = c."stepId"
+          JOIN ${operation} o ON o.id = s."operationId"
+          WHERE c."stepId"`
+      : sql`JOIN ${operation} o ON o.id = c."operationId" WHERE c."operationId"`;
+  await sql`
+    UPDATE ${table} AS t SET "lineageId" = id('lin')
+    FROM (
+      SELECT c.id, row_number() OVER (
+        PARTITION BY ${sql.ref(`o.${LINEAGE_LEVEL[target]}`)}, c."lineageId"
+        ORDER BY o."order", o.id, c.id
+      ) AS rn
+      FROM ${table} c ${parent} IN (${sql.join(args.parentIds)})
+        AND c."companyId" = ${args.companyId}
+    ) d
+    WHERE t.id = d.id AND d.rn > 1 AND t."companyId" = ${args.companyId}
+  `.execute(trx);
+}
+
+/** Repeated lineage ids among rows, the cue to run `freshenRepeatedLineage`. */
+function hasRepeatedLineage(rows: Record<string, unknown>[]) {
+  const ids = rows.map((row) => row.lineageId).filter(Boolean);
+  return new Set(ids).size < ids.length;
+}
+
+/**
+ * Copies the kit parts' points of use from each source level to its copy
+ * (`levels`: source level id, target level id). The kit line and the step
+ * pair by lineage, so a use whose line or step was not copied is dropped.
+ * One statement for every level.
+ */
+async function copyMaterialUses(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: LineageTarget;
+    target: LineageTarget;
+    levels: [string, string][];
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { source, target, companyId, userId } = args;
+  if (args.levels.length === 0) return;
+  const sourceLevel = sql.ref(LINEAGE_LEVEL[source]);
+  const targetLevel = sql.ref(LINEAGE_LEVEL[target]);
+  // A method correction's rows are a level of their own.
+  const sourceRouting =
+    source === "method" ? sql`AND sm."methodCorrectionId" IS NULL` : sql``;
+  const targetRouting =
+    target === "method"
+      ? sql`AND tm."methodCorrectionId" IS NULL AND tro."methodCorrectionId" IS NULL`
+      : sql``;
+  for (const levels of chunked(args.levels)) {
+    await sql`
+      INSERT INTO ${sql.table(`${target}MaterialUse`)}
+        ("kitMaterialId", "itemId", ${sql.ref(`${target}OperationStepId`)}, "quantity", "companyId", "createdBy")
+      SELECT tm.id, u."itemId", ts.id, u."quantity", ${companyId}, ${userId}
+      FROM (VALUES ${sql.join(
+        levels.map(([from, to]) => sql`(${from}::text, ${to}::text)`)
+      )}) AS v("sourceLevel", "targetLevel")
+      JOIN ${sql.table(`${source}Material`)} sm
+        ON sm.${sourceLevel} = v."sourceLevel" AND sm."companyId" = ${companyId} ${sourceRouting}
+      JOIN ${sql.table(`${source}MaterialUse`)} u ON u."kitMaterialId" = sm.id
+      JOIN ${sql.table(`${source}OperationStep`)} ss ON ss.id = u.${sql.ref(`${source}OperationStepId`)}
+      JOIN ${sql.table(`${target}Material`)} tm
+        ON tm.${targetLevel} = v."targetLevel" AND tm."lineageId" = sm."lineageId"
+        AND tm."companyId" = ${companyId}
+      JOIN ${sql.table(`${target}Operation`)} tro
+        ON tro.${targetLevel} = v."targetLevel" AND tro."companyId" = ${companyId}
+      JOIN ${sql.table(`${target}OperationStep`)} ts
+        ON ts."operationId" = tro.id AND ts."lineageId" = ss."lineageId"
+      WHERE true ${targetRouting}
+      ON CONFLICT DO NOTHING
+    `.execute(trx);
   }
 }
 
@@ -16978,6 +17045,18 @@ async function insertOperationChildren(
       .insertInto(table("ToolStep"))
       .values(rows as never)
       .execute();
+  }
+  const copied: ["parameter" | "step" | "tool", Record<string, unknown>[]][] = [
+    ["parameter", children.parameters],
+    ["step", stepRows],
+    ["tool", toolRows]
+  ];
+  for (const [entity, rows] of copied) {
+    if (!hasRepeatedLineage(rows)) continue;
+    await freshenRepeatedLineage(trx, target, entity, {
+      parentIds: [...new Set(rows.map((row) => row.operationId as string))],
+      companyId
+    });
   }
   return stepMap;
 }
@@ -18562,6 +18641,17 @@ async function saveBackMethod(
         .where("id", "in", targets.methods)
         .where("companyId", "=", companyId)
         .execute();
+      // Each item's method is a root of its own: one commit each, taken in
+      // the id order of the locks above.
+      for (const id of [...targets.methods].sort()) {
+        await stampCopy(
+          trx,
+          { type: "make", id },
+          { type: args.type, id: args.sourceId },
+          companyId,
+          userId
+        );
+      }
       if (parts.billOfMaterial) {
         await trx
           .deleteFrom("methodMaterial")
@@ -18694,7 +18784,10 @@ async function insertQuoteMaterials(
       quantity: link.quantity
     }))
   );
-  const rows = lines.map(({ __stepLinks: _links, ...row }) => row);
+  const rows = uniqueLineage(
+    lines.map(({ __stepLinks: _links, ...row }) => row),
+    (row) => row.quoteMakeMethodId
+  );
   for (const chunk of chunked(rows)) {
     await trx.insertInto("quoteMaterial").values(chunk).execute();
   }
@@ -18955,6 +19048,13 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "make", id: targetMakeMethod.data.id! },
+          { type, id: sourceMakeMethod.data.id! },
+          companyId,
+          userId
+        );
         // The target keeps its own corrections; their result mappings go with
         // the steps the delete below removes, so keep them to put back.
         const correctionMappings = parts.billOfProcess
@@ -19052,6 +19152,7 @@ export async function getMethod(
                 ...methodOperationTool.map((tool) => ({
                   row: {
                     toolId: tool.toolId,
+                    lineageId: tool.lineageId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
@@ -19074,6 +19175,7 @@ export async function getMethod(
                   ...methodOperationParameter.map((param) => ({
                     operationId: operationId!,
                     key: param.key,
+                    lineageId: param.lineageId,
                     value: param.value,
                     companyId,
                     createdBy: userId
@@ -19162,6 +19264,13 @@ export async function getMethod(
             companyId
           });
         }
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "method",
+          levels: [[sourceMakeMethod.data.id!, targetMakeMethod.data.id!]],
+          companyId,
+          userId
+        });
       });
 
       break;
@@ -19494,6 +19603,13 @@ export async function getMethod(
       }, {});
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "job", id: jobMakeMethod.id },
+          { type, id: makeMethodId },
+          companyId,
+          userId
+        );
         const insertedJobMaterialIds: string[] = [];
         if (isConfigured) {
           await trx
@@ -19601,11 +19717,17 @@ export async function getMethod(
         const deferredJobMaterialSteps: Database["public"]["Tables"]["jobMaterialStep"]["Insert"][] =
           [];
 
+        // Source level -> copy, for the kit parts' points of use.
+        const copiedLevels: [string, string][] = [];
         async function traverseMethod(
           node: MethodTreeItem,
           parentJobMakeMethodId: string | null,
           parentEstimatedQuantity: number
         ) {
+          copiedLevels.push([
+            node.data.materialMakeMethodId,
+            parentJobMakeMethodId!
+          ]);
           // The tree handed to us is not necessarily the one prefetched up
           // front: a made-component supersession swap re-enters here on the
           // SUCCESSOR's tree (swapMadeSubAssembly). Covering it at the entry
@@ -19772,6 +19894,7 @@ export async function getMethod(
                 // Carry the Assembly → BOP sync link so the MES can drive the
                 // animated instruction player on jobs made from a synced method.
                 assemblyInstructionId: op.assemblyInstructionId,
+                lineageId: op.lineageId,
                 inspectionDocumentId: op.inspectionDocumentId,
                 operationSupplierProcessId: op.operationSupplierProcessId,
                 ...getOutsideOperationRates(
@@ -19825,7 +19948,10 @@ export async function getMethod(
             }
 
             if (jobOperationsInserts?.length > 0) {
-              const operationRows = jobOperationsInserts;
+              const operationRows = uniqueLineage(
+                jobOperationsInserts,
+                (row) => row.jobMakeMethodId
+              );
               const operationIds = (
                 await newIds(trx, "jo", operationRows.length)
               ).map((id) => ({ id }));
@@ -19874,6 +20000,7 @@ export async function getMethod(
                         methodOperationParameter.map(async (param) => ({
                           operationId,
                           key: param.key,
+                          lineageId: param.lineageId,
                           value: await getConfiguredValue({
                             id: operation.id,
                             field: `parameter:${param.id}:value`,
@@ -19965,6 +20092,7 @@ export async function getMethod(
                       ...toolsToCopy.map((tool) => ({
                         row: {
                           toolId: tool.toolId,
+                          lineageId: tool.lineageId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
@@ -20181,6 +20309,7 @@ export async function getMethod(
                 // Transient (Phase 2, many-to-many): the part ↔ step links (with their
                 // per-step quantity), remapped onto the job's steps. Stripped before
                 // insert; used to build jobMaterialStep rows.
+                lineageId: child.data.lineageId ?? undefined,
                 __stepLinks: remapStepLinks(
                   (
                     child.data as {
@@ -20319,15 +20448,18 @@ export async function getMethod(
               await trx
                 .insertInto("jobMaterial")
                 .values(
-                  madeMaterialsWithIds.map((m) => {
-                    const { __stepLinks, ...rest } = m as typeof m & {
-                      __stepLinks?: {
-                        stepId: string;
-                        quantity: number | null;
-                      }[];
-                    };
-                    return rest;
-                  })
+                  uniqueLineage(
+                    madeMaterialsWithIds.map((m) => {
+                      const { __stepLinks, ...rest } = m as typeof m & {
+                        __stepLinks?: {
+                          stepId: string;
+                          quantity: number | null;
+                        }[];
+                      };
+                      return rest;
+                    }),
+                    (row) => row.jobMakeMethodId
+                  )
                 )
                 .execute();
 
@@ -20467,6 +20599,13 @@ export async function getMethod(
           deferredJobMaterials,
           deferredJobMaterialSteps
         );
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "job",
+          levels: copiedLevels,
+          companyId,
+          userId
+        });
 
         await linkAssemblyStepMaterialsForJobOperations(
           trx,
@@ -20602,6 +20741,13 @@ export async function getMethod(
       }, {});
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "job", id: jobMakeMethod.data.id },
+          { type, id: makeMethod.data.id! },
+          companyId,
+          userId
+        );
         await itemDefaults.load(
           trx,
           treeItemIds(methodTree, supersessionRedirect)
@@ -20655,11 +20801,17 @@ export async function getMethod(
         const deferredJobMaterialSteps: Database["public"]["Tables"]["jobMaterialStep"]["Insert"][] =
           [];
 
+        // Source level -> copy, for the kit parts' points of use.
+        const copiedLevels: [string, string][] = [];
         async function traverseMethod(
           node: MethodTreeItem,
           parentJobMakeMethodId: string | null,
           nodeParentEstimatedQuantity: number
         ) {
+          copiedLevels.push([
+            node.data.materialMakeMethodId,
+            parentJobMakeMethodId!
+          ]);
           // Calculate target and estimated quantities for this node
           const targetQuantity = node.data.isRoot
             ? nodeParentEstimatedQuantity
@@ -20713,6 +20865,7 @@ export async function getMethod(
               // Carry the Assembly → BOP sync link so the MES can drive the
               // animated instruction player on jobs made from a synced method.
               assemblyInstructionId: op.assemblyInstructionId,
+              lineageId: op.lineageId,
               inspectionDocumentId: op.inspectionDocumentId,
               operationUnitCost: op.operationUnitCost ?? 0,
               operationSupplierProcessId: op.operationSupplierProcessId,
@@ -20737,7 +20890,10 @@ export async function getMethod(
 
           if (parts.billOfProcess) {
             if (jobOperationsInserts?.length > 0) {
-              const operationRows = jobOperationsInserts;
+              const operationRows = uniqueLineage(
+                jobOperationsInserts,
+                (row) => row.jobMakeMethodId
+              );
               const operationIds = (
                 await newIds(trx, "jo", operationRows.length)
               ).map((id) => ({ id }));
@@ -20788,6 +20944,7 @@ export async function getMethod(
                         ...methodOperationParameter.map((param) => ({
                           operationId,
                           key: param.key,
+                          lineageId: param.lineageId,
                           value: param.value,
                           companyId,
                           createdBy: userId
@@ -20856,6 +21013,7 @@ export async function getMethod(
                       ...toolsToCopy.map((tool) => ({
                         row: {
                           toolId: tool.toolId,
+                          lineageId: tool.lineageId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
@@ -20989,6 +21147,7 @@ export async function getMethod(
                 // Transient (Phase 2, many-to-many): the part ↔ step links (with their
                 // per-step quantity), remapped onto the job's steps. Stripped before
                 // insert; used to build jobMaterialStep rows.
+                lineageId: child.data.lineageId ?? undefined,
                 __stepLinks: remapStepLinks(
                   (
                     child.data as {
@@ -21077,15 +21236,18 @@ export async function getMethod(
               await trx
                 .insertInto("jobMaterial")
                 .values(
-                  madeMaterialsWithIds.map((m) => {
-                    const { __stepLinks, ...rest } = m as typeof m & {
-                      __stepLinks?: {
-                        stepId: string;
-                        quantity: number | null;
-                      }[];
-                    };
-                    return rest;
-                  })
+                  uniqueLineage(
+                    madeMaterialsWithIds.map((m) => {
+                      const { __stepLinks, ...rest } = m as typeof m & {
+                        __stepLinks?: {
+                          stepId: string;
+                          quantity: number | null;
+                        }[];
+                      };
+                      return rest;
+                    }),
+                    (row) => row.jobMakeMethodId
+                  )
                 )
                 .execute();
 
@@ -21228,6 +21390,13 @@ export async function getMethod(
           deferredJobMaterials,
           deferredJobMaterialSteps
         );
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "job",
+          levels: copiedLevels,
+          companyId,
+          userId
+        });
 
         await linkAssemblyStepMaterialsForJobOperations(
           trx,
@@ -21368,6 +21537,13 @@ export async function getMethod(
       );
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "quote", id: quoteMakeMethod.data!.id },
+          { type, id: makeMethod.data.id! },
+          companyId,
+          userId
+        );
         if (isConfigured) {
           await trx
             .updateTable("quoteLine")
@@ -21463,10 +21639,16 @@ export async function getMethod(
         // - quoteMakeMethod
         // - quoteMakeMethodOperation
         // - quoteMakeMethodMaterial
+        // Source level -> copy, for the kit parts' points of use.
+        const copiedLevels: [string, string][] = [];
         async function traverseMethod(
           node: MethodTreeItem,
           parentQuoteMakeMethodId: string | null
         ) {
+          copiedLevels.push([
+            node.data.materialMakeMethodId,
+            parentQuoteMakeMethodId!
+          ]);
           getMethodLogger.debug("Traversing a method node", {
             isRoot: node.data.isRoot,
             itemId: node.data.itemId,
@@ -21598,6 +21780,7 @@ export async function getMethod(
                 processId,
                 procedureId,
                 assemblyInstructionId: op.assemblyInstructionId,
+                lineageId: op.lineageId,
                 inspectionDocumentId: op.inspectionDocumentId,
                 workCenterId,
                 description,
@@ -21660,7 +21843,10 @@ export async function getMethod(
             }
 
             if (quoteOperationsInserts?.length > 0) {
-              const operationRows = quoteOperationsInserts;
+              const operationRows = uniqueLineage(
+                quoteOperationsInserts,
+                (row) => row.quoteMakeMethodId
+              );
               const operationIds = (
                 await newIds(trx, "qo", operationRows.length)
               ).map((id) => ({ id }));
@@ -21695,6 +21881,7 @@ export async function getMethod(
                       ...methodOperationTool.map((tool) => ({
                         row: {
                           toolId: tool.toolId,
+                          lineageId: tool.lineageId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
@@ -21717,6 +21904,7 @@ export async function getMethod(
                         methodOperationParameter.map(async (param) => ({
                           operationId,
                           key: param.key,
+                          lineageId: param.lineageId,
                           value: await getConfiguredValue({
                             id: operation.id,
                             field: `parameter:${param.id}:value`,
@@ -21894,6 +22082,7 @@ export async function getMethod(
                 companyId,
                 createdBy: userId,
                 customFields: {},
+                lineageId: child.data.lineageId ?? undefined,
                 __stepLinks: remapStepLinks(
                   child.data.methodOperationStepIds as Parameters<
                     typeof remapStepLinks
@@ -22047,6 +22236,13 @@ export async function getMethod(
         >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data!.id);
         await insertQuoteMaterials(trx, deferredQuoteMaterials);
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "quote",
+          levels: copiedLevels,
+          companyId,
+          userId
+        });
       });
 
       await calculateQuoteLinePrices(
@@ -22128,6 +22324,13 @@ export async function getMethod(
       }, {});
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "quote", id: quoteMakeMethod.data.id },
+          { type, id: makeMethod.data.id! },
+          companyId,
+          userId
+        );
         // Delete existing quoteMakeMethodOperation, quoteMakeMethodMaterial
         await Promise.all([
           parts.billOfMaterial
@@ -22202,10 +22405,16 @@ export async function getMethod(
         // - quoteMakeMethod
         // - quoteMakeMethodOperation
         // - quoteMakeMethodMaterial
+        // Source level -> copy, for the kit parts' points of use.
+        const copiedLevels: [string, string][] = [];
         async function traverseMethod(
           node: MethodTreeItem,
           parentQuoteMakeMethodId: string | null
         ) {
+          copiedLevels.push([
+            node.data.materialMakeMethodId,
+            parentQuoteMakeMethodId!
+          ]);
           const relatedOperations = {
             data: treeOperations.get(node.data.materialMakeMethodId) ?? []
           };
@@ -22218,6 +22427,7 @@ export async function getMethod(
               processId: op.processId,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
+              lineageId: op.lineageId,
               inspectionDocumentId: op.inspectionDocumentId,
               workCenterId: op.workCenterId,
               description: op.description,
@@ -22253,7 +22463,10 @@ export async function getMethod(
 
           if (parts.billOfProcess) {
             if (quoteOperationInserts?.length > 0) {
-              const operationRows = quoteOperationInserts;
+              const operationRows = uniqueLineage(
+                quoteOperationInserts,
+                (row) => row.quoteMakeMethodId
+              );
               const operationIds = (
                 await newIds(trx, "qo", operationRows.length)
               ).map((id) => ({ id }));
@@ -22290,6 +22503,7 @@ export async function getMethod(
                       ...methodOperationTool.map((tool) => ({
                         row: {
                           toolId: tool.toolId,
+                          lineageId: tool.lineageId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
@@ -22312,6 +22526,7 @@ export async function getMethod(
                         ...methodOperationParameter.map((param) => ({
                           operationId,
                           key: param.key,
+                          lineageId: param.lineageId,
                           value: param.value,
                           companyId,
                           createdBy: userId
@@ -22397,6 +22612,7 @@ export async function getMethod(
               companyId,
               createdBy: userId,
               customFields: {},
+              lineageId: child.data.lineageId ?? undefined,
               __stepLinks: remapStepLinks(
                 child.data.methodOperationStepIds as Parameters<
                   typeof remapStepLinks
@@ -22482,6 +22698,13 @@ export async function getMethod(
         >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data.id);
         await insertQuoteMaterials(trx, deferredQuoteMaterials);
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "quote",
+          levels: copiedLevels,
+          companyId,
+          userId
+        });
       });
       break;
     }
@@ -22724,6 +22947,13 @@ export async function getMethod(
       const sourceOperationIdToJobOperationId: Record<string, string> = {};
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "job", id: targetJobMakeMethod.data.id },
+          { type, id: sourceJobMakeMethod.data.id },
+          companyId,
+          userId
+        );
         await itemDefaults.load(
           trx,
           treeItemIds(jobMethodTree, supersessionRedirect)
@@ -22893,6 +23123,7 @@ export async function getMethod(
               }
 
               jobMaterialInserts.push({
+                lineageId: child.data.lineageId ?? undefined,
                 id: newMaterialId,
                 jobId: targetJobId,
                 itemId,
@@ -23025,6 +23256,7 @@ export async function getMethod(
                 // Carry the Assembly → BOP sync link so the MES can drive the
                 // animated instruction player on the copied job.
                 assemblyInstructionId: op.assemblyInstructionId,
+                lineageId: op.lineageId,
                 inspectionDocumentId: op.inspectionDocumentId,
                 operationSupplierProcessId: op.operationSupplierProcessId,
                 operationMinimumCost: op.operationMinimumCost ?? 0,
@@ -23044,7 +23276,10 @@ export async function getMethod(
             });
 
           if (jobOperationInserts.length > 0) {
-            const operationRows = jobOperationInserts;
+            const operationRows = uniqueLineage(
+              jobOperationInserts,
+              (row) => row.jobMakeMethodId
+            );
             const operationIds = (
               await newIds(trx, "jo", operationRows.length)
             ).map((id) => ({ id }));
@@ -23092,6 +23327,7 @@ export async function getMethod(
                       ...jobOperationParameter.map((param) => ({
                         operationId,
                         key: param.key,
+                        lineageId: param.lineageId,
                         value: param.value,
                         companyId,
                         createdBy: userId
@@ -23136,6 +23372,7 @@ export async function getMethod(
                       photoCaptures: step.photoCaptures,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
+                      lineageId: step.lineageId,
                       companyId,
                       createdBy: userId
                     }));
@@ -23162,6 +23399,7 @@ export async function getMethod(
                     ...toolsToCopy.map((tool) => ({
                       row: {
                         toolId: tool.toolId,
+                        lineageId: tool.lineageId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
@@ -23269,6 +23507,17 @@ export async function getMethod(
           }
         }
 
+        await copyMaterialUses(trx, {
+          source: "job",
+          target: "job",
+          levels: [
+            [sourceJobMakeMethod.data.id, targetJobMakeMethod.data.id],
+            ...Object.entries(sourceMakeMethodIdToJobMakeMethodId)
+          ],
+          companyId,
+          userId
+        });
+
         // Materials were inserted before operations in this direction, so the
         // assembly material ↔ step links can flush immediately.
         await linkAssemblyStepMaterialsForJobOperations(
@@ -23352,6 +23601,13 @@ export async function getMethod(
       // A new version inserts its header in a transaction and copies inside
       // it, so a failed copy leaves no empty version behind.
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "make", id: targetMakeMethod.data.id },
+          { type, id: sourceMakeMethod.data.id },
+          companyId,
+          userId
+        );
         // Source routing step id -> copy, for the corrections' result mappings.
         let routingStepIdMap: Record<string, string> = {};
         // The lines about to be replaced, whose configuration rules go with them.
@@ -23460,6 +23716,7 @@ export async function getMethod(
                 ...methodOperationTool.map((tool) => ({
                   row: {
                     toolId: tool.toolId,
+                    lineageId: tool.lineageId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
@@ -23482,6 +23739,7 @@ export async function getMethod(
                   ...methodOperationParameter.map((param) => ({
                     operationId: operationId!,
                     key: param.key,
+                    lineageId: param.lineageId,
                     value: param.value,
                     companyId,
                     createdBy: userId
@@ -23576,6 +23834,13 @@ export async function getMethod(
             stepIdMap: routingStepIdMap
           });
         }
+        await copyMaterialUses(trx, {
+          source: "method",
+          target: "method",
+          levels: [[sourceMakeMethod.data.id, targetMakeMethod.data.id]],
+          companyId,
+          userId
+        });
 
         await copyConfigurationRules(trx, {
           sourceItemId: sourceMakeMethod.data.itemId,
@@ -23660,6 +23925,16 @@ export async function getMethod(
       const existingSteps = operation.data?.jobOperationStep ?? [];
 
       await withTransaction(db, async (trx) => {
+        const jobMakeMethodId = operation.data?.jobMakeMethodId;
+        if (jobMakeMethodId) {
+          await stampCopy(
+            trx,
+            { type: "job", id: jobMakeMethodId },
+            { type, id: procedureId },
+            companyId,
+            userId
+          );
+        }
         // Update or delete existing attributes
         for (const existingStep of existingSteps) {
           const matchingProcedureStep = procedure.data.procedureStep.find(
@@ -23869,6 +24144,13 @@ export async function getMethod(
       > = {};
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "job", id: jobMakeMethod.data.id },
+          { type, id: quoteMakeMethod.data.id },
+          companyId,
+          userId
+        );
         await itemDefaults.load(
           trx,
           treeItemIds(quoteMethodTree, supersessionRedirect)
@@ -24040,6 +24322,7 @@ export async function getMethod(
               }
 
               jobMaterialInserts.push({
+                lineageId: child.data.lineageId ?? undefined,
                 id: newMaterialId,
                 jobId,
                 itemId,
@@ -24180,6 +24463,7 @@ export async function getMethod(
                 // Carry the Assembly → BOP sync link so the MES can drive the
                 // animated instruction player on jobs made from a synced method.
                 assemblyInstructionId: op.assemblyInstructionId,
+                lineageId: op.lineageId,
                 inspectionDocumentId: op.inspectionDocumentId,
                 operationSupplierProcessId: op.operationSupplierProcessId,
                 operationMinimumCost: op.operationMinimumCost ?? 0,
@@ -24199,7 +24483,10 @@ export async function getMethod(
             });
 
           if (jobOperationInserts.length > 0) {
-            const operationRows = jobOperationInserts;
+            const operationRows = uniqueLineage(
+              jobOperationInserts,
+              (row) => row.jobMakeMethodId
+            );
             const operationIds = (
               await newIds(trx, "jo", operationRows.length)
             ).map((id) => ({ id }));
@@ -24236,6 +24523,7 @@ export async function getMethod(
                     ...quoteOperationTool.map((tool) => ({
                       row: {
                         toolId: tool.toolId,
+                        lineageId: tool.lineageId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
@@ -24265,6 +24553,7 @@ export async function getMethod(
                       ...quoteOperationParameter.map((param) => ({
                         operationId,
                         key: param.key,
+                        lineageId: param.lineageId,
                         value: param.value,
                         companyId,
                         createdBy: userId
@@ -24345,6 +24634,17 @@ export async function getMethod(
             userId
           });
         } // end if (parts.billOfProcess)
+
+        await copyMaterialUses(trx, {
+          source: "quote",
+          target: "job",
+          levels: [
+            [quoteMakeMethod.data.id, jobMakeMethod.data.id],
+            ...Object.entries(quoteMakeMethodIdToJobMakeMethodId)
+          ],
+          companyId,
+          userId
+        });
 
         // Materials were inserted before operations in this direction, so the
         // assembly material ↔ step links can flush immediately.
@@ -24474,6 +24774,13 @@ export async function getMethod(
       const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> = {};
 
       await withTransaction(db, async (trx) => {
+        await stampCopy(
+          trx,
+          { type: "quote", id: targetQuoteMakeMethod.data.id },
+          { type, id: sourceQuoteMakeMethod.data.id },
+          companyId,
+          userId
+        );
         // Delete existing quoteMakeMethods, quoteMaterials, and quoteOperations for this quote line
         await Promise.all([
           parts.billOfMaterial
@@ -24536,6 +24843,7 @@ export async function getMethod(
               quoteMaterialIdToQuoteMaterialId[child.id] = newMaterialId;
 
               quoteMaterialInserts.push({
+                lineageId: child.data.lineageId ?? undefined,
                 id: newMaterialId,
                 quoteId: targetQuoteId,
                 quoteLineId: targetQuoteLineId,
@@ -24613,6 +24921,7 @@ export async function getMethod(
               processId: op.processId,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
+              lineageId: op.lineageId,
               inspectionDocumentId: op.inspectionDocumentId,
               workCenterId: op.workCenterId,
               description: op.description,
@@ -24642,7 +24951,10 @@ export async function getMethod(
             }));
 
           if (quoteOperationInserts.length > 0) {
-            const operationRows = quoteOperationInserts;
+            const operationRows = uniqueLineage(
+              quoteOperationInserts,
+              (row) => row.quoteMakeMethodId
+            );
             const operationIds = (
               await newIds(trx, "qo", operationRows.length)
             ).map((id) => ({ id }));
@@ -24677,6 +24989,7 @@ export async function getMethod(
                     ...quoteOperationTool.map((tool) => ({
                       row: {
                         toolId: tool.toolId,
+                        lineageId: tool.lineageId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
@@ -24698,6 +25011,7 @@ export async function getMethod(
                     ...quoteOperationParameter.map((param) => ({
                       operationId,
                       key: param.key,
+                      lineageId: param.lineageId,
                       value: param.value,
                       companyId,
                       createdBy: userId
@@ -24755,6 +25069,16 @@ export async function getMethod(
             });
           }
         } // end if (parts.billOfProcess)
+        await copyMaterialUses(trx, {
+          source: "quote",
+          target: "quote",
+          levels: [
+            [sourceQuoteMakeMethod.data.id, targetQuoteMakeMethod.data.id],
+            ...Object.entries(quoteMakeMethodIdToQuoteMakeMethodId)
+          ],
+          companyId,
+          userId
+        });
       });
 
       await calculateQuoteLinePrices(
@@ -25010,6 +25334,8 @@ export async function getMethod(
       });
 
       await withTransaction(db, async (trx) => {
+        // Source level -> copy, over every line, for the points of use.
+        const copiedLevels: [string, string][] = [];
         for await (const [oldLineId, newLineId] of Object.entries(
           oldLineToNewLineMap
         )) {
@@ -25083,6 +25409,13 @@ export async function getMethod(
           ) {
             throw new Error("Failed to source quote data");
           }
+          await stampCopy(
+            trx,
+            { type: "quote", id: targetQuoteMakeMethod.data.id },
+            { type, id: sourceQuoteMakeMethod.data.id },
+            companyId,
+            userId
+          );
 
           const [quoteMethodTrees] = await Promise.all([
             getQuoteMethodTree(trx, sourceQuoteMakeMethod.data.id)
@@ -25124,6 +25457,7 @@ export async function getMethod(
                 quoteMaterialIdToQuoteMaterialId[child.id] = newMaterialId;
 
                 quoteMaterialInserts.push({
+                  lineageId: child.data.lineageId ?? undefined,
                   id: newMaterialId,
                   quoteId: newQuoteId,
                   quoteLineId: newLineId,
@@ -25202,6 +25536,7 @@ export async function getMethod(
               processId: op.processId,
               procedureId: op.procedureId,
               assemblyInstructionId: op.assemblyInstructionId,
+              lineageId: op.lineageId,
               inspectionDocumentId: op.inspectionDocumentId,
               workCenterId: op.workCenterId,
               description: op.description,
@@ -25229,7 +25564,10 @@ export async function getMethod(
             }));
 
           if (quoteOperationInserts.length > 0) {
-            const operationRows = quoteOperationInserts;
+            const operationRows = uniqueLineage(
+              quoteOperationInserts,
+              (row) => row.quoteMakeMethodId
+            );
             const operationIds = (
               await newIds(trx, "qo", operationRows.length)
             ).map((id) => ({ id }));
@@ -25263,6 +25601,7 @@ export async function getMethod(
                     ...quoteOperationTool.map((tool) => ({
                       row: {
                         toolId: tool.toolId,
+                        lineageId: tool.lineageId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
@@ -25283,6 +25622,7 @@ export async function getMethod(
                     ...quoteOperationParameter.map((param) => ({
                       operationId,
                       key: param.key,
+                      lineageId: param.lineageId,
                       value: param.value,
                       companyId,
                       createdBy: userId
@@ -25338,7 +25678,18 @@ export async function getMethod(
               companyId
             });
           }
+          copiedLevels.push(
+            [sourceQuoteMakeMethod.data.id, targetQuoteMakeMethod.data.id],
+            ...Object.entries(quoteMakeMethodIdToQuoteMakeMethodId)
+          );
         }
+        await copyMaterialUses(trx, {
+          source: "quote",
+          target: "quote",
+          levels: copiedLevels,
+          companyId,
+          userId
+        });
       });
       if (newQuoteId) {
         return { success: true, newQuoteId } as GetMethodResult;
@@ -25357,7 +25708,8 @@ type Method =
 
 type MethodTreeItem = {
   id: string;
-  data: Method;
+  /** `lineageId` is the BOM line's, which its copies keep. */
+  data: Method & { lineageId?: string | null };
   children: MethodTreeItem[];
 };
 
@@ -25366,8 +25718,9 @@ export async function getMethodTree(
   db: Kysely<KyselyDatabase>,
   makeMethodId: string
 ): Promise<{ data: MethodTreeItem[]; error: null }> {
-  const { rows } = await sql<Method>`
-    SELECT * FROM get_method_tree(${makeMethodId})
+  const { rows } = await sql<Method & { lineageId: string | null }>`
+    SELECT t.*, mm."lineageId" FROM get_method_tree(${makeMethodId}) t
+    LEFT JOIN "methodMaterial" mm ON mm.id = t."methodMaterialId"
   `.execute(db);
   return { data: getMethodTreeArrayToTree(rows), error: null };
 }
@@ -25900,7 +26253,9 @@ async function resolveJobMaterialSupersession(
   };
 }
 
-function getMethodTreeArrayToTree(items: Method[]): MethodTreeItem[] {
+function getMethodTreeArrayToTree(
+  items: MethodTreeItem["data"][]
+): MethodTreeItem[] {
   function traverseAndRenameIds(node: MethodTreeItem) {
     const clone = structuredClone(node);
     clone.id = nanoid(20);
@@ -26323,7 +26678,9 @@ async function insertDeferredJobMaterials(
 ) {
   // Chunked: a whole tree in one statement can pass Postgres' 65535 bind
   // parameters.
-  for (const chunk of chunked(materials)) {
+  for (const chunk of chunked(
+    uniqueLineage(materials, (row) => row.jobMakeMethodId)
+  )) {
     await trx.insertInto("jobMaterial").values(chunk).execute();
   }
   for (const chunk of chunked(steps)) {
@@ -28845,6 +29202,8 @@ async function cloneReworkOperations(
       .execute()
   ]);
 
+  // A rework copy sits in the same method as its source: its steps take a
+  // lineage of their own (the column default).
   const stepValues = allSteps.map(
     ({
       id: _id,
@@ -28852,6 +29211,7 @@ async function cloneReworkOperations(
       createdAt: _ca,
       updatedAt: _ua,
       updatedBy: _ub,
+      lineageId: _lineageId,
       ...step
     }) => ({
       ...step,
@@ -29041,6 +29401,12 @@ export async function triggerRework(
   });
 
   const result = await db.transaction().execute(async (trx) => {
+    await stampJobMethod(trx, body.jobId, {
+      message: "Added rework operations",
+      summary: { op: "rework", operationId: body.triggeredAtJobOperationId },
+      companyId: body.companyId,
+      userId: body.userId
+    });
     await assertUnitsOfMakeMethod(trx, {
       jobId: body.jobId,
       trackedEntityIds: body.trackedEntityIds ?? [],
@@ -29246,6 +29612,16 @@ export async function triggerCorrection(
   }
 
   const result = await db.transaction().execute(async (trx) => {
+    await stampJobMethod(trx, input.jobId, {
+      message: "Added correction operations",
+      summary: {
+        op: "correction",
+        jobCorrectionId: correction.id,
+        operationId: triggeringOperation.id
+      },
+      companyId,
+      userId
+    });
     await assertUnitsOfMakeMethod(trx, {
       jobId: input.jobId,
       trackedEntityIds,
@@ -29590,6 +29966,8 @@ async function insertCorrectionOperations(
               createdAt: _ca,
               updatedAt: _ua,
               updatedBy: _ub,
+              // A copy in the same method: a lineage of its own.
+              lineageId: _lineageId,
               ...step
             }) => ({
               ...step,

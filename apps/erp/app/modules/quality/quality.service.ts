@@ -78,6 +78,7 @@ import { generateText, Output } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
+import { stampMakeMethods } from "~/modules/items/items.service";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
 import {
@@ -4195,6 +4196,25 @@ export async function activateInspectionDocumentVersion(
         .where("companyId", "=", companyId)
         .executeTakeFirst();
       assignments = Number(movedAssignments.numUpdatedRows);
+      // Stamp first: a commit locks the method before its rows.
+      const methods = await trx
+        .selectFrom("methodOperation")
+        .select("makeMethodId")
+        .distinct()
+        .where("inspectionDocumentId", "in", otherIds)
+        .where("companyId", "=", companyId)
+        .execute();
+      await stampMakeMethods(
+        trx,
+        methods.map((m) => m.makeMethodId),
+        {
+          source: "Sync",
+          message: "Updated to the inspection document's active version",
+          summary: { op: "sync", source: "inspectionDocument", id },
+          userId,
+          companyId
+        }
+      );
       const movedOperations = await trx
         .updateTable("methodOperation")
         .set({ inspectionDocumentId: id })

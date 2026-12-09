@@ -14082,14 +14082,8 @@ msgstr "検査計画の保存に失敗しました"
 msgid "Failed to save measurement"
 msgstr "測定値の保存に失敗しました"
 
-msgid "Failed to save parts"
-msgstr "部品の保存に失敗しました"
-
 msgid "Failed to save result"
 msgstr "結果の保存に失敗しました"
-
-msgid "Failed to save slides"
-msgstr "スライドの保存に失敗しました"
 
 msgid "Failed to save the change"
 msgstr "変更の保存に失敗しました。"
@@ -14102,6 +14096,9 @@ msgstr "原価の保存に失敗しました"
 
 msgid "Failed to save the earned value"
 msgstr "獲得価値の保存に失敗しました"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "ツールの保存に失敗しました"

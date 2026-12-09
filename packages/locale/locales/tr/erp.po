@@ -14082,14 +14082,8 @@ msgstr "Kontrol planı kaydedilemedi"
 msgid "Failed to save measurement"
 msgstr "Ölçüm kaydedilemedi"
 
-msgid "Failed to save parts"
-msgstr "Parça kaydedilemedi"
-
 msgid "Failed to save result"
 msgstr "Sonuç kaydedilemedi"
-
-msgid "Failed to save slides"
-msgstr "Slayt kaydedilemedi"
 
 msgid "Failed to save the change"
 msgstr "Değişikliği kaydetme başarısız oldu"
@@ -14102,6 +14096,9 @@ msgstr "Maliyet kaydedilemedi"
 
 msgid "Failed to save the earned value"
 msgstr "Kazanılan değer kaydedilemedi"
+
+msgid "Failed to save the work instruction"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Araç kaydedilemedi"

@@ -333,6 +333,13 @@ const tiptapDocInput = (format?: "markdown" | "text") =>
 /** Text read as Markdown. */
 export const optionalTiptapDoc = tiptapDocInput();
 
+/** A work instruction: Markdown, or the editor's document (`{}` clears it). */
+export const workInstructionInput = z.union([
+  z.string(),
+  tiptapDocumentInput,
+  z.strictObject({})
+]);
+
 /**
  * Text stored as typed, for a field edited in a plain textarea that reads it
  * back with `TiptapText(…).toString()`: Markdown markers would not survive that
@@ -362,6 +369,57 @@ export const stepListValues = z
  */
 export const stepPhotoCapturesInput = jsonInput(photoCapturesSchema.optional());
 
+/**
+ * Display sizes for a step reference image, honored in the BOP editor grid and the MES
+ * operator view. Kept as a plain const tuple so both the zod enum and the UI reuse it.
+ */
+export const slideSizes = ["small", "medium", "large"] as const;
+export type SlideSize = (typeof slideSizes)[number];
+
+/**
+ * A single numbered annotation pin overlaid on a slide image. x/y are fractions (0..1) of
+ * the image box so a pin stays put at any rendered size. The pin's number is its position
+ * in the array (index + 1); label + color are optional.
+ */
+export const slideAnnotationValidator = z.object({
+  id: z.string(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  label: z.string().optional(),
+  color: z.string().optional(),
+  // Optional "smart hotspot" link: the tool (item) this pin points at. Matches an
+  // operationTool.toolId, so the MES view can name the tool and badge it with the
+  // pin's sequence number. The pin's number (array index + 1) is the fastener order.
+  toolId: z.string().optional()
+});
+export type SlideAnnotation = z.infer<typeof slideAnnotationValidator>;
+
+/**
+ * The slides and parts a new step is created with. They commit with the step,
+ * as one method revision, so a step never exists without what it was made with.
+ */
+export const newStepSlideValidator = z
+  .object({
+    imagePath: z.string().min(1).optional(),
+    modelUploadId: z.string().min(1).optional(),
+    caption: z.string().optional(),
+    size: z.enum(slideSizes).optional(),
+    annotations: z.array(slideAnnotationValidator).optional()
+  })
+  .refine((slide) => !!slide.imagePath !== !!slide.modelUploadId, {
+    message: "A slide is an image or a model"
+  });
+
+export const newStepPartValidator = z.object({
+  materialId: z.string().min(1),
+  quantity: z.number().positive().nullable().optional()
+});
+
+export const newStepChildrenFields = {
+  slides: jsonInput(z.array(newStepSlideValidator).max(50).optional()),
+  parts: jsonInput(z.array(newStepPartValidator).max(500).optional())
+};
+
 export const operationStepValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -379,7 +437,8 @@ export const operationStepValidator = z
     maxValue: zfd.numeric(z.number().min(0).optional()),
     listValues: stepListValues,
     photoCaptures: stepPhotoCapturesInput,
-    sortOrder: zfd.numeric(z.number().min(0).optional())
+    sortOrder: zfd.numeric(z.number().min(0).optional()),
+    ...newStepChildrenFields
   })
   .refine(
     (data) => {
@@ -417,31 +476,6 @@ export const operationStepValidator = z
       path: ["maxValue"]
     }
   );
-
-/**
- * Display sizes for a step reference image, honored in the BOP editor grid and the MES
- * operator view. Kept as a plain const tuple so both the zod enum and the UI reuse it.
- */
-export const slideSizes = ["small", "medium", "large"] as const;
-export type SlideSize = (typeof slideSizes)[number];
-
-/**
- * A single numbered annotation pin overlaid on a slide image. x/y are fractions (0..1) of
- * the image box so a pin stays put at any rendered size. The pin's number is its position
- * in the array (index + 1); label + color are optional.
- */
-export const slideAnnotationValidator = z.object({
-  id: z.string(),
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  label: z.string().optional(),
-  color: z.string().optional(),
-  // Optional "smart hotspot" link: the tool (item) this pin points at. Matches an
-  // operationTool.toolId, so the MES view can name the tool and badge it with the
-  // pin's sequence number. The pin's number (array index + 1) is the fastener order.
-  toolId: z.string().optional()
-});
-export type SlideAnnotation = z.infer<typeof slideAnnotationValidator>;
 
 /**
  * A reference "slide" attached to an operation step — either an image (`imagePath`) or a
