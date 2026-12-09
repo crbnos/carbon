@@ -173,51 +173,178 @@ function useAdvanceOnRecord(
   }, [recordedByMe, activeStep, rowRef]);
 }
 
-export function StepsListItem({
-  activeStep,
-  unitId,
-  step,
-  operationId,
-  className,
-  onRecord,
-  onDelete,
-  stepNumber,
-  isNext = false,
-  disabled = false
-}: {
+/** Images on the step: slides, or pictures in its description. */
+export function stepHasMedia(step: JobOperationStep) {
+  return (
+    (step.jobOperationStepSlide ?? []).some((slide) => !!slide.imagePath) ||
+    documentHasImages(step.description as JSONContent)
+  );
+}
+
+type StepActionProps = {
+  step: JobOperationStep;
+  stepNumber?: number;
   activeStep: number;
   /** The serial unit the record is for; the server keys the record by it. */
   unitId?: string;
-  step: JobOperationStep;
-  // The step's 1-based position in the list, so its action buttons name it.
-  stepNumber?: number;
-  operationId?: string;
-  className: string;
   onRecord: (step: JobOperationStep) => void;
   onDelete: (step: JobOperationStep) => void;
   // The operator may not record on this operation (ability policy 'block')
   disabled?: boolean;
   /** The first step not yet recorded: the one action the screen leads with. */
   isNext?: boolean;
+};
+
+/** Order and state in one mark: the number, or a check once done. */
+function StepMark({
+  number,
+  done,
+  isNext,
+  className
+}: {
+  number?: number;
+  done: boolean;
+  isNext: boolean;
+  className?: string;
 }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums",
+        done
+          ? "bg-emerald-600 text-white"
+          : isNext
+            ? "bg-foreground text-background"
+            : "border border-border text-muted-foreground",
+        className
+      )}
+    >
+      {done ? <LuCheck className="size-4" /> : number}
+    </span>
+  );
+}
+
+/** Record / Complete a step, or update and delete its record. */
+function StepAction({
+  step,
+  stepNumber,
+  activeStep,
+  unitId,
+  onRecord,
+  onDelete,
+  disabled = false,
+  isNext = false
+}: StepActionProps) {
   const { t } = useLingui();
   const fetcher = useFetcher<{ success: boolean }>();
   const user = useUser();
-  const { name, description, type } = step;
-  const limits = useMeasurementLimits(step);
+  const { name, type } = step;
   // "step 2: Torque bolts" — names which step each action acts on.
   const stepLabel =
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
+  const record = step.jobOperationStepRecord.find(
+    (r) => r.index === activeStep
+  );
+  const variant = isNext ? "primary" : "outline";
 
+  if (record) {
+    const notMine = disabled || record.createdBy !== user?.id;
+    return (
+      <>
+        {type !== "Task" && (
+          <Button
+            variant="ghost"
+            size="lg"
+            isDisabled={notMine}
+            onClick={() => onRecord(step)}
+            aria-label={t`Update ${stepLabel}`}
+          >
+            <Trans>Update</Trans>
+          </Button>
+        )}
+        <IconButton
+          aria-label={t`Delete ${stepLabel}`}
+          variant="ghost"
+          size="lg"
+          icon={<LuTrash />}
+          isDisabled={notMine}
+          onClick={() => onDelete(step)}
+        />
+      </>
+    );
+  }
+  if (type === "Task") {
+    return (
+      <fetcher.Form method="post" action={path.to.record}>
+        <input type="hidden" name="index" value={activeStep} />
+        {unitId && (
+          <input type="hidden" name="trackedEntityId" value={unitId} />
+        )}
+        <input type="hidden" name="jobOperationStepId" value={step.id} />
+        <input type="hidden" name="booleanValue" value="true" />
+        <Button
+          type="submit"
+          variant={variant}
+          size="lg"
+          leftIcon={<LuCheck />}
+          isLoading={fetcher.state !== "idle"}
+          isDisabled={disabled || fetcher.state !== "idle"}
+          data-step-action
+          aria-label={t`Complete ${stepLabel}`}
+        >
+          <Trans>Complete</Trans>
+        </Button>
+      </fetcher.Form>
+    );
+  }
+  return (
+    <Button
+      variant={variant}
+      size="lg"
+      isDisabled={disabled}
+      onClick={() => onRecord(step)}
+      data-step-action
+      aria-label={t`Record ${stepLabel}`}
+    >
+      <Trans>Record</Trans>
+    </Button>
+  );
+}
+
+export function StepsListItem({
+  className,
+  operationId,
+  compact = false,
+  isSelected = false,
+  onSelect,
+  ...actionProps
+}: StepActionProps & {
+  operationId?: string;
+  className: string;
+  /**
+   * From md, the step's media shows in the focus pane, not the row: the row
+   * is a one-line entry that selects it. Phones keep the media inline.
+   */
+  compact?: boolean;
+  isSelected?: boolean;
+  onSelect?: () => void;
+}) {
+  const { step, activeStep, stepNumber, isNext = false } = actionProps;
+  const user = useUser();
+  const { name, description, type } = step;
+  const limits = useMeasurementLimits(step);
   const hasDescription = hasStepDescription(description);
   const record = step.jobOperationStepRecord.find(
     (r) => r.index === activeStep
   );
-  // Open while there is work to do; a done step folds to its result.
+  // Open while there is work to do; a done step folds to its result. In an
+  // image-heavy list (compact) a step with pictures opens only when it is
+  // next, so a phone is not a wall of them; text stays open.
+  const foldsMedia = compact && stepHasMedia(step);
   const disclosure = useDisclosure({
-    defaultIsOpen: hasDescription && !record
+    defaultIsOpen: hasDescription && !record && (!foldsMedia || isNext)
   });
-  const actionVariant = isNext ? "primary" : "outline";
   const rowRef = useRef<HTMLDivElement>(null);
   useAdvanceOnRecord(
     rowRef,
@@ -231,36 +358,54 @@ export function StepsListItem({
     <div
       ref={rowRef}
       data-recorded={!!record}
+      aria-current={isSelected ? "step" : undefined}
+      // The whole row selects, except its own controls.
+      onClick={
+        onSelect
+          ? (e) => {
+              if (!(e.target as HTMLElement).closest("button,a,input,form"))
+                onSelect();
+            }
+          : undefined
+      }
       className={cn(
         "border-b px-4 py-4 lg:px-5",
         isNext && "bg-primary/[0.04]",
+        onSelect && "md:cursor-pointer md:hover:bg-muted/50",
+        isSelected &&
+          "md:bg-muted/60 md:shadow-[inset_3px_0_0_hsl(var(--foreground))]",
         className
       )}
     >
       <div className="flex w-full flex-wrap items-start gap-3 @md:flex-nowrap">
-        {/* Order and state in one mark: the number, or a check once done. */}
-        <span
-          aria-hidden
-          className={cn(
-            "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-            record
-              ? "bg-emerald-600 text-white"
-              : isNext
-                ? "bg-foreground text-background"
-                : "border border-border text-muted-foreground"
-          )}
-        >
-          {record ? <LuCheck className="size-4" /> : stepNumber}
-        </span>
+        <StepMark
+          number={stepNumber}
+          done={!!record}
+          isNext={isNext}
+          className="mt-0.5 size-7 text-xs"
+        />
         <div className="flex min-w-0 flex-1 basis-0 flex-col gap-0.5 pt-1">
-          <span
-            className={cn(
-              "text-sm font-medium",
-              record ? "text-muted-foreground" : "text-foreground"
-            )}
-          >
-            {name}
-          </span>
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={onSelect}
+              className={cn(
+                "text-left text-sm font-medium",
+                record ? "text-muted-foreground" : "text-foreground"
+              )}
+            >
+              {name}
+            </button>
+          ) : (
+            <span
+              className={cn(
+                "text-sm font-medium",
+                record ? "text-muted-foreground" : "text-foreground"
+              )}
+            >
+              {name}
+            </span>
+          )}
           {type === "Measurement" && (
             <span className="text-xs text-muted-foreground">{limits}</span>
           )}
@@ -270,72 +415,26 @@ export function StepsListItem({
             activeStep={activeStep}
             className="min-w-0 text-left text-foreground"
           />
-          <StepMedia
-            description={description}
-            slides={step.jobOperationStepSlide ?? []}
-            showDescription={disclosure.isOpen && hasDescription}
-          />
+          <div className={cn(compact && "md:hidden")}>
+            <StepMedia
+              description={description}
+              slides={step.jobOperationStepSlide ?? []}
+              showDescription={disclosure.isOpen && hasDescription}
+            />
+          </div>
         </div>
         {/* Beside the step when the list is wide; under it, full width, when
             it is narrow (a phone, or the side panel), so the text keeps the
-            row. Keyed to the list's width, not the screen's. */}
-        <div className="flex w-full shrink-0 items-center justify-end gap-1 pl-10 [&>button:first-child]:flex-1 [&>form>button]:w-full [&>form]:flex-1 @md:w-auto @md:pl-0 @md:[&>button:first-child]:flex-none @md:[&>form>button]:w-auto @md:[&>form]:flex-none">
-          {record ? (
-            <>
-              {type !== "Task" && (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  isDisabled={disabled || record?.createdBy !== user?.id}
-                  onClick={() => onRecord(step)}
-                  aria-label={t`Update ${stepLabel}`}
-                >
-                  <Trans>Update</Trans>
-                </Button>
-              )}
-              <IconButton
-                aria-label={t`Delete ${stepLabel}`}
-                variant="ghost"
-                size="lg"
-                icon={<LuTrash />}
-                isDisabled={disabled || record?.createdBy !== user?.id}
-                onClick={() => onDelete(step)}
-              />
-            </>
-          ) : type === "Task" ? (
-            <fetcher.Form method="post" action={path.to.record}>
-              <input type="hidden" name="index" value={activeStep} />
-              {unitId && (
-                <input type="hidden" name="trackedEntityId" value={unitId} />
-              )}
-              <input type="hidden" name="jobOperationStepId" value={step.id} />
-              <input type="hidden" name="booleanValue" value="true" />
-              <Button
-                type="submit"
-                variant={actionVariant}
-                size="lg"
-                leftIcon={<LuCheck />}
-                isLoading={fetcher.state !== "idle"}
-                isDisabled={disabled || fetcher.state !== "idle"}
-                data-step-action
-                aria-label={t`Complete ${stepLabel}`}
-              >
-                <Trans>Complete</Trans>
-              </Button>
-            </fetcher.Form>
-          ) : (
-            <Button
-              variant={actionVariant}
-              size="lg"
-              isDisabled={disabled}
-              onClick={() => onRecord(step)}
-              data-step-action
-              aria-label={t`Record ${stepLabel}`}
-            >
-              <Trans>Record</Trans>
-            </Button>
+            row. Keyed to the list's width, not the screen's. A compact row
+            leaves its action to the focus pane from md. */}
+        <div
+          className={cn(
+            "flex w-full shrink-0 items-center justify-end gap-1 pl-10 [&>button:first-child]:flex-1 [&>form>button]:w-full [&>form]:flex-1 @md:w-auto @md:pl-0 @md:[&>button:first-child]:flex-none @md:[&>form>button]:w-auto @md:[&>form]:flex-none",
+            compact && "md:hidden"
           )}
-          {hasDescription && record && (
+        >
+          <StepAction {...actionProps} />
+          {hasDescription && (record || foldsMedia) && (
             <IconButton
               aria-expanded={disclosure.isOpen}
               aria-label={
@@ -343,7 +442,7 @@ export function StepsListItem({
               }
               variant="ghost"
               size="lg"
-              isDisabled={!hasDescription}
+              className={cn(compact && "md:hidden")}
               icon={disclosure.isOpen ? <LuChevronDown /> : <LuChevronRight />}
               onClick={disclosure.onToggle}
             />
@@ -351,6 +450,51 @@ export function StepsListItem({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * One step, large: its name, limits and result, its action, then its
+ * description and images at full size. The main pane of an image-heavy
+ * procedure.
+ */
+export function StepFocus(props: StepActionProps) {
+  const { step, activeStep, stepNumber, isNext = false } = props;
+  const limits = useMeasurementLimits(step);
+  const record = step.jobOperationStepRecord.find(
+    (r) => r.index === activeStep
+  );
+  return (
+    <article className="flex flex-col gap-5">
+      <div className="flex items-start gap-4">
+        <StepMark
+          number={stepNumber}
+          done={!!record}
+          isNext={isNext}
+          className="mt-0.5 size-9 text-sm"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="text-xl font-semibold leading-snug">{step.name}</h2>
+          {step.type === "Measurement" && (
+            <span className="text-sm text-muted-foreground">{limits}</span>
+          )}
+          <PreviewStepRecord
+            step={step}
+            activeStep={activeStep}
+            className="min-w-0 text-left"
+          />
+          {/* Under the title, so a long name keeps the width. */}
+          <div className="mt-2 flex items-center gap-1 [&>button:first-child]:min-w-40 [&>form>button]:min-w-40">
+            <StepAction {...props} />
+          </div>
+        </div>
+      </div>
+      <StepMedia
+        description={step.description}
+        slides={step.jobOperationStepSlide ?? []}
+        showDescription={hasStepDescription(step.description)}
+      />
+    </article>
   );
 }
 
