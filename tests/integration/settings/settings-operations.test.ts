@@ -527,7 +527,7 @@ describe("an accounting integration", () => {
       {
         id: inFlight,
         reason:
-          "An In Flight sync operation cannot move to Pending. It can move to Completed, Failed, Warning or Skipped."
+          "An In Flight sync operation is being sent and cannot move to Pending until the sync finishes."
       },
       { id: foreign, reason: `Sync operation ${foreign} not found` }
     ]);

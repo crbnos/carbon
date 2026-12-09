@@ -129,7 +129,6 @@ Migration `20261208170000_inspection-device-results.sql`:
 -- jobOperationStep, assemblyInstructionStep
 ALTER TABLE "<step>" ADD COLUMN "key" TEXT, ADD COLUMN "inspectionSpec" JSONB;
 
-CREATE TYPE "inspectionResultVerdict" AS ENUM ('Pass', 'Fail');
 CREATE TYPE "inspectionResultVerdictSource" AS ENUM ('Caller', 'Limits');
 
 CREATE TABLE "jobOperationStepResult" (
@@ -142,7 +141,7 @@ CREATE TABLE "jobOperationStepResult" (
   "trackedEntityId" TEXT,               -- FK, ON DELETE SET NULL
   "position" TEXT,
   "attempt" INTEGER NOT NULL CHECK ("attempt" >= 1),
-  "verdict" "inspectionResultVerdict" NOT NULL,
+  "verdict" "inspectionStatus" NOT NULL, -- the existing Pass/Fail enum
   "verdictSource" "inspectionResultVerdictSource" NOT NULL,
   "metrics" JSONB NOT NULL DEFAULT '{}',
   "data" JSONB,

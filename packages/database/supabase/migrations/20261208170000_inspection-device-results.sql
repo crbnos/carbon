@@ -24,10 +24,6 @@ ALTER TABLE "jobOperationStep" ADD COLUMN IF NOT EXISTS "inspectionSpec" JSONB;
 ALTER TABLE "assemblyInstructionStep" ADD COLUMN IF NOT EXISTS "inspectionSpec" JSONB;
 
 DO $$ BEGIN
-  CREATE TYPE "inspectionResultVerdict" AS ENUM ('Pass', 'Fail');
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-
-DO $$ BEGIN
   CREATE TYPE "inspectionResultVerdictSource" AS ENUM ('Caller', 'Limits');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
@@ -46,7 +42,8 @@ CREATE TABLE IF NOT EXISTS "jobOperationStepResult" (
   -- A position key of the step's spec; null when the step has none.
   "position" TEXT,
   "attempt" INTEGER NOT NULL,
-  "verdict" "inspectionResultVerdict" NOT NULL,
+  -- The gauge calibration enum: the same Pass and Fail.
+  "verdict" "inspectionStatus" NOT NULL,
   "verdictSource" "inspectionResultVerdictSource" NOT NULL,
   -- { "<metric key>": { "value", "min", "max", "unit" } }: the limits in force
   -- when the result was recorded.

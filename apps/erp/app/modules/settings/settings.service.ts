@@ -137,6 +137,7 @@ import {
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS,
   TAX_DIRECTIONS,
   type TaxDirection,
   type TaxRateOption,
@@ -3072,12 +3073,20 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
+  // A person moves only what the UI table allows: the status machine also
+  // holds the drain's own moves, such as handing an In Flight claim back.
+  const byHand = (status: string) =>
+    (
+      SYNC_OPERATION_ALLOWED_TRANSITIONS[
+        status as keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+      ] ?? []
+    ).includes(to);
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
     .in("id", ids)
-    .in("status", accountingSyncOperationStatus.from(to))
+    .in("status", accountingSyncOperationStatus.from(to).filter(byHand))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
@@ -3103,9 +3112,11 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : accountingSyncOperationStatus.can(status, to)
-            ? `Sync operation ${id} changed while it was being updated`
-            : accountingSyncOperationStatus.refusal(status, to)
+          : !accountingSyncOperationStatus.can(status, to)
+            ? accountingSyncOperationStatus.refusal(status, to)
+            : !byHand(status)
+              ? `An ${status} sync operation is being sent and cannot move to ${to} until the sync finishes.`
+              : `Sync operation ${id} changed while it was being updated`
     };
   });
   return { moved: moved.size, failures, error: null };

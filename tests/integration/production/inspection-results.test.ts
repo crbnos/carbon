@@ -7,6 +7,10 @@
 // and the unit's step record follows its results.
 
 import type { InspectionSpec } from "@carbon/utils/inspection-spec";
+import {
+  inspectionUploadPath,
+  resolveInspectionTarget
+} from "@packages/lib/src/production/inspection-results";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import { expect, test } from "@tests/helpers/test";
@@ -599,7 +603,7 @@ test("results stamped to the microsecond page one at a time without repeating", 
   expect(seen).toEqual(["1", "2"]);
 });
 
-test("upload links land in the step's folder and refuse a file the spec does not name", async ({
+test("uploads land in the step's folder, and a file the spec does not name is refused", async ({
   as,
   company
 }) => {
@@ -614,18 +618,18 @@ test("upload links land in the step's folder and refuse a file the spec does not
     message: "File 'video' is not part of this step"
   });
 
-  const links = await createInspectionResultUploads(caller, {
-    target: { serialNumber: "SN-001", stepKey: "seating" },
-    files: [{ captureId: "raw", fileName: "SN-001_pos_1_num_1 2026.csv" }]
-  } as never);
-  expect(links.error).toBeNull();
-  expect(links.data).toEqual([
-    expect.objectContaining({
-      captureId: "raw",
-      path: expect.stringMatching(
-        new RegExp(`^${step.folder}/[^/]+-SN-001_pos_1_num_1_2026\\.csv$`)
-      ),
-      signedUrl: expect.any(String)
-    })
-  ]);
+  // The signed link itself comes from the storage server, which these
+  // databases have none of: check where it would point.
+  const resolved = await resolveInspectionTarget(
+    company.db,
+    company.companyId,
+    {
+      serialNumber: "SN-001",
+      stepKey: "seating"
+    }
+  );
+  expect(resolved.data?.folder).toBe(step.folder);
+  expect(
+    inspectionUploadPath(step.folder, "SN-001_pos_1_num_1 2026.csv", "abc")
+  ).toBe(`${step.folder}/abc-SN-001_pos_1_num_1_2026.csv`);
 });

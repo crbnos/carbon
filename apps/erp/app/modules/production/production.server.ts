@@ -16,6 +16,7 @@ import { storage } from "@carbon/files";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import {
   inspectionTargetOf,
+  inspectionUploadPath,
   listInspectionResults,
   recordInspectionResult as recordResult,
   resolveInspectionTarget
@@ -7646,8 +7647,7 @@ export const createInspectionResultUploads = defineServiceFn({
     const bucket = storage(ctx.asSystem.supabase).company(ctx.company.id);
     const links = await Promise.all(
       input.files.map(async (file) => {
-        const name = file.fileName.replace(/[^A-Za-z0-9._-]+/g, "_");
-        const path = `${folder}/${nanoid()}-${name}`;
+        const path = inspectionUploadPath(folder, file.fileName, nanoid());
         const signed = await bucket.createSignedUploadUrl(path);
         return { captureId: file.captureId, path, signed };
       })

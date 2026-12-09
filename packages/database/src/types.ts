@@ -35191,7 +35191,7 @@ export type Database = {
           unitIndex: number;
           updatedAt: string | null;
           updatedBy: string | null;
-          verdict: Database["public"]["Enums"]["inspectionResultVerdict"];
+          verdict: Database["public"]["Enums"]["inspectionStatus"];
           verdictSource: Database["public"]["Enums"]["inspectionResultVerdictSource"];
         };
         ComputedFields: never;
@@ -35216,7 +35216,7 @@ export type Database = {
           unitIndex?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
-          verdict: Database["public"]["Enums"]["inspectionResultVerdict"];
+          verdict: Database["public"]["Enums"]["inspectionStatus"];
           verdictSource: Database["public"]["Enums"]["inspectionResultVerdictSource"];
         };
         Update: {
@@ -35240,7 +35240,7 @@ export type Database = {
           unitIndex?: number;
           updatedAt?: string | null;
           updatedBy?: string | null;
-          verdict?: Database["public"]["Enums"]["inspectionResultVerdict"];
+          verdict?: Database["public"]["Enums"]["inspectionStatus"];
           verdictSource?: Database["public"]["Enums"]["inspectionResultVerdictSource"];
         };
         Relationships: [
@@ -117076,7 +117076,6 @@ export type Database = {
       inspectionDocumentStatus: "Draft" | "Active" | "Archived";
       inspectionDocumentUsage: "Receipt";
       inspectionLevel: "I" | "II" | "III" | "S1" | "S2" | "S3" | "S4";
-      inspectionResultVerdict: "Pass" | "Fail";
       inspectionResultVerdictSource: "Caller" | "Limits";
       inspectionSampleStatusType: "Pending" | "Passed" | "Failed";
       inspectionSeverity: "Normal" | "Tightened" | "Reduced";

@@ -800,6 +800,18 @@ export async function resolveInspectionTarget(
   };
 }
 
+/**
+ * Where an uploaded result file is stored: the step's folder, a unique id,
+ * then the file's name with anything outside `A-Za-z0-9._-` made `_`.
+ */
+export function inspectionUploadPath(
+  folder: string,
+  fileName: string,
+  id: string
+): string {
+  return `${folder}/${id}-${fileName.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
+}
+
 // --- Reading results across jobs --------------------------------------------
 
 export type InspectionResultFilters = {

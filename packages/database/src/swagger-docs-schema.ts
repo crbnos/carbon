@@ -150762,7 +150762,7 @@ export default {
         },
         verdict: {
           enum: ["Pass", "Fail"],
-          format: 'public."inspectionResultVerdict"',
+          format: 'public."inspectionStatus"',
           type: "string"
         },
         verdictSource: {
