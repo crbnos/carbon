@@ -1020,6 +1020,9 @@ msgstr "{count, plural, one {Dissoudre # lot de production} other {Dissoudre # l
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# lot de production dissous} other {# lots de production dissous}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr ""
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Heures supplémentaires définies pour # personne} other {Heures supplémentaires définies pour # personnes}}"
 
@@ -1037,6 +1040,9 @@ msgstr "{count, plural, one {# lot de production lancé} other {# lots de produc
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# ordre de fabrication lancé} other {# ordres de fabrication lancés}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr ""
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Tout sélectionner (# ligne correspondante)} other {Tout sélectionner (# lignes correspondantes)}}"
@@ -18364,6 +18370,9 @@ msgstr "Les lignes apparaissent ici une fois qu'une expédition de commande clie
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Lignes facturées à partir du travail de projet, et les factures qui les ont facturées."
 
+msgid "Lines keep their job, price and tax"
+msgstr ""
+
 msgid "Lines need internal part numbers"
 msgstr "Les lignes ont besoin de numéros de pièces internes"
 
@@ -18526,6 +18535,9 @@ msgstr "Chargement d'autres lignes en cours"
 
 msgid "Loading part files"
 msgstr "Chargement des fichiers de pièces"
+
+msgid "Loading prices..."
+msgstr ""
 
 msgid "Loading related items..."
 msgstr "Chargement des éléments associés..."
@@ -19868,6 +19880,9 @@ msgstr "Déplacer vers"
 msgid "Move item"
 msgstr "Déplacer l'élément"
 
+msgid "Move Lines"
+msgstr ""
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Retirer du sous-ensemble"
 
@@ -19888,6 +19903,9 @@ msgstr "Déplacer vers une autre unité de stockage"
 
 msgid "Move to Group"
 msgstr "Déplacer vers le groupe"
+
+msgid "Move to Purchase Order"
+msgstr ""
 
 msgid "Move to tax codes"
 msgstr "Déplacer vers les codes de taxe"
@@ -20604,6 +20622,9 @@ msgstr "Nouvelle Ligne de Transfert"
 
 msgid "New Unit of Measure"
 msgstr "Nouvelle Unité de Mesure"
+
+msgid "New unit price"
+msgstr ""
 
 msgid "New Value"
 msgstr "Nouvelle valeur"
@@ -21442,6 +21463,9 @@ msgstr "Aucun autre employé trouvé. Ajoutez des employés pour activer le tran
 
 msgid "No other tax codes"
 msgstr "Aucun autre code de taxe"
+
+msgid "No outside processing lines"
+msgstr ""
 
 msgid "No outstanding trainings"
 msgstr "Aucune formation en attente"
@@ -22540,6 +22564,9 @@ msgstr "Un ordre de fabrication à la fois"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Une ligne par CLIN. Les lignes Temps & Matériaux et Coût Plus facturent à partir du coût du projet ; une ligne Prix fixe facture son prix. Cliquez sur une cellule pour la modifier."
+
+msgid "One minimum for each process on this order"
+msgstr ""
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Un parmi Aucun, Afficher, Créer, Modifier ou Complet sur un module ; chaque niveau inclut ceux qui le précèdent, et Complet ajoute la suppression des enregistrements."
@@ -27233,6 +27260,12 @@ msgstr "Axe analytique"
 msgid "Reports"
 msgstr "Rapports"
 
+msgid "Reprice"
+msgstr ""
+
+msgid "Reprice Outside Processing"
+msgstr ""
+
 msgid "Reprice with current rules"
 msgstr "Re-tarifier avec les règles actuelles"
 
@@ -29093,6 +29126,9 @@ msgstr "Sélectionner {itemReadableId}"
 
 msgid "Select {jobReadableId}"
 msgstr "Sélectionner {jobReadableId}"
+
+msgid "Select {name}"
+msgstr ""
 
 msgid "Select {operationName}"
 msgstr "Sélectionner {operationName}"

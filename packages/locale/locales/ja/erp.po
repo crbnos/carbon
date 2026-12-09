@@ -1020,6 +1020,9 @@ msgstr "{count, plural, one {# バッチを解散} other {# バッチを解散}}
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# バッチが解散} other {# バッチが解散}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr ""
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# 人員の超過勤務を設定} other {# 人員の超過勤務を設定}}"
 
@@ -1037,6 +1040,9 @@ msgstr "{count, plural, one {# バッチがリリース済} other {# バッチ�
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# 製造指図がリリース済} other {# 製造指図がリリース済}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr ""
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {一致する# 行をすべて選択} other {一致する# 行をすべて選択}}"
@@ -18364,6 +18370,9 @@ msgstr "受注出荷が転記された後に、別のRMAで既に認可されて
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "プロジェクト作業から請求された明細と、それらを請求した請求書。"
 
+msgid "Lines keep their job, price and tax"
+msgstr ""
+
 msgid "Lines need internal part numbers"
 msgstr "明細には社内部品番号が必要です"
 
@@ -18526,6 +18535,9 @@ msgstr "さらに行を読み込み中"
 
 msgid "Loading part files"
 msgstr "部品ファイルを読み込んでいます"
+
+msgid "Loading prices..."
+msgstr ""
 
 msgid "Loading related items..."
 msgstr "関連項目を読み込み中..."
@@ -19868,6 +19880,9 @@ msgstr "移動先"
 msgid "Move item"
 msgstr "アイテムを移動"
 
+msgid "Move Lines"
+msgstr ""
+
 msgid "Move Out of Sub-Assembly"
 msgstr "サブアセンブリから移動"
 
@@ -19888,6 +19903,9 @@ msgstr "別の保管ユニットへ移動"
 
 msgid "Move to Group"
 msgstr "グループに移動"
+
+msgid "Move to Purchase Order"
+msgstr ""
 
 msgid "Move to tax codes"
 msgstr "税コードに移動"
@@ -20604,6 +20622,9 @@ msgstr "新規転送明細"
 
 msgid "New Unit of Measure"
 msgstr "新しい測定単位"
+
+msgid "New unit price"
+msgstr ""
 
 msgid "New Value"
 msgstr "新しい値"
@@ -21442,6 +21463,9 @@ msgstr "他の従業員が見つかりません。所有権の譲渡を有効に
 
 msgid "No other tax codes"
 msgstr "他の税コードはありません"
+
+msgid "No outside processing lines"
+msgstr ""
 
 msgid "No outstanding trainings"
 msgstr "未実施の教育訓練がありません"
@@ -22540,6 +22564,9 @@ msgstr "一度に1件の製造指図"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLINごとに1明細。時間・材料および原価加算明細はプロジェクト原価から請求します。定額明細はその価格を請求します。セルをクリックして変更します。"
+
+msgid "One minimum for each process on this order"
+msgstr ""
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "モジュールごとに「なし」「表示」「作成」「編集」「フル」のいずれかを設定します。各レベルには前のレベルの権限が含まれ、「フル」はレコードの削除も含みます。"
@@ -27233,6 +27260,12 @@ msgstr "報告ディメンション"
 msgid "Reports"
 msgstr "レポート"
 
+msgid "Reprice"
+msgstr ""
+
+msgid "Reprice Outside Processing"
+msgstr ""
+
 msgid "Reprice with current rules"
 msgstr "現在のルールで価格を再設定"
 
@@ -29093,6 +29126,9 @@ msgstr "{itemReadableId} を選択"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} を選択"
+
+msgid "Select {name}"
+msgstr ""
 
 msgid "Select {operationName}"
 msgstr "{operationName} を選択"

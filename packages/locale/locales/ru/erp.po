@@ -1020,6 +1020,9 @@ msgstr "{count, plural, one {Расформировать # серию} few {Р�
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {Расформирована # серия} few {Расформированы # серии} many {Расформированы # серий} other {Расформированы # серий}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr ""
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Переработка установлена для # человека} other {Переработка установлена для # человек}}"
 
@@ -1037,6 +1040,9 @@ msgstr "{count, plural, one {Запущена # серия} few {Запущен�
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {Запущен # производственный заказ} few {Запущено # производственных заказа} many {Запущено # производственных заказов} other {Запущено # производственных заказов}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr ""
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Выбрать все # подходящую строку} few {Выбрать все # подходящие строки} many {Выбрать все # подходящих строк} other {Выбрать все # подходящие строки}}"
@@ -18364,6 +18370,9 @@ msgstr "Строки появляются здесь после проведен
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Строки, выставленные из работ проекта, и счета-фактуры, которые их выставили."
 
+msgid "Lines keep their job, price and tax"
+msgstr ""
+
 msgid "Lines need internal part numbers"
 msgstr "Строки требуют внутренние номера деталей"
 
@@ -18526,6 +18535,9 @@ msgstr "Загружаем больше строк"
 
 msgid "Loading part files"
 msgstr "Загрузка файлов деталей"
+
+msgid "Loading prices..."
+msgstr ""
 
 msgid "Loading related items..."
 msgstr "Загрузка связанных элементов..."
@@ -19868,6 +19880,9 @@ msgstr "Переместить в"
 msgid "Move item"
 msgstr "Переместить элемент"
 
+msgid "Move Lines"
+msgstr ""
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Переместить из подсборки"
 
@@ -19888,6 +19903,9 @@ msgstr "Переместить в другую единицу хранения"
 
 msgid "Move to Group"
 msgstr "Переместить в группу"
+
+msgid "Move to Purchase Order"
+msgstr ""
 
 msgid "Move to tax codes"
 msgstr "Переместить в коды налога"
@@ -20604,6 +20622,9 @@ msgstr "Новая Строка перемещения"
 
 msgid "New Unit of Measure"
 msgstr "Новая единица измерения"
+
+msgid "New unit price"
+msgstr ""
 
 msgid "New Value"
 msgstr "Новое значение"
@@ -21442,6 +21463,9 @@ msgstr "Других сотрудников не найдено. Добавьт�
 
 msgid "No other tax codes"
 msgstr "Других налоговых кодов нет"
+
+msgid "No outside processing lines"
+msgstr ""
 
 msgid "No outstanding trainings"
 msgstr "Нет невыполненных обучений"
@@ -22540,6 +22564,9 @@ msgstr "Один производственный заказ за раз"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Одна строка на CLIN. Строки Time & Materials и Cost Plus выставляют счета из себестоимости проекта; строка с фиксированной ценой выставляет счета по ее цене. Нажмите на ячейку для изменения."
+
+msgid "One minimum for each process on this order"
+msgstr ""
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Один из уровней для модуля: «Нет», «Просмотр», «Создать», «Изменить» или «Полный»; каждый уровень включает предыдущие, а «Полный» добавляет удаление записей."
@@ -27233,6 +27260,12 @@ msgstr "Измерение отчётности"
 msgid "Reports"
 msgstr "Отчеты"
 
+msgid "Reprice"
+msgstr ""
+
+msgid "Reprice Outside Processing"
+msgstr ""
+
 msgid "Reprice with current rules"
 msgstr "Пересчитать с применением текущих правил"
 
@@ -29093,6 +29126,9 @@ msgstr "Выбрать {itemReadableId}"
 
 msgid "Select {jobReadableId}"
 msgstr "Выбрать {jobReadableId}"
+
+msgid "Select {name}"
+msgstr ""
 
 msgid "Select {operationName}"
 msgstr "Выбрать {operationName}"
