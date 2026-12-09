@@ -545,19 +545,18 @@ function OpenDelivery({
   fetcher: ReturnType<typeof useAction<Result>>;
   onClose: () => void;
 }) {
-  // Issued or added as an extra, the part is drawn from a bin.
-  const draws = delivery === "issue" || delivery === "extra";
+  const { draws, requested, unit, stockItem } = deliveryFacts(
+    request,
+    delivery
+  );
   const [isAddingStock, setIsAddingStock] = useState(false);
   const choice = useBinChoice({
     bins,
-    requested: request.quantity ?? null,
+    requested,
     isScanning: draws && !isAddingStock
   });
-  const item = request.item;
-  const unit = item?.unitOfMeasureCode ?? "";
   const formId = `deliver-${target.id}`;
-  const stockItem = draws ? item : null;
-  const isReady = !draws || (!!choice.bin && choice.quantity > 0);
+  const showsAddStock = stockItem !== null && !isAddingStock;
 
   return (
     <>
@@ -568,7 +567,7 @@ function OpenDelivery({
             draws={draws}
             bins={bins}
             listed={choice.listed}
-            chosenBinId={choice.bin?.storageUnitId ?? null}
+            chosenBinId={choice.chosenBinId}
             unit={unit}
             onChoose={choice.chooseBin}
             onShowAll={choice.showAll}
@@ -581,9 +580,7 @@ function OpenDelivery({
             quantity={choice.quantity}
             unit={unit}
             onQuantity={choice.setTypedQuantity}
-            onAddStock={
-              stockItem && !isAddingStock ? () => setIsAddingStock(true) : null
-            }
+            onAddStock={showsAddStock ? () => setIsAddingStock(true) : null}
           />
           {stockItem && isAddingStock && (
             <AddStock
@@ -591,7 +588,7 @@ function OpenDelivery({
               itemId={stockItem.id}
               locationId={request.locationId}
               unit={unit || null}
-              requested={request.quantity ?? null}
+              requested={requested}
               onAdded={(storageUnitId) => {
                 setIsAddingStock(false);
                 choice.chooseBin(storageUnitId);
@@ -606,11 +603,44 @@ function OpenDelivery({
         materialRequestId={target.id}
         draws={draws}
         isPending={fetcher.isPending}
-        isReady={isReady && !isAddingStock}
+        isReady={canDeliver({ draws, isAddingStock, ...choice })}
         onClose={onClose}
       />
     </>
   );
+}
+
+/** What an open request's delivery takes from the read, before any choice. */
+function deliveryFacts(
+  request: MaterialRequestForDelivery,
+  delivery: MaterialRequestDelivery
+) {
+  // Issued or added as an extra, the part is drawn from a bin.
+  const draws = delivery === "issue" || delivery === "extra";
+  const item = request.item ?? null;
+  return {
+    draws,
+    requested: request.quantity ?? null,
+    unit: item?.unitOfMeasureCode ?? "",
+    /** The item stock can be added for on the spot; only a draw takes stock. */
+    stockItem: draws ? item : null
+  };
+}
+
+/** A draw needs a bin and a quantity; a request only brought needs neither. */
+function canDeliver({
+  draws,
+  isAddingStock,
+  bin,
+  quantity
+}: {
+  draws: boolean;
+  isAddingStock: boolean;
+  bin: MaterialRequestBin | null;
+  quantity: number;
+}) {
+  if (isAddingStock) return false;
+  return !draws || (bin !== null && quantity > 0);
 }
 
 /**
@@ -654,6 +684,7 @@ function useBinChoice({
 
   return {
     bin,
+    chosenBinId: bin?.storageUnitId ?? null,
     quantity: typedQuantity ?? suggested,
     listed: listedBins({
       bins,
