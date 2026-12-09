@@ -95,10 +95,6 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} закрыто. Его время не может быть изменено."
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} позиций"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} производственные заказы"
@@ -166,9 +162,6 @@ msgstr "«{columns}» не соответствует существующему
 
 msgid "{columns} does not match an existing record."
 msgstr "«{columns}» не соответствует существующей записи."
-
-msgid "{companyName} logo"
-msgstr "Логотип {companyName}"
 
 msgid "{complete} complete"
 msgstr "{complete} завершено"
@@ -801,9 +794,6 @@ msgstr "Свернуть таблицу характеристик"
 msgid "Collapse navigation"
 msgstr "Свернуть навигацию"
 
-msgid "Collapse panel"
-msgstr "Свернуть панель"
-
 msgid "Color"
 msgstr "Цвет"
 
@@ -1200,9 +1190,6 @@ msgstr "Каждая единица имеет результат: {passes} пр
 msgid "Expand characteristics table"
 msgstr "Развернуть таблицу характеристик"
 
-msgid "Expand panel"
-msgstr "Развернуть панель"
-
 msgid "Expired"
 msgstr "Истек срок"
 
@@ -1295,9 +1282,6 @@ msgstr "Не удалось загрузить изображение"
 
 msgid "Failed to upload signature"
 msgstr "Не удалось загрузить подпись"
-
-msgid "Failure Mode"
-msgstr "Режим отказа"
 
 msgid "Fed directly"
 msgstr "Подано напрямую"
@@ -1602,6 +1586,9 @@ msgstr "Детали задания"
 msgid "Job due"
 msgstr "Срок производственного заказа"
 
+msgid "Job links"
+msgstr ""
+
 msgid "Job Operation"
 msgstr "Операция заказа"
 
@@ -1655,9 +1642,6 @@ msgstr "Ставки труда не установлены. Время не м�
 
 msgid "Labor until <0/>"
 msgstr "Труд до <0/>"
-
-msgid "Labor, timer running"
-msgstr "Труд, таймер запущен"
 
 msgid "Large"
 msgstr "Большой"
@@ -1797,9 +1781,6 @@ msgstr "Станок"
 msgid "Machine down for maintenance now?"
 msgstr "Станок на техобслуживание сейчас?"
 
-msgid "Machine, timer running"
-msgstr "Станок, таймер запущен"
-
 msgid "Made here"
 msgstr "Изготавливается здесь"
 
@@ -1892,9 +1873,6 @@ msgid "More {children} options"
 msgstr "Другие параметры: {children}"
 
 msgid "More actions"
-msgstr "Дополнительные действия"
-
-msgid "More Actions"
 msgstr "Дополнительные действия"
 
 msgid "More options"
@@ -2176,9 +2154,6 @@ msgstr "Нет запасов"
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
 
-msgid "No unit"
-msgstr "Нет единицы"
-
 msgid "No unit selected"
 msgstr "Единица не выбрана"
 
@@ -2223,9 +2198,6 @@ msgstr "Нет в списке: опишите ниже"
 
 msgid "Not scheduled"
 msgstr "Не запланировано"
-
-msgid "Not set"
-msgstr "Не установлено"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Непригодный к использованию запас. MRP и планирование его не учитывают, а комплектация из него не берёт."
@@ -2466,21 +2438,8 @@ msgstr "Ключи доступа"
 msgid "Passkeys are disabled"
 msgstr "Ключи доступа отключены"
 
-msgid "Pause"
-msgstr "Приостановить"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Приостановить таймер ({0})"
-
-msgid "Pause {workType}"
-msgstr "Приостановить {workType}"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "Приостановить таймер: {workTypeLabel}"
-
-msgid "Pause maintenance"
-msgstr "Приостановить техобслуживание"
+msgid "Pause {label} timer"
+msgstr ""
 
 msgid "Pending"
 msgstr "В ожидании"
@@ -2927,9 +2886,9 @@ msgstr "Форматированный текст"
 msgid "Running"
 msgstr "Работает"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "Работает на <0>{0}</0>"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr ""
 
 msgid "Sales"
 msgstr "Продажи"
@@ -3258,9 +3217,6 @@ msgstr "Установлено при планировании серии."
 msgid "Setup"
 msgstr "Наладка"
 
-msgid "Setup, timer running"
-msgstr "Наладка, таймер запущен"
-
 msgid "short"
 msgstr "короткий"
 
@@ -3336,9 +3292,6 @@ msgstr "Вход выполнен как {stationName}"
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "Вход больше не будет требовать код. Введите текущий 6-значный код из приложения аутентификации для подтверждения."
 
-msgid "since <0/>"
-msgstr "с <0/>"
-
 msgid "Size"
 msgstr "Размер"
 
@@ -3373,25 +3326,14 @@ msgid "Start"
 msgstr "Старт"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "Начать {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Запустить таймер ({0})"
-
-msgid "Start {workType}"
-msgstr "Запустить {workType}"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "Запустить таймер: {workTypeLabel}"
+msgid "Start {label} timer"
+msgstr ""
 
 msgid "Start a correction?"
 msgstr "Начать доработку?"
-
-msgid "Start clock"
-msgstr "Начать отсчет времени"
 
 msgid "Start correction"
 msgstr "Начать доработку"
@@ -3399,14 +3341,8 @@ msgstr "Начать доработку"
 msgid "Start Job"
 msgstr "Начать производственный заказ"
 
-msgid "Start maintenance"
-msgstr "Начать техобслуживание"
-
 msgid "Start or pause the operation"
 msgstr "Запустить или приостановить операцию"
-
-msgid "Start work"
-msgstr "Начать работу"
 
 msgid "Starting camera"
 msgstr "Запуск камеры"
@@ -3728,9 +3664,6 @@ msgstr "Время на {0}:"
 msgid "Time per piece:"
 msgstr "Время на штуку:"
 
-msgid "Time type"
-msgstr "Тип времени"
-
 msgid "Time Worked"
 msgstr "Отработанное время"
 
@@ -3775,14 +3708,6 @@ msgstr "Общее количество"
 
 msgid "Total Time"
 msgstr "Общее время"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "Общее время: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "Всего времени: {0} ч"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3832,9 +3757,6 @@ msgstr "Введите сообщение..."
 
 msgid "Unable to unlock"
 msgstr "Не удалось разблокировать"
-
-msgid "Unassigned"
-msgstr "Не назначено"
 
 msgid "Underline"
 msgstr "Подчёркнутый"
@@ -4024,9 +3946,6 @@ msgstr "Работа над этой единицей ждёт, пока слу�
 
 msgid "Work Site"
 msgstr "Объект"
-
-msgid "Working"
-msgstr "В работе"
 
 msgid "Write a note…"
 msgstr "Напишите примечание…"

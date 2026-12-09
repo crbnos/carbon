@@ -95,10 +95,6 @@ msgstr "{0} 상태: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}은 마감되었습니다. 시간을 변경할 수 없습니다."
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} 품목"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} 작업 지시"
@@ -166,9 +162,6 @@ msgstr "{columns}은(는) 기존 «{target}»과(와) 일치하지 않습니다.
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns}은(는) 기존 기록과 일치하지 않습니다."
-
-msgid "{companyName} logo"
-msgstr "{companyName} 로고"
 
 msgid "{complete} complete"
 msgstr "{complete} 완료"
@@ -801,9 +794,6 @@ msgstr "특성 표 축소"
 msgid "Collapse navigation"
 msgstr "탐색 접기"
 
-msgid "Collapse panel"
-msgstr "패널 축소"
-
 msgid "Color"
 msgstr "색상"
 
@@ -1200,9 +1190,6 @@ msgstr "각 개는 판정을 가집니다: {passes}개 통과하고 {fails}개 �
 msgid "Expand characteristics table"
 msgstr "특성 표 확대"
 
-msgid "Expand panel"
-msgstr "패널 확대"
-
 msgid "Expired"
 msgstr "만료됨"
 
@@ -1295,9 +1282,6 @@ msgstr "이미지를 업로드하지 못했습니다"
 
 msgid "Failed to upload signature"
 msgstr "서명 업로드 실패"
-
-msgid "Failure Mode"
-msgstr "불량 형태"
 
 msgid "Fed directly"
 msgstr "직접 공급됨"
@@ -1602,6 +1586,9 @@ msgstr "작업 상세정보"
 msgid "Job due"
 msgstr "작업 지시 마감"
 
+msgid "Job links"
+msgstr ""
+
 msgid "Job Operation"
 msgstr "작업 지시 공정"
 
@@ -1655,9 +1642,6 @@ msgstr "노무 요금이 설정되지 않았습니다. 설정될 때까지 시�
 
 msgid "Labor until <0/>"
 msgstr "노무 <0/>까지"
-
-msgid "Labor, timer running"
-msgstr "노무, 타이머 실행 중"
 
 msgid "Large"
 msgstr "큼"
@@ -1797,9 +1781,6 @@ msgstr "기계"
 msgid "Machine down for maintenance now?"
 msgstr "기계가 지금 유지보수 중인가요?"
 
-msgid "Machine, timer running"
-msgstr "기계, 타이머 실행 중"
-
 msgid "Made here"
 msgstr "사내 생산"
 
@@ -1893,9 +1874,6 @@ msgstr "{children} 추가 옵션"
 
 msgid "More actions"
 msgstr "더 많은 작업"
-
-msgid "More Actions"
-msgstr "추가 작업"
 
 msgid "More options"
 msgstr "추가 옵션"
@@ -2176,9 +2154,6 @@ msgstr "재고 없음"
 msgid "No time entries for this week"
 msgstr "이번 주 시간 기록이 없습니다"
 
-msgid "No unit"
-msgstr "단위 없음"
-
 msgid "No unit selected"
 msgstr "선택된 개가 없습니다"
 
@@ -2223,9 +2198,6 @@ msgstr "목록에 없음: 아래에 설명하세요"
 
 msgid "Not scheduled"
 msgstr "예약되지 않음"
-
-msgid "Not set"
-msgstr "설정되지 않음"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "사용 가능한 재고가 아닙니다. MRP와 계획에서 계산하지 않으며 피킹에서도 가져가지 않습니다."
@@ -2466,21 +2438,8 @@ msgstr "패스키"
 msgid "Passkeys are disabled"
 msgstr "패스키가 비활성화됨"
 
-msgid "Pause"
-msgstr "일시 중지"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} 타이머 일시 중지"
-
-msgid "Pause {workType}"
-msgstr "{workType} 일시 중지"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "{workTypeLabel} 타이머 일시 중지"
-
-msgid "Pause maintenance"
-msgstr "유지보수 일시 중지"
+msgid "Pause {label} timer"
+msgstr ""
 
 msgid "Pending"
 msgstr "대기 중"
@@ -2927,9 +2886,9 @@ msgstr "리치 텍스트"
 msgid "Running"
 msgstr "실행 중"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "<0>{0}</0>에서 실행 중"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr ""
 
 msgid "Sales"
 msgstr "영업"
@@ -3258,9 +3217,6 @@ msgstr "배치가 계획되었을 때 설정됩니다."
 msgid "Setup"
 msgstr "설정"
 
-msgid "Setup, timer running"
-msgstr "셋업, 타이머 실행 중"
-
 msgid "short"
 msgstr "부족"
 
@@ -3336,9 +3292,6 @@ msgstr "{stationName}(으)로 로그인됨"
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "로그인 시 더 이상 코드가 필요하지 않습니다. 확인하려면 인증 앱에서 현재 6자리 코드를 입력하십시오."
 
-msgid "since <0/>"
-msgstr "<0/> 이후"
-
 msgid "Size"
 msgstr "사이즈"
 
@@ -3373,25 +3326,14 @@ msgid "Start"
 msgstr "시작"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "{0} 시작"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} 타이머 시작"
-
-msgid "Start {workType}"
-msgstr "{workType} 시작"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "{workTypeLabel} 타이머 시작"
+msgid "Start {label} timer"
+msgstr ""
 
 msgid "Start a correction?"
 msgstr "보정을 시작하시겠습니까?"
-
-msgid "Start clock"
-msgstr "시간 기록 시작"
 
 msgid "Start correction"
 msgstr "보정 시작"
@@ -3399,14 +3341,8 @@ msgstr "보정 시작"
 msgid "Start Job"
 msgstr "작업 지시 시작"
 
-msgid "Start maintenance"
-msgstr "유지보수 시작"
-
 msgid "Start or pause the operation"
 msgstr "공정을 시작하거나 일시 중지"
-
-msgid "Start work"
-msgstr "작업 시작"
 
 msgid "Starting camera"
 msgstr "카메라 시작 중"
@@ -3728,9 +3664,6 @@ msgstr "{0}당 시간:"
 msgid "Time per piece:"
 msgstr "개당 시간:"
 
-msgid "Time type"
-msgstr "시간 유형"
-
 msgid "Time Worked"
 msgstr "작업 시간"
 
@@ -3775,14 +3708,6 @@ msgstr "총 수량"
 
 msgid "Total Time"
 msgstr "총 시간"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "총 시간: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "총 시간: {0} 시간"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3832,9 +3757,6 @@ msgstr "메시지를 입력하세요..."
 
 msgid "Unable to unlock"
 msgstr "잠금을 해제할 수 없음"
-
-msgid "Unassigned"
-msgstr "미배정"
 
 msgid "Underline"
 msgstr "밑줄"
@@ -4024,9 +3946,6 @@ msgstr "품질 담당이 아래의 모든 이슈를 종결할 때까지 이 유�
 
 msgid "Work Site"
 msgstr "작업 현장"
-
-msgid "Working"
-msgstr "작업 중"
 
 msgid "Write a note…"
 msgstr "메모 작성…"

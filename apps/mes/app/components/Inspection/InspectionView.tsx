@@ -10,7 +10,6 @@ import {
   BottomSheetBody,
   BottomSheetContent,
   Button,
-  ClientOnly,
   cn,
   IconButton,
   Modal,
@@ -26,14 +25,7 @@ import {
 } from "@carbon/react";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCheck,
   LuCheckCheck,
@@ -42,8 +34,6 @@ import {
   LuFlag,
   LuGitPullRequest,
   LuPackageX,
-  LuPause,
-  LuPlay,
   LuScan,
   LuTrash,
   LuX
@@ -57,6 +47,11 @@ import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsMo
 import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
+import {
+  completeButtonClass,
+  MesHeaderAction,
+  MesHeaderTimer
+} from "#/components/MesHeader";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
@@ -73,7 +68,7 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -82,7 +77,6 @@ import {
 } from "#/utils/inspectionOutcome";
 import { OriginInput, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
-import { timerToggleColor } from "#/utils/timerColor";
 import type { UnitHolds } from "#/utils/unitHold";
 import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
@@ -444,6 +438,7 @@ export function InspectionView({
         lot={lot}
         itemLabel={inspection.itemReadableId ?? job?.itemReadableIdWithRevision}
         detail={operation?.description}
+        back={origin}
         badge={
           operation?.reworkId ? (
             <ReworkBadge correctionName={correctionName} />
@@ -451,17 +446,16 @@ export function InspectionView({
         }
       >
         {canAddSample && !isLocked ? (
-          <button
-            type="button"
+          <MesHeaderAction
+            icon={<LuScan />}
             onClick={scannerDisclosure.onOpen}
             className={cn(
-              "hidden h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] md:gap-2 md:px-4 lg:flex",
+              "hidden lg:flex",
               !allSamplesLoaded && "text-primary"
             )}
           >
-            <LuScan className="size-4" />
             <Trans>Add Sample</Trans>
-          </button>
+          </MesHeaderAction>
         ) : null}
         {showCompletePassed ? (
           <CompletePassedButton
@@ -473,55 +467,49 @@ export function InspectionView({
             gridBusy={gridBusy}
           />
         ) : null}
-        <button
+        <MesHeaderAction
+          tone="danger"
           title={t`Reject`}
           aria-label={t`Reject`}
-          type="button"
+          icon={<LuX />}
           onClick={rejectDisclosure.onOpen}
           disabled={!canReject}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-red-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 md:gap-2 md:px-4"
         >
-          <LuX className="size-4" />
           <span className="hidden lg:inline">
             <Trans>Reject</Trans>
           </span>
-        </button>
+        </MesHeaderAction>
         {canPartial ? (
-          <button
+          <MesHeaderAction
+            tone="warning"
             title={t`Partial`}
             aria-label={t`Partial`}
-            type="button"
+            icon={<LuContrast />}
             onClick={partialDisclosure.onOpen}
             disabled={gridBusy}
-            className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-amber-600 transition-colors hover:bg-accent active:scale-[0.98] dark:text-amber-400 md:gap-2 md:px-4"
           >
-            <LuContrast className="size-4" />
             <span className="hidden lg:inline">
               <Trans>Partial</Trans>
             </span>
-          </button>
+          </MesHeaderAction>
         ) : null}
-        <button
+        <MesHeaderAction
+          tone="success"
           title={t`Accept`}
           aria-label={t`Accept`}
-          type="button"
+          icon={<LuCheck />}
           onClick={acceptDisclosure.onOpen}
           disabled={!canAccept}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 md:gap-2 md:px-4"
         >
-          <LuCheck className="size-4" />
           <span className="hidden lg:inline">
             <Trans>Accept</Trans>
           </span>
-        </button>
-        <button
-          type="button"
+        </MesHeaderAction>
+        <MesHeaderAction
           aria-label={t`More actions`}
+          icon={<LuEllipsisVertical />}
           onClick={actionsSheet.onOpen}
-          className="flex h-full shrink-0 items-center justify-center border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] md:px-4"
-        >
-          <LuEllipsisVertical className="size-4" />
-        </button>
+        />
 
         {workTypes.map((wt) => (
           <TimerControl
@@ -918,10 +906,9 @@ function CompletePassedButton({
         <Button
           type="submit"
           size="lg"
-          variant="secondary"
           isDisabled={busy}
           leftIcon={<LuCheckCheck />}
-          className="h-12 w-full text-emerald-600 dark:text-emerald-400"
+          className={cn("h-12 w-full", completeButtonClass)}
         >
           <span className="truncate">{label}</span>
         </Button>
@@ -938,19 +925,19 @@ function CompletePassedButton({
       <input type="hidden" name="operationId" value={operationId} />
       <EventIdInputs eventIds={eventIds} />
       <OriginInput />
-      <button
+      <MesHeaderAction
         type="submit"
+        tone="complete"
         disabled={busy}
         aria-label={label}
         title={label}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 md:gap-2 md:px-4"
+        icon={<LuCheckCheck />}
       >
-        <LuCheckCheck className="size-4" />
         {/* The label only where the header has room for it; the count
             always. */}
         <span className="hidden tabular-nums xl:inline">{label}</span>
         <span className="tabular-nums xl:hidden">{count}</span>
-      </button>
+      </MesHeaderAction>
     </fetcher.Form>
   );
 }
@@ -1185,7 +1172,6 @@ function TimerControl({
     Labor: t`Labor`,
     Machine: t`Machine`
   }[workType];
-  const elapsedId = useId();
 
   // Optimistic state: flip the moment Start/End is submitted instead of
   // waiting for the post-production-event round-trip.
@@ -1235,8 +1221,12 @@ function TimerControl({
       {openEvent ? (
         <input type="hidden" name="id" value={openEvent.id} />
       ) : null}
-      <button
+      <MesHeaderTimer
         ref={timerButtonRef}
+        type="submit"
+        active={active}
+        elapsedMs={elapsed}
+        label={workTypeLabel}
         // Disabled while the press is in flight, so a second press can't post
         // again; the effect above gives focus back once it settles.
         disabled={isTimerBusy || (startDisabled && !openEvent)}
@@ -1244,41 +1234,8 @@ function TimerControl({
           refocusTimer.current =
             document.activeElement === timerButtonRef.current;
         }}
-        type="submit"
-        aria-label={
-          active
-            ? t`Pause ${workTypeLabel} timer`
-            : t`Start ${workTypeLabel} timer`
-        }
-        // The elapsed time, which the label above replaces as the name.
-        aria-describedby={elapsedId}
-        className={cn(
-          "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] max-md:border-l-0 md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-          timerToggleColor(active)
-        )}
-      >
-        <span className="flex flex-col items-end leading-none">
-          <span id={elapsedId} className="text-sm font-medium tabular-nums">
-            {/* The clock moves between the server render and hydration, so the
-                elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatClock(0)}>
-              {() => formatClock(elapsed)}
-            </ClientOnly>
-            {/* The running state, read with the elapsed time. */}
-            <span className="sr-only">
-              {active ? t`, running` : t`, not running`}
-            </span>
-          </span>
-          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider opacity-80">
-            {workTypeLabel}
-          </span>
-        </span>
-        {active ? (
-          <LuPause className="size-4" />
-        ) : (
-          <LuPlay className="size-4" />
-        )}
-      </button>
+        className="max-md:border-l-0"
+      />
     </fetcher.Form>
   );
 }

@@ -52,7 +52,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { nanoid } from "nanoid";
 import { useMemo, useState } from "react";
-import { FaCheck } from "react-icons/fa6";
 import {
   LuBarcode,
   LuCalendarClock,
@@ -68,15 +67,15 @@ import {
   LuX
 } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, Link, useFetcher, useLoaderData } from "react-router";
+import { data, useFetcher, useLoaderData } from "react-router";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
 import FileDropzone from "#/components/FileDropzone";
 import {
-  IconButtonWithTooltip,
-  PauseButton,
-  PlayButton
-} from "#/components/JobOperation/components/Controls";
+  completeButtonClass,
+  MesHeaderAction,
+  MesHeaderClock
+} from "#/components/MesHeader";
 import {
   CoverageBadge,
   ServiceJobAddPartModal,
@@ -87,7 +86,6 @@ import {
 } from "#/components/ServiceJob";
 import {
   WorkRecordChip,
-  WorkRecordDock,
   WorkRecordPane,
   WorkRecordSection,
   WorkRecordShell,
@@ -566,115 +564,19 @@ export default function ServiceJobRoute() {
     .filter(Boolean)
     .join(" · ");
 
-  const properties = [
-    {
-      label: <Trans>Assignee</Trans>,
-      value: job.assignee ? (
-        <EmployeeAvatar employeeId={job.assignee} size="xs" />
-      ) : (
-        <span className="text-muted-foreground">
-          <Trans>Unassigned</Trans>
-        </span>
-      )
-    },
-    {
-      label: <Trans>Unit</Trans>,
-      value: unit || (
-        <span className="text-muted-foreground">
-          <Trans>No unit</Trans>
-        </span>
-      )
-    }
-  ];
-
-  const dock = isLocked ? (
-    <WorkRecordDock
-      properties={properties}
-      actions={
-        <div className="flex flex-col items-center gap-1 rounded-lg border bg-card p-3 text-center">
-          <LuCheck className="size-6 text-emerald-500" />
-          <ServiceJobStatus status={job.status} />
-          <span className="text-xs text-muted-foreground">
-            <Trans>Total time: {quantity(totalHours)} h</Trans>
-          </span>
-        </div>
+  const clock = isLocked ? null : (
+    <MesHeaderClock
+      type="button"
+      startTime={isRunningHere ? (runningClock?.startTime ?? null) : null}
+      baseMs={todayHours * 3_600_000}
+      label={t`Today`}
+      disabled={isBusy || isRunningElsewhere}
+      title={
+        isRunningElsewhere && runningClock
+          ? t`Running on ${runningClock.serviceJob?.serviceJobId ?? ""}`
+          : undefined
       }
-      compactActions={<ServiceJobStatus status={job.status} />}
-    />
-  ) : (
-    <WorkRecordDock
-      properties={properties}
-      clock={
-        isRunningHere ? (
-          <PauseButton
-            type="button"
-            disabled={isBusy}
-            onClick={() => submitClock("Stop")}
-          />
-        ) : (
-          <PlayButton
-            type="button"
-            disabled={isBusy || isRunningElsewhere}
-            onClick={() => submitClock("Start")}
-          />
-        )
-      }
-      caption={
-        isRunningHere ? (
-          <>
-            <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 max-md:leading-tight">
-              <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-              <span>
-                <Trans>Running</Trans>
-              </span>
-            </span>
-            {runningClock?.startTime && (
-              <span className="text-sm text-muted-foreground">
-                <Trans>
-                  since{" "}
-                  <DateTime value={runningClock.startTime} variant="time" />
-                </Trans>
-              </span>
-            )}
-          </>
-        ) : isRunningElsewhere && runningClock ? (
-          <span className="text-sm text-muted-foreground">
-            <Trans>
-              Running on{" "}
-              <Link
-                to={path.to.serviceJob(runningClock.serviceJobId)}
-                className="underline"
-              >
-                {runningClock.serviceJob?.serviceJobId}
-              </Link>
-            </Trans>
-          </span>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            <Trans>Start clock</Trans>
-          </span>
-        )
-      }
-      actions={
-        <Button
-          size="lg"
-          variant="secondary"
-          className="w-full"
-          leftIcon={<FaCheck />}
-          isDisabled={isBusy}
-          onClick={() => setConfirmComplete(true)}
-        >
-          <Trans>Complete</Trans>
-        </Button>
-      }
-      compactActions={
-        <IconButtonWithTooltip
-          icon={<FaCheck />}
-          tooltip={t`Complete`}
-          disabled={isBusy}
-          onClick={() => setConfirmComplete(true)}
-        />
-      }
+      onClick={() => submitClock(isRunningHere ? "Stop" : "Start")}
     />
   );
 
@@ -702,6 +604,9 @@ export default function ServiceJobRoute() {
               </WorkRecordChip>
             )}
             <CoverageBadge coverage={job.coverage} />
+            {job.assignee && (
+              <EmployeeAvatar employeeId={job.assignee} size="xs" />
+            )}
             <WorkRecordChip icon={<LuMapPin />}>
               {workSites[job.workSite]}
             </WorkRecordChip>
@@ -729,7 +634,34 @@ export default function ServiceJobRoute() {
             </a>
           </DropdownMenuItem>
         }
-        dock={dock}
+        title={job.customer?.name}
+        actions={
+          isLocked ? null : (
+            <MesHeaderAction
+              tone="complete"
+              icon={<LuCheck />}
+              disabled={isBusy}
+              onClick={() => setConfirmComplete(true)}
+              className="max-md:hidden"
+            >
+              <Trans>Complete</Trans>
+            </MesHeaderAction>
+          )
+        }
+        clock={clock}
+        bottomBar={
+          isLocked ? null : (
+            <Button
+              size="lg"
+              leftIcon={<LuCheck />}
+              isDisabled={isBusy}
+              onClick={() => setConfirmComplete(true)}
+              className={completeButtonClass}
+            >
+              <Trans>Complete</Trans>
+            </Button>
+          )
+        }
       >
         <WorkRecordPane value="details">
           {isMissingCostRate && (

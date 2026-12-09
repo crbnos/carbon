@@ -95,10 +95,6 @@ msgstr "{0} की स्थिति: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} बंद है। इसका समय परिवर्तित नहीं किया जा सकता।"
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} आइटम"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} जॉब"
@@ -166,9 +162,6 @@ msgstr "{columns} एक मौजूदा «{target}» से मेल नह
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} एक मौजूदा रिकॉर्ड से मेल नहीं खाता है।"
-
-msgid "{companyName} logo"
-msgstr "{companyName} लोगो"
 
 msgid "{complete} complete"
 msgstr "{complete} पूर्ण"
@@ -801,9 +794,6 @@ msgstr "विशेषताएं तालिका संपीड़ित 
 msgid "Collapse navigation"
 msgstr "नेविगेशन संक्षिप्त करें"
 
-msgid "Collapse panel"
-msgstr "पैनल संक्षिप्त करें"
-
 msgid "Color"
 msgstr "रंग"
 
@@ -1200,9 +1190,6 @@ msgstr "प्रत्येक इकाई का निर्णय है: 
 msgid "Expand characteristics table"
 msgstr "विशेषताएं तालिका विस्तृत करें"
 
-msgid "Expand panel"
-msgstr "पैनल विस्तार करें"
-
 msgid "Expired"
 msgstr "समाप्त"
 
@@ -1295,9 +1282,6 @@ msgstr "इमेज अपलोड करने में विफल"
 
 msgid "Failed to upload signature"
 msgstr "हस्ताक्षर अपलोड करने में विफल"
-
-msgid "Failure Mode"
-msgstr "विफलता मोड"
 
 msgid "Fed directly"
 msgstr "सीधे फ़ीड किया गया"
@@ -1602,6 +1586,9 @@ msgstr "नौकरी विवरण"
 msgid "Job due"
 msgstr "जॉब की नियत तिथि"
 
+msgid "Job links"
+msgstr ""
+
 msgid "Job Operation"
 msgstr "जॉब ऑपरेशन"
 
@@ -1655,9 +1642,6 @@ msgstr "श्रम दरें सेट नहीं हैं। समय 
 
 msgid "Labor until <0/>"
 msgstr "श्रम <0/> तक"
-
-msgid "Labor, timer running"
-msgstr "श्रम, टाइमर चल रहा है"
 
 msgid "Large"
 msgstr "बड़ा"
@@ -1797,9 +1781,6 @@ msgstr "मशीन"
 msgid "Machine down for maintenance now?"
 msgstr "मशीन अब रखरखाव के लिए बंद है?"
 
-msgid "Machine, timer running"
-msgstr "मशीन, टाइमर चल रहा है"
-
 msgid "Made here"
 msgstr "यहीं बना"
 
@@ -1892,9 +1873,6 @@ msgid "More {children} options"
 msgstr "{children} के और विकल्प"
 
 msgid "More actions"
-msgstr "अधिक क्रियाएं"
-
-msgid "More Actions"
 msgstr "अधिक क्रियाएं"
 
 msgid "More options"
@@ -2176,9 +2154,6 @@ msgstr "कोई स्टॉक नहीं"
 msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
 
-msgid "No unit"
-msgstr "कोई इकाई नहीं"
-
 msgid "No unit selected"
 msgstr "कोई इकाई नहीं चुनी गई"
 
@@ -2223,9 +2198,6 @@ msgstr "सूची में नहीं: नीचे वर्णन कर
 
 msgid "Not scheduled"
 msgstr "निर्धारित नहीं"
-
-msgid "Not set"
-msgstr "सेट नहीं"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "उपयोग योग्य स्टॉक नहीं। MRP और योजना इसे नहीं गिनते, और पिकिंग इसमें से नहीं लेती।"
@@ -2466,21 +2438,8 @@ msgstr "पासकीज़"
 msgid "Passkeys are disabled"
 msgstr "पासकी अक्षम हैं"
 
-msgid "Pause"
-msgstr "रोकें"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} टाइमर रोकें"
-
-msgid "Pause {workType}"
-msgstr "{workType} रोकें"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "{workTypeLabel} टाइमर रोकें"
-
-msgid "Pause maintenance"
-msgstr "रखरखाव रोकें"
+msgid "Pause {label} timer"
+msgstr ""
 
 msgid "Pending"
 msgstr "लंबित"
@@ -2927,9 +2886,9 @@ msgstr "रिच टेक्स्ट"
 msgid "Running"
 msgstr "चल रहा है"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "<0>{0}</0> पर चल रहा है"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr ""
 
 msgid "Sales"
 msgstr "बिक्री"
@@ -3258,9 +3217,6 @@ msgstr "जब बैच की योजना बनाई गई थी त�
 msgid "Setup"
 msgstr "सेटअप"
 
-msgid "Setup, timer running"
-msgstr "सेटअप, टाइमर चल रहा है"
-
 msgid "short"
 msgstr "छोटा"
 
@@ -3336,9 +3292,6 @@ msgstr "के रूप में साइन इन किया गया {s
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "साइन इन करने के लिए अब कोड की आवश्यकता नहीं होगी। पुष्टि करने के लिए अपने प्रमाणकर्ता ऐप्लिकेशन से वर्तमान 6-अंकीय कोड दर्ज करें।"
 
-msgid "since <0/>"
-msgstr "<0/> के बाद से"
-
 msgid "Size"
 msgstr "आकार"
 
@@ -3373,25 +3326,14 @@ msgid "Start"
 msgstr "शुरू करें"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "{0} शुरू करें"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} टाइमर शुरू करें"
-
-msgid "Start {workType}"
-msgstr "{workType} शुरू करें"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "{workTypeLabel} टाइमर शुरू करें"
+msgid "Start {label} timer"
+msgstr ""
 
 msgid "Start a correction?"
 msgstr "सुधार शुरू करें?"
-
-msgid "Start clock"
-msgstr "घड़ी शुरू करें"
 
 msgid "Start correction"
 msgstr "सुधार शुरू करें"
@@ -3399,14 +3341,8 @@ msgstr "सुधार शुरू करें"
 msgid "Start Job"
 msgstr "जॉब शुरू करें"
 
-msgid "Start maintenance"
-msgstr "रखरखाव शुरू करें"
-
 msgid "Start or pause the operation"
 msgstr "ऑपरेशन को शुरू करें या रोकें"
-
-msgid "Start work"
-msgstr "कार्य शुरू करें"
 
 msgid "Starting camera"
 msgstr "कैमरा शुरू हो रहा है"
@@ -3728,9 +3664,6 @@ msgstr "प्रति {0} समय:"
 msgid "Time per piece:"
 msgstr "प्रति पीस समय:"
 
-msgid "Time type"
-msgstr "समय प्रकार"
-
 msgid "Time Worked"
 msgstr "किया गया समय"
 
@@ -3775,14 +3708,6 @@ msgstr "कुल मात्रा"
 
 msgid "Total Time"
 msgstr "कुल समय"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "कुल समय: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "कुल समय: {0} h"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3832,9 +3757,6 @@ msgstr "एक संदेश लिखें..."
 
 msgid "Unable to unlock"
 msgstr "अनलॉक करने में असमर्थ"
-
-msgid "Unassigned"
-msgstr "अनुलग्न"
 
 msgid "Underline"
 msgstr "रेखांकित"
@@ -4024,9 +3946,6 @@ msgstr "इस इकाई पर काम तब तक रुका रह�
 
 msgid "Work Site"
 msgstr "कार्य स्थल"
-
-msgid "Working"
-msgstr "काम कर रहा है"
 
 msgid "Write a note…"
 msgstr "एक नोट लिखें…"

@@ -9,16 +9,14 @@ import {
   ClientOnly,
   cn,
   IconButton,
-  SidebarTrigger,
   Spinner,
-  useMode,
-  usePaneResize,
-  useViewport
+  usePaneResize
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
+import { MesHeader, MesHeaderDetail } from "#/components/MesHeader";
 import { useUser } from "#/hooks";
 import type {
   InspectionGauge,
@@ -48,6 +46,7 @@ export function InspectionLotHeader({
   itemLabel,
   detail,
   badge,
+  back,
   children
 }: {
   inspection: InspectionLot;
@@ -56,58 +55,27 @@ export function InspectionLotHeader({
   detail?: string | null;
   /** Marks the operation itself, e.g. a rework or correction. */
   badge?: ReactNode;
+  back?: { to: string; label: ReactNode };
   children: ReactNode;
 }) {
-  const { t } = useLingui();
-  const { isPhone } = useViewport();
-  const user = useUser();
-  const mode = useMode();
-  if (isPhone) return null;
-
-  const companyLogo =
-    mode === "dark" ? user.company.logoDarkIcon : user.company.logoLightIcon;
-  const companyName = user.company.name;
-
   return (
-    <header className="flex h-[52px] shrink-0 items-center bg-card border-b border-border max-md:hidden">
-      <SidebarTrigger className="h-full w-auto shrink-0 rounded-none border-r border-border px-2 hover:bg-accent md:px-4" />
-      {companyLogo ? (
-        <div className="hidden h-full shrink-0 items-center border-r border-border px-4 sm:flex">
-          <img
-            src={companyLogo}
-            alt={t`${companyName} logo`}
-            className="h-7 w-auto max-w-[140px] object-contain"
-          />
-        </div>
-      ) : null}
-
-      <div className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 md:px-5">
-        {/* The lot number and status never give way to the actions. */}
-        <h1 className="shrink-0 text-sm font-semibold">
-          {inspection.inspectionId}
-        </h1>
-        <Badge variant={lot.statusVariant} className="shrink-0 max-lg:hidden">
-          {lot.statusLabel}
-        </Badge>
-        <span className="hidden text-muted-foreground xl:inline">·</span>
-        <span className="hidden truncate text-sm text-foreground/90 xl:inline">
-          {itemLabel}
-        </span>
-        {detail ? (
-          <>
-            <span className="hidden text-muted-foreground xl:inline">·</span>
-            <span className="hidden truncate text-sm text-foreground/90 xl:inline">
-              {detail}
-            </span>
-          </>
-        ) : null}
-        {badge}
-      </div>
-
-      <div className="flex-1" />
-
+    <MesHeader
+      title={inspection.inspectionId}
+      back={back}
+      details={
+        <>
+          {/* The lot number and status never give way to the actions. */}
+          <Badge variant={lot.statusVariant} className="shrink-0 max-lg:hidden">
+            {lot.statusLabel}
+          </Badge>
+          <MesHeaderDetail>{itemLabel}</MesHeaderDetail>
+          <MesHeaderDetail>{detail}</MesHeaderDetail>
+          {badge}
+        </>
+      }
+    >
       {children}
-    </header>
+    </MesHeader>
   );
 }
 

@@ -34,7 +34,6 @@ import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";
-import { FaCheck } from "react-icons/fa6";
 import {
   LuCalendarClock,
   LuCheck,
@@ -43,6 +42,7 @@ import {
   LuGauge,
   LuInbox,
   LuTimer,
+  LuTriangleAlert,
   LuX
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -53,17 +53,16 @@ import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
 import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
-import {
-  IconButtonWithTooltip,
-  PauseButton,
-  PlayButton
-} from "#/components/JobOperation/components/Controls";
 import { MaintenanceAddPartModal } from "#/components/MaintenanceDispatch";
 import MaintenanceOeeImpact from "#/components/MaintenanceOeeImpact";
 import MaintenanceSeverity from "#/components/MaintenanceSeverity";
 import {
+  completeButtonClass,
+  MesHeaderAction,
+  MesHeaderClock
+} from "#/components/MesHeader";
+import {
   WorkRecordChip,
-  WorkRecordDock,
   WorkRecordPane,
   WorkRecordSection,
   WorkRecordShell,
@@ -308,121 +307,44 @@ export default function MaintenanceDetailRoute() {
     });
   };
 
-  const properties = [
-    {
-      label: <Trans>Assignee</Trans>,
-      value: dispatch.assignee ? (
-        <EmployeeAvatar employeeId={dispatch.assignee} size="xs" />
-      ) : (
-        <span className="text-muted-foreground">
-          <Trans>Unassigned</Trans>
-        </span>
-      )
-    },
-    {
-      label: <Trans>Failure Mode</Trans>,
-      value: dispatch.suspectedFailureMode?.name ?? (
-        <span className="text-muted-foreground">
-          <Trans>Not set</Trans>
-        </span>
-      )
-    }
-  ];
+  const completeAction = isCompleted ? null : (
+    <MesHeaderAction
+      tone="complete"
+      icon={<LuCheck />}
+      disabled={isBusy}
+      onClick={() => setConfirmComplete(true)}
+      className="max-md:hidden"
+    >
+      <Trans>Complete</Trans>
+    </MesHeaderAction>
+  );
 
-  const dock = isCompleted ? (
-    <WorkRecordDock
-      properties={properties}
-      actions={
-        <div className="flex flex-col items-center gap-1 rounded-lg border bg-card p-3 text-center">
-          <LuCheck className="size-6 text-emerald-500" />
-          <MaintenanceStatus status={dispatch.status} />
-          <span className="text-xs text-muted-foreground">
-            <Trans>Total time: {formatDuration(totalDuration)}</Trans>
-          </span>
-        </div>
-      }
-      compactActions={<MaintenanceStatus status={dispatch.status} />}
-    />
-  ) : (
-    <WorkRecordDock
-      properties={properties}
-      clock={
-        <ValidatedForm
-          method="post"
-          action={path.to.maintenanceEvent}
-          validator={eventValidator}
-          fetcher={fetcher}
-          defaultValues={{
-            action: isWorking ? "End" : "Start",
-            dispatchId: dispatch.id,
-            workCenterId: dispatch.workCenterId ?? undefined,
-            eventId: myActiveEvent?.id
-          }}
-        >
-          <Hidden name="dispatchId" value={dispatch.id} />
-          <Hidden name="workCenterId" value={dispatch.workCenterId ?? ""} />
-          <Hidden name="eventId" value={myActiveEvent?.id ?? ""} />
-          <Hidden name="action" value={isWorking ? "End" : "Start"} />
-          {isWorking ? (
-            <PauseButton
-              type="submit"
-              disabled={isBusy}
-              aria-label={t`Pause maintenance`}
-            />
-          ) : (
-            <PlayButton
-              type="submit"
-              disabled={isBusy}
-              aria-label={t`Start maintenance`}
-            />
-          )}
-        </ValidatedForm>
-      }
-      caption={
-        isWorking ? (
-          <>
-            <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 max-md:leading-tight">
-              <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-              <span>
-                <Trans>Working</Trans>
-              </span>
-            </span>
-            {myActiveEvent?.startTime && (
-              <span className="text-sm text-muted-foreground">
-                <Trans>
-                  since{" "}
-                  <DateTime value={myActiveEvent.startTime} variant="time" />
-                </Trans>
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            <Trans>Start work</Trans>
-          </span>
-        )
-      }
-      actions={
-        <Button
-          size="lg"
-          variant="secondary"
-          className="w-full"
-          leftIcon={<FaCheck />}
-          isDisabled={isBusy}
-          onClick={submitComplete}
-        >
-          <Trans>Complete</Trans>
-        </Button>
-      }
-      compactActions={
-        <IconButtonWithTooltip
-          icon={<FaCheck />}
-          tooltip={t`Complete`}
-          disabled={isBusy}
-          onClick={() => setConfirmComplete(true)}
-        />
-      }
-    />
+  const clock = isCompleted ? null : (
+    <ValidatedForm
+      method="post"
+      action={path.to.maintenanceEvent}
+      validator={eventValidator}
+      fetcher={fetcher}
+      className="h-full shrink-0"
+      defaultValues={{
+        action: isWorking ? "End" : "Start",
+        dispatchId: dispatch.id,
+        workCenterId: dispatch.workCenterId ?? undefined,
+        eventId: myActiveEvent?.id
+      }}
+    >
+      <Hidden name="dispatchId" value={dispatch.id} />
+      <Hidden name="workCenterId" value={dispatch.workCenterId ?? ""} />
+      <Hidden name="eventId" value={myActiveEvent?.id ?? ""} />
+      <Hidden name="action" value={isWorking ? "End" : "Start"} />
+      <MesHeaderClock
+        type="submit"
+        startTime={myActiveEvent?.startTime ?? null}
+        baseMs={totalDuration * 1000}
+        label={t`Labor`}
+        disabled={isBusy}
+      />
+    </ValidatedForm>
   );
 
   return (
@@ -457,6 +379,14 @@ export default function MaintenanceDetailRoute() {
             <WorkRecordChip icon={getPriorityIcon(priority)}>
               {priority}
             </WorkRecordChip>
+            {dispatch.assignee && (
+              <EmployeeAvatar employeeId={dispatch.assignee} size="xs" />
+            )}
+            {dispatch.suspectedFailureMode?.name && (
+              <WorkRecordChip icon={<LuTriangleAlert />}>
+                {dispatch.suspectedFailureMode.name}
+              </WorkRecordChip>
+            )}
             {dispatch.plannedStartTime && (
               <WorkRecordChip icon={<LuCalendarClock />}>
                 <DateTime value={dispatch.plannedStartTime} variant="date" />
@@ -464,7 +394,22 @@ export default function MaintenanceDetailRoute() {
             )}
           </>
         }
-        dock={dock}
+        title={dispatch.workCenter?.name}
+        actions={completeAction}
+        clock={clock}
+        bottomBar={
+          isCompleted ? null : (
+            <Button
+              size="lg"
+              leftIcon={<LuCheck />}
+              isDisabled={isBusy}
+              onClick={() => setConfirmComplete(true)}
+              className={completeButtonClass}
+            >
+              <Trans>Complete</Trans>
+            </Button>
+          )
+        }
       >
         <WorkRecordPane value="details">
           <WorkRecordTitle

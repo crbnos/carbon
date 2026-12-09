@@ -95,10 +95,6 @@ msgstr "{0} está {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} está cerrado. Su tiempo no puede cambiar."
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} artículos"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} órdenes de trabajo"
@@ -166,9 +162,6 @@ msgstr "{columns} no coincide con un «{target}» existente."
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} no coincide con un registro existente."
-
-msgid "{companyName} logo"
-msgstr "Logotipo de {companyName}"
 
 msgid "{complete} complete"
 msgstr "{complete} completado"
@@ -801,9 +794,6 @@ msgstr "Contraer tabla de características"
 msgid "Collapse navigation"
 msgstr "Contraer navegación"
 
-msgid "Collapse panel"
-msgstr "Contraer panel"
-
 msgid "Color"
 msgstr "Color"
 
@@ -1200,9 +1190,6 @@ msgstr "Cada unidad tiene un veredicto: {passes} superadas y {fails} rechazadas.
 msgid "Expand characteristics table"
 msgstr "Expandir tabla de características"
 
-msgid "Expand panel"
-msgstr "Expandir panel"
-
 msgid "Expired"
 msgstr "Vencido"
 
@@ -1295,9 +1282,6 @@ msgstr "Error al subir la imagen"
 
 msgid "Failed to upload signature"
 msgstr "Error al cargar la firma"
-
-msgid "Failure Mode"
-msgstr "Modo de falla"
 
 msgid "Fed directly"
 msgstr "Alimentado directamente"
@@ -1602,6 +1586,9 @@ msgstr "Detalles del trabajo"
 msgid "Job due"
 msgstr "Fecha límite de la orden de trabajo"
 
+msgid "Job links"
+msgstr ""
+
 msgid "Job Operation"
 msgstr "Operación de la orden"
 
@@ -1655,9 +1642,6 @@ msgstr "Las tarifas de mano de obra no están establecidas. El tiempo no puede r
 
 msgid "Labor until <0/>"
 msgstr "Mano de obra hasta <0/>"
-
-msgid "Labor, timer running"
-msgstr "Mano de obra, temporizador en marcha"
 
 msgid "Large"
 msgstr "Grande"
@@ -1797,9 +1781,6 @@ msgstr "Máquina"
 msgid "Machine down for maintenance now?"
 msgstr "¿Máquina fuera de servicio por mantenimiento ahora?"
 
-msgid "Machine, timer running"
-msgstr "Máquina, temporizador en marcha"
-
 msgid "Made here"
 msgstr "Fabricado aquí"
 
@@ -1892,9 +1873,6 @@ msgid "More {children} options"
 msgstr "Más opciones de {children}"
 
 msgid "More actions"
-msgstr "Más acciones"
-
-msgid "More Actions"
 msgstr "Más acciones"
 
 msgid "More options"
@@ -2176,9 +2154,6 @@ msgstr "Sin stock"
 msgid "No time entries for this week"
 msgstr "No hay registros de tiempo para esta semana"
 
-msgid "No unit"
-msgstr "Sin unidad"
-
 msgid "No unit selected"
 msgstr "Ninguna unidad seleccionada"
 
@@ -2223,9 +2198,6 @@ msgstr "No está en la lista: descríbalo abajo"
 
 msgid "Not scheduled"
 msgstr "No programado"
-
-msgid "Not set"
-msgstr "No establecido"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Stock no utilizable. El MRP y la planificación no lo cuentan, y el picking no lo toma."
@@ -2466,21 +2438,8 @@ msgstr "Llaves de acceso"
 msgid "Passkeys are disabled"
 msgstr "Las llaves de acceso están deshabilitadas"
 
-msgid "Pause"
-msgstr "Pausar"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Pausar cronómetro de {0}"
-
-msgid "Pause {workType}"
-msgstr "Pausar {workType}"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "Pausar cronómetro de {workTypeLabel}"
-
-msgid "Pause maintenance"
-msgstr "Pausar mantenimiento"
+msgid "Pause {label} timer"
+msgstr ""
 
 msgid "Pending"
 msgstr "Pendiente"
@@ -2927,9 +2886,9 @@ msgstr "Texto enriquecido"
 msgid "Running"
 msgstr "En ejecución"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "En ejecución en <0>{0}</0>"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr ""
 
 msgid "Sales"
 msgstr "Ventas"
@@ -3258,9 +3217,6 @@ msgstr "Se establece cuando el lote de producción fue planificado."
 msgid "Setup"
 msgstr "Preparación"
 
-msgid "Setup, timer running"
-msgstr "Preparación, temporizador en marcha"
-
 msgid "short"
 msgstr "corto"
 
@@ -3336,9 +3292,6 @@ msgstr "Conectado como {stationName}"
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "Iniciar sesión ya no requerirá un código. Ingresa el código de 6 dígitos actual de tu aplicación autenticadora para confirmar."
 
-msgid "since <0/>"
-msgstr "desde <0/>"
-
 msgid "Size"
 msgstr "Tamaño"
 
@@ -3373,25 +3326,14 @@ msgid "Start"
 msgstr "Iniciar"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "Iniciar {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Iniciar cronómetro de {0}"
-
-msgid "Start {workType}"
-msgstr "Iniciar {workType}"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "Iniciar cronómetro de {workTypeLabel}"
+msgid "Start {label} timer"
+msgstr ""
 
 msgid "Start a correction?"
 msgstr "¿Iniciar una corrección?"
-
-msgid "Start clock"
-msgstr "Iniciar reloj"
 
 msgid "Start correction"
 msgstr "Iniciar corrección"
@@ -3399,14 +3341,8 @@ msgstr "Iniciar corrección"
 msgid "Start Job"
 msgstr "Iniciar orden de trabajo"
 
-msgid "Start maintenance"
-msgstr "Iniciar mantenimiento"
-
 msgid "Start or pause the operation"
 msgstr "Iniciar o pausar la operación"
-
-msgid "Start work"
-msgstr "Iniciar trabajo"
 
 msgid "Starting camera"
 msgstr "Iniciando cámara"
@@ -3728,9 +3664,6 @@ msgstr "Tiempo por {0}:"
 msgid "Time per piece:"
 msgstr "Tiempo por pieza:"
 
-msgid "Time type"
-msgstr "Tipo de tiempo"
-
 msgid "Time Worked"
 msgstr "Tiempo trabajado"
 
@@ -3775,14 +3708,6 @@ msgstr "Cantidad total"
 
 msgid "Total Time"
 msgstr "Tiempo total"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "Tiempo total: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "Tiempo total: {0} h"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3832,9 +3757,6 @@ msgstr "Escriba un mensaje..."
 
 msgid "Unable to unlock"
 msgstr "No se puede desbloquear"
-
-msgid "Unassigned"
-msgstr "Sin asignar"
 
 msgid "Underline"
 msgstr "Subrayado"
@@ -4024,9 +3946,6 @@ msgstr "El trabajo en esta unidad espera hasta que calidad cierre todos los prob
 
 msgid "Work Site"
 msgstr "Sitio de trabajo"
-
-msgid "Working"
-msgstr "Trabajando"
 
 msgid "Write a note…"
 msgstr "Escribir una nota…"

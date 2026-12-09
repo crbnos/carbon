@@ -39,7 +39,6 @@ import {
   ModalTitle,
   Separator,
   ShortcutKey,
-  SidebarTrigger,
   Spinner,
   Status,
   toast,
@@ -47,8 +46,7 @@ import {
   useKeyboardWedge,
   useMode,
   useRouteData,
-  useShortcutKeys,
-  useViewport
+  useShortcutKeys
 } from "@carbon/react";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { distinctItemText } from "@carbon/utils/items";
@@ -63,7 +61,7 @@ import {
 } from "@carbon/viewer";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LuArrowLeft,
   LuBarcode,
@@ -88,7 +86,6 @@ import {
   LuListFilter,
   LuPackageSearch,
   LuPackageX,
-  LuPause,
   LuPlay,
   LuTimer,
   LuTrash,
@@ -123,6 +120,13 @@ import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
+import {
+  completeButtonClass,
+  MesHeader,
+  MesHeaderAction,
+  MesHeaderDetail,
+  MesHeaderTimer
+} from "#/components/MesHeader";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
@@ -139,7 +143,7 @@ import type {
   OperationWithDetails,
   ProductionEvent as ProductionEventType
 } from "#/services/types";
-import { clockedInEvent, formatClock, ownOpenEvent } from "#/utils/eventTime";
+import { clockedInEvent, ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -149,7 +153,6 @@ import {
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
-import { timerToggleColor } from "#/utils/timerColor";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
 import { deriveUnits } from "#/utils/units";
 import {
@@ -586,7 +589,6 @@ export function AssemblyView({
   const { t } = useLingui();
   const photoCountLabel = usePhotoCountLabel();
   const origin = useOrigin();
-  const { isPhone } = useViewport();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
   const [tab, setTab] = useState<"details" | "model" | "chat">("details");
   const notes = useOperationNotes(operation?.id);
@@ -1754,9 +1756,6 @@ export function AssemblyView({
     );
   }
 
-  const companyLogo =
-    mode === "dark" ? user.company.logoDarkIcon : user.company.logoLightIcon;
-
   // ── STEPS BAR (segmented, click to jump; green = done) ──
   const renderStepsBar = (className?: string) =>
     steps.length > 0 ? (
@@ -1980,36 +1979,33 @@ export function AssemblyView({
   const headerActions = (
     <>
       {canPickUnit ? (
-        <button
-          type="button"
+        <MesHeaderAction
+          tone="primary"
+          icon={<LuBarcode />}
           onClick={workUnit.askForUnit}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border bg-primary px-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98] max-md:hidden md:gap-2 md:px-4"
+          className="max-md:hidden"
         >
-          <LuBarcode className="size-4" />
           <Trans>Select a unit</Trans>
-        </button>
+        </MesHeaderAction>
       ) : null}
       {/* Phones: Complete sits in the bottom action bar instead. */}
       {operation ? (
-        <button
-          type="button"
+        <MesHeaderAction
+          tone="complete"
+          icon={<LuCheck />}
           disabled={abilityBlocked || writesBlocked}
           onClick={completeModal.onOpen}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border bg-emerald-600 px-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 max-md:hidden md:gap-2 md:px-4"
+          className="max-md:hidden"
         >
-          <LuCheck className="size-4" />
           <Trans>Complete</Trans>
-        </button>
+        </MesHeaderAction>
       ) : null}
       {operation ? (
-        <button
-          type="button"
+        <MesHeaderAction
           aria-label={t`More actions`}
+          icon={<LuEllipsisVertical />}
           onClick={actionsSheet.onOpen}
-          className="flex h-full shrink-0 items-center justify-center border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] max-md:min-w-11 md:px-4"
-        >
-          <LuEllipsisVertical className="size-4" />
-        </button>
+        />
       ) : null}
 
       {operation
@@ -2041,65 +2037,37 @@ export function AssemblyView({
         actions={headerActions}
       />
       {/* Phones use the app bar above; one header mounts so its timers do too. */}
-      {!isPhone && (
-        <header className="flex h-[52px] shrink-0 items-center bg-card border-b border-border max-md:hidden">
-          {/* Full-height segment matching the Flag issue / Complete / timer buttons. */}
-          <SidebarTrigger className="h-full w-auto shrink-0 rounded-none border-r border-border px-2 hover:bg-accent md:px-4" />
-          {companyLogo ? (
-            <div className="hidden h-full shrink-0 items-center border-r border-border px-4 sm:flex">
-              <img
-                src={companyLogo}
-                alt={`${user.company.name} logo`}
-                className="h-7 w-auto max-w-[140px] object-contain"
-              />
-            </div>
-          ) : null}
-
-          <h1 className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 md:px-5">
-            <span className="truncate text-sm font-semibold">
-              {job?.itemReadableIdWithRevision ?? "—"}
-            </span>
-            {operation?.description ? (
-              <>
-                <span className="hidden text-muted-foreground md:inline">
-                  ·
-                </span>
-                <span className="hidden truncate text-sm text-foreground/90 lg:inline">
-                  {operation.description}
-                </span>
-              </>
-            ) : null}
+      <MesHeader
+        title={job?.itemReadableIdWithRevision ?? "—"}
+        back={origin}
+        details={
+          <>
+            <MesHeaderDetail>{operation?.description}</MesHeaderDetail>
             {operation?.reworkId ? (
               <ReworkBadge correctionName={correctionName} />
             ) : null}
-          </h1>
-
-          <div className="flex-1" />
-
-          {/* Full-height segmented actions — same treatment as the timer button:
-            flush, no rounded corners, a left-border divider, hover highlight. */}
-          <button
-            type="button"
-            onClick={qualityModal.onOpen}
-            className="hidden h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] md:gap-2 md:px-4 lg:flex"
+          </>
+        }
+      >
+        <MesHeaderAction
+          icon={<LuFlag />}
+          onClick={qualityModal.onOpen}
+          className="hidden lg:flex"
+        >
+          <Trans>Flag issue</Trans>
+        </MesHeaderAction>
+        {operation ? (
+          <MesHeaderAction
+            icon={<LuPackageX />}
+            disabled={abilityBlocked}
+            onClick={() => scrapParts.open()}
+            className="hidden lg:flex"
           >
-            <LuFlag className="size-4" />
-            <Trans>Flag issue</Trans>
-          </button>
-          {operation ? (
-            <button
-              type="button"
-              disabled={abilityBlocked}
-              onClick={() => scrapParts.open()}
-              className="hidden h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 md:gap-2 md:px-4 lg:flex"
-            >
-              <LuPackageX className="size-4" />
-              <Trans>Scrap parts</Trans>
-            </button>
-          ) : null}
-          {headerActions}
-        </header>
-      )}
+            <Trans>Scrap parts</Trans>
+          </MesHeaderAction>
+        ) : null}
+        {headerActions}
+      </MesHeader>
 
       {renderStepsBar("max-md:hidden")}
       {!detailsShown && renderPhoneContext()}
@@ -2893,7 +2861,7 @@ export function AssemblyView({
               leftIcon={<LuCheck />}
               isDisabled={abilityBlocked || writesBlocked}
               onClick={completeModal.onOpen}
-              className="h-12 flex-1 bg-none bg-emerald-600 text-white hover:bg-emerald-700"
+              className={cn("h-12 flex-1", completeButtonClass)}
             >
               <Trans>Complete</Trans>
             </Button>
@@ -3309,7 +3277,6 @@ function TimerControl({
     Labor: t`Labor`,
     Machine: t`Machine`
   } as const;
-  const elapsedId = useId();
 
   // Optimistic state: the moment Start/End is submitted, flip immediately
   // instead of waiting for the (slow) post-production-event round-trip. This
@@ -3374,8 +3341,12 @@ function TimerControl({
       {typeof unitIndex === "number" ? (
         <input type="hidden" name="unitIndex" value={unitIndex} />
       ) : null}
-      <button
+      <MesHeaderTimer
         ref={timerButtonRef}
+        type="submit"
+        active={active}
+        elapsedMs={elapsed}
+        label={workTypeLabels[workType]}
         // Disabled while the press is in flight, so a second press can't post
         // again; the effect above gives focus back once it settles.
         disabled={isTimerBusy || (startDisabled && !openEvent)}
@@ -3383,41 +3354,7 @@ function TimerControl({
           refocusTimer.current =
             document.activeElement === timerButtonRef.current;
         }}
-        type="submit"
-        aria-label={
-          active
-            ? t`Pause ${workTypeLabels[workType]} timer`
-            : t`Start ${workTypeLabels[workType]} timer`
-        }
-        // The elapsed time, which the label above replaces as the name.
-        aria-describedby={elapsedId}
-        className={cn(
-          "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] max-md:min-w-11 max-md:justify-center md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-          timerToggleColor(active)
-        )}
-      >
-        <span className="flex flex-col items-end leading-none">
-          <span id={elapsedId} className="text-sm font-medium tabular-nums">
-            {/* The clock moves between the server render and hydration, so the
-                elapsed time is only rendered in the browser. */}
-            <ClientOnly fallback={formatClock(0)}>
-              {() => formatClock(elapsed)}
-            </ClientOnly>
-            {/* The running state, read with the elapsed time. */}
-            <span className="sr-only">
-              {active ? t`, running` : t`, not running`}
-            </span>
-          </span>
-          <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider opacity-80">
-            {workTypeLabels[workType]}
-          </span>
-        </span>
-        {active ? (
-          <LuPause className="size-4" />
-        ) : (
-          <LuPlay className="size-4" />
-        )}
-      </button>
+      />
     </fetcher.Form>
   );
 }

@@ -47,7 +47,6 @@ import {
   MENU_ITEM_SHORTCUTS,
   ScrollArea,
   Separator,
-  SidebarTrigger,
   Table,
   Tabs,
   TabsContent,
@@ -80,14 +79,7 @@ import { useOptimizedModel } from "@carbon/viewer/use-optimized-model";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FaCheck, FaPlus, FaTrash } from "react-icons/fa6";
 import {
@@ -116,7 +108,8 @@ import {
   LuSquareUser,
   LuTimer,
   LuTriangleAlert,
-  LuWrench
+  LuWrench,
+  LuLink
 } from "react-icons/lu";
 import { Await, Link, useFetcher, useNavigate, useParams } from "react-router";
 import {
@@ -134,7 +127,6 @@ import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
-import type { productionEventType } from "#/services/models";
 import type { MethodVersion } from "#/services/operations.service";
 import type {
   AbilityShortfall,
@@ -174,16 +166,17 @@ import {
 } from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
+import {
+  completeButtonClass,
+  MesBottomBar,
+  MesHeader,
+  MesHeaderAction,
+  MesHeaderDetail
+} from "../MesHeader";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
 import { OperationChat, useOperationNotes } from "./components/Chat";
-import {
-  Controls,
-  IconButtonWithTooltip,
-  StartStopButton,
-  Times,
-  WorkTypeToggle
-} from "./components/Controls";
+import { StartStopButton, Times } from "./components/Controls";
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
 import { OperationMaterials } from "./components/Materials";
@@ -205,8 +198,6 @@ import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
 import { useTravelerScan } from "./hooks/useTravelerScan";
 import { useWorkUnit } from "./hooks/useWorkUnit";
-
-const DOCK_COLLAPSED_KEY = "mes:operation-dock-collapsed";
 
 const log = getLogger("mes", "job-operation");
 
@@ -359,7 +350,7 @@ export const JobOperation = ({
   const scope: "batch" | "job" =
     isBatched && params.get("scope") !== "job" ? "batch" : "job";
   const isCompleting = batch?.status === "Completing";
-  // What the header and dock say about the batch as a whole — never one
+  // What the header says about the batch as a whole — never one
   // member's values, which is what made the batch scope read as a job.
   const batchFacts = useMemo(() => {
     if (!batch) return null;
@@ -483,7 +474,6 @@ export const JobOperation = ({
     scrapModal,
     selectedMaterial,
     setActiveTab,
-    setEventType,
     setSelectedMaterial,
     setupProductionEvent
   } = useOperation({
@@ -512,8 +502,8 @@ export const JobOperation = ({
   // `duration` (setup + each member's run — the longer of its labor and machine
   // — combined per the process's batch type), shared with the scheduler and the
   // ERP surfaces via `@carbon/utils` `batchPlanBreakdown`. `displayOperation`
-  // feeds the info-bar duration, the work-type toggle, the Times denominators,
-  // and controlsHeight so a batch timer reads against the whole batch, not one
+  // feeds the info-bar duration, the header timers, the Times denominators,
+  // so a batch timer reads against the whole batch, not one
   // member. A batch with no planned time anywhere still gets a Machine timer
   // (fallback of 1).
   const displayOperation = useMemo<OperationWithDetails>(() => {
@@ -597,47 +587,20 @@ export const JobOperation = ({
     };
   }, [batch, operation]);
 
-  // The action panel only exists on some tabs.
   const workTypeLabels = {
     setup: t`Setup`,
     labor: t`Labor`,
     machine: t`Machine`
   } as const;
-  // Phones: the caption follows the toggle, the selected type's timer when it
-  // runs, else the first running one in the toggle's order.
-  const selectedType = eventType.toLowerCase() as keyof typeof workTypeLabels;
-  const runningType =
-    isPhone && active[selectedType]
-      ? selectedType
-      : (isPhone
-          ? (["setup", "machine", "labor"] as const)
-          : (["setup", "labor", "machine"] as const)
-        ).find((type) => active[type]);
+  // The first running timer, announced to assistive tech.
+  const runningType = (["setup", "labor", "machine"] as const).find(
+    (type) => active[type]
+  );
   // Notes are one job's thread, so a Notes tab left open in the job scope falls
   // back to Details on the batch.
   const tab = scope === "batch" && activeTab === "chat" ? "details" : activeTab;
   // Phones on Details show the context row and meters in the scrolling pane.
   const contextInPane = isPhone && tab === "details";
-  const showControls = !["chat", "procedure"].includes(tab);
-  // Read after mount (never during render) so SSR and the first client
-  // render agree; storage can throw in private/locked-down browsers.
-  const [dockCollapsed, setDockCollapsed] = useState(false);
-  useEffect(() => {
-    try {
-      setDockCollapsed(localStorage.getItem(DOCK_COLLAPSED_KEY) === "true");
-    } catch {
-      // storage unavailable: keep the default (expanded)
-    }
-  }, []);
-  const onDockCollapsedChange = useCallback((collapsed: boolean) => {
-    setDockCollapsed(collapsed);
-    try {
-      localStorage.setItem(DOCK_COLLAPSED_KEY, String(collapsed));
-    } catch {
-      // storage unavailable: the choice lasts for this page only
-    }
-  }, []);
-
   const mode = useMode();
   const { operationId } = useParams();
 
@@ -774,6 +737,60 @@ export const JobOperation = ({
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
   const abilityBlocked = abilityWarning?.policy === "Block";
+
+  // Each work type the operation plans gets a header timer; with none
+  // planned, Labor, so time can always be recorded.
+  const timerTypes = (
+    [
+      displayOperation.setupDuration > 0 ? "Setup" : null,
+      displayOperation.laborDuration > 0 ? "Labor" : null,
+      displayOperation.machineDuration > 0 ? "Machine" : null
+    ] as const
+  ).filter(Boolean) as ("Setup" | "Labor" | "Machine")[];
+  if (timerTypes.length === 0) timerTypes.push("Labor");
+  // Space starts and pauses one timer: the running one, else the selected.
+  const shortcutType =
+    timerTypes.find(
+      (type) => active[type.toLowerCase() as keyof typeof active]
+    ) ??
+    (timerTypes.includes(eventType as "Setup" | "Labor" | "Machine")
+      ? eventType
+      : timerTypes[0]);
+  const renderTimers = () =>
+    timerTypes.map((type) => (
+      <StartStopButton
+        key={type}
+        shortcut={type === shortcutType}
+        elapsedMs={progress[type.toLowerCase() as keyof typeof progress]}
+        eventType={type}
+        job={job}
+        operation={operation}
+        setupProductionEvent={setupProductionEvent}
+        laborProductionEvent={laborProductionEvent}
+        machineProductionEvent={machineProductionEvent}
+        isTrackedActivity={
+          !isBatched &&
+          (method?.requiresSerialTracking === true ||
+            method?.requiresBatchTracking === true)
+        }
+        trackedEntityId={trackedEntityId}
+        startDisabled={abilityBlocked || !!maintenanceBlock}
+      />
+    ));
+  const openActionsSheet = (event: { currentTarget: HTMLElement }) => {
+    actionsSheetOpenerRef.current = event.currentTarget;
+    actionsSheet.onOpen();
+  };
+  const logCompletedDisabled =
+    abilityBlocked || (isSerialOperation && !heldUnitOpen);
+  const openLogCompleted = isBatched
+    ? batchCompleteModal.onOpen
+    : completeModal.onOpen;
+  const logCompletedLabel = isBatched ? (
+    <Trans>Complete batch</Trans>
+  ) : (
+    <Trans>Log completed</Trans>
+  );
 
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -970,26 +987,44 @@ export const JobOperation = ({
   );
 
   // The job ⋮ menu: in the context row from md, in the app bar on phones.
-  const renderJobMenu = ({
-    className,
-    size,
-    align
-  }: {
-    className?: string;
-    size?: "lg";
-    align: "start" | "end";
-  }) => (
+  const tabsList = (
+    <TabsList
+      aria-label={t`Operation sections`}
+      className="shrink-0 max-md:w-full max-md:border-b-0 max-md:[&>*]:flex-1"
+    >
+      <TabsTrigger value="details">
+        <Trans>Details</Trans>
+      </TabsTrigger>
+      <TabsTrigger
+        disabled={!job.modelPath && !operation.itemModelPath}
+        value="model"
+      >
+        <Trans>Model</Trans>
+      </TabsTrigger>
+      <TabsTrigger value="procedure">
+        <Trans>Instructions</Trans>
+      </TabsTrigger>
+      {/* Notes are kept per job operation — on the batch there is no
+        one thread to show, so Notes opens from a job. */}
+      <TabsTrigger value="chat" disabled={scope === "batch"}>
+        <span className="flex items-center gap-1.5">
+          <Trans>Notes</Trans>
+          {notes.messages.length > 0 && <Count count={notes.messages.length} />}
+        </span>
+      </TabsTrigger>
+    </TabsList>
+  );
+
+  const renderJobMenu = () => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton
-          aria-label={t`More options`}
-          variant="ghost"
-          size={size}
-          className={className}
-          icon={<LuEllipsisVertical />}
+        <MesHeaderAction
+          aria-label={t`Job links`}
+          title={t`Job links`}
+          icon={<LuLink />}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align}>
+      <DropdownMenuContent align="end">
         {scope === "job" && (
           <DropdownMenuItem asChild>
             <a
@@ -1079,7 +1114,7 @@ export const JobOperation = ({
     >
       <HStack
         className={cn(
-          "min-w-22 shrink-0 justify-between",
+          "shrink-0 justify-start gap-4",
           !batch && "max-md:hidden"
         )}
       >
@@ -1177,13 +1212,8 @@ export const JobOperation = ({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        ) : (
-          <Heading size="h4" className="max-md:hidden">
-            {operation.jobReadableId}
-          </Heading>
-        )}
-
-        {renderJobMenu({ className: "max-md:hidden", align: "start" })}
+        ) : null}
+        {!isPhone && tabsList}
       </HStack>
 
       <HStack className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink">
@@ -1334,11 +1364,11 @@ export const JobOperation = ({
         onValueChange={setActiveTab}
         // An application shell, not a page: a grid of named areas where each
         // pane scrolls on its own, so nothing is positioned or sized by hand.
-        // Below lg the dock is a bottom action bar; from lg it is a column
-        // beside the workspace and status bar. The outlet frame is only
-        // min-height bounded (other MES screens page-scroll), so the shell takes
-        // the viewport itself, less the frame's md:my-2 inset.
-        className="grid h-svh md:h-[calc(100svh-1rem)] min-h-0 w-full min-w-0 bg-card grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:'header'_'context'_'sep'_'main'_'status'_'dock'] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] lg:[grid-template-areas:'header_header'_'context_context'_'sep_sep'_'main_dock'_'status_dock']"
+        // The actions and timers are in the header; phones add a bottom bar.
+        // The outlet frame is only min-height bounded (other MES screens
+        // page-scroll), so the shell takes the viewport itself, less the
+        // frame's md:my-2 inset.
+        className="grid h-svh md:h-[calc(100svh-1rem)] min-h-0 w-full min-w-0 bg-card grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto_auto] [grid-template-areas:'header'_'context'_'sep'_'main'_'status'_'dock']"
       >
         <div className="[grid-area:header] flex min-w-0 flex-col">
           <MesAppBar
@@ -1349,67 +1379,67 @@ export const JobOperation = ({
             }
             subtitle={origin.label}
             back={{ to: origin.to }}
-            actions={renderJobMenu({ size: "lg", align: "end" })}
+            actions={
+              <>
+                {renderJobMenu()}
+                {renderTimers()}
+              </>
+            }
           />
-          {/* Phones get the h1 from MesAppBar; from md the header shows tabs,
-              so the page's h1 names the job and operation for assistive tech. */}
-          {!isPhone && (
-            <h1 className="sr-only">
-              {[
-                scope === "batch" && batch
-                  ? batch.readableId
-                  : operation.jobReadableId,
-                operation.description
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </h1>
+          <MesHeader
+            title={
+              scope === "batch" && batch
+                ? batch.readableId
+                : operation.jobReadableId
+            }
+            back={origin}
+            details={
+              <MesHeaderDetail>
+                {[operation.itemReadableId, operation.description]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </MesHeaderDetail>
+            }
+          >
+            {canPickUnit && (
+              <MesHeaderAction
+                tone="primary"
+                icon={<LuBarcode />}
+                onClick={workUnit.askForUnit}
+              >
+                <Trans>Select a unit</Trans>
+              </MesHeaderAction>
+            )}
+            <MesHeaderAction
+              tone="complete"
+              icon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+              data-testid={getTestId("action", "operation.logCompleted")}
+              disabled={logCompletedDisabled}
+              onClick={openLogCompleted}
+            >
+              {logCompletedLabel}
+            </MesHeaderAction>
+            <MesHeaderAction
+              aria-label={t`More actions`}
+              title={t`More actions`}
+              icon={<LuEllipsisVertical />}
+              onClick={openActionsSheet}
+            />
+            {renderJobMenu()}
+            {renderTimers()}
+          </MesHeader>
+          {/* What is running, for assistive tech: the header timers name
+              their type and time, but not as one live status. */}
+          {runningType && (
+            <span role="timer" className="sr-only">
+              {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
+                progress[runningType],
+                { style: "short" }
+              )}`}
+            </span>
           )}
-          <header className="flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b px-2 max-md:h-auto max-md:py-0">
-            <HStack className="w-full justify-between max-md:flex-wrap max-md:gap-y-1">
-              <div className="flex items-center gap-0 max-md:hidden">
-                <SidebarTrigger />
-
-                <Button
-                  asChild
-                  variant="ghost"
-                  leftIcon={<LuChevronLeft />}
-                  className="pl-2"
-                >
-                  <Link to={origin.to}>{origin.label}</Link>
-                </Button>
-              </div>
-              <div className="flex min-w-0 items-center gap-2 overflow-x-auto scrollbar-hide scroll-fade-x max-md:w-full">
-                <TabsList
-                  aria-label={t`Operation sections`}
-                  className="ml-auto shrink-0 max-md:ml-0 max-md:w-full max-md:border-b-0 max-md:[&>*]:flex-1"
-                >
-                  <TabsTrigger value="details">
-                    <Trans>Details</Trans>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    disabled={!job.modelPath && !operation.itemModelPath}
-                    value="model"
-                  >
-                    <Trans>Model</Trans>
-                  </TabsTrigger>
-                  <TabsTrigger value="procedure">
-                    <Trans>Instructions</Trans>
-                  </TabsTrigger>
-                  {/* Notes are kept per job operation — on the batch there is no
-                    one thread to show, so Notes opens from a job. */}
-                  <TabsTrigger value="chat" disabled={scope === "batch"}>
-                    <span className="flex items-center gap-1.5">
-                      <Trans>Notes</Trans>
-                      {notes.messages.length > 0 && (
-                        <Count count={notes.messages.length} />
-                      )}
-                    </span>
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-            </HStack>
-          </header>
+          {/* Phones: the tabs on a row of their own, under the app bar. */}
+          {isPhone && <div className="border-b px-2">{tabsList}</div>}
         </div>
 
         {!contextInPane && (
@@ -2846,200 +2876,37 @@ export const JobOperation = ({
         >
           <OperationChat operation={operation} notes={notes} />
         </TabsContent>
-        {showControls && (
-          <Controls
-            className="[grid-area:dock]"
-            collapsed={dockCollapsed}
-            onCollapsedChange={onDockCollapsedChange}
-          >
-            {/* Phones: the work-type picker on its own row, then the big
-                button with what is running beside it, then Log and More. */}
-            <div className="flex w-full min-w-0 items-center gap-2 lg:flex-col lg:py-2 max-md:flex-wrap max-md:gap-y-2">
-              <dl className="hidden w-full gap-3 rounded-lg border bg-card p-3 lg:grid lg:group-data-[collapsed=true]/dock:hidden">
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">
-                    <Trans>Work Center</Trans>
-                  </dt>
-                  <dd>
-                    {workCenter && (
-                      <span className="text-sm break-words font-medium">
-                        {workCenter.name}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">
-                    <Trans>Item</Trans>
-                  </dt>
-                  <dd className="text-sm break-words font-medium">
-                    {scope === "batch" && batchFacts
-                      ? batchFacts.items.length === 1
-                        ? batchFacts.items[0]
-                        : t`${batchFacts.items.length} items`
-                      : operation.itemReadableId}
-                  </dd>
-                </div>
-              </dl>
-
-              <WorkTypeToggle
-                active={active}
-                operation={displayOperation}
-                value={eventType}
-                onChange={setEventType}
-                className="min-w-0 flex-1 lg:flex-none max-md:basis-full"
-              />
-
-              {/* From md the wrapper is invisible to layout. */}
-              <div className="flex flex-col items-center gap-0.5 md:contents max-md:min-w-0 max-md:flex-1 max-md:flex-row max-md:gap-3">
-                <StartStopButton
-                  eventType={eventType as (typeof productionEventType)[number]}
-                  job={job}
-                  operation={operation}
-                  setupProductionEvent={setupProductionEvent}
-                  laborProductionEvent={laborProductionEvent}
-                  machineProductionEvent={machineProductionEvent}
-                  isTrackedActivity={
-                    !isBatched &&
-                    (method?.requiresSerialTracking === true ||
-                      method?.requiresBatchTracking === true)
-                  }
-                  trackedEntityId={trackedEntityId}
-                  startDisabled={abilityBlocked || !!maintenanceBlock}
-                />
-                {/* What is running, for assistive tech at every width: the
-                    caption below is hidden on tablets and in the collapsed
-                    dock, and the button already says what it will do. */}
-                {runningType && (
-                  <span role="timer" className="sr-only">
-                    {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
-                      progress[runningType],
-                      { style: "short" }
-                    )}`}
-                  </span>
-                )}
-                {/* What the big button will do, or what is running — the dock
-                    only; the rail and the phone bar stay icon-sized. */}
-                <div
-                  aria-hidden
-                  className={cn(
-                    "flex flex-col items-center gap-0.5 text-center md:max-lg:hidden lg:group-data-[collapsed=true]/dock:hidden",
-                    // Phones: the caption beside the button, the type over the time.
-                    "max-md:min-w-0 max-md:items-start max-md:gap-0 max-md:text-left max-md:whitespace-nowrap"
-                  )}
-                >
-                  {runningType ? (
-                    <>
-                      <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 max-md:leading-tight">
-                        <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                        <span>{workTypeLabels[runningType]}</span>
-                      </span>
-                      <span className="font-mono text-lg tabular-nums max-md:text-base max-md:font-semibold max-md:leading-tight">
-                        {formatDurationMilliseconds(progress[runningType], {
-                          style: "short"
-                        })}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">
-                      {t`Start ${workTypeLabels[
-                        eventType.toLowerCase() as keyof typeof workTypeLabels
-                      ].toLowerCase()}`}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-row lg:hidden lg:group-data-[collapsed=true]/dock:flex lg:flex-col items-center gap-2 justify-center">
-                {canPickUnit && (
-                  <div className="flex flex-col items-center gap-0.5">
-                    <IconButtonWithTooltip
-                      icon={
-                        <LuBarcode className="text-accent-foreground group-hover:text-accent-foreground/80" />
-                      }
-                      tooltip={t`Select a unit`}
-                      onClick={workUnit.askForUnit}
-                    />
-                  </div>
-                )}
-                <div className="flex flex-col items-center gap-0.5">
-                  <IconButtonWithTooltip
-                    disabled={
-                      abilityBlocked || (isSerialOperation && !heldUnitOpen)
-                    }
-                    icon={
-                      isBatched ? (
-                        <LuPackageCheck className="text-accent-foreground group-hover:text-accent-foreground/80" />
-                      ) : (
-                        <FaPlus className="text-accent-foreground group-hover:text-accent-foreground/80" />
-                      )
-                    }
-                    tooltip={isBatched ? t`Complete Batch` : t`Log Completed`}
-                    onClick={
-                      isBatched
-                        ? batchCompleteModal.onOpen
-                        : completeModal.onOpen
-                    }
-                  />
-                </div>
-                <div className="flex flex-col items-center gap-0.5">
-                  <IconButtonWithTooltip
-                    icon={
-                      <LuEllipsisVertical className="text-accent-foreground group-hover:text-accent-foreground/80" />
-                    }
-                    tooltip={t`More Actions`}
-                    onClick={(e) => {
-                      actionsSheetOpenerRef.current = e.currentTarget;
-                      actionsSheet.onOpen();
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="hidden w-full flex-col gap-2 lg:flex lg:group-data-[collapsed=true]/dock:hidden">
-                {canPickUnit && (
-                  <Button
-                    size="lg"
-                    variant="primary"
-                    className="w-full"
-                    leftIcon={<LuBarcode />}
-                    onClick={workUnit.askForUnit}
-                  >
-                    <Trans>Select a unit</Trans>
-                  </Button>
-                )}
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  className="w-full"
-                  leftIcon={isBatched ? <LuPackageCheck /> : <FaPlus />}
-                  data-testid={getTestId("action", "operation.logCompleted")}
-                  isDisabled={
-                    abilityBlocked || (isSerialOperation && !heldUnitOpen)
-                  }
-                  onClick={
-                    isBatched ? batchCompleteModal.onOpen : completeModal.onOpen
-                  }
-                >
-                  {isBatched ? (
-                    <Trans>Complete batch</Trans>
-                  ) : (
-                    <Trans>Log completed</Trans>
-                  )}
-                </Button>
-                <Button
-                  size="lg"
-                  variant="ghost"
-                  className="w-full"
-                  leftIcon={<LuEllipsisVertical />}
-                  onClick={(e) => {
-                    actionsSheetOpenerRef.current = e.currentTarget;
-                    actionsSheet.onOpen();
-                  }}
-                >
-                  <Trans>More actions</Trans>
-                </Button>
-              </div>
-            </div>
-          </Controls>
+        {/* Phones: the completing action in thumb reach. */}
+        {isPhone && (
+          <MesBottomBar className="[grid-area:dock]">
+            {canPickUnit ? (
+              <Button
+                size="lg"
+                leftIcon={<LuBarcode />}
+                onClick={workUnit.askForUnit}
+              >
+                <Trans>Select a unit</Trans>
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                leftIcon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+                isDisabled={logCompletedDisabled}
+                onClick={openLogCompleted}
+                className={completeButtonClass}
+              >
+                {logCompletedLabel}
+              </Button>
+            )}
+            <Button
+              size="lg"
+              variant="secondary"
+              aria-label={t`More actions`}
+              leftIcon={<LuEllipsisVertical />}
+              onClick={openActionsSheet}
+              className="!flex-none !w-12 px-0"
+            />
+          </MesBottomBar>
         )}
         {!["chat"].includes(activeTab) && !contextInPane && (
           <Times className="[grid-area:status]">{meters}</Times>

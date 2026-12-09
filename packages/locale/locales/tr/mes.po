@@ -95,10 +95,6 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} kapatıldı. Saati değiştirilemiyor."
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} stok kartı"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} iş emri"
@@ -166,9 +162,6 @@ msgstr "{columns} mevcut bir \"{target}\" ile eşleşmiyor."
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} mevcut bir kayıt ile eşleşmiyor."
-
-msgid "{companyName} logo"
-msgstr "{companyName} logosu"
 
 msgid "{complete} complete"
 msgstr "{complete} tamamlandı"
@@ -801,9 +794,6 @@ msgstr "Özellikler tablosunu daralt"
 msgid "Collapse navigation"
 msgstr "Gezinmeyi daralt"
 
-msgid "Collapse panel"
-msgstr "Paneli daralt"
-
 msgid "Color"
 msgstr "Renk"
 
@@ -1200,9 +1190,6 @@ msgstr "Her birim için bir karar verildi: {passes} geçti ve {fails} başarıs�
 msgid "Expand characteristics table"
 msgstr "Özellikler tablosunu genişlet"
 
-msgid "Expand panel"
-msgstr "Paneli genişlet"
-
 msgid "Expired"
 msgstr "Süresi doldu"
 
@@ -1295,9 +1282,6 @@ msgstr "Görsel yüklenemedi"
 
 msgid "Failed to upload signature"
 msgstr "İmzayı yüklemede başarısız oldu"
-
-msgid "Failure Mode"
-msgstr "Arıza Modu"
 
 msgid "Fed directly"
 msgstr "Doğrudan beslendi"
@@ -1602,6 +1586,9 @@ msgstr "İş Detayları"
 msgid "Job due"
 msgstr "İş emri son tarihi"
 
+msgid "Job links"
+msgstr ""
+
 msgid "Job Operation"
 msgstr "İş emri operasyonu"
 
@@ -1655,9 +1642,6 @@ msgstr "İşçilik oranları ayarlanmamıştır. Zaman ayarlanana kadar kaydedil
 
 msgid "Labor until <0/>"
 msgstr "İşçilik <0/> kadar"
-
-msgid "Labor, timer running"
-msgstr "İşçilik, zamanlayıcı çalışıyor"
 
 msgid "Large"
 msgstr "Büyük"
@@ -1797,9 +1781,6 @@ msgstr "Makine"
 msgid "Machine down for maintenance now?"
 msgstr "Makine şu anda bakım için kapalı mı?"
 
-msgid "Machine, timer running"
-msgstr "Makine, zamanlayıcı çalışıyor"
-
 msgid "Made here"
 msgstr "Burada üretildi"
 
@@ -1893,9 +1874,6 @@ msgstr "{children} için daha fazla seçenek"
 
 msgid "More actions"
 msgstr "Daha fazla işlem"
-
-msgid "More Actions"
-msgstr "Daha Fazla İşlem"
 
 msgid "More options"
 msgstr "Daha fazla seçenek"
@@ -2176,9 +2154,6 @@ msgstr "Stok yok"
 msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
 
-msgid "No unit"
-msgstr "Adet yok"
-
 msgid "No unit selected"
 msgstr "Adet seçilmedi"
 
@@ -2223,9 +2198,6 @@ msgstr "Listede yok: aşağıda açıklayın"
 
 msgid "Not scheduled"
 msgstr "Planlanmamış"
-
-msgid "Not set"
-msgstr "Ayarlanmamış"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kullanılabilir stok değil. MRP ve planlama bunu saymaz, toplama da buradan almaz."
@@ -2466,21 +2438,8 @@ msgstr "Geçiş anahtarları"
 msgid "Passkeys are disabled"
 msgstr "Geçiş anahtarları devre dışı"
 
-msgid "Pause"
-msgstr "Duraklat"
-
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} zamanlayıcısını duraklat"
-
-msgid "Pause {workType}"
-msgstr "{workType} duraklat"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "{workTypeLabel} zamanlayıcısını duraklat"
-
-msgid "Pause maintenance"
-msgstr "Bakımı duraklat"
+msgid "Pause {label} timer"
+msgstr ""
 
 msgid "Pending"
 msgstr "Beklemede"
@@ -2927,9 +2886,9 @@ msgstr "Zengin metin"
 msgid "Running"
 msgstr "Çalışıyor"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "<0>{0}</0> üzerinde çalışıyor"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr ""
 
 msgid "Sales"
 msgstr "Satış"
@@ -3258,9 +3217,6 @@ msgstr "Parti planlandığında ayarlandı."
 msgid "Setup"
 msgstr "Kurulum"
 
-msgid "Setup, timer running"
-msgstr "Hazırlık, zamanlayıcı çalışıyor"
-
 msgid "short"
 msgstr "kısa"
 
@@ -3336,9 +3292,6 @@ msgstr "Oturum açıldı olarak {stationName}"
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "Oturum açma artık bir kod gerektirmeyecek. Onaylamak için kimlik doğrulayıcı uygulamanızdan geçerli 6 haneli kodu girin."
 
-msgid "since <0/>"
-msgstr "<0/> itibaren"
-
 msgid "Size"
 msgstr "Boyut"
 
@@ -3373,25 +3326,14 @@ msgid "Start"
 msgstr "Başlat"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "Başlat {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} zamanlayıcısını başlat"
-
-msgid "Start {workType}"
-msgstr "{workType} başlat"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "{workTypeLabel} zamanlayıcısını başlat"
+msgid "Start {label} timer"
+msgstr ""
 
 msgid "Start a correction?"
 msgstr "Düzeltme başlatılsın mı?"
-
-msgid "Start clock"
-msgstr "Saati Başlat"
 
 msgid "Start correction"
 msgstr "Düzeltmeyi başlat"
@@ -3399,14 +3341,8 @@ msgstr "Düzeltmeyi başlat"
 msgid "Start Job"
 msgstr "İş emrini Başlat"
 
-msgid "Start maintenance"
-msgstr "Bakımı başlat"
-
 msgid "Start or pause the operation"
 msgstr "Operasyonu başlat veya duraklat"
-
-msgid "Start work"
-msgstr "İşe Başla"
 
 msgid "Starting camera"
 msgstr "Kamera başlatılıyor"
@@ -3728,9 +3664,6 @@ msgstr "{0} başına süre:"
 msgid "Time per piece:"
 msgstr "Parça başına süre:"
 
-msgid "Time type"
-msgstr "Süre türü"
-
 msgid "Time Worked"
 msgstr "Çalışılan Zaman"
 
@@ -3775,14 +3708,6 @@ msgstr "Toplam Miktar"
 
 msgid "Total Time"
 msgstr "Toplam Zaman"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "Toplam süre: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "Toplam süre: {0} h"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3832,9 +3757,6 @@ msgstr "Bir mesaj yaz..."
 
 msgid "Unable to unlock"
 msgstr "Kilit açılamıyor"
-
-msgid "Unassigned"
-msgstr "Atanmamış"
 
 msgid "Underline"
 msgstr "Altı çizili"
@@ -4024,9 +3946,6 @@ msgstr "Bu birimdeki iş, kalite aşağıdaki tüm sorunları kapatana kadar bek
 
 msgid "Work Site"
 msgstr "İş Sahanı"
-
-msgid "Working"
-msgstr "Çalışıyor"
 
 msgid "Write a note…"
 msgstr "Bir not yazın…"
