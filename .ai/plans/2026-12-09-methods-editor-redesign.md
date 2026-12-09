@@ -79,7 +79,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
   3. The routes share `apps/erp/app/utils/method-api.server.ts`.
 - [x] Task 24: `mergeMethodUpgrade` — deviation: a create may carry a `lineageId` (the planner refuses a duplicate with `duplicate_ref`), so an upgrade keeps the release's lineage; refusals of the merged changes drop those changes and become conflicts
 - [x] Task 25: Rollout read — deviations: keyed by the version's make method id (snapshots are one per version); `readMethodDocument` became a one-id call of a new batched `readMethodDocuments`, so a page costs a fixed number of queries; a job of a snapshot of another item counts as no base; the operation is `production_getMethodRollout`
-- [ ] Task 26: Upgrade operation and Inngest function
+- [x] Task 26: Upgrade operation and Inngest function — deviations: the function lives in the ERP (`apps/erp/app/utils/method-upgrade.server.ts`), like the backfill, since it needs items.service; `resolutions` is one flag, `keepJobOnConflict` (a conflict keeps the job's side and is recorded as an exception); the commit engine moves `sourceSnapshotId` in the upgrade's transaction; no "Needs review" is stored: the rollout reads the state live; the operation answers `{ queued: true }` (a service function sets no 202)
 - [x] Task 27: Points of use in scrap and MES
 - [x] Task 28: Issue fixes
 - [ ] Task 29: Editor store

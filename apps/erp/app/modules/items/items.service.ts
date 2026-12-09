@@ -14871,6 +14871,109 @@ export async function getMethodRollout(
   };
 }
 
+/** Why a job cannot take a released version as it is. */
+export type MethodUpgradeRefusal =
+  | { ok: false; error: "no_base"; message: string }
+  | { ok: false; error: "stale"; head: number }
+  | { ok: false; error: "needs_review"; conflicts: UpgradeConflict[] };
+
+/**
+ * Brings an open job's method up to a released version of its item: a
+ * three-way merge from the version it was copied from, committed as one
+ * `Upgrade` revision that keeps every row the two share. Conflicts refuse the
+ * upgrade unless `keepJobOnConflict`, which keeps the job's side and records
+ * each as an exception. Safe to retry: the key is the job and the version.
+ */
+export async function upgradeJobMethod(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    jobId: string;
+    makeMethodId: string;
+    expectedRevision: number;
+    keepJobOnConflict: boolean;
+    userId: string;
+    companyId: string;
+  }
+): Promise<MethodCommitResult | MethodUpgradeRefusal> {
+  const { companyId } = input;
+  const row = await db
+    .selectFrom("jobMakeMethod as jm")
+    .innerJoin("methodVersionSnapshot as to", (join) =>
+      join
+        .onRef("to.itemId", "=", "jm.itemId")
+        .onRef("to.companyId", "=", "jm.companyId")
+        .on("to.makeMethodId", "=", input.makeMethodId)
+    )
+    .leftJoin("methodVersionSnapshot as from", (join) =>
+      join
+        .onRef("from.id", "=", "jm.sourceSnapshotId")
+        .onRef("from.companyId", "=", "jm.companyId")
+        .onRef("from.itemId", "=", "jm.itemId")
+    )
+    .select([
+      "jm.id as rootId",
+      "to.id as toSnapshotId",
+      "to.version as toVersion",
+      "to.snapshot as theirs",
+      "from.id as fromSnapshotId",
+      "from.snapshot as base"
+    ])
+    .where("jm.jobId", "=", input.jobId)
+    .where("jm.parentMaterialId", "is", null)
+    .where("jm.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!row) return { ok: false, error: "not_found" };
+  const idempotencyKey = `upgrade:${input.jobId}:${row.toSnapshotId}`;
+  // A retry after the commit finds it by its key, before the job is read again.
+  const done = await revisionByKey(db, companyId, idempotencyKey);
+  if (done) {
+    return {
+      ok: true,
+      revision: done.revision,
+      changes: done.changes,
+      created: {},
+      replayed: true
+    };
+  }
+  if (!row.fromSnapshotId || !row.base) {
+    return {
+      ok: false,
+      error: "no_base",
+      message: "This job names no released version to upgrade from"
+    };
+  }
+
+  const root: MethodRoot = { type: "job", id: row.rootId };
+  const doc = await readMethodDocument(db, root, companyId);
+  if (!doc) return { ok: false, error: "not_found" };
+  if (doc.root.revision !== input.expectedRevision) {
+    return { ok: false, error: "stale", head: doc.root.revision };
+  }
+  const merge = mergeMethodUpgrade(
+    row.base as MethodSnapshot,
+    row.theirs as MethodSnapshot,
+    doc
+  );
+  if (merge.conflicts.length > 0 && !input.keepJobOnConflict) {
+    return { ok: false, error: "needs_review", conflicts: merge.conflicts };
+  }
+  return commitMethodChange(db, {
+    root,
+    baseRevision: input.expectedRevision,
+    changes: merge.changes,
+    message: `Upgrade to version ${row.toVersion}`,
+    source: "Upgrade",
+    idempotencyKey,
+    userId: input.userId,
+    companyId,
+    upgrade: {
+      fromSnapshotId: row.fromSnapshotId,
+      toSnapshotId: row.toSnapshotId,
+      exceptions: merge.conflicts.map((c) => c.message)
+    }
+  });
+}
+
 export type MethodCommitResult =
   | {
       ok: true;
@@ -15404,6 +15507,13 @@ export async function commitMethodChange(
         companyId,
         upgrade: input.upgrade
       });
+      // The version an upgraded job or quote now runs, so its next upgrade merges from it.
+      if (input.upgrade && root.type !== "make") {
+        await sql`UPDATE ${sql.table(t.root)} SET "sourceSnapshotId" = ${input.upgrade.toSnapshotId}
+          WHERE id = ${revisionRootId} AND "companyId" = ${companyId}`.execute(
+          tx
+        );
+      }
       if (input.source === "Editor") {
         await sql`DELETE FROM "methodDraft"
           WHERE "userId" = ${input.userId} AND "companyId" = ${companyId}

@@ -13,6 +13,7 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import { inngest } from "@carbon/lib/inngest";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -11241,6 +11242,63 @@ export const getMethodRollout = defineServiceFn({
   run: async (ctx, input) =>
     (await readMethodRollout(ctx.asSystem.pg, ctx.company.id, input)) ??
     ctx.error("notFound", "That version has no released snapshot")
+});
+
+/**
+ * Upgrade a job's method to a released version
+ *
+ * @remarks
+ * Queues the upgrade and returns at once; `production_getMethodRollout` then
+ * shows the job's state. The upgrade merges the version into the job from the
+ * version the job was copied from, keeps every row the two share, and commits
+ * one `Upgrade` revision. It is refused when the job moved past
+ * `expectedRevision`, or when the job changed what the version changed,
+ * unless `keepJobOnConflict` keeps the job's side of each conflict.
+ *
+ * @param jobId - The job
+ * @param makeMethodId - The released (Active) version of the job's item
+ * @param expectedRevision - The job method's revision the rollout showed
+ * @param keepJobOnConflict - Keep the job's side of each conflict and upgrade the rest
+ *
+ * @mcp
+ */
+export const upgradeJobMethod = defineServiceFn({
+  input: z.object({
+    jobId: z.string().min(1),
+    makeMethodId: z.string().min(1),
+    expectedRevision: z.number().int().min(0),
+    keepJobOnConflict: z.boolean().default(false)
+  }),
+  permission: { "production.jobs": "Edit" },
+  run: async (ctx, input) => {
+    const released = await ctx.asSystem.pg
+      .selectFrom("jobMakeMethod as jm")
+      .innerJoin("methodVersionSnapshot as s", (join) =>
+        join
+          .onRef("s.itemId", "=", "jm.itemId")
+          .onRef("s.companyId", "=", "jm.companyId")
+          .on("s.makeMethodId", "=", input.makeMethodId)
+      )
+      .select("s.id")
+      .where("jm.jobId", "=", input.jobId)
+      .where("jm.parentMaterialId", "is", null)
+      .where("jm.companyId", "=", ctx.company.id)
+      .executeTakeFirst();
+    if (!released) {
+      return ctx.error(
+        "notFound",
+        "No released version of that job's item has that id"
+      );
+    }
+    // Each attempt the user makes is its own event; the commit's key, the job
+    // and the version, makes sure only one of them upgrades the job.
+    await inngest.send({
+      id: `method-upgrade:${input.jobId}:${released.id}:${input.expectedRevision}:${input.keepJobOnConflict}`,
+      name: "carbon/method-upgrade",
+      data: { ...input, userId: ctx.auditUserId, companyId: ctx.company.id }
+    });
+    return { queued: true };
+  }
 });
 
 /**

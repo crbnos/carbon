@@ -224,6 +224,11 @@
         "methodNotEditable"
       ],
       "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": ["upgradeJobMethod"],
+      "tests": ["tests/integration/production/method-upgrade.test.ts"]
     }
   ]
 }

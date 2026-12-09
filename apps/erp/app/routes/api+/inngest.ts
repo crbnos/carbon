@@ -16,17 +16,19 @@ import { annotateRequestSpan } from "@carbon/logger/span";
 import { serve } from "inngest/remix";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { methodSnapshotBackfillFunction } from "~/utils/method-snapshot-backfill.server";
+import { methodUpgradeFunction } from "~/utils/method-upgrade.server";
 import { mrpAutoCreateJobsFunction } from "~/utils/mrp-auto-create.server";
 import { tableJobHandlers } from "~/utils/table-jobs.server";
 
 const logger = getLogger("erp", "inngest");
 
 // The functions that need the ERP's own services (job creation, method
-// snapshots) live here, not in packages/jobs, which cannot import them.
+// snapshots, upgrades) live here, not in packages/jobs, which cannot import them.
 const allFunctions = [
   ...functions,
   mrpAutoCreateJobsFunction,
-  methodSnapshotBackfillFunction
+  methodSnapshotBackfillFunction,
+  methodUpgradeFunction
 ];
 
 const handler = serve({
