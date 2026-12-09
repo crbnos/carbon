@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# ligne ignorée} other {# lignes ignorées}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed} h affectées"
+msgstr "{staffed} h couvertes"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours} h affectées"
@@ -15867,7 +15867,7 @@ msgid "Idle check enabled"
 msgstr "Contrôle d’inactivité activé"
 
 msgid "Idle timers are stopped"
-msgstr "Les minuteurs d’inactivité sont arrêtés"
+msgstr "Les minuteries d’inactivité sont arrêtées"
 
 msgid "Idle timers keep running"
 msgstr "Les minuteurs d’inactivité continuent de fonctionner"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Déplacé {0} vers le bucket {1}"
 
 msgid "Moved {employee} to {station}"
-msgstr "{employee} déplacé vers {station}"
+msgstr "{employee} déplacé(e) vers {station}"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "La semaine de {employee} déplacée vers {station}"
@@ -24328,6 +24328,9 @@ msgstr "Appuyez sur ? sur n'importe quelle page pour ouvrir cette liste. Les rac
 
 msgid "Press '/' for commands"
 msgstr "Appuyez sur « / » pour les commandes"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Appuyez sur « / » pour les commandes ou {mentionChar} pour mentionner une pièce"
 
 msgid "Prev"
 msgstr "Précédent"

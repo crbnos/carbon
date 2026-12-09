@@ -622,6 +622,9 @@ msgstr "Texte plus grand ou plus petit. La mise en page reste inchangée."
 msgid "Billable"
 msgstr "Facturable"
 
+msgid "Bin"
+msgstr "Casier"
+
 msgid "Blend the background into the selected items color."
 msgstr "Fondre l'arrière-plan dans la couleur des éléments sélectionnés."
 
@@ -776,6 +779,9 @@ msgstr "Effacer la station par défaut"
 
 msgid "Click or drop to replace"
 msgstr "Cliquer ou déposer pour remplacer"
+
+msgid "Click to issue or scrap"
+msgstr "Cliquer pour une sortie de stock ou un rebut"
 
 msgid "Clock In"
 msgstr "Pointage début"
@@ -2246,6 +2252,9 @@ msgstr "Aucun sur l'étagère"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a material on this job."
+msgstr "Ce n'est pas un composant de cet ordre de fabrication."
+
 msgid "Not in this operation"
 msgstr "Absent de cette opération"
 
@@ -2652,6 +2661,9 @@ msgstr "Appuyez sur ? n'importe où pour ouvrir cette liste. Les raccourcis sont
 
 msgid "Press '/' for commands"
 msgstr "Appuyez sur « / » pour les commandes"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Appuyez sur « / » pour les commandes ou sur {mentionChar} pour mentionner une pièce"
 
 msgid "Prev"
 msgstr "Précédent"

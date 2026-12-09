@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期间} other {期间}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# 人日} other {# 人日}}"
+msgstr "{personDays, plural, one {# 人天} other {# 人天}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {已放置 # 名符合条件的人员，已高亮显示} other {已放置 # 名符合条件的人员，已高亮显示}}"
@@ -24328,6 +24328,9 @@ msgstr "在任意页面上按 ? 打开此列表。在字段中输入时快捷键
 
 msgid "Press '/' for commands"
 msgstr "按 '/' 查看命令"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "按“/”使用命令，或输入 {mentionChar} 提及零件"
 
 msgid "Prev"
 msgstr "上一页"

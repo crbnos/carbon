@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期間} other {期間}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {#人日} other {#人日}}"
+msgstr "{personDays, plural, one {# 人日} other {# 人日}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {該当する人員#名を配置し、ハイライト表示} other {該当する人員#名を配置し、ハイライト表示}}"
@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {スキップ済みの行 # 件} other {スキップ済みの行 # 件}}"
 
 msgid "{staffed}h staffed"
-msgstr "配置済{staffed}時間"
+msgstr "配置済み {staffed}時間"
 
 msgid "{staffedHours}h staffed"
 msgstr "配置済{staffedHours}時間"
@@ -5476,7 +5476,7 @@ msgid "Assign"
 msgstr "割り当て"
 
 msgid "Assign {employee} to…"
-msgstr "{employee}を割り当て…"
+msgstr "{employee} を割り当て…"
 
 msgid "Assign {name}'s week to…"
 msgstr "{name}の週を割り当て…"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "{0}を{1}バケットに移動しました"
 
 msgid "Moved {employee} to {station}"
-msgstr "{employee}を{station}へ移動しました"
+msgstr "{employee} を {station} に移動しました"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "{employee}の週を{station}へ移動しました"
@@ -21577,7 +21577,7 @@ msgid "Nobody staffed"
 msgstr "配置者なし"
 
 msgid "Nobody this week"
-msgstr "今週は配置者なし"
+msgstr "今週は担当者なし"
 
 msgid "Nobody yet"
 msgstr "まだ配置者なし"
@@ -24328,6 +24328,9 @@ msgstr "任意のページで？キーを押すと、このリストが表示さ
 
 msgid "Press '/' for commands"
 msgstr "コマンドを実行するには「/」を押してください"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "'/' でコマンド、{mentionChar} で部品をメンション"
 
 msgid "Prev"
 msgstr "前へ"

@@ -622,6 +622,9 @@ msgstr "더 크거나 작은 텍스트. 레이아웃은 고정됩니다."
 msgid "Billable"
 msgstr "청구 가능"
 
+msgid "Bin"
+msgstr "빈"
+
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
 
@@ -776,6 +779,9 @@ msgstr "스테이션 기본값 초기화"
 
 msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
+
+msgid "Click to issue or scrap"
+msgstr "클릭하여 불출 또는 스크랩"
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -2246,6 +2252,9 @@ msgstr "선반에 없음"
 msgid "Normal"
 msgstr "보통 검사"
 
+msgid "Not a material on this job."
+msgstr "이 작업 지시에 포함되지 않은 품목입니다."
+
 msgid "Not in this operation"
 msgstr "이 공정에 없음"
 
@@ -2652,6 +2661,9 @@ msgstr "어느 페이지에서나 ?를 누르세요. 필드에 입력하는 동�
 
 msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령을 실행하세요"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "명령은 '/', 부품 언급은 {mentionChar} 키를 누르세요"
 
 msgid "Prev"
 msgstr "이전"

@@ -24329,6 +24329,9 @@ msgstr "Premi ? su qualsiasi pagina per aprire questo elenco. I tasti di scelta 
 msgid "Press '/' for commands"
 msgstr "Premi «/» per i comandi"
 
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Premi '/' per i comandi o {mentionChar} per menzionare un componente"
+
 msgid "Prev"
 msgstr "Prec"
 

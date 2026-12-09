@@ -15867,7 +15867,7 @@ msgid "Idle check enabled"
 msgstr "Verificação de ociosidade ativada"
 
 msgid "Idle timers are stopped"
-msgstr "Cronômetros de ociosidade estão parados"
+msgstr "Os cronômetros de ociosidade estão parados"
 
 msgid "Idle timers keep running"
 msgstr "Cronômetros de ociosidade continuam em execução"
@@ -24328,6 +24328,9 @@ msgstr "Pressione ? em qualquer página para abrir esta lista. Os atalhos são i
 
 msgid "Press '/' for commands"
 msgstr "Pressione '/' para comandos"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Pressione '/' para comandos ou {mentionChar} para mencionar uma peça"
 
 msgid "Prev"
 msgstr "Anterior"

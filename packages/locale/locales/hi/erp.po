@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# पंक्ति छोड़ी गई} other {# पंक्तियाँ छोड़ी गईं}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed} घंटे स्टाफ़ किए गए"
+msgstr "{staffed}घं स्टाफ़ किया गया"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours} घंटे स्टाफ़ किए गए"
@@ -3836,7 +3836,7 @@ msgid "After (calculation method)"
 msgstr "बाद में (गणना विधि)"
 
 msgid "After 1 hour"
-msgstr "1 घंटे के बाद"
+msgstr "1 घंटे बाद"
 
 msgid "After 10 minutes"
 msgstr "10 मिनट के बाद"
@@ -15867,7 +15867,7 @@ msgid "Idle check enabled"
 msgstr "निष्क्रियता जाँच चालू"
 
 msgid "Idle timers are stopped"
-msgstr "निष्क्रिय टाइमर रोक दिए गए हैं"
+msgstr "निष्क्रियता टाइमर रोके गए हैं"
 
 msgid "Idle timers keep running"
 msgstr "निष्क्रिय टाइमर चलते रहते हैं"
@@ -24328,6 +24328,9 @@ msgstr "किसी भी पृष्ठ पर ? दबाएं इस स�
 
 msgid "Press '/' for commands"
 msgstr "आदेशों के लिए '/' दबाएं"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "कमांड के लिए '/' दबाएं या पार्ट का उल्लेख करने के लिए {mentionChar} दबाएं"
 
 msgid "Prev"
 msgstr "पिछला"

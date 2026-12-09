@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {okres} few {okresy} many {okresów} other {okresu}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# osobodzień} few {# osobodni} many {# osobodni} other {# osobodni}}"
+msgstr "{personDays, plural, one {# osobodzień} few {# osobodnie} many {# osobodni} other {# osobodnia}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {Umieszczono # pasującą osobę, podświetlono} few {Umieszczono # pasujące osoby, podświetlono} many {Umieszczono # pasujących osób, podświetlono} other {Umieszczono # pasujących osób, podświetlono}}"
@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# wiersz pominięty} other {# wiersze pominięte}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed} godz. obsadzonych"
+msgstr "{staffed} h obsadzone"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours} godz. obsadzonych"
@@ -15861,7 +15861,7 @@ msgid "Idle"
 msgstr "Bezczynny"
 
 msgid "Idle check disabled"
-msgstr "Sprawdzanie bezczynności wyłączone"
+msgstr "Kontrola bezczynności wyłączona"
 
 msgid "Idle check enabled"
 msgstr "Sprawdzanie bezczynności włączone"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Przeniesiono {0} do zasobnika {1}"
 
 msgid "Moved {employee} to {station}"
-msgstr "Przeniesiono {employee} na {station}"
+msgstr "Przeniesiono {employee} do {station}"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "Przeniesiono tydzień {employee} na {station}"
@@ -24328,6 +24328,9 @@ msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty są i
 
 msgid "Press '/' for commands"
 msgstr "Naciśnij '/' aby wyświetlić polecenia"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Naciśnij „/”, aby wyświetlić polecenia, lub {mentionChar}, aby wspomnieć o części"
 
 msgid "Prev"
 msgstr "Poprz"

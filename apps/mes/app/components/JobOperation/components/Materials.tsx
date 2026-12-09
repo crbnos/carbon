@@ -36,14 +36,18 @@ import type { JobMaterialPickedItem } from "#/services/inventory.service";
 import type { BatchMaterialTotal } from "#/services/operations.service";
 import type { JobMaterial, LiveStorageUnit } from "#/services/types";
 import { useItems } from "#/stores";
+import {
+  canScrapParts,
+  issueOf,
+  type MaterialIssue
+} from "#/utils/jobMaterial";
 
 type MaterialRow = {
   material: JobMaterial;
   isKitChild: boolean;
   /** Kit children take their parent's. */
   isRelatedToOperation: boolean;
-  /** Untracked stock issues directly, tracked stock by scan; Make to Order has neither. */
-  issue: "direct" | "scan" | null;
+  issue: MaterialIssue;
   /** The tracked issue still owed by this operation. */
   isPrimaryIssue: boolean;
   /** Batched operations, parent rows only. */
@@ -121,17 +125,6 @@ function toMaterialGroups({
     ]);
   }
 
-  const issueOf = (material: JobMaterial): MaterialRow["issue"] => {
-    if (material.requiresBatchTracking || material.requiresSerialTracking) {
-      return "scan";
-    }
-    return material.methodType !== "Make to Order" &&
-      material.requiresBatchTracking === false &&
-      material.requiresSerialTracking === false
-      ? "direct"
-      : null;
-  };
-
   return baseMaterials.map((material) => {
     const isRelatedToOperation = material.jobOperationId === operationId;
     const someRelatedMaterialIsIssued = baseMaterials.some(
@@ -171,12 +164,6 @@ function toMaterialGroups({
 
 function isTracked(material: JobMaterial) {
   return material.requiresBatchTracking || material.requiresSerialTracking;
-}
-
-// A hint only: the server lists what can actually be scrapped (the part
-// itself when untracked, or the parts inside a kit).
-function canScrapParts(material: JobMaterial) {
-  return material.methodType === "Pull from Inventory";
 }
 
 function ScrapPartsButton({

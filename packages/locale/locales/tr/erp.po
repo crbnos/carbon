@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {dönem} other {dönem}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# kişi-günü} other {# kişi-günü}}"
+msgstr "{personDays, plural, one {# kişi-gün} other {# kişi-gün}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# eşleşen kişi yerleştirildi, vurgulandı} other {# eşleşen personel yerleştirildi, vurgulandı}}"
@@ -5476,7 +5476,7 @@ msgid "Assign"
 msgstr "Ata"
 
 msgid "Assign {employee} to…"
-msgstr "{employee} kişisini şuraya ata…"
+msgstr "{employee} kişisini ata…"
 
 msgid "Assign {name}'s week to…"
 msgstr "{name} kişisinin haftasını şuraya ata…"
@@ -24328,6 +24328,9 @@ msgstr "Bu listeyi açmak için herhangi bir sayfada ? tuşuna basın. Bir alana
 
 msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Komutlar için '/' tuşuna basın veya bir parçayı anmak için {mentionChar} yazın"
 
 msgid "Prev"
 msgstr "Önceki"

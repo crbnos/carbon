@@ -622,6 +622,9 @@ msgstr "大きいまたは小さいテキスト。レイアウトは変わりま
 msgid "Billable"
 msgstr "請求可能"
 
+msgid "Bin"
+msgstr "ビン"
+
 msgid "Blend the background into the selected items color."
 msgstr "背景を選択項目の色になじませます。"
 
@@ -776,6 +779,9 @@ msgstr "既定ステーションをクリア"
 
 msgid "Click or drop to replace"
 msgstr "クリックまたはドロップして置き換え"
+
+msgid "Click to issue or scrap"
+msgstr "クリックして出庫またはスクラップ"
 
 msgid "Clock In"
 msgstr "作業開始"
@@ -2246,6 +2252,9 @@ msgstr "棚にありません"
 msgid "Normal"
 msgstr "通常検査"
 
+msgid "Not a material on this job."
+msgstr "この製造指図の材料ではありません。"
+
 msgid "Not in this operation"
 msgstr "この工程にはありません"
 
@@ -2652,6 +2661,9 @@ msgstr "任意のページで「?」を押すとこのリストが表示され�
 
 msgid "Press '/' for commands"
 msgstr "「/」を押してコマンドを表示"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "'/' でコマンドを表示、または {mentionChar} で部品を指定"
 
 msgid "Prev"
 msgstr "前へ"

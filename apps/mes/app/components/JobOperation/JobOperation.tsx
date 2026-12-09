@@ -200,6 +200,7 @@ import {
   StepsListItem
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
+import { WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
@@ -2828,15 +2829,23 @@ export const JobOperation = ({
               </Suspense>
 
               <ScrollArea className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                <div
+                <WorkInstruction
                   className="prose max-w-none dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                  dangerouslySetInnerHTML={{
-                    __html: generateHTML(
-                      (operation.workInstruction ?? {}) as JSONContent
-                    )
-                  }}
+                  content={operation.workInstruction as JSONContent | null}
+                  operationId={operation.id}
+                  materials={materials}
+                  onIssue={openIssueModal}
+                  onScrap={(material) =>
+                    scrapParts.open(material.id ?? undefined)
+                  }
+                  disabled={abilityBlocked || (writesBlocked && !shownUnitId)}
                 />
               </ScrollArea>
+              {/* The Issue dialog lives with the materials table, which
+                  this tab does not show. */}
+              <Suspense fallback={null}>
+                <Await resolve={materials}>{renderIssueModal}</Await>
+              </Suspense>
             </div>
           )}
         </TabsContent>

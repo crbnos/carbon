@@ -622,6 +622,9 @@ msgstr "Größerer oder kleinerer Text. Das Layout bleibt erhalten."
 msgid "Billable"
 msgstr "Abrechenbar"
 
+msgid "Bin"
+msgstr "Lagerplatz"
+
 msgid "Blend the background into the selected items color."
 msgstr "Den Hintergrund in die Farbe der ausgewählten Elemente übergehen lassen."
 
@@ -776,6 +779,9 @@ msgstr "Standardstation löschen"
 
 msgid "Click or drop to replace"
 msgstr "Klicken oder ablegen, um zu ersetzen"
+
+msgid "Click to issue or scrap"
+msgstr "Klicken für Materialentnahme oder Ausschuss"
 
 msgid "Clock In"
 msgstr "Einstempeln"
@@ -2246,6 +2252,9 @@ msgstr "Nichts im Regal"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a material on this job."
+msgstr "Kein Material in diesem Fertigungsauftrag."
+
 msgid "Not in this operation"
 msgstr "Nicht in diesem Arbeitsgang"
 
@@ -2652,6 +2661,9 @@ msgstr "Drücken Sie ? auf jeder Seite, um diese Liste zu öffnen. Tastaturverkn
 
 msgid "Press '/' for commands"
 msgstr "Drücke '/' für Befehle"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Drücken Sie '/' für Befehle oder {mentionChar}, um ein Teil zu erwähnen"
 
 msgid "Prev"
 msgstr "Zurück"

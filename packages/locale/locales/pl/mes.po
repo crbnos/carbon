@@ -622,6 +622,9 @@ msgstr "Większy lub mniejszy tekst. Układ pozostaje na miejscu."
 msgid "Billable"
 msgstr "Do rozliczenia"
 
+msgid "Bin"
+msgstr "Pojemnik"
+
 msgid "Blend the background into the selected items color."
 msgstr "Przenikaj tło w kolor zaznaczonych elementów."
 
@@ -776,6 +779,9 @@ msgstr "Wyczyść domyślną stację"
 
 msgid "Click or drop to replace"
 msgstr "Kliknij lub upuść, aby zastąpić"
+
+msgid "Click to issue or scrap"
+msgstr "Kliknij, aby wydać lub zgłosić braki"
 
 msgid "Clock In"
 msgstr "Rozpoczęcie pracy"
@@ -2246,6 +2252,9 @@ msgstr "Brak na półce"
 msgid "Normal"
 msgstr "Normalna"
 
+msgid "Not a material on this job."
+msgstr "To nie jest materiał w tym zleceniu produkcyjnym."
+
 msgid "Not in this operation"
 msgstr "Brak w tej operacji"
 
@@ -2652,6 +2661,9 @@ msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty klawi
 
 msgid "Press '/' for commands"
 msgstr "Naciśnij „/\" aby wyświetlić polecenia"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Naciśnij „/”, aby zobaczyć polecenia, lub {mentionChar}, aby wspomnieć o części"
 
 msgid "Prev"
 msgstr "Poprzedni"

@@ -622,6 +622,9 @@ msgstr "बड़ा या छोटा पाठ। लेआउट जगह 
 msgid "Billable"
 msgstr "बिलयोग्य"
 
+msgid "Bin"
+msgstr "बिन"
+
 msgid "Blend the background into the selected items color."
 msgstr "पृष्ठभूमि को चयनित आइटम के रंग में मिलाएँ।"
 
@@ -776,6 +779,9 @@ msgstr "स्टेशन डिफ़ॉल्ट को साफ़ कर�
 
 msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
+
+msgid "Click to issue or scrap"
+msgstr "निर्गम या स्क्रैप के लिए क्लिक करें"
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -2246,6 +2252,9 @@ msgstr "शेल्फ पर कुछ नहीं"
 msgid "Normal"
 msgstr "सामान्य"
 
+msgid "Not a material on this job."
+msgstr "इस जॉब में यह सामग्री नहीं है।"
+
 msgid "Not in this operation"
 msgstr "इस ऑपरेशन में नहीं"
 
@@ -2652,6 +2661,9 @@ msgstr "किसी भी पृष्ठ पर ? दबाएँ इस स�
 
 msgid "Press '/' for commands"
 msgstr "आदेशों के लिए '/' दबाएँ"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "कमांड के लिए '/' दबाएँ या पार्ट का उल्लेख करने के लिए {mentionChar} दबाएँ"
 
 msgid "Prev"
 msgstr "पिछला"

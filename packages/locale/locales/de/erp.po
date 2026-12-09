@@ -5476,7 +5476,7 @@ msgid "Assign"
 msgstr "Zuweisen"
 
 msgid "Assign {employee} to…"
-msgstr "{employee} zuweisen zu…"
+msgstr "{employee} zuweisen an…"
 
 msgid "Assign {name}'s week to…"
 msgstr "Woche von {name} zuweisen zu…"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Verschoben {0} zu {1} Bucket"
 
 msgid "Moved {employee} to {station}"
-msgstr "{employee} zu {station} umgelagert"
+msgstr "{employee} nach {station} umgelagert"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "Woche von {employee} zu {station} umgelagert"
@@ -24328,6 +24328,9 @@ msgstr "Drücken Sie ? auf einer beliebigen Seite, um diese Liste zu öffnen. Ta
 
 msgid "Press '/' for commands"
 msgstr "Drücke '/' für Befehle"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "‚/‘ für Befehle oder {mentionChar} eingeben, um ein Teil zu erwähnen"
 
 msgid "Prev"
 msgstr "Zurück"

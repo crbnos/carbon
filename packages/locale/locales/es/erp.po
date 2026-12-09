@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {período} other {períodos}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# día-persona} other {# días-persona}}"
+msgstr "{personDays, plural, one {# persona-día} other {# personas-día}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# persona coincidente colocada, resaltada} other {# personas coincidentes colocadas, resaltadas}}"
@@ -3836,7 +3836,7 @@ msgid "After (calculation method)"
 msgstr "Después (método de cálculo)"
 
 msgid "After 1 hour"
-msgstr "Tras 1 hora"
+msgstr "Después de 1 hora"
 
 msgid "After 10 minutes"
 msgstr "Tras 10 minutos"
@@ -15867,7 +15867,7 @@ msgid "Idle check enabled"
 msgstr "Control de inactividad activado"
 
 msgid "Idle timers are stopped"
-msgstr "Los temporizadores de inactividad están detenidos"
+msgstr "Los cronómetros de inactividad están detenidos"
 
 msgid "Idle timers keep running"
 msgstr "Los temporizadores de inactividad siguen en marcha"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Movido {0} al bucket {1}"
 
 msgid "Moved {employee} to {station}"
-msgstr "Movido {employee} a {station}"
+msgstr "Se movió a {employee} a {station}"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "Semana de {employee} movida a {station}"
@@ -24328,6 +24328,9 @@ msgstr "Presiona ? en cualquier página para abrir esta lista. Los atajos se ign
 
 msgid "Press '/' for commands"
 msgstr "Presione «/» para comandos"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Pulse '/' para comandos o {mentionChar} para mencionar una pieza"
 
 msgid "Prev"
 msgstr "Anterior"

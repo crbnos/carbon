@@ -21577,7 +21577,7 @@ msgid "Nobody staffed"
 msgstr "Никто не назначен"
 
 msgid "Nobody this week"
-msgstr "На этой неделе никто не назначен"
+msgstr "Никого на этой неделе"
 
 msgid "Nobody yet"
 msgstr "Пока никто не назначен"
@@ -24328,6 +24328,9 @@ msgstr "Нажмите ? на любой странице, чтобы откры
 
 msgid "Press '/' for commands"
 msgstr "Нажмите '/' для команд"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Нажмите «/» для команд или {mentionChar}, чтобы упомянуть деталь"
 
 msgid "Prev"
 msgstr "Пред"

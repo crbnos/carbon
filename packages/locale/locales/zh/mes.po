@@ -622,6 +622,9 @@ msgstr "更大或更小的文本。布局保持不变。"
 msgid "Billable"
 msgstr "可计费"
 
+msgid "Bin"
+msgstr "料箱"
+
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
 
@@ -776,6 +779,9 @@ msgstr "清除工作站默认值"
 
 msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
+
+msgid "Click to issue or scrap"
+msgstr "点击领料或报废"
 
 msgid "Clock In"
 msgstr "开工"
@@ -2246,6 +2252,9 @@ msgstr "货架上没有"
 msgid "Normal"
 msgstr "正常检验"
 
+msgid "Not a material on this job."
+msgstr "此工单中不包含该物料。"
+
 msgid "Not in this operation"
 msgstr "不在此工序中"
 
@@ -2652,6 +2661,9 @@ msgstr "在任何页面按 ? 打开此列表。在字段中输入时快捷键不
 
 msgid "Press '/' for commands"
 msgstr "按'/'显示命令"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "按 '/' 输入命令，或按 {mentionChar} 提及零件"
 
 msgid "Prev"
 msgstr "上一个"

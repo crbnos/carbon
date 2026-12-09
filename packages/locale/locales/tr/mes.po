@@ -622,6 +622,9 @@ msgstr "Daha büyük veya küçük metin. Yerleşim yerinde kalır."
 msgid "Billable"
 msgstr "Faturalanabilir"
 
+msgid "Bin"
+msgstr "Göz"
+
 msgid "Blend the background into the selected items color."
 msgstr "Arka planı seçili öğelerin rengine karıştırır."
 
@@ -776,6 +779,9 @@ msgstr "İstasyon varsayılanını temizle"
 
 msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
+
+msgid "Click to issue or scrap"
+msgstr "Malzeme çıkışı yapmak veya fire vermek için tıklayın"
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -2246,6 +2252,9 @@ msgstr "Rafta hiç yok"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a material on this job."
+msgstr "Bu iş emrinin malzemesi değil."
+
 msgid "Not in this operation"
 msgstr "Bu operasyonda yok"
 
@@ -2652,6 +2661,9 @@ msgstr "Herhangi bir sayfada bu listeyi açmak için ? tuşuna basın. Bir alan 
 
 msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Komutlar için '/' tuşuna, bir parçayı anmak için {mentionChar} tuşuna basın"
 
 msgid "Prev"
 msgstr "Önceki"

@@ -622,6 +622,9 @@ msgstr "Больший или меньший размер текста. Маке
 msgid "Billable"
 msgstr "Подлежит оплате"
 
+msgid "Bin"
+msgstr "Ячейка"
+
 msgid "Blend the background into the selected items color."
 msgstr "Плавно переводить фон в цвет выбранных элементов."
 
@@ -776,6 +779,9 @@ msgstr "Очистить станцию по умолчанию"
 
 msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
+
+msgid "Click to issue or scrap"
+msgstr "Нажмите, чтобы списать в производство или отметить брак"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -2246,6 +2252,9 @@ msgstr "Нет на полке"
 msgid "Normal"
 msgstr "Нормальный"
 
+msgid "Not a material on this job."
+msgstr "Это не материал этого производственного заказа."
+
 msgid "Not in this operation"
 msgstr "Нет в этой операции"
 
@@ -2652,6 +2661,9 @@ msgstr "Нажмите ? на любой странице, чтобы откры
 
 msgid "Press '/' for commands"
 msgstr "Нажмите «/» для команд"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Нажмите '/' для команд или {mentionChar}, чтобы упомянуть деталь"
 
 msgid "Prev"
 msgstr "Назад"

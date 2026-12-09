@@ -622,6 +622,9 @@ msgstr "Texto maior ou menor. O layout permanece no lugar."
 msgid "Billable"
 msgstr "Faturável"
 
+msgid "Bin"
+msgstr "Compartimento"
+
 msgid "Blend the background into the selected items color."
 msgstr "Misturar o fundo com a cor dos itens selecionados."
 
@@ -776,6 +779,9 @@ msgstr "Limpar padrão da estação"
 
 msgid "Click or drop to replace"
 msgstr "Clique ou arraste para substituir"
+
+msgid "Click to issue or scrap"
+msgstr "Clique para requisitar ou refugar"
 
 msgid "Clock In"
 msgstr "Apontar início"
@@ -2246,6 +2252,9 @@ msgstr "Nada na prateleira"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not a material on this job."
+msgstr "Não é um material desta ordem de produção."
+
 msgid "Not in this operation"
 msgstr "Não está nesta operação"
 
@@ -2652,6 +2661,9 @@ msgstr "Pressione ? em qualquer página para abrir esta lista. Os atalhos são i
 
 msgid "Press '/' for commands"
 msgstr "Pressione '/' para comandos"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Pressione '/' para comandos ou {mentionChar} para mencionar uma peça"
 
 msgid "Prev"
 msgstr "Anterior"

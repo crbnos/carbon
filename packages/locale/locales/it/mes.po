@@ -622,6 +622,9 @@ msgstr "Testo più grande o più piccolo. Il layout rimane al suo posto."
 msgid "Billable"
 msgstr "Fatturabile"
 
+msgid "Bin"
+msgstr "Contenitore"
+
 msgid "Blend the background into the selected items color."
 msgstr "Sfuma lo sfondo nel colore degli elementi selezionati."
 
@@ -776,6 +779,9 @@ msgstr "Cancella impostazione predefinita della stazione"
 
 msgid "Click or drop to replace"
 msgstr "Clicca o rilascia per sostituire"
+
+msgid "Click to issue or scrap"
+msgstr "Clicca per scaricare o scartare"
 
 msgid "Clock In"
 msgstr "Timbra inizio"
@@ -2246,6 +2252,9 @@ msgstr "Nessuno sullo scaffale"
 msgid "Normal"
 msgstr "Normale"
 
+msgid "Not a material on this job."
+msgstr "Non è un materiale di questo ordine di produzione."
+
 msgid "Not in this operation"
 msgstr "Non in questa operazione"
 
@@ -2652,6 +2661,9 @@ msgstr "Premi ? su qualsiasi pagina per aprire questo elenco. Le scorciatoie ven
 
 msgid "Press '/' for commands"
 msgstr "Premere '/' per i comandi"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Premi '/' per i comandi o {mentionChar} per menzionare un componente"
 
 msgid "Prev"
 msgstr "Precedente"
