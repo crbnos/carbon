@@ -147,44 +147,23 @@ export function useScrapParts(operationId: string) {
 }
 
 /**
- * Scrap the parts one mistake ruined at an operation (loose parts, or parts
- * inside a kit) and replace them from the shelf, laid out as a till: the
- * parts on the left, tapped onto the ticket on the right. The dialog mounts
- * its content per open, so each open loads afresh and is one idempotency key.
+ * The parts on the ticket: what each tile counts, tapping, typing a count,
+ * and the lines the scrap posts.
  */
-function ScrapPartsForm({
-  operationId,
-  focusMaterialId,
-  onClose
-}: {
-  operationId: string;
-  focusMaterialId?: string;
-  onClose: () => void;
-}) {
-  const { t } = useLingui();
-  const loaded = useLoaderQuery<typeof loader>(path.to.scrapParts(operationId));
-  const reasons = useScrapReasons();
-  // nanoid, not crypto.randomUUID: a station on plain HTTP has no secure
-  // context.
-  const [idempotencyKey] = useState(() => nanoid());
+function useScrapTicket(
+  parts: ScrappableGroup[] | undefined,
+  focusMaterialId: string | undefined
+) {
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [recentIds] = useState(recentReasonIds);
-  const [pickedReasonId, setPickedReasonId] = useState<string | null>(
-    () => recentIds[0] ?? null
-  );
-  const [view, setView] = useState<"ticket" | "reasons">("ticket");
-  // Phones show one pane at a time: the parts, then the ticket.
-  const [step, setStep] = useState<"parts" | "review">("parts");
-
   const units = useMemo(() => {
-    const all = toUnits(loaded.data?.parts ?? []);
+    const all = toUnits(parts ?? []);
     if (!focusMaterialId) return all;
     // The part it was opened from comes first.
     const focused = (u: Unit) =>
       u.part.materialIds.includes(focusMaterialId) ||
       u.entity?.materialId === focusMaterialId;
     return [...all.filter(focused), ...all.filter((u) => !focused(u))];
-  }, [loaded.data, focusMaterialId]);
+  }, [parts, focusMaterialId]);
   // Opened from an untracked part's row, that part starts at 1.
   const startKey =
     focusMaterialId &&
@@ -230,6 +209,19 @@ function ScrapPartsForm({
   const anyTracked = counted.some((u) => u.entity);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
 
+  return { units, countOf, setCount, tap, counted, lines, anyTracked, total };
+}
+
+/**
+ * The reason on the ticket: the picked one (the station's last by default)
+ * and the few the ticket shows before All reasons.
+ */
+function useScrapReasonChoice() {
+  const reasons = useScrapReasons();
+  const [recentIds] = useState(recentReasonIds);
+  const [pickedReasonId, setPickedReasonId] = useState<string | null>(
+    () => recentIds[0] ?? null
+  );
   // A remembered reason that no longer exists is dropped.
   const reasonId = reasons.some((r) => r.value === pickedReasonId)
     ? pickedReasonId
@@ -255,6 +247,51 @@ function ScrapPartsForm({
             ].map((r) => [r.value, r])
           ).values()
         ].slice(0, RECENT_COUNT);
+
+  return {
+    reasons,
+    reasonId,
+    setPickedReasonId,
+    sortedReasons,
+    recentReasons,
+    ticketReasons
+  };
+}
+
+/**
+ * Scrap the parts one mistake ruined at an operation (loose parts, or parts
+ * inside a kit), with the water spider bringing replacements, laid out as a till: the
+ * parts on the left, tapped onto the ticket on the right. The dialog mounts
+ * its content per open, so each open loads afresh and is one idempotency key.
+ */
+function ScrapPartsForm({
+  operationId,
+  focusMaterialId,
+  onClose
+}: {
+  operationId: string;
+  focusMaterialId?: string;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const loaded = useLoaderQuery<typeof loader>(path.to.scrapParts(operationId));
+  // nanoid, not crypto.randomUUID: a station on plain HTTP has no secure
+  // context.
+  const [idempotencyKey] = useState(() => nanoid());
+  const [view, setView] = useState<"ticket" | "reasons">("ticket");
+  // Phones show one pane at a time: the parts, then the ticket.
+  const [step, setStep] = useState<"parts" | "review">("parts");
+
+  const { units, countOf, setCount, tap, counted, lines, anyTracked, total } =
+    useScrapTicket(loaded.data?.parts, focusMaterialId);
+  const {
+    reasons,
+    reasonId,
+    setPickedReasonId,
+    sortedReasons,
+    recentReasons,
+    ticketReasons
+  } = useScrapReasonChoice();
 
   const missing =
     total === 0 ? t`Tap the ruined parts` : !reasonId ? t`Say why` : null;
