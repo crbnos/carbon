@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { type Node, parseTypescript, walk } from "./sources/syntax";
+
+// A test earns its place when it catches a mistake no other test catches.
+// The mistakes are mutants: small edits to the code under test (a flipped
+// comparison, an emptied body, a dropped filter). A test that kills no mutant
+// the rest of the suite does not also kill is redundant, and one that kills no
+// mutant at all checks nothing in the code it imports. The CLI
+// (`scripts/test-weight.ts`) runs each mutant against the tests and hands the
+// result to `verdicts`.
+
+/** One edit to a source file: replace `[start, end)` with `text`. */
+export type Mutant = { id: string; start: number; end: number; text: string };
+
+const SWAPS: Record<string, string> = {
+  "===": "!==",
+  "!==": "===",
+  "==": "!=",
+  "!=": "==",
+  "<": ">=",
+  ">=": "<",
+  ">": "<=",
+  "<=": ">",
+  "+": "-",
+  "-": "+",
+  "*": "/",
+  "/": "*",
+  "&&": "||",
+  "||": "&&",
+  "??": "&&"
+};
+const DROPPABLE_CALLS = new Set([
+  "filter",
+  "sort",
+  "slice",
+  "reverse",
+  "trim",
+  "toLowerCase",
+  "toUpperCase",
+  "flat",
+  "map"
+]);
+
+/**
+ * The top-level declarations `names` points at, by their ranges: a function,
+ * or a `const` that holds a function or a value. `null` names means every
+ * declaration (a default or namespace import uses the whole module).
+ */
+function declarationRanges(
+  program: Node,
+  names: Set<string> | null
+): [number, number][] {
+  const ranges: [number, number][] = [];
+  for (const statement of (program as { body: Node[] }).body) {
+    const node =
+      statement.type === "ExportNamedDeclaration" && statement.declaration
+        ? statement.declaration
+        : statement;
+    if (node.type === "FunctionDeclaration" && node.id) {
+      if (!names || names.has(node.id.name))
+        ranges.push([node.start, node.end]);
+    } else if (node.type === "VariableDeclaration") {
+      for (const d of node.declarations) {
+        if (d.id.type === "Identifier" && (!names || names.has(d.id.name))) {
+          ranges.push([d.start, d.end]);
+        }
+      }
+    }
+  }
+  return ranges;
+}
+
+/**
+ * The mutants of `source` inside the declarations a test imports by name
+ * (`names`; `null` for the whole file). Each is an edit a test should notice.
+ */
+export function mutantsOf(
+  file: string,
+  source: string,
+  names: Set<string> | null
+): Mutant[] {
+  const { program } = parseTypescript(file, source);
+  const ranges = declarationRanges(program, names);
+  const inside = (node: Node) =>
+    ranges.some(([s, e]) => node.start >= s && node.end <= e);
+  const out: Mutant[] = [];
+  const add = (start: number, end: number, text: string) =>
+    out.push({ id: `${file}#${start}-${end}:${text}`, start, end, text });
+  const slice = (node: Node) => source.slice(node.start, node.end);
+
+  walk(program, (node) => {
+    if (!inside(node)) return;
+    if (
+      (node.type === "BinaryExpression" || node.type === "LogicalExpression") &&
+      SWAPS[node.operator]
+    ) {
+      add(
+        node.start,
+        node.end,
+        `(${slice(node.left)}) ${SWAPS[node.operator]} (${slice(node.right)})`
+      );
+    }
+    if (
+      (node.type === "IfStatement" || node.type === "ConditionalExpression") &&
+      node.test
+    ) {
+      add(node.test.start, node.test.end, "true");
+      add(node.test.start, node.test.end, "false");
+    }
+    if (node.type === "Literal") {
+      if (typeof node.value === "boolean") {
+        add(node.start, node.end, String(!node.value));
+      } else if (typeof node.value === "number") {
+        add(node.start, node.end, String(node.value + 1));
+      } else if (typeof node.value === "string" && node.value !== "") {
+        add(node.start, node.end, '""');
+      }
+    }
+    if (node.type === "ReturnStatement" && node.argument) {
+      add(node.argument.start, node.argument.end, "undefined as never");
+    }
+    if (node.type === "UnaryExpression" && node.operator === "!") {
+      add(node.start, node.end, slice(node.argument));
+    }
+    if (node.type === "ArrayExpression" && node.elements.length > 0) {
+      add(node.start, node.end, "[]");
+    }
+    if (
+      node.type === "CallExpression" &&
+      node.callee.type === "MemberExpression" &&
+      !node.callee.computed &&
+      node.callee.property.type === "Identifier" &&
+      DROPPABLE_CALLS.has(node.callee.property.name)
+    ) {
+      add(node.start, node.end, slice(node.callee.object));
+    }
+    if (
+      (node.type === "FunctionDeclaration" ||
+        node.type === "ArrowFunctionExpression" ||
+        node.type === "FunctionExpression") &&
+      node.body?.type === "BlockStatement" &&
+      node.body.body.length > 0
+    ) {
+      add(node.body.start, node.body.end, "{ return undefined as never; }");
+    }
+  });
+  return out;
+}
+
+/** `source` with `mutant` applied. */
+export function applyMutant(source: string, mutant: Mutant): string {
+  return source.slice(0, mutant.start) + mutant.text + source.slice(mutant.end);
+}
+
+const titleOf = (node: Node | undefined): string | null =>
+  node?.type === "Literal" && typeof node.value === "string"
+    ? node.value
+    : node?.type === "TemplateLiteral" && node.expressions.length === 0
+      ? (node.quasis[0]?.value.cooked ?? null)
+      : null;
+
+/**
+ * Every test a file declares, by the full name vitest reports: the describe
+ * titles and the test's own, joined by spaces. An `it.each` test is its title
+ * template; `matchesTemplate` matches the cases vitest names from it.
+ */
+export function testNamesOf(file: string, source: string): string[] {
+  const names: string[] = [];
+  const visit = (statements: Node[], prefix: string[]) => {
+    for (const st of statements) {
+      if (
+        st.type !== "ExpressionStatement" ||
+        st.expression.type !== "CallExpression"
+      ) {
+        continue;
+      }
+      const call = st.expression;
+      const callee = call.callee;
+      const each =
+        callee.type === "CallExpression" &&
+        callee.callee.type === "MemberExpression" &&
+        callee.callee.property.type === "Identifier" &&
+        callee.callee.property.name === "each";
+      const head = each
+        ? callee.type === "CallExpression" &&
+          callee.callee.type === "MemberExpression"
+          ? callee.callee.object
+          : null
+        : callee;
+      const name = head?.type === "Identifier" ? head.name : null;
+      const title = titleOf(call.arguments[0]);
+      if (!name || title === null) continue;
+      if (name === "describe" && !each) {
+        const fn = call.arguments[1];
+        if (
+          fn &&
+          (fn.type === "ArrowFunctionExpression" ||
+            fn.type === "FunctionExpression") &&
+          fn.body?.type === "BlockStatement"
+        ) {
+          visit(fn.body.body, [...prefix, title]);
+        }
+      } else if (name === "it" || name === "test") {
+        names.push([...prefix, title].join(" "));
+      }
+    }
+  };
+  visit((parseTypescript(file, source).program as { body: Node[] }).body, []);
+  return names;
+}
+
+/** Whether vitest's name for a case comes from the test name `template`. */
+export function matchesTemplate(template: string, name: string): boolean {
+  const pattern = template
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*");
+  return new RegExp(`^${pattern}$`).test(name);
+}
+
+/** Tests `head` declares that `base` did not: the ones a change adds. */
+export function newTestNames(base: string[], head: string[]): string[] {
+  const before = new Set(base);
+  return head.filter((name) => !before.has(name));
+}
+
+/** What the mutation run found, test by test: the mutants each test killed. */
+export type Kills = Map<string, Set<string>>;
+
+export type Verdict = {
+  test: string;
+  kills: number;
+  reason: "redundant" | "kills-nothing";
+};
+
+/**
+ * The new tests that do not earn their place: each kills no mutant that some
+ * other test does not also kill. A test that kills nothing at all is reported
+ * as such. `tests` are full test ids as `kills` keys them.
+ */
+export function verdicts(newTests: string[], kills: Kills): Verdict[] {
+  const out: Verdict[] = [];
+  for (const test of newTests) {
+    const own = kills.get(test) ?? new Set<string>();
+    if (own.size === 0) {
+      out.push({ test, kills: 0, reason: "kills-nothing" });
+      continue;
+    }
+    const unique = [...own].some((mutant) => {
+      for (const [other, set] of kills) {
+        if (other !== test && set.has(mutant)) return false;
+      }
+      return true;
+    });
+    if (!unique) out.push({ test, kills: own.size, reason: "redundant" });
+  }
+  return out;
+}
