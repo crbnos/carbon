@@ -21,7 +21,10 @@ import {
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { createMakeMethodVersion } from "~/modules/items/items.service";
+import {
+  createMakeMethodVersion,
+  snapshotMakeMethod
+} from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 
 const client = getTestServiceRoleClient();
@@ -301,4 +304,64 @@ test("a quote line made from an item, and a job made from the line, keep the ite
     parts: ALL_PARTS
   });
   expect(await lineages("job", "jobId", jobId)).toEqual(source);
+});
+
+test("a copy names the released version it came from, and a copy of the copy keeps it", async () => {
+  const sourceSnapshotOf = (
+    table: "jobMakeMethod" | "quoteMakeMethod",
+    column: "jobId" | "quoteLineId",
+    id: string
+  ) =>
+    f.db
+      .selectFrom(table)
+      .select("sourceSnapshotId")
+      .where(column, "=", id)
+      .where("parentMaterialId", "is", null)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+
+  // Before the version has a snapshot, a job made from it has no upgrade base.
+  const { jobId: unbased } = await createJob(f, "unbased");
+  await getMethod(context(), {
+    type: "itemToJob",
+    sourceId: f.assemblyId,
+    targetId: unbased,
+    parts: ALL_PARTS
+  });
+  expect(await sourceSnapshotOf("jobMakeMethod", "jobId", unbased)).toEqual({
+    sourceSnapshotId: null
+  });
+
+  await snapshotMakeMethod(f.db, {
+    makeMethodId: sourceMethodId,
+    companyId: f.companyId,
+    userId: USER
+  });
+  const { id: snapshotId } = await f.db
+    .selectFrom("methodVersionSnapshot")
+    .select("id")
+    .where("makeMethodId", "=", sourceMethodId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+
+  await getMethod(context(), {
+    type: "itemToQuoteLine",
+    sourceId: f.assemblyId,
+    targetId: `${quoteId()}:${quoteId()}-a`,
+    parts: ALL_PARTS
+  });
+  const { jobId } = await createJob(f, "based");
+  await getMethod(context(), {
+    type: "quoteLineToJob",
+    sourceId: `${quoteId()}:${quoteId()}-a`,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+
+  expect(
+    await sourceSnapshotOf("quoteMakeMethod", "quoteLineId", `${quoteId()}-a`)
+  ).toEqual({ sourceSnapshotId: snapshotId });
+  expect(await sourceSnapshotOf("jobMakeMethod", "jobId", jobId)).toEqual({
+    sourceSnapshotId: snapshotId
+  });
 });

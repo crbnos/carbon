@@ -62,7 +62,9 @@ This file is the live tracker. `/execute` ticks the Progress list.
   6. If a line disappears mid-push, the Onshape push of that method now fails whole. Before, it skipped the line.
   7. A failed Paperless method write rolls back that method whole. The import still keeps the item or quote line.
 - [x] Task 19: Snapshot builder and hash. Rows sort by code unit, not `localeCompare`, so the hash does not depend on the locale.
-- [ ] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job
+- [x] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job. Deviations:
+  1. The backfill function lives in the ERP (`apps/erp/app/utils/method-snapshot-backfill.server.ts`), as `mrpAutoCreateJobsFunction` does. `packages/jobs` cannot import `readMethodDocument`.
+  2. `stampCopy` sets `sourceSnapshotId` for every copy into a job or quote. A job or quote copy also keeps its source's snapshot.
 - [ ] Task 21: History reads and lineage diff
 - [ ] Task 22: Draft service
 - [ ] Task 23: API resource routes

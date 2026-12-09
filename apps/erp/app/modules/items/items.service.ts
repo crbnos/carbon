@@ -12716,6 +12716,34 @@ export function hashMethodSnapshot(snapshot: MethodSnapshot): string {
     .digest("hex");
 }
 
+/**
+ * Records a make method's content as its version snapshot, the base a job or
+ * quote copied from it upgrades from. Run it in the activation's transaction:
+ * an Active version no longer changes. A second call keeps the first snapshot.
+ * @throws NotFoundError when the method is not in the company.
+ */
+export async function snapshotMakeMethod(
+  db: Kysely<KyselyDatabase>,
+  args: { makeMethodId: string; companyId: string; userId: string }
+): Promise<void> {
+  const { makeMethodId, companyId, userId } = args;
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (!doc) throw new NotFoundError("Make method not found");
+  const snapshot = buildMethodSnapshot(doc);
+  await sql`
+    INSERT INTO "methodVersionSnapshot"
+      ("companyId", "makeMethodId", "itemId", "version", "revision", "contentHash", "snapshot", "createdBy")
+    SELECT m."companyId", m.id, m."itemId", m.version, m.revision,
+      ${hashMethodSnapshot(snapshot)}, ${JSON.stringify(snapshot)}::jsonb, ${userId}
+    FROM "makeMethod" m
+    WHERE m.id = ${makeMethodId} AND m."companyId" = ${companyId}
+    ON CONFLICT ("makeMethodId", "companyId") DO NOTHING`.execute(db);
+}
+
 const ROOT_QUERIES: Record<
   MethodRootType,
   (root: MethodRoot, companyId: string) => ReturnType<typeof sql>

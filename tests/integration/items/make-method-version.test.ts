@@ -23,11 +23,15 @@ import {
   createMethodVersion
 } from "~/modules/items/items.server";
 import {
+  buildMethodSnapshot,
   createChangeNoticeDraftMethod,
-  createMakeMethodVersion
+  createMakeMethodVersion,
+  hashMethodSnapshot,
+  readMethodDocument
 } from "~/modules/items/items.service";
 import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
 import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
+import { snapshotBatch } from "~/utils/method-snapshot-backfill.server";
 
 const system = getTestServiceRoleClient();
 const refused = getTestAnonClient();
@@ -635,4 +639,39 @@ test("is activated only by someone with Edit on the item type's page", async ({
     { id: source, status: "Archived" },
     { id: draftId, status: "Active" }
   ]);
+  // Activation records the version's content: the base a job upgrades from.
+  const rebuilt = await readMethodDocument(
+    db,
+    { type: "make", id: draftId },
+    company.companyId
+  );
+  expect(await snapshotsOf(company)).toEqual([
+    {
+      makeMethodId: draftId,
+      contentHash: hashMethodSnapshot(buildMethodSnapshot(rebuilt!))
+    }
+  ]);
+});
+
+function snapshotsOf(company: Company) {
+  return company.db
+    .selectFrom("methodVersionSnapshot")
+    .select(["makeMethodId", "contentHash"])
+    .where("companyId", "=", company.companyId)
+    .orderBy("makeMethodId")
+    .execute();
+}
+
+test("the backfill snapshots an Active version that has none, once", async ({
+  company
+}) => {
+  const source = await sourceMethod(company, "Active");
+  const run = () =>
+    snapshotBatch({ companyId: company.companyId, userId: USER, after: "" });
+
+  expect(await run()).toEqual({ snapshotted: 1, lastId: null });
+  expect(await snapshotsOf(company)).toEqual([
+    { makeMethodId: source, contentHash: expect.any(String) }
+  ]);
+  expect(await run()).toEqual({ snapshotted: 0, lastId: null });
 });

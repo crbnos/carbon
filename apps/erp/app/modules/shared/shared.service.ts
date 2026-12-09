@@ -278,7 +278,8 @@ import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   type LockCheck,
-  type ReleaseControl
+  type ReleaseControl,
+  snapshotMakeMethod
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {
@@ -9807,6 +9808,7 @@ export async function convertDocument(
           .where("id", "=", makeMethodId)
           .where("companyId", "=", companyId)
           .execute();
+        await snapshotMakeMethod(trx, { makeMethodId, companyId, userId });
 
         if (relatedMakeMethodIds.length > 0) {
           // Stamp first: a commit locks the method before its rows.

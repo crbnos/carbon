@@ -16771,6 +16771,35 @@ async function stampCopy(
     userId,
     companyId
   });
+  if (root.type === "make") return;
+  // The released version the copy derives from: an upgrade's merge base. A
+  // copy of a Draft version has none; a job or quote copy keeps its source's.
+  const snapshotOf = source.type.startsWith("item")
+    ? trx
+        .selectFrom("methodVersionSnapshot")
+        .select("id as sourceSnapshotId")
+        .where("makeMethodId", "=", source.id)
+        .where("companyId", "=", companyId)
+    : source.type === "jobToJob"
+      ? trx
+          .selectFrom("jobMakeMethod")
+          .select("sourceSnapshotId")
+          .where("id", "=", source.id)
+          .where("companyId", "=", companyId)
+      : source.type.startsWith("quote")
+        ? trx
+            .selectFrom("quoteMakeMethod")
+            .select("sourceSnapshotId")
+            .where("id", "=", source.id)
+            .where("companyId", "=", companyId)
+        : null;
+  if (!snapshotOf) return;
+  await trx
+    .updateTable(root.type === "job" ? "jobMakeMethod" : "quoteMakeMethod")
+    .set({ sourceSnapshotId: snapshotOf })
+    .where("id", "=", root.id)
+    .where("companyId", "=", companyId)
+    .execute();
 }
 
 /**
