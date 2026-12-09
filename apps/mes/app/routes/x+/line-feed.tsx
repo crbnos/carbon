@@ -22,7 +22,7 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   LuArrowRightLeft,
   LuChevronDown,
@@ -211,7 +211,10 @@ export default function LineFeedRoute() {
   const [part, setPart] = useState<{ itemId: string; open: boolean } | null>(
     null
   );
-  const openPart = (itemId: string) => setPart({ itemId, open: true });
+  const openPart = useCallback(
+    (itemId: string) => setPart({ itemId, open: true }),
+    []
+  );
 
   // Work centers and storage units broadcast on the shared reference topic,
   // which `handle.realtime` cannot name: a new station, lineside storage unit

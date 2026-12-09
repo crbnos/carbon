@@ -122,40 +122,13 @@ export function LineFeedPartModal({
       }}
     >
       <ModalContent size="medium">
-        <ModalHeader>
-          <div className="flex min-w-0 items-center gap-3">
-            <ItemThumbnail
-              size="xl"
-              thumbnailPath={item?.thumbnailPath ?? board.thumbnailPath}
-              type={item?.type}
-            />
-            <div className="min-w-0">
-              <ModalTitle className="truncate">
-                {item
-                  ? (item.readableIdWithRevision ?? item.readableId)
-                  : (board.readableId ?? <Trans>Part</Trans>)}
-              </ModalTitle>
-              <ModalDescription className="line-clamp-2">
-                {item?.name ?? board.name}
-              </ModalDescription>
-            </div>
-          </div>
-        </ModalHeader>
-
+        <PartHeader item={item} board={board} />
         <ModalBody className="flex flex-col gap-4">
-          {query.isError && !details ? (
-            <p className="text-sm text-muted-foreground">
-              <Trans>Could not load the part's details.</Trans>
-            </p>
-          ) : details ? (
-            <PartDetails details={details} quantity={quantity} />
-          ) : (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-11 w-full" />
-            </div>
-          )}
+          <PartBody
+            details={details}
+            failed={query.isError}
+            quantity={quantity}
+          />
           {stations.length > 0 && (
             <StationList
               stations={stations}
@@ -164,22 +137,11 @@ export function LineFeedPartModal({
             />
           )}
         </ModalBody>
-
         <ModalFooter>
           <Button variant="secondary" size="lg" onClick={onClose}>
             <Trans>Close</Trans>
           </Button>
-          {item && !noItemPage.has(item.type) && (
-            <Button size="lg" rightIcon={<LuExternalLink />} asChild>
-              <a
-                href={path.to.itemMaster(item.id, item.type)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Trans>Open item</Trans>
-              </a>
-            </Button>
-          )}
+          {item && <OpenItemButton item={item} />}
         </ModalFooter>
       </ModalContent>
     </Modal>
@@ -187,6 +149,81 @@ export function LineFeedPartModal({
 }
 
 type PartDetailsData = LoaderData<typeof lineFeedItemLoader>;
+type PartItem = PartDetailsData["item"];
+
+/** The part's image, number and name: the board's until the read lands. */
+function PartHeader({
+  item,
+  board
+}: {
+  item: PartItem | undefined;
+  board: { readableId?: string; name?: string; thumbnailPath?: string };
+}) {
+  const title = item
+    ? (item.readableIdWithRevision ?? item.readableId)
+    : board.readableId;
+  return (
+    <ModalHeader>
+      <div className="flex min-w-0 items-center gap-3">
+        <ItemThumbnail
+          size="xl"
+          thumbnailPath={item?.thumbnailPath ?? board.thumbnailPath}
+          type={item?.type}
+        />
+        <div className="min-w-0">
+          <ModalTitle className="truncate">
+            {title ?? <Trans>Part</Trans>}
+          </ModalTitle>
+          <ModalDescription className="line-clamp-2">
+            {item?.name ?? board.name}
+          </ModalDescription>
+        </div>
+      </div>
+    </ModalHeader>
+  );
+}
+
+function PartBody({
+  details,
+  failed,
+  quantity
+}: {
+  details: PartDetailsData | undefined;
+  failed: boolean;
+  quantity: (value: number) => string;
+}) {
+  if (details) return <PartDetails details={details} quantity={quantity} />;
+  if (failed) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>Could not load the part's details.</Trans>
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-5 w-1/2" />
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-11 w-full" />
+    </div>
+  );
+}
+
+/** The item's page in the ERP; a Fixture has none. */
+function OpenItemButton({ item }: { item: PartItem }) {
+  if (noItemPage.has(item.type)) return null;
+  return (
+    <Button size="lg" rightIcon={<LuExternalLink />} asChild>
+      <a
+        href={path.to.itemMaster(item.id, item.type)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <Trans>Open item</Trans>
+      </a>
+    </Button>
+  );
+}
 
 function PartDetails({
   details,
