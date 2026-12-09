@@ -3,7 +3,7 @@
 -- rest (`p_bins_per_item`); a delivery reads every bin of its one part
 -- (`p_item_id`), filtered here so the ledger index on the part is used.
 
--- Forked from 20261209154217_material-request-delivery.sql; the new
+-- Forked from 20261209161523_material-request-delivery.sql; the new
 -- parameters change the signature, so the old one is dropped.
 DROP FUNCTION IF EXISTS get_material_request_bins(TEXT, TEXT);
 
