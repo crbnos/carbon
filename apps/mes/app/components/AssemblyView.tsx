@@ -860,12 +860,14 @@ export function AssemblyView({
   const step = steps[currentStep] ?? null;
 
   // Part ↔ step (many-to-many): a part is shown ONLY on the step(s) it's assigned to. Parts
-  // with NO step link are unassigned ("General") and show on the FIRST step only — loose
-  // untracked parts are backflushed when the unit's first step is recorded, so that's
-  // where the operator sees and handles them; repeating them on every step just buries
-  // the step-specific parts. A General part on another operation shows on that
-  // operation's first step instead. Quantity and issuing live on the jobMaterial (the
-  // part), so a part on several assigned steps never multiplies the requirement.
+  // with NO step link are unassigned ("General"). On an Assembly they show on the FIRST
+  // step only — loose untracked parts are backflushed when the unit's first step is
+  // recorded, so that's where the operator sees and handles them; repeating them on every
+  // step just buries the step-specific parts. A Process operation's steps are checks, so
+  // its General parts show on every step, as on the operation view (the backflush is the
+  // same). A General part on another operation shows on that operation's screen instead.
+  // Quantity and issuing live on the jobMaterial (the part), so a part on several
+  // assigned steps never multiplies the requirement.
   const stepNumberById = new Map(steps.map((s, i) => [s.id, i + 1] as const));
   const allMaterials: any[] = materials?.materials ?? [];
   const isGeneralMaterial = (m: any) =>
@@ -876,15 +878,13 @@ export function AssemblyView({
     );
   const isOnCurrentStep = (m: any) =>
     step?.id != null && (m.jobOperationStepIds ?? []).includes(step.id);
-  // Visible here = parts assigned to the current step, plus (first step only) the
-  // unassigned General parts. Parts assigned only to other steps are hidden. Assigned
-  // parts sort first, General after.
+  // Visible here = parts assigned to the current step, plus the unassigned General
+  // parts (an Assembly's first step only). Parts assigned only to other steps are
+  // hidden. Assigned parts sort first, General after.
   const visibleMaterials: any[] = allMaterials
     .filter(
       (m) =>
         isOnCurrentStep(m) ||
-        // A Process operation's steps are checks, not build steps: its
-        // unlinked parts show on every step, as on the operation view.
         ((currentStep === 0 || !isAssembly) && isGeneralMaterial(m))
     )
     .sort((a, b) => {
