@@ -531,37 +531,7 @@ export function DeliveryInstructions({
     );
   }
   if (delivery === "bring") {
-    const item = request.item;
-    if (item?.itemTrackingType === "Non-Inventory") {
-      return (
-        <Trans>
-          This part is not kept in stock. Bring it, then resolve the request.
-        </Trans>
-      );
-    }
-    // In the order `materialRequestDelivery` decides.
-    if (item?.type === "Tool" || item?.type === "Fixture") {
-      return (
-        <Trans>
-          Tools and fixtures are lent, not used up. Bring it from one of these
-          bins, then resolve the request. Nothing is issued to the job.
-        </Trans>
-      );
-    }
-    if (item && item.itemTrackingType !== "Inventory") {
-      return (
-        <Trans>
-          This request names no unit, so it is scanned in at the station. Bring
-          it from one of these bins, then resolve the request.
-        </Trans>
-      );
-    }
-    return (
-      <Trans>
-        {job} makes this part. Bring it from where it is made, then resolve the
-        request.
-      </Trans>
-    );
+    return <BringInstructions item={request.item} job={job} />;
   }
   if (!hasBins) {
     return (
@@ -576,5 +546,44 @@ export function DeliveryInstructions({
     </Trans>
   ) : (
     <Trans>Scan the bin you take it from, or choose it below.</Trans>
+  );
+}
+
+/** Why the feeder only brings the part, in the order `materialRequestDelivery` decides. */
+function BringInstructions({
+  item,
+  job
+}: {
+  item: MaterialRequestForDelivery["item"];
+  job: string;
+}) {
+  if (item?.itemTrackingType === "Non-Inventory") {
+    return (
+      <Trans>
+        This part is not kept in stock. Bring it, then resolve the request.
+      </Trans>
+    );
+  }
+  if (item?.type === "Tool" || item?.type === "Fixture") {
+    return (
+      <Trans>
+        Tools and fixtures are lent, not used up. Bring it from one of these
+        bins, then resolve the request. Nothing is issued to the job.
+      </Trans>
+    );
+  }
+  if (item && item.itemTrackingType !== "Inventory") {
+    return (
+      <Trans>
+        This request names no unit, so it is scanned in at the station. Bring it
+        from one of these bins, then resolve the request.
+      </Trans>
+    );
+  }
+  return (
+    <Trans>
+      {job} makes this part. Bring it from where it is made, then resolve the
+      request.
+    </Trans>
   );
 }
