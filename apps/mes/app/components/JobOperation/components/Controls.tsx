@@ -312,8 +312,9 @@ export function StartStopButton({
   // control that acts on Space itself (a button, a switch, a role="button"
   // file name or thumbnail) — otherwise one press would both activate that
   // control and start/pause the timer. AssemblyView owns its own Space
-  // handling on a separate route (assembly.$operationId) — the two never
-  // co-mount. Ref-click so a disabled button stays a native no-op.
+  // handling on separate routes (assembly.$operationId, guided.$operationId)
+  // — the two never co-mount. Ref-click so a disabled button stays a native
+  // no-op.
   const startStopRef = useRef<HTMLButtonElement>(null);
   useShortcutKeys({
     shortcut: START_STOP_SHORTCUT,
