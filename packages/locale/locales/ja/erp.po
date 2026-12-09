@@ -15634,6 +15634,9 @@ msgstr "実際にはいくつ選ばれましたか？"
 msgid "How many, and the rate each one bills."
 msgstr "数量と請求料率"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "発注方針が「固定発注量」または「最大数量」の品目を、MRPがどのように計画するか。"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "得意先がどのくらいの頻度で請求されるか、いつから。以下の請求書が続きます。"
 
@@ -17134,6 +17137,7 @@ msgstr "生産中の製造指図"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "MRPが提案からこの拠点の品目について作成する製造指図です。「作成してリリース」を選ぶと、現場にもリリースされます。"
+msgstr "この品目についてMRPが提案から作成する製造指図をここに表示します。「作成してリリース」を選ぶと、それらを現場にもリリースします。"
 
 msgid "Jobs Required"
 msgstr "必要な製造指図"
@@ -18398,6 +18402,7 @@ msgstr "製造数"
 
 msgid "Made by MRP"
 msgstr "MRPにより作成"
+msgstr "MRPにより製造"
 
 msgid "Made parts are left off picking lists"
 msgstr "製造部品はピッキングリストから除外されます"
@@ -22205,6 +22210,9 @@ msgstr "シリアル化された個のうち、固定資産として資本化さ
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "グラフには直近の{RUN_LIMIT}件の実行のみを表示しています。"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "発注点と最大量だけが新たな供給を発注します。受注、指図材料、親品目の所要量は表示されますが、計画はされません。独自のプロジェクト在庫を持つプロジェクトの所要量は、引き続き計画されます。"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "これらの従業員のみDCAA給時で当プロジェクトに時間を請求できます。"
 
@@ -23798,6 +23806,12 @@ msgstr "計画"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "品目と拠点ごとの所要量を予測して先行計画を立て、MRP とスケジューリングに直接フィードします。"
 
+msgid "Plan from stock levels and demand"
+msgstr "在庫数と所要量から計画"
+
+msgid "Plan from stock levels only"
+msgstr "在庫数のみから計画"
+
 msgid "Plan lock"
 msgstr "計画ロック"
 
@@ -23806,6 +23820,9 @@ msgstr "検査計画名"
 
 msgid "Plan order"
 msgstr "計画発注"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "発注点品目を在庫数のみから計画"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "複数のプロジェクトを1つとして計画し、すべて一度に購入し、各注文がどのプロジェクト用かを確認します。"
@@ -26550,6 +26567,15 @@ msgstr "再注文数量"
 msgid "Reorder Quantity:"
 msgstr "リオーダー数量:"
 
+msgid "Reorder-Point Items"
+msgstr "発注点品目"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "発注点品目は在庫数のみから計画"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "発注点品目は所要量から計画"
+
 msgid "Reordering"
 msgstr "再発注"
 
@@ -27832,6 +27858,9 @@ msgstr "受注"
 
 msgid "Sales Orders"
 msgstr "受注"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "受注、指図材料および親品目の所要量は在庫を減らし、発注点によってさらに発注します。"
 
 msgid "Sales Person"
 msgstr "営業担当者"

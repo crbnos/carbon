@@ -1870,6 +1870,9 @@ msgstr "已达到最大记录数"
 msgid "Message"
 msgstr "消息"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "公制"
 
@@ -2998,6 +3001,7 @@ msgstr "扫描替换件的序列号和生产批次。"
 
 msgid "Scan this label to start a unit for it"
 msgstr "扫码此标签，为其开始一件生产"
+msgstr "扫码此标签以开始该件的作业"
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "使用身份验证应用（如 Google Authenticator 或 1Password）扫码此 QR 代码，然后输入它显示的6位数代码。"

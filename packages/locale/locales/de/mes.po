@@ -1870,6 +1870,9 @@ msgstr "Maximale Anzahl an Datensätzen erreicht"
 msgid "Message"
 msgstr "Nachricht"
 
+msgid "Method version:"
+msgstr ""
+
 msgid "Metric"
 msgstr "Metrisch"
 
@@ -2998,6 +3001,7 @@ msgstr "Scannen Sie die Ersatz-Seriennummern und Lose ein."
 
 msgid "Scan this label to start a unit for it"
 msgstr "Scannen Sie dieses Etikett, um eine Einheit dafür zu starten"
+msgstr "Dieses Etikett scannen, um eine Einheit dafür zu starten"
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "Scannen Sie diesen QR-Code mit Ihrer Authentifizierungs-App (z. B. Google Authenticator oder 1Password), und geben Sie dann den 6-stelligen Code ein, den sie anzeigt."

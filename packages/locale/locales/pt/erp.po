@@ -15634,6 +15634,9 @@ msgstr "Quantos foram realmente apanhados?"
 msgid "How many, and the rate each one bills."
 msgstr "Quantos, e a taxa que cada um cobra."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "Como o MRP planeja itens cuja política de ressuprimento é Quantidade fixa de ressuprimento ou Quantidade máxima."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Com que frequência o cliente é faturado e a partir de quando. As faturas abaixo seguem."
 
@@ -17134,6 +17137,7 @@ msgstr "Ordens de produção em andamento"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "Ordens de produção que o MRP gera para este item aqui, a partir das sugestões. Criar e liberar também as libera para o chão de fábrica."
+msgstr "Ordens de produção que o MRP gera para este item, a partir das suas sugestões. Criar e liberar também as libera para o chão de fábrica."
 
 msgid "Jobs Required"
 msgstr "Ordens de produção necessárias"
@@ -18398,6 +18402,7 @@ msgstr "Produzido"
 
 msgid "Made by MRP"
 msgstr "Fabricado pelo MRP"
+msgstr "Gerado pelo MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Peças fabricadas ficam fora das listas de separação"
@@ -22205,6 +22210,9 @@ msgstr "Apenas unidades serializadas capitalizadas como ativos fixos podem ser a
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Apenas as {RUN_LIMIT} execuções mais recentes são exibidas."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Apenas o ponto de ressuprimento e o máximo geram novo suprimento. Pedidos de venda, materiais da ordem e a demanda de itens pai são exibidos, mas não são planejados. A demanda de um projeto com estoque próprio do projeto ainda é planejada."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Apenas estes funcionários podem cobrar tempo ao projeto na contabilidade de tempo DCAA."
 
@@ -23798,6 +23806,12 @@ msgstr "Plano"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planeje com antecedência projetando demanda por item e local, depois alimente-a direto ao MRP e programação."
 
+msgid "Plan from stock levels and demand"
+msgstr "Planejar a partir dos níveis de estoque e da demanda"
+
+msgid "Plan from stock levels only"
+msgstr "Planejar apenas a partir dos níveis de estoque"
+
 msgid "Plan lock"
 msgstr "Bloqueio de plano"
 
@@ -23806,6 +23820,9 @@ msgstr "Nomes dos Planos de Inspeção"
 
 msgid "Plan order"
 msgstr "Ordem de planejamento"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Planejar itens de ponto de ressuprimento apenas a partir dos níveis de estoque"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Planeje vários projetos como um, compre uma vez para todos eles e veja para qual projeto cada pedido é."
@@ -26550,6 +26567,15 @@ msgstr "Quantidade de Reabastecimento"
 msgid "Reorder Quantity:"
 msgstr "Quantidade de Recompra:"
 
+msgid "Reorder-Point Items"
+msgstr "Itens de ponto de ressuprimento"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Itens de ponto de ressuprimento são planejados apenas a partir dos níveis de estoque"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Itens de ponto de ressuprimento são planejados a partir da sua demanda"
+
 msgid "Reordering"
 msgstr "Reposição"
 
@@ -27832,6 +27858,9 @@ msgstr "Pedidos de Venda"
 
 msgid "Sales Orders"
 msgstr "Pedidos de Venda"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Pedidos de venda, materiais da ordem e a demanda dos itens pai reduzem o estoque, e o ponto de ressuprimento dispara novos pedidos."
 
 msgid "Sales Person"
 msgstr "Pessoa de Vendas"

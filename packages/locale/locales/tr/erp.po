@@ -15634,6 +15634,9 @@ msgstr "Gerçekte kaç tane toplandı?"
 msgid "How many, and the rate each one bills."
 msgstr "Kaç tane ve her birinin faturalama oranı."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "MRP, sipariş politikası Sabit Sipariş Miktarı veya Maksimum Miktar olan stok kartlarını nasıl planlar."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Müşteriye ne sıklıkla fatura gönderilir ve ne zaman başlayıp gönderilir. Aşağıdaki faturalar bunu takip eder."
 
@@ -17134,6 +17137,7 @@ msgstr "Üretimdeki İş Emirleri"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "Bu stok kartı için MRP'nin önerilerinden oluşturduğu iş emirleri. “Oluştur ve serbest bırak” bunları ayrıca atölyeye serbest bırakır."
+msgstr "MRP'nin bu stok kartı için önerilerinden oluşturduğu iş emirleri burada listelenir. Oluştur ve serbest bırak, ayrıca bunları üretim alanına serbest bırakır."
 
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
@@ -22205,6 +22209,9 @@ msgstr "Yalnızca seri numaralı ve sabit kıymet olarak aktifleştirilen adetle
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Yalnızca en son {RUN_LIMIT} çalıştırma grafiğe eklenir."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Yalnızca yeniden sipariş noktası ve maksimum sipariş yeni arzı tetikler. Satış siparişleri, iş emri malzemeleri ve üst ürünlerin talebi gösterilir ancak planlanmaz. Kendi proje stoğu olan bir projenin talebi yine de planlanır."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlendirebilir."
 
@@ -23798,6 +23805,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Stok kartı ve lokasyon başına talep projeksiyonu yaparak önceden planlayın, sonra bunu doğrudan MRP ve planlama'ya besleyin."
 
+msgid "Plan from stock levels and demand"
+msgstr "Stok seviyeleri ve talebe göre planla"
+
+msgid "Plan from stock levels only"
+msgstr "Yalnızca stok seviyelerinden planla"
+
 msgid "Plan lock"
 msgstr "Plan Kilidi"
 
@@ -23806,6 +23819,9 @@ msgstr "Kontrol Planı Adları"
 
 msgid "Plan order"
 msgstr "Siparişi Planlayın"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Yeniden sipariş noktası olan stok kartlarını yalnızca stok seviyelerinden planla"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Birkaç projeyi bir olarak planlayın, hepsi için bir kez satın alın ve her siparişin hangi proje için olduğunu görün."
@@ -26550,6 +26566,15 @@ msgstr "Yeniden Sipariş Miktarı"
 msgid "Reorder Quantity:"
 msgstr "Yeniden Sipariş Miktarı:"
 
+msgid "Reorder-Point Items"
+msgstr "Yeniden Sipariş Noktası Stok Kartları"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Yeniden sipariş noktası stok kartları yalnızca stok seviyelerinden planlanır"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Yeniden sipariş noktası stok kartları kendi talebine göre planlanır"
+
 msgid "Reordering"
 msgstr "Yeniden sipariş verme"
 
@@ -27832,6 +27857,9 @@ msgstr "Satış Siparişleri"
 
 msgid "Sales Orders"
 msgstr "Satış Siparişleri"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Satış siparişleri, iş emri malzemeleri ve üst stok kartlarının talebi stoğu azaltır; yeniden sipariş noktası ise daha fazla sipariş verir."
 
 msgid "Sales Person"
 msgstr "Satış Temsilcisi"

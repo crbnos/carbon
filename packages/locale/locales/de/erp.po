@@ -9530,6 +9530,7 @@ msgstr "Erstellt von"
 
 msgid "Created by mrp"
 msgstr "Von MRP erstellt"
+msgstr "Durch MRP erstellt"
 
 msgid "Created change notice action"
 msgstr "Änderungsmitteilung-Aktion erstellt"
@@ -15634,6 +15635,9 @@ msgstr "Wie viele wurden tatsächlich gepickt?"
 msgid "How many, and the rate each one bills."
 msgstr "Wie viele und der Satz, zu dem jede abgerechnet wird."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "So plant MRP Artikel, deren Dispositionsverfahren Feste Bestellmenge oder Maximalmenge ist."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Wie oft der Kunde fakturiert wird und ab wann. Die unten stehenden Rechnungen folgen."
 
@@ -17134,6 +17138,7 @@ msgstr "Fertigungsaufträge in Produktion"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "Fertigungsaufträge, die MRP hier aus seinen Vorschlägen für diesen Artikel erstellt. „Erstellen und freigeben“ gibt sie zusätzlich zur Fertigung frei."
+msgstr "Fertigungsaufträge, die MRP für diesen Artikel hier aus seinen Vorschlägen anlegt. „Erstellen und freigeben“ gibt sie außerdem zur Fertigung frei."
 
 msgid "Jobs Required"
 msgstr "Erforderliche Fertigungsaufträge"
@@ -18398,6 +18403,7 @@ msgstr "Gefertigt"
 
 msgid "Made by MRP"
 msgstr "Von MRP erstellt"
+msgstr "Durch MRP eigengefertigt"
 
 msgid "Made parts are left off picking lists"
 msgstr "Gefertigte Teile werden nicht in Kommissionierlisten aufgeführt"
@@ -22205,6 +22211,9 @@ msgstr "Nur als Anlagegüter aktivierte serialisierte Einheiten können vermiete
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Nur die neuesten {RUN_LIMIT} Läufe werden dargestellt."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Nur Meldebestand und Maximalbestand lösen neue Deckung aus. Kundenaufträge, Auftragsmaterialien und der Bedarf übergeordneter Artikel werden angezeigt, aber nicht eingeplant. Bedarf eines Projekts mit eigenem Projektbestand wird weiterhin eingeplant."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Nur diese Mitarbeiter können Zeit für das Projekt in der DCAA-Zeiterfassung berechnen."
 
@@ -23798,6 +23807,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planen Sie voraus, indem Sie den Bedarf pro Artikel und Standort projizieren und ihn dann direkt in MRP und Planung einspeisen."
 
+msgid "Plan from stock levels and demand"
+msgstr "Anhand von Bestand und Bedarf planen"
+
+msgid "Plan from stock levels only"
+msgstr "Nur anhand des Bestands planen"
+
 msgid "Plan lock"
 msgstr "Plansperrung"
 
@@ -23806,6 +23821,9 @@ msgstr "Namen der Prüfpläne"
 
 msgid "Plan order"
 msgstr "Geplante Bestellung"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Artikel mit Meldebestand nur anhand des Bestands planen"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Planen Sie mehrere Projekte als eines, kaufen Sie einmal für alle und sehen Sie, für welches Projekt jede Bestellung bestimmt ist."
@@ -26550,6 +26568,15 @@ msgstr "Nachbestellmenge"
 msgid "Reorder Quantity:"
 msgstr "Nachbestellmenge:"
 
+msgid "Reorder-Point Items"
+msgstr "Artikel mit Meldebestand"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Artikel mit Meldebestand werden nur anhand des Bestands geplant"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Artikel mit Meldebestand werden anhand ihres Bedarfs geplant"
+
 msgid "Reordering"
 msgstr "Nachbestellung"
 
@@ -27832,6 +27859,9 @@ msgstr "Kundenaufträge"
 
 msgid "Sales Orders"
 msgstr "Kundenaufträge"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Kundenaufträge, Auftragsmaterial und der Bedarf übergeordneter Artikel mindern den Bestand, und der Meldebestand löst Nachbestellungen aus."
 
 msgid "Sales Person"
 msgstr "Verkäufer"

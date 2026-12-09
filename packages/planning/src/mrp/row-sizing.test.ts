@@ -202,6 +202,35 @@ describe("sizeRowSupply", () => {
     });
   });
 
+  // Reorder point 10, maximum 15, one unit per job: the run before raised 15
+  // jobs of 1 to fill to the maximum. Each is still wanted, so the next run
+  // must not offer to Cancel the five above the reorder point.
+  it("keeps every order a Maximum Quantity item holds up to its maximum", () => {
+    const days = [
+      "2026-10-05",
+      "2026-10-06",
+      "2026-10-07",
+      "2026-10-08",
+      "2026-10-09"
+    ];
+    const result = sizeRowSupply(
+      base({
+        kind: "Make",
+        projections: [15, 15, 15, 15, 15],
+        openOrders: Array.from({ length: 15 }, (_, i) =>
+          openJob(`job-${i + 1}`, 1, days[i % 5] ?? "2026-10-05")
+        ),
+        policy: {
+          reorderingPolicy: "Maximum Quantity",
+          reorderPoint: 10,
+          maximumInventoryQuantity: 15,
+          maximumOrderQuantity: 1
+        }
+      })
+    );
+    expect(result).toEqual({ changeActions: [], newSupply: [] });
+  });
+
   // Need 15 in week 2, an open PO of 10 lands that week: short by 5. The PO
   // is on time and fully needed, so it gets no change action, and the new
   // order of 5 folds into it as one Increase to 15.

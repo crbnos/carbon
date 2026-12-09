@@ -985,17 +985,189 @@ export async function deleteProductionEvent(
   );
 }
 
+/**
+ * Undoes a recorded quantity. Runs inside the caller's transaction; the job
+ * row lock comes first, as in the serial completion posting.
+ *
+ * The quantity-sync interceptor only lowers the counts, so this also reopens
+ * an operation that drops below its target, puts back to Waiting the
+ * operations its Done had released, and clears a serial unit's completion at
+ * the operation: MES reads "done here" from the unit, not the counts.
+ */
 export async function deleteProductionQuantity(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   productionQuantityId: string
-) {
-  return requireAffected(
-    client
-      .from("productionQuantity")
-      .delete()
-      .eq("id", productionQuantityId)
-      .select("id")
-  );
+): Promise<{ id: string }[] | CarbonError> {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const quantity = await db
+    .selectFrom("productionQuantity as pq")
+    .innerJoin("jobOperation as op", "op.id", "pq.jobOperationId")
+    .innerJoin("jobMakeMethod as method", "method.id", "op.jobMakeMethodId")
+    .select([
+      "pq.type",
+      "op.id as jobOperationId",
+      "op.jobId",
+      "method.requiresSerialTracking"
+    ])
+    .where("pq.id", "=", productionQuantityId)
+    .where("pq.companyId", "=", companyId)
+    .where("op.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!quantity) {
+    return ctx.error("notFound", "The production quantity could not be found.");
+  }
+
+  const job = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", quantity.jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) return ctx.error("notFound", "The job could not be found.");
+  if (isJobLocked(job.status)) return ctx.error("rule", JOB_LOCKED_MESSAGE);
+
+  // The serial completion posting writes the quantity and the unit's
+  // "Complete" activity in one transaction, so both rows carry the same
+  // NOW(): that, the operation and the author name the unit it completed.
+  // The timestamps are compared in SQL: read into JS they lose their
+  // microseconds and no longer match.
+  const completions =
+    quantity.type === "Production" && quantity.requiresSerialTracking
+      ? await db
+          .selectFrom("trackedActivity as activity")
+          .innerJoin(
+            "trackedActivityOutput as output",
+            "output.trackedActivityId",
+            "activity.id"
+          )
+          .innerJoin("productionQuantity as pq", (join) =>
+            join
+              .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
+              .onRef("pq.createdBy", "=", "activity.createdBy")
+              .onRef("pq.createdAt", "=", "activity.createdAt")
+          )
+          .select(["activity.id", "output.trackedEntityId"])
+          .where("pq.id", "=", productionQuantityId)
+          .where("pq.companyId", "=", companyId)
+          .where("activity.companyId", "=", companyId)
+          .where("output.companyId", "=", companyId)
+          .where("activity.type", "=", "Complete")
+          .where("activity.sourceDocument", "=", "Job Operation")
+          .execute()
+      : [];
+  if (completions.length > 1) {
+    return ctx.error(
+      "rule",
+      "This quantity matches more than one unit's completion. Correct it at the unit."
+    );
+  }
+  const completion = completions[0];
+
+  if (completion) {
+    const received = await db
+      .selectFrom("jobReceivedSerial")
+      .select("trackedEntityId")
+      .where("jobId", "=", quantity.jobId)
+      .where("companyId", "=", companyId)
+      .where("trackedEntityId", "=", completion.trackedEntityId)
+      .executeTakeFirst();
+    if (received) {
+      return ctx.error(
+        "rule",
+        "The unit this quantity completed is already received to inventory."
+      );
+    }
+  }
+
+  const deleted = await db
+    .deleteFrom("productionQuantity")
+    .where("id", "=", productionQuantityId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (deleted.length === 0) {
+    return ctx.error(
+      "conflict",
+      "The production quantity changed. Reload the page."
+    );
+  }
+
+  if (completion) {
+    const unit = await db
+      .selectFrom("trackedEntity")
+      .select("attributes")
+      .where("id", "=", completion.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (unit) {
+      const {
+        [`Operation ${quantity.jobOperationId}`]: _completed,
+        ...attributes
+      } = (unit.attributes ?? {}) as Record<string, Json>;
+      await db
+        .updateTable("trackedEntity")
+        .set({ attributes, updatedBy: userId })
+        .where("id", "=", completion.trackedEntityId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    // The activity's output row goes with it (ON DELETE CASCADE).
+    await db
+      .deleteFrom("trackedActivity")
+      .where("id", "=", completion.id)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  const reopened = await db
+    .updateTable("jobOperation")
+    .set({
+      status: "In Progress",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", quantity.jobOperationId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", jobOperationStatus.from("In Progress", ["Done"]))
+    .where("targetQuantity", ">", 0)
+    .where((eb) =>
+      eb(
+        eb("quantityComplete", "+", eb.ref("quantityReworked")),
+        "<",
+        eb.ref("targetQuantity")
+      )
+    )
+    .returning("id")
+    .execute();
+
+  if (reopened.length > 0) {
+    // Inverse of sync_finish_job_operation's unlock: an operation its Done
+    // made Ready, and that has not started, waits for it again.
+    await db
+      .updateTable("jobOperation")
+      .set({
+        status: "Waiting",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobOperationStatus.from("Waiting", ["Ready"]))
+      .where("id", "in", (eb) =>
+        eb
+          .selectFrom("jobOperationDependency")
+          .select("operationId")
+          .where("dependsOnId", "=", quantity.jobOperationId)
+          .where("companyId", "=", companyId)
+      )
+      .execute();
+  }
+
+  return deleted;
 }
 
 export async function getActiveJobOperationByJobId(
@@ -3859,6 +4031,28 @@ export async function runMRP(
       data: null,
       error: err instanceof Error ? err : new Error("Failed to run MRP")
     };
+  }
+}
+
+/**
+ * Queue a company MRP run (`mrpRequestedFunction`) instead of running it in
+ * the request. For a change whose re-plan the caller need not wait for.
+ * Sent after the change commits, so a failed send is logged, never thrown:
+ * the next scheduled run still plans it.
+ */
+export async function requestMrpRun(ctx: ServiceContext, reason: string) {
+  try {
+    const { trigger } = await import("@carbon/jobs");
+    await trigger("mrp-requested", {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Failed to queue an MRP run", {
+      companyId: ctx.company.id,
+      reason,
+      error
+    });
   }
 }
 

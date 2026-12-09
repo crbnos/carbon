@@ -21,7 +21,8 @@ import {
 import {
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "./types";
 import { withTriggersDisabled } from "./utils";
 
@@ -217,7 +218,8 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
       results,
       successCount: results.filter((r) => r.status === "success").length,
       errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
+      skippedCount: results.filter((r) => r.status === "skipped").length,
+      ...(batch.stoppedBy !== undefined ? { stoppedBy: batch.stoppedBy } : {})
     };
   }
 
@@ -564,6 +566,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
         remoteId: firstRemoteId ?? undefined
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",
@@ -660,16 +663,7 @@ export abstract class PaymentSyncerBase<TRemote> extends BaseEntitySyncer<
   override async pushBatchToAccounting(
     entityIds: string[]
   ): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+    return this.pushEach(entityIds);
   }
 
   /**

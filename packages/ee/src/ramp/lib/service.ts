@@ -64,7 +64,11 @@ export {
   resolveMerchantSupplier,
   resolveRampSupplier
 } from "./suppliers";
-export { buildSyncConfirmBody, confirmSyncs } from "./sync-confirmation";
+export {
+  buildSyncConfirmBody,
+  confirmSyncs,
+  missingSyncObjectIds
+} from "./sync-confirmation";
 export {
   completeWebhookVerification,
   ensureRampWebhook,

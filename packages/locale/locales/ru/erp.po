@@ -15634,6 +15634,9 @@ msgstr "Сколько было фактически подобрано?"
 msgid "How many, and the rate each one bills."
 msgstr "Количество и тариф для каждого выставления счета."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "Как MRP планирует позиции, у которых политика пополнения — «Фиксированное количество заказа» или «Максимальное количество»."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Как часто и когда выставляются счета покупателю. Приведенные ниже счета-фактуры следуют этому графику."
 
@@ -17134,6 +17137,7 @@ msgstr "Производственные заказы в работе"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "Производственные заказы, которые MRP формирует для этой номенклатуры на этой площадке по предложениям. «Создать и запустить в работу» также запускает их в цех."
+msgstr "Производственные заказы, которые MRP формирует для этой позиции из своих предложений. «Создать и запустить в работу» также запускает их в цех."
 
 msgid "Jobs Required"
 msgstr "Необходимые производственные заказы"
@@ -18398,6 +18402,7 @@ msgstr "Изготовлено"
 
 msgid "Made by MRP"
 msgstr "Создано MRP"
+msgstr "Производство по MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Изготовленные детали не включаются в листы отбора"
@@ -22205,6 +22210,9 @@ msgstr "Только сериализованные единицы, оформл
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "На графике показаны только последние {RUN_LIMIT} запусков."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Только точка заказа и максимум формируют новое обеспечение. Заказы покупателя, материалы заказа и потребность родительских позиций номенклатуры отображаются, но не планируются. Потребность по проекту, у которого есть собственный проектный запас, по-прежнему планируется."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Только эти сотрудники могут начислять время проекту в системе учета рабочего времени DCAA."
 
@@ -23798,6 +23806,12 @@ msgstr "План"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Планируйте заранее, прогнозируя потребность по номенклатуре и площадке, затем подавайте ее прямо в MRP и планирование."
 
+msgid "Plan from stock levels and demand"
+msgstr "Планировать по уровням запаса и потребности"
+
+msgid "Plan from stock levels only"
+msgstr "Планировать только по уровням запаса"
+
 msgid "Plan lock"
 msgstr "Блокировка плана"
 
@@ -23806,6 +23820,9 @@ msgstr "Названия планов контроля"
 
 msgid "Plan order"
 msgstr "Плановый заказ"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Планировать позиции с точкой заказа только по уровням запаса"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Планируйте несколько проектов как один, купите один раз для всех и узнайте, для какого проекта предназначен каждый заказ."
@@ -26550,6 +26567,15 @@ msgstr "Количество переупорядочивания"
 msgid "Reorder Quantity:"
 msgstr "Количество переупорядочивания:"
 
+msgid "Reorder-Point Items"
+msgstr "Позиции с точкой заказа"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Позиции с точкой заказа планируются только по уровням запаса"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Позиции с точкой заказа планируются по их потребности"
+
 msgid "Reordering"
 msgstr "Пополнение"
 
@@ -27832,6 +27858,9 @@ msgstr "Заказы покупателей"
 
 msgid "Sales Orders"
 msgstr "Заказы покупателей"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Заказы покупателя, материалы заказа и потребность родительских позиций уменьшают запас, а точка заказа инициирует новый заказ."
 
 msgid "Sales Person"
 msgstr "Менеджер по продажам"

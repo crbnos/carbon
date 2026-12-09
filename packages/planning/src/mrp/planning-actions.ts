@@ -47,7 +47,10 @@ import type {
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
-import { FORECAST_IGNORING_POLICIES } from "@carbon/utils/planning-sizing";
+import {
+  FORECAST_IGNORING_POLICIES,
+  planDemandForecast
+} from "@carbon/utils/planning-sizing";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
@@ -422,7 +425,7 @@ export async function generatePlanningActions(
   const [settings, locations, periodRows] = await Promise.all([
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays"])
+      .select(["rescheduleToleranceDays", "planReorderPointItemsFromStock"])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     db
@@ -672,12 +675,19 @@ export async function generatePlanningActions(
         location.id,
         row.planningSegmentId || COMMON_SEGMENT
       );
+      // A reorder-point item planned from stock alone has no demand in the
+      // common segment, as in the run (`demandExcluded`) and the RPC row.
+      const stockOnly =
+        !!settings?.planReorderPointItemsFromStock &&
+        !row.planningSegmentId &&
+        !planDemandForecast(row.reorderingPolicy);
       const actions = deriveRowActions({
         row,
         kind,
         periods,
-        demandByPeriod:
-          demandByItemLocation.get(key) ?? new Map<string, number>(),
+        demandByPeriod: stockOnly
+          ? new Map<string, number>()
+          : (demandByItemLocation.get(key) ?? new Map<string, number>()),
         openOrders: openOrdersByItemLocation.get(key) ?? [],
         onHand: onHandByItemLocation.get(key) ?? 0,
         draws: drawsByItemLocation.get(key) ?? [],

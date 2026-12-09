@@ -15634,6 +15634,9 @@ msgstr "How many were actually picked?"
 msgid "How many, and the rate each one bills."
 msgstr "How many, and the rate each one bills."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "How often the customer is invoiced, and from when. The invoices below follow."
 
@@ -22205,6 +22208,9 @@ msgstr "Only serialized units capitalized as fixed assets can be rented. To add 
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Only the latest {RUN_LIMIT} runs are plotted."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Only these employees can charge time to the project in DCAA timekeeping."
 
@@ -23798,6 +23804,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 
+msgid "Plan from stock levels and demand"
+msgstr "Plan from stock levels and demand"
+
+msgid "Plan from stock levels only"
+msgstr "Plan from stock levels only"
+
 msgid "Plan lock"
 msgstr "Plan lock"
 
@@ -23806,6 +23818,9 @@ msgstr "Plan Names"
 
 msgid "Plan order"
 msgstr "Plan order"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Plan reorder-point items from stock levels only"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Plan several projects as one, buy once for all of them, and see which project each order is for."
@@ -26550,6 +26565,15 @@ msgstr "Reorder Quantity"
 msgid "Reorder Quantity:"
 msgstr "Reorder Quantity:"
 
+msgid "Reorder-Point Items"
+msgstr "Reorder-Point Items"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Reorder-point items plan from stock levels only"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Reorder-point items plan from their demand"
+
 msgid "Reordering"
 msgstr "Reordering"
 
@@ -27832,6 +27856,9 @@ msgstr "Sales orders"
 
 msgid "Sales Orders"
 msgstr "Sales Orders"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
 
 msgid "Sales Person"
 msgstr "Sales Person"

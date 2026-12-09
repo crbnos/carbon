@@ -15634,6 +15634,9 @@ msgstr "Ile faktycznie pobrano?"
 msgid "How many, and the rate each one bills."
 msgstr "Ile sztuk i stawka rozliczeniowa dla każdej."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "Jak MRP planuje artykuły, których zasady zamawiania to Stała ilość ponownego zamówienia lub Maksymalna ilość."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Jak często Klient jest fakturowany i od kiedy. Poniższe faktury wynikają z tego."
 
@@ -17134,6 +17137,7 @@ msgstr "Zlecenia produkcyjne w produkcji"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
 msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu tutaj na podstawie propozycji. Opcja „Utwórz i zwolnij” zwalnia je także na halę produkcyjną."
+msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu na podstawie propozycji. Opcja „Utwórz i zwolnij” dodatkowo zwalnia je na halę produkcyjną."
 
 msgid "Jobs Required"
 msgstr "Wymagane zlecenia produkcyjne"
@@ -18398,6 +18402,7 @@ msgstr "Wytworzono"
 
 msgid "Made by MRP"
 msgstr "Zaplanowane przez MRP"
+msgstr "Produkcja przez MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Wytworzone części są pomijane na listach kompletacyjnych"
@@ -22205,6 +22210,9 @@ msgstr "Tylko serializowane jednostki kapitalizowane jako środki trwałe mogą 
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Na wykresie pokazano tylko ostatnie {RUN_LIMIT} przebiegów."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Tylko punkt zamawiania i maksimum wyzwalają zamówienia nowego pokrycia. Zamówienia sprzedaży, materiały zleceń i zapotrzebowanie artykułów nadrzędnych są wyświetlane, ale nie są planowane. Zapotrzebowanie na projekt z własnym zapasem projektu nadal jest planowane."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Tylko ci pracownicy mogą naliczać czas na projekt w rejestrze czasu DCAA."
 
@@ -23798,6 +23806,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planuj z wyprzedzeniem, projektując zapotrzebowanie dla każdego artykułu i lokalizacji, a następnie wprowadź je bezpośrednio do MRP i harmonogramu."
 
+msgid "Plan from stock levels and demand"
+msgstr "Planuj na podstawie stanów zapasów i zapotrzebowania"
+
+msgid "Plan from stock levels only"
+msgstr "Planuj wyłącznie na podstawie stanów zapasów"
+
 msgid "Plan lock"
 msgstr "Blokada planu"
 
@@ -23806,6 +23820,9 @@ msgstr "Nazwy planów kontroli"
 
 msgid "Plan order"
 msgstr "Zaplanuj zamówienie"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Planuj artykuły z punktem zamawiania wyłącznie na podstawie stanów zapasów"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Zaplanuj wiele projektów razem, kup raz dla wszystkich i zobacz, dla którego projektu każde zamówienie jest."
@@ -26550,6 +26567,15 @@ msgstr "Ilość do Zamówienia"
 msgid "Reorder Quantity:"
 msgstr "Ilość do ponownego zamówienia:"
 
+msgid "Reorder-Point Items"
+msgstr "Artykuły z punktem zamawiania"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Artykuły z punktem zamawiania są planowane wyłącznie na podstawie stanów zapasów"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Artykuły z punktem zamawiania są planowane na podstawie ich zapotrzebowania"
+
 msgid "Reordering"
 msgstr "Ponowne zamawianie"
 
@@ -27832,6 +27858,9 @@ msgstr "Zamówienia sprzedaży"
 
 msgid "Sales Orders"
 msgstr "Zamówienia sprzedaży"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Zamówienia sprzedaży, materiały zleceń i zapotrzebowanie artykułów nadrzędnych zmniejszają zapas, a gdy zapas spadnie do punktu zamawiania, zamawia się więcej."
 
 msgid "Sales Person"
 msgstr "Pracownik sprzedaży"
