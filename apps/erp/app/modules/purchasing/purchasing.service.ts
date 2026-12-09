@@ -228,6 +228,7 @@ import {
   createAdjustmentJournal,
   currencyDecimals,
   cutLeasePaymentRows,
+  insertOutsideProcessingPurchaseOrder,
   getCurrentAccountingPeriod,
   getSupplierPartPriceConverter,
   insertNegatedJournal,
@@ -266,6 +267,9 @@ import type {
 import {
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
+  outsideProcessingTargetRefusal,
+  purchaseOrderLineMoveRefusal,
+  purchaseOrderMoveSourceRefusal,
   isPurchaseOrderMissingPromisedDate,
   leaseDetailFields,
   leaseLineColumns,
@@ -321,6 +325,7 @@ import {
   withDefaultSupplierPrintFields
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
+import { priceOutsideProcessingLines } from "./purchasing.utils";
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -15914,4 +15919,671 @@ export async function orderPurchaseRequisitionLines(
     requisitionId: row.requisitionId,
     purchaseOrderId: row.line.purchaseOrderId
   }));
+}
+
+/** One outside processing line as Reprice prices it, in the order's currency. */
+export type OutsideProcessingRepricingLine = {
+  id: string;
+  jobReadableId: string | null;
+  purchaseQuantity: number;
+  currentUnitPrice: number;
+  newUnitPrice: number;
+};
+
+/** The outside processing lines of one process on an order, priced together. */
+export type OutsideProcessingRepricingGroup = {
+  processId: string;
+  processName: string;
+  baseTotal: number;
+  minimum: number;
+  total: number;
+  lines: OutsideProcessingRepricingLine[];
+};
+
+/** What Reprice would write on an order. */
+export type OutsideProcessingRepricing = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+  currencyCode: string | null;
+  groups: OutsideProcessingRepricingGroup[];
+};
+
+type RepricedLine = OutsideProcessingRepricingLine & {
+  itemId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number | null;
+  supplierTaxAmount: number | null;
+  supplierShippingCost: number | null;
+};
+
+async function priceOrderOutsideProcessing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<{
+  repricing: OutsideProcessingRepricing;
+  lines: RepricedLine[];
+} | null> {
+  const order = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "purchaseOrderId", "status", "currencyCode", "exchangeRate"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!order) return null;
+  const rows = await db
+    .selectFrom("purchaseOrderLine as pol")
+    .innerJoin("jobOperation as jo", (join) =>
+      join
+        .onRef("jo.id", "=", "pol.jobOperationId")
+        .onRef("jo.companyId", "=", "pol.companyId")
+    )
+    .innerJoin("process as p", (join) =>
+      join
+        .onRef("p.id", "=", "jo.processId")
+        .onRef("p.companyId", "=", "jo.companyId")
+    )
+    .leftJoin("job as j", (join) =>
+      join
+        .onRef("j.id", "=", "pol.jobId")
+        .onRef("j.companyId", "=", "pol.companyId")
+    )
+    .select([
+      "pol.id",
+      "pol.itemId",
+      "pol.purchaseQuantity",
+      "pol.supplierUnitPrice",
+      "pol.supplierShippingCost",
+      "pol.supplierTaxAmount",
+      "pol.taxCodeId",
+      "pol.taxPercent",
+      "jo.processId",
+      "jo.operationUnitCost",
+      "jo.operationMinimumCost",
+      "p.name as processName",
+      "j.jobId as jobReadableId"
+    ])
+    .where("pol.purchaseOrderId", "=", purchaseOrderId)
+    .where("pol.companyId", "=", companyId)
+    .orderBy("pol.sortOrder")
+    .orderBy("pol.id")
+    .execute();
+
+  const byProcess = Map.groupBy(rows, (row) => row.processId!);
+  const groups: OutsideProcessingRepricingGroup[] = [];
+  const lines: RepricedLine[] = [];
+  for (const [processId, group] of byProcess) {
+    const price = priceOutsideProcessingLines(
+      group.map((row) => ({
+        quantity: row.purchaseQuantity ?? 0,
+        unitCost: row.operationUnitCost ?? 0,
+        minimumCost: row.operationMinimumCost ?? 0
+      })),
+      order.exchangeRate ?? 1
+    );
+    const priced = group.map((row, index) => ({
+      id: row.id,
+      jobReadableId: row.jobReadableId,
+      purchaseQuantity: row.purchaseQuantity ?? 0,
+      currentUnitPrice: row.supplierUnitPrice ?? 0,
+      newUnitPrice: price.lines[index]!.supplierUnitPrice
+    }));
+    groups.push({
+      processId,
+      processName: group[0]!.processName,
+      baseTotal: price.baseTotal,
+      minimum: price.minimum,
+      total: price.total,
+      lines: priced
+    });
+    group.forEach((row, index) => {
+      lines.push({
+        ...priced[index]!,
+        itemId: row.itemId,
+        taxCodeId: row.taxCodeId,
+        taxPercent: row.taxPercent,
+        supplierTaxAmount: row.supplierTaxAmount,
+        supplierShippingCost: row.supplierShippingCost
+      });
+    });
+  }
+  return {
+    repricing: {
+      id: order.id,
+      purchaseOrderId: order.purchaseOrderId,
+      status: order.status,
+      currencyCode: order.currencyCode,
+      groups
+    },
+    lines
+  };
+}
+
+/**
+ * What Reprice would write on an order: its outside processing lines priced
+ * together for each process, with one minimum for each process. Null when
+ * the order is not the company's.
+ */
+export async function readOutsideProcessingRepricing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingRepricing | null> {
+  return (
+    (await priceOrderOutsideProcessing(db, companyId, purchaseOrderId))
+      ?.repricing ?? null
+  );
+}
+
+/**
+ * Writes Reprice's prices on a Draft or Planned order, under the order's
+ * edit lock. The caller sends the prices the preview showed: when a job
+ * operation's cost changed since, the prices differ and nothing is written.
+ * A coded line's tax amount follows the new price, as a price edit's does.
+ */
+export async function repriceOutsideProcessingLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lines: { id: string; supplierUnitPrice: number }[];
+  }
+): Promise<{ updated: number } | CarbonError> {
+  const companyId = ctx.company.id;
+  return amendPurchaseOrder(ctx, input.purchaseOrderId, async () => {
+    const settled = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg as KyselyTx;
+      const priced = await priceOrderOutsideProcessing(
+        db,
+        companyId,
+        input.purchaseOrderId
+      );
+      if (!priced) return tx.error("notFound", "Purchase order not found");
+      const { repricing, lines } = priced;
+      if (!purchaseOrderStatus.is("staging", repricing.status)) {
+        return tx.error(
+          "rule",
+          `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
+        );
+      }
+      if (lines.length === 0) {
+        return tx.error(
+          "rule",
+          `${repricing.purchaseOrderId} has no outside processing lines`
+        );
+      }
+      const sent = new Map(
+        input.lines.map((line) => [line.id, line.supplierUnitPrice])
+      );
+      const unchanged =
+        sent.size === lines.length &&
+        lines.every(
+          (line) =>
+            sent.has(line.id) && equals(sent.get(line.id)!, line.newUnitPrice)
+        );
+      if (!unchanged) {
+        return tx.error(
+          "conflict",
+          "Prices changed since the preview. Open Reprice again."
+        );
+      }
+
+      const itemIds = [
+        ...new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])))
+      ];
+      const codeIds = [
+        ...new Set(
+          lines.flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
+        )
+      ];
+      const [items, codes, decimals] = await Promise.all([
+        itemIds.length > 0
+          ? db
+              .selectFrom("item")
+              .select(["id", "taxable"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", itemIds)
+              .execute()
+          : [],
+        codeIds.length > 0
+          ? db
+              .selectFrom("taxCode")
+              .select(["id", "calculationType"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", codeIds)
+              .execute()
+          : [],
+        // A currency not set up leaves a coded line's amount as it is.
+        repricing.currencyCode
+          ? currencyDecimals(db, companyId, repricing.currencyCode).catch(
+              () => null
+            )
+          : null
+      ]);
+      const taxable = new Map(items.map((item) => [item.id, item.taxable]));
+      const codeById = new Map(codes.map((code) => [code.id, code]));
+
+      const values: { id: string; price: number; tax: number | null }[] = [];
+      for (const line of lines) {
+        const amount = decidePurchaseTaxAmount({
+          itemTaxable: line.itemId ? taxable.get(line.itemId) !== false : true,
+          tax: {
+            taxCodeId: line.taxCodeId,
+            taxPercent: line.taxPercent ?? undefined
+          },
+          code: line.taxCodeId ? (codeById.get(line.taxCodeId) ?? null) : null,
+          codeWasSent: false,
+          sentTaxAmount: undefined,
+          base: taxableBase(
+            line.newUnitPrice,
+            line.purchaseQuantity,
+            line.supplierShippingCost ?? 0
+          ),
+          currencyDecimals: decimals
+        });
+        if (amount.error !== null) return tx.error("rule", amount.error);
+        values.push({
+          id: line.id,
+          price: line.newUnitPrice,
+          tax: amount.data ?? line.supplierTaxAmount
+        });
+      }
+
+      const rows = sql.join(
+        values.map(
+          (value) =>
+            sql`(${value.id}::text, ${value.price}::numeric, ${value.tax}::numeric)`
+        )
+      );
+      const updated = await sql<{
+        id: string;
+      }>`UPDATE "purchaseOrderLine" AS t SET "supplierUnitPrice" = v."price", "supplierTaxAmount" = v."tax", "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "price", "tax") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${input.purchaseOrderId} RETURNING t."id"`.execute(
+        db
+      );
+      if (updated.rows.length !== values.length) {
+        return tx.error(
+          "conflict",
+          "Prices changed since the preview. Open Reprice again."
+        );
+      }
+      return { updated: updated.rows.length };
+    });
+    return settled.error ?? settled.data;
+  });
+}
+
+/** An order that can take another order's outside processing lines. */
+export type OutsideProcessingMoveTarget = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+};
+
+/**
+ * The orders Move lines can take this order's outside processing lines to:
+ * the supplier's other Draft or Planned Outside Processing orders in the
+ * same currency (`outsideProcessingTargetRefusal`). Null when the order is
+ * not the company's.
+ */
+export async function getOutsideProcessingMoveTargets(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingMoveTarget[] | null> {
+  const source = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "supplierId", "currencyCode"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!source) return null;
+  const orders = await db
+    .selectFrom("purchaseOrder")
+    .select([
+      "id",
+      "purchaseOrderId",
+      "status",
+      "supplierId",
+      "currencyCode",
+      "purchaseOrderType"
+    ])
+    .where("companyId", "=", companyId)
+    .where("supplierId", "=", source.supplierId)
+    .where("id", "!=", source.id)
+    .where("purchaseOrderType", "=", "Outside Processing")
+    .where("status", "in", [...purchaseOrderStatus.sets.staging])
+    .orderBy("purchaseOrderId")
+    .execute();
+  return orders
+    .filter(
+      (order) =>
+        outsideProcessingTargetRefusal(order, {
+          supplierId: source.supplierId,
+          currencyCode: source.currencyCode ?? ""
+        }) === null
+    )
+    .map(({ id, purchaseOrderId, status }) => ({
+      id,
+      purchaseOrderId,
+      status
+    }));
+}
+
+const countByLine = async (
+  query: Promise<{ lineId: string | null; count: string | number | bigint }[]>
+) => new Map((await query).map((row) => [row.lineId, Number(row.count)]));
+
+/**
+ * Moves outside processing lines from a Draft or Planned order to another
+ * one of the same supplier and currency, or to a new Draft order made from
+ * the first. Each line keeps its job, price and tax; Reprice on the target
+ * shares the minimum. Both orders stay under their edit locks and row locks
+ * for the whole move, so an edit or a second move of either waits for it.
+ */
+export async function movePurchaseOrderLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lineIds: string[];
+    targetPurchaseOrderId?: string;
+  }
+): Promise<
+  { purchaseOrderId: string; readableId: string; moved: number } | CarbonError
+> {
+  const companyId = ctx.company.id;
+  const targetId = input.targetPurchaseOrderId;
+  if (targetId === input.purchaseOrderId) {
+    return ctx.error(
+      "validation",
+      "The lines are already on this purchase order"
+    );
+  }
+  return withPurchaseOrderEditLock(
+    ctx,
+    targetId ? [input.purchaseOrderId, targetId] : [input.purchaseOrderId],
+    async () => {
+      const settled = await ctx.transaction(async (tx) => {
+        const db = tx.asSystem.pg as KyselyTx;
+        // Row locks in id order: a status change of either order waits.
+        const orders = await db
+          .selectFrom("purchaseOrder")
+          .select([
+            "id",
+            "purchaseOrderId",
+            "status",
+            "supplierId",
+            "supplierContactId",
+            "supplierLocationId",
+            "currencyCode",
+            "exchangeRate",
+            "purchaseOrderType"
+          ])
+          .where("companyId", "=", companyId)
+          .where(
+            "id",
+            "in",
+            targetId
+              ? [input.purchaseOrderId, targetId]
+              : [input.purchaseOrderId]
+          )
+          .orderBy("id")
+          .forNoKeyUpdate()
+          .execute();
+        const source = orders.find(
+          (order) => order.id === input.purchaseOrderId
+        );
+        if (!source) return tx.error("notFound", "Purchase order not found");
+
+        const versions = await db
+          .selectFrom("purchaseOrderVersion")
+          .select((eb) => eb.fn.countAll().as("count"))
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "=", source.id)
+          .executeTakeFirstOrThrow();
+        const sourceRefusal = purchaseOrderMoveSourceRefusal({
+          purchaseOrderId: source.purchaseOrderId,
+          status: source.status,
+          versions: Number(versions.count)
+        });
+        if (sourceRefusal) return tx.error("rule", sourceRefusal);
+
+        const target = targetId
+          ? orders.find((order) => order.id === targetId)
+          : undefined;
+        if (targetId) {
+          const targetRefusal = outsideProcessingTargetRefusal(target, {
+            supplierId: source.supplierId,
+            currencyCode: source.currencyCode ?? ""
+          });
+          if (targetRefusal) return tx.error("rule", targetRefusal);
+        }
+
+        const lines = await db
+          .selectFrom("purchaseOrderLine as pol")
+          .leftJoin("job as j", (join) =>
+            join
+              .onRef("j.id", "=", "pol.jobId")
+              .onRef("j.companyId", "=", "pol.companyId")
+          )
+          .select([
+            "pol.id",
+            "pol.jobId",
+            "pol.jobOperationId",
+            "pol.quantityShipped",
+            "pol.quantityReceived",
+            "pol.quantityInvoiced",
+            "j.jobId as jobReadableId"
+          ])
+          .where("pol.companyId", "=", companyId)
+          .where("pol.purchaseOrderId", "=", source.id)
+          .where("pol.id", "in", input.lineIds)
+          .orderBy("pol.sortOrder")
+          .orderBy("pol.id")
+          // The job is read alongside: lock only the lines.
+          .modifyEnd(sql`FOR NO KEY UPDATE OF pol`)
+          .execute();
+        if (lines.length !== input.lineIds.length) {
+          return tx.error(
+            "notFound",
+            "Purchase order line not found on this purchase order"
+          );
+        }
+
+        const ids = lines.map((line) => line.id);
+        const [
+          shipments,
+          receipts,
+          assetReceipts,
+          invoices,
+          nonConformances,
+          returns
+        ] = await Promise.all([
+          countByLine(
+            db
+              .selectFrom("shipmentLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptFixedAssetLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseInvoiceLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("nonConformancePurchaseOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseReturnOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          )
+        ]);
+        for (const line of lines) {
+          const refusal = purchaseOrderLineMoveRefusal({
+            jobReadableId: line.jobReadableId,
+            jobOperationId: line.jobOperationId,
+            quantityShipped: line.quantityShipped,
+            quantityReceived: line.quantityReceived,
+            quantityInvoiced: line.quantityInvoiced,
+            shipmentOrReceiptLines:
+              (shipments.get(line.id) ?? 0) +
+              (receipts.get(line.id) ?? 0) +
+              (assetReceipts.get(line.id) ?? 0),
+            purchaseInvoiceLines: invoices.get(line.id) ?? 0,
+            nonConformanceLines: nonConformances.get(line.id) ?? 0,
+            purchaseReturnLines: returns.get(line.id) ?? 0
+          });
+          if (refusal) return tx.error("rule", refusal);
+        }
+
+        let destination: {
+          id: string;
+          purchaseOrderId: string;
+          exchangeRate: number;
+        };
+        if (target) {
+          destination = {
+            id: target.id,
+            purchaseOrderId: target.purchaseOrderId,
+            exchangeRate: target.exchangeRate ?? 1
+          };
+        } else {
+          const [delivery, payment] = await Promise.all([
+            db
+              .selectFrom("purchaseOrderDelivery")
+              .select(["locationId", "shippingMethodId", "shippingTermId"])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst(),
+            db
+              .selectFrom("purchaseOrderPayment")
+              .select([
+                "paymentTermId",
+                "invoiceSupplierId",
+                "invoiceSupplierContactId",
+                "invoiceSupplierLocationId"
+              ])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst()
+          ]);
+          const created = await insertOutsideProcessingPurchaseOrder(db, {
+            companyId,
+            userId: ctx.auditUserId,
+            supplierId: source.supplierId,
+            supplierContactId: source.supplierContactId,
+            supplierLocationId: source.supplierLocationId,
+            jobId: lines[0]!.jobId,
+            jobReadableId: lines[0]!.jobReadableId,
+            currencyCode: source.currencyCode ?? "",
+            exchangeRate: source.exchangeRate ?? 1,
+            delivery: {
+              locationId: delivery?.locationId ?? null,
+              shippingMethodId: delivery?.shippingMethodId,
+              shippingTermId: delivery?.shippingTermId
+            },
+            payment: {
+              paymentTermId: payment?.paymentTermId,
+              invoiceSupplierId: payment?.invoiceSupplierId,
+              invoiceSupplierContactId: payment?.invoiceSupplierContactId,
+              invoiceSupplierLocationId: payment?.invoiceSupplierLocationId
+            }
+          });
+          destination = {
+            ...created,
+            exchangeRate: source.exchangeRate ?? 1
+          };
+        }
+
+        const last = await db
+          .selectFrom("purchaseOrderLine")
+          .select((eb) => eb.fn.max("sortOrder").as("sortOrder"))
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "=", destination.id)
+          .executeTakeFirst();
+        const after = Number(last?.sortOrder ?? 0);
+        const rows = sql.join(
+          lines.map(
+            (line, index) =>
+              sql`(${line.id}::text, ${after + index + 1}::numeric)`
+          )
+        );
+        const moved = await sql<{
+          id: string;
+        }>`UPDATE "purchaseOrderLine" AS t SET "purchaseOrderId" = ${destination.id}, "exchangeRate" = ${destination.exchangeRate}, "sortOrder" = v."sortOrder", "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "sortOrder") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${source.id} RETURNING t."id"`.execute(
+          db
+        );
+        if (moved.rows.length !== lines.length) {
+          return tx.error(
+            "conflict",
+            "A line changed while it moved. Try again."
+          );
+        }
+
+        // An order planning made is no longer only planning's once a person
+        // changes its lines (`clearPlanningOrigin`).
+        await db
+          .updateTable("purchaseOrder")
+          .set({ createdFromPlanning: false })
+          .where("companyId", "=", companyId)
+          .where("id", "in", [source.id, destination.id])
+          .where("createdFromPlanning", "=", true)
+          .execute();
+
+        return {
+          purchaseOrderId: destination.id,
+          readableId: destination.purchaseOrderId,
+          moved: moved.rows.length
+        };
+      });
+      return settled.error ?? settled.data;
+    }
+  );
 }
