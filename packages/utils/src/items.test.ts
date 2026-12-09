@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { distinctItemText, resolveItemRefs } from "./items";
+import { distinctItemText, partLinkLabel, resolveItemRefs } from "./items";
 
 describe("distinctItemText", () => {
   it("keeps a name that differs from the readable id", () => {
@@ -41,6 +41,34 @@ describe("distinctItemText", () => {
   });
 });
 
+// A part link shows the number an operator matches to the bin label, and the
+// name that says what the part is; a name cut off still leaves the number.
+describe("partLinkLabel", () => {
+  it("shows the part number, then its name", () => {
+    expect(
+      partLinkLabel({
+        name: "Reaction Wheel",
+        readableIdWithRevision: "RW-010"
+      })
+    ).toBe("RW-010 · Reaction Wheel");
+  });
+
+  it("shows the revision the link points at", () => {
+    expect(
+      partLinkLabel({ name: "Strut", readableIdWithRevision: "ST-050.B" })
+    ).toBe("ST-050.B · Strut");
+  });
+
+  it.each([null, "", "BOLT"])(
+    "shows the number alone when the name is %j",
+    (name) => {
+      expect(partLinkLabel({ name, readableIdWithRevision: "BOLT" })).toBe(
+        "BOLT"
+      );
+    }
+  );
+});
+
 describe("resolveItemRefs", () => {
   const item = (
     readableId: string,
@@ -61,7 +89,7 @@ describe("resolveItemRefs", () => {
       )
     ).toEqual({
       found: new Map([
-        ["RW-010", { id: "item_RW-010", label: "Reaction Wheel" }],
+        ["RW-010", { id: "item_RW-010", label: "RW-010 · Reaction Wheel" }],
         ["BOLT", { id: "item_BOLT", label: "BOLT" }]
       ]),
       unknown: [],

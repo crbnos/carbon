@@ -209,6 +209,17 @@ export function RICH(text: string): string {
   });
 }
 
+// A copy of `partLinkLabel` (`@carbon/utils/items`), which this package cannot
+// import: the number with its revision, then the name when it adds something.
+function partLinkLabel(ref: ItemRef): string {
+  const number =
+    ref.revision && ref.revision !== "0"
+      ? `${ref.readableId}.${ref.revision}`
+      : ref.readableId;
+  const name = ref.name?.trim();
+  return name && name !== number ? `${number} · ${ref.name}` : number;
+}
+
 /**
  * A TipTap document whose `{ item }` pieces are part mentions, the node the
  * editor's `@` writes.
@@ -228,7 +239,7 @@ export function richWithMentions(
           type: "mention",
           attrs: {
             id: ref.id,
-            label: ref.name || ref.readableId,
+            label: partLinkLabel(ref),
             mentionSuggestionChar: "@"
           }
         };

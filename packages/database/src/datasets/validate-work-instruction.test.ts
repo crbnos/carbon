@@ -79,7 +79,7 @@ describe("richWithMentions", () => {
               type: "mention",
               attrs: {
                 id: "item_1",
-                label: "Aluminum 7075-T651 Plate",
+                label: "MAT-AL7075-PLT · Aluminum 7075-T651 Plate",
                 mentionSuggestionChar: "@"
               }
             },
@@ -89,4 +89,21 @@ describe("richWithMentions", () => {
       ]
     });
   });
+
+  // The same label `partLinkLabel` (`@carbon/utils/items`) gives a real link.
+  it.each([
+    ["0", "MAT-AL7075-PLT · Aluminum 7075-T651 Plate"],
+    ["B", "MAT-AL7075-PLT.B · Aluminum 7075-T651 Plate"]
+  ])(
+    "labels a part of revision %j with its number, then name",
+    (revision, label) => {
+      const doc = JSON.parse(
+        richWithMentions([[{ item: "MAT-AL7075-PLT" }]], () => ({
+          ...plate,
+          revision
+        }))
+      );
+      expect(doc.content[0].content[0].attrs.label).toBe(label);
+    }
+  );
 });

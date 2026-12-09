@@ -131,6 +131,21 @@ export function getMaterialId(material: {
   );
 }
 
+/**
+ * The text a part link in a work instruction shows: the part number, then the
+ * name, or the number alone when the name adds nothing. The `@` menu and the
+ * `@[part number]` text both label a link with it.
+ */
+export function partLinkLabel(item: {
+  name: string | null;
+  readableIdWithRevision: string;
+}): string {
+  const name = distinctItemText(item.readableIdWithRevision, item.name);
+  return name
+    ? `${item.readableIdWithRevision} · ${name}`
+    : item.readableIdWithRevision;
+}
+
 type RefItem = {
   id: string;
   name: string | null;
@@ -156,10 +171,7 @@ export function resolveItemRefs(refs: string[], items: RefItem[]) {
     const matches = byRevision.get(ref) ?? byNumber.get(ref) ?? [];
     if (matches.length === 1) {
       const item = matches[0]!;
-      found.set(ref, {
-        id: item.id,
-        label: item.name || item.readableIdWithRevision
-      });
+      found.set(ref, { id: item.id, label: partLinkLabel(item) });
     } else if (matches.length === 0) {
       unknown.push(ref);
     } else {

@@ -218,7 +218,9 @@ const Editor = ({
       // Pass a getter function so the extension always gets the latest items
       items: () => mentionItemsRef.current,
       // Part names have spaces: "@M4 x 8" should keep searching.
-      allowSpaces: true
+      allowSpaces: true,
+      // A part link starts with the part number, which must never be cut off.
+      chipWidth: "line"
     });
     // Only depend on mentions existence and char, not items content
     // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration

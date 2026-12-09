@@ -28,6 +28,11 @@ export interface MentionSuggestion {
   /** A second line, also searched: a part number, say. */
   helper?: string;
   /**
+   * The text the link shows once picked, when it differs from the menu's
+   * `label`. The built-in list inserts it.
+   */
+  chipLabel?: string;
+  /**
    * The list's section. Sections show in the order the items first name them,
    * so list the most relevant first ("Materials" before "All items").
    */
@@ -282,6 +287,13 @@ export interface CreateMentionExtensionOptions {
    * needs behaviour — a tooltip for a truncated label, say.
    */
   chipComponent?: ComponentType<ReactNodeViewProps>;
+  /**
+   * How wide the chip may grow before its label is cut off with an ellipsis:
+   * `compact` (the default) caps it at 14rem; `line` lets it take the whole
+   * line, for a label whose start must always show, such as a part number.
+   * Either way it is one line high.
+   */
+  chipWidth?: "compact" | "line";
 }
 
 /** Color and shape alone, for a chip that lays its own contents out. */
@@ -298,6 +310,9 @@ export const MENTION_CHIP_INVALID_TONE_CLASS =
  * container's anonymous item, so a long label used to overflow onto the line below.
  */
 export const MENTION_CHIP_CLASS = `inline-block max-w-[14rem] overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
+
+/** The chip for `chipWidth: "line"`: as wide as the line allows, still one line. */
+const MENTION_CHIP_LINE_CLASS = `inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
 
 /**
  * Creates a configured mention extension for a specific type of mention.
@@ -335,7 +350,8 @@ export function createMentionExtension({
   allowedPrefixes,
   onActiveChange,
   listComponent,
-  chipComponent
+  chipComponent,
+  chipWidth = "compact"
 }: CreateMentionExtensionOptions) {
   const text = renderLabel
     ? ({ node }: { node: ProseMirrorNode }) =>
@@ -344,7 +360,8 @@ export function createMentionExtension({
 
   return Mention.configure({
     HTMLAttributes: {
-      class: MENTION_CHIP_CLASS,
+      class:
+        chipWidth === "line" ? MENTION_CHIP_LINE_CLASS : MENTION_CHIP_CLASS,
       "data-mention-type": name
     },
     suggestion: createMentionSuggestion({
