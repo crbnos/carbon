@@ -19,7 +19,6 @@ import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
   Button,
-  Checkbox,
   cn,
   generateHTML,
   IconButton,
@@ -60,6 +59,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   LuCamera,
+  LuCheck,
   LuChevronDown,
   LuChevronRight,
   LuCircleCheck,
@@ -69,7 +69,6 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { DateTime } from "#/components";
-import { ProcedureStepTypeIcon } from "#/components/Icons";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useUser } from "#/hooks";
@@ -183,6 +182,7 @@ export function StepsListItem({
   onRecord,
   onDelete,
   stepNumber,
+  isNext = false,
   disabled = false
 }: {
   activeStep: number;
@@ -197,6 +197,8 @@ export function StepsListItem({
   onDelete: (step: JobOperationStep) => void;
   // The operator may not record on this operation (ability policy 'block')
   disabled?: boolean;
+  /** The first step not yet recorded: the one action the screen leads with. */
+  isNext?: boolean;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<{ success: boolean }>();
@@ -208,13 +210,14 @@ export function StepsListItem({
     stepNumber === undefined ? name : t`step ${stepNumber}: ${name}`;
 
   const hasDescription = hasStepDescription(description);
-  const disclosure = useDisclosure({
-    defaultIsOpen: hasDescription
-  });
-
   const record = step.jobOperationStepRecord.find(
     (r) => r.index === activeStep
   );
+  // Open while there is work to do; a done step folds to its result.
+  const disclosure = useDisclosure({
+    defaultIsOpen: hasDescription && !record
+  });
+  const actionVariant = isNext ? "primary" : "outline";
   const rowRef = useRef<HTMLDivElement>(null);
   useAdvanceOnRecord(
     rowRef,
@@ -228,14 +231,36 @@ export function StepsListItem({
     <div
       ref={rowRef}
       data-recorded={!!record}
-      className={cn("border-b px-4 py-3 hover:bg-muted/30 lg:px-6", className)}
+      className={cn(
+        "border-b px-4 py-4 lg:px-5",
+        isNext && "bg-primary/[0.04]",
+        className
+      )}
     >
-      <div className="flex w-full items-center gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted">
-          <ProcedureStepTypeIcon type={type} />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-medium text-foreground">{name}</span>
+      <div className="flex w-full flex-wrap items-start gap-3 sm:flex-nowrap">
+        {/* Order and state in one mark: the number, or a check once done. */}
+        <span
+          aria-hidden
+          className={cn(
+            "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+            record
+              ? "bg-emerald-600 text-white"
+              : isNext
+                ? "bg-foreground text-background"
+                : "border border-border text-muted-foreground"
+          )}
+        >
+          {record ? <LuCheck className="size-4" /> : stepNumber}
+        </span>
+        <div className="flex min-w-0 flex-1 basis-0 flex-col gap-0.5 pt-1">
+          <span
+            className={cn(
+              "text-sm font-medium",
+              record ? "text-muted-foreground" : "text-foreground"
+            )}
+          >
+            {name}
+          </span>
           {type === "Measurement" && (
             <span className="text-xs text-muted-foreground">{limits}</span>
           )}
@@ -243,15 +268,22 @@ export function StepsListItem({
           <PreviewStepRecord
             step={step}
             activeStep={activeStep}
-            className="min-w-0 text-left"
+            className="min-w-0 text-left text-foreground"
+          />
+          <StepMedia
+            description={description}
+            slides={step.jobOperationStepSlide ?? []}
+            showDescription={disclosure.isOpen && hasDescription}
           />
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-1.5">
+        {/* Beside the step from sm; under it, full width, on phones so the
+            text keeps the row. */}
+        <div className="flex shrink-0 items-center justify-end gap-1 max-sm:w-full max-sm:pl-10 max-sm:[&>form]:flex-1 max-sm:[&>form>button]:w-full max-sm:[&>button:first-child]:flex-1">
           {record ? (
             <>
               {type !== "Task" && (
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   size="lg"
                   isDisabled={disabled || record?.createdBy !== user?.id}
                   onClick={() => onRecord(step)}
@@ -279,9 +311,9 @@ export function StepsListItem({
               <input type="hidden" name="booleanValue" value="true" />
               <Button
                 type="submit"
-                variant="secondary"
+                variant={actionVariant}
                 size="lg"
-                leftIcon={<LuCircleCheck />}
+                leftIcon={<LuCheck />}
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={disabled || fetcher.state !== "idle"}
                 data-step-action
@@ -292,9 +324,8 @@ export function StepsListItem({
             </fetcher.Form>
           ) : (
             <Button
-              variant="secondary"
+              variant={actionVariant}
               size="lg"
-              leftIcon={<LuCircleCheck />}
               isDisabled={disabled}
               onClick={() => onRecord(step)}
               data-step-action
@@ -303,7 +334,7 @@ export function StepsListItem({
               <Trans>Record</Trans>
             </Button>
           )}
-          {hasDescription && (
+          {hasDescription && record && (
             <IconButton
               aria-expanded={disclosure.isOpen}
               aria-label={
@@ -317,14 +348,6 @@ export function StepsListItem({
             />
           )}
         </div>
-      </div>
-      {/* Indented under the name it explains. */}
-      <div className="pl-12">
-        <StepMedia
-          description={description}
-          slides={step.jobOperationStepSlide ?? []}
-          showDescription={disclosure.isOpen && hasDescription}
-        />
       </div>
     </div>
   );
@@ -508,15 +531,13 @@ export function PreviewStepRecord({
   const photoCountLabel = usePhotoCountLabel()(photoCount);
 
   if (!step.jobOperationStepRecord) return null;
-  // A Task record exists only once the task is done; a Checkbox with no
-  // answer yet (null) is neither Yes nor No.
-  if (step.type === "Task" && !record) return null;
-  if (step.type === "Checkbox" && record?.booleanValue == null) return null;
+  // Nothing recorded, nothing to preview. A Checkbox with no answer yet
+  // (null) is neither Yes nor No.
+  if (!record) return null;
+  if (step.type === "Checkbox" && record.booleanValue == null) return null;
 
   return (
-    <div
-      className={cn("min-w-[200px] truncate text-right font-medium", className)}
-    >
+    <div className={cn("truncate font-medium", className)}>
       {step.type === "Task" && (
         <span className="inline-flex items-center gap-1 text-sm text-emerald-500">
           <LuCircleCheck aria-hidden="true" />
@@ -558,12 +579,12 @@ export function PreviewStepRecord({
         </p>
       )}
       {step.type === "File" && record?.value && (
-        <div className="flex justify-end gap-2 text-sm">
+        <div className="flex gap-2 text-sm">
           <LuPaperclip className="size-4 text-muted-foreground" />
         </div>
       )}
       {step.type === "Inspection" && (
-        <div className="flex justify-end gap-2 items-center text-sm">
+        <div className="flex items-center gap-2 text-sm">
           {photoCount > 0 && (
             <span className="inline-flex items-center gap-1 text-muted-foreground">
               <LuCamera className="size-4" aria-hidden="true" />
@@ -573,10 +594,15 @@ export function PreviewStepRecord({
               <span className="sr-only">{photoCountLabel}</span>
             </span>
           )}
-          <Checkbox
-            aria-label={step.name}
-            checked={record?.booleanValue ?? false}
-          />
+          {record.booleanValue === true ? (
+            <span className="text-emerald-600">
+              <Trans>Passed</Trans>
+            </span>
+          ) : record.booleanValue === false ? (
+            <span className="text-red-500">
+              <Trans>Failed</Trans>
+            </span>
+          ) : null}
         </div>
       )}
     </div>

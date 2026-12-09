@@ -47,7 +47,6 @@ import {
   isRichTextEmpty,
   MENU_ITEM_SHORTCUTS,
   RichTextView,
-  ScrollArea,
   Separator,
   Table,
   Tabs,
@@ -2622,242 +2621,200 @@ export const JobOperation = ({
               />
             </div>
           ) : (
-            // Side by side from lg; below that, one scroll with the steps
-            // under the instructions they follow.
-            <div className="flex h-full w-full max-lg:flex-col max-lg:overflow-y-auto">
-              <Suspense key={`procedure-${operationId}`}>
-                <Await resolve={procedure}>
-                  {(resolvedProcedure) => {
-                    const { parameters } = resolvedProcedure;
-                    const attributes = shownSteps(resolvedProcedure.attributes);
-                    if (attributes.length === 0 && parameters.length === 0)
-                      return null;
+            // One reading column: the operation's instruction, then its
+            // steps as a checklist, then the parameters they are held to.
+            <div className="h-full w-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-5 lg:px-8 lg:py-8">
+                {!isRichTextEmpty(operation.workInstruction as JSONContent) && (
+                  <RichTextView
+                    content={operation.workInstruction as JSONContent}
+                    empty={null}
+                    className="[&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                  />
+                )}
+                <Suspense key={`procedure-${operationId}`}>
+                  <Await resolve={procedure}>
+                    {(resolvedProcedure) => {
+                      const { parameters } = resolvedProcedure;
+                      const attributes = shownSteps(
+                        resolvedProcedure.attributes
+                      ).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+                      if (attributes.length === 0 && parameters.length === 0)
+                        return isRichTextEmpty(
+                          operation.workInstruction as JSONContent
+                        ) ? (
+                          <p className="text-sm text-muted-foreground">
+                            <Trans>No instructions for this operation.</Trans>
+                          </p>
+                        ) : null;
 
-                    return (
-                      <ScrollArea className="max-lg:order-last max-lg:border-t lg:w-[min(560px,45%)] lg:border-r shrink-0 lg:overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                        {/* One column: the steps to do, then the
-                            parameters to hold them to. */}
-                        <div className="flex w-full flex-col">
-                          <VStack
-                            className="w-full flex-1 overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
-                            spacing={0}
-                          >
-                            {attributes.length > 0 &&
-                              (() => {
-                                const maxRecords = parentIsSerial
-                                  ? trackedEntities.length
-                                  : operation.operationQuantity +
-                                    operation.quantityScrapped;
+                      const isDone = (a: (typeof attributes)[number]) =>
+                        a.jobOperationStepRecord.some(
+                          (r) => r.index === activeStep
+                        );
+                      const doneCount = attributes.filter(isDone).length;
+                      const nextIndex = attributes.findIndex((a) => !isDone(a));
 
-                                const isRecordSetStarted = recordSetIsStarted(
-                                  attributes,
-                                  activeStep
-                                );
+                      const maxRecords = parentIsSerial
+                        ? trackedEntities.length
+                        : operation.operationQuantity +
+                          operation.quantityScrapped;
+                      const isRecordSetStarted = recordSetIsStarted(
+                        attributes,
+                        activeStep
+                      );
+                      const canCreateNewRecord =
+                        !parentIsSerial && isRecordSetStarted;
+                      const canNavigateNext =
+                        isRecordSetStarted &&
+                        activeStep <
+                          operation.operationQuantity +
+                            operation.quantityScrapped -
+                            1;
+                      const showNavigation =
+                        hasMultipleRecords ||
+                        attributes.some(
+                          (att) => att.jobOperationStepRecord.length > 1
+                        );
 
-                                const canCreateNewRecord =
-                                  !parentIsSerial && isRecordSetStarted;
-
-                                const canNavigateNext =
-                                  isRecordSetStarted &&
-                                  activeStep <
-                                    operation.operationQuantity +
-                                      operation.quantityScrapped -
-                                      1;
-
-                                const showNavigation =
-                                  hasMultipleRecords ||
-                                  attributes.some(
-                                    (att) =>
-                                      att.jobOperationStepRecord.length > 1
-                                  );
-
-                                return (
-                                  <div className="flex flex-wrap items-end justify-between gap-1 w-full px-4 pb-2 border-b">
-                                    <div className="flex items-center gap-1">
-                                      {showNavigation && !parentIsSerial && (
-                                        <>
-                                          <IconButton
-                                            aria-label="Previous record set"
-                                            variant="secondary"
-                                            icon={<LuChevronLeft />}
-                                            onClick={() => {
-                                              setActiveStep(activeStep - 1);
-                                            }}
-                                            isDisabled={activeStep === 0}
-                                          />
-                                          <span className="text-sm font-medium px-2 min-w-[60px] text-center">
-                                            <Trans>
-                                              Record {activeStep + 1}
-                                            </Trans>
-                                          </span>
-                                          <IconButton
-                                            aria-label="Next record set"
-                                            variant="secondary"
-                                            icon={<LuChevronRight />}
-                                            onClick={() => {
-                                              setActiveStep(activeStep + 1);
-                                            }}
-                                            isDisabled={!canNavigateNext}
-                                          />
-                                        </>
-                                      )}
-                                      {canCreateNewRecord &&
-                                        !showNavigation && (
-                                          <Button
-                                            aria-label="Add new record set"
-                                            variant="secondary"
-                                            leftIcon={<LuCirclePlus />}
-                                            onClick={() => {
-                                              const nextIndex = activeStep + 1;
-                                              if (nextIndex >= maxRecords) {
-                                                toast.warning(
-                                                  t`Maximum number of records reached`
-                                                );
-                                                return;
-                                              }
-                                              setHasMultipleRecords(true);
-                                              setActiveStep(nextIndex);
-                                            }}
-                                            isDisabled={
-                                              activeStep + 1 >= maxRecords
-                                            }
-                                          >
-                                            <Trans>New Record</Trans>
-                                          </Button>
-                                        )}
-                                      {parentIsSerial && (
-                                        <Heading
-                                          size="h3"
-                                          className="font-sans"
-                                        >
-                                          {recordIndex === null ? (
-                                            <Trans>No unit selected</Trans>
-                                          ) : (
-                                            <Trans>
-                                              Unit {serialIndex + 1} of{" "}
-                                              {operation.operationQuantity}
-                                            </Trans>
-                                          )}
-                                        </Heading>
-                                      )}
-                                    </div>
-
-                                    <div className="ml-auto flex min-w-0 max-w-full flex-col justify-center items-end gap-1">
-                                      <BarProgress
-                                        className="w-40 max-w-full"
-                                        label={t`Steps`}
-                                        progress={
-                                          (attributes.filter((a) =>
-                                            a.jobOperationStepRecord.some(
-                                              (r) => r.index === activeStep
-                                            )
-                                          ).length /
-                                            attributes.length) *
-                                          100
-                                        }
-                                      />
-                                      <span className="text-xs text-muted-foreground">
-                                        <Trans>
-                                          {
-                                            attributes.filter((a) =>
-                                              a.jobOperationStepRecord.some(
-                                                (r) => r.index === activeStep
-                                              )
-                                            ).length
-                                          }{" "}
-                                          of {attributes.length} completed
-                                        </Trans>
-                                      </span>
-                                    </div>
+                      return (
+                        <>
+                          {attributes.length > 0 && (
+                            <section className="flex flex-col gap-3">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                <h2 className="text-base font-semibold">
+                                  {parentIsSerial ? (
+                                    recordIndex === null ? (
+                                      <Trans>No unit selected</Trans>
+                                    ) : (
+                                      <Trans>
+                                        Unit {serialIndex + 1} of{" "}
+                                        {operation.operationQuantity}
+                                      </Trans>
+                                    )
+                                  ) : (
+                                    <Trans>Steps</Trans>
+                                  )}
+                                </h2>
+                                {showNavigation && !parentIsSerial && (
+                                  <div className="flex items-center gap-1">
+                                    <IconButton
+                                      aria-label="Previous record set"
+                                      variant="ghost"
+                                      icon={<LuChevronLeft />}
+                                      onClick={() =>
+                                        setActiveStep(activeStep - 1)
+                                      }
+                                      isDisabled={activeStep === 0}
+                                    />
+                                    <span className="min-w-[60px] text-center text-sm font-medium">
+                                      <Trans>Record {activeStep + 1}</Trans>
+                                    </span>
+                                    <IconButton
+                                      aria-label="Next record set"
+                                      variant="ghost"
+                                      icon={<LuChevronRight />}
+                                      onClick={() =>
+                                        setActiveStep(activeStep + 1)
+                                      }
+                                      isDisabled={!canNavigateNext}
+                                    />
                                   </div>
-                                );
-                              })()}
-                            {attributes.length > 0 && (
-                              <>
-                                <div className="flex flex-col items-start justify-between w-full">
-                                  <div className="flex flex-col w-full">
-                                    <div>
-                                      {attributes
-                                        .sort(
-                                          (a, b) =>
-                                            (a.sortOrder ?? 0) -
-                                            (b.sortOrder ?? 0)
-                                        )
-                                        .map((step, index) => (
-                                          <StepsListItem
-                                            key={`step-${step.id}`}
-                                            stepNumber={index + 1}
-                                            activeStep={activeStep}
-                                            unitId={stepUnitId}
-                                            step={step}
-                                            onRecord={onRecordStepRecord}
-                                            onDelete={onDeleteStepRecord}
-                                            operationId={operationId}
-                                            disabled={
-                                              abilityBlocked || writesBlocked
-                                            }
-                                            className={
-                                              index === attributes.length - 1
-                                                ? "border-none"
-                                                : ""
-                                            }
-                                          />
-                                        ))}
-                                    </div>
-                                  </div>
+                                )}
+                                {canCreateNewRecord && !showNavigation && (
+                                  <Button
+                                    aria-label="Add new record set"
+                                    variant="outline"
+                                    leftIcon={<LuCirclePlus />}
+                                    onClick={() => {
+                                      const nextRecord = activeStep + 1;
+                                      if (nextRecord >= maxRecords) {
+                                        toast.warning(
+                                          t`Maximum number of records reached`
+                                        );
+                                        return;
+                                      }
+                                      setHasMultipleRecords(true);
+                                      setActiveStep(nextRecord);
+                                    }}
+                                    isDisabled={activeStep + 1 >= maxRecords}
+                                  >
+                                    <Trans>New Record</Trans>
+                                  </Button>
+                                )}
+                                <div className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+                                  <span
+                                    aria-hidden
+                                    className="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
+                                  >
+                                    <span
+                                      className="block h-full rounded-full bg-emerald-500 transition-[width]"
+                                      style={{
+                                        width: `${(doneCount / attributes.length) * 100}%`
+                                      }}
+                                    />
+                                  </span>
+                                  <span className="whitespace-nowrap tabular-nums">
+                                    <Trans>
+                                      {doneCount} of {attributes.length} done
+                                    </Trans>
+                                  </span>
                                 </div>
-                              </>
-                            )}
-                          </VStack>
-                          <VStack className="w-full" spacing={0}>
-                            {parameters.length > 0 && (
-                              <>
-                                <h3 className="w-full border-y bg-muted/40 px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted-foreground lg:px-6">
-                                  <Trans>Parameters</Trans>
-                                </h3>
-                                <div className="flex flex-col items-start justify-between w-full">
-                                  <div className="flex flex-col gap-4 w-full">
-                                    <div>
-                                      {parameters
-                                        .sort((a, b) =>
-                                          (a.key ?? "").localeCompare(
-                                            b.key ?? ""
-                                          )
-                                        )
-                                        .map((p, index) => (
-                                          <ParametersListItem
-                                            key={`parameter-${p.id}`}
-                                            parameter={p}
-                                            operationId={operationId}
-                                            className={
-                                              index === parameters.length - 1
-                                                ? "border-none"
-                                                : ""
-                                            }
-                                          />
-                                        ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </>
-                            )}
-                          </VStack>
-                        </div>
-                      </ScrollArea>
-                    );
-                  }}
-                </Await>
-              </Suspense>
-
-              <ScrollArea className="max-lg:shrink-0 lg:flex-1 p-4 lg:p-6 lg:overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-                {/* Rendered once hydrated: the server cannot build the HTML,
-                    and this is the tab most operations open on. */}
-                <RichTextView
-                  content={operation.workInstruction as JSONContent}
-                  empty={<Trans>No instructions for this operation.</Trans>}
-                  className="max-w-[72ch] [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
-                />
-              </ScrollArea>
+                              </div>
+                              <div className="overflow-hidden rounded-xl border bg-card">
+                                {attributes.map((step, index) => (
+                                  <StepsListItem
+                                    key={`step-${step.id}`}
+                                    stepNumber={index + 1}
+                                    isNext={index === nextIndex}
+                                    activeStep={activeStep}
+                                    unitId={stepUnitId}
+                                    step={step}
+                                    onRecord={onRecordStepRecord}
+                                    onDelete={onDeleteStepRecord}
+                                    operationId={operationId}
+                                    disabled={abilityBlocked || writesBlocked}
+                                    className={
+                                      index === attributes.length - 1
+                                        ? "border-none"
+                                        : ""
+                                    }
+                                  />
+                                ))}
+                              </div>
+                            </section>
+                          )}
+                          {parameters.length > 0 && (
+                            <section className="flex flex-col gap-3">
+                              <h2 className="text-base font-semibold">
+                                <Trans>Parameters</Trans>
+                              </h2>
+                              <div className="overflow-hidden rounded-xl border bg-card">
+                                {parameters
+                                  .sort((a, b) =>
+                                    (a.key ?? "").localeCompare(b.key ?? "")
+                                  )
+                                  .map((p, index) => (
+                                    <ParametersListItem
+                                      key={`parameter-${p.id}`}
+                                      parameter={p}
+                                      operationId={operationId}
+                                      className={
+                                        index === parameters.length - 1
+                                          ? "border-none"
+                                          : ""
+                                      }
+                                    />
+                                  ))}
+                              </div>
+                            </section>
+                          )}
+                        </>
+                      );
+                    }}
+                  </Await>
+                </Suspense>
+              </div>
             </div>
           )}
         </TabsContent>
@@ -2889,21 +2846,21 @@ export const JobOperation = ({
                 {logCompletedLabel}
               </Button>
             )}
-            <Button
+            <IconButton
               size="lg"
               variant="secondary"
               aria-label={t`Report problem`}
-              leftIcon={<LuTriangleAlert />}
+              icon={<LuTriangleAlert />}
               onClick={openProblemSheet}
-              className="!flex-none !w-12 px-0"
+              className="!size-12 !flex-none"
             />
-            <Button
+            <IconButton
               size="lg"
               variant="secondary"
               aria-label={t`More actions`}
-              leftIcon={<LuEllipsisVertical />}
+              icon={<LuEllipsisVertical />}
               onClick={openActionsSheet}
-              className="!flex-none !w-12 px-0"
+              className="!size-12 !flex-none"
             />
           </MesBottomBar>
         )}

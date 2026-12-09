@@ -120,11 +120,6 @@ msgstr "{0} of {1}"
 msgid "{0} of {1} complete"
 msgstr "{0} of {1} complete"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{0} of {1} completed"
-
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
@@ -189,6 +184,10 @@ msgstr "{days, plural, one {Behind target by # day} other {Behind target by # da
 
 msgid "{done} of {total}"
 msgstr "{done} of {total}"
+
+#. placeholder {0}: attributes.length
+msgid "{doneCount} of {0} done"
+msgstr "{doneCount} of {0} done"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"

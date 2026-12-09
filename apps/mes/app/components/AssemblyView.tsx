@@ -80,14 +80,11 @@ import {
   LuEyeOff,
   LuFlag,
   LuGitPullRequest,
-  LuHammer,
-  LuHardHat,
   LuListChecks,
   LuListFilter,
   LuPackageSearch,
   LuPackageX,
   LuPlay,
-  LuTimer,
   LuTrash,
   LuTriangleAlert,
   LuUndo2,
@@ -1774,6 +1771,11 @@ export function AssemblyView({
   }
 
   // ── STEPS BAR (segmented, click to jump; green = done) ──
+  const containments = nonConformanceActions.filter(
+    (a) => a.notes && Object.keys(a.notes as object).length > 0
+  );
+  const showRail = isMultiQuantity || containments.length > 0;
+
   const renderStepsBar = (className?: string) =>
     steps.length > 0 ? (
       <div
@@ -1858,6 +1860,24 @@ export function AssemblyView({
             </span>
           )}
         </div>
+        {/* What the rail used to repeat, reduced to what nothing else shows:
+            the unit's serial and the time against standard. */}
+        {!isMultiQuantity && workEntity ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs max-md:hidden">
+            <Badge variant="secondary" className="font-mono text-[0.625rem]">
+              {requiresBatchTracking ? "Batch" : "S/N"}
+            </Badge>
+            <span className="font-medium">
+              {workEntity.readableId ?? workEntity.id.slice(0, 8)}
+            </span>
+          </span>
+        ) : null}
+        <TimeBudget
+          events={events}
+          setupDuration={operation?.setupDuration ?? 0}
+          laborDuration={operation?.laborDuration ?? 0}
+          machineDuration={operation?.machineDuration ?? 0}
+        />
         {/* Filter which steps the bar emphasizes (all / completed / incomplete). */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -2040,6 +2060,12 @@ export function AssemblyView({
         }
         subtitle={joinDetails(
           job?.itemReadableIdWithRevision,
+          distinctItemText(
+            job?.itemReadableIdWithRevision ?? "—",
+            operation?.itemDescription
+          )
+            ? operation?.itemDescription
+            : null,
           operation?.description
         )}
         badges={
@@ -2103,156 +2129,89 @@ export function AssemblyView({
       {/* ── BODY ── stacks vertically (page scrolls) on phones/tablets,
           three columns side-by-side on lg+. ── */}
       <div className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        {/* ── LEFT PANEL: part detail + timer + containment ── */}
-        <aside className="hidden w-[220px] shrink-0 flex-col overflow-hidden border-r border-border bg-card lg:flex xl:w-[280px]">
-          {/* Part info. For a multi-quantity build the tracked-entity identity moves
-              into the dedicated Units section below the timers. */}
-          <div className="shrink-0 border-b border-border px-3 py-2.5">
-            <p className="truncate text-[0.6875rem] font-semibold text-muted-foreground uppercase tracking-wider">
-              {job?.itemReadableIdWithRevision ?? "—"}
-            </p>
-            {distinctItemText(
-              job?.itemReadableIdWithRevision ?? "—",
-              operation?.itemDescription
-            ) && (
-              <p className="mt-0.5 line-clamp-2 text-xs text-foreground/80">
-                {operation?.itemDescription}
-              </p>
-            )}
-            {!isMultiQuantity && workEntity ? (
-              <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-                <Badge
-                  variant="secondary"
-                  className="font-mono text-[0.625rem] shrink-0"
-                >
-                  {requiresBatchTracking ? "Batch" : "S/N"}
-                </Badge>
-                {workEntity.readableId ? (
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[0.625rem] font-medium">
-                      {workEntity.readableId}
-                    </span>
-                    <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
-                      {workEntity.id.slice(0, 8)}
-                    </span>
-                  </span>
-                ) : (
-                  <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
-                    {workEntity.id.slice(0, 8)}
-                  </span>
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          {/* Cumulative timer — click a row to choose which clock the play
-              button tracks. Only work types this operation uses are shown. */}
-          <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-              Progress
-            </p>
-            {/* The live tick lives inside TimeRows so the per-second re-render is
-                scoped to the timer display — it must NOT re-render the whole view,
-                which would disrupt an open RecordModal's in-progress number entry. */}
-            <TimeRows
-              events={events}
-              setupDuration={operation?.setupDuration ?? 0}
-              laborDuration={operation?.laborDuration ?? 0}
-              machineDuration={operation?.machineDuration ?? 0}
-            />
-            {/* Quantity progress — units completed / reworked / scrapped of the
+        {/* ── LEFT PANEL: units and containment, when there are any. The
+            item, time and step count live in the header and step strip. ── */}
+        {showRail && (
+          <aside className="hidden w-[220px] shrink-0 flex-col overflow-hidden border-r border-border bg-card lg:flex xl:w-[280px]">
+            {isMultiQuantity && (
+              <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3">
+                {/* Quantity progress — units completed / reworked / scrapped of the
                 operation quantity. Segments mirror the operation view: completed
                 (emerald), reworked (yellow), scrapped (red). Only shown when
                 building more than one (single-qty stays lean). */}
-            {isMultiQuantity && (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    Quantity
-                  </span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {Math.min(quantityComplete, unitCount)}/{unitCount}
-                  </span>
-                </div>
-                <BarProgress
-                  max={unitCount || 1}
-                  progress={quantityComplete}
-                  segments={[
-                    {
-                      value: Math.min(quantityComplete, unitCount),
-                      className: "bg-emerald-500"
-                    },
-                    {
-                      value: productionQuantities.rework,
-                      className: "bg-yellow-500"
-                    },
-                    {
-                      value: productionQuantities.scrap,
-                      className: "bg-red-500"
-                    }
-                  ]}
-                />
+                {isMultiQuantity && (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        Quantity
+                      </span>
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {Math.min(quantityComplete, unitCount)}/{unitCount}
+                      </span>
+                    </div>
+                    <BarProgress
+                      max={unitCount || 1}
+                      progress={quantityComplete}
+                      segments={[
+                        {
+                          value: Math.min(quantityComplete, unitCount),
+                          className: "bg-emerald-500"
+                        },
+                        {
+                          value: productionQuantities.rework,
+                          className: "bg-yellow-500"
+                        },
+                        {
+                          value: productionQuantities.scrap,
+                          className: "bg-red-500"
+                        }
+                      ]}
+                    />
+                  </div>
+                )}
               </div>
             )}
-            {/* Steps done count */}
-            {steps.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Steps</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {doneCount}/{steps.length}
-                  </span>
-                </div>
-                <BarProgress max={steps.length || 1} progress={doneCount} />
-              </div>
-            )}
-          </div>
 
-          {/* Units — the full, scrollable list of every unit/serial being built,
+            {/* Units — the full, scrollable list of every unit/serial being built,
               with its own section header + compact pager. Sits under Time. */}
-          {isMultiQuantity && (
-            <UnitNavigator
-              units={units}
-              // No unit held: none is marked as the one being worked.
-              currentUnitIndex={noUnitHeld ? -1 : currentUnitIndex}
-              maxNavigableIndex={maxNavigableUnitIndex}
-              isTracked={isTracked}
-              labelByEntity={requiresSerialTracking}
-              trackingLabel={requiresBatchTracking ? "Batch" : "S/N"}
-              // Print the current unit's serial/lot label. Only tracked units have
-              // an entity to print; untracked builds have nothing to label.
-              headerAction={
-                isTracked && workEntity?.id ? (
-                  <PrintButton
-                    isIcon
-                    variant="ghost"
-                    size="lg"
-                    sourceDocument="Entity"
-                    sourceDocumentId={workEntity.id}
-                    locationId={locationId}
-                    context="workCenter"
-                    workCenterId={operation?.workCenterId ?? undefined}
-                    fileRoutes={{
-                      pdf: path.to.file.trackedEntityLabelPdf,
-                      zpl: path.to.file.trackedEntityLabelZpl
-                    }}
-                  />
-                ) : null
-              }
-              unitHasBadResult={unitHasBadResult}
-              unitIsRecorded={unitIsRecorded}
-              onSelectUnit={goToUnit}
-            />
-          )}
+            {isMultiQuantity && (
+              <UnitNavigator
+                units={units}
+                // No unit held: none is marked as the one being worked.
+                currentUnitIndex={noUnitHeld ? -1 : currentUnitIndex}
+                maxNavigableIndex={maxNavigableUnitIndex}
+                isTracked={isTracked}
+                labelByEntity={requiresSerialTracking}
+                trackingLabel={requiresBatchTracking ? "Batch" : "S/N"}
+                // Print the current unit's serial/lot label. Only tracked units have
+                // an entity to print; untracked builds have nothing to label.
+                headerAction={
+                  isTracked && workEntity?.id ? (
+                    <PrintButton
+                      isIcon
+                      variant="ghost"
+                      size="lg"
+                      sourceDocument="Entity"
+                      sourceDocumentId={workEntity.id}
+                      locationId={locationId}
+                      context="workCenter"
+                      workCenterId={operation?.workCenterId ?? undefined}
+                      fileRoutes={{
+                        pdf: path.to.file.trackedEntityLabelPdf,
+                        zpl: path.to.file.trackedEntityLabelZpl
+                      }}
+                    />
+                  ) : null
+                }
+                unitHasBadResult={unitHasBadResult}
+                unitIsRecorded={unitIsRecorded}
+                onSelectUnit={goToUnit}
+              />
+            )}
 
-          {/* Containment actions (NCR-driven) — collapsible accordion at the
+            {/* Containment actions (NCR-driven) — collapsible accordion at the
               bottom of the left panel. Click a row to expand/collapse. */}
-          {(() => {
-            const containments = nonConformanceActions.filter(
-              (a) => a.notes && Object.keys(a.notes as object).length > 0
-            );
-            if (containments.length === 0) return null;
-            return (
+            {containments.length > 0 && (
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
                 <p className="mb-1 shrink-0 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   Containment
@@ -2291,9 +2250,9 @@ export function AssemblyView({
                   ))}
                 </Accordion>
               </div>
-            );
-          })()}
-        </aside>
+            )}
+          </aside>
+        )}
 
         {/* ── MAIN: tabbed — details (image + step) · model · chat ── */}
         <div className="flex w-full flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
@@ -2573,7 +2532,7 @@ export function AssemblyView({
                       {() =>
                         stepDescriptionHtml ? (
                           <div
-                            className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                            className="prose prose-sm max-w-[72ch] text-sm text-foreground dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
                             dangerouslySetInnerHTML={{
                               __html: stepDescriptionHtml
                             }}
@@ -2838,13 +2797,13 @@ export function AssemblyView({
               <Trans>Complete</Trans>
             </Button>
           )}
-          <Button
+          <IconButton
             size="lg"
             variant="secondary"
             aria-label={t`Report problem`}
-            leftIcon={<LuTriangleAlert />}
+            icon={<LuTriangleAlert />}
             onClick={openSheet("problem")}
-            className="ml-2 h-12 w-12 flex-none px-0"
+            className="!size-12 !flex-none"
           />
         </div>
       ) : null}
@@ -3958,7 +3917,10 @@ function TabButton({
 // entire AssemblyView. A whole-view re-render every second was resetting an open
 // RecordModal's react-aria number input back to its default while the operator
 // was mid-edit (the "measurement keeps going to 0" bug).
-function TimeRows({
+// Time against standard per work type, inline in the step strip. The live
+// tick stays inside this component so the per-second re-render never reaches
+// the view (it would disrupt an open RecordModal's number entry).
+function TimeBudget({
   events,
   setupDuration,
   laborDuration,
@@ -3970,95 +3932,29 @@ function TimeRows({
   machineDuration: number;
 }) {
   const progress = useEventTotals(events);
-  // A work type is "running" when it has an open (un-ended) event. Control lives
-  // in the header clock buttons now; these rows are a live read-out.
-  const isRunning = (type: "Setup" | "Labor" | "Machine") =>
-    events.some((e) => e.type === type && !e.endTime);
+  const rows = [
+    { label: "Setup", elapsed: progress.setup, total: setupDuration },
+    { label: "Labor", elapsed: progress.labor, total: laborDuration },
+    { label: "Machine", elapsed: progress.machine, total: machineDuration }
+  ].filter((r) => r.total > 0);
+  if (rows.length === 0) return null;
   return (
-    <>
-      {setupDuration > 0 && (
-        <TimerRow
-          icon={<LuTimer className="size-3" />}
-          label="Setup"
-          elapsed={progress.setup}
-          total={setupDuration}
-          running={isRunning("Setup")}
-        />
-      )}
-      {laborDuration > 0 && (
-        <TimerRow
-          icon={<LuHardHat className="size-3" />}
-          label="Labor"
-          elapsed={progress.labor}
-          total={laborDuration}
-          running={isRunning("Labor")}
-        />
-      )}
-      {machineDuration > 0 && (
-        <TimerRow
-          icon={<LuHammer className="size-3" />}
-          label="Machine"
-          elapsed={progress.machine}
-          total={machineDuration}
-          running={isRunning("Machine")}
-        />
-      )}
-    </>
-  );
-}
-
-// Single timer row: running dot · icon · "3s / 6m" · progress bar
-function TimerRow({
-  icon,
-  label,
-  elapsed,
-  total,
-  running
-}: {
-  icon: React.ReactNode;
-  label: string;
-  elapsed: number;
-  total: number;
-  running?: boolean;
-}) {
-  const overrun = total > 0 && elapsed > total;
-
-  return (
-    <div className="flex w-full flex-col gap-1 px-1.5 py-1 text-left">
-      <div className="flex items-center justify-between gap-1">
-        <span
-          className={cn(
-            "flex items-center gap-1 text-[0.625rem]",
-            running ? "font-semibold text-foreground" : "text-muted-foreground"
-          )}
-        >
-          {/* running indicator dot */}
+    <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground max-md:hidden">
+      {rows.map((r) => (
+        <span key={r.label} className="whitespace-nowrap">
+          {r.label}{" "}
           <span
             className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              running ? "bg-emerald-500" : "bg-muted-foreground/40"
+              "font-mono tabular-nums",
+              r.elapsed > r.total ? "text-red-500" : "text-foreground"
             )}
-          />
-          {icon}
-          {label}
+          >
+            {formatDurationMilliseconds(r.elapsed, { style: "short" })}
+          </span>
+          {" / "}
+          {formatDurationMilliseconds(r.total, { style: "short" })}
         </span>
-        <span
-          className={cn(
-            "font-mono text-[0.625rem] tabular-nums",
-            overrun ? "text-red-500" : "text-muted-foreground"
-          )}
-        >
-          {formatDurationMilliseconds(elapsed, { style: "short" })}
-          {total > 0 && (
-            <>/{formatDurationMilliseconds(total, { style: "short" })}</>
-          )}
-        </span>
-      </div>
-      <BarProgress
-        max={total || 1}
-        progress={total > 0 ? elapsed : 0}
-        activeClassName={overrun ? "bg-red-500" : "bg-emerald-500"}
-      />
-    </div>
+      ))}
+    </span>
   );
 }

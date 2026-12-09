@@ -120,11 +120,6 @@ msgstr "{1} 중 {0}"
 msgid "{0} of {1} complete"
 msgstr "{1} 중 {0} 완료"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{1} 중 {0} 완료됨"
-
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
@@ -189,6 +184,10 @@ msgstr "{days, plural, other {목표에서 #일 뒤짐}}"
 
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
+
+#. placeholder {0}: attributes.length
+msgid "{doneCount} of {0} done"
+msgstr ""
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings}개 불합격"
