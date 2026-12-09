@@ -1127,8 +1127,8 @@ it.each<{
   }
 );
 
-// Posting refuses a balance-sheet Rounding Account, but the builder still
-// signs the line by the account's class and balances.
+// An imported chart can make its rounding account a balance-sheet account.
+// The builder signs the line by the account's class, so it still balances.
 it.each([
   ["Asset", -0.0033],
   ["Liability", 0.0033],

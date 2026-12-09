@@ -16619,17 +16619,22 @@ export function postPaymentTransaction(
         line.accountDefaultRole ? [line.accountId] : []
       )
     );
-    // A Rounding line takes a profit and loss account of either class.
+    // The builder signs the Rounding line by its account's class, so any
+    // class balances. A control account would move away from its subledger.
+    const controlAccountIds = new Set([
+      accounts.controlAccountId,
+      ...assembled.input.applications.flatMap((application) => [
+        application.targetControlAccountId,
+        application.sourceControlAccountId
+      ])
+    ]);
     if (
       assembled.totalRoundingImpact !== 0 &&
       accounts.roundingAccountId &&
-      !standInAccounts.has(accounts.roundingAccountId) &&
-      !["Revenue", "Expense"].includes(
-        classById.get(accounts.roundingAccountId) ?? ""
-      )
+      controlAccountIds.has(accounts.roundingAccountId)
     ) {
       throw new InvalidInputError(
-        "Set a Revenue or Expense account as the Rounding Account in Account Defaults."
+        "Set an account other than the receivables or payables account as the Rounding Account in Account Defaults."
       );
     }
     if (

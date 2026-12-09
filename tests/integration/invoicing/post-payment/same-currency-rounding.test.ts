@@ -8,6 +8,7 @@
 // Account. Only a difference between two rates books to realized FX, and an
 // FX default is held to its class only when the journal books it.
 
+import { round } from "@carbon/database/precision";
 import {
   type Company,
   seed,
@@ -374,30 +375,89 @@ test("a same-currency receipt of a sub-cent sales invoice books its residual to 
   ).toEqual({ status: "Paid", balance: 0 });
 });
 
-test("a payment that books a Rounding line refuses a balance-sheet Rounding Account", async ({
-  company
+/** Points the Rounding Account default at `accountId`. */
+async function roundingDefault(company: Company, accountId: string) {
+  await company.db
+    .updateTable("accountDefault")
+    .set({ roundingAccount: accountId })
+    .where("companyId", "=", company.companyId)
+    .execute();
+}
+
+/** The journal's debits less its credits, each line read by its account's
+ *  class, as the trial balance reads them. */
+async function debitsLessCredits(company: Company, journalId: string | null) {
+  const lines = await company.db
+    .selectFrom("journalLine")
+    .innerJoin("account", "account.id", "journalLine.accountId")
+    .select(["journalLine.amount", "account.class"])
+    .where("journalLine.companyId", "=", company.companyId)
+    .where("journalLine.journalId", "=", journalId!)
+    .execute();
+  return round(
+    lines.reduce(
+      (sum, line) =>
+        sum +
+        (line.class === "Asset" || line.class === "Expense"
+          ? line.amount
+          : -line.amount),
+      0
+    )
+  );
+}
+
+test("a Liability Rounding Account takes a same-currency payment's rounding difference", async ({
+  company,
+  as
 }) => {
   await stampCutover(company);
   await roundingBooks(company);
-  const asset = `${company.prefix}-rounding-asset`;
-  await seed(company, async (trx) => {
-    await trx
+  // An imported chart can carry its rounding account as a current liability.
+  const liability = `${company.prefix}-rounding-liability`;
+  await seed(company, (trx) =>
+    trx
       .insertInto("account")
       .values({
-        id: asset,
-        name: "Misfiled rounding",
-        class: "Asset",
+        id: liability,
+        name: "Rounding",
+        class: "Liability",
         incomeBalance: "Balance Sheet",
         companyGroupId: company.groupId,
         createdBy: USER
       })
-      .execute();
-    await trx
-      .updateTable("accountDefault")
-      .set({ roundingAccount: asset })
-      .where("companyId", "=", company.companyId)
-      .execute();
-  });
+      .execute()
+  );
+  await roundingDefault(company, liability);
+
+  const { journalId } = await paySubCentBill(company);
+
+  // The 0.0033 gain credits the Liability account: stored positive.
+  expect(await linesOf(company, journalId)).toEqual([
+    {
+      accountId: company.account("payables"),
+      amount: -50.8333,
+      description: "Accounts Payable"
+    },
+    {
+      accountId: company.account("bank"),
+      amount: -50.83,
+      description: "Bank / Cash"
+    },
+    { accountId: liability, amount: 0.0033, description: "Rounding" }
+  ]);
+  expect(await debitsLessCredits(company, journalId)).toBe(0);
+  expect(
+    unwrap(await getApTieOut(as.system(), { asOfDate: company.today }))
+  ).toEqual({ subledgerBalance: 0, glBalance: 0, variance: 0 });
+});
+
+test("a payment refuses a Rounding Account that is its payables control account", async ({
+  company
+}) => {
+  await stampCutover(company);
+  await roundingBooks(company);
+  // Rounding on payables would move it away from the supplier subledger.
+  await roundingDefault(company, company.account("payables"));
   const invoiceId = await postedPurchaseInvoice(company, [30, 20.8333]);
   const paymentId = await draftPayment(
     company,
@@ -406,7 +466,7 @@ test("a payment that books a Rounding line refuses a balance-sheet Rounding Acco
   );
 
   await expect(postOrVoid(company, paymentId)).rejects.toThrow(
-    "Set a Revenue or Expense account as the Rounding Account in Account Defaults."
+    "Set an account other than the receivables or payables account as the Rounding Account in Account Defaults."
   );
   expect(
     await company.db
