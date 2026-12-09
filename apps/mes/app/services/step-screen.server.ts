@@ -338,6 +338,9 @@ export async function loadStepScreen(
     companySettings.data?.autoStartOperationTimer ?? false;
   const requireTrackedMaterialsIssued =
     companySettings.data?.requireTrackedMaterialsIssued ?? false;
+  // A Process operation issues as the operation view does (see AssemblyView).
+  const autoSelectMaterialWithoutPickingList =
+    companySettings.data?.autoSelectMaterialWithoutPickingList ?? false;
 
   // Resolve the unit the materials/consume target key off. Only serial/batch parents
   // bind per-unit tracked entities; inventory/non-inventory parents page purely by index,
@@ -426,6 +429,7 @@ export async function loadStepScreen(
     isFirstOperation,
     isFirstOpenOperation,
     requireTrackedMaterialsIssued,
+    autoSelectMaterialWithoutPickingList,
     openEvent: openEvent.data ?? null,
     events: events.data ?? [],
     nonConformanceActions,

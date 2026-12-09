@@ -403,6 +403,8 @@ type Props = {
   isFirstOperation: boolean;
   isFirstOpenOperation?: boolean;
   requireTrackedMaterialsIssued?: boolean;
+  /** Pre-fill lots with no pick list on a Process operation (company setting). */
+  autoSelectMaterialWithoutPickingList?: boolean;
   openEvent: { id: string; startTime: string } | null;
   events: ProductionEvent[];
   nonConformanceActions: ContainmentAction[];
@@ -585,6 +587,7 @@ export function AssemblyView({
   isFirstOperation,
   isFirstOpenOperation = false,
   requireTrackedMaterialsIssued = false,
+  autoSelectMaterialWithoutPickingList = false,
   openEvent,
   events,
   nonConformanceActions,
@@ -3098,9 +3101,15 @@ export function AssemblyView({
         // Assembly builds one unit at a time: each scan issues one unit's
         // worth (issuePerUnit), so the pick order can never be attributed
         // to the unit on screen — never pre-select tracked entities; the
-        // operator scans what goes into THIS unit.
-        allowPrefill={false}
-        issuePerUnit
+        // operator scans what goes into THIS unit. A Process operation
+        // issues as the operation view does: the remaining total, with
+        // picked lots pre-filled when the modal's single-parent rule holds.
+        allowPrefill={!isAssembly}
+        issuePerUnit={isAssembly}
+        parentUnitCount={operation?.operationQuantity ?? undefined}
+        autoSelectMaterialWithoutPickingList={
+          !isAssembly && autoSelectMaterialWithoutPickingList
+        }
         expiredEntityPolicy={expiredEntityPolicy}
         locationId={locationId}
         workCenterId={operation?.workCenterId ?? undefined}
