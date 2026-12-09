@@ -3103,6 +3103,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -3111,7 +3112,7 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : movable.includes(status)
+          : movableSet.has(status)
             ? `Sync operation ${id} changed while it was being updated`
             : status === "In Flight"
               ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
