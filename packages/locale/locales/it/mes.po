@@ -3630,6 +3630,9 @@ msgstr "Il colore di accento utilizzato in Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Il browser ha bloccato la fotocamera. Consenti l’accesso alla fotocamera nella barra degli indirizzi e riprova, oppure scegli invece un file."
 
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "La fotocamera non invia alcuna immagine. Scollegala, ricollegala e riprova, oppure scegli un file."
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Il cambiamento e il suo motivo vengono conservati nella cronologia del foglio orario."
 

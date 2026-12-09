@@ -3630,6 +3630,9 @@ msgstr "Carbon में उपयोग किया जाने वाला 
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "कैमरा कोई चित्र नहीं भेज रहा है। इसे अनप्लग करें, फिर से प्लग करें और दोबारा प्रयास करें, या इसके बजाय कोई फ़ाइल चुनें।"
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
 
