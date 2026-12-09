@@ -526,8 +526,7 @@ describe("an accounting integration", () => {
     expect(refused.error?.cause).toEqual([
       {
         id: inFlight,
-        reason:
-          "An In Flight sync operation is being sent and cannot move to Pending until the sync finishes."
+        reason: `Sync operation ${inFlight} is being synced now. Wait for it to finish, then try again.`
       },
       { id: foreign, reason: `Sync operation ${foreign} not found` }
     ]);

@@ -137,13 +137,13 @@ import {
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
-  SYNC_OPERATION_ALLOWED_TRANSITIONS,
   TAX_DIRECTIONS,
   type TaxDirection,
   type TaxRateOption,
   toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
-  type XeroProvider
+  type XeroProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS
 } from "@carbon/ee/accounting";
 import { enableAuditLog } from "@carbon/ee/audit.server";
 import {
@@ -3073,20 +3073,19 @@ export async function transitionSyncOperations(
   | { moved: 0; failures: []; error: PostgrestError }
 > {
   const { ids, companyId, to, userId } = args;
-  // A person moves only what the UI table allows: the status machine also
-  // holds the drain's own moves, such as handing an In Flight claim back.
-  const byHand = (status: string) =>
-    (
-      SYNC_OPERATION_ALLOWED_TRANSITIONS[
-        status as keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
-      ] ?? []
-    ).includes(to);
+  // A person moves only what the UI allows; the drain's own moves (In Flight
+  // → Pending among them) stay the drain's.
+  const movable = (
+    Object.keys(SYNC_OPERATION_ALLOWED_TRANSITIONS) as Array<
+      keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+    >
+  ).filter((from) => SYNC_OPERATION_ALLOWED_TRANSITIONS[from].includes(to));
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
     .in("id", ids)
-    .in("status", accountingSyncOperationStatus.from(to).filter(byHand))
+    .in("status", accountingSyncOperationStatus.from(to, movable))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
@@ -3104,6 +3103,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -3112,11 +3112,11 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : !accountingSyncOperationStatus.can(status, to)
-            ? accountingSyncOperationStatus.refusal(status, to)
-            : !byHand(status)
-              ? `An ${status} sync operation is being sent and cannot move to ${to} until the sync finishes.`
-              : `Sync operation ${id} changed while it was being updated`
+          : movableSet.has(status)
+            ? `Sync operation ${id} changed while it was being updated`
+            : status === "In Flight"
+              ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
+              : accountingSyncOperationStatus.refusal(status, to)
     };
   });
   return { moved: moved.size, failures, error: null };
