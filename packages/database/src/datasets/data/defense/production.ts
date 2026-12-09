@@ -515,7 +515,7 @@ export const PICKING_LISTS: PickingListSpec[] = [
 
 /**
  * Calls from the floor on the in-progress job: one still waiting at the
- * running operation, one answered yesterday.
+ * running operation, one answered yesterday, and a duplicate of it dismissed.
  */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
@@ -533,6 +533,15 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     quantity: 10,
     note: "Short 10 x M3 titanium screws for the avionics tray — please bring a bag to the bench.",
     status: "Resolved"
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "FST-M3-TI",
+    quantity: 10,
+    note: "Need M3 titanium screws for the avionics tray.",
+    status: "Dismissed",
+    dismissedReason: "Duplicate of the earlier request; that bag was delivered."
   }
 ];
 

@@ -410,6 +410,12 @@ msgstr "Ajouter échantillon"
 msgid "Add Spare Part"
 msgstr "Ajouter une pièce de rechange"
 
+msgid "Add stock to a bin"
+msgstr ""
+
+msgid "Add to bin"
+msgstr ""
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Ajoutez ce sur quoi vous avez travaillé cette semaine, puis appuyez sur un jour pour enregistrer vos heures."
 
@@ -625,6 +631,9 @@ msgstr "Texte plus grand ou plus petit. La mise en page reste inchangée."
 msgid "Billable"
 msgstr "Facturable"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Bin to deliver from"
 msgstr ""
 
@@ -806,6 +815,9 @@ msgstr "Enregistré sur votre feuille de temps"
 
 msgid "Close"
 msgstr "Fermer"
+
+msgid "Close without delivering"
+msgstr ""
 
 msgid "Code"
 msgstr "Code"
@@ -1058,6 +1070,9 @@ msgstr "Rejeter"
 msgid "Dismiss"
 msgstr "Fermer"
 
+msgid "Dismiss request"
+msgstr ""
+
 msgid "Dispatch not found"
 msgstr "Intervention de maintenance non trouvée"
 
@@ -1257,6 +1272,12 @@ msgstr "Échoué"
 msgid "Failed characteristics"
 msgstr "Caractéristiques non conformes"
 
+msgid "Failed to add the stock"
+msgstr ""
+
+msgid "Failed to close the request"
+msgstr ""
+
 msgid "Failed to complete inventory adjustment"
 msgstr "Échec de l'ajustement de stock"
 
@@ -1264,6 +1285,9 @@ msgid "Failed to convert image"
 msgstr "Impossible de convertir l'image"
 
 msgid "Failed to deliver"
+msgstr ""
+
+msgid "Failed to dismiss the request"
 msgstr ""
 
 msgid "Failed to end operations"
@@ -2274,6 +2298,9 @@ msgstr "Notes"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Aucun échec pour l'instant, indiquez donc pourquoi les unités sont rejetées. Les {0} unité(s) seront Rejetées."
 
+msgid "Nothing is delivered. The request leaves the board."
+msgstr ""
+
 msgid "Nothing matches your search."
 msgstr "Rien ne correspond à votre recherche."
 
@@ -2907,6 +2934,12 @@ msgstr "Réparable"
 msgid "Replacement"
 msgstr "Remplacement"
 
+msgid "Request closed"
+msgstr ""
+
+msgid "Request dismissed"
+msgstr ""
+
 msgid "Request material"
 msgstr "Demander de la matière"
 
@@ -3488,8 +3521,14 @@ msgstr "Étapes"
 msgid "Steps are missing"
 msgstr "Des étapes sont manquantes"
 
+msgid "Stock added"
+msgstr ""
+
 msgid "Stock at:"
 msgstr "Stock à :"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr ""
 
 msgid "Storage Unit"
 msgstr "Unité de stockage"
@@ -4058,6 +4097,9 @@ msgstr "Quand"
 
 msgid "Whole batch"
 msgstr "Tout le lot de production"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr ""
 
 msgid "Winding"
 msgstr "En serpentin"

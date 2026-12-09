@@ -26,7 +26,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only an inventory editor delivers a material request; its requester may only close one with no stock (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`).
+- Only an inventory editor delivers or dismisses a material request (a dismissal needs a reason); its requester may only close one with no stock (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`, `line-feed.$materialRequestId.dismiss.tsx`).
 
 ## Where to start reading
 

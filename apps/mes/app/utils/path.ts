@@ -42,6 +42,8 @@ export const path = {
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
       materialRequestDelivery: (materialRequestId: string) =>
         generatePath(`${api}/material-request/${materialRequestId}/delivery`),
+      materialRequestShelves: (materialRequestId: string) =>
+        generatePath(`${api}/material-request/${materialRequestId}/shelves`),
       materialRequestJobItems: (jobOperationId: string) =>
         `${api}/material-request/job-items?${new URLSearchParams({ jobOperationId })}`,
       modelArtifacts: (modelUploadId: string) =>
@@ -233,6 +235,8 @@ export const path = {
     lineFeed: `${x}/line-feed`,
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
+    lineFeedDismiss: (id: string) =>
+      generatePath(`${x}/line-feed/${id}/dismiss`),
     lineFeedTransfer: `${x}/line-feed/transfer`,
     location: `${x}/location`,
     login: "/login",

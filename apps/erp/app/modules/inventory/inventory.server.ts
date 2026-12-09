@@ -4154,19 +4154,59 @@ export const createMaterialRequest = defineServiceFn({
 });
 
 /**
- * Resolve an open material request, delivering what it asks for.
+ * Dismiss an open material request.
  *
  * @remarks
- * For an untracked part, issues `quantity` from `storageUnitId` to the
- * request's job operation and resolves the request in one transaction. A
- * bin that holds less is refused. A note-only request, or a serial or batch
- * part, resolves with no stock: the operator scans a serial or batch in at
- * the station. A request already resolved posts nothing. The MES line feeder
- * delivers through the same posting.
+ * Takes a request off the line feeder's board without delivering anything:
+ * not needed any more, a duplicate, or asked by mistake. The reason is stored
+ * with the request. A request already resolved or dismissed is refused.
+ *
+ * @param materialRequestId - The request to dismiss.
+ * @param reason - Why it is dismissed.
+ *
+ * @mcp
+ */
+export const dismissMaterialRequest = defineServiceFn({
+  input: z.object({
+    materialRequestId: z.string().min(1),
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: { "inventory.pickingLists": "Edit" },
+  async run(ctx, { materialRequestId, reason }) {
+    const dismissed = await materialRequests.dismissMaterialRequest(
+      ctx.asCaller.supabase,
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        materialRequestId,
+        reason
+      }
+    );
+    if (dismissed.error || !dismissed.data) {
+      return ctx.error(
+        "rule",
+        dismissed.error ?? "The material request could not be dismissed"
+      );
+    }
+    return { materialRequestId: dismissed.data.id };
+  }
+});
+
+/**
+ * Resolve an open material request, delivering what it asks for or closing it.
+ *
+ * @remarks
+ * With `storageUnitId` and `quantity`, issues that much of an untracked part
+ * from the bin to the request's job operation and resolves the request in one
+ * transaction; a bin that holds less is refused. Without them, closes the
+ * request and moves no stock: for a note-only request, a serial or batch part
+ * the operator scans in at the station, or a part brought from elsewhere. A
+ * request already resolved posts nothing. The MES line feeder delivers
+ * through the same posting.
  *
  * @param materialRequestId - The request to resolve.
- * @param storageUnitId - The bin to deliver an untracked part from.
- * @param quantity - How much of it to deliver.
+ * @param storageUnitId - The bin to deliver an untracked part from; omit to close without delivering.
+ * @param quantity - How much of it to deliver; only with `storageUnitId`.
  *
  * @mcp
  */

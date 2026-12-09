@@ -200,3 +200,52 @@ export function getOpenMaterialRequest(
     .eq("status", "Open")
     .maybeSingle();
 }
+
+/** The most bins the stock form offers; a location past it is searched by name. */
+const SHELF_LIMIT = 500;
+
+/**
+ * Where a feeder may put stock of an item at a location before delivering it:
+ * the active, nettable warehouse bins (not lineside), and the item's default
+ * bin there. Read only when the feeder opens the stock form.
+ */
+export async function getStockShelves(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string; itemId: string }
+) {
+  const [shelves, pickMethod] = await Promise.all([
+    client
+      .from("storageUnit")
+      .select("id, name")
+      .eq("companyId", args.companyId)
+      .eq("locationId", args.locationId)
+      .eq("active", true)
+      .eq("effectiveNettable", true)
+      .is("workCenterId", null)
+      .order("name")
+      .order("id")
+      .limit(SHELF_LIMIT),
+    client
+      .from("pickMethod")
+      .select("defaultStorageUnitId")
+      .eq("companyId", args.companyId)
+      .eq("locationId", args.locationId)
+      .eq("itemId", args.itemId)
+      .maybeSingle()
+  ]);
+  if (shelves.error) return { data: null, error: shelves.error };
+  if (pickMethod.error) return { data: null, error: pickMethod.error };
+  const defaultStorageUnitId = pickMethod.data?.defaultStorageUnitId ?? null;
+  return {
+    data: {
+      shelves: shelves.data,
+      // A default bin that is lineside or inactive is not offered.
+      defaultStorageUnitId: shelves.data.some(
+        (s) => s.id === defaultStorageUnitId
+      )
+        ? defaultStorageUnitId
+        : null
+    },
+    error: null
+  };
+}

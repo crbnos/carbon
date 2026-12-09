@@ -8,6 +8,7 @@
 // `resolveMaterialRequest`, not a building block.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { materialRequestStatus } from "./lifecycle/materialRequest.ts";
 import type { Database } from "./types.ts";
 
 export async function createMaterialRequest(
@@ -91,4 +92,55 @@ export async function createMaterialRequest(
     .single();
   if (inserted.error) return { data: null, error: inserted.error.message };
   return { data: inserted.data, error: null };
+}
+
+/**
+ * Dismisses an open material request: nothing is delivered, and `reason`
+ * records why. Moves only from Open, so a second dismissal is
+ * refused rather than overwriting the first reason.
+ */
+export async function dismissMaterialRequest(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    userId: string;
+    materialRequestId: string;
+    reason: string;
+  }
+): Promise<{ data: { id: string } | null; error: string | null }> {
+  const reason = args.reason.trim();
+  if (!reason) return { data: null, error: "Say why the request is dismissed" };
+
+  // An instant, not a calendar date; this package cannot import @carbon/utils.
+  const now = new Date().toISOString();
+  const dismissed = await client
+    .from("materialRequest")
+    .update({
+      status: "Dismissed",
+      dismissedReason: reason,
+      updatedBy: args.userId,
+      updatedAt: now
+    })
+    .eq("id", args.materialRequestId)
+    .eq("companyId", args.companyId)
+    .in("status", materialRequestStatus.from("Dismissed", ["Open"]))
+    .select("id")
+    .maybeSingle();
+  if (dismissed.error) return { data: null, error: dismissed.error.message };
+  if (dismissed.data) return { data: dismissed.data, error: null };
+
+  // Nothing changed: say where the request went, or that it is not there.
+  const current = await client
+    .from("materialRequest")
+    .select("status")
+    .eq("id", args.materialRequestId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (current.error) return { data: null, error: current.error.message };
+  return {
+    data: null,
+    error: current.data
+      ? materialRequestStatus.refusal(current.data.status, "Dismissed")
+      : "Material request not found"
+  };
 }

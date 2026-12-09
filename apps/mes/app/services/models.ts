@@ -509,6 +509,12 @@ export const materialRequestValidator = z
     message: "Describe what you need"
   });
 
+export const materialRequestDismissValidator = z.object({
+  reason: zfd.text(
+    z.string().trim().min(1, { message: "A reason is required" }).max(500)
+  )
+});
+
 export const materialRequestDeliveryValidator = z
   .object({
     storageUnitId: zfd.text(z.string().optional()),

@@ -126393,6 +126393,21 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126494,6 +126509,21 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126547,6 +126577,21 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.materialRequest.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.jobMaterialId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.storageUnitId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.deliveredQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
           },
           {
             $ref: "#/parameters/body.materialRequest"
@@ -134413,6 +134458,74 @@ export default {
           }
         },
         tags: ["(rpc) get_action_tasks_by_item_and_process"]
+      }
+    },
+    "/rpc/get_material_request_bins": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_bins"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_location_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_bins"]
       }
     },
     "/rpc/get_companies_with_module_view": {
@@ -205787,7 +205900,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Resolved"],
+          enum: ["Open", "Resolved", "Dismissed"],
           format: 'public."materialRequestStatus"',
           type: "string"
         },
@@ -205820,6 +205933,30 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        jobMaterialId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobMaterial.id`.<fk table='jobMaterial' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageUnitId: {
+          description:
+            "Note:\nThis is a Foreign Key to `storageUnit.id`.<fk table='storageUnit' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        deliveredQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        dismissedReason: {
+          format: "text",
           type: "string"
         }
       },
@@ -272531,6 +272668,36 @@ export default {
     },
     "rowFilter.materialRequest.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.jobMaterialId": {
+      name: "jobMaterialId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.storageUnitId": {
+      name: "storageUnitId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.deliveredQuantity": {
+      name: "deliveredQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.dismissedReason": {
+      name: "dismissedReason",
       required: false,
       in: "query",
       type: "string"

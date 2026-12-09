@@ -410,6 +410,12 @@ msgstr "添加样本"
 msgid "Add Spare Part"
 msgstr "添加备件"
 
+msgid "Add stock to a bin"
+msgstr ""
+
+msgid "Add to bin"
+msgstr ""
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "添加本周完成的工作，然后点击某一天记录时间。"
 
@@ -625,6 +631,9 @@ msgstr "更大或更小的文本。布局保持不变。"
 msgid "Billable"
 msgstr "可计费"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Bin to deliver from"
 msgstr ""
 
@@ -806,6 +815,9 @@ msgstr "在您的时间卡上打卡"
 
 msgid "Close"
 msgstr "关闭"
+
+msgid "Close without delivering"
+msgstr ""
 
 msgid "Code"
 msgstr "代码"
@@ -1058,6 +1070,9 @@ msgstr "丢弃"
 msgid "Dismiss"
 msgstr "关闭"
 
+msgid "Dismiss request"
+msgstr ""
+
 msgid "Dispatch not found"
 msgstr "找不到维护工单"
 
@@ -1257,6 +1272,12 @@ msgstr "失败"
 msgid "Failed characteristics"
 msgstr "失效特性"
 
+msgid "Failed to add the stock"
+msgstr ""
+
+msgid "Failed to close the request"
+msgstr ""
+
 msgid "Failed to complete inventory adjustment"
 msgstr "库存调整失败"
 
@@ -1264,6 +1285,9 @@ msgid "Failed to convert image"
 msgstr "转换图像失败"
 
 msgid "Failed to deliver"
+msgstr ""
+
+msgid "Failed to dismiss the request"
 msgstr ""
 
 msgid "Failed to end operations"
@@ -2274,6 +2298,9 @@ msgstr "备注"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "尚无失败项，因此请说明这些件被拒绝的原因。全部 {0} 件将被标记为已拒绝。"
 
+msgid "Nothing is delivered. The request leaves the board."
+msgstr ""
+
 msgid "Nothing matches your search."
 msgstr "没有匹配您搜索的内容。"
 
@@ -2907,6 +2934,12 @@ msgstr "可修复"
 msgid "Replacement"
 msgstr "替换件"
 
+msgid "Request closed"
+msgstr ""
+
+msgid "Request dismissed"
+msgstr ""
+
 msgid "Request material"
 msgstr "申请物料"
 
@@ -3488,8 +3521,14 @@ msgstr "步骤"
 msgid "Steps are missing"
 msgstr "缺少步骤"
 
+msgid "Stock added"
+msgstr ""
+
 msgid "Stock at:"
 msgstr "库存位置："
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr ""
 
 msgid "Storage Unit"
 msgstr "存储单元"
@@ -4058,6 +4097,9 @@ msgstr "何时"
 
 msgid "Whole batch"
 msgstr "整个生产批次"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr ""
 
 msgid "Winding"
 msgstr "蛇形"

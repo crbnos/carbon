@@ -34717,11 +34717,19 @@ export async function issueMaterial(
     case "resolveMaterialRequest": {
       const { materialRequestId, storageUnitId, quantity, companyId, userId } =
         validatedPayload;
-      const { accountDefaults, dimensionMap } =
-        await loadConsumeAccountingContext(db, companyId);
-      const postingDate = datetime
-        .today(await getCompanyTimeZone(db, companyId))
-        .toString();
+      // No bin means "close without delivering": nothing posts, so nothing
+      // to load for posting.
+      if (!storageUnitId && quantity) {
+        throw new InvalidInputError("Choose the bin to deliver from");
+      }
+      const posting = storageUnitId
+        ? {
+            ...(await loadConsumeAccountingContext(db, companyId)),
+            postingDate: datetime
+              .today(await getCompanyTimeZone(db, companyId))
+              .toString()
+          }
+        : null;
 
       return db.transaction().execute(async (trx) => {
         // Locked, so two feeders delivering one request serialize: the
@@ -34745,23 +34753,32 @@ export async function issueMaterial(
           .forUpdate("materialRequest")
           .executeTakeFirst();
         if (!request) throw new NotFoundError("Material request not found");
-        if (!materialRequestStatus.can(request.status, "Resolved")) {
+        // `from(to)` admits `to` itself; a delivery starts only from Open, so a
+        // second copy posts nothing.
+        const resolvable = materialRequestStatus.from("Resolved", ["Open"]);
+        if (!resolvable.includes(request.status)) {
           return {
             success: true,
             alreadyResolved: true,
-            message: "This request is already resolved"
+            message: "This request is no longer open"
           };
         }
 
-        // Only an untracked part moves here. A serial or batch goes into a
-        // unit the operator is building, so the operator scans it in.
-        const delivers =
-          !!request.itemId && request.itemTrackingType === "Inventory";
-        if (delivers) {
-          if (!storageUnitId || !quantity) {
+        if (posting) {
+          if (!request.itemId) {
             throw new InvalidInputError(
-              "Choose the bin and quantity to deliver from"
+              "This request names no part to deliver"
             );
+          }
+          // A serial or batch goes into a unit the operator is building, so
+          // the operator scans it in.
+          if (request.itemTrackingType !== "Inventory") {
+            throw new InvalidInputError(
+              "Scan serial and batch parts in at the station"
+            );
+          }
+          if (!quantity) {
+            throw new InvalidInputError("Choose the quantity to deliver");
           }
           if (!request.jobOperationId) {
             throw new InvalidInputError(
@@ -34778,14 +34795,8 @@ export async function issueMaterial(
             materialId: request.jobMaterialId,
             adjustmentType: "Negative Adjmt.",
             fromStorageUnitId: storageUnitId,
-            accountDefaults,
-            dimensionMap,
-            postingDate
+            ...posting
           });
-        } else if (storageUnitId || quantity) {
-          throw new InvalidInputError(
-            "Scan serial and batch parts in at the station"
-          );
         }
 
         const now = datetime.timestamp();
@@ -34795,14 +34806,14 @@ export async function issueMaterial(
             status: "Resolved",
             resolvedBy: userId,
             resolvedAt: now,
-            storageUnitId: delivers ? storageUnitId : null,
-            deliveredQuantity: delivers ? quantity : null,
+            storageUnitId: posting ? storageUnitId : null,
+            deliveredQuantity: posting ? quantity : null,
             updatedBy: userId,
             updatedAt: now
           })
           .where("id", "=", materialRequestId)
           .where("companyId", "=", companyId)
-          .where("status", "in", materialRequestStatus.from("Resolved"))
+          .where("status", "in", resolvable)
           .returning("id")
           .executeTakeFirst();
         if (!resolved) {
@@ -34812,7 +34823,7 @@ export async function issueMaterial(
         }
         return {
           success: true,
-          message: delivers ? "Delivered" : "Request resolved"
+          message: posting ? "Delivered" : "Request closed"
         };
       });
     }

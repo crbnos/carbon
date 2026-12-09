@@ -792,6 +792,11 @@ async function seedMaterialRequests(
       `material request on job "${spec.job}"`
     );
     const resolved = spec.status === "Resolved";
+    if ((spec.status === "Dismissed") !== !!spec.dismissedReason) {
+      throw new Error(
+        `Seed: a material request on job "${spec.job}" has a reason exactly when it is Dismissed`
+      );
+    }
     await insertRow(ctx, "materialRequest", {
       locationId: plantId,
       workCenterId: operation.workCenterId,
@@ -801,6 +806,7 @@ async function seedMaterialRequests(
       quantity: spec.quantity ?? null,
       note: spec.note ?? null,
       status: spec.status,
+      dismissedReason: spec.dismissedReason ?? null,
       ...(resolved
         ? {
             createdAt: resolveTimestamp(ctx.anchor, -1, "14:05:00"),

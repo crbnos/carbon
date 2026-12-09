@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
+import {
+  Combobox,
+  Hidden,
+  Number,
+  NumberControlled,
+  ValidatedForm
+} from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
@@ -15,14 +21,23 @@ import {
   ModalHeader,
   ModalTitle,
   Spinner,
+  Textarea,
   toast,
   useKeyboardWedge,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
-import { LuCheck, LuPackageCheck, LuScanLine } from "react-icons/lu";
+import { useMemo, useState } from "react";
+import {
+  LuCheck,
+  LuPackageCheck,
+  LuPlus,
+  LuScanLine,
+  LuX
+} from "react-icons/lu";
 import type { loader as deliveryLoader } from "#/routes/api+/material-request.$materialRequestId.delivery";
+import type { loader as shelvesLoader } from "#/routes/api+/material-request.$materialRequestId.shelves";
+import { inventoryAdjustmentValidator } from "#/services/inventory.service";
 import { materialRequestDeliveryValidator } from "#/services/models";
 import {
   deliveryDefaults,
@@ -33,9 +48,9 @@ import { path } from "#/utils/path";
 type Result = { success: boolean; message?: string };
 
 /**
- * A request's action on the boards. A request for a part opens the delivery:
+ * A request's actions on the boards. A request for a part opens the delivery:
  * pick or scan the bin, confirm how many, deliver. A note-only request only
- * closes.
+ * closes. Either can be dismissed with a reason.
  */
 export function ResolveMaterialRequestButton({
   materialRequestId,
@@ -45,30 +60,130 @@ export function ResolveMaterialRequestButton({
   hasItem: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  if (!hasItem) {
-    return <CloseRequestButton materialRequestId={materialRequestId} />;
-  }
+  return (
+    <div className="flex w-full gap-2">
+      {hasItem ? (
+        <>
+          <Button
+            variant="primary"
+            size="lg"
+            leftIcon={<LuPackageCheck />}
+            className="flex-1"
+            onClick={() => setIsOpen(true)}
+          >
+            <Trans>Deliver</Trans>
+          </Button>
+          <Modal
+            open={isOpen}
+            onOpenChange={(open) => !open && setIsOpen(false)}
+          >
+            <ModalContent>
+              <DeliverBody
+                materialRequestId={materialRequestId}
+                isOpen={isOpen}
+                onClose={() => setIsOpen(false)}
+              />
+            </ModalContent>
+          </Modal>
+        </>
+      ) : (
+        <CloseRequestButton materialRequestId={materialRequestId} />
+      )}
+      <DismissRequestButton materialRequestId={materialRequestId} />
+    </div>
+  );
+}
+
+/**
+ * Takes a request off the board without delivering anything, with the reason
+ * why, as a buyer dismisses a purchase requisition.
+ */
+function DismissRequestButton({
+  materialRequestId
+}: {
+  materialRequestId: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
   return (
     <>
       <Button
-        variant="primary"
+        variant="secondary"
         size="lg"
-        leftIcon={<LuPackageCheck />}
-        className="w-full"
+        leftIcon={<LuX />}
         onClick={() => setIsOpen(true)}
       >
-        <Trans>Deliver</Trans>
+        <Trans>Dismiss</Trans>
       </Button>
       <Modal open={isOpen} onOpenChange={(open) => !open && setIsOpen(false)}>
         <ModalContent>
-          <DeliverBody
+          <DismissBody
             materialRequestId={materialRequestId}
-            isOpen={isOpen}
             onClose={() => setIsOpen(false)}
           />
         </ModalContent>
       </Modal>
     </>
+  );
+}
+
+function DismissBody({
+  materialRequestId,
+  onClose
+}: {
+  materialRequestId: string;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const [reason, setReason] = useState("");
+  const fetcher = useAction<Result>({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success(data.message ?? t`Request dismissed`);
+        onClose();
+      } else {
+        toast.error(data.message ?? t`Failed to dismiss the request`);
+      }
+    },
+    onError: (data) =>
+      toast.error(data.message ?? t`Failed to dismiss the request`)
+  });
+  return (
+    <fetcher.Form
+      method="post"
+      action={path.to.lineFeedDismiss(materialRequestId)}
+    >
+      <ModalHeader>
+        <ModalTitle>
+          <Trans>Dismiss request</Trans>
+        </ModalTitle>
+        <ModalDescription>
+          <Trans>Nothing is delivered. The request leaves the board.</Trans>
+        </ModalDescription>
+      </ModalHeader>
+      <ModalBody>
+        <Textarea
+          name="reason"
+          aria-label={t`Reason`}
+          value={reason}
+          placeholder={t`Why isn't this needed? Not needed any more, a duplicate…`}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" size="lg" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Button
+          type="submit"
+          variant="destructive"
+          size="lg"
+          isLoading={fetcher.isPending}
+          isDisabled={fetcher.isPending || reason.trim() === ""}
+        >
+          <Trans>Dismiss</Trans>
+        </Button>
+      </ModalFooter>
+    </fetcher.Form>
   );
 }
 
@@ -90,7 +205,7 @@ function CloseRequestButton({
     <fetcher.Form
       method="post"
       action={path.to.lineFeedResolve(materialRequestId)}
-      className="w-full"
+      className="flex-1"
     >
       <Button
         type="submit"
@@ -129,6 +244,7 @@ function DeliverBody({
   // Only what the feeder did is state; the rest is derived from the read.
   const [chosenBinId, setChosenBinId] = useState<string | null>(null);
   const [typedQuantity, setTypedQuantity] = useState<number | null>(null);
+  const [isAddingStock, setIsAddingStock] = useState(false);
   const { bin, quantity: suggested } = deliveryDefaults({
     bins,
     chosenBinId,
@@ -137,7 +253,7 @@ function DeliverBody({
   const quantity = typedQuantity ?? suggested;
 
   useKeyboardWedge({
-    active: isOpen && !isTracked && bins.length > 0,
+    active: isOpen && !isTracked && !isAddingStock && bins.length > 0,
     inTextFields: true,
     test: (input) => matchScannedBin(bins, input) !== null,
     callback: (input) => {
@@ -161,14 +277,11 @@ function DeliverBody({
 
   const item = request?.item;
   const unit = item?.unitOfMeasureCode;
+  const formId = `deliver-${materialRequestId}`;
+  const canStock = !!request && !!item && !isTracked;
 
   return (
-    <ValidatedForm
-      method="post"
-      action={path.to.lineFeedResolve(materialRequestId)}
-      validator={materialRequestDeliveryValidator}
-      fetcher={fetcher}
-    >
+    <>
       <ModalHeader>
         <ModalTitle>
           {item
@@ -190,9 +303,6 @@ function DeliverBody({
         </ModalDescription>
       </ModalHeader>
       <ModalBody>
-        {!isTracked && (
-          <Hidden name="storageUnitId" value={bin?.storageUnitId ?? ""} />
-        )}
         <VStack spacing={4}>
           {query.isLoading ? (
             <div className="flex w-full justify-center py-6">
@@ -256,29 +366,74 @@ function DeliverBody({
               <Trans>Scan a bin label to choose it</Trans>
             </p>
           )}
-          {!isTracked && bin && (
-            <NumberControlled
-              name="quantity"
-              label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
-              value={quantity}
-              onChange={setTypedQuantity}
-              minValue={0}
-              maxValue={bin.quantity}
-              size="lg"
-            />
-          )}
+          <ValidatedForm
+            id={formId}
+            method="post"
+            action={path.to.lineFeedResolve(materialRequestId)}
+            validator={materialRequestDeliveryValidator}
+            fetcher={fetcher}
+            className="w-full"
+          >
+            {!isTracked && (
+              <Hidden name="storageUnitId" value={bin?.storageUnitId ?? ""} />
+            )}
+            {!isTracked && bin && (
+              <NumberControlled
+                name="quantity"
+                label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
+                value={quantity}
+                onChange={setTypedQuantity}
+                minValue={0}
+                maxValue={bin.quantity}
+                size="lg"
+              />
+            )}
+          </ValidatedForm>
+          {canStock &&
+            (isAddingStock ? (
+              <AddStock
+                materialRequestId={materialRequestId}
+                itemId={item.id}
+                locationId={request.locationId}
+                unit={unit ?? null}
+                requested={request.quantity ?? null}
+                onAdded={(storageUnitId) => {
+                  setIsAddingStock(false);
+                  setChosenBinId(storageUnitId);
+                  setTypedQuantity(null);
+                }}
+                onCancel={() => setIsAddingStock(false)}
+              />
+            ) : (
+              <Button
+                variant="ghost"
+                leftIcon={<LuPlus />}
+                onClick={() => setIsAddingStock(true)}
+              >
+                <Trans>Add stock to a bin</Trans>
+              </Button>
+            ))}
         </VStack>
       </ModalBody>
       <ModalFooter>
+        {canStock && (
+          <CloseWithoutDelivering
+            materialRequestId={materialRequestId}
+            isDisabled={fetcher.isPending}
+            onClosed={onClose}
+          />
+        )}
         <Button variant="secondary" size="lg" onClick={onClose}>
           <Trans>Cancel</Trans>
         </Button>
         <Button
           type="submit"
+          form={formId}
           size="lg"
           isLoading={fetcher.isPending}
           isDisabled={
             fetcher.isPending ||
+            isAddingStock ||
             !request ||
             (!isTracked && (!bin || !(quantity > 0)))
           }
@@ -286,6 +441,160 @@ function DeliverBody({
           {isTracked ? <Trans>Resolve</Trans> : <Trans>Deliver</Trans>}
         </Button>
       </ModalFooter>
+    </>
+  );
+}
+
+/**
+ * Closes the request and moves no stock: the part came from elsewhere, or is
+ * no longer needed.
+ */
+function CloseWithoutDelivering({
+  materialRequestId,
+  isDisabled,
+  onClosed
+}: {
+  materialRequestId: string;
+  isDisabled: boolean;
+  onClosed: () => void;
+}) {
+  const { t } = useLingui();
+  const fetcher = useAction<Result>({
+    onSuccess: (data) => {
+      if (data.success) {
+        toast.success(data.message ?? t`Request closed`);
+        onClosed();
+      } else {
+        toast.error(data.message ?? t`Failed to close the request`);
+      }
+    },
+    onError: (data) =>
+      toast.error(data.message ?? t`Failed to close the request`)
+  });
+  return (
+    <Button
+      variant="ghost"
+      size="lg"
+      className="mr-auto"
+      isLoading={fetcher.isPending}
+      isDisabled={isDisabled || fetcher.isPending}
+      onClick={() =>
+        fetcher.submit(null, {
+          method: "post",
+          action: path.to.lineFeedResolve(materialRequestId)
+        })
+      }
+    >
+      <Trans>Close without delivering</Trans>
+    </Button>
+  );
+}
+
+/**
+ * Books stock of the request's part into a bin at its location (a transfer
+ * that arrived, a count that was wrong), so it can be delivered from there.
+ * Posts the MES inventory adjustment; the delivery's bins read again after it.
+ */
+function AddStock({
+  materialRequestId,
+  itemId,
+  locationId,
+  unit,
+  requested,
+  onAdded,
+  onCancel
+}: {
+  materialRequestId: string;
+  itemId: string;
+  locationId: string;
+  unit: string | null;
+  requested: number | null;
+  onAdded: (storageUnitId: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useLingui();
+  const query = useLoaderQuery<typeof shelvesLoader>(
+    path.to.api.materialRequestShelves(materialRequestId)
+  );
+  const options = useMemo(
+    () =>
+      (query.data?.shelves ?? []).map((shelf) => ({
+        value: shelf.id,
+        label: shelf.name
+      })),
+    [query.data?.shelves]
+  );
+  const [chosenShelfId, setChosenShelfId] = useState<string | null>(null);
+  const shelfId = chosenShelfId ?? query.data?.defaultStorageUnitId ?? null;
+
+  const fetcher = useAction<Result>({
+    onSuccess: (data) => {
+      if (data.success === false) {
+        toast.error(data.message ?? t`Failed to add the stock`);
+      } else if (shelfId) {
+        toast.success(t`Stock added`);
+        onAdded(shelfId);
+      }
+    },
+    onError: (data) => toast.error(data.message ?? t`Failed to add the stock`)
+  });
+
+  return (
+    <ValidatedForm
+      method="post"
+      action={path.to.inventoryAdjustment}
+      validator={inventoryAdjustmentValidator}
+      defaultValues={{
+        itemId,
+        locationId,
+        entryType: "Positive Adjmt.",
+        quantity: requested ?? 1
+      }}
+      fetcher={fetcher}
+      className="w-full rounded-lg border border-border p-3"
+    >
+      <Hidden name="itemId" value={itemId} />
+      <Hidden name="locationId" value={locationId} />
+      <Hidden name="entryType" value="Positive Adjmt." />
+      <VStack spacing={3}>
+        <p className="text-sm text-muted-foreground">
+          <Trans>
+            Stock that came by transfer, or was missing from the count. It is
+            added to the bin, then delivered from there.
+          </Trans>
+        </p>
+        {query.isError ? (
+          <p className="text-sm text-destructive">
+            <Trans>Failed to load the bins. Close this and try again.</Trans>
+          </p>
+        ) : (
+          <Combobox
+            name="storageUnitId"
+            label={t`Bin`}
+            options={options}
+            value={shelfId ?? ""}
+            onChange={(value) => setChosenShelfId(value?.value ?? null)}
+            isLoading={query.isLoading}
+          />
+        )}
+        <Number
+          name="quantity"
+          label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
+          minValue={1}
+        />
+        <div className="flex w-full justify-end gap-2">
+          <Button variant="secondary" onClick={onCancel}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            type="submit"
+            isLoading={fetcher.isPending}
+            isDisabled={fetcher.isPending || !shelfId}
+          >
+            <Trans>Add to bin</Trans>
+          </Button>
+        </div>
+      </VStack>
     </ValidatedForm>
   );
 }

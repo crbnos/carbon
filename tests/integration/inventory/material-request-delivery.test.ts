@@ -8,6 +8,7 @@
 // two brackets from the shelf, which issues them to the operation and closes
 // the request. The brackets are consumed once: at the delivery.
 
+import { dismissMaterialRequest } from "@carbon/database/material-request";
 import {
   type Company,
   createCompany,
@@ -57,7 +58,7 @@ describe("material request delivery", () => {
         )
         .execute();
     });
-    await stockPart(f, 10);
+    await stockPart(f, 10, f.locationId, shelfId);
     reasonId = (
       await f.db
         .insertInto("scrapReason")
@@ -202,6 +203,30 @@ describe("material request delivery", () => {
     expect(request.status).toBe("Open");
   });
 
+  test("a part request closed without a bin moves no stock, and a quantity alone is refused", async () => {
+    const job = await issuedJob("close");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    expect((await deliver(requestId, undefined, 2)).error?.message).toBe(
+      "Choose the bin to deliver from"
+    );
+    expect((await deliver(requestId)).error).toBeNull();
+
+    expect(await onShelf()).toBe(before);
+    expect(await issued(job.materialId)).toBe(3);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["status", "storageUnitId", "deliveredQuantity"])
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect(request).toEqual({
+      status: "Resolved",
+      storageUnitId: null,
+      deliveredQuantity: null
+    });
+  });
+
   test("a note-only request resolves with no stock", async () => {
     const job = await createJob(f, "note");
     const request = await f.db
@@ -226,5 +251,39 @@ describe("material request delivery", () => {
       .where("id", "=", request.id)
       .executeTakeFirstOrThrow();
     expect(resolved).toEqual({ status: "Resolved", storageUnitId: null });
+  });
+  test("a request is dismissed once, keeps its first reason, and is not delivered after", async ({
+    client
+  }) => {
+    const dismiss = (materialRequestId: string, reason: string) =>
+      dismissMaterialRequest(client, {
+        companyId: f.companyId,
+        userId: USER,
+        materialRequestId,
+        reason
+      });
+    const job = await issuedJob("dismiss");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    expect((await dismiss(requestId, "Duplicate")).error).toBeNull();
+    expect((await dismiss(requestId, "Changed my mind")).error).toBe(
+      "A Dismissed material request is final: it cannot move to Dismissed."
+    );
+
+    expect(await onShelf()).toBe(before);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["status", "dismissedReason"])
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect(request).toEqual({
+      status: "Dismissed",
+      dismissedReason: "Duplicate"
+    });
+
+    expect((await deliver(requestId)).data).toMatchObject({
+      alreadyResolved: true
+    });
   });
 });

@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { createMaterialRequest } from "./material-request.ts";
+import {
+  createMaterialRequest,
+  dismissMaterialRequest
+} from "./material-request.ts";
 
 describe("createMaterialRequest", () => {
   it("refuses a request with neither an item nor a note, before any read", async () => {
@@ -43,6 +46,29 @@ describe("createMaterialRequest", () => {
       expect(result).toEqual({
         data: null,
         error: "Ask for a quantity above zero"
+      });
+    }
+  });
+});
+
+describe("dismissMaterialRequest", () => {
+  it("refuses a dismissal with no reason, before any write", async () => {
+    const client = {
+      from() {
+        throw new Error("no query expected");
+      }
+    };
+
+    for (const reason of ["", "   "]) {
+      const result = await dismissMaterialRequest(client as never, {
+        companyId: "company-1",
+        userId: "user-1",
+        materialRequestId: "mreq-1",
+        reason
+      });
+      expect(result).toEqual({
+        data: null,
+        error: "Say why the request is dismissed"
       });
     }
   });

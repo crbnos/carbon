@@ -410,6 +410,12 @@ msgstr "샘플 추가"
 msgid "Add Spare Part"
 msgstr "예비 부품 추가"
 
+msgid "Add stock to a bin"
+msgstr ""
+
+msgid "Add to bin"
+msgstr ""
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "이번 주에 한 작업을 추가한 다음 날짜를 탭하여 시간을 기록하세요."
 
@@ -625,6 +631,9 @@ msgstr "더 크거나 작은 텍스트. 레이아웃은 고정됩니다."
 msgid "Billable"
 msgstr "청구 가능"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Bin to deliver from"
 msgstr ""
 
@@ -806,6 +815,9 @@ msgstr "타임카드에 기록된 시간"
 
 msgid "Close"
 msgstr "닫기"
+
+msgid "Close without delivering"
+msgstr ""
 
 msgid "Code"
 msgstr "코드"
@@ -1058,6 +1070,9 @@ msgstr "폐기"
 msgid "Dismiss"
 msgstr "닫기"
 
+msgid "Dismiss request"
+msgstr ""
+
 msgid "Dispatch not found"
 msgstr "유지보수 지시를 찾을 수 없습니다"
 
@@ -1257,6 +1272,12 @@ msgstr "실패"
 msgid "Failed characteristics"
 msgstr "부적합 특성"
 
+msgid "Failed to add the stock"
+msgstr ""
+
+msgid "Failed to close the request"
+msgstr ""
+
 msgid "Failed to complete inventory adjustment"
 msgstr "재고 조정을 완료하지 못했습니다"
 
@@ -1264,6 +1285,9 @@ msgid "Failed to convert image"
 msgstr "이미지 전환 실패"
 
 msgid "Failed to deliver"
+msgstr ""
+
+msgid "Failed to dismiss the request"
 msgstr ""
 
 msgid "Failed to end operations"
@@ -2274,6 +2298,9 @@ msgstr "메모"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "아직 실패한 항목이 없으므로 단위를 거부하는 사유를 입력하세요. 모든 {0}개 단위가 거부됨 상태로 처리됩니다."
 
+msgid "Nothing is delivered. The request leaves the board."
+msgstr ""
+
 msgid "Nothing matches your search."
 msgstr "검색과 일치하는 항목이 없습니다."
 
@@ -2907,6 +2934,12 @@ msgstr "수리 가능"
 msgid "Replacement"
 msgstr "대체품"
 
+msgid "Request closed"
+msgstr ""
+
+msgid "Request dismissed"
+msgstr ""
+
 msgid "Request material"
 msgstr "자재 요청"
 
@@ -3488,8 +3521,14 @@ msgstr "단계"
 msgid "Steps are missing"
 msgstr "단계가 누락되었습니다"
 
+msgid "Stock added"
+msgstr ""
+
 msgid "Stock at:"
 msgstr "재고 위치:"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr ""
 
 msgid "Storage Unit"
 msgstr "보관 단위"
@@ -4058,6 +4097,9 @@ msgstr "언제"
 
 msgid "Whole batch"
 msgstr "전체 배치"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr ""
 
 msgid "Winding"
 msgstr "지그재그"
