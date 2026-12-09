@@ -219,8 +219,8 @@ const Editor = ({
       items: () => mentionItemsRef.current,
       // Part names have spaces: "@M4 x 8" should keep searching.
       allowSpaces: true,
-      // A part link shows its number and name, which an operator reads whole.
-      chipOverflow: "wrap"
+      // A part link starts with the part number, which must never be cut off.
+      chipWidth: "line"
     });
     // Only depend on mentions existence and char, not items content
     // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration

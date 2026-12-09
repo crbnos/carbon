@@ -288,10 +288,12 @@ export interface CreateMentionExtensionOptions {
    */
   chipComponent?: ComponentType<ReactNodeViewProps>;
   /**
-   * A label too long for the chip: `truncate` (the default) cuts it off with an
-   * ellipsis; `wrap` shows all of it, wrapping across lines like the text around it.
+   * How wide the chip may grow before its label is cut off with an ellipsis:
+   * `compact` (the default) caps it at 14rem; `line` lets it take the whole
+   * line, for a label whose start must always show, such as a part number.
+   * Either way it is one line high.
    */
-  chipOverflow?: "truncate" | "wrap";
+  chipWidth?: "compact" | "line";
 }
 
 /** Color and shape alone, for a chip that lays its own contents out. */
@@ -309,8 +311,8 @@ export const MENTION_CHIP_INVALID_TONE_CLASS =
  */
 export const MENTION_CHIP_CLASS = `inline-block max-w-[14rem] overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
 
-/** The pill for a label shown in full: each line it wraps onto is rounded. */
-const MENTION_CHIP_WRAP_CLASS = `box-decoration-clone ${MENTION_CHIP_TONE_CLASS}`;
+/** The chip for `chipWidth: "line"`: as wide as the line allows, still one line. */
+const MENTION_CHIP_LINE_CLASS = `inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap align-middle ${MENTION_CHIP_TONE_CLASS}`;
 
 /**
  * Creates a configured mention extension for a specific type of mention.
@@ -349,7 +351,7 @@ export function createMentionExtension({
   onActiveChange,
   listComponent,
   chipComponent,
-  chipOverflow = "truncate"
+  chipWidth = "compact"
 }: CreateMentionExtensionOptions) {
   const text = renderLabel
     ? ({ node }: { node: ProseMirrorNode }) =>
@@ -359,7 +361,7 @@ export function createMentionExtension({
   return Mention.configure({
     HTMLAttributes: {
       class:
-        chipOverflow === "wrap" ? MENTION_CHIP_WRAP_CLASS : MENTION_CHIP_CLASS,
+        chipWidth === "line" ? MENTION_CHIP_LINE_CLASS : MENTION_CHIP_CLASS,
       "data-mention-type": name
     },
     suggestion: createMentionSuggestion({
