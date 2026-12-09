@@ -609,6 +609,38 @@ export function batchPropertyFilter(
   return clauses.join(",");
 }
 
+/**
+ * A unit's item. A unit started on a job names the job as its source document,
+ * so the item is `itemId`; a unit written before that column names its item
+ * only as its `Item` source document.
+ */
+export function trackedEntityItemId(entity: {
+  itemId: string | null;
+  sourceDocument: string | null;
+  sourceDocumentId: string | null;
+}): string | null {
+  return (
+    entity.itemId ??
+    (entity.sourceDocument === "Item" ? entity.sourceDocumentId : null)
+  );
+}
+
+/**
+ * The PostgREST `or` filter for the units of the items in an `eq` or `in`
+ * filter on `itemId`, by the same rule as `trackedEntityItemId`. Null for
+ * another operator, which filters the column as it is.
+ */
+export function trackedEntityItemFilter(
+  operator: string,
+  value: string
+): string | null {
+  if (operator !== "eq" && operator !== "in") return null;
+  const ids = (operator === "in" ? value.split(",") : [value])
+    .map(postgrestValue)
+    .join(",");
+  return `itemId.in.(${ids}),and(itemId.is.null,sourceDocument.eq.Item,sourceDocumentId.in.(${ids}))`;
+}
+
 /** The flash after a shipment is made or rebuilt: lines left off are named on its second line. */
 export function shipmentLinesFlash(warnings: string[], message?: string) {
   return warnings.length > 0
