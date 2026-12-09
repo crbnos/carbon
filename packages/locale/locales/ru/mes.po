@@ -1341,9 +1341,6 @@ msgstr "Не удалось записать средство измерения
 msgid "Failed to register passkey"
 msgstr "Не удалось зарегистрировать ключ доступа"
 
-msgid "Failed to resolve request"
-msgstr "Не удалось обработать запрос"
-
 msgid "Failed to save measurement"
 msgstr "Не удалось сохранить измерение"
 

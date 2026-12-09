@@ -1341,9 +1341,6 @@ msgstr "无法记录量具"
 msgid "Failed to register passkey"
 msgstr "注册通行密钥失败"
 
-msgid "Failed to resolve request"
-msgstr "无法处理请求"
-
 msgid "Failed to save measurement"
 msgstr "无法保存测量"
 

@@ -1341,9 +1341,6 @@ msgstr "Ölçüm aleti kaydedilemedi"
 msgid "Failed to register passkey"
 msgstr "Geçiş anahtarı kaydedilemedi"
 
-msgid "Failed to resolve request"
-msgstr "İstek çözümlenemedi"
-
 msgid "Failed to save measurement"
 msgstr "Ölçüm kaydedilemedi"
 

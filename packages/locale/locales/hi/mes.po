@@ -1341,9 +1341,6 @@ msgstr "गेज रिकॉर्ड करने में विफल"
 msgid "Failed to register passkey"
 msgstr "पासकी पंजीकृत करने में विफल"
 
-msgid "Failed to resolve request"
-msgstr "अनुरोध हल करने में विफल"
-
 msgid "Failed to save measurement"
 msgstr "माप को सहेजने में विफल"
 

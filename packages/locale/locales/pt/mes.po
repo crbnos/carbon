@@ -1341,9 +1341,6 @@ msgstr "Falha ao registar instrumento de medição"
 msgid "Failed to register passkey"
 msgstr "Falha ao registrar chave de acesso"
 
-msgid "Failed to resolve request"
-msgstr "Falha ao resolver a solicitação"
-
 msgid "Failed to save measurement"
 msgstr "Falha ao salvar medição"
 

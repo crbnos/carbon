@@ -1341,9 +1341,6 @@ msgstr "Prüfmittel konnte nicht aufgezeichnet werden"
 msgid "Failed to register passkey"
 msgstr "Fehler beim Registrieren des Passkey"
 
-msgid "Failed to resolve request"
-msgstr "Anfrage konnte nicht verarbeitet werden"
-
 msgid "Failed to save measurement"
 msgstr "Messung konnte nicht gespeichert werden"
 

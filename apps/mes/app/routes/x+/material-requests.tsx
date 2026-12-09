@@ -25,7 +25,10 @@ import Avatar from "#/components/Avatar";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import {
+  ResolveMaterialRequestButton,
+  useMaterialRequestToasts
+} from "#/components/ResolveMaterialRequestButton";
 import { userContext } from "#/context";
 import type {
   ClosedMaterialRequest,
@@ -116,6 +119,8 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 }
 
 export default function MaterialRequestsRoute() {
+  // The page outlives the cards of requests that close.
+  useMaterialRequestToasts();
   const { status, requests, bins, history, loadFailed, noLocation } =
     useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();

@@ -34,7 +34,10 @@ import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
+import {
+  ResolveMaterialRequestButton,
+  useMaterialRequestToasts
+} from "#/components/ResolveMaterialRequestButton";
 import SearchFilter from "#/components/SearchFilter";
 import { userContext } from "#/context";
 import { useRealtimeRevalidator, useUser } from "#/hooks";
@@ -162,6 +165,8 @@ function useNeedLabels(): Record<LaneNeed, string> {
 }
 
 export default function LineFeedRoute() {
+  // The page outlives the cards of requests that close.
+  useMaterialRequestToasts();
   const {
     lanes,
     flow,

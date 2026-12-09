@@ -1341,9 +1341,6 @@ msgstr "測定器の記録に失敗しました"
 msgid "Failed to register passkey"
 msgstr "パスキーの登録に失敗しました"
 
-msgid "Failed to resolve request"
-msgstr "リクエストを処理できませんでした"
-
 msgid "Failed to save measurement"
 msgstr "測定の保存に失敗しました"
 

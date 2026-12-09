@@ -1341,9 +1341,6 @@ msgstr "Failed to record gauge"
 msgid "Failed to register passkey"
 msgstr "Failed to register passkey"
 
-msgid "Failed to resolve request"
-msgstr "Failed to resolve request"
-
 msgid "Failed to save measurement"
 msgstr "Failed to save measurement"
 

@@ -9,7 +9,7 @@ import {
   NumberControlled,
   ValidatedForm
 } from "@carbon/form";
-import { useAction, useLoaderQuery } from "@carbon/query";
+import { actionOutcome, useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
   cn,
@@ -27,7 +27,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   LuCheck,
   LuPackageCheck,
@@ -35,6 +35,7 @@ import {
   LuScanLine,
   LuX
 } from "react-icons/lu";
+import { useFetcher } from "react-router";
 import type { loader as deliveryLoader } from "#/routes/api+/material-request.$materialRequestId.delivery";
 import type { loader as shelvesLoader } from "#/routes/api+/material-request.$materialRequestId.shelves";
 import { inventoryAdjustmentValidator } from "#/services/inventory.service";
@@ -46,6 +47,63 @@ import {
 import { path } from "#/utils/path";
 
 type Result = { success: boolean; message?: string };
+
+/**
+ * The fetchers a request's actions submit through. A request that closes
+ * leaves the board and unmounts its card, dialog and all, before its answer
+ * arrives, so the page reads the answer by key (`useMaterialRequestToasts`).
+ */
+const ACTION_KEYS = {
+  deliver: "material-request-deliver",
+  close: "material-request-close",
+  dismiss: "material-request-dismiss"
+} as const;
+
+/**
+ * Toasts the answers to a page's material request actions. Call it once in
+ * each page that shows `ResolveMaterialRequestButton`: the page outlives the
+ * cards whose requests close.
+ */
+export function useMaterialRequestToasts() {
+  const { t } = useLingui();
+  useAnswers(ACTION_KEYS.deliver, (data, ok) =>
+    ok
+      ? toast.success(data.message ?? t`Delivered`)
+      : toast.error(data.message ?? t`Failed to deliver`)
+  );
+  useAnswers(ACTION_KEYS.close, (data, ok) =>
+    ok
+      ? toast.success(data.message ?? t`Request closed`)
+      : toast.error(data.message ?? t`Failed to close the request`)
+  );
+  useAnswers(ACTION_KEYS.dismiss, (data, ok) =>
+    ok
+      ? toast.success(data.message ?? t`Request dismissed`)
+      : toast.error(data.message ?? t`Failed to dismiss the request`)
+  );
+}
+
+/**
+ * Calls `onAnswer` once for each answer the keyed fetcher gets, wherever it
+ * was submitted, as `useAction` judges it; field errors are the form's to
+ * show. Each answer is a new object, so a new identity is a new answer; the
+ * one already there when the page mounts is not.
+ */
+function useAnswers(
+  key: string,
+  onAnswer: (data: Result, ok: boolean) => void
+) {
+  const { data } = useFetcher<Result>({ key });
+  const shown = useRef(data);
+  const latest = useRef(onAnswer);
+  latest.current = onAnswer;
+  useEffect(() => {
+    if (data === shown.current) return;
+    shown.current = data;
+    const outcome = actionOutcome(data);
+    if (outcome) latest.current(data as Result, outcome === "success");
+  }, [data]);
+}
 
 /**
  * A request's actions on the boards. A request for a part opens the delivery:
@@ -135,17 +193,10 @@ function DismissBody({
 }) {
   const { t } = useLingui();
   const [reason, setReason] = useState("");
+  // The page toasts the answer (`useMaterialRequestToasts`).
   const fetcher = useAction<Result>({
-    onSuccess: (data) => {
-      if (data.success) {
-        toast.success(data.message ?? t`Request dismissed`);
-        onClose();
-      } else {
-        toast.error(data.message ?? t`Failed to dismiss the request`);
-      }
-    },
-    onError: (data) =>
-      toast.error(data.message ?? t`Failed to dismiss the request`)
+    key: ACTION_KEYS.dismiss,
+    onSuccess: (data) => data.success && onClose()
   });
   return (
     <fetcher.Form
@@ -192,28 +243,22 @@ function CloseRequestButton({
 }: {
   materialRequestId: string;
 }) {
-  const { t } = useLingui();
+  const action = path.to.lineFeedResolve(materialRequestId);
+  // Shared by every card, so it is busy only for its own request. The page
+  // toasts the answer (`useMaterialRequestToasts`).
   const fetcher = useAction<Result>({
-    onSuccess: (data) => {
-      if (!data.success) {
-        toast.error(data.message ?? t`Failed to resolve request`);
-      }
-    },
-    onError: (data) => toast.error(data.message ?? t`Failed to resolve request`)
+    key: ACTION_KEYS.close
   });
+  const isPending = fetcher.isPending && fetcher.formAction === action;
   return (
-    <fetcher.Form
-      method="post"
-      action={path.to.lineFeedResolve(materialRequestId)}
-      className="flex-1"
-    >
+    <fetcher.Form method="post" action={action} className="flex-1">
       <Button
         type="submit"
         variant="secondary"
         size="lg"
         leftIcon={<LuCheck />}
-        isLoading={fetcher.isPending}
-        isDisabled={fetcher.isPending}
+        isLoading={isPending}
+        isDisabled={isPending}
         className="w-full"
       >
         <Trans>Resolve</Trans>
@@ -268,16 +313,10 @@ function DeliverBody({
     onUnrecognized: () => toast.error(t`That bin does not hold this part`)
   });
 
+  // The page toasts the answer (`useMaterialRequestToasts`).
   const fetcher = useAction<Result>({
-    onSuccess: (data) => {
-      if (data.success) {
-        toast.success(data.message ?? t`Delivered`);
-        onClose();
-      } else {
-        toast.error(data.message ?? t`Failed to deliver`);
-      }
-    },
-    onError: (data) => toast.error(data.message ?? t`Failed to deliver`)
+    key: ACTION_KEYS.deliver,
+    onSuccess: (data) => data.success && onClose()
   });
 
   const item = request?.item;
@@ -462,18 +501,10 @@ function CloseWithoutDelivering({
   isDisabled: boolean;
   onClosed: () => void;
 }) {
-  const { t } = useLingui();
+  // The page toasts the answer (`useMaterialRequestToasts`).
   const fetcher = useAction<Result>({
-    onSuccess: (data) => {
-      if (data.success) {
-        toast.success(data.message ?? t`Request closed`);
-        onClosed();
-      } else {
-        toast.error(data.message ?? t`Failed to close the request`);
-      }
-    },
-    onError: (data) =>
-      toast.error(data.message ?? t`Failed to close the request`)
+    key: ACTION_KEYS.close,
+    onSuccess: (data) => data.success && onClosed()
   });
   return (
     <Button

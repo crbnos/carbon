@@ -1341,9 +1341,6 @@ msgstr "계측기 기록 실패"
 msgid "Failed to register passkey"
 msgstr "패스키 등록에 실패했습니다."
 
-msgid "Failed to resolve request"
-msgstr "요청을 처리하지 못했습니다"
-
 msgid "Failed to save measurement"
 msgstr "측정값 저장 실패"
 
