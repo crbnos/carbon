@@ -325,7 +325,7 @@ export default function MaintenanceDetailRoute() {
       action={path.to.maintenanceEvent}
       validator={eventValidator}
       fetcher={fetcher}
-      className="h-full shrink-0"
+      className="flex shrink-0"
       defaultValues={{
         action: isWorking ? "End" : "Start",
         dispatchId: dispatch.id,
@@ -364,7 +364,6 @@ export default function MaintenanceDetailRoute() {
         onTabChange={setTab}
         chips={
           <>
-            <MaintenanceStatus status={dispatch.status} />
             <WorkRecordChip icon={<LuFactory />} className="md:hidden">
               {dispatch.workCenter?.name ?? t`Unknown`}
             </WorkRecordChip>
@@ -395,6 +394,7 @@ export default function MaintenanceDetailRoute() {
           </>
         }
         title={dispatch.workCenter?.name}
+        status={<MaintenanceStatus status={dispatch.status} />}
         actions={completeAction}
         clock={clock}
         bottomBar={

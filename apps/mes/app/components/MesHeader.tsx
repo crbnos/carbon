@@ -2,108 +2,115 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ClientOnly,
-  cn,
-  SidebarTrigger,
-  useMode,
-  useViewport
-} from "@carbon/react";
+import { ClientOnly, cn, SidebarTrigger, useViewport } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps, ReactNode } from "react";
 import { forwardRef, useId } from "react";
 import { LuChevronLeft, LuPause, LuPlay } from "react-icons/lu";
 import { Link } from "react-router";
-import { useUser } from "#/hooks";
 import { useElapsedSince } from "#/hooks/useEventTotals";
 import { formatClock } from "#/utils/eventTime";
 import { useMesBottomBar } from "./MesBottomBar";
 
 /**
  * The md+ header of every MES work screen (operation, assembly, inspection,
- * dispatch, service): full-height segments divided by borders — sidebar,
- * back, logo, title — then the screen's actions and timers at the right.
+ * dispatch, service). Three zones, left to right:
+ *   - where you are: the sidebar, a quiet back link, the record's id over
+ *     what it is (item, operation, customer);
+ *   - its state: the timers, beside the identity, read as "on this, for
+ *     this long";
+ *   - what you can do: quiet secondary actions, ⋮, and the one filled
+ *     finishing action last — away from the timer, the most-pressed control.
  * Phones render `MesAppBar` instead.
  */
 export function MesHeader({
   title,
-  details,
+  subtitle,
+  badges,
   back,
-  showLogo = true,
+  timers,
   children
 }: {
   title: ReactNode;
-  /** After the title: the item, the operation, status badges. */
-  details?: ReactNode;
+  /** What the record is: item, operation, work center, customer. */
+  subtitle?: ReactNode;
+  /** Status and markers, beside the title. */
+  badges?: ReactNode;
   back?: { to: string; label: ReactNode };
-  showLogo?: boolean;
-  /** `MesHeaderAction`s and `MesHeaderTimer`s. */
+  /** `MesHeaderTimer`s / `MesHeaderClock`s. */
+  timers?: ReactNode;
+  /** `MesHeaderAction`s: secondary first, the `complete` one last. */
   children?: ReactNode;
 }) {
   const { isPhone } = useViewport();
-  const user = useUser();
-  const mode = useMode();
   if (isPhone) return null;
 
-  const logo =
-    mode === "dark" ? user.company.logoDarkIcon : user.company.logoLightIcon;
-
   return (
-    <header className="flex h-[52px] shrink-0 items-center border-b border-border bg-card max-md:hidden">
-      <SidebarTrigger className="h-full w-auto shrink-0 rounded-none border-r border-border px-2 hover:bg-accent md:px-4" />
-      {back ? (
-        <Link
-          to={back.to}
-          className="flex h-full shrink-0 items-center gap-1 border-r border-border px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <LuChevronLeft className="size-4" />
-          <span className="hidden xl:inline">{back.label}</span>
-        </Link>
-      ) : null}
-      {showLogo && logo ? (
-        <div className="hidden h-full shrink-0 items-center border-r border-border px-4 2xl:flex">
-          <img
-            src={logo}
-            alt={`${user.company.name} logo`}
-            className="h-7 w-auto max-w-[140px] object-contain"
-          />
-        </div>
-      ) : null}
-      <div className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 md:px-5">
-        <h1 className="shrink-0 text-sm font-semibold">{title}</h1>
-        {details}
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-3 lg:px-4">
+      <div className="flex shrink-0 items-center gap-1">
+        <SidebarTrigger className="size-9" />
+        {back ? (
+          <Link
+            to={back.to}
+            className="flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <LuChevronLeft className="size-4" />
+            <span className="hidden xl:inline">{back.label}</span>
+          </Link>
+        ) : null}
       </div>
+      <div aria-hidden className="h-8 w-px shrink-0 bg-border" />
+
+      <div className="flex min-w-0 flex-col justify-center">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-base font-semibold leading-tight tracking-tight">
+            {title}
+          </h1>
+          {badges}
+        </div>
+        {subtitle ? (
+          <p className="truncate text-xs leading-snug text-muted-foreground">
+            {subtitle}
+          </p>
+        ) : null}
+      </div>
+
+      {timers ? (
+        <div className="ml-2 flex shrink-0 items-center gap-2">{timers}</div>
+      ) : null}
+
       <div className="flex-1" />
-      {children}
+      {children ? (
+        <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+      ) : null}
     </header>
   );
 }
 
-/** A `·`-separated detail after the header title; hidden where space is short. */
-export function MesHeaderDetail({ children }: { children: ReactNode }) {
-  if (!children) return null;
-  return (
-    <>
-      <span className="hidden text-muted-foreground lg:inline">·</span>
-      <span className="hidden truncate text-sm text-foreground/90 lg:inline">
-        {children}
-      </span>
-    </>
-  );
+/** "item · operation": the parts given, in order. */
+export function joinDetails(...parts: (string | null | undefined)[]) {
+  return parts.filter(Boolean).join(" · ");
 }
 
 const actionTone = {
-  default: "hover:bg-accent",
-  // The screen's finishing action: the one filled segment besides the timer.
+  default: "text-foreground/80 hover:bg-accent hover:text-foreground",
+  // The screen's finishing action: the one filled green control.
   complete:
-    "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700",
-  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  danger: "text-red-600 hover:bg-accent dark:text-red-400",
-  warning: "text-amber-600 hover:bg-accent dark:text-amber-400",
-  success: "text-emerald-600 hover:bg-accent dark:text-emerald-400"
+    "bg-emerald-600 px-4 text-white shadow-sm hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500",
+  primary:
+    "bg-primary px-4 text-primary-foreground shadow-sm hover:bg-primary/90",
+  danger:
+    "text-red-600 hover:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/15",
+  warning:
+    "text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
+  success:
+    "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
 } as const;
 
-/** A full-height header segment: icon and label, divided by a left border. */
+/**
+ * A header action: a 40px rounded control, an icon and a label. Without a
+ * label it is a square icon button (give it an aria-label).
+ */
 export const MesHeaderAction = forwardRef<
   HTMLButtonElement,
   ComponentProps<"button"> & {
@@ -117,8 +124,9 @@ export const MesHeaderAction = forwardRef<
     type="button"
     {...props}
     className={cn(
-      "flex h-full shrink-0 items-center justify-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 max-md:min-w-11 md:gap-2 md:px-4 [&>svg]:size-4 [&>svg]:shrink-0",
+      "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
       actionTone[tone],
+      !children && "w-10 px-0",
       className
     )}
   >
@@ -129,10 +137,10 @@ export const MesHeaderAction = forwardRef<
 MesHeaderAction.displayName = "MesHeaderAction";
 
 /**
- * A work-type timer as a header segment: the elapsed time is the start/pause
- * button. Idle it is quiet, with a green play glyph, so it never reads as the
- * green finishing action beside it; running it is solid red with a live dot.
- * Callers own the form it submits.
+ * A work-type timer: a clock pill that is its own start/pause button. Idle
+ * it is neutral with a green play disc; running it is tinted red with a
+ * pause disc and a live dot, so the one filled green control on the bar
+ * stays the finishing action. Callers own the form it submits.
  */
 export const MesHeaderTimer = forwardRef<
   HTMLButtonElement,
@@ -154,22 +162,34 @@ export const MesHeaderTimer = forwardRef<
       // The elapsed time, which the label above replaces as the name.
       aria-describedby={elapsedId}
       className={cn(
-        "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] max-md:min-w-11 max-md:justify-center md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
+        "group inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full border py-1 pl-1 pr-4 transition-[background-color,border-color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 max-md:mr-1.5 max-md:pr-3",
         active
-          ? "bg-red-500 text-white hover:bg-red-600"
-          : "text-foreground hover:bg-accent [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400",
+          ? "border-red-500/30 bg-red-500/10 text-red-700 hover:bg-red-500/15 dark:text-red-300"
+          : "border-border bg-card text-foreground hover:bg-accent",
         className
       )}
       {...props}
     >
-      {active ? (
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors",
+          active
+            ? "bg-red-500 group-hover:bg-red-600"
+            : "bg-emerald-600 group-hover:bg-emerald-700"
+        )}
+      >
+        {active ? (
+          <LuPause className="size-3.5 fill-current" />
+        ) : (
+          <LuPlay className="ml-0.5 size-3.5 fill-current" />
+        )}
+      </span>
+      <span className="flex flex-col items-start leading-none">
         <span
-          aria-hidden
-          className="size-1.5 shrink-0 animate-pulse rounded-full bg-white max-md:hidden"
-        />
-      ) : null}
-      <span className="flex flex-col items-end leading-none">
-        <span id={elapsedId} className="text-sm font-medium tabular-nums">
+          id={elapsedId}
+          className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums"
+        >
           {/* The clock moves between the server render and hydration, so the
               elapsed time is only rendered in the browser. */}
           <ClientOnly fallback={formatClock(0)}>
@@ -179,11 +199,13 @@ export const MesHeaderTimer = forwardRef<
             {active ? t`, running` : t`, not running`}
           </span>
         </span>
-        <span className="text-[0.5625rem] uppercase tracking-wider opacity-80 max-md:text-xs">
+        <span className="mt-0.5 flex items-center gap-1 text-[0.625rem] font-medium uppercase tracking-wider opacity-70">
+          {active ? (
+            <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
+          ) : null}
           {label}
         </span>
       </span>
-      {active ? <LuPause className="size-4" /> : <LuPlay className="size-4" />}
     </button>
   );
 });

@@ -594,7 +594,6 @@ export default function ServiceJobRoute() {
         onTabChange={setTab}
         chips={
           <>
-            <ServiceJobStatus status={job.status} />
             <WorkRecordChip icon={<LuSquareUser />} className="md:hidden">
               {job.customer?.name}
             </WorkRecordChip>
@@ -635,6 +634,7 @@ export default function ServiceJobRoute() {
           </DropdownMenuItem>
         }
         title={job.customer?.name}
+        status={<ServiceJobStatus status={job.status} />}
         actions={
           isLocked ? null : (
             <MesHeaderAction

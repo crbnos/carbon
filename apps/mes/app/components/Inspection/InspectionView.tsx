@@ -444,28 +444,29 @@ export function InspectionView({
             <ReworkBadge correctionName={correctionName} />
           ) : null
         }
+        timers={workTypes.map((wt) => (
+          <TimerControl
+            key={wt}
+            operationId={operationId}
+            workCenterId={operation.workCenterId ?? undefined}
+            events={events}
+            openEvent={openEventForWorkType(wt)}
+            workType={wt}
+            startDisabled={abilityBlocked || !!maintenanceBlock}
+          />
+        ))}
       >
         {canAddSample && !isLocked ? (
           <MesHeaderAction
             icon={<LuScan />}
             onClick={scannerDisclosure.onOpen}
             className={cn(
-              "hidden lg:flex",
+              "hidden lg:inline-flex",
               !allSamplesLoaded && "text-primary"
             )}
           >
             <Trans>Add Sample</Trans>
           </MesHeaderAction>
-        ) : null}
-        {showCompletePassed ? (
-          <CompletePassedButton
-            inspectionId={inspection.id}
-            operationId={operationId}
-            accepted={lotClosed && inspection.status === "Passed"}
-            count={completablePassed}
-            eventIds={eventIds}
-            gridBusy={gridBusy}
-          />
         ) : null}
         <MesHeaderAction
           tone="danger"
@@ -511,17 +512,16 @@ export function InspectionView({
           onClick={actionsSheet.onOpen}
         />
 
-        {workTypes.map((wt) => (
-          <TimerControl
-            key={wt}
+        {showCompletePassed ? (
+          <CompletePassedButton
+            inspectionId={inspection.id}
             operationId={operationId}
-            workCenterId={operation.workCenterId ?? undefined}
-            events={events}
-            openEvent={openEventForWorkType(wt)}
-            workType={wt}
-            startDisabled={abilityBlocked || !!maintenanceBlock}
+            accepted={lotClosed && inspection.status === "Passed"}
+            count={completablePassed}
+            eventIds={eventIds}
+            gridBusy={gridBusy}
           />
-        ))}
+        ) : null}
       </InspectionLotHeader>
 
       {abilityWarning && (
@@ -920,7 +920,7 @@ function CompletePassedButton({
     <fetcher.Form
       method="post"
       action={path.to.inspectionCompletePassed(inspectionId)}
-      className="h-full shrink-0"
+      className="flex shrink-0"
     >
       <input type="hidden" name="operationId" value={operationId} />
       <EventIdInputs eventIds={eventIds} />
@@ -1209,7 +1209,7 @@ function TimerControl({
     <fetcher.Form
       method="post"
       action={path.to.productionEvent}
-      className="h-full shrink-0"
+      className="flex shrink-0"
     >
       <input type="hidden" name="jobOperationId" value={operationId} />
       <input type="hidden" name="type" value={workType} />

@@ -172,7 +172,7 @@ import {
   MesBottomBar,
   MesHeader,
   MesHeaderAction,
-  MesHeaderDetail
+  joinDetails
 } from "../MesHeader";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
@@ -1373,15 +1373,19 @@ export const JobOperation = ({
                 ? batch.readableId
                 : operation.jobReadableId
             }
+            subtitle={joinDetails(
+              operation.itemReadableId,
+              operation.description
+            )}
             back={origin}
-            details={
-              <MesHeaderDetail>
-                {[operation.itemReadableId, operation.description]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </MesHeaderDetail>
-            }
+            timers={renderTimers()}
           >
+            <MesHeaderAction
+              aria-label={t`More actions`}
+              title={t`More actions`}
+              icon={<LuEllipsisVertical />}
+              onClick={openActionsSheet}
+            />
             {canPickUnit && (
               <MesHeaderAction
                 tone="primary"
@@ -1400,13 +1404,6 @@ export const JobOperation = ({
             >
               {logCompletedLabel}
             </MesHeaderAction>
-            <MesHeaderAction
-              aria-label={t`More actions`}
-              title={t`More actions`}
-              icon={<LuEllipsisVertical />}
-              onClick={openActionsSheet}
-            />
-            {renderTimers()}
           </MesHeader>
           {/* What is running, for assistive tech: the header timers name
               their type and time, but not as one live status. */}

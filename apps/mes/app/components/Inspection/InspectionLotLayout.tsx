@@ -16,7 +16,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
-import { MesHeader, MesHeaderDetail } from "#/components/MesHeader";
+import { joinDetails, MesHeader } from "#/components/MesHeader";
 import { useUser } from "#/hooks";
 import type {
   InspectionGauge,
@@ -47,6 +47,7 @@ export function InspectionLotHeader({
   detail,
   badge,
   back,
+  timers,
   children
 }: {
   inspection: InspectionLot;
@@ -56,23 +57,24 @@ export function InspectionLotHeader({
   /** Marks the operation itself, e.g. a rework or correction. */
   badge?: ReactNode;
   back?: { to: string; label: ReactNode };
+  timers?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <MesHeader
       title={inspection.inspectionId}
-      back={back}
-      details={
+      subtitle={joinDetails(itemLabel, detail)}
+      badges={
         <>
-          {/* The lot number and status never give way to the actions. */}
-          <Badge variant={lot.statusVariant} className="shrink-0 max-lg:hidden">
+          {/* The lot's status never gives way to the actions. */}
+          <Badge variant={lot.statusVariant} className="shrink-0">
             {lot.statusLabel}
           </Badge>
-          <MesHeaderDetail>{itemLabel}</MesHeaderDetail>
-          <MesHeaderDetail>{detail}</MesHeaderDetail>
           {badge}
         </>
       }
+      back={back}
+      timers={timers}
     >
       {children}
     </MesHeader>
@@ -99,7 +101,7 @@ export function InspectionLotMetaBar({
 }) {
   return (
     <div className="flex h-9 shrink-0 items-center gap-3 overflow-x-auto bg-card border-b border-border px-5 scrollbar-hide max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-1.5">
-      <Badge variant={lot.statusVariant} className="shrink-0 lg:hidden">
+      <Badge variant={lot.statusVariant} className="shrink-0 md:hidden">
         {lot.statusLabel}
       </Badge>
       {badges}

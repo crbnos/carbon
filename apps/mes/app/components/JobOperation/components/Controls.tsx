@@ -175,7 +175,7 @@ export function StartStopButton({
   return (
     <ValidatedForm
       id={`${startStopFormId}-${eventType}`}
-      className="h-full shrink-0"
+      className="flex shrink-0"
       action={path.to.productionEvent}
       method="post"
       validator={productionEventValidator}

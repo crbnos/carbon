@@ -26,8 +26,7 @@ import { MesAppBar } from "#/components/MesAppBar";
 import {
   MesBottomBar,
   MesHeader,
-  MesHeaderAction,
-  MesHeaderDetail
+  MesHeaderAction
 } from "#/components/MesHeader";
 
 /**
@@ -40,6 +39,7 @@ import {
 export function WorkRecordShell({
   recordId,
   title,
+  status,
   back,
   tabs,
   tab,
@@ -54,6 +54,8 @@ export function WorkRecordShell({
   recordId: string;
   /** What is being worked on, after the record id in the header. */
   title?: ReactNode;
+  /** The record's status badge: in the header from md, else first chip. */
+  status?: ReactNode;
   back: { to: string; label: ReactNode };
   tabs: { value: string; label: ReactNode; disabled?: boolean }[];
   tab: string;
@@ -103,12 +105,13 @@ export function WorkRecordShell({
       />
       <MesHeader
         title={recordId}
+        subtitle={title}
+        badges={status}
         back={back}
-        details={<MesHeaderDetail>{title}</MesHeaderDetail>}
+        timers={clock}
       >
-        {actions}
         {menuButton}
-        {clock}
+        {actions}
       </MesHeader>
 
       <div className="flex min-h-9 w-full min-w-0 shrink-0 items-center gap-x-4 gap-y-1 border-b border-border bg-card px-4 py-1.5 max-md:flex-wrap lg:px-5">
@@ -127,6 +130,7 @@ export function WorkRecordShell({
           ))}
         </TabsList>
         <HStack className="flex min-w-0 flex-1 items-center justify-start gap-3 overflow-x-auto scrollbar-hide scroll-fade-x md:justify-end [&>*]:shrink-0 max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none">
+          {status ? <span className="md:hidden">{status}</span> : null}
           {chips}
         </HStack>
       </div>

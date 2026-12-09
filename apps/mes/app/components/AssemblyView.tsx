@@ -124,8 +124,8 @@ import {
   completeButtonClass,
   MesHeader,
   MesHeaderAction,
-  MesHeaderDetail,
-  MesHeaderTimer
+  MesHeaderTimer,
+  joinDetails
 } from "#/components/MesHeader";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
@@ -1976,54 +1976,29 @@ export function AssemblyView({
   });
 
   // The header's actions; the md+ header and the phone app bar share them.
-  const headerActions = (
-    <>
-      {canPickUnit ? (
-        <MesHeaderAction
-          tone="primary"
-          icon={<LuBarcode />}
-          onClick={workUnit.askForUnit}
-          className="max-md:hidden"
-        >
-          <Trans>Select a unit</Trans>
-        </MesHeaderAction>
-      ) : null}
-      {/* Phones: Complete sits in the bottom action bar instead. */}
-      {operation ? (
-        <MesHeaderAction
-          tone="complete"
-          icon={<LuCheck />}
-          disabled={abilityBlocked || writesBlocked}
-          onClick={completeModal.onOpen}
-          className="max-md:hidden"
-        >
-          <Trans>Complete</Trans>
-        </MesHeaderAction>
-      ) : null}
-      {operation ? (
-        <MesHeaderAction
-          aria-label={t`More actions`}
-          icon={<LuEllipsisVertical />}
-          onClick={actionsSheet.onOpen}
+  // One timer per work type the operation uses: the header and the phone
+  // app bar mount one of them at a time.
+  const headerTimers = operation
+    ? headerWorkTypes.map((wt) => (
+        <TimerControl
+          key={wt}
+          operation={operation}
+          events={events}
+          openEvent={openEventForWorkType(wt)}
+          workType={wt}
+          trackedEntityId={isTracked ? workEntity?.id : undefined}
+          unitIndex={activeIndex}
+          startDisabled={abilityBlocked || !!maintenanceBlock}
         />
-      ) : null}
-
-      {operation
-        ? headerWorkTypes.map((wt) => (
-            <TimerControl
-              key={wt}
-              operation={operation}
-              events={events}
-              openEvent={openEventForWorkType(wt)}
-              workType={wt}
-              trackedEntityId={isTracked ? workEntity?.id : undefined}
-              unitIndex={activeIndex}
-              startDisabled={abilityBlocked || !!maintenanceBlock}
-            />
-          ))
-        : null}
-    </>
-  );
+      ))
+    : null;
+  const moreActions = operation ? (
+    <MesHeaderAction
+      aria-label={t`More actions`}
+      icon={<LuEllipsisVertical />}
+      onClick={actionsSheet.onOpen}
+    />
+  ) : null;
 
   return (
     <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
@@ -2034,25 +2009,34 @@ export function AssemblyView({
         }
         subtitle={origin.label}
         back={{ to: origin.to }}
-        actions={headerActions}
+        actions={
+          <>
+            {moreActions}
+            {headerTimers}
+          </>
+        }
       />
       {/* Phones use the app bar above; one header mounts so its timers do too. */}
       <MesHeader
-        title={job?.itemReadableIdWithRevision ?? "—"}
-        back={origin}
-        details={
-          <>
-            <MesHeaderDetail>{operation?.description}</MesHeaderDetail>
-            {operation?.reworkId ? (
-              <ReworkBadge correctionName={correctionName} />
-            ) : null}
-          </>
+        title={
+          operation?.jobReadableId ?? job?.itemReadableIdWithRevision ?? "—"
         }
+        subtitle={joinDetails(
+          job?.itemReadableIdWithRevision,
+          operation?.description
+        )}
+        badges={
+          operation?.reworkId ? (
+            <ReworkBadge correctionName={correctionName} />
+          ) : null
+        }
+        back={origin}
+        timers={headerTimers}
       >
         <MesHeaderAction
           icon={<LuFlag />}
           onClick={qualityModal.onOpen}
-          className="hidden lg:flex"
+          className="hidden xl:inline-flex"
         >
           <Trans>Flag issue</Trans>
         </MesHeaderAction>
@@ -2061,12 +2045,31 @@ export function AssemblyView({
             icon={<LuPackageX />}
             disabled={abilityBlocked}
             onClick={() => scrapParts.open()}
-            className="hidden lg:flex"
+            className="hidden xl:inline-flex"
           >
             <Trans>Scrap parts</Trans>
           </MesHeaderAction>
         ) : null}
-        {headerActions}
+        {moreActions}
+        {canPickUnit ? (
+          <MesHeaderAction
+            tone="primary"
+            icon={<LuBarcode />}
+            onClick={workUnit.askForUnit}
+          >
+            <Trans>Select a unit</Trans>
+          </MesHeaderAction>
+        ) : null}
+        {operation ? (
+          <MesHeaderAction
+            tone="complete"
+            icon={<LuCheck />}
+            disabled={abilityBlocked || writesBlocked}
+            onClick={completeModal.onOpen}
+          >
+            <Trans>Complete</Trans>
+          </MesHeaderAction>
+        ) : null}
       </MesHeader>
 
       {renderStepsBar("max-md:hidden")}
@@ -3318,7 +3321,7 @@ function TimerControl({
     <fetcher.Form
       method="post"
       action={path.to.productionEvent}
-      className="h-full shrink-0"
+      className="flex shrink-0"
     >
       <input type="hidden" name="jobOperationId" value={operation.id} />
       <input type="hidden" name="type" value={workType} />
