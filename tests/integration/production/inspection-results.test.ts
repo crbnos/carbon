@@ -566,6 +566,39 @@ test("results read back across jobs by step key and serial, a page at a time", a
   expect(bySerial.data?.data).toHaveLength(1);
 });
 
+test("results stamped to the microsecond page one at a time without repeating", async ({
+  as,
+  company
+}) => {
+  await seatingStep(company, { ...SEATING, files: [] });
+  const caller = as.apiKey({ "production.jobs": ["view", "create", "update"] });
+  // What a Python station's datetime.isoformat() sends.
+  for (const [position, at] of [
+    ["1", "2026-12-01T10:00:00.123456+00:00"],
+    ["2", "2026-12-01T10:00:00.456789+00:00"]
+  ] as const) {
+    await recordInspectionResult(caller, {
+      ...fire("SN-001", position),
+      verdict: "Pass",
+      occurredAt: at
+    } as never);
+  }
+  const reader = as.apiKey({ "production.jobs": ["view"] });
+  const seen: (string | null)[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 4; page++) {
+    const read = await getInspectionResults(reader, {
+      stepKey: "seating",
+      limit: 1,
+      cursor
+    } as never);
+    seen.push(...read.data!.data.map((r) => r.position));
+    if (!read.data!.nextCursor) break;
+    cursor = read.data!.nextCursor;
+  }
+  expect(seen).toEqual(["1", "2"]);
+});
+
 test("upload links land in the step's folder and refuse a file the spec does not name", async ({
   as,
   company

@@ -93,7 +93,7 @@ sequenceDiagram
 | 12 | The `(serial, stepKey)` target resolves to exactly 1 job step. With more than 1 match (for example a rework operation), the operation that is In Progress wins. If that still leaves more than 1, the call is refused with 409. |
 | 13 | A result names its unit by serial number or `trackedEntityId`. Carbon works out the unit index with the unit resolver (`resolveWorkUnit`). |
 | 14 | A file's path must be under `{companyId}/job/{operationId}/{stepId}/`. The server reads the object's type and size from storage and checks the type against `accept`. The nightly cleanup deletes uploads no step file or result file names. |
-| 15 | Undoing a unit's step record in the MES deletes the unit's results for that step in the same transaction. A single result cannot be deleted: a mistake is fixed by a new attempt, so the history stays complete. |
+| 15 | Undoing a unit's step record in the MES deletes the unit's results for that step in the same transaction, under the same `(step, unitIndex)` lock a result takes. A single result cannot be deleted: a mistake is fixed by a new attempt, so the history stays complete. |
 | 16 | A step has at most 50 metrics, 20 result files and 100 positions. A file is at most 50 MB. |
 
 ### Design Decisions
@@ -223,10 +223,10 @@ The mediator:
 It returns `{ result, files, outcome, replayed }`.
 
 **`production_getInspectionResults`**
-Keyset cursor on `(occurredAt, id)`, up to 500 a page. Filters: `stepKey`, `jobId`, `serialNumber`, `position`, `verdict`, `from` and `to`. `includeFiles` adds the files.
+Keyset cursor on `(occurredAt, id)`, up to 500 a page. `occurredAt` is stored to the millisecond, so the cursor carries the stored value exactly. Filters: `stepKey`, `jobId`, `serialNumber` (every unit carrying it), `position`, `verdict`, `from` and `to`. `includeFiles` adds the files.
 
 **CSV export**
-`/x/job/:jobId/inspection-results.csv` streams the same read for a job: fixed columns, 1 column per metric of the job's result steps, then the full metric snapshot, `data` and the file paths.
+`/x/job/:jobId/inspection-results.csv` streams the same read for a job: fixed columns, 1 column per metric of the job's result steps (of the one step when `?stepKey=` names it), then the full metric snapshot, `data` and the file paths.
 
 ## Closest Sibling
 
@@ -235,8 +235,9 @@ Keyset cursor on `(occurredAt, id)`, up to 500 a page. Filters: `stepKey`, `jobI
 ## UI Changes
 
 - **ERP step editor (Inspection), in the 5 editors:** a **Step key** field and a **Record results** switch. On, it shows **Results from** (operator, device, or both), **Positions** (comma-separated, `key=Label`), and **Metrics** and **Files** rows. The server validates the spec.
-- **MES step row:** a result step shows a chip per position (Waiting, Pass, Fail) and a **Results** button in place of Record.
-- **MES record window:** each position's latest attempt, with its failure reason, its displayed metrics against the limits it was judged by, inline images and file links. Unless the source is `device`, a form takes the position, the metrics, the files and an optional verdict, and a reason once the operator chooses Fail. Data comes from the operation loader, which embeds the results. No `useEffect`.
+- **MES step row:** a result step shows a chip per position (Waiting, Pass, Fail) and a **Results** button in place of Record. The operation loader embeds only each result's unit, position, attempt and verdict.
+- **MES batch view:** a result step is recorded from each job, as named photos are.
+- **MES record window:** each position's latest attempt, with its failure reason, its displayed metrics against the limits it was judged by, inline images and file links. Unless the source is `device`, a form takes the position, the metrics, the files and an optional verdict, and a reason once the operator chooses Fail. The window reads the open unit's results from `/api/inspection-results` (`getUnitInspectionResults`) through the query cache, which a realtime change or a save invalidates. No `useEffect`.
 - **ERP job Inspection Results page:** every attempt, with its metrics and files, paged, with **Export CSV**.
 
 ## Acceptance Criteria
@@ -268,6 +269,7 @@ None. Resolved 2026-12-08: extend Inspection; serial number plus step key; API a
 - 2026-12-08: Draft.
 - 2026-12-08: Implemented in 1 PR. Changes from the draft: `photoCaptures` kept beside a new `inspectionSpec`; results keyed by unit index and the step record written only once every position is decided; result files in their own table; an advisory lock instead of a row lock; realtime sent by the service; step keys not unique by index; CSV from a streaming route.
 - 2026-12-08: `failureReason` on a result (rule 6a), shown in the MES and the ERP and exported.
+- 2026-12-09: Review fixes. `occurredAt` stored to the millisecond, so the cursor never repeats a row. The MES undo takes the unit's lock. The MES embeds verdicts only and reads the open unit's details on their own. A unit named by the MES is kept only when it is the operation's unit. The serial filter covers every unit with that serial. Batch mode sends result steps to each job.
 
 ## Notes for the Kolver integration (not Carbon work)
 

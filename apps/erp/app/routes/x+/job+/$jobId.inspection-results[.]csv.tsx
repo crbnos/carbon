@@ -36,13 +36,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!jobId) throw new Response("Not found", { status: 404 });
   const stepKey = new URL(request.url).searchParams.get("stepKey") || undefined;
 
-  // The metric columns: every metric the job's result steps record.
-  const steps = await client
+  // The metric columns: every metric the job's result steps record, or the
+  // one step's when the export names its key.
+  let stepQuery = client
     .from("jobOperationStep")
     .select("inspectionSpec, jobOperation!inner(jobId)")
     .eq("companyId", companyId)
     .eq("jobOperation.jobId", jobId)
     .not("inspectionSpec", "is", null);
+  if (stepKey) stepQuery = stepQuery.eq("key", stepKey);
+  const steps = await stepQuery;
   if (steps.error)
     throw new Response("Failed to read the job", { status: 500 });
   const metricKeys = [

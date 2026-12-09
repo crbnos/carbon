@@ -7590,7 +7590,7 @@ const inspectionTargetInput = z
       .describe("The Inspection step's key, set on the step in its method.")
   })
   .refine((t) => !!t.serialNumber !== !!t.jobId, {
-    message: "Send serialNumber or jobId, not both"
+    message: "Send either serialNumber or jobId"
   });
 
 /**

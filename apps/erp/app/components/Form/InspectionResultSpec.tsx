@@ -24,7 +24,7 @@ import {
   parseInspectionSpec
 } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LuCirclePlus, LuX } from "react-icons/lu";
 
 const EMPTY: InspectionSpec = {
@@ -60,6 +60,8 @@ export function InspectionResultSpec({
 }) {
   const { t } = useLingui();
   const { fieldErrors } = useFormContext();
+  // The add-step form and an edit form can be open at once.
+  const id = useId();
   const [initial] = useState(() => parseInspectionSpec(defaultSpec));
   const [enabled, setEnabled] = useState(initial !== null);
   const [spec, setSpec] = useState<InspectionSpec>(initial ?? EMPTY);
@@ -115,11 +117,11 @@ export function InspectionResultSpec({
         value={enabled ? JSON.stringify(spec) : "null"}
       />
       <div className="flex w-full flex-col gap-1">
-        <Label htmlFor="step-key">
+        <Label htmlFor={`${id}-key`}>
           <Trans>Step key</Trans>
         </Label>
         <Input
-          id="step-key"
+          id={`${id}-key`}
           name="key"
           defaultValue={defaultKey ?? ""}
           placeholder="torque"
@@ -152,11 +154,11 @@ export function InspectionResultSpec({
       {enabled && (
         <>
           <div className="flex w-full flex-col gap-1">
-            <Label htmlFor="inspection-source">
+            <Label htmlFor={`${id}-source`}>
               <Trans>Results from</Trans>
             </Label>
             <select
-              id="inspection-source"
+              id={`${id}-source`}
               className={SELECT_CLASS}
               value={spec.source}
               disabled={isDisabled}
@@ -173,11 +175,11 @@ export function InspectionResultSpec({
           </div>
 
           <div className="flex w-full flex-col gap-1">
-            <Label htmlFor="inspection-positions">
+            <Label htmlFor={`${id}-positions`}>
               <Trans>Positions</Trans>
             </Label>
             <Input
-              id="inspection-positions"
+              id={`${id}-positions`}
               value={positionsText}
               placeholder="1, 2, 3, 4"
               disabled={isDisabled}
@@ -248,7 +250,7 @@ export function InspectionResultSpec({
                   aria-label={t`Minimum`}
                   placeholder={t`Min`}
                   type="number"
-                  defaultValue={m.min ?? ""}
+                  value={m.min ?? ""}
                   disabled={isDisabled}
                   onChange={(e) =>
                     setMetric(i, { min: numberOrNull(e.target.value) })
@@ -258,7 +260,7 @@ export function InspectionResultSpec({
                   aria-label={t`Maximum`}
                   placeholder={t`Max`}
                   type="number"
-                  defaultValue={m.max ?? ""}
+                  value={m.max ?? ""}
                   disabled={isDisabled}
                   onChange={(e) =>
                     setMetric(i, { max: numberOrNull(e.target.value) })

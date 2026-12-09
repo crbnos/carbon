@@ -78,7 +78,11 @@ export const inspectionKeySchema = z
   .trim()
   .regex(KEY_PATTERN, KEY_MESSAGE);
 
-/** A step's key: optional, unique within its operation (checked on save). */
+/**
+ * A step's key: optional, and not unique (a method copied into a job twice
+ * shares its keys). A result naming a key that matches several steps is
+ * refused unless exactly one of their operations is In Progress.
+ */
 export const stepKeySchema = inspectionKeySchema.nullable().optional();
 
 const limitSchema = z.number().finite().nullable().default(null);

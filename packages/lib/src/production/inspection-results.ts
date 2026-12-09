@@ -275,14 +275,20 @@ async function resolveTarget(
   return { data: { step: chosen[0]!, trackedEntityId }, error: null };
 }
 
-/** The unit's place in the axis: step records are keyed by it. */
-async function resolveUnitIndex(
+/**
+ * The unit's place in the axis (step records are keyed by it) and the unit
+ * the result is stored against. A unit the caller named is kept only when it
+ * is checked: a unit of this operation, or one the serial lookup found in the
+ * company.
+ */
+async function resolveUnit(
   client: Client,
   companyId: string,
   operationId: string,
-  trackedEntityId: string | null,
+  target: { trackedEntityId: string | null; foundBySerial: boolean },
   channel: "api" | "mes"
-): Promise<Outcome<number>> {
+): Promise<Outcome<{ unitIndex: number; trackedEntityId: string | null }>> {
+  const { trackedEntityId, foundBySerial } = target;
   if (trackedEntityId) {
     const work = await resolveWorkUnit({
       client,
@@ -294,8 +300,19 @@ async function resolveUnitIndex(
       mode: channel === "mes" ? "require" : "member"
     });
     if (work.kind === "refuse") return refuse("rule", work.message);
-    if (work.kind === "unit") return { data: work.unitIndex, error: null };
-    return { data: 0, error: null };
+    if (work.kind === "unit") {
+      return {
+        data: { unitIndex: work.unitIndex, trackedEntityId },
+        error: null
+      };
+    }
+    return {
+      data: {
+        unitIndex: 0,
+        trackedEntityId: foundBySerial ? trackedEntityId : null
+      },
+      error: null
+    };
   }
   const facts = await readOperationUnitFacts(client, {
     companyId,
@@ -306,7 +323,7 @@ async function resolveUnitIndex(
   if (fact.serial) {
     return refuse("validation", "This part is serial: name the serial number");
   }
-  return { data: 0, error: null };
+  return { data: { unitIndex: 0, trackedEntityId: null }, error: null };
 }
 
 async function readRecorded(
@@ -448,14 +465,15 @@ export async function recordInspectionResult(
     return refuse("validation", "attempt must be a whole number from 1");
   }
 
-  const unitIndex = await resolveUnitIndex(
+  const unit = await resolveUnit(
     client,
     companyId,
     step.operationId,
-    trackedEntityId,
+    { trackedEntityId, foundBySerial: "serialNumber" in input.target },
     channel
   );
-  if (unitIndex.error) return unitIndex;
+  if (unit.error) return unit;
+  const { unitIndex } = unit.data;
 
   const stored = await findStoredObjects(db, {
     bucket: getCompanyPrivateBucket(companyId),
@@ -474,17 +492,9 @@ export async function recordInspectionResult(
     const recorded = await withTransaction(db, async (trx) => {
       // One unit's results are decided one at a time: the attempt number
       // and the outcome below read every earlier result of the unit.
-      await lockInTransaction(
-        trx,
-        `inspectionResult:${step.id}:${unitIndex.data}`
-      );
+      await lockInTransaction(trx, inspectionResultLockKey(step.id, unitIndex));
 
-      const priors = await readUnitResults(
-        trx,
-        companyId,
-        step.id,
-        unitIndex.data
-      );
+      const priors = await readUnitResults(trx, companyId, step.id, unitIndex);
       const atPosition = priors.filter((p) => p.position === result.position);
       const attempt =
         input.attempt ??
@@ -505,10 +515,10 @@ export async function recordInspectionResult(
         .values({
           companyId,
           jobOperationStepId: step.id,
-          unitIndex: unitIndex.data,
+          unitIndex,
           jobId: step.jobId,
           stepKey: step.key,
-          trackedEntityId,
+          trackedEntityId: unit.data.trackedEntityId,
           position: result.position,
           attempt,
           verdict: result.verdict,
@@ -519,7 +529,12 @@ export async function recordInspectionResult(
           source: input.source,
           idempotencyKey: input.idempotencyKey,
           requestHash,
-          occurredAt: input.occurredAt ?? new Date().toISOString(),
+          // Milliseconds, as a JS date holds them: the list's keyset cursor
+          // carries this value and must match it exactly.
+          occurredAt: (input.occurredAt
+            ? new Date(input.occurredAt)
+            : new Date()
+          ).toISOString(),
           createdBy: userId
         })
         .onConflict((oc) =>
@@ -568,7 +583,7 @@ export async function recordInspectionResult(
           .insertInto("jobOperationStepRecord")
           .values({
             jobOperationStepId: step.id,
-            index: unitIndex.data,
+            index: unitIndex,
             booleanValue: outcome.passed,
             companyId,
             createdBy: userId
@@ -634,6 +649,17 @@ export async function recordInspectionResult(
     }
     throw error;
   }
+}
+
+/**
+ * The transaction lock one unit's step is decided under: every write that
+ * reads or changes the unit's results takes it (`lockInTransaction`).
+ */
+export function inspectionResultLockKey(
+  jobOperationStepId: string,
+  unitIndex: number
+): string {
+  return `inspectionResult:${jobOperationStepId}:${unitIndex}`;
 }
 
 function isUniqueViolation(error: unknown, constraint: string): boolean {
@@ -865,23 +891,15 @@ export async function listInspectionResults(
   const after = args.cursor ? decodeResultCursor(args.cursor) : null;
   if (args.cursor && !after) return refuse("validation", "cursor is not valid");
 
-  let trackedEntityId: string | null = null;
-  if (filters.serialNumber) {
-    const unit = await db
-      .selectFrom("trackedEntity")
-      .select("id")
-      .where("companyId", "=", companyId)
-      .where("readableId", "=", filters.serialNumber)
-      .executeTakeFirst();
-    if (!unit) return { data: { data: [], nextCursor: null }, error: null };
-    trackedEntityId = unit.id;
-  }
-
   const rows = await db
     .selectFrom("jobOperationStepResult as r")
     .innerJoin("job as j", "j.id", "r.jobId")
     .innerJoin("jobOperationStep as s", "s.id", "r.jobOperationStepId")
-    .leftJoin("trackedEntity as t", "t.id", "r.trackedEntityId")
+    .leftJoin("trackedEntity as t", (join) =>
+      join
+        .onRef("t.id", "=", "r.trackedEntityId")
+        .onRef("t.companyId", "=", "r.companyId")
+    )
     .select([
       "r.id",
       "r.jobId",
@@ -905,8 +923,15 @@ export async function listInspectionResults(
     .where("r.companyId", "=", companyId)
     .$if(!!filters.stepKey, (q) => q.where("r.stepKey", "=", filters.stepKey!))
     .$if(!!filters.jobId, (q) => q.where("r.jobId", "=", filters.jobId!))
-    .$if(!!trackedEntityId, (q) =>
-      q.where("r.trackedEntityId", "=", trackedEntityId!)
+    // A serial number is not unique: every unit that carries it.
+    .$if(!!filters.serialNumber, (q) =>
+      q.where("r.trackedEntityId", "in", (eb) =>
+        eb
+          .selectFrom("trackedEntity")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("readableId", "=", filters.serialNumber!)
+      )
     )
     .$if(!!filters.position, (q) =>
       q.where("r.position", "=", filters.position!)

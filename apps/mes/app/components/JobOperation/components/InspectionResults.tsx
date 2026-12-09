@@ -9,7 +9,8 @@
 
 import { useCarbon } from "@carbon/auth";
 import { storage } from "@carbon/files";
-import { useAction } from "@carbon/query";
+import type { UnitInspectionResult } from "@carbon/lib/production/inspection-results";
+import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
   cn,
@@ -30,7 +31,6 @@ import {
   type InspectionFileType,
   type InspectionSpec,
   type InspectionVerdict,
-  type MetricReading,
   inLimits,
   inspectionOutcome,
   type PositionState,
@@ -39,29 +39,41 @@ import {
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LuCircleCheck, LuFile } from "react-icons/lu";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import { useUser } from "#/hooks";
 import type { JobOperationStep } from "#/services/types";
 import { getPrivateUrl, path } from "#/utils/path";
 
-type StepResult = JobOperationStep["jobOperationStepResult"][number];
-
-/** The unit's results and the step's outcome over them. */
-function useUnitResults(step: JobOperationStep, activeStep: number) {
+/** The unit's position states, from the verdicts the step list carries. */
+function useUnitOutcome(step: JobOperationStep, activeStep: number) {
   return useMemo(() => {
     const spec = parseInspectionSpec(step.inspectionSpec);
     const results = (step.jobOperationStepResult ?? []).filter(
       (r) => r.unitIndex === activeStep
     );
-    const outcome = spec ? inspectionOutcome(spec, results) : null;
-    // Results come newest attempt first, so the first per position is latest.
-    const latest = new Map<string | null, StepResult>();
-    for (const r of results)
-      if (!latest.has(r.position)) latest.set(r.position, r);
-    return { spec, outcome, latest };
+    return { spec, outcome: spec ? inspectionOutcome(spec, results) : null };
   }, [step.inspectionSpec, step.jobOperationStepResult, activeStep]);
+}
+
+/**
+ * The open unit's results with their metrics and files, newest attempt first,
+ * and each position's latest. Read on its own: the window outlives the step
+ * row it opened from, and a realtime change or a save invalidates the read.
+ */
+function useUnitResultDetails(stepId: string, activeStep: number) {
+  const query = useLoaderQuery<{ results: UnitInspectionResult[] }>(
+    path.to.api.inspectionResults(stepId, activeStep),
+    { keepPreviousData: true }
+  );
+  return useMemo(() => {
+    const results = query.data?.results;
+    const latest = new Map<string | null, UnitInspectionResult>();
+    for (const r of results ?? [])
+      if (!latest.has(r.position)) latest.set(r.position, r);
+    return { results, latest };
+  }, [query.data]);
 }
 
 const STATE_CLASS: Record<PositionState, string> = {
@@ -77,7 +89,7 @@ export function InspectionResultChips({
   step: JobOperationStep;
   activeStep: number;
 }) {
-  const { outcome } = useUnitResults(step, activeStep);
+  const { outcome } = useUnitOutcome(step, activeStep);
   if (!outcome) return null;
   return (
     <ul className="flex flex-wrap justify-end gap-1">
@@ -109,7 +121,10 @@ export function InspectionResultBody({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const { spec, outcome, latest } = useUnitResults(step, activeStep);
+  const { spec, outcome: listed } = useUnitOutcome(step, activeStep);
+  const { results, latest } = useUnitResultDetails(step.id, activeStep);
+  // The read is current; the step list's verdicts stand in until it lands.
+  const outcome = spec && results ? inspectionOutcome(spec, results) : listed;
   if (!spec || !outcome) return null;
   const canEnter = spec.source !== "device";
 
@@ -173,12 +188,12 @@ function PositionRow({
   label: string;
   state: PositionState;
   attempts: number;
-  result: StepResult | undefined;
+  result: UnitInspectionResult | undefined;
   spec: InspectionSpec;
 }) {
   // The snapshot of each metric as judged: its limits then, not now.
-  const metrics = (result?.metrics ?? {}) as Record<string, MetricReading>;
-  const files = result?.jobOperationStepResultFile ?? [];
+  const metrics = result?.metrics ?? {};
+  const files = result?.files ?? [];
   const shownImages = new Set(
     spec.files.filter((f) => f.display && f.accept === "image").map((f) => f.id)
   );
@@ -284,6 +299,8 @@ function ResultEntry({
   const [failureReason, setFailureReason] = useState("");
   const [files, setFiles] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
+  // The latest pick per file: an earlier pick that finishes later is dropped.
+  const latestPick = useRef(new Map<string, string>());
 
   const action = useAction<{ success: boolean }>({
     onSuccess: (data) => {
@@ -301,13 +318,16 @@ function ResultEntry({
       toastError(t`${file.name} is not the expected kind of file`);
       return;
     }
+    const pick = nanoid();
+    latestPick.current.set(captureId, pick);
     setUploading((n) => n + 1);
     const name = stripSpecialCharacters(file.name) || "file";
-    const filePath = `${company.id}/job/${step.operationId}/${step.id}/${nanoid()}-${name}`;
+    const filePath = `${company.id}/job/${step.operationId}/${step.id}/${pick}-${name}`;
     const uploaded = await storage(carbon)
       .company(company.id)
       .upload(filePath, file, { upsert: false });
     setUploading((n) => n - 1);
+    if (latestPick.current.get(captureId) !== pick) return;
     if (uploaded.error || !uploaded.data?.path) {
       toastError(t`Failed to upload file: ${file.name}`, uploaded.error);
       return;

@@ -31,12 +31,23 @@ export async function sendTableChange(
     ids: args.ids,
     parents: args.parents
   });
-  // Resolved at parse time, so the function's absence is checked first.
-  const { rows } = await sql<{ present: boolean }>`
-    SELECT to_regprocedure('realtime.send(jsonb,text,text,boolean)') IS NOT NULL AS present
-  `.execute(trx);
-  if (!rows[0]?.present) return;
+  if (!(await hasRealtimeSend(trx))) return;
   await sql`
     SELECT realtime.send(${payload}::jsonb, ${args.op}, ${`company:${args.companyId}:${args.table}`}, true)
   `.execute(trx);
+}
+
+// Whether the database has Supabase Realtime cannot change while the process
+// runs: asked once, not on every send.
+let realtimeSend: boolean | undefined;
+
+async function hasRealtimeSend(trx: Kysely<KyselyDatabase>): Promise<boolean> {
+  if (realtimeSend === undefined) {
+    // Resolved at parse time, so the function's absence is checked first.
+    const { rows } = await sql<{ present: boolean }>`
+      SELECT to_regprocedure('realtime.send(jsonb,text,text,boolean)') IS NOT NULL AS present
+    `.execute(trx);
+    realtimeSend = rows[0]?.present === true;
+  }
+  return realtimeSend;
 }

@@ -8,6 +8,7 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
+import { lockInTransaction } from "@carbon/database/advisory-lock";
 import {
   type Kysely,
   type KyselyDatabase,
@@ -18,7 +19,10 @@ import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
-import { deleteUnitInspectionResults } from "@carbon/lib/production/inspection-results";
+import {
+  deleteUnitInspectionResults,
+  inspectionResultLockKey
+} from "@carbon/lib/production/inspection-results";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -762,14 +766,28 @@ export async function deleteStepRecord(
   args: { id: string; companyId: string; userId: string }
 ): Promise<{ deleted: boolean }> {
   return withTransaction(db, async (trx) => {
+    // A record's step and unit never change, so they are read before the
+    // lock; the delete below re-checks the author.
     const record = await trx
+      .selectFrom("jobOperationStepRecord")
+      .select(["jobOperationStepId", "index"])
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirst();
+    if (!record) return { deleted: false };
+    // The lock a result takes to decide this unit's step: an undo waits for a
+    // result in flight, and a later result reads what the undo left.
+    await lockInTransaction(
+      trx,
+      inspectionResultLockKey(record.jobOperationStepId, record.index)
+    );
+    const deleted = await trx
       .deleteFrom("jobOperationStepRecord")
       .where("id", "=", args.id)
       .where("companyId", "=", args.companyId)
       .where("createdBy", "=", args.userId)
-      .returning(["jobOperationStepId", "index"])
       .executeTakeFirst();
-    if (!record) return { deleted: false };
+    if (deleted.numDeletedRows === 0n) return { deleted: false };
     await deleteUnitInspectionResults(trx, {
       companyId: args.companyId,
       jobOperationStepId: record.jobOperationStepId,
@@ -1212,14 +1230,11 @@ export async function getJobOperationProcedure(
     client
       .from("jobOperationStep")
       .select(
-        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(id, unitIndex, position, attempt, verdict, verdictSource, metrics, failureReason, source, occurredAt, jobOperationStepResultFile(id, captureId, label, path, contentType, sortOrder))"
+        "*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, photoCaptureId, label, path, sortOrder)), jobOperationStepSlide(*), jobOperationStepResult(unitIndex, position, attempt, verdict)"
       )
-      .eq("operationId", operationId)
-      // Newest attempt first, so a position's first result is its latest.
-      .order("attempt", {
-        referencedTable: "jobOperationStepResult",
-        ascending: false
-      }),
+      // Results carry only what each unit's position states need; the open
+      // unit's metrics and files are read when its results window opens.
+      .eq("operationId", operationId),
     client
       .from("jobOperationParameter")
       .select("*")
@@ -1561,6 +1576,8 @@ export type BatchStep = {
   listValues: string[] | null;
   // Read with `parsePhotoCaptures`.
   photoCaptures: Json | null;
+  // Read with `recordsResults`: a result step is recorded in each job.
+  inspectionSpec: Json | null;
   // The reference material, taken from the first member carrying the step
   // (the same procedure step on every job).
   description: Json | null;
@@ -1632,7 +1649,7 @@ export async function getBatchWorkInstructions(
     client
       .from("jobOperationStep")
       .select(
-        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
+        "id, operationId, name, type, sortOrder, required, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, inspectionSpec, description, jobOperationStepSlide(id, imagePath, caption, sortOrder, annotations), jobOperationStepRecord(index, value, numericValue, booleanValue, userValue)"
       )
       .in("operationId", memberIds)
       .eq("companyId", args.companyId),
@@ -1659,6 +1676,7 @@ export async function getBatchWorkInstructions(
         maxValue: step.maxValue ?? null,
         listValues: step.listValues ?? null,
         photoCaptures: step.photoCaptures ?? null,
+        inspectionSpec: step.inspectionSpec ?? null,
         description: step.description ?? null,
         slides: step.jobOperationStepSlide ?? [],
         perMember: []
