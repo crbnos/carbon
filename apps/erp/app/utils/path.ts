@@ -297,6 +297,20 @@ export const path = {
       messagingNotify: `${api}/messaging/notify`,
       modelArtifacts: (modelUploadId: string) =>
         generatePath(`${api}/model/artifacts/${modelUploadId}`),
+      methodCommit: (rootType: string, rootId: string, revision: number) =>
+        generatePath(
+          `${api}/methods/${rootType}/${rootId}/commits/${revision}`
+        ),
+      methodCommits: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/commits`),
+      methodDocument: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/document`),
+      methodDraft: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/draft`),
+      methodVersionDiff: (makeMethodId: string, fromMakeMethodId: string) =>
+        `${generatePath(`${api}/methods/make/${makeMethodId}/diff`)}?${new URLSearchParams(
+          { from: fromMakeMethodId }
+        )}`,
       modelConvertStatus: (modelUploadId: string) =>
         generatePath(`${api}/model/convert-status/${modelUploadId}`),
       modelDownload: (modelUploadId: string) =>

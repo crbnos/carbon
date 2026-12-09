@@ -7722,6 +7722,40 @@ export const commitItemMethod = defineServiceFn({
 });
 
 /**
+ * Get a method's rows, links and head revision
+ *
+ * @remarks
+ * One level of a method: its operations, steps, slides, parameters, tools and
+ * materials, with the step links and points of use. `root.revision` is the
+ * base a commit names. A job's document also holds the work the floor
+ * recorded.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodDocument = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const doc = await service.readMethodDocument(
+      ctx.asSystem.pg,
+      root,
+      ctx.company.id
+    );
+    return doc
+      ? service.methodDocumentJson(doc)
+      : ctx.error("notFound", "Method not found");
+  }
+});
+
+/**
  * Get your unsaved draft of a method, and who else is editing it
  *
  * @remarks

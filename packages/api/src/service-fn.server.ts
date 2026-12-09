@@ -64,12 +64,18 @@ export class CarbonError<
   override readonly cause?: unknown;
   readonly title?: string;
   readonly reason?: FailureReason;
+  /**
+   * Data the caller acts on, sent to it with the error: the later commits of
+   * a conflict, the refused changes of a rule. Unlike `cause`, never a raw
+   * failure.
+   */
+  readonly details?: unknown;
 
   constructor(
     category: C,
     message: string,
     cause?: unknown,
-    detail?: { title?: string; reason?: FailureReason }
+    detail?: { title?: string; reason?: FailureReason; details?: unknown }
   ) {
     // A refusal is an expected outcome that is returned, not thrown: nobody
     // reads its stack, and capturing one is most of what creating it costs.
@@ -85,6 +91,7 @@ export class CarbonError<
       undefined;
     this.reason = reason;
     this.title = detail?.title ?? (reason ? message : undefined);
+    this.details = detail?.details;
   }
 
   get status(): (typeof ERROR_STATUS)[C] {
@@ -676,6 +683,8 @@ export type SerializedError<E> =
         /** The operation's own message, when `reason` says why it failed. */
         title?: string;
         reason?: FailureReason;
+        /** What the caller acts on: a conflict's later commits, a rule's refused changes. */
+        details?: unknown;
       }
     : never;
 
@@ -693,7 +702,7 @@ export function toResult<T, E extends CarbonError>(
   result: Result<T, E>
 ): RouteResult<Result<T, E>> {
   if (result.error === null) return result as RouteResult<Result<T, E>>;
-  const { category, message, status, title, reason } = result.error;
+  const { category, message, status, title, reason, details } = result.error;
   return {
     data: null,
     error: {
@@ -701,7 +710,8 @@ export function toResult<T, E extends CarbonError>(
       message,
       status,
       ...(title && { title }),
-      ...(reason && { reason })
+      ...(reason && { reason }),
+      ...(details !== undefined && { details })
     }
   } as RouteResult<Result<T, E>>;
 }

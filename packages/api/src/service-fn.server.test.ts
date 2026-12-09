@@ -367,6 +367,24 @@ describe("toResult", () => {
     });
   });
 
+  it("sends an error's details for the caller to act on, never its cause", () => {
+    const error = new CarbonError(
+      "conflict",
+      "The method changed",
+      new Error("internal text"),
+      { details: { head: 4 } }
+    );
+    expect(toResult({ data: null, error })).toEqual({
+      data: null,
+      error: {
+        category: "conflict",
+        message: "The method changed",
+        status: 409,
+        details: { head: 4 }
+      }
+    });
+  });
+
   it("passes a value through", () => {
     expect(toResult({ data: 1, error: null })).toEqual({
       data: 1,

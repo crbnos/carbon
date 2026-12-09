@@ -73,7 +73,10 @@ This file is the live tracker. `/execute` ticks the Progress list.
   1. The draft operations take a root and gate on its page with `refusalOf`, as `copyMethod` does.
   2. The `changes` column holds `{ changes, baseValues }`, as its migration comment says.
   3. The `tests` typecheck failed on nullable `jobMakeMethodId` and `lineageId` reads in 4 earlier test files. They are narrowed now.
-- [ ] Task 23: API resource routes
+- [x] Task 23: API resource routes. Deviations:
+  1. `CarbonError` has a new optional `details` field, which `toResult` sends. A route's `api` drops `cause`, so a 409 could not name the later commits. A commit conflict and a refused change now carry their data in it, for MCP and HTTP callers too.
+  2. New operation `getMethodDocument` (JSON-safe), for the document route.
+  3. The routes share `apps/erp/app/utils/method-api.server.ts`.
 - [ ] Task 24: `mergeMethodUpgrade`
 - [ ] Task 25: Rollout read
 - [ ] Task 26: Upgrade operation and Inngest function

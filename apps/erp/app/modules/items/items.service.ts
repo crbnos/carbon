@@ -12646,6 +12646,37 @@ export type MethodDocument = {
   kitContents: Map<string, Map<string, number>>;
 };
 
+/** A method document as JSON carries it: its sets and maps as arrays and objects. */
+export type MethodDocumentJson = Omit<
+  MethodDocument,
+  "recorded" | "kitContents"
+> & {
+  recorded?: {
+    operationIdsWithEvents: string[];
+    stepIdsWithRecords: string[];
+    materialIssued: Record<string, number>;
+  };
+  kitContents: Record<string, Record<string, number>>;
+};
+
+/** The document in a shape a response body can hold. */
+export function methodDocumentJson(doc: MethodDocument): MethodDocumentJson {
+  const { recorded, kitContents, ...rest } = doc;
+  return {
+    ...rest,
+    ...(recorded && {
+      recorded: {
+        operationIdsWithEvents: [...recorded.operationIdsWithEvents],
+        stepIdsWithRecords: [...recorded.stepIdsWithRecords],
+        materialIssued: Object.fromEntries(recorded.materialIssued)
+      }
+    }),
+    kitContents: Object.fromEntries(
+      [...kitContents].map(([kit, items]) => [kit, Object.fromEntries(items)])
+    )
+  };
+}
+
 /** A released method's content, keyed by lineage: what an upgrade compares. */
 export type MethodSnapshot = {
   rows: Record<MethodRowEntity, Record<string, unknown>[]>;
@@ -15113,17 +15144,21 @@ export function methodCommitOutcome(
 ) {
   if (result.ok) return result;
   switch (result.error) {
-    case "revision_conflict":
-      return ctx.error(
+    case "revision_conflict": {
+      const { head, commits, conflicts } = result;
+      return new CarbonError(
         "conflict",
-        `The method changed since revision ${result.head - result.commits.length}: review the later commits`,
-        result
+        `The method changed since revision ${head - commits.length}: review the later commits`,
+        result,
+        { details: { head, commits, conflicts } }
       );
+    }
     case "change_refused":
-      return ctx.error(
+      return new CarbonError(
         "rule",
         result.refusals.map((r) => r.message).join("; "),
-        result
+        result,
+        { details: { refusals: result.refusals } }
       );
     case "method_not_editable":
       return ctx.error("rule", result.message, result);
