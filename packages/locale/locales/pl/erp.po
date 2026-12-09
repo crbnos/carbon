@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Zlecenia produkcyjne w produkcji"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu tutaj na podstawie propozycji. Opcja „Utwórz i zwolnij” zwalnia je także na halę produkcyjną."
 msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu na podstawie propozycji. Opcja „Utwórz i zwolnij” dodatkowo zwalnia je na halę produkcyjną."
 
 msgid "Jobs Required"
@@ -18401,7 +18400,6 @@ msgid "Made"
 msgstr "Wytworzono"
 
 msgid "Made by MRP"
-msgstr "Zaplanowane przez MRP"
 msgstr "Produkcja przez MRP"
 
 msgid "Made parts are left off picking lists"

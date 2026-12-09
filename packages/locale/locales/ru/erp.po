@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Производственные заказы в работе"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Производственные заказы, которые MRP формирует для этой номенклатуры на этой площадке по предложениям. «Создать и запустить в работу» также запускает их в цех."
 msgstr "Производственные заказы, которые MRP формирует для этой позиции из своих предложений. «Создать и запустить в работу» также запускает их в цех."
 
 msgid "Jobs Required"
@@ -18401,7 +18400,6 @@ msgid "Made"
 msgstr "Изготовлено"
 
 msgid "Made by MRP"
-msgstr "Создано MRP"
 msgstr "Производство по MRP"
 
 msgid "Made parts are left off picking lists"

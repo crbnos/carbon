@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Órdenes de trabajo en producción"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Órdenes de trabajo que MRP genera aquí para este artículo a partir de sus sugerencias. Crear y liberar también las libera a la planta."
 msgstr "Órdenes de trabajo que MRP genera para este artículo a partir de sus sugerencias. Crear y liberar también las libera al taller."
 
 msgid "Jobs Required"

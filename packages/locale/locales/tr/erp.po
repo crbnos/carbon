@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Bu stok kartı için MRP'nin önerilerinden oluşturduğu iş emirleri. “Oluştur ve serbest bırak” bunları ayrıca atölyeye serbest bırakır."
 msgstr "MRP'nin bu stok kartı için önerilerinden oluşturduğu iş emirleri burada listelenir. Oluştur ve serbest bırak, ayrıca bunları üretim alanına serbest bırakır."
 
 msgid "Jobs Required"
