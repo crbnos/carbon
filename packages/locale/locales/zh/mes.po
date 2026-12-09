@@ -1437,6 +1437,9 @@ msgstr "隐藏描述"
 msgid "Hide drawing"
 msgstr "隐藏图纸"
 
+msgid "Hide instructions"
+msgstr ""
+
 msgid "How Carbon looks in this browser."
 msgstr "Carbon 在此浏览器中的外观。"
 
@@ -3299,6 +3302,9 @@ msgstr "显示描述"
 
 msgid "Show drawing"
 msgstr "显示图纸"
+
+msgid "Show instructions"
+msgstr ""
 
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"

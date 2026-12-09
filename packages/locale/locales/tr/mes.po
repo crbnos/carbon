@@ -1437,6 +1437,9 @@ msgstr "Açıklamayı gizle"
 msgid "Hide drawing"
 msgstr "Teknik resmi gizle"
 
+msgid "Hide instructions"
+msgstr ""
+
 msgid "How Carbon looks in this browser."
 msgstr "Bu tarayıcıda Carbon'un görünüşü."
 
@@ -3299,6 +3302,9 @@ msgstr "Açıklamayı göster"
 
 msgid "Show drawing"
 msgstr "Teknik resmi göster"
+
+msgid "Show instructions"
+msgstr ""
 
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"

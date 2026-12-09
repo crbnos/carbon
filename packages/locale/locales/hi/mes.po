@@ -1437,6 +1437,9 @@ msgstr "विवरण छिपाएं"
 msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
 
+msgid "Hide instructions"
+msgstr ""
+
 msgid "How Carbon looks in this browser."
 msgstr "इस ब्राउज़र में Carbon कैसा दिखता है।"
 
@@ -3299,6 +3302,9 @@ msgstr "विवरण दिखाएं"
 
 msgid "Show drawing"
 msgstr "ड्राइंग दिखाएं"
+
+msgid "Show instructions"
+msgstr ""
 
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएं"

@@ -1437,6 +1437,9 @@ msgstr "Ukryj opis"
 msgid "Hide drawing"
 msgstr "Ukryj rysunek"
 
+msgid "Hide instructions"
+msgstr ""
+
 msgid "How Carbon looks in this browser."
 msgstr "Jak wygląda Carbon w tej przeglądarce."
 
@@ -3299,6 +3302,9 @@ msgstr "Pokaż opis"
 
 msgid "Show drawing"
 msgstr "Pokaż rysunek"
+
+msgid "Show instructions"
+msgstr ""
 
 msgid "Show keyboard shortcuts"
 msgstr "Pokaż skróty klawiaturowe"

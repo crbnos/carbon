@@ -89,6 +89,7 @@ import {
   LuAxis3D,
   LuBarcode,
   LuCheck,
+  LuBookOpen,
   LuChevronDown,
   LuChevronLeft,
   LuChevronRight,
@@ -439,6 +440,8 @@ export const JobOperation = ({
   const { downloadFile, downloadModel, getFilePath } = useFiles(job);
 
   const attributeRecordModal = useDisclosure();
+  // Phones fold a rich instruction above the checklist; md+ always shows it.
+  const phoneInstruction = useDisclosure();
   const attributeRecordDeleteModal = useDisclosure();
   const maintenanceModal = useDisclosure();
   const qualityIssueModal = useDisclosure();
@@ -496,9 +499,10 @@ export const JobOperation = ({
       : "procedure"
   });
   // Images or more than a few paragraphs: the instruction is the main read.
+  const instructionText = richTextToPlainText(operation.workInstruction);
   const richInstruction =
     documentHasImages(operation.workInstruction as JSONContent) ||
-    richTextToPlainText(operation.workInstruction).length > 600;
+    instructionText.length > 600;
   // Batch mode: the selected material's outstanding requirement ACROSS the
   // batch — the shared pick is split pro-rata over every member, so defaulting
   // to one member's share would under-serve all of them.
@@ -2635,11 +2639,46 @@ export const JobOperation = ({
                 richInstruction && "md:flex md:overflow-hidden"
               )}
             >
+              {/* Phones: a rich instruction folds into one row so the
+                  checklist leads; the operator opens it when needed. */}
+              {richInstruction && (
+                <button
+                  type="button"
+                  aria-expanded={phoneInstruction.isOpen}
+                  onClick={phoneInstruction.onToggle}
+                  className="flex min-h-12 w-full items-center gap-3 border-b px-4 text-left text-sm font-medium md:hidden"
+                >
+                  <LuBookOpen className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="flex min-w-0 flex-1 flex-col py-2">
+                    {phoneInstruction.isOpen ? (
+                      <Trans>Hide instructions</Trans>
+                    ) : (
+                      <>
+                        <Trans>Show instructions</Trans>
+                        {/* What is inside, so the row earns its tap. */}
+                        <span className="truncate text-xs font-normal text-muted-foreground">
+                          {instructionText}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <LuChevronDown
+                    className={cn(
+                      "size-4 shrink-0 text-muted-foreground transition-transform",
+                      phoneInstruction.isOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+              )}
               {!isRichTextEmpty(operation.workInstruction as JSONContent) && (
                 <div
                   className={cn(
                     richInstruction &&
-                      "md:min-w-0 md:flex-1 md:overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
+                      "md:min-w-0 md:flex-1 md:overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent",
+                    richInstruction &&
+                      !phoneInstruction.isOpen &&
+                      "max-md:hidden",
+                    richInstruction && "max-md:border-b max-md:pb-5"
                   )}
                 >
                   <RichTextView

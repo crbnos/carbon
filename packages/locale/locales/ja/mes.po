@@ -1437,6 +1437,9 @@ msgstr "説明を非表示"
 msgid "Hide drawing"
 msgstr "図面を非表示"
 
+msgid "Hide instructions"
+msgstr ""
+
 msgid "How Carbon looks in this browser."
 msgstr "このブラウザでのCarbonの表示方法。"
 
@@ -3299,6 +3302,9 @@ msgstr "説明を表示"
 
 msgid "Show drawing"
 msgstr "図面を表示"
+
+msgid "Show instructions"
+msgstr ""
 
 msgid "Show keyboard shortcuts"
 msgstr "キーボードショートカットを表示"
