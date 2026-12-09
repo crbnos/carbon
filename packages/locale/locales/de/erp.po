@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} ist zurück!"
 
 msgid "{name} unassigned"
-msgstr "Zuweisung von {name} aufgehoben"
+msgstr "{name} Zuweisung aufgehoben"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -5479,7 +5479,7 @@ msgid "Assign {employee} to…"
 msgstr "{employee} zuweisen an…"
 
 msgid "Assign {name}'s week to…"
-msgstr "Woche von {name} zuweisen an…"
+msgstr "Woche von {name} zuweisen zu…"
 
 msgid "Assign a Batch"
 msgstr "Ein Los zuweisen"
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Bei {billRate} pro Stunde (der Abrechnungssatz des Fertigungsauftrags)"
 
 msgid "at {elsewhereStationNames}"
-msgstr "an {elsewhereStationNames}"
+msgstr "bei {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "Bei {locationName}"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "Tage nach Eingabe"
 
 msgid "Days at this station this week"
-msgstr "Tage an dieser Station in dieser Woche"
+msgstr "Tage an dieser Station diese Woche"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Tage vor dem Kündigungsdatum oder Enddatum eines Mietvertrags, an dem sein Verantwortlicher erinnert wird."
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "Tage frei"
 
 msgid "Days off this week"
-msgstr "Freie Tage in dieser Woche"
+msgstr "Freie Tage diese Woche"
 
 msgid "Days Past Due"
 msgstr "Tage überfällig"
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "Feiertag bearbeiten"
 
 msgid "Edit hours or split the day…"
-msgstr "Stunden bearbeiten oder Tag teilen…"
+msgstr "Stunden bearbeiten oder den Tag aufteilen…"
 
 msgid "Edit hours…"
 msgstr "Stunden bearbeiten…"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "{accountName} verschieben"
 
 msgid "Move {employee} to…"
-msgstr "{employee} umlagern nach…"
+msgstr "{employee} umlagern zu…"
 
 msgid "Move {itemName} down"
 msgstr "{itemName} nach unten verschieben"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{itemName} in {listLabel} nach oben verschieben"
 
 msgid "Move {name}'s week to…"
-msgstr "Woche von {name} umlagern nach…"
+msgstr "Woche von {name} umlagern zu…"
 
 msgid "Move back to Planned"
 msgstr "Zurück auf Geplant setzen"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "Nach oben verschieben"
 
 msgid "Move week to…"
-msgstr "Woche umlagern nach…"
+msgstr "Woche umlagern zu…"
 
 msgid "Moved"
 msgstr "Umgelagert"
@@ -19577,7 +19577,7 @@ msgid "Moved {employee} to {station}"
 msgstr "{employee} nach {station} umgelagert"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr "Woche von {employee} nach {station} umgelagert"
+msgstr "Woche von {employee} zu {station} umgelagert"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} auf Position {newPosition} verschoben"
@@ -28511,7 +28511,7 @@ msgid "Search parts..."
 msgstr "Teile durchsuchen..."
 
 msgid "Search people or skills"
-msgstr "Personal oder Fähigkeiten suchen"
+msgstr "Personal oder Qualifikationen suchen"
 
 msgid "Search processes..."
 msgstr "Prozesse durchsuchen..."
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "Fehlmenge {0}"
 
 msgid "Short {shortBy}h"
-msgstr "{shortBy} h fehlen"
+msgstr "{shortBy}h fehlen"
 
 msgid "Short Description"
 msgstr "Kurzbeschreibung"
@@ -35193,8 +35193,8 @@ msgstr "Einheiten, die bei einer Operation mit einem Grund als nicht behebbar ge
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Einheiten, die bei einer Stichprobe durchgefallen sind, bleiben abgelehnt. Alle anderen Einheiten, auch nie geprüfte, sind bereit zur Einlagerung."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Einheiten, die dieser Kunde besitzt, werden hier angezeigt, sobald sie registriert sind."
+msgid "Units this customer bought or rents show here."
+msgstr "Hier werden die Einheiten angezeigt, die dieser Kunde gekauft hat oder mietet."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Einheiten mit einem offenen Problem werden jetzt angehalten"
@@ -36136,6 +36136,9 @@ msgstr "Beleg anzeigen"
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
 
+msgid "View Rental Agreement"
+msgstr "Mietvertrag anzeigen"
+
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Wann das Mietverhältnis beginnt und ob es ein Ende hat."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Bleibt die Werkstatt-App ungenutzt, während der Timer des Werkers läuft, fragt sie nach, ob er noch arbeitet. Ohne Antwort innerhalb einer Minute stoppen seine Rüst- und Personalzeit bei der letzten Eingabe. Wurde die App geschlossen, stoppt die Zeit einige Minuten später."
+msgstr "Bleibt die Werkstatt-App ungenutzt, während der Timer des Werkers läuft, fragt sie nach, ob er noch arbeitet. Ohne Antwort innerhalb einer Minute enden seine Rüst- und Personalzeit bei der letzten Eingabe. Wurde die App geschlossen, endet die Zeit einige Minuten später."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Wann sich der Lieferant zur Lieferung verpflichtet hat; Planung nutzt dieses Datum für die Eingangslagerprognose."

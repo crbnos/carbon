@@ -113,6 +113,14 @@ export const handle: Handle = {
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
     },
+    {
+      // A replacement the water spider brings clears the material's marker.
+      table: "materialRequest",
+      filter: ({ data, params }) =>
+        data?.batch || !data?.job?.id
+          ? undefined
+          : `jobOperationId=eq.${params.operationId}`
+    },
     operationMaintenanceRealtime
   ]
 };

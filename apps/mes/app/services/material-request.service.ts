@@ -73,9 +73,19 @@ export async function getJobRequestItems(
 /** The most catalog items one search returns: the operator narrows by typing. */
 const CATALOG_LIMIT = 25;
 
+/** Item types a station can ask the floor for: anything physical. */
+const REQUESTABLE_TYPES: Database["public"]["Enums"]["itemType"][] = [
+  "Part",
+  "Material",
+  "Consumable",
+  "Tool",
+  "Fixture"
+];
+
 /**
- * The company's consumables and tools, for what a job does not list. `search`
- * matches the part number, as shown, or the description.
+ * The company's stock, for what a job does not list. `search` matches the
+ * part number or the name: both have trigram indexes, so the `or` can use
+ * them together.
  */
 export function searchRequestCatalog(
   client: SupabaseClient<Database>,
@@ -86,13 +96,13 @@ export function searchRequestCatalog(
     .select(ITEM_COLUMNS)
     .eq("companyId", args.companyId)
     .eq("active", true)
-    .in("type", ["Consumable", "Tool"])
+    .in("type", REQUESTABLE_TYPES)
     .order("name")
     .order("id")
     .limit(CATALOG_LIMIT);
   const search = args.search.trim();
   return search
-    ? catalog.or(searchFilter(["readableIdWithRevision", "name"], search))
+    ? catalog.or(searchFilter(["readableId", "name"], search))
     : catalog;
 }
 

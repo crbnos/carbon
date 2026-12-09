@@ -1062,7 +1062,7 @@ msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# 日} other {# 日}} {due} まで"
 
 msgid "{daysOff}d off"
-msgstr "休み {daysOff}日"
+msgstr "休み{daysOff}日"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}がこれをあなたの台帳に転記するため、Carbonはそれをプッシュしません。変更があった場合に備えて、保存された選択肢は保持されます。"
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "{foundHere} がここで見つかりました"
 
 msgid "{freeHours}h free"
-msgstr "空き {freeHours}時間"
+msgstr "空き{freeHours}時間"
 
 msgid "{from} – {to}"
 msgstr "{from}–{to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {購買依頼 # 件は処理済みです} other {購買依頼 # 件は処理済みです}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr "{headcount, plural, one {# 名} other {# 名}}"
+msgstr "{headcount, plural, one {#名} other {#名}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {他に # 件のレコード} other {他に # 件のレコード}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name}パス"
 
 msgid "{name} removed for the week"
-msgstr "{name} を今週の割り当てから外しました"
+msgstr "{name}を今週の配置から削除"
 
 msgid "{name} replaced"
 msgstr "{name} は交換されました"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name}が戻ってきました！"
 
 msgid "{name} unassigned"
-msgstr "{name} の割り当てを解除しました"
+msgstr "{name}の割当を解除"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1368,7 +1368,7 @@ msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# 人日} other {# 人日}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr "{placedMatches, plural, one {該当する人員 # 名を配置し、ハイライトしました} other {該当する人員 # 名を配置し、ハイライトしました}}"
+msgstr "{placedMatches, plural, one {該当する人員#名を配置し、ハイライト表示} other {該当する人員#名を配置し、ハイライト表示}}"
 
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
@@ -1450,7 +1450,7 @@ msgid "{staffed}h staffed"
 msgstr "配置済み {staffed}時間"
 
 msgid "{staffedHours}h staffed"
-msgstr "配置済み {staffedHours}時間"
+msgstr "配置済{staffedHours}時間"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} はページが読み込まれてから変更されました"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0}権限を持つ管理者に最初の{1}を追加するよう依頼してください。"
 
 msgid "Ask whether the operator is still working after"
-msgstr "次の時間が経過したら、作業者がまだ作業中か確認する"
+msgstr "次の時間が経過した後、作業者に作業継続の確認を行う"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "この期間の新しい実行が現在減価償却する内容を確認し、期間内で終了する下書き実行を確認します。実行を作成して転記し、期間に減価償却費と減価償却累計額が計上されるようにします。この期間に減価償却が適用されない場合は、理由を指定してスキップしてください。"
@@ -5479,7 +5479,7 @@ msgid "Assign {employee} to…"
 msgstr "{employee} を割り当て…"
 
 msgid "Assign {name}'s week to…"
-msgstr "{name} の週を割り当て…"
+msgstr "{name}の週を割り当て…"
 
 msgid "Assign a Batch"
 msgstr "バッチを割り当て"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "バッチを割り当て"
 
 msgid "Assign for the week"
-msgstr "今週分を割り当て"
+msgstr "今週の割り当て"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "読み込まれた工程に割り当てられていない機械加工時間を正しい製造指図に割り当てるか、却下してください。"
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "{billRate}時間あたり（製造指図の請求単価）"
 
 msgid "at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames} で"
+msgstr "{elsewhereStationNames}にて"
 
 msgid "At {locationName}"
 msgstr "{locationName}で"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "{0}の後に利用可能"
 
 msgid "Available all week"
-msgstr "終日利用可能"
+msgstr "週間を通して利用可能"
 
 msgid "Available hours"
 msgstr "利用可能時間"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "エントリー後の日数"
 
 msgid "Days at this station this week"
-msgstr "今週この工程にいる日数"
+msgstr "今週このステーションでの稼働日数"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "リースの通知または終了日の何日前に責任者に通知するか。"
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "休日"
 
 msgid "Days off this week"
-msgstr "今週の休み"
+msgstr "今週の休み日数"
 
 msgid "Days Past Due"
 msgstr "延滞日数"
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "休日を編集"
 
 msgid "Edit hours or split the day…"
-msgstr "時間を編集、または1日を分割…"
+msgstr "時間を編集、または1日を分ける…"
 
 msgid "Edit hours…"
 msgstr "時間を編集…"
@@ -15870,7 +15870,7 @@ msgid "Idle timers are stopped"
 msgstr "アイドルタイマーは停止しています"
 
 msgid "Idle timers keep running"
-msgstr "アイドルタイマーは動作し続けます"
+msgstr "アイドルタイマーは動作を継続しています"
 
 msgid "IdP Metadata URL"
 msgstr "IdP メタデータURL"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "{accountName} を移動"
 
 msgid "Move {employee} to…"
-msgstr "{employee} を移動…"
+msgstr "{employee}を移動…"
 
 msgid "Move {itemName} down"
 msgstr "{itemName}を下に移動"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}内で{itemName}を上に移動"
 
 msgid "Move {name}'s week to…"
-msgstr "{name} の週を移動…"
+msgstr "{name}の週を移動…"
 
 msgid "Move back to Planned"
 msgstr "計画済に戻す"
@@ -19577,7 +19577,7 @@ msgid "Moved {employee} to {station}"
 msgstr "{employee} を {station} に移動しました"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr "{employee} の週を {station} に移動しました"
+msgstr "{employee}の週を{station}へ移動しました"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName}を位置{newPosition}に移動しました"
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "メモが提供されていません。"
 
 msgid "No one to assign matches"
-msgstr "一致する割り当て候補者がいません"
+msgstr "割り当てに該当する人員がいません"
 
 msgid "No open change requests"
 msgstr "オープン変更要求がありません"
@@ -21580,7 +21580,7 @@ msgid "Nobody this week"
 msgstr "今週は担当者なし"
 
 msgid "Nobody yet"
-msgstr "まだ担当者なし"
+msgstr "まだ配置者なし"
 
 msgid "Nobody yet."
 msgstr "まだ誰もいません。"
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "未転記"
 
 msgid "Not qualified"
-msgstr "資格なし"
+msgstr "資格不足"
 
 msgid "Not Qualified"
 msgstr "適格外"
@@ -23309,7 +23309,7 @@ msgid "Partly assigned"
 msgstr "一部割当済"
 
 msgid "Partly booked in other departments"
-msgstr "他部門で一部予約済み"
+msgstr "一部は他部門で予約済"
 
 msgid "Partly Recognized"
 msgstr "部分認識済"
@@ -26426,7 +26426,7 @@ msgid "Remove Filters"
 msgstr "絞り込みを除去"
 
 msgid "Remove for the week"
-msgstr "今週から除去"
+msgstr "今週分を除去"
 
 msgid "Remove from batch"
 msgstr "バッチから削除"
@@ -29769,7 +29769,7 @@ msgid "Show {count} results"
 msgstr "{count}件の結果を表示"
 
 msgid "Show {hidden} more"
-msgstr "他 {hidden} 件を表示"
+msgstr "さらに{hidden}件表示"
 
 msgid "Show {label}"
 msgstr "{label}を表示"
@@ -30134,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "いくつかの残高にはCarbonアカウントがありません"
 
 msgid "Some days off"
-msgstr "一部休暇"
+msgstr "一部休暇あり"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "一部の入力は別の単位を持っており、除外されています"
@@ -35193,8 +35193,8 @@ msgstr "工程で回復不可能として報告された単位数（理由付き
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "サンプルで不合格となったユニットは却下のままです。サンプリングされなかったユニットを含め、それ以外はすべて格納できます。"
 
-msgid "Units this customer owns show here once registered."
-msgstr "この顧客が所有する個体は、登録済になるとここに表示されます。"
+msgid "Units this customer bought or rents show here."
+msgstr "この得意先が購入またはレンタルしている個体がここに表示されます。"
 
 msgid "Units with an open issue are now on hold"
 msgstr "未解決の問題があるユニットは保留されるようになりました"
@@ -36136,6 +36136,9 @@ msgstr "領収書を表示"
 msgid "View Receivables"
 msgstr "売掛金を表示"
 
+msgid "View Rental Agreement"
+msgstr "レンタル契約を表示"
+
 msgid "View replacement purchase order"
 msgstr "交換発注書を表示"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "レンタルが開始されるとき、そしてそれに終了があるかどうか。"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "作業者のタイマーが動いている間に製造現場アプリが使われない状態が続くと、作業を継続しているかどうかを確認します。1分以内に応答がなければ、作業者の段取り時間と労務時間は最後の入力時点で停止します。アプリが閉じられていた場合は、数分後に時間が停止します。"
+msgstr "作業者のタイマーが動いている間に製造現場アプリが操作されていない場合、作業を継続しているかを確認します。1分以内に回答がなければ、段取り時間と労務時間は最後の入力時点で停止します。アプリが閉じられている場合は、数分後に時間が停止します。"
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "仕入先が配達を約束した日時。計画はこの日付を使用して入庫在庫到着の予測を行います。"

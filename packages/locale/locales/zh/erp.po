@@ -1056,7 +1056,7 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr "其他部门 {daysElsewhere} 天"
+msgstr "在其他部门 {daysElsewhere} 天"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "距 {due} 还有 {daysLeft, plural, one {# 天} other {# 天}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name}路径"
 
 msgid "{name} removed for the week"
-msgstr "{name} 本周已移除"
+msgstr "{name} 已从本周移除"
 
 msgid "{name} replaced"
 msgstr "{name} 已替换"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name}回来了！"
 
 msgid "{name} unassigned"
-msgstr "{name} 已取消分配"
+msgstr "已取消 {name} 的分配"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1368,7 +1368,7 @@ msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# 人天} other {# 人天}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr "{placedMatches, plural, one {已放置并高亮 # 名匹配人员} other {已放置并高亮 # 名匹配人员}}"
+msgstr "{placedMatches, plural, one {已放置 # 名符合条件的人员，已高亮显示} other {已放置 # 名符合条件的人员，已高亮显示}}"
 
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "运行在期间锁定时或通过\"运行期间\"开始。每次运行都计算实际费率、负担项目并对成本加成行的负担计费。"
 
 msgid "A running timer runs until the operator stops it."
-msgstr "运行中的计时器会一直运行，直到操作员将其停止。"
+msgstr "计时器会一直运行，直到操作员将其停止。"
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "一份销售文件，根据协议向客户收取服务物料费用：包括一次性费用和循环费用，按计划排程从确认到结束或取消期间开票。"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "请求具有{0}权限的管理员添加第一个{1}。"
 
 msgid "Ask whether the operator is still working after"
-msgstr "超过以下时间后询问操作员是否仍在工作"
+msgstr "超过以下时长后询问操作员是否仍在工作"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "向折旧查询本期的新运行现在会折旧什么，并检查本期结束的草稿运行。创建运行并过账，以便本期具有其折旧费用和累计折旧。如果本期不适用折旧，请跳过并说明理由。"
@@ -5479,7 +5479,7 @@ msgid "Assign {employee} to…"
 msgstr "将 {employee} 分配到…"
 
 msgid "Assign {name}'s week to…"
-msgstr "将 {name} 的一周分配到…"
+msgstr "将 {name} 的本周安排分配到…"
 
 msgid "Assign a Batch"
 msgstr "分配生产批次"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "分配生产批次"
 
 msgid "Assign for the week"
-msgstr "本周分配"
+msgstr "分配本周安排"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "将未被加载工序认领的机器工时分配给正确的工单，或将其放弃。"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "账面折旧"
 
 msgid "Booked in other departments"
-msgstr "已在其他部门安排"
+msgstr "已在其他部门排班"
 
 msgid "Books lock date (manual)"
 msgstr "账册锁定日期（手动）"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "符合列表筛选条件的每个用户。本操作不适用的用户将被跳过。"
 
 msgid "Everyone is assigned"
-msgstr "所有人都已分配"
+msgstr "所有人员均已分配"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "每个人在打开此公司之前都必须设置身份验证器应用程序。"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "在{listLabel}中将{itemName}上移"
 
 msgid "Move {name}'s week to…"
-msgstr "将 {name} 的一周移动到…"
+msgstr "将 {name} 的本周安排移动到…"
 
 msgid "Move back to Planned"
 msgstr "退回至已计划"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "上移"
 
 msgid "Move week to…"
-msgstr "将本周移动到…"
+msgstr "将本周安排移动到…"
 
 msgid "Moved"
 msgstr "已移动"
@@ -19577,7 +19577,7 @@ msgid "Moved {employee} to {station}"
 msgstr "已将 {employee} 移动到 {station}"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr "已将 {employee} 的一周移动到 {station}"
+msgstr "已将 {employee} 的本周安排移动到 {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "已将{itemName}移至位置{newPosition}"
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "未过账"
 
 msgid "Not qualified"
-msgstr "不具备资格"
+msgstr "不具备资质"
 
 msgid "Not Qualified"
 msgstr "未合格"
@@ -35193,8 +35193,8 @@ msgstr "在操作中报告为无法恢复的单位,带有原因 — 返工的替
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "抽样不合格的单元仍为已拒绝。其他所有单元，包括从未抽样的单元，均可上架。"
 
-msgid "Units this customer owns show here once registered."
-msgstr "此客户拥有的单位在已登记后显示在此处。"
+msgid "Units this customer bought or rents show here."
+msgstr "此处显示该客户已购买或正在租赁的各件产品。"
 
 msgid "Units with an open issue are now on hold"
 msgstr "有未关闭问题的单元现在会被搁置"
@@ -36136,6 +36136,9 @@ msgstr "查看收据"
 msgid "View Receivables"
 msgstr "查看应收款项"
 
+msgid "View Rental Agreement"
+msgstr "查看租赁合同"
+
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "租赁何时开始，以及是否有结束日期。"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "当操作员的计时器运行时，若车间应用长时间未被使用，系统会询问其是否仍在工作。一分钟内未作答，其换型时间和人工工时将停止在最后一次输入的时刻。若应用已关闭，计时将在几分钟后停止。"
+msgstr "当操作员的计时器运行时，若车间应用长时间未被使用，系统会询问其是否仍在工作。一分钟内未作回应，其换型时间和人工工时将停止在最后一次输入处。若应用已关闭，计时将在几分钟后停止。"
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "供应商何时承诺交货;计划使用该日期进行入库库存到达预测。"

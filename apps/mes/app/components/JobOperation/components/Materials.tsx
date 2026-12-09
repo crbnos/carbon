@@ -26,6 +26,7 @@ import {
   LuMapPin,
   LuPackageCheck,
   LuPackageX,
+  LuPersonStanding,
   LuQrCode,
   LuTriangleAlert
 } from "react-icons/lu";
@@ -321,6 +322,26 @@ export function ShortStockBadge({
   );
 }
 
+/**
+ * Parts scrapped here that the water spider is still bringing a replacement
+ * for. It clears when the request is resolved.
+ */
+function ReplacementRequestedBadge({ material }: { material: JobMaterial }) {
+  const { t } = useLingui();
+  const requested = material.replacementRequested ?? 0;
+  if (requested <= 0) return null;
+  return (
+    <Badge
+      variant="blue"
+      className="w-fit shrink-0 gap-1 tabular-nums"
+      title={t`The water spider is bringing ${requested} to replace scrap.`}
+    >
+      <LuPersonStanding className="size-3" aria-hidden />
+      <Trans>Replacement requested: {requested}</Trans>
+    </Badge>
+  );
+}
+
 function TrackingBadge({ material }: { material: JobMaterial }) {
   const type = material.requiresBatchTracking
     ? "Batch"
@@ -540,6 +561,7 @@ function MaterialsTable({
                             {material.description}
                           </span>
                           <ShortStockBadge material={material} />
+                          <ReplacementRequestedBadge material={material} />
                           <PickedBreakdown
                             materialItemId={material.itemId}
                             pickedByItem={material.pickedByItem}
@@ -610,6 +632,9 @@ function MaterialsTable({
                               {child.material.description}
                             </span>
                             <ShortStockBadge material={child.material} />
+                            <ReplacementRequestedBadge
+                              material={child.material}
+                            />
                             <PickedBreakdown
                               materialItemId={child.material.itemId}
                               pickedByItem={child.material.pickedByItem}
@@ -721,6 +746,7 @@ function MaterialsList({
         </div>
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
           <ShortStockBadge material={material} />
+          <ReplacementRequestedBadge material={material} />
           <TrackingBadge material={material} />
           <ExpiredConsumedBadge material={material} />
           <PickedBadge

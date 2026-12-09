@@ -35193,8 +35193,8 @@ msgstr "Units reported as unrecoverable at an operation, with a reason — the a
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Units this customer owns show here once registered."
+msgid "Units this customer bought or rents show here."
+msgstr "Units this customer bought or rents show here."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Units with an open issue are now on hold"
@@ -36135,6 +36135,9 @@ msgstr "View Receipt"
 
 msgid "View Receivables"
 msgstr "View Receivables"
+
+msgid "View Rental Agreement"
+msgstr "View Rental Agreement"
 
 msgid "View replacement purchase order"
 msgstr "View replacement purchase order"

@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} trayectoria"
 
 msgid "{name} removed for the week"
-msgstr "{name} retirado de la semana"
+msgstr "{name} quitado de la semana"
 
 msgid "{name} replaced"
 msgstr "{name} reemplazado"
@@ -1368,7 +1368,7 @@ msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# persona-día} other {# personas-día}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr "{placedMatches, plural, one {# persona coincidente ubicada, resaltada} other {# personas coincidentes ubicadas, resaltadas}}"
+msgstr "{placedMatches, plural, one {# persona coincidente colocada, resaltada} other {# personas coincidentes colocadas, resaltadas}}"
 
 msgid "{position} of {total}"
 msgstr "{position} de {total}"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Una ejecución comienza cuando se bloquea un período, o con ejecutar período. Cada ejecución calcula las tasas reales, carga los proyectos y factura la carga en líneas de costo más."
 
 msgid "A running timer runs until the operator stops it."
-msgstr "Un cronómetro en marcha sigue activo hasta que el operario lo detenga."
+msgstr "Un temporizador en marcha sigue activo hasta que el operario lo detenga."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Un documento de ventas que factura a un cliente por artículos de Servicio bajo un acuerdo: tarifas únicas y cargos recurrentes, facturados en un programa planificado desde su confirmación hasta que termine o se cancele."
@@ -3839,16 +3839,16 @@ msgid "After 1 hour"
 msgstr "Después de 1 hora"
 
 msgid "After 10 minutes"
-msgstr "Después de 10 minutos"
+msgstr "Tras 10 minutos"
 
 msgid "After 15 minutes"
-msgstr "Después de 15 minutos"
+msgstr "Tras 15 minutos"
 
 msgid "After 30 minutes"
-msgstr "Después de 30 minutos"
+msgstr "Tras 30 minutos"
 
 msgid "After 5 minutes"
-msgstr "Después de 5 minutos"
+msgstr "Tras 5 minutos"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Cuando Calidad libere una unidad, vuelva a abrir la orden de producción para recibirla."
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Pida a un administrador con permiso {0} que agregue el primer {1}."
 
 msgid "Ask whether the operator is still working after"
-msgstr "Preguntar si el operario sigue trabajando después de"
+msgstr "Preguntar si el operario sigue trabajando tras"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Pregunta a depreciación qué nueva ejecución para este período depreciaría ahora, y verifica ejecuciones en Borrador que terminan en el período. Crea la ejecución y contabilízala para que el período tenga su gasto de depreciación y depreciación acumulada. Omite con una razón si la depreciación no aplica este período."
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "Editar Festivo"
 
 msgid "Edit hours or split the day…"
-msgstr "Editar horas o separar el día…"
+msgstr "Editar horas o dividir el día…"
 
 msgid "Edit hours…"
 msgstr "Editar horas…"
@@ -15870,7 +15870,7 @@ msgid "Idle timers are stopped"
 msgstr "Los cronómetros de inactividad están detenidos"
 
 msgid "Idle timers keep running"
-msgstr "Los cronómetros de inactividad siguen en marcha"
+msgstr "Los temporizadores de inactividad siguen en marcha"
 
 msgid "IdP Metadata URL"
 msgstr "URL de metadatos de IdP"
@@ -19577,7 +19577,7 @@ msgid "Moved {employee} to {station}"
 msgstr "Se movió a {employee} a {station}"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr "Se movió la semana de {employee} a {station}"
+msgstr "Semana de {employee} movida a {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} movido a la posición {newPosition}"
@@ -35071,7 +35071,7 @@ msgid "Undo"
 msgstr "Deshacer"
 
 msgid "Undone"
-msgstr "Pendiente"
+msgstr "Sin hacer"
 
 msgid "Unfirm"
 msgstr "Quitar firmeza"
@@ -35193,8 +35193,8 @@ msgstr "Unidades reportadas como irrecuperables en una operación, con una razó
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Las unidades que fallaron una muestra siguen rechazadas. Todas las demás, incluidas las nunca muestreadas, están listas para ubicar."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Las unidades que este cliente posee se muestran aquí una vez registradas."
+msgid "Units this customer bought or rents show here."
+msgstr "Aquí se muestran las unidades que este cliente compró o alquila."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Las unidades con un problema abierto ahora quedan suspendidas"
@@ -36136,6 +36136,9 @@ msgstr "Ver Recepción"
 msgid "View Receivables"
 msgstr "Ver Cuentas por Cobrar"
 
+msgid "View Rental Agreement"
+msgstr "Ver contrato de alquiler"
+
 msgid "View replacement purchase order"
 msgstr "Ver orden de compra de reemplazo"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Cuándo comienza la renta, y si tiene fin."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Cuando la aplicación de planta no se usa mientras corre el cronómetro del operario, pregunta si sigue trabajando. Si no hay respuesta en un minuto, su tiempo de preparación y de mano de obra se detiene en su último registro. Si la aplicación se cerró, el tiempo se detiene unos minutos después."
+msgstr "Cuando la app de planta no se usa mientras corre el temporizador del operario, pregunta si sigue trabajando. Si no hay respuesta en un minuto, su preparación y tiempo de mano de obra se detienen en su última entrada. Si la app se cerró, el tiempo se detiene unos minutos después."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Cuándo el proveedor se comprometió a entregar; la planificación utiliza esta fecha para la proyección del stock de entrada."

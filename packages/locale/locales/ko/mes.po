@@ -81,11 +81,6 @@ msgstr "{0}시간"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0}에 로트 번호가 없습니다. Carbon에서 배치 또는 작업 지시에 설정한 다음 완료 처리하세요."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "키트 {1}의 {0}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -215,11 +210,11 @@ msgstr "{required} 중 {issued}"
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 준비됨"
 
-msgid "{label} to scrap"
-msgstr "{label} 스크랩"
-
 msgid "{label}, overdue"
 msgstr "{label}, 기한 초과"
+
+msgid "{label}: {value}. Type a count"
+msgstr "{label}: {value}. 수량을 입력하세요"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "스캔한 {lost}개는 불출되지 않았습니다. 다시 스캔하세요."
@@ -249,11 +244,11 @@ msgstr "재고 {onHand} · {demand} 중 {covers} 충당"
 msgid "{open} open"
 msgstr "{open} 미결"
 
-msgid "{quantity} in this operation"
-msgstr "이 공정에 {quantity}"
+msgid "{parts} parts · {total} to scrap"
+msgstr "부품 {parts}개 · 스크랩 대상 {total}개"
 
-msgid "{quantity} used in this operation"
-msgstr "이 공정에서 {quantity} 사용"
+msgid "{quantity} on this operation"
+msgstr "이 공정에 {quantity}"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -302,6 +297,9 @@ msgstr "필수 필드가 누락되었습니다."
 
 msgid "A value is not valid."
 msgstr "값이 유효하지 않습니다."
+
+msgid "A-Z"
+msgstr "A-Z"
 
 msgid "About"
 msgstr "정보"
@@ -425,6 +423,16 @@ msgstr "조정 유형"
 msgid "All"
 msgstr "전체"
 
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr "전체 {0}"
+
+msgid "All {max}"
+msgstr "전체 {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "전체 사유 {reasonCount}개"
+
 msgid "All clear"
 msgstr "모두 정상"
 
@@ -501,9 +509,6 @@ msgstr "이 공정작업을 완료로 표시하시겠습니까? 이 작업은 �
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "감독자에게 프로필에 {processName} 역량을 추가하도록 요청하세요."
 
-msgid "Ask the water spider"
-msgstr "자재 공급 담당자에게 문의"
-
 msgid "Asked"
 msgstr "요청됨"
 
@@ -574,11 +579,9 @@ msgstr "배치"
 msgid "Batch {0}"
 msgstr "배치 {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "배치 {readableId} · {used} 사용"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "배치 {readableId} · {used} 사용 · 키트 {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr "배치 {0} · {used} 사용됨"
 
 msgid "Batch Details"
 msgstr "배치 상세정보"
@@ -930,6 +933,9 @@ msgstr "이 단위를 불출할 수 없습니다"
 msgid "Could not load the line feed"
 msgstr "라인 피드를 불러올 수 없습니다"
 
+msgid "Could not load the part's details."
+msgstr ""
+
 msgid "Could not look up this label. Try again."
 msgstr "이 라벨을 조회할 수 없습니다. 다시 시도하세요."
 
@@ -939,8 +945,8 @@ msgstr "사진을 찍을 수 없습니다"
 msgid "Couldn't load the details"
 msgstr "세부 정보를 불러올 수 없습니다"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "스크랩 수량을 입력하세요. 대체품은 선반에서 가져옵니다."
+msgid "Counted {countedCount}"
+msgstr "집계됨 {countedCount}"
 
 msgid "Country code"
 msgstr "국가 코드"
@@ -1002,6 +1008,9 @@ msgstr "삭제"
 
 msgid "Delete {stepLabel}"
 msgstr "{stepLabel} 삭제"
+
+msgid "Delete a digit"
+msgstr "숫자 하나 삭제"
 
 msgid "Delete passkey"
 msgstr "패스키 삭제"
@@ -1457,9 +1466,6 @@ msgstr "이 진술을 인증합니다"
 msgid "I understand and want to complete without issuing"
 msgstr "이해했으며 출고 없이 완료하겠습니다"
 
-msgid "I'll grab it from the shelf"
-msgstr "선반에서 가져가겠습니다"
-
 msgid "I'm Still Working"
 msgstr "아직 작업 중입니다"
 
@@ -1631,6 +1637,9 @@ msgstr "키보드 단축키"
 
 msgid "Kit"
 msgstr "키트"
+
+msgid "Kit {kit}"
+msgstr "키트 {kit}"
 
 msgid "Kit rack"
 msgstr "키트 랙"
@@ -1861,6 +1870,9 @@ msgstr "일치 항목 발견: {matchedId}"
 msgid "matches"
 msgstr "일치"
 
+msgid "Matching"
+msgstr "일치 항목"
+
 msgid "Material requested"
 msgstr "자재 요청됨"
 
@@ -1953,6 +1965,10 @@ msgstr "필요 {quantity}"
 msgid "Need material"
 msgstr "자재 필요"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "신규"
 
@@ -2006,6 +2022,9 @@ msgstr "가용 시리얼 번호를 찾을 수 없습니다"
 
 msgid "No available tracked entities found"
 msgstr "가용 추적 항목을 찾을 수 없습니다"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
@@ -2125,6 +2144,9 @@ msgstr "피킹 리스트 없음"
 msgid "No printer configured"
 msgstr "설정된 프린터가 없습니다"
 
+msgid "No reasons match."
+msgstr "일치하는 사유가 없습니다."
+
 msgid "No recent operations"
 msgstr "최근 공정작업이 없습니다"
 
@@ -2207,7 +2229,7 @@ msgid "No work centers exist"
 msgstr "존재하는 작업장이 없습니다"
 
 msgid "No, stop my timer"
-msgstr "아니요, 타이머를 중지합니다"
+msgstr "아니요, 타이머 멈추기"
 
 msgid "Non-nettable"
 msgstr "MRP 제외"
@@ -2220,6 +2242,9 @@ msgstr "재고 없음 · 발주 없음"
 
 msgid "None in stock · On order"
 msgstr "재고 없음 · 발주 중"
+
+msgid "None on hand"
+msgstr ""
 
 msgid "None on the shelf"
 msgstr "선반에 없음"
@@ -2257,6 +2282,9 @@ msgstr "아직 실패한 항목이 없으므로 단위를 거부하는 사유를
 
 msgid "Nothing matches your search."
 msgstr "검색과 일치하는 항목이 없습니다."
+
+msgid "Nothing matches."
+msgstr "일치하는 항목이 없습니다."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "이 공정에서는 아직 스크랩할 수 있는 항목이 없습니다. 시리얼과 배치는 불출되면 표시됩니다."
@@ -2346,6 +2374,9 @@ msgstr "달력 열기"
 
 msgid "Open ERP"
 msgstr "ERP 열기"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "품목 이미지 열기"
@@ -2785,6 +2816,9 @@ msgstr "입고 무효 처리됨"
 msgid "Recent"
 msgstr "최근"
 
+msgid "Recent here"
+msgstr "여기서 최근 사용"
+
 msgid "Recently used"
 msgstr "최근 사용"
 
@@ -2888,8 +2922,8 @@ msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 msgid "Repairable"
 msgstr "수리 가능"
 
-msgid "Replacement"
-msgstr "대체품"
+msgid "Replacement requested: {requested}"
+msgstr "교체 요청: {requested}"
 
 msgid "Request material"
 msgstr "자재 요청"
@@ -2978,6 +3012,9 @@ msgstr "서명 저장됨"
 msgid "Saving {0}/{1}"
 msgstr "저장 중 {0}/{1}"
 
+msgid "Say why"
+msgstr "사유를 입력하세요"
+
 msgid "Scan"
 msgstr "스캔"
 
@@ -3065,11 +3102,11 @@ msgstr "개 스크랩"
 msgid "Scrapped"
 msgstr "스크랩됨"
 
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "스크랩됨. 대체품은 선반에서 가져가세요."
-
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "스크랩됨. 자재 공급 담당자가 대체품을 가져오는 중입니다."
+
+msgid "Scrapping"
+msgstr "스크랩 처리 중"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "일련번호 {trackedEntityReadableId} 폐기"
@@ -3115,6 +3152,9 @@ msgstr "작업자 검색"
 
 msgid "Search operators..."
 msgstr "작업자 검색..."
+
+msgid "Search or scan a part, serial or batch"
+msgstr "부품, 시리얼 또는 배치를 검색하거나 스캔하세요"
 
 msgid "Search parts, consumables and tools"
 msgstr "부품, 소모품, 공구 검색"
@@ -3217,6 +3257,10 @@ msgstr "별도 로트"
 msgid "Serial"
 msgstr "일련번호"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr "시리얼 {0}"
+
 msgid "Serial number"
 msgstr "시리얼 번호"
 
@@ -3255,6 +3299,9 @@ msgstr "서비스 작업 지시 세부사항"
 msgid "Session locked"
 msgstr "세션 잠김"
 
+msgid "Set {typed}"
+msgstr "설정 {typed}"
+
 msgid "Set Clock Out"
 msgstr "작업 종료 설정"
 
@@ -3278,6 +3325,9 @@ msgstr "설정"
 
 msgid "Setup, timer running"
 msgstr "셋업, 타이머 실행 중"
+
+msgid "Shelf short"
+msgstr ""
 
 msgid "short"
 msgstr "부족"
@@ -3305,6 +3355,10 @@ msgstr "키보드 바로가기 표시"
 
 msgid "Show legend"
 msgstr "범례 표시"
+
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
+msgstr "더 보기 (숨김 {0}개)"
 
 msgid "Shuffle"
 msgstr "섞기"
@@ -3438,6 +3492,9 @@ msgstr "스테이션 사용자"
 msgid "Station: {stationName}"
 msgstr "스테이션: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "스테이션 부족"
 
@@ -3462,6 +3519,9 @@ msgstr "단계"
 
 msgid "Steps are missing"
 msgstr "단계가 누락되었습니다"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "재고 위치:"
@@ -3529,6 +3589,9 @@ msgstr "시스템"
 msgid "Tag"
 msgstr "태그"
 
+msgid "Take {label} off"
+msgstr "{label} 제거"
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "다음 사진을 촬영하세요: {missingPhotoLabels}"
 
@@ -3546,6 +3609,15 @@ msgstr "작업장을 오프라인 상태로 변경"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "날짜를 누르면 {selectedLabel}에 시간을 추가합니다. 막대의 아래쪽 모서리를 드래그하여 시간을 변경합니다."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr "부품을 탭하여 추가하세요. 한 번 더 탭하면 하나 더 추가됩니다."
+
+msgid "Tap the ruined parts"
+msgstr "손상된 부품을 탭하세요"
+
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
+msgstr "손상된 항목을 탭하고 사유를 입력하세요. 워터 스파이더가 교체품을 가져옵니다."
 
 msgid "Text color"
 msgstr "텍스트 색상"
@@ -3616,6 +3688,9 @@ msgstr "값이 이 기록의 규칙을 위반합니다."
 msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»을(를) 위반합니다."
 
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr "워터 스파이더가 스크랩 교체용 {requested} 가져오는 중입니다."
+
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "해당 뷰가 이 단계에서 제거되었습니다. 사진은 레코드에 그대로 남습니다."
 
@@ -3650,7 +3725,7 @@ msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr "응답하지 않으면 {seconds}초 후 창이 닫히고 타이머가 중지됩니다."
+msgstr "응답하지 않으면 {seconds}초 후 이 화면이 마감되고 타이머가 멈춥니다."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "이 정보는 모든 사용자에게 표시되므로 공유 내용을 주의하십시오."
@@ -3919,6 +3994,9 @@ msgstr "제목 없음"
 msgid "Up next"
 msgstr "다음"
 
+msgid "Up to {max}"
+msgstr "최대 {max}"
+
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "최대 {maxAllocatable}개 단위까지 할당할 수 있으며, 나머지는 전기 없이 기록됩니다."
 
@@ -4024,6 +4102,9 @@ msgstr "언제"
 
 msgid "Whole batch"
 msgstr "전체 배치"
+
+msgid "Why"
+msgstr "사유"
 
 msgid "Winding"
 msgstr "지그재그"

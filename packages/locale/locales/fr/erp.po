@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} chemin"
 
 msgid "{name} removed for the week"
-msgstr "{name} retiré(e) pour la semaine"
+msgstr "{name} retiré pour la semaine"
 
 msgid "{name} replaced"
 msgstr "{name} remplacé"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} revient !"
 
 msgid "{name} unassigned"
-msgstr "{name} désattribué(e)"
+msgstr "{name} désassigné"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {période} other {périodes}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# personne-jour} other {# personnes-jours}}"
+msgstr "{personDays, plural, one {# jour-personne} other {# jours-personne}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# personne correspondante placée, mise en évidence} other {# personnes correspondantes placées, mises en évidence}}"
@@ -1450,7 +1450,7 @@ msgid "{staffed}h staffed"
 msgstr "{staffed} h couvertes"
 
 msgid "{staffedHours}h staffed"
-msgstr "{staffedHours} h couvertes"
+msgstr "{staffedHours} h affectées"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} a changé depuis le chargement de la page"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Une exécution commence lorsqu'une période se verrouille, ou avec Exécuter la période. Chaque exécution calcule les taux réels, applique les charges aux projets et facture la charge sur les lignes au coût majoré."
 
 msgid "A running timer runs until the operator stops it."
-msgstr "Un chronomètre en cours tourne jusqu’à ce que l’opérateur l’arrête."
+msgstr "Un minuteur en cours fonctionne jusqu’à ce que l’opérateur l’arrête."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Un document de ventes qui facture un client pour des articles de prestation selon un accord : frais uniques et charges récurrentes, facturés selon un planning planifié à partir de sa confirmation jusqu'à ce qu'il se termine ou soit annulé."
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "Amortissement comptable"
 
 msgid "Booked in other departments"
-msgstr "Réservé dans d’autres départements"
+msgstr "Planifié dans d’autres départements"
 
 msgid "Books lock date (manual)"
 msgstr "Date de verrouillage des livres (manuel)"
@@ -15870,7 +15870,7 @@ msgid "Idle timers are stopped"
 msgstr "Les minuteries d’inactivité sont arrêtées"
 
 msgid "Idle timers keep running"
-msgstr "Les minuteries d’inactivité continuent de tourner"
+msgstr "Les minuteurs d’inactivité continuent de fonctionner"
 
 msgid "IdP Metadata URL"
 msgstr "URL des métadonnées IdP"
@@ -19577,7 +19577,7 @@ msgid "Moved {employee} to {station}"
 msgstr "{employee} déplacé(e) vers {station}"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr "La semaine de {employee} a été déplacée vers {station}"
+msgstr "La semaine de {employee} déplacée vers {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} déplacé en position {newPosition}"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "Nécessaire quand la date est antérieure à la fenêtre d'entrée"
 
 msgid "Needs {abilities}"
-msgstr "Requiert {abilities}"
+msgstr "Nécessite {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Nécessite un plan Business ou Partner."
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "Aucune note n'a été fournie."
 
 msgid "No one to assign matches"
-msgstr "Aucune personne à attribuer ne correspond"
+msgstr "Aucune personne correspondante à attribuer"
 
 msgid "No open change requests"
 msgstr "Aucune demande de modification ouverte"
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "manque {0}"
 
 msgid "Short {shortBy}h"
-msgstr "Manque {shortBy} h"
+msgstr "Manque {shortBy}h"
 
 msgid "Short Description"
 msgstr "Description courte"
@@ -35071,7 +35071,7 @@ msgid "Undo"
 msgstr "Annuler"
 
 msgid "Undone"
-msgstr "Non effectué"
+msgstr "Non terminé"
 
 msgid "Unfirm"
 msgstr "Défiger"
@@ -35193,8 +35193,8 @@ msgstr "Unités signalées comme irrécupérables à une opération, avec un mot
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Les unités qui ont échoué à un échantillon restent rejetées. Toutes les autres, y compris celles jamais échantillonnées, sont prêtes à être rangées."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Les unités que ce client possède s'affichent ici une fois enregistrées."
+msgid "Units this customer bought or rents show here."
+msgstr "Les unités que ce client a achetées ou louées s'affichent ici."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Les unités ayant un problème ouvert sont désormais suspendues"
@@ -36136,6 +36136,9 @@ msgstr "Afficher le reçu"
 msgid "View Receivables"
 msgstr "Afficher les créances clients"
 
+msgid "View Rental Agreement"
+msgstr "Afficher le contrat de location"
+
 msgid "View replacement purchase order"
 msgstr "Afficher le bon de commande de remplacement"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Quand la location commence, et s'il y a une fin."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Lorsque l'application Atelier reste inutilisée pendant que le chronomètre de l'opérateur tourne, elle demande si celui-ci travaille toujours. Sans réponse au bout d'une minute, le temps de réglage et le temps de main-d'œuvre s'arrêtent à la dernière saisie. Si l'application a été fermée, le temps s'arrête quelques minutes plus tard."
+msgstr "Lorsque l'application Atelier reste inutilisée pendant que le minuteur de l'opérateur tourne, elle demande s'il travaille toujours. Sans réponse au bout d'une minute, son temps de réglage et son temps de main-d'œuvre s'arrêtent à sa dernière saisie. Si l'application a été fermée, le temps s'arrête quelques minutes plus tard."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Quand le fournisseur s'est engagé à livrer ; la planification utilise cette date pour la projection des stocks d'entrée."

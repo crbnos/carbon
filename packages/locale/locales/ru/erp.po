@@ -1368,7 +1368,7 @@ msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} many {# человеко-дней} other {# человеко-дня}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён и выделен} few {# подходящих сотрудника размещены и выделены} many {# подходящих сотрудников размещены и выделены} other {# подходящего сотрудника размещены и выделены}}"
+msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён и выделен} few {# подходящих сотрудника размещены и выделены} many {# подходящих сотрудников размещены и выделены} other {# подходящих сотрудников размещены и выделены}}"
 
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Попросите администратора с правом доступа {0} добавить первую {1}."
 
 msgid "Ask whether the operator is still working after"
-msgstr "Спрашивать, работает ли оператор, через"
+msgstr "Спрашивать, продолжает ли оператор работу, после"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Запрашивает амортизацию, что новый расчет для этого периода должен амортизировать сейчас, и проверяет наличие черновых расчетов, завершающихся в периоде. Создайте расчет и проведите его, чтобы период имел расход амортизации и накопленную амортизацию. Пропустите с причиной, если амортизация не применяется в этом периоде."
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "Доступно после {0}"
 
 msgid "Available all week"
-msgstr "Доступно всю неделю"
+msgstr "Доступен всю неделю"
 
 msgid "Available hours"
 msgstr "Доступные часы"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "Амортизация по книге"
 
 msgid "Booked in other departments"
-msgstr "Занято в других отделах"
+msgstr "Занят в других отделах"
 
 msgid "Books lock date (manual)"
 msgstr "Дата блокировки книг (вручную)"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "Дни после входа"
 
 msgid "Days at this station this week"
-msgstr "Дни на этом участке на этой неделе"
+msgstr "Дни на этом рабочем месте за неделю"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Количество дней до даты уведомления или окончания аренды, за которые ответственный получит напоминание."
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "Выходные дни"
 
 msgid "Days off this week"
-msgstr "Выходные дни на этой неделе"
+msgstr "Выходные на этой неделе"
 
 msgid "Days Past Due"
 msgstr "Дни просрочки"
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "Изменить праздник"
 
 msgid "Edit hours or split the day…"
-msgstr "Изменить часы или разделить день…"
+msgstr "Изменить часы или разбить день…"
 
 msgid "Edit hours…"
 msgstr "Изменить часы…"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "Требуется, когда дата находится перед окном ввода"
 
 msgid "Needs {abilities}"
-msgstr "Требуются: {abilities}"
+msgstr "Требуется: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Требуется план Business или Partner."
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "Примечания не указаны."
 
 msgid "No one to assign matches"
-msgstr "Нет подходящих сотрудников для назначения"
+msgstr "Нет подходящих для назначения"
 
 msgid "No open change requests"
 msgstr "Нет открытых запросов на изменение"
@@ -21580,7 +21580,7 @@ msgid "Nobody this week"
 msgstr "Никого на этой неделе"
 
 msgid "Nobody yet"
-msgstr "Пока никого"
+msgstr "Пока никто не назначен"
 
 msgid "Nobody yet."
 msgstr "Пока никого нет."
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "нехватка {0}"
 
 msgid "Short {shortBy}h"
-msgstr "Не хватает {shortBy} ч"
+msgstr "Недостаток {shortBy} ч"
 
 msgid "Short Description"
 msgstr "Краткое описание"
@@ -30462,7 +30462,7 @@ msgid "Station"
 msgstr "Станция"
 
 msgid "Stations"
-msgstr "Станции"
+msgstr "Рабочие места"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34331,7 +34331,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "Для {sentTo} на {sentDate}"
 
 msgid "To assign"
-msgstr "К назначению"
+msgstr "Требует назначения"
 
 msgid "To date"
 msgstr "Конечная дата"
@@ -35193,8 +35193,8 @@ msgstr "Единицы, объявленные неремонтируемыми 
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Единицы, не прошедшие выборку, остаются отклонёнными. Все остальные, включая не попавшие в выборку, готовы к размещению."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Единицы, которыми владеет этот покупатель, отображаются здесь после регистрации."
+msgid "Units this customer bought or rents show here."
+msgstr "Здесь показаны единицы, которые этот покупатель купил или арендует."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Единицы с открытой проблемой теперь приостанавливаются"
@@ -36136,6 +36136,9 @@ msgstr "Просмотр квитанции"
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
+msgid "View Rental Agreement"
+msgstr "Просмотр договора аренды"
+
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Когда начинается аренда и есть ли у нее конец."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Если приложение цеха не используется, пока работает таймер оператора, оно спрашивает, продолжает ли он работать. Если ответа нет в течение минуты, его наладка и трудозатраты останавливаются на последнем введённом значении. Если приложение было закрыто, время останавливается через несколько минут."
+msgstr "Если приложение цеха не используется, пока работает таймер оператора, оно спрашивает, продолжает ли он работать. Если ответа нет в течение минуты, время наладки и трудозатрат останавливается на последнем введённом значении. Если приложение было закрыто, время останавливается через несколько минут."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Когда поставщик обязался доставить; планирование использует эту дату для прогноза прибытия входящего запаса."

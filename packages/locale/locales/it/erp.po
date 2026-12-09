@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {periodo} other {periodi}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# giorno-uomo} other {# giorni-uomo}}"
+msgstr "{personDays, plural, one {# giorno-persona} other {# giorni-persona}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# persona corrispondente collocata, evidenziata} other {# persone corrispondenti collocate, evidenziate}}"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Un'esecuzione inizia quando un periodo si blocca, o con Esecuzione periodo. Ogni esecuzione calcola i tassi effettivi, carica i progetti e fattura il carico nelle righe Cost Plus."
 
 msgid "A running timer runs until the operator stops it."
-msgstr "Un timer in corso resta attivo finché l'operatore non lo ferma."
+msgstr "Un timer attivo resta in funzione finché l'operatore non lo ferma."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Un documento di vendita che fattura un cliente per articoli di servizio secondo un accordo: canoni una tantum e addebiti ricorrenti, fatturati secondo un programma pianificato dalla conferma fino alla fine o all'annullamento."
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Alle {billRate} all'ora (la tariffa di fatturazione dell'ordine di produzione)"
 
 msgid "at {elsewhereStationNames}"
-msgstr "presso {elsewhereStationNames}"
+msgstr "a {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "A {locationName}"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "Ammortamento Contabile"
 
 msgid "Booked in other departments"
-msgstr "Impegnato in altri reparti"
+msgstr "Prenotate in altri reparti"
 
 msgid "Books lock date (manual)"
 msgstr "Data di blocco dei registri (manuale)"
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "Modifica Festività"
 
 msgid "Edit hours or split the day…"
-msgstr "Modifica ore o suddividi la giornata…"
+msgstr "Modifica le ore o dividi la giornata…"
 
 msgid "Edit hours…"
 msgstr "Modifica ore…"
@@ -15870,7 +15870,7 @@ msgid "Idle timers are stopped"
 msgstr "I timer di inattività sono fermi"
 
 msgid "Idle timers keep running"
-msgstr "I timer di inattività restano attivi"
+msgstr "I timer di inattività continuano a funzionare"
 
 msgid "IdP Metadata URL"
 msgstr "URL Metadati IdP"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "Sposta {accountName}"
 
 msgid "Move {employee} to…"
-msgstr "Sposta {employee} a…"
+msgstr "Sposta {employee} in…"
 
 msgid "Move {itemName} down"
 msgstr "Sposta {itemName} giù"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "Sposta {itemName} su in {listLabel}"
 
 msgid "Move {name}'s week to…"
-msgstr "Sposta la settimana di {name} a…"
+msgstr "Sposta la settimana di {name} in…"
 
 msgid "Move back to Planned"
 msgstr "Riporta a Pianificata"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "Sposta su"
 
 msgid "Move week to…"
-msgstr "Sposta settimana a…"
+msgstr "Sposta settimana in…"
 
 msgid "Moved"
 msgstr "Spostato"
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "Nessuna nota è stata fornita."
 
 msgid "No one to assign matches"
-msgstr "Nessuna persona corrispondente da assegnare"
+msgstr "Nessun addetto da assegnare corrisponde"
 
 msgid "No open change requests"
 msgstr "Nessuna richiesta di modifica aperta"
@@ -21574,7 +21574,7 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nessuno è qualificato. Aggiungi qualcuno alla competenza del processo."
 
 msgid "Nobody staffed"
-msgstr "Nessuno assegnato"
+msgstr "Nessun personale assegnato"
 
 msgid "Nobody this week"
 msgstr "Nessuno questa settimana"
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "in carenza di {0}"
 
 msgid "Short {shortBy}h"
-msgstr "Carenza {shortBy}h"
+msgstr "Mancano {shortBy}h"
 
 msgid "Short Description"
 msgstr "Descrizione breve"
@@ -30134,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "Alcuni saldi non hanno un account Carbon"
 
 msgid "Some days off"
-msgstr "Alcuni giorni di assenza"
+msgstr "Alcuni giorni liberi"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Alcuni input hanno un'altra unità e vengono omessi"
@@ -35071,7 +35071,7 @@ msgid "Undo"
 msgstr "Annulla"
 
 msgid "Undone"
-msgstr "Non eseguito"
+msgstr "Non completato"
 
 msgid "Unfirm"
 msgstr "Annulla consolidamento"
@@ -35193,8 +35193,8 @@ msgstr "Unità segnalate come non recuperabili in un'operazione, con un motivo �
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Le unità che non hanno superato un campione restano rifiutate. Tutte le altre, comprese quelle mai campionate, sono pronte per lo stoccaggio."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Le unità che il cliente possiede vengono visualizzate qui una volta registrate."
+msgid "Units this customer bought or rents show here."
+msgstr "Qui vengono mostrate le unità che questo cliente ha acquistato o noleggia."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Le unità con un problema aperto sono ora in sospeso"
@@ -36136,6 +36136,9 @@ msgstr "Visualizza Ricevuta"
 msgid "View Receivables"
 msgstr "Visualizza crediti"
 
+msgid "View Rental Agreement"
+msgstr "Visualizza contratto di noleggio"
+
 msgid "View replacement purchase order"
 msgstr "Visualizza ordine di acquisto sostitutivo"
 
@@ -36758,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Quando inizia il noleggio e se ha una fine."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Quando l'app Officina non viene usata mentre il timer dell'operatore è in funzione, chiede se sta ancora lavorando. Senza risposta entro un minuto, i tempi di attrezzaggio e di manodopera si fermano all'ultimo inserimento. Se l'app è stata chiusa, il tempo si ferma alcuni minuti dopo."
+msgstr "Quando l'app Officina non viene usata mentre il timer dell'operatore è in funzione, chiede se sta ancora lavorando. Se non riceve risposta entro un minuto, i tempi di attrezzaggio e di manodopera si fermano all'ultimo input. Se l'app è stata chiusa, il tempo si ferma qualche minuto dopo."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Quando il fornitore si è impegnato a consegnare; la pianificazione utilizza questa data per la proiezione dell'arrivo del magazzino in entrata."
