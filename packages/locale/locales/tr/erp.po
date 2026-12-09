@@ -1020,6 +1020,9 @@ msgstr "{count, plural, one {# partiyi çöz} other {# partileri çöz}}"
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# parti çözüldü} other {# partiler çözüldü}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr ""
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# kişi için fazla mesai ayarlandı} other {# kişi için fazla mesai ayarlandı}}"
 
@@ -1037,6 +1040,9 @@ msgstr "{count, plural, one {# parti serbest bırakıldı} other {# partiler ser
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# iş emri serbest bırakıldı} other {# iş emirleri serbest bırakıldı}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr ""
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "Eşleşen # satırın tümünü seç"
@@ -18364,6 +18370,9 @@ msgstr "Satırlar, bir satış siparişi sevkiyatı muhasebeleştirildiğinde bu
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Proje çalışmasından faturalandırılan satırlar ve onları faturalandıran faturalar."
 
+msgid "Lines keep their job, price and tax"
+msgstr ""
+
 msgid "Lines need internal part numbers"
 msgstr "Satırlar dahili parça numaralarına ihtiyaç duyuyor"
 
@@ -18526,6 +18535,9 @@ msgstr "Daha fazla satır yükleniyor"
 
 msgid "Loading part files"
 msgstr "Parça dosyaları yükleniyor"
+
+msgid "Loading prices..."
+msgstr ""
 
 msgid "Loading related items..."
 msgstr "İlgili öğeler yükleniyor..."
@@ -19868,6 +19880,9 @@ msgstr "İçine Taşı"
 msgid "Move item"
 msgstr "Öğeyi taşı"
 
+msgid "Move Lines"
+msgstr ""
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Alt Montajdan Taşı"
 
@@ -19888,6 +19903,9 @@ msgstr "Başka bir depolama birimine taşı"
 
 msgid "Move to Group"
 msgstr "Gruba Taşı"
+
+msgid "Move to Purchase Order"
+msgstr ""
 
 msgid "Move to tax codes"
 msgstr "Vergi Kodlarına Taşı"
@@ -20604,6 +20622,9 @@ msgstr "Yeni Transfer Satırı"
 
 msgid "New Unit of Measure"
 msgstr "Yeni Bir Ölçü Birimi"
+
+msgid "New unit price"
+msgstr ""
 
 msgid "New Value"
 msgstr "Yeni Değer"
@@ -21442,6 +21463,9 @@ msgstr "Başka çalışan bulunamadı. Mülkiyet devrini etkinleştirmek için �
 
 msgid "No other tax codes"
 msgstr "Başka vergi kodu yok"
+
+msgid "No outside processing lines"
+msgstr ""
 
 msgid "No outstanding trainings"
 msgstr "Bekleyen eğitim yok"
@@ -22540,6 +22564,9 @@ msgstr "Aynı anda bir iş emri"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLIN başına bir satır. Zaman & Malzeme ve Maliyet Artı satırları proje maliyetinden faturalanır; Sabit Fiyat satırı kendi fiyatından faturalanır. Değiştirmek için bir hücreyi tıklayın."
+
+msgid "One minimum for each process on this order"
+msgstr ""
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Bir modülde Yok, Görüntüle, Oluştur, Düzenle veya Tam düzeylerinden biri; her düzey kendisinden önceki düzeyleri içerir ve Tam düzey kayıt silmeyi de ekler."
@@ -27233,6 +27260,12 @@ msgstr "Raporlama boyutu"
 msgid "Reports"
 msgstr "Raporlar"
 
+msgid "Reprice"
+msgstr ""
+
+msgid "Reprice Outside Processing"
+msgstr ""
+
 msgid "Reprice with current rules"
 msgstr "Mevcut kurallarla yeniden fiyatlandır"
 
@@ -29093,6 +29126,9 @@ msgstr "{itemReadableId} seç"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} seç"
+
+msgid "Select {name}"
+msgstr ""
 
 msgid "Select {operationName}"
 msgstr "{operationName} seç"
