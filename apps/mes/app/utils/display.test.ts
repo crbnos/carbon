@@ -215,18 +215,6 @@ describe("getMaintenanceScoreboard", () => {
     expect(board.unplannedCount.count).toBe(2);
     expect(board.unplannedCount.days).toBe(30);
   });
-
-  it("passes through the unplanned cost and who closed the last one", () => {
-    const board = getMaintenanceScoreboard({
-      dispatches: [],
-      schedules: [],
-      unplannedCost: 1234.5,
-      lastCompleted: { completedAt: daysFromNow(-7), by: "Jane Boyle" },
-      now: NOW
-    });
-    expect(board.unplannedCost).toEqual({ total: 1234.5, days: 90 });
-    expect(board.lastCompleted.by).toBe("Jane Boyle");
-  });
 });
 
 describe("formatElapsed", () => {

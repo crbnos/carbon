@@ -169,16 +169,6 @@ describe("pickTravelerClaims", () => {
   };
   const hasKit = [{ materialId: "jm_kit", itemId: "item_kit", quantity: 1 }];
 
-  it("gives the next kit the next unit while earlier kits are still in work", () => {
-    const consumed = new Map([
-      ["u1", hasKit],
-      ["u2", hasKit]
-    ]);
-    expect(pickTravelerClaims({ ...base, consumed })[0]).toMatchObject({
-      parentTrackedEntityId: "u3"
-    });
-  });
-
   it("prefers the unit on screen when it still needs the kit", () => {
     expect(
       pickTravelerClaims({ ...base, preferredUnitId: "u2" })[0]

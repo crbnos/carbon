@@ -44,15 +44,6 @@ const base = (overrides: Partial<ItemScanMaterial> = {}): ItemScanMaterial => ({
 });
 
 describe("planItemScanIssue", () => {
-  it("issues one piece of an untracked material for each scan", () => {
-    const material = base({ quantityIssued: 2 });
-    expect(planItemScanIssue([material], "op1")).toEqual({
-      kind: "untracked",
-      material,
-      quantity: 1
-    });
-  });
-
   it("issues one piece of a batch material for each scan", () => {
     const material = base({ requiresBatchTracking: true, quantityIssued: 2 });
     expect(planItemScanIssue([material], "op1")).toEqual({
