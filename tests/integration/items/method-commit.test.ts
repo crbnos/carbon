@@ -14,12 +14,15 @@ import {
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import {
+  commitMethodChange,
   commitMethodRows,
   createMakeMethodVersion,
   diffMethodVersions,
   getMethodCommit,
   getMethodCommits,
+  getMethodDraft,
   readMethodDocument,
+  saveMethodDraft,
   snapshotMakeMethod
 } from "~/modules/items/items.service";
 
@@ -445,4 +448,99 @@ test("two released versions diff by lineage: a renamed step is changed", async (
   ]);
   // The versions share no row id: the pairing came from lineage alone.
   expect(saw.id).not.toBe(id("a1"));
+});
+
+test("a draft is private to its user, who shows as editing to the others", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const other = `${id("user")}`;
+  await db
+    .insertInto("user")
+    .values({ id: other, email: `${other}@example.com` })
+    .execute();
+  const root = { type: "make", id: makeMethodId } as const;
+  const changes = [
+    {
+      op: "update" as const,
+      entity: "step" as const,
+      lineageId: "L-a2",
+      fields: { name: "Grind" }
+    }
+  ];
+
+  await saveMethodDraft(
+    db,
+    {
+      root,
+      baseRevision: 0,
+      changes,
+      baseValues: { "step:a2:name": "Deburr" }
+    },
+    other,
+    m.companyId
+  );
+  // A second save replaces the first.
+  await saveMethodDraft(
+    db,
+    { root, baseRevision: 0, changes, baseValues: {} },
+    other,
+    m.companyId
+  );
+
+  const mine = await getMethodDraft(db, root, USER, m.companyId);
+  expect(mine.draft).toBeNull();
+  expect(mine.editors.map((editor) => editor.userId)).toEqual([other]);
+  const theirs = await getMethodDraft(db, root, other, m.companyId);
+  expect(theirs.draft).toMatchObject({
+    baseRevision: 0,
+    changes,
+    baseValues: {}
+  });
+  expect(theirs.editors).toEqual([]);
+  expect(
+    await saveMethodDraft(
+      db,
+      { root, baseRevision: 0, changes, baseValues: {} },
+      other,
+      "another-company"
+    )
+  ).toBeNull();
+});
+
+test("a commit from the editor removes the user's draft", async ({ db }) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const root = { type: "make", id: makeMethodId } as const;
+  const doc = await readMethodDocument(db, root, m.companyId);
+  const step = doc!.rows.step.find((row) => row.id === id("a2"))!;
+  const changes = [
+    {
+      op: "update" as const,
+      entity: "step" as const,
+      lineageId: step.lineageId,
+      fields: { name: "Grind" }
+    }
+  ];
+  await saveMethodDraft(
+    db,
+    { root, baseRevision: 0, changes, baseValues: {} },
+    USER,
+    m.companyId
+  );
+
+  const result = await commitMethodChange(db, {
+    root,
+    baseRevision: 0,
+    changes,
+    message: "Rename",
+    source: "Editor",
+    idempotencyKey: `${id("key")}`,
+    userId: USER,
+    companyId: m.companyId
+  });
+
+  expect(result).toMatchObject({ ok: true, revision: 1 });
+  expect((await getMethodDraft(db, root, USER, m.companyId)).draft).toBeNull();
 });

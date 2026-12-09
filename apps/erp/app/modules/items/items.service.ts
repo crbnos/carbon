@@ -150,6 +150,7 @@ import {
   type EntityRef,
   type itemValidator,
   type MethodChange,
+  type MethodDraftInput,
   type MethodDiffEntry,
   type MethodEntity,
   type MethodRoot,
@@ -15001,6 +15002,107 @@ function snapshotDiffRows(snapshot: MethodSnapshot) {
     materials: snapshot.rows.material.map(asRow),
     operations,
     children
+  };
+}
+
+/** The gate of a method root at `level`: its item's page, or the quote or job page. */
+export function methodRootRule<const L extends GateLevel>(
+  level: L,
+  type: MethodRoot["type"]
+) {
+  if (type === "quote") return { "sales.quotes": level } as const;
+  if (type === "job") return { "production.jobs": level } as const;
+  return itemRule(level, {
+    id: "id",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  });
+}
+
+/** A user's unsaved draft of one method, and who else is editing it. */
+export type MethodDraftState = {
+  draft: {
+    baseRevision: number;
+    changes: MethodChange[];
+    baseValues: Record<string, unknown>;
+    updatedAt: string;
+  } | null;
+  /** Other users with a draft of the method saved in the last 15 minutes. */
+  editors: { userId: string; name: string | null; updatedAt: string }[];
+};
+
+/**
+ * Saves the user's draft of a method, replacing the one before. A draft is
+ * private and is not a commit. Null when the method is not in the company.
+ */
+export async function saveMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  input: MethodDraftInput,
+  userId: string,
+  companyId: string
+): Promise<{ updatedAt: string } | null> {
+  if (!(await historyRootOf(db, input.root, companyId))) return null;
+  const { rows } = await sql<{ updatedAt: string }>`
+    INSERT INTO "methodDraft"
+      ("companyId", "userId", ${sql.ref(ROOT_COLUMN[input.root.type])}, "baseRevision", "changes", "updatedAt")
+    VALUES (${companyId}, ${userId}, ${input.root.id}, ${input.baseRevision},
+      ${JSON.stringify({ changes: input.changes, baseValues: input.baseValues })}::jsonb, NOW())
+    ON CONFLICT ("userId", COALESCE("makeMethodId", "quoteMakeMethodId", "jobMakeMethodId"))
+    DO UPDATE SET "baseRevision" = EXCLUDED."baseRevision",
+      "changes" = EXCLUDED."changes", "updatedAt" = NOW()
+    RETURNING "updatedAt"`.execute(db);
+  return rows[0] ?? null;
+}
+
+/** Deletes the user's draft of a method. True when there was one. */
+export async function discardMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<boolean> {
+  const { rows } = await sql<{ id: string }>`
+    DELETE FROM "methodDraft"
+    WHERE "userId" = ${userId} AND "companyId" = ${companyId}
+      AND ${sql.ref(ROOT_COLUMN[root.type])} = ${root.id}
+    RETURNING id`.execute(db);
+  return rows.length > 0;
+}
+
+/** The user's draft of a method and its other recent editors, in one read. */
+export async function getMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<MethodDraftState> {
+  const { rows } = await sql<{
+    userId: string;
+    name: string | null;
+    baseRevision: number;
+    changes: { changes: MethodChange[]; baseValues: Record<string, unknown> };
+    updatedAt: string;
+  }>`
+    SELECT d."userId", u."fullName" AS name, d."baseRevision", d."changes", d."updatedAt"
+    FROM "methodDraft" d
+    LEFT JOIN "user" u ON u.id = d."userId"
+    WHERE d."companyId" = ${companyId}
+      AND ${sql.ref(`d.${ROOT_COLUMN[root.type]}`)} = ${root.id}
+      AND (d."userId" = ${userId} OR d."updatedAt" > NOW() - INTERVAL '15 minutes')
+    ORDER BY d."updatedAt" DESC`.execute(db);
+  const own = rows.find((row) => row.userId === userId);
+  return {
+    draft: own
+      ? {
+          baseRevision: own.baseRevision,
+          changes: own.changes.changes,
+          baseValues: own.changes.baseValues,
+          updatedAt: own.updatedAt
+        }
+      : null,
+    editors: rows
+      .filter((row) => row.userId !== userId)
+      .map(({ userId, name, updatedAt }) => ({ userId, name, updatedAt }))
   };
 }
 

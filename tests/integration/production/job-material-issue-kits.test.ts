@@ -73,6 +73,7 @@ async function kitJob(
           .selectFrom("jobOperation")
           .select("jobMakeMethodId")
           .where("id", "=", job.operationId)
+          .$narrowType<{ jobMakeMethodId: string }>()
           .executeTakeFirstOrThrow()
       ).jobMakeMethodId,
       jobOperationId: job.operationId,

@@ -87,7 +87,9 @@ import {
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
   supplierPartValidator,
-  toolFields
+  toolFields,
+  methodDraftValidator,
+  methodRootValidator
 } from "./items.models";
 import * as service from "./items.service";
 import { newMaterialIdentity } from "./items.service";
@@ -7717,6 +7719,84 @@ export const commitItemMethod = defineServiceFn({
   }),
   run: (ctx, { makeMethodId, ...input }) =>
     service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
+});
+
+/**
+ * Get your unsaved draft of a method, and who else is editing it
+ *
+ * @remarks
+ * The draft is private to you. `editors` lists the other people who saved a
+ * draft of the method in the last 15 minutes.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ */
+export const getMethodDraft = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    return service.getMethodDraft(
+      ctx.asSystem.pg,
+      root,
+      ctx.auditUserId,
+      ctx.company.id
+    );
+  }
+});
+
+/**
+ * Save your unsaved draft of a method
+ *
+ * @remarks
+ * Replaces your previous draft of the method. A draft is not a commit: it
+ * changes nothing others see.
+ */
+export const saveMethodDraft = defineServiceFn({
+  input: methodDraftValidator,
+  permission: "employee",
+  async run(ctx, input) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("Edit", input.root.type),
+      input.root
+    );
+    if (refused) return refused;
+    return (
+      (await service.saveMethodDraft(
+        ctx.asSystem.pg,
+        input,
+        ctx.auditUserId,
+        ctx.company.id
+      )) ?? ctx.error("notFound", "Method not found")
+    );
+  }
+});
+
+/** Discard your unsaved draft of a method */
+export const discardMethodDraft = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("Edit", root.type),
+      root
+    );
+    if (refused) return refused;
+    return {
+      discarded: await service.discardMethodDraft(
+        ctx.asSystem.pg,
+        root,
+        ctx.auditUserId,
+        ctx.company.id
+      )
+    };
+  }
 });
 
 /**

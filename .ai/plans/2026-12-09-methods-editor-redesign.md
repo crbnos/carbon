@@ -69,7 +69,10 @@ This file is the live tracker. `/execute` ticks the Progress list.
   1. The version diff takes 2 make method ids (`diffMethodVersions`), not 2 snapshot ids: a caller knows the versions.
   2. History is read through 6 operations: a list and one commit for each root type.
   3. Pages go by `before` (a revision), returned as `nextBefore`.
-- [ ] Task 22: Draft service
+- [x] Task 22: Draft service. Deviations:
+  1. The draft operations take a root and gate on its page with `refusalOf`, as `copyMethod` does.
+  2. The `changes` column holds `{ changes, baseValues }`, as its migration comment says.
+  3. The `tests` typecheck failed on nullable `jobMakeMethodId` and `lineageId` reads in 4 earlier test files. They are narrowed now.
 - [ ] Task 23: API resource routes
 - [ ] Task 24: `mergeMethodUpgrade`
 - [ ] Task 25: Rollout read

@@ -19,6 +19,7 @@ async function jobOperation(company: Company) {
     .select("jobMakeMethodId")
     .where("id", "=", operationId)
     .where("companyId", "=", company.companyId)
+    .$narrowType<{ jobMakeMethodId: string }>()
     .executeTakeFirstOrThrow();
   return { jobId, operationId, jobMakeMethodId };
 }

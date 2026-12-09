@@ -33,6 +33,7 @@ async function draftMethod(db: Db) {
       createdBy: USER
     })
     .returning("lineageId")
+    .$narrowType<{ lineageId: string }>()
     .executeTakeFirstOrThrow();
   return {
     m,
@@ -200,6 +201,7 @@ async function recordedJobStep(f: Company) {
       createdBy: USER
     })
     .returning(["id", "lineageId"])
+    .$narrowType<{ lineageId: string }>()
     .executeTakeFirstOrThrow();
   await seed(f, (trx) =>
     trx
