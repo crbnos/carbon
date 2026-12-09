@@ -8561,8 +8561,8 @@ msgstr "Controlla se gli ID articolo (componenti, materiali, materiali di consum
 msgid "Controller, Accountant"
 msgstr "Controllore, Contabile"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Controlla come la pianificazione gestisce un articolo discontinuato: Consumare prima esaurisce la giacenza prima di passare al successore, Preferisci Nuovo reindirizza immediatamente la nuova domanda al successore, Solo Giacenza mantiene solo una minima riserva di servizio e Nessuna Giacenza esclude completamente l'articolo dalla pianificazione."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Controlla come la pianificazione gestisce un articolo fuori produzione: Consumare prima esaurisce la giacenza disponibile prima di passare al successore, Preferisci nuovo reindirizza il nuovo fabbisogno al successore una volta in vigore, Solo giacenza reindirizza il nuovo fabbisogno e mantiene una riserva minima di servizio del vecchio articolo, e Senza giacenza esclude l'articolo dalla pianificazione."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Controlla se il BOM e la lista delle operazioni di una revisione Rilasciata (Produzione) possono essere modificati al di fuori di un ordine di modifica."

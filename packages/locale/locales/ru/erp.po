@@ -8561,8 +8561,8 @@ msgstr "Управляйте тем, могут ли коды элементов
 msgid "Controller, Accountant"
 msgstr "Контроллер, Бухгалтер"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Управляет тем, как планирование обрабатывает снятую с производства номенклатуру: режим «Сначала израсходовать» исчерпывает имеющийся запас перед переходом на преемника, режим «Предпочесть новое» сразу перенаправляет новую потребность на преемника, режим «Только запас» сохраняет только минимальный резервный запас, а режим «Нет запаса» полностью исключает номенклатуру из планирования."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Определяет, как планирование обрабатывает снятую с производства номенклатуру: «Сначала израсходовать» расходует имеющийся запас до перехода на преемника, «Предпочитать новое» перенаправляет новую потребность на преемника, как только тот вступит в силу, «Только запас» перенаправляет новую потребность и сохраняет минимальный сервисный резерв старой номенклатуры, а «Без запаса» полностью исключает номенклатуру из планирования."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Управляет, можно ли редактировать спецификацию материалов и перечень операций выпущенной (Производство) ревизии вне приказа об изменении."

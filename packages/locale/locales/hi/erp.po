@@ -8561,8 +8561,8 @@ msgstr "नियंत्रित करें कि क्या आइट�
 msgid "Controller, Accountant"
 msgstr "नियंत्रक, लेखाकार"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "यह नियंत्रित करता है कि योजना एक बंद की गई आइटम को कैसे संभालती है: पहले उपयोग करें ऑन-हैंड स्टॉक को समाप्त करता है फिर उत्तराधिकारी पर स्विच करता है; नई को प्राथमिकता तुरंत नई मांग को उत्तराधिकारी पर पुनर्निर्देशित करती है; केवल स्टॉक न्यूनतम सेवा रिज़र्व रखता है; कोई स्टॉक आइटम को पूरी तरह योजना से हटा देता है।"
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "यह नियंत्रित करता है कि योजना बंद हो चुके आइटम को कैसे संभाले: पहले उपयोग करें उत्तराधिकारी पर जाने से पहले हाथ में मौजूद माल को पूरी तरह खत्म करता है, नए को प्राथमिकता दें प्रभावी होते ही नई मांग को उत्तराधिकारी की ओर मोड़ता है, केवल स्टॉक नई मांग को उत्तराधिकारी की ओर मोड़ता है और पुराने आइटम का न्यूनतम सेवा भंडार बनाए रखता है, और कोई स्टॉक नहीं आइटम को योजना से पूरी तरह हटा देता है।"
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "यह नियंत्रित करता है कि जारी किया गया (उत्पादन) रिवीजन की सामग्री सूची और प्रक्रिया सूची को परिवर्तन आदेश के बाहर संपादित किया जा सकता है या नहीं।"

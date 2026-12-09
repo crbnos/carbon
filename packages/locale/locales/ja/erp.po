@@ -8561,8 +8561,8 @@ msgstr "アイテムID（部品、材料、消耗品、工具、およびサー�
 msgid "Controller, Accountant"
 msgstr "コントローラー、会計士"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "計画が廃止品目をどのように処理するかを制御します：先に消費は在庫がなくなるまで消費してから後継品目に切り替え、新を優先は新しい所要量を即座に後継品目にリダイレクト、在庫のみは最小サービス在庫のみを保持、在庫なしは品目を計画から完全に除外します。"
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "廃止品目を計画でどのように扱うかを制御します：先に消費は手持在庫を使い切ってから後継品目に切り替え、新品を優先は発効後の新規所要量を後継品目へ振り替え、在庫のみは新規所要量を後継品目へ振り替えつつ旧品目の最低保有在庫を維持し、在庫なしは品目を計画から完全に除外します。"
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "リリース済み生産リビジョンの部品表と工程表が変更指示の外で編集できるかどうかを制御します。"

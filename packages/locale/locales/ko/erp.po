@@ -8561,8 +8561,8 @@ msgstr "품목 ID(부품, 자재, 소모품, 공구, 서비스)에 소문자 포
 msgid "Controller, Accountant"
 msgstr "컨트롤러, 회계 담당자"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "계획이 단종 품목을 처리하는 방식을 제어합니다: 우선 소진은 후속 품목으로 전환하기 전에 현재고를 소진하고, 신규 우선은 새로운 소요량을 즉시 후속 품목으로 리디렉트하며, 재고만은 최소 서비스 예비만 유지하고, 재고 없음은 계획에서 품목을 완전히 제거합니다."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "단종 품목을 계획에서 어떻게 처리할지 정합니다. 우선 소진은 후속 품목으로 전환하기 전에 보유 재고를 먼저 모두 소진하고, 신규 우선은 효력이 발생하면 신규 소요량을 후속 품목으로 돌리며, 재고만 사용은 신규 소요량을 후속 품목으로 돌리되 기존 품목의 최소 서비스 예비량은 유지하고, 재고 없음은 품목을 계획에서 완전히 제외합니다."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "릴리스된 (생산) 리비전의 BOM 및 공정 목록을 변경 오더 외부에서 편집할 수 있는지 제어합니다."
