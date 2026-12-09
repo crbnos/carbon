@@ -30,7 +30,7 @@ import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { path } from "~/utils/path";
-import { BoardSplit } from "./PeopleBoardLayout";
+import { BoardSplit, placedPeople } from "./PeopleBoardLayout";
 import type {
   CardEditorContext,
   CardHandlers,
@@ -481,6 +481,10 @@ const PeopleBoard = ({
   };
 
   const poolItems = itemsByColumn.get(UNASSIGNED) ?? [];
+  const placed = useMemo(
+    () => placedPeople(itemsByColumn, UNASSIGNED),
+    [itemsByColumn]
+  );
   const staffedHoursAt = (workCenterId: string) =>
     (itemsByColumn.get(workCenterId) ?? []).reduce(
       (sum, item) => sum + (item.displayHours ?? 0),
@@ -722,6 +726,7 @@ const PeopleBoard = ({
   return (
     <>
       <BoardSplit
+        placed={placed}
         roster={
           <PeoplePool
             items={itemsByColumn.get(UNASSIGNED) ?? []}

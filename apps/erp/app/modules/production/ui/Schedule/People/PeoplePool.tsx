@@ -53,7 +53,7 @@ export function PeoplePool({
           return (
             <p className="py-8 text-center text-xs text-muted-foreground">
               {query ? (
-                <Trans>No one matches</Trans>
+                <Trans>No one to assign matches</Trans>
               ) : (
                 <Trans>Everyone is assigned</Trans>
               )}

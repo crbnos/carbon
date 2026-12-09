@@ -30,6 +30,7 @@ import { path } from "~/utils/path";
 import {
   BoardSplit,
   matchesRoster,
+  placedPeople,
   PersonRow,
   RosterGroup,
   RosterPanel,
@@ -203,6 +204,10 @@ const PeopleWeekBoard = ({
     employeeAbilityNames
   ]);
   const poolItems = itemsByColumn.get(null) ?? [];
+  const placed = useMemo(
+    () => placedPeople(itemsByColumn, null),
+    [itemsByColumn]
+  );
 
   const stationName = (workCenterId: string) =>
     workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
@@ -490,7 +495,7 @@ const PeopleWeekBoard = ({
         if (groups.length === 0) {
           return (
             <p className="py-8 text-center text-xs text-muted-foreground">
-              {query ? t`No one matches` : t`Everyone is assigned`}
+              {query ? t`No one to assign matches` : t`Everyone is assigned`}
             </p>
           );
         }
@@ -529,7 +534,7 @@ const PeopleWeekBoard = ({
   );
 
   return (
-    <BoardSplit roster={roster}>
+    <BoardSplit roster={roster} placed={placed}>
       {workCenters.map((workCenter) => {
         const items = itemsByColumn.get(workCenter.id) ?? [];
         const personDays = items.reduce((sum, item) => sum + item.days, 0);
@@ -548,32 +553,32 @@ const PeopleWeekBoard = ({
               </p>
             }
             footer={assignSlotFor(workCenter.id, items.length === 0)}
-            rows={items.map((item) => (
-              <div key={cardId(item)}>
-                {anchorPicker(
-                  item,
-                  <div>
-                    <PersonRow
-                      employeeId={item.employee.id}
-                      name={item.employee.name}
-                      detail={elsewhereLabel(item)}
-                      trailing={
-                        <>
-                          {weekPills(item)}
-                          {!isDisabled && cardMenu(item)}
-                        </>
-                      }
-                      onOpen={
-                        isDisabled
-                          ? undefined
-                          : () => setPicker({ kind: "move", key: cardId(item) })
-                      }
-                    />
-                  </div>,
-                  "move"
-                )}
-              </div>
-            ))}
+            rows={items.map((item) => ({
+              key: cardId(item),
+              who: { name: item.employee.name, abilities: item.abilities },
+              node: anchorPicker(
+                item,
+                <div>
+                  <PersonRow
+                    employeeId={item.employee.id}
+                    name={item.employee.name}
+                    detail={elsewhereLabel(item)}
+                    trailing={
+                      <>
+                        {weekPills(item)}
+                        {!isDisabled && cardMenu(item)}
+                      </>
+                    }
+                    onOpen={
+                      isDisabled
+                        ? undefined
+                        : () => setPicker({ kind: "move", key: cardId(item) })
+                    }
+                  />
+                </div>,
+                "move"
+              )
+            }))}
           />
         );
       })}

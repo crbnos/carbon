@@ -1358,6 +1358,9 @@ msgstr "{periods, plural, one {okres} few {okresy} many {okresów} other {okresu
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr ""
 
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position} z {total}"
 
@@ -20929,7 +20932,7 @@ msgstr "Brak notatek"
 msgid "No notes were given."
 msgstr "Nie podano żadnych notatek."
 
-msgid "No one matches"
+msgid "No one to assign matches"
 msgstr ""
 
 msgid "No open change requests"

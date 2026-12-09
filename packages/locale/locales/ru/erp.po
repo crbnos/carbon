@@ -1358,6 +1358,9 @@ msgstr "{periods, plural, one {период} few {периода} many {пери
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr ""
 
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
 
@@ -20929,7 +20932,7 @@ msgstr "Нет примечаний"
 msgid "No notes were given."
 msgstr "Примечания не указаны."
 
-msgid "No one matches"
+msgid "No one to assign matches"
 msgstr ""
 
 msgid "No open change requests"

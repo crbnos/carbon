@@ -1358,6 +1358,9 @@ msgstr "{periods, plural, one {기간} other {기간}}"
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr ""
 
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -20929,7 +20932,7 @@ msgstr "메모 없음"
 msgid "No notes were given."
 msgstr "메모가 제공되지 않았습니다."
 
-msgid "No one matches"
+msgid "No one to assign matches"
 msgstr ""
 
 msgid "No open change requests"

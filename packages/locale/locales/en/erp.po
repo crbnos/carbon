@@ -1358,6 +1358,9 @@ msgstr "{periods, plural, one {period} other {periods}}"
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# person-day} other {# person-days}}"
 
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
@@ -20929,8 +20932,8 @@ msgstr "No notes"
 msgid "No notes were given."
 msgstr "No notes were given."
 
-msgid "No one matches"
-msgstr "No one matches"
+msgid "No one to assign matches"
+msgstr "No one to assign matches"
 
 msgid "No open change requests"
 msgstr "No open change requests"

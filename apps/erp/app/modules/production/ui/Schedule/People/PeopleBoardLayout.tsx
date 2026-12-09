@@ -3,11 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Badge, Button, cn, Input, ScrollArea } from "@carbon/react";
+import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { LuSearch, LuStickyNote } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
+
+/** Who a station row is, for the roster search to find. */
+export type Searchable = { name: string | null; abilities: string[] };
+
+/**
+ * The roster search is the board's one search: it filters the people still
+ * to place and lights up the matching people already at stations, so a lead
+ * can find anyone from one box.
+ */
+const BoardSearch = createContext<{
+  /** as typed */
+  input: string;
+  setInput: (input: string) => void;
+  /** trimmed and lower-cased, for matching */
+  query: string;
+  /** distinct people at stations the query matches */
+  placedMatches: number;
+}>({ input: "", setInput: () => {}, query: "", placedMatches: 0 });
 
 /**
  * The day and week boards share one shape: the people still to place pinned
@@ -16,20 +35,38 @@ import { EmployeeAvatar } from "~/components";
  */
 export function BoardSplit({
   roster,
+  placed,
   children
 }: {
   roster: ReactNode;
+  /** everyone at a station, one entry per person */
+  placed: Searchable[];
   children: ReactNode;
 }) {
+  const [input, setInput] = useState("");
+  const query = input.trim().toLowerCase();
+  const search = useMemo(
+    () => ({
+      input,
+      setInput,
+      query,
+      placedMatches: query
+        ? placed.filter((p) => matchesRoster(query, p.name, p.abilities)).length
+        : 0
+    }),
+    [input, query, placed]
+  );
   return (
-    <div className="flex h-full w-full overflow-hidden max-md:flex-col">
-      {roster}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start items-start gap-3 p-3">
-          {children}
+    <BoardSearch.Provider value={search}>
+      <div className="flex h-full w-full overflow-hidden max-md:flex-col">
+        {roster}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start items-start gap-3 p-3">
+            {children}
+          </div>
         </div>
       </div>
-    </div>
+    </BoardSearch.Provider>
   );
 }
 
@@ -44,7 +81,7 @@ export function RosterPanel({
   children: (query: string) => ReactNode;
 }) {
   const { t } = useLingui();
-  const [query, setQuery] = useState("");
+  const { input, setInput, query, placedMatches } = useContext(BoardSearch);
   return (
     <aside
       aria-label={title}
@@ -60,17 +97,25 @@ export function RosterPanel({
           <Input
             size="sm"
             className="pl-8"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
             placeholder={t`Search people or skills`}
             aria-label={t`Search people or skills`}
           />
         </div>
+        <p
+          aria-live="polite"
+          className="px-1 text-xs text-muted-foreground empty:hidden"
+        >
+          {placedMatches > 0 &&
+            t`${plural(placedMatches, {
+              one: "# matching person placed, highlighted",
+              other: "# matching people placed, highlighted"
+            })}`}
+        </p>
       </div>
       <ScrollArea className="flex-1">
-        <div className="flex flex-col gap-4 p-2">
-          {children(query.trim().toLowerCase())}
-        </div>
+        <div className="flex flex-col gap-4 p-2">{children(query)}</div>
       </ScrollArea>
     </aside>
   );
@@ -94,6 +139,26 @@ export function RosterGroup({
       {children}
     </section>
   );
+}
+
+/** Everyone at a station, once each, for the board search to count. */
+export function placedPeople<K>(
+  columns: Map<
+    K,
+    { employee: { id: string; name: string | null }; abilities: string[] }[]
+  >,
+  poolKey: K
+): Searchable[] {
+  const byEmployee = new Map<string, Searchable>();
+  for (const [key, items] of columns) {
+    if (key === poolKey) continue;
+    for (const item of items)
+      byEmployee.set(item.employee.id, {
+        name: item.employee.name,
+        abilities: item.abilities
+      });
+  }
+  return [...byEmployee.values()];
 }
 
 /** Name or skill contains the (lower-cased) query. */
@@ -122,19 +187,29 @@ export function StationTile({
 }: {
   name: string;
   summary: ReactNode;
-  rows: ReactNode[];
+  rows: { key: string; who: Searchable; node: ReactNode }[];
   footer: ReactNode;
 }) {
   const { t } = useLingui();
+  const { query } = useContext(BoardSearch);
   const [expanded, setExpanded] = useState(false);
-  const folds = rows.length > FOLD_AT;
-  // fold to one fewer than the limit, so "Show more" never reveals just one
-  const shown = folds && !expanded ? rows.slice(0, FOLD_AT - 1) : rows;
+  const isMatch = (row: (typeof rows)[number]) =>
+    !!query && matchesRoster(query, row.who.name, row.who.abilities);
+  const hasMatch = rows.some(isMatch);
+  // fold to one fewer than the limit, so "Show more" never reveals just one;
+  // a folded tile still shows whoever the search matches
+  const folded = rows.length > FOLD_AT && !expanded;
+  const shown = folded
+    ? rows.filter((row, i) => i < FOLD_AT - 1 || isMatch(row))
+    : rows;
   const hidden = rows.length - shown.length;
   return (
     <section
       aria-label={name}
-      className="flex min-h-[132px] flex-col rounded-xl border bg-card"
+      className={cn(
+        "flex min-h-[132px] flex-col rounded-xl border bg-card transition-opacity",
+        query && !hasMatch && "opacity-50"
+      )}
     >
       <div className="flex flex-col gap-1.5 px-3 pt-2.5 pb-2">
         <div className="flex items-baseline gap-2">
@@ -148,8 +223,21 @@ export function StationTile({
         {summary}
       </div>
       <div className="flex flex-1 flex-col gap-1 px-2 pb-2">
-        {shown}
-        {folds && (
+        {shown.map((row) => (
+          <div
+            key={row.key}
+            className={cn(
+              "rounded-lg transition-opacity",
+              hasMatch &&
+                (isMatch(row)
+                  ? "ring-2 ring-primary ring-offset-1 ring-offset-card"
+                  : "opacity-40")
+            )}
+          >
+            {row.node}
+          </div>
+        ))}
+        {(hidden > 0 || expanded) && (
           <Button
             variant="ghost"
             size="sm"

@@ -52,22 +52,22 @@ export function PeopleStation({
         />
       }
       footer={assignSlot}
-      rows={items.map((item) => (
-        <div key={cardId(item)}>
-          {wrapCard(
-            item,
-            <div>
-              <PeopleCard
-                item={item}
-                editor={editor}
-                isDisabled={isDisabled}
-                actions={cardActions(item)}
-                {...cardHandlers}
-              />
-            </div>
-          )}
-        </div>
-      ))}
+      rows={items.map((item) => ({
+        key: cardId(item),
+        who: { name: item.employee.name, abilities: item.abilities },
+        node: wrapCard(
+          item,
+          <div>
+            <PeopleCard
+              item={item}
+              editor={editor}
+              isDisabled={isDisabled}
+              actions={cardActions(item)}
+              {...cardHandlers}
+            />
+          </div>
+        )
+      }))}
     />
   );
 }
