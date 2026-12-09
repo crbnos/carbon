@@ -35307,13 +35307,19 @@ export async function issueMaterial(
             .returning(["id", "jobMaterialId", "itemId"])
             .execute();
           // Each scrap points at the request that replaces it.
-          const links = requests.flatMap((request) =>
-            toRequest
-              .get(requestKey(request.jobMaterialId, request.itemId!))!
-              .scrapIds.map(
-                (scrapId) => sql`WHEN ${scrapId} THEN ${request.id}`
-              )
-          );
+          const links = requests.flatMap((request) => {
+            const pending = toRequest.get(
+              requestKey(request.jobMaterialId, request.itemId ?? "")
+            );
+            // Every row came from toRequest; a miss would leave its scraps
+            // unlinked, so the whole scrap rolls back instead.
+            if (!pending) {
+              throw new Error("A replacement request matches no scrapped part");
+            }
+            return pending.scrapIds.map(
+              (scrapId) => sql`WHEN ${scrapId} THEN ${request.id}`
+            );
+          });
           await trx
             .updateTable("jobMaterialScrap")
             .set({
