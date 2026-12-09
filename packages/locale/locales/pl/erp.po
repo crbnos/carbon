@@ -35190,8 +35190,8 @@ msgstr "Sztuki zgłoszone jako nie do odzyskania na operacji, z podaniem przyczy
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Jednostki, które nie przeszły próbki, pozostają odrzucone. Wszystkie pozostałe, także nigdy niepróbkowane, są gotowe do rozlokowania."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Sztuki posiadane przez tego klienta pojawiają się tutaj po zarejestrowaniu."
+msgid "Units this customer bought or rents show here."
+msgstr "Tutaj pojawią się sztuki, które klient kupił lub wynajmuje."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Jednostki z otwartym problemem są teraz wstrzymywane"
@@ -36132,6 +36132,9 @@ msgstr "Wyświetl Paragon"
 
 msgid "View Receivables"
 msgstr "Wyświetl należności"
+
+msgid "View Rental Agreement"
+msgstr "Wyświetl umowę najmu"
 
 msgid "View replacement purchase order"
 msgstr "Wyświetl zamówienie zakupu zastępcze"

@@ -28,6 +28,49 @@ export const customerAssetStatuses = [
   "Returned"
 ] as const satisfies readonly CustomerAssetStatus[];
 
+/** Whether a unit at a customer was sold to them or is on a rental agreement. */
+export const customerAssetTypes = ["Sale", "Rental"] as const;
+export type CustomerAssetType = (typeof customerAssetTypes)[number];
+
+/** A row's status on the customer assets list: a sold unit's, or a rented unit's. */
+export const customerAssetListStatuses = [
+  ...customerAssetStatuses,
+  "On Rent"
+] as const satisfies readonly (
+  | CustomerAssetStatus
+  | Enums["rentalAgreementLineStatus"]
+)[];
+export type CustomerAssetListStatus =
+  (typeof customerAssetListStatuses)[number];
+
+/**
+ * A row of the `customerAssets` view. A view types every column nullable;
+ * these come from NOT NULL columns of `customerAsset` and `rentalAgreementLine`.
+ */
+export type CustomerAssetViewRow = Omit<
+  Database["public"]["Views"]["customerAssets"]["Row"],
+  | "id"
+  | "companyId"
+  | "assetType"
+  | "status"
+  | "itemId"
+  | "customerId"
+  | "createdAt"
+> & {
+  id: string;
+  companyId: string;
+  assetType: CustomerAssetType;
+  status: CustomerAssetListStatus;
+  itemId: string;
+  customerId: string;
+  createdAt: string;
+};
+
+/** A customer assets list row: the view row and its open service jobs. */
+export type CustomerAssetRow = CustomerAssetViewRow & {
+  openServiceJobs: number;
+};
+
 // The warranty rule is shared with the MES.
 export {
   type WarrantyStatus,

@@ -94318,6 +94318,31 @@ export type Database = {
           }
         ];
       };
+      customerAssets: {
+        Row: {
+          assetType: string | null;
+          companyId: string | null;
+          createdAt: string | null;
+          customerId: string | null;
+          customerLocationId: string | null;
+          customerLocationName: string | null;
+          customerName: string | null;
+          id: string | null;
+          itemId: string | null;
+          itemName: string | null;
+          itemReadableIdWithRevision: string | null;
+          laborWarrantyEndDate: string | null;
+          partsWarrantyEndDate: string | null;
+          rentalAgreementId: string | null;
+          rentalAgreementReadableId: string | null;
+          serialNumber: string | null;
+          shippedDate: string | null;
+          status: string | null;
+          trackedEntityId: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       customerContracts: {
         Row: {
           billedThrough: string | null;

@@ -35190,8 +35190,8 @@ msgstr "在操作中报告为无法恢复的单位,带有原因 — 返工的替
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "抽样不合格的单元仍为已拒绝。其他所有单元，包括从未抽样的单元，均可上架。"
 
-msgid "Units this customer owns show here once registered."
-msgstr "此客户拥有的单位在已登记后显示在此处。"
+msgid "Units this customer bought or rents show here."
+msgstr "此处显示该客户已购买或正在租赁的各件产品。"
 
 msgid "Units with an open issue are now on hold"
 msgstr "有未关闭问题的单元现在会被搁置"
@@ -36132,6 +36132,9 @@ msgstr "查看收据"
 
 msgid "View Receivables"
 msgstr "查看应收款项"
+
+msgid "View Rental Agreement"
+msgstr "查看租赁合同"
 
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"

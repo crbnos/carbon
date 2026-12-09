@@ -35190,8 +35190,8 @@ msgstr "एक ऑपरेशन पर अपूरणीय के रूप 
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "जो इकाइयाँ नमूने में विफल रहीं, वे अस्वीकृत रहती हैं। बाकी सभी इकाइयाँ, जिनका कभी नमूना नहीं लिया गया वे भी, पुटअवे के लिए तैयार हैं।"
 
-msgid "Units this customer owns show here once registered."
-msgstr "इस ग्राहक की इकाइयाँ एक बार पंजीकृत होने के बाद यहाँ दिखाई देती हैं।"
+msgid "Units this customer bought or rents show here."
+msgstr "यहाँ इस ग्राहक द्वारा खरीदी या किराए पर ली गई इकाइयाँ दिखती हैं।"
 
 msgid "Units with an open issue are now on hold"
 msgstr "खुली समस्या वाली इकाइयां अब होल्ड पर रहती हैं"
@@ -36132,6 +36132,9 @@ msgstr "रसीद देखें"
 
 msgid "View Receivables"
 msgstr "प्राप्य राशि देखें"
+
+msgid "View Rental Agreement"
+msgstr "किराया अनुबंध देखें"
 
 msgid "View replacement purchase order"
 msgstr "प्रतिस्थापन क्रय आदेश देखें"

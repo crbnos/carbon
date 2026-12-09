@@ -35190,8 +35190,8 @@ msgstr "Unidades reportadas como irrecuperables en una operación, con una razó
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Las unidades que fallaron una muestra siguen rechazadas. Todas las demás, incluidas las nunca muestreadas, están listas para ubicar."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Las unidades que este cliente posee se muestran aquí una vez registradas."
+msgid "Units this customer bought or rents show here."
+msgstr "Aquí se muestran las unidades que este cliente compró o alquila."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Las unidades con un problema abierto ahora quedan suspendidas"
@@ -36132,6 +36132,9 @@ msgstr "Ver Recepción"
 
 msgid "View Receivables"
 msgstr "Ver Cuentas por Cobrar"
+
+msgid "View Rental Agreement"
+msgstr "Ver contrato de alquiler"
 
 msgid "View replacement purchase order"
 msgstr "Ver orden de compra de reemplazo"
