@@ -851,15 +851,13 @@ msgid "{0}d off"
 msgstr "{0}g izin"
 
 #. placeholder {0}: formatHours(-delta)
+#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}s boş"
 
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}s gerekli"
-
 #. placeholder {0}: formatHours(staffed)
+#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}s personel kaynaklandı"
@@ -5412,6 +5410,13 @@ msgstr "Varlıklar"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Bir tarih itibariyle varlıklar, yükümlülükler ve özkaynak"
 
+msgid "Assign"
+msgstr ""
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assign {0} to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "Bir parti ata"
 
@@ -5438,6 +5443,10 @@ msgstr "Bana Ata"
 
 msgid "Assigned"
 msgstr "Atanmış"
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assigned {0} to {target}"
+msgstr ""
 
 msgid "Assigned {changed} planning actions"
 msgstr "{changed} planlama eylem atandı"
@@ -5483,6 +5492,9 @@ msgstr "Varsayımlar"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Saatte {billRate} (iş emrinin fatura oranı)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "{locationName}'da"
@@ -6314,6 +6326,9 @@ msgstr "Carbon ile bir çağrı ayarlayın"
 
 msgid "Book Depreciation"
 msgstr "Defter Amortismanı"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "Defterlerin kilitlenme tarihi (manuel)"
@@ -11729,9 +11744,6 @@ msgstr "Adımları kendi kendilerine inşa etmek için buraya sürükleyin."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Görüntüleyicide kırmızı yol noktalarını sürükleyin"
 
-msgid "Drag to assign"
-msgstr "Atamak için sürükle"
-
 msgid "Drag to place on drawing"
 msgstr "Çizime yerleştirmek için sürükleyin"
 
@@ -12317,6 +12329,9 @@ msgstr "Grubu Düzenle"
 
 msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
+
+msgid "Edit hours or split the day…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
@@ -13344,6 +13359,9 @@ msgstr "Her adetin bir oranı vardır."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Listenin filtrelerine uyan her kullanıcı. Bu işlemin uygulanmadığı kullanıcılar atlanır."
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Herkes bu şirketi açmadan önce bir kimlik doğrulaması uygulaması kurması gerekir."
@@ -19603,6 +19621,11 @@ msgstr "Gerekli olan, o gün istasyonda program tarafından ayrılan hazırlık 
 msgid "Needed when the date is before the entry window"
 msgstr "Giriş penceresinden önceki tarihler için gereklidir"
 
+#. placeholder {0}: fit.missing.join(", ")
+#. placeholder {0}: missing.join(", ")
+msgid "Needs {0}"
+msgstr ""
+
 msgid "Needs a Business or Partner plan."
 msgstr "Business veya Partner planı gereklidir."
 
@@ -20875,6 +20898,9 @@ msgstr "Hiç not verilmedi."
 msgid "No one assigned"
 msgstr "Hiç kimse ekiplendirilmedi"
 
+msgid "No one matches"
+msgstr ""
+
 msgid "No one to assign"
 msgstr "Atanacak kimse yok"
 
@@ -21420,6 +21446,12 @@ msgstr "{0} için yeterli nitelikli kimse yok"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Yeterli nitelikli kimse yok. Bu prosesin yetkinliğine birisi ekleyin."
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "Henüz kimse yok."
 
@@ -21555,8 +21587,15 @@ msgstr "Sayfada değil"
 msgid "Not posted"
 msgstr "Muhasebeleştirilmedi"
 
+msgid "Not qualified"
+msgstr ""
+
 msgid "Not Qualified"
 msgstr "Uygun Değil"
+
+#. placeholder {0}: missing.join(", ")
+msgid "Not qualified: needs {0}"
+msgstr ""
 
 msgid "Not reached"
 msgstr "Ulaşılmadı"
@@ -23127,6 +23166,9 @@ msgstr "Kısmen Geçti"
 
 msgid "Partially Returned"
 msgstr "Kısmen İade Edildi"
+
+msgid "Partly assigned"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "Kısmen Tanındı"
@@ -28309,6 +28351,9 @@ msgstr "Ara veya Oluştur..."
 msgid "Search parts..."
 msgstr "Parça ara..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "Süreçleri ara..."
 
@@ -29522,6 +29567,10 @@ msgstr "Azalt"
 msgid "short {0}"
 msgstr "{0} eksik"
 
+#. placeholder {0}: formatHours(required - staffed)
+msgid "Short {0}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "Kısa Açıklama"
 
@@ -30238,6 +30287,9 @@ msgstr "Durumlar"
 
 msgid "Station"
 msgstr "İstasyon"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34105,6 +34157,9 @@ msgstr "{0} birimine"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate} tarihinde {sentTo}'a"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "Bitiş tarihi"
 
@@ -36957,9 +37012,6 @@ msgstr "İş akışı çalışması"
 
 msgid "Workflows"
 msgstr "İş akışları"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames}'de çalışıyor"
 
 msgid "Working sessions on configuration and data"
 msgstr "Yapılandırma ve veri üzerinde çalışma oturumları"

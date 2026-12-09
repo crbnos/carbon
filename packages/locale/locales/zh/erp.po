@@ -851,15 +851,13 @@ msgid "{0}d off"
 msgstr "{0}天假"
 
 #. placeholder {0}: formatHours(-delta)
+#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 空闲"
 
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h 需要"
-
 #. placeholder {0}: formatHours(staffed)
+#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}小时配置人员"
@@ -5412,6 +5410,13 @@ msgstr "资产"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "某一日期的资产、负债和所有者权益"
 
+msgid "Assign"
+msgstr ""
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assign {0} to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "分配生产批次"
 
@@ -5438,6 +5443,10 @@ msgstr "分配给我"
 
 msgid "Assigned"
 msgstr "已分配"
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assigned {0} to {target}"
+msgstr ""
 
 msgid "Assigned {changed} planning actions"
 msgstr "已分配 {changed} 个计划操作"
@@ -5483,6 +5492,9 @@ msgstr "假设"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "每小时 {billRate}（工单的账单费率）"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "在 {locationName}"
@@ -6314,6 +6326,9 @@ msgstr "与 Carbon 预约通话"
 
 msgid "Book Depreciation"
 msgstr "账面折旧"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "账册锁定日期（手动）"
@@ -11729,9 +11744,6 @@ msgstr "拖动步骤到此处以单独构建它们。"
 msgid "Drag the red waypoints in the viewer"
 msgstr "在查看器中拖动红色路点"
 
-msgid "Drag to assign"
-msgstr "拖动以分配"
-
 msgid "Drag to place on drawing"
 msgstr "拖动以在图纸上放置"
 
@@ -12317,6 +12329,9 @@ msgstr "编辑组"
 
 msgid "Edit Holiday"
 msgstr "编辑假期"
+
+msgid "Edit hours or split the day…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "编辑检验计划"
@@ -13344,6 +13359,9 @@ msgstr "每件都有费率。"
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "符合列表筛选条件的每个用户。本操作不适用的用户将被跳过。"
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "每个人在打开此公司之前都必须设置身份验证器应用程序。"
@@ -19603,6 +19621,11 @@ msgstr "需要的是排程在该工作站该天安排的换型和人工小时数
 msgid "Needed when the date is before the entry window"
 msgstr "当日期在输入窗口之前时需要"
 
+#. placeholder {0}: fit.missing.join(", ")
+#. placeholder {0}: missing.join(", ")
+msgid "Needs {0}"
+msgstr ""
+
 msgid "Needs a Business or Partner plan."
 msgstr "需要业务或合作伙伴计划。"
 
@@ -20875,6 +20898,9 @@ msgstr "未提供备注。"
 msgid "No one assigned"
 msgstr "没有人员配备"
 
+msgid "No one matches"
+msgstr ""
+
 msgid "No one to assign"
 msgstr "没有人员可分配"
 
@@ -21420,6 +21446,12 @@ msgstr "没有人有资质执行 {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "暂无。"
 
@@ -21555,8 +21587,15 @@ msgstr "不在页面上"
 msgid "Not posted"
 msgstr "未过账"
 
+msgid "Not qualified"
+msgstr ""
+
 msgid "Not Qualified"
 msgstr "未合格"
+
+#. placeholder {0}: missing.join(", ")
+msgid "Not qualified: needs {0}"
+msgstr ""
 
 msgid "Not reached"
 msgstr "未到达"
@@ -23127,6 +23166,9 @@ msgstr "部分通过"
 
 msgid "Partially Returned"
 msgstr "部分已退回"
+
+msgid "Partly assigned"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "部分已确认"
@@ -28309,6 +28351,9 @@ msgstr "搜索或创建..."
 msgid "Search parts..."
 msgstr "搜索零件..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "搜索流程..."
 
@@ -29522,6 +29567,10 @@ msgstr "缺货"
 msgid "short {0}"
 msgstr "短缺 {0}"
 
+#. placeholder {0}: formatHours(required - staffed)
+msgid "Short {0}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "简短描述"
 
@@ -30238,6 +30287,9 @@ msgstr "州"
 
 msgid "Station"
 msgstr "工作站"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34105,6 +34157,9 @@ msgstr "至 {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "已发送至 {sentTo}，{sentDate}"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "截止日期"
 
@@ -36957,9 +37012,6 @@ msgstr "工作流运行"
 
 msgid "Workflows"
 msgstr "工作流"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "在 {elsewhereStationNames} 工作"
 
 msgid "Working sessions on configuration and data"
 msgstr "配置和数据工作会议"

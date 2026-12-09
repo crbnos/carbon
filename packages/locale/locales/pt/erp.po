@@ -851,15 +851,13 @@ msgid "{0}d off"
 msgstr "{0}d de folga"
 
 #. placeholder {0}: formatHours(-delta)
+#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h livre"
 
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h obrigatório"
-
 #. placeholder {0}: formatHours(staffed)
+#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}h pessoal"
@@ -5412,6 +5410,13 @@ msgstr "Ativos"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Ativos, passivos e patrimônio líquido em uma data"
 
+msgid "Assign"
+msgstr ""
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assign {0} to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "Atribuir um lote de produção"
 
@@ -5438,6 +5443,10 @@ msgstr "Atribuir para Mim"
 
 msgid "Assigned"
 msgstr "Atribuído"
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assigned {0} to {target}"
+msgstr ""
 
 msgid "Assigned {changed} planning actions"
 msgstr "Atribuídas {changed} ações de planejamento"
@@ -5483,6 +5492,9 @@ msgstr "Premissas"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "A {billRate} por hora (a taxa de faturamento da ordem)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "Em {locationName}"
@@ -6314,6 +6326,9 @@ msgstr "Agende uma chamada com Carbon"
 
 msgid "Book Depreciation"
 msgstr "Depreciação Contábil"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "Data de bloqueio de livros (manual)"
@@ -11729,9 +11744,6 @@ msgstr "Arraste etapas aqui para construí-las independentemente."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Arraste os pontos de rota vermelhos no visualizador"
 
-msgid "Drag to assign"
-msgstr "Arraste para atribuir"
-
 msgid "Drag to place on drawing"
 msgstr "Arraste para colocar no desenho"
 
@@ -12317,6 +12329,9 @@ msgstr "Editar Grupo"
 
 msgid "Edit Holiday"
 msgstr "Editar Feriado"
+
+msgid "Edit hours or split the day…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "Editar Plano de Inspeção"
@@ -13344,6 +13359,9 @@ msgstr "Cada unidade tem uma taxa."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Todo usuário que corresponde aos filtros da lista. Os usuários aos quais esta ação não se aplica serão ignorados."
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Todos devem configurar um aplicativo autenticador antes de abrir esta empresa."
@@ -19603,6 +19621,11 @@ msgstr "O necessário é as horas de setup e mão de obra que a programação al
 msgid "Needed when the date is before the entry window"
 msgstr "Necessário quando a data está antes da janela de entrada"
 
+#. placeholder {0}: fit.missing.join(", ")
+#. placeholder {0}: missing.join(", ")
+msgid "Needs {0}"
+msgstr ""
+
 msgid "Needs a Business or Partner plan."
 msgstr "Requer um plano Business ou Partner."
 
@@ -20875,6 +20898,9 @@ msgstr "Nenhuma observação foi fornecida."
 msgid "No one assigned"
 msgstr "Ninguém na equipe"
 
+msgid "No one matches"
+msgstr ""
+
 msgid "No one to assign"
 msgstr "Ninguém para atribuir"
 
@@ -21420,6 +21446,12 @@ msgstr "Ninguém está qualificado para {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Ninguém está qualificado. Adicione alguém à habilidade do processo."
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "Ninguém ainda."
 
@@ -21555,8 +21587,15 @@ msgstr "Não está na página"
 msgid "Not posted"
 msgstr "Não contabilizado"
 
+msgid "Not qualified"
+msgstr ""
+
 msgid "Not Qualified"
 msgstr "Não Qualificado"
+
+#. placeholder {0}: missing.join(", ")
+msgid "Not qualified: needs {0}"
+msgstr ""
 
 msgid "Not reached"
 msgstr "Não atingido"
@@ -23127,6 +23166,9 @@ msgstr "Parcialmente Aprovado"
 
 msgid "Partially Returned"
 msgstr "Devolução Parcial"
+
+msgid "Partly assigned"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "Parcialmente Reconhecido"
@@ -28309,6 +28351,9 @@ msgstr "Pesquisar ou criar..."
 msgid "Search parts..."
 msgstr "Pesquisar peças..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "Pesquisar processos..."
 
@@ -29522,6 +29567,10 @@ msgstr "Falta"
 msgid "short {0}"
 msgstr "falta {0}"
 
+#. placeholder {0}: formatHours(required - staffed)
+msgid "Short {0}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "Descrição Breve"
 
@@ -30238,6 +30287,9 @@ msgstr "Estados"
 
 msgid "Station"
 msgstr "Estação"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34105,6 +34157,9 @@ msgstr "para {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "Para {sentTo} em {sentDate}"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "Até a data"
 
@@ -36957,9 +37012,6 @@ msgstr "Execução do fluxo de trabalho"
 
 msgid "Workflows"
 msgstr "Fluxos de trabalho"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "trabalhando em {elsewhereStationNames}"
 
 msgid "Working sessions on configuration and data"
 msgstr "Sessões de trabalho sobre configuração e dados"

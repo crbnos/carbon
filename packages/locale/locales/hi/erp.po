@@ -851,15 +851,13 @@ msgid "{0}d off"
 msgstr "{0}द बंद"
 
 #. placeholder {0}: formatHours(-delta)
+#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}घंटे मुक्त"
 
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}घंटे आवश्यक"
-
 #. placeholder {0}: formatHours(staffed)
+#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}h स्टाफ किया गया"
@@ -5412,6 +5410,13 @@ msgstr "संपत्तियां"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "एक तारीख तक संपत्ति, देनदारियां और इक्विटी"
 
+msgid "Assign"
+msgstr ""
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assign {0} to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "एक बैच असाइन करें"
 
@@ -5438,6 +5443,10 @@ msgstr "मुझे असाइन करें"
 
 msgid "Assigned"
 msgstr "नियुक्त"
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assigned {0} to {target}"
+msgstr ""
 
 msgid "Assigned {changed} planning actions"
 msgstr "असाइन की गई {changed} योजना क्रियाएं"
@@ -5483,6 +5492,9 @@ msgstr "मान्यताएँ"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "{billRate} प्रति घंटे (जॉब की बिल दर)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "{locationName} पर"
@@ -6314,6 +6326,9 @@ msgstr "Carbon के साथ कॉल बुक करें"
 
 msgid "Book Depreciation"
 msgstr "पुस्तक मूल्यह्रास"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "पुस्तकें लॉक तारीख (मैनुअल)"
@@ -11729,9 +11744,6 @@ msgstr "उन्हें अपने आप पर बनाने के ल
 msgid "Drag the red waypoints in the viewer"
 msgstr "दर्शक में लाल waypoints को ड्रैग करें"
 
-msgid "Drag to assign"
-msgstr "असाइन करने के लिए ड्रैग करें"
-
 msgid "Drag to place on drawing"
 msgstr "ड्राइंग पर रखने के लिए ड्रैग करें"
 
@@ -12317,6 +12329,9 @@ msgstr "समूह संपादित करें"
 
 msgid "Edit Holiday"
 msgstr "छुट्टी संपादित करें"
+
+msgid "Edit hours or split the day…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "निरीक्षण योजना संपादित करें"
@@ -13344,6 +13359,9 @@ msgstr "प्रत्येक इकाई की एक दर है।"
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "सूची के फ़िल्टर से मेल खाने वाला हर उपयोगकर्ता। जिन उपयोगकर्ताओं पर यह कार्रवाई लागू नहीं होती, उन्हें छोड़ दिया जाएगा।"
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "इस कंपनी को खोलने से पहले सभी को प्रमाणकर्ता ऐप सेट अप करना होगा।"
@@ -19603,6 +19621,11 @@ msgstr "आवश्यक है कि शेड्यूल उस दिन 
 msgid "Needed when the date is before the entry window"
 msgstr "आवश्यक जब तारीख प्रविष्टि विंडो से पहले हो"
 
+#. placeholder {0}: fit.missing.join(", ")
+#. placeholder {0}: missing.join(", ")
+msgid "Needs {0}"
+msgstr ""
+
 msgid "Needs a Business or Partner plan."
 msgstr "एक बिजनेस या पार्टनर प्लान की आवश्यकता है।"
 
@@ -20875,6 +20898,9 @@ msgstr "कोई नोट नहीं दिया गया था।"
 msgid "No one assigned"
 msgstr "कोई क्रू नहीं"
 
+msgid "No one matches"
+msgstr ""
+
 msgid "No one to assign"
 msgstr "असाइन करने के लिए कोई नहीं"
 
@@ -21420,6 +21446,12 @@ msgstr "कोई भी {0} के लिए योग्य नहीं ह�
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "कोई योग्य नहीं है। प्रक्रिया की कौशल में किसी को जोड़ें।"
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "अभी तक कोई नहीं।"
 
@@ -21555,8 +21587,15 @@ msgstr "पृष्ठ पर नहीं"
 msgid "Not posted"
 msgstr "पोस्ट नहीं किया गया"
 
+msgid "Not qualified"
+msgstr ""
+
 msgid "Not Qualified"
 msgstr "योग्य नहीं"
+
+#. placeholder {0}: missing.join(", ")
+msgid "Not qualified: needs {0}"
+msgstr ""
 
 msgid "Not reached"
 msgstr "प्राप्त नहीं"
@@ -23127,6 +23166,9 @@ msgstr "आंशिक रूप से उत्तीर्ण"
 
 msgid "Partially Returned"
 msgstr "आंशिक रिटर्न"
+
+msgid "Partly assigned"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "आंशिक रूप से मान्य"
@@ -28309,6 +28351,9 @@ msgstr "खोजें या बनाएँ..."
 msgid "Search parts..."
 msgstr "पार्ट्स को खोजें..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "प्रक्रियाओं को खोजें..."
 
@@ -29522,6 +29567,10 @@ msgstr "कम"
 msgid "short {0}"
 msgstr "{0} कम"
 
+#. placeholder {0}: formatHours(required - staffed)
+msgid "Short {0}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "संक्षिप्त विवरण"
 
@@ -30238,6 +30287,9 @@ msgstr "स्थितियाँ"
 
 msgid "Station"
 msgstr "स्टेशन"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34105,6 +34157,9 @@ msgstr "{0} को"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate} को {sentTo} को"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "अंतिम तिथि"
 
@@ -36957,9 +37012,6 @@ msgstr "वर्कफ़्लो रन"
 
 msgid "Workflows"
 msgstr "वर्कफ़्लो"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames} पर काम कर रहे हैं"
 
 msgid "Working sessions on configuration and data"
 msgstr "कॉन्फ़िगरेशन और डेटा पर कार्य सत्र"

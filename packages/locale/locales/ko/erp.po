@@ -851,15 +851,13 @@ msgid "{0}d off"
 msgstr "{0}일 쉼"
 
 #. placeholder {0}: formatHours(-delta)
+#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}시간 여유"
 
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h 필요"
-
 #. placeholder {0}: formatHours(staffed)
+#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}시간 인원배치"
@@ -5412,6 +5410,13 @@ msgstr "자산"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "특정 날짜 기준 자산, 부채 및 자본"
 
+msgid "Assign"
+msgstr ""
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assign {0} to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "배치 할당"
 
@@ -5438,6 +5443,10 @@ msgstr "나에게 할당"
 
 msgid "Assigned"
 msgstr "배정됨"
+
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Assigned {0} to {target}"
+msgstr ""
 
 msgid "Assigned {changed} planning actions"
 msgstr "{changed}개 계획 작업 할당됨"
@@ -5483,6 +5492,9 @@ msgstr "가정사항"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "시간당 {billRate} (작업 지시의 청구 요금)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "{locationName}에서"
@@ -6314,6 +6326,9 @@ msgstr "Carbon과 상담 예약"
 
 msgid "Book Depreciation"
 msgstr "장부 감가상각"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "장부 잠금 날짜(수동)"
@@ -11729,9 +11744,6 @@ msgstr "단계를 여기로 드래그하여 독립적으로 빌드하세요."
 msgid "Drag the red waypoints in the viewer"
 msgstr "뷰어에서 빨간 경유점을 드래그합니다"
 
-msgid "Drag to assign"
-msgstr "드래그하여 할당"
-
 msgid "Drag to place on drawing"
 msgstr "드래그하여 도면에 배치"
 
@@ -12317,6 +12329,9 @@ msgstr "그룹 편집"
 
 msgid "Edit Holiday"
 msgstr "휴일 편집"
+
+msgid "Edit hours or split the day…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "검사 계획 편집"
@@ -13344,6 +13359,9 @@ msgstr "모든 단위에 요율이 있습니다."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "목록 필터와 일치하는 모든 사용자입니다. 이 작업이 적용되지 않는 사용자는 건너뜁니다."
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "이 회사를 열기 전에 모든 사람이 인증기 앱을 설정해야 합니다."
@@ -19603,6 +19621,11 @@ msgstr "필요한 것은 그 날 그 작업장에서 일정이 책정한 셋업 
 msgid "Needed when the date is before the entry window"
 msgstr "날짜가 입력 윈도우보다 빠를 때 필요합니다"
 
+#. placeholder {0}: fit.missing.join(", ")
+#. placeholder {0}: missing.join(", ")
+msgid "Needs {0}"
+msgstr ""
+
 msgid "Needs a Business or Partner plan."
 msgstr "Business 또는 Partner 요금제가 필요합니다."
 
@@ -20875,6 +20898,9 @@ msgstr "메모가 제공되지 않았습니다."
 msgid "No one assigned"
 msgstr "배치된 사람이 없습니다"
 
+msgid "No one matches"
+msgstr ""
+
 msgid "No one to assign"
 msgstr "할당할 사람이 없습니다"
 
@@ -21420,6 +21446,12 @@ msgstr "{0}에 대해 숙련된 사람이 없습니다"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "숙련된 사람이 없습니다. 공법의 역량에 누군가를 추가하세요."
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "아직 없습니다."
 
@@ -21555,8 +21587,15 @@ msgstr "페이지에 없음"
 msgid "Not posted"
 msgstr "전기되지 않음"
 
+msgid "Not qualified"
+msgstr ""
+
 msgid "Not Qualified"
 msgstr "부적격"
+
+#. placeholder {0}: missing.join(", ")
+msgid "Not qualified: needs {0}"
+msgstr ""
 
 msgid "Not reached"
 msgstr "도달하지 않음"
@@ -23127,6 +23166,9 @@ msgstr "부분 통과"
 
 msgid "Partially Returned"
 msgstr "부분 반품"
+
+msgid "Partly assigned"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "부분 인식됨"
@@ -28309,6 +28351,9 @@ msgstr "검색 또는 생성..."
 msgid "Search parts..."
 msgstr "부품 검색..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "공정 검색..."
 
@@ -29522,6 +29567,10 @@ msgstr "짧게"
 msgid "short {0}"
 msgstr "{0} 부족"
 
+#. placeholder {0}: formatHours(required - staffed)
+msgid "Short {0}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "간단 설명"
 
@@ -30238,6 +30287,9 @@ msgstr "상태"
 
 msgid "Station"
 msgstr "역"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34105,6 +34157,9 @@ msgstr "→ {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate}에 {sentTo}로"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "종료일"
 
@@ -36957,9 +37012,6 @@ msgstr "워크플로우 실행"
 
 msgid "Workflows"
 msgstr "워크플로우"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames}에서 작업 중"
 
 msgid "Working sessions on configuration and data"
 msgstr "설정 및 데이터에 대한 작업 세션"
