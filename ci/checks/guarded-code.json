@@ -214,6 +214,16 @@
         "tests/integration/production/production-record-confirm-concurrency.test.ts",
         "tests/integration/production/production-record-lock.test.ts"
       ]
+    },
+    {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": [
+        "commitMethodChange",
+        "stampMethodRevision",
+        "lockMethodRows",
+        "methodNotEditable"
+      ],
+      "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
     }
   ]
 }
