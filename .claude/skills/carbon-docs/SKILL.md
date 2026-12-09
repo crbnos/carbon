@@ -47,7 +47,7 @@ The **holy source of truth is the actual source code + the LATEST database migra
 | --- | --- | --- | --- |
 | **Guides** | `content/guides/*.mdx` → `/guides` | Editorial narrative _tours_, grouped into **flows**. Second-person, opinionated, illustrated. The journey + the "why". | Hand-written MDX |
 | **Reference** | `content/docs/**/*.mdx` → `/docs` | One page per entity/concept. Scannable: tables, cards, field rows. The "what". | Hand-written MDX |
-| **API reference** | `app/api-reference/[module]/[resource]` | PostgREST endpoint docs, **generated at build** from the swagger. | **Generated — do NOT hand-edit.** Edit `scripts/generate-api-docs.mjs` or the swagger schema. |
+| **API reference** | `app/api-reference/[module]/[resource]` | PostgREST endpoint docs, **generated at build** from the swagger. | **Generated — do NOT hand-edit.** Edit `docs/scripts/generate-api-docs.mjs` or the swagger schema. |
 
 Interlink across surfaces and flows: a Guide links into Reference for detail; Reference links back to the Guide for the story. (Guide chapters were given 12 cross-flow links — interlinking is expected, not optional.)
 
@@ -66,19 +66,7 @@ Interlink across surfaces and flows: a Guide links into Reference for detail; Re
 
 ## Guides — the flow architecture
 
-Frontmatter (`source.config.ts` schema):
-
-```yaml
----
-title: From quote to order
-description: An RFQ becomes a quote; an accepted quote becomes a sales order.
-label: "(I)" # display marker, roman numeral, per-flow
-index: 0 # order WITHIN the flow (0,1,2…)
-flow: quote-to-cash # flow id (omit → defaults to "make-to-order")
-flowName: Quote to cash # flow tab label
-flowIndex: 1 # order of the flow in the subnav (0 = first)
----
-```
+Frontmatter fields and their order: the schema in `docs/source.config.ts`.
 
 - Chapters sort by `(flowIndex, index)`. The **subnav is a flow switcher**; the **sidebar + mobile selector + "read next" are scoped to the active flow**. The original 5 chapters (order/build/plan/floor/ship) carry no flow fields and fold into `make-to-order` (flowIndex 0) via defaults.
 - **Add a chapter to a flow:** same `flow`/`flowName`/`flowIndex`, next `index` + `label`.
@@ -101,10 +89,8 @@ Each `##` heading becomes a sidebar rail entry — so structure chapters as 3–
 - **Placement checklist — run it BEFORE creating any page.** (1) Does an existing page already own this topic? Grep `content/docs` for the feature name; if a page covers it, **extend that page** with a section instead of creating a parallel one — a bucket page that re-documents features owned elsewhere is scattering, not architecture. (2) One noun per page. (3) If genuinely new: which sidebar group does it belong to (`REFERENCE_GROUPS`, next bullet)? If none fits, propose a group to the user rather than letting the page dangle ungrouped. (4) **Sub-folders are exceptional** — one entity = one page; `change-orders/` is the only folder today, and splitting a feature across a new folder needs the user's sign-off first.
 - **Nav is TWO layers — miss the second and your page dangles at the bottom of the sidebar.** Folders: `content/docs/{reference,platform,building,integrations}/`. A folder's `meta.json` `pages` array is authoritative for membership AND order (top-level section order is the root `meta.json`) — and the flat Product-reference list is additionally nested into sidebar groups by the hardcoded `REFERENCE_GROUPS` slug map in `app/docs/layout.tsx`, whose group order and within-group slug order are what the reader sees. A reference page missing from that map is appended **ungrouped** after the groups. So adding a reference page = slug into `reference/meta.json` **and** into the right `REFERENCE_GROUPS` group. **Don't list `index` in `pages`** — fumadocs treats `index.mdx` as the folder index and the nav renders it as **"Overview"**; listing it duplicates the title as a sibling. Integrations are their own top-level section (`content/docs/integrations/`) grouped by category — document only `active` integrations (omit `active: false` placeholders + commented-out ones).
 - **Components** (`components/editorial/reference-components.tsx` + `components/mdx.tsx`):
-  - `<Callout type="info|note|warn|warning|error|success|tip" title?>…</Callout>` — type → badge+tone (`info/note`→NOTE/blue, `warn/warning/error`→HEADS UP/amber, `success/tip`→GOOD TO KNOW/green). Note this is a **different Callout API** than the Guides one (type vs tone+badge).
-  - `<Cards><Card title href icon?>…</Card></Cards>` — link-card grid (cross-surface navigation).
-  - `<EnvVars><EnvVar name type? default? required?>…</EnvVar></EnvVars>` — field/parameter rows. The env-var page uses these; for an entity's **field reference** prefer `<FieldTable>` (below).
-  - `<FieldTable><Field name type? required?>desc</Field></FieldTable>` (`components/editorial/field-table.tsx`) — the accordion field/parameter reference, the warm-paper take on Fumadocs' TypeTable. Use it for a `| Field | Type | Description |`-shaped table (item/job/line fields, routing, work-center, reorder/shelf-life policy fields, integration settings). `type` = the type token (omit when the table has no type column); `required` only when the source marks it so; the child is the description as **MDX** (so inline `` `code` ``, _italics_, `<Term>` render — that's why it's children, not a `type={{}}` prop). Registered in **both** `mdx.tsx` and `editorial/mdx.tsx`.
+  - `<Callout type>` is a **different Callout API** from the Guides one (type vs tone+badge): see `reference-components.tsx`.
+  - `<FieldTable>` (`components/editorial/field-table.tsx`): use it for a `| Field | Type | Description |`-shaped table.
   - `<StatusFlow entity="job"><Status name accent? branch? terminal?>meaning</Status></StatusFlow>` (`components/editorial/status-flow.tsx`) — an **interactive** lifecycle widget (selectable pills → a detail `Callout` showing the meaning) that replaces a linear `| Status | Meaning |` table. Children in source (lifecycle) order; meanings are MDX. Flags: `accent` = the single pivotal milestone (≤1, optional); `branch` = a temporary returnable hold (Paused, On Hold, Needs Approval); `terminal` = an off-path exit (Cancelled, Voided, Lost, Expired). **`entity` is REQUIRED in practice**: it resolves each status's real ERP badge color from `@carbon/utils/status-colors` (`statusColorMaps`); omit it and every pill silently renders gray — that is a bug, not a style. If the entity has no map yet, add one to `packages/utils/src/status-colors.ts`, **derived from the module's `*Status.tsx` component in the ERP** (never guessed), then pass it. Use it ONLY for a **linear** lifecycle — a 2-axis comparison matrix (e.g. invoices sales-vs-purchase) or a small enum list stays a markdown table.
   - `<AgentContext>…</AgentContext>` — renders **nothing** on the site; its content ships only to the in-app agent's knowledge base (`@carbon/content/agent-kb`, bundled into the ERP at build time). Put troubleshooting/FAQ, exact error strings, and internal mechanics (table names, routes, enum internals) here — reader-facing prose stays free of them. Never write a reader-visible "Troubleshooting" section. About half the Reference pages still have no `<AgentContext>`: when your fact sheet surfaced exact error strings for a page you're editing, seed or extend its block while you're there.
   - `<PlanBadge plan="Business" />` — flags a paid feature. Whole-page gate → set `plan: Business` in frontmatter; renders a small **"Paid"** pill inline with the page title (label is fixed to "Paid"; the `plan` value only feeds the hover tooltip + the banner copy). Section gate → drop `<PlanBadge>` in-body. Gated features = `packages/ee/src/plan.ts`. **Don't** badge free ones (email, exchange-rates).
@@ -152,9 +138,7 @@ Two linking mechanisms — use **both**, deliberately, every time you touch a pa
 
 ## Design / styling
 
-- **Light-only.** Warm-paper palette: page bg `#FBFBF9` / `#F5F5F2`; ink `#262323` (+ `rgba(38,35,35,0.x)` for faint); accent `#1E84B0` (links) / `#00B0FF` (focus/brand); hairlines `#E7E7E3` / `#E3E3DF`.
 - **Inline Tailwind arbitrary values** (`text-[15px]`, `bg-[#FBFBF9]`, `border-[#E7E7E3]`) — this app is standalone (NOT `@carbon/react`, NOT the ERP theme). Match the surrounding component's density and colors; don't introduce a new palette.
-- Fonts: DM Sans (body), Fira Code (mono). Callout tone fills/borders: neutral `#EFEFEB/#DADAD5`, blue `#DFF5FF/#A9DAF3`, green `#E4F8DA/#A8DB91`, amber `#FFF2D8/#E6CFA3`.
 
 ## Gotchas (hard-won)
 
@@ -164,18 +148,7 @@ Two linking mechanisms — use **both**, deliberately, every time you touch a pa
 - **Figure keys must exist** — see the list above; a typo renders nothing, silently.
 - **Inline code chips are for identifiers, never statements.** A full command, SQL statement, or long path in an inline `` `…` `` span renders as one unbroken chip that can overflow its container — anything that reads as a _line of code_ goes in a fenced block (fences are fine inside Callouts), and inline stays for short tokens (`companyId`, `crbn_…`, `Settings → X` labels stay plain bold).
 - **Bare `{…}` in MDX is a JS expression.** A token in prose like `{item.id}` (e.g. inside an example rule message) fails the build with `item is not defined`. Wrap any literal braces/tokens in backticks: `` `{item.id}` ``.
-- **`Write` blocks on existing files** — natural collision protection when a parallel session co-writes the docs. Just write the next uncovered gap; don't pause to coordinate unless asked.
-- **`curl` GET can 405 in this sandbox** (a method-less request reads as POST) — use the WebFetch tool for external pages; the pnpm registry works fine.
 - **Don't hand-edit the API reference** (generated) — change the generator/schema and rebuild.
-
-## Deep-dive references (read when you reach the relevant phase)
-
-- `references/components.md` — full component APIs for both surfaces + the illustration registry.
-- `references/writing-guide.md` — the voice, the grounding rule, worked examples.
-- `references/information-architecture.md` — the flow IA and the Reference `meta.json` nav.
-- `references/design-language.md` — palette, fonts, the inline-Tailwind convention.
-
-> Note: `references/scaffold.md`, `references/brand-integration.md`, and `assets/templates/*` are **scaffolding-era** (how the app was first stood up, with Geist/`@carbon/react`/signature-touch templates). The app diverged from them. **The live components in `docs/components/{editorial,api}/` are the source of truth** — read those, not the templates, when in doubt.
 
 ## Verification bar
 
@@ -194,6 +167,6 @@ awk '/<AgentContext>/{s=1} !s{print} /<\/AgentContext>/{s=0}' <page>.mdx | grep 
 
 Plus two eyeball checks no grep covers: a `## Troubleshooting` heading may exist only inside `<AgentContext>`, and every `<Figure illustration=…>` key is in the registry list.
 
-Never declare docs done without: the mechanical gate passing, the new content rendering (in the user's running dev server, or a clean `pnpm --filter docs build`), every internal link resolving, any new `<Term>` glossary entries grounded in source + their popovers rendering, names matching real code, **no generic repeated headings**, and a re-read that confirms each page says what matters / names the mistake / points onward.
+Never declare docs done without: the mechanical gate passing, the new content rendering (in the user's running dev server, or a clean `pnpm --filter docs build`), any new `<Term>` glossary entries grounded in source + their popovers rendering, names matching real code, **no generic repeated headings**, and a re-read that confirms each page says what matters / names the mistake / points onward.
 
 **Close with a media manifest.** The final report to the user MUST end with the list of images/media the work needs captured — every unfilled `<Screenshot>` slot on a page you created or touched, one line each: `page path — slot label (ratio) — what to capture (screen + state)`. Build it with `grep -n '<Screenshot' <touched pages>`. That list is the user's capture worklist; a slot you don't report is a slot that never gets filled. No new slots → say "no new media needed" explicitly. Then record progress (the `.ai/plans/` plan file if one exists, + memory). **Don't kill or rebuild under the user's running dev server.**

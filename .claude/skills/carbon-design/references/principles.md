@@ -36,7 +36,7 @@ The named aesthetic reference in commits and rules is **"Vercel/Geist"**: neutra
 The UI frame is monochrome (tokens: `background`, `card`, `muted`, `accent`, `foreground`, `muted-foreground`). The primary button is **ink** (near-black in light, white in dark in the default `zinc` theme), not a brand color. Saturated color appears in only four places: status chips, categorical type/entity icons, signed or threshold data (negative, overdue, failed), and charts.
 
 - **Why:** a dense ERP screen already carries a lot of information. Color works as a signal only while it is rare. The team has repeatedly _removed_ color: amber text became a red badge only when late (`c10513d5c9`), a loud amber Alert became a calm Card with one amber icon (`b15cb4e9f2`), solid badges became dot + label pills (`e984069683`).
-- **Shows up as:** `text-muted-foreground` (≈2,500 uses) vs `text-gray-*` (8); no green or amber _prose_ (`.ai/ds-rules.md` Color Rules); success toasts are blue, not green.
+- **Shows up as:** `text-muted-foreground` (≈2,500 uses) vs `text-gray-*` (8); no green or amber _prose_; success toasts are blue, not green.
 - **Test:** _If I removed every hue from this screen, would anything lose meaning? If not, the hue is decoration — remove it. If yes, is each hue the one Carbon uses for that meaning?_
 
 ### P2. The record's identity comes first

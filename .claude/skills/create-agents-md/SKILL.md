@@ -9,23 +9,25 @@ description: Use to create or refresh an AGENTS.md for a Carbon package or ERP m
 
 # create-agents-md — generate or refresh an AGENTS.md
 
-Produce a prescriptive AGENTS.md grounded in source. Every claim MUST trace to a real function name, table name, import path, or file — grep and verify; never describe what "might" exist.
+Produce a prescriptive AGENTS.md grounded in source.
 
 **Announce at start:** "Using the create-agents-md skill — generating/refreshing the AGENTS.md for {target}."
 
 ## Step 1: Identify the target
 
-- **Package**: `packages/{name}/` → budget ≤100 lines
-- **Module**: `apps/erp/app/modules/{name}/` → budget 60–100 lines
+- **Package**: `packages/{name}/`
+- **Module**: `apps/erp/app/modules/{name}/`
+
+Size budget: the `guide-size-budget` check.
 
 ## Step 2: Read the actual source
 
 ```bash
 # Module:
 ls apps/erp/app/modules/{name}/
-grep -n "^export" apps/erp/app/modules/{name}/{name}.service.ts
+grep -n "^export" apps/erp/app/modules/{name}/{name}.server.ts apps/erp/app/modules/{name}/{name}.service.ts
 grep -n "export const.*=.*z\." apps/erp/app/modules/{name}/{name}.models.ts
-grep -rn "\.from(" apps/erp/app/modules/{name}/{name}.service.ts | sed 's/.*\.from("\([^"]*\)").*/\1/' | sort -u
+grep -rhoE '\.(from|selectFrom|insertInto|updateTable|deleteFrom)\("[^"]*"' apps/erp/app/modules/{name}/{name}.server.ts apps/erp/app/modules/{name}/{name}.service.ts | sed -E 's/.*\("//;s/"$//' | sort -u
 grep -rn "\.rpc(" apps/erp/app/modules/{name}/ | sed 's/.*\.rpc("\([^"]*\)".*/\1/' | sort -u
 grep -rn "authorize(" apps/erp/app/routes/x+/{name}* | head -10
 
@@ -45,11 +47,9 @@ cat packages/{name}/package.json | jq '.exports'
 
 Find the `.claude/rules/` files that govern this area (via the root `AGENTS.md` Task Router) and reference them in the Rules References section — only files that actually exist.
 
-A feature that needs more than a few lines gets its own file, `docs/<feature>.md` beside the code, named in this `AGENTS.md` under `## Feature guides`. It never goes in `.claude/rules/`: a rule is a convention for code anywhere.
-
 ## Step 5: Write it
 
-Write for few tokens: the guide is read by a model on every load. No bold. One line per paragraph (`oxfmt` does this). Do not repeat what the root `AGENTS.md` already says about guides, tests and unproven rules.
+Write for few tokens: the guide is read by a model on every load. No bold. Do not repeat what the root `AGENTS.md` already says about guides, tests and unproven rules.
 
 ### Module template
 

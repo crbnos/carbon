@@ -58,17 +58,7 @@ Paths above are under `packages/dev/`.
 - Restore — `scripts/restore-database.sh` gives `postgres` superuser, and a dump can carry `ALTER ROLE`.
 - Generated types — `scripts/lib/generate-db-types.ts` strips Storage's `iceberg_*` tables, which a tenant database lacks, so both modes generate the same `types.ts`.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/dev
-```
-
 ## Design records
 
 - `packages/dev/AGENTS.md` — commands, slots, hibernation, the heavy lock
 - `packages/dev/README.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/dev-shared-services.md`, which loads for those files and points here.

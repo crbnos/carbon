@@ -5,8 +5,6 @@ description: "Use when writing a new skill in .claude/skills/, restructuring one
 
 # writing-skills — how Carbon skills are written
 
-Source of truth is `.claude/skills/{name}/SKILL.md` (tracked in git). Claude Code reads it there; `.agents/skills` is a tracked link to the same folder for Codex. A folder in `.claude/skills/` that is a symlink into `node_modules` is another project's skill, linked by pnpm: never edit it, change its pin in `.claude/package.json` and its approval in `pnpm-workspace.yaml`.
-
 ## The prime directive: write for the weakest executor
 
 Assume the model executing a skill is **much less capable than you** and has zero context. It will not infer intent, fill gaps, or exercise judgment. So:
@@ -24,8 +22,6 @@ Assume the model executing a skill is **much less capable than you** and has zer
 
 ## Frontmatter contract (hard requirements)
 
-- The file **starts** with `---` on line 1. Nothing above it — an HTML comment above the frontmatter breaks description parsing and the comment leaks into the skill list. Attribution comments go **below** the closing `---`.
-- `name:` must equal the directory name exactly (letters, numbers, hyphens). The installer symlinks by directory name; a mismatch disconnects the skill.
 - `description:` ≤1024 chars, third person. Formula: _what it does and produces_ + _"Use when …" concrete triggers_ + _when NOT to use, pointing at the sibling skill that applies_. The description is the only thing the model sees before deciding to load the skill — triggers matter more than elegance.
 
 ## House template
@@ -64,29 +60,13 @@ Sizing: most skills 60–180 lines. Move heavy reference material (100+ lines) t
 
 Formatting trap: when a template block in your skill must itself contain fenced commands, use a **four-backtick outer fence** (` ````markdown `) — a three-backtick fence inside a three-backtick fence closes the outer block early and garbles everything after it.
 
-## Canonical artifact paths (use these; never invent new ones)
-
-| Artifact | Path |
-| --- | --- |
-| Research findings | `.ai/research/{slug}.md` |
-| Specs | `.ai/specs/{YYYY-MM-DD}-{slug}.md` |
-| Implementation plans + progress | `.ai/plans/{YYYY-MM-DD}-{slug}.md` |
-| Run logs (multi-step operation records) | `.ai/runs/{YYYY-MM-DD}-{slug}.md` |
-| A flow that must keep working | `tests/e2e/<module>/*.e2e.ts` |
-| Ephemeral runtime output (screenshots, debug logs) | `.ai/scratch/` (gitignored) |
-
-Command conventions every skill must respect: scoped typecheck only (`pnpm exec turbo run typecheck --filter=<pkg>` — whole-repo OOMs), pnpm never npm, `pnpm run generate:types` after migrations before typechecking, commits go through `/check-and-commit`.
-
 ## Workflow for a new or edited skill
 
 1. **Check overlap first.** Read `.claude/skills/README.md`. If an existing skill covers 70% of the job, extend it — two overlapping skills with different instructions is worse than one imperfect skill.
 2. Write the skill per the template. Verify every reference (rule 6).
 3. **Cold-read test.** Dispatch a subagent with only the skill text and a realistic task; watch where it stalls, improvises, or misreads. Every stall is a gap in the skill, not a flaw in the executor. Fix and repeat.
-4. Confirm the skill is listed (`ls .agents/skills`). The `skill-frontmatter` check fails a `SKILL.md` that does not open with frontmatter or whose `name:` differs from its folder.
-5. Update `.claude/skills/README.md` (the index) and, if the skill belongs in a pipeline, the root `AGENTS.md` Workflows table.
+4. Update `.claude/skills/README.md` (the index) and the skill list under the root `AGENTS.md` Task Router.
 
 ## Editing rules
 
-- A skill that names a file, command, or flag that no longer exists is **stale** — fix it the moment you notice (`.claude/rules/keep-sources-in-sync.md`).
 - Never weaken a STOP rule or a gate to make a run pass.
-- When you change a skill's contract (inputs, outputs, artifact paths), grep `.ai/` and `AGENTS.md` files for inbound references and update them in the same change.

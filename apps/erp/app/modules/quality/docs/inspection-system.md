@@ -64,13 +64,6 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 - mes — the inspection view and its routes; see `apps/mes/app/components/JobOperation/AGENTS.md`.
 - items — an item's Receipt assignment names the plan; PMI plans come from its model.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-pnpm exec turbo run typecheck --filter=@carbon/database
-```
-
 ## Design records
 
 - The quality module: `apps/erp/app/modules/quality/AGENTS.md`
@@ -78,7 +71,3 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 - PMI plans: `.ai/specs/2026-10-27-pmi-inspection-plans.md`
 - Grid entry: `.ai/specs/2026-11-05-inspection-entry-ergonomics.md`
 - Execution view: `.ai/specs/implemented/2026-07-21-inbound-inspection-execution.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/inspection-system.md`, which loads for those files and points here.

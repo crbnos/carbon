@@ -39,10 +39,6 @@ GitHub is a shared source of truth. Every issue and PR contributes to the long-t
 
 Even if the code changes are minor or self-explanatory, a short written summary helps reviewers quickly understand the intent. You can use GitHub Copilot’s auto-summarize feature, but make sure to verify it for accuracy and relevance.
 
-### 🔗 Use GitHub Keywords to Auto-Link Issues
-
-Use phrases like “Closes #123” or “Fixes #456” in your PR descriptions. This automatically links your PR to the related issue and closes it once merged—keeping everything traceable and organized.
-
 ### 🧪 Mention What Was Tested (and How)
 
 Explain how you validated your changes. It doesn’t need to be exhaustive—just enough to give reviewers confidence that things were tested and work as expected.
@@ -78,7 +74,7 @@ Write with the future in mind. If there are trade-offs, edge cases, or temporary
     </td>
   </tr>
   <tr>
-    <td>Core Features (Booking page, availability, timezone calculation)</td>
+    <td>Core features</td>
     <td>
       <a href="https://github.com/crbnos/carbon/issues?q=is:issue+is:open+sort:updated-desc+label:%22High+priority%22">
         <img src="https://img.shields.io/badge/-High%20Priority-orange">
@@ -86,7 +82,7 @@ Write with the future in mind. If there are trade-offs, edge cases, or temporary
     </td>
   </tr>
   <tr>
-    <td>Core Bugs (Login, Booking page, Emails not working)</td>
+    <td>Core bugs</td>
     <td>
       <a href="https://github.com/crbnos/carbon/issues?q=is:issue+is:open+sort:updated-desc+label:Urgent">
         <img src="https://img.shields.io/badge/-Urgent-red">
@@ -111,16 +107,15 @@ Please ensure that you can make a full production build before pushing code.
 
 ## Testing
 
-More info on how to add new tests coming soon.
-
-#### Resolving Issues
+Run the unit tests with `pnpm run test`. End-to-end tests: [tests/e2e/README.md](../tests/e2e/README.md).
 
 ## Linting
 
-To check the formatting of your code:
+To lint and format your code:
 
 ```sh
 pnpm run lint
+pnpm run format
 ```
 
 If you get errors, be sure to fix them before committing.

@@ -1,7 +1,5 @@
 # Self-host: single-VPS Docker Swarm + Caddy
 
-Applies when you change the self-host stack in `contrib/deploying/simple-docker-caddy/`: ERP, MES, the Supabase data plane, Redis and Inngest on one Linux host as a single-node Swarm (`docker stack deploy`) behind Caddy. It is the alternative to the managed path in `.claude/rules/sst-deployment-infrastructure.md`. Both build from the root `Dockerfile` (`--build-arg APP=erp|mes`).
-
 ## Do
 
 - Keep `docker-compose.prod.yml` a Swarm stack: use `deploy:` (replicas, resources, `update_config`, `restart_policy`) and top-level `secrets: external: true`.
@@ -30,25 +28,6 @@ Applies when you change the self-host stack in `contrib/deploying/simple-docker-
 - Never publish Studio. It has no auth; it is off unless `STUDIO_REPLICAS=1`.
 - Never assume more than one node. The stack bind-mounts files from `${CARBON_REPO}` on the host. More nodes need registry images, Swarm `configs` and shared storage.
 
-## Enforced by a check
-
-- None. No check reads this folder. `deployments-set-required-env` covers `sst.config.ts`, local `crbn up` and Vercel, not this stack.
-
-## Copy from
-
-- A service that reads secrets through the shim: `erp` in `contrib/deploying/simple-docker-caddy/docker-compose.prod.yml`.
-- A service that reads secrets as files: `postgrest` in the same file.
-- A lifecycle command: `cmd_migrate` in `contrib/deploying/simple-docker-caddy/deploy.sh`.
-- Registry mode: `cmd_build` and `cmd_deploy` in `deploy.sh`, which skip the build and resolve images when `CARBON_REGISTRY` is set.
-
 ## Terms
 
 - Shim — `bin/secrets-entrypoint.sh`. Swarm gives secrets as files; most images read only environment variables, including Postgres connection strings that hold the password.
-- Gateway — the Envoy service (`envoy/`) that fronts auth, REST, storage, realtime and functions. Caddy sends `{$SUPABASE_HOST}` to `gateway:8000`.
-- Bind-mounted repo paths — the stack mounts `packages/database/supabase/functions` and `packages/dev/docker/edge-main` from the checkout; it does not copy them.
-
-## See also
-
-- `contrib/deploying/simple-docker-caddy/README.md` — operator steps, Postgres upgrades
-- `.claude/rules/sst-deployment-infrastructure.md` — the managed AWS path
-- `packages/dev/docs/dev-shared-redis.md` — Redis in development

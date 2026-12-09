@@ -82,7 +82,6 @@ Dimensions:
 ## Never
 
 - Write from a syncer outside `withTriggersDisabled`: the write fires the sync again.
-- Branch on a provider id. Declare a capability set (`PAYMENT_PUSH_PROVIDERS`, `MEMO_NATIVE_VOID_PROVIDERS`); the `no-integration-id-branching` check refuses the literal.
 - Write subscription rows in a migration, or subscribe `item` or `address`. `ensureProviderSubscriptions` converges them at runtime; an item subscription floods the provider with the parts catalog.
 - Hash the payload into the Rillet idempotency key (`buildRilletIdempotencyKey`): a retried create would duplicate the remote document.
 - Add a document entity type without its arm in `computeReconcileDecision`, `DOCUMENT_POSTED_STATUSES` and the executor's `MAPPED_TYPES`. It then never syncs, and nothing fails.
@@ -95,20 +94,9 @@ Dimensions:
 - event system — the SYNC handler maps tables to entities (`TABLE_TO_ENTITY_MAP`).
 - ramp — shares the ledger; its charges and reimbursements sync here (`packages/ee/src/ramp/AGENTS.md`).
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/ee
-pnpm exec turbo run typecheck --filter=@carbon/jobs
-```
-
 ## Design records
 
 - Reconciler: `.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md`
 - Documents: `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
 - Rules: `.claude/rules/event-system.md`
 - Guides: `packages/ee/AGENTS.md`, `packages/jobs/AGENTS.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/accounting-sync-handlers.md`, which loads for those files and points here.

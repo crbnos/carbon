@@ -1,7 +1,5 @@
 # AI SDK Usage in Carbon
 
-Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages): a structured extraction, the in-app agent's stream, or its browser hook.
-
 ## Do
 
 - Take `ai`, `@ai-sdk/openai`, `@ai-sdk/anthropic` and `@ai-sdk/react` from the pnpm catalog (`pnpm-workspace.yaml`) as `catalog:`.
@@ -19,7 +17,6 @@ Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages):
 - Design the schema for the answer the model gives, not by reusing a data validator. A `.partial()` or `.optional()` validator fails in strict mode.
 - Pass `consumeSseStream: consumeStream` to `createUIMessageStreamResponse`, so `onEnd` still runs after the browser disconnects.
 - Record a model error in `streamText`'s `onError`, not from the UI stream's outcome.
-- Choose the agent's provider and models in `packages/utils/src/llm.ts` (`agentProvider`, `agentChatModel`, `agentTitleModel`).
 
 ## Never
 
@@ -27,27 +24,6 @@ Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages):
 - Import `ai` in code that must run on Node below 22. v7 is ESM-only.
 - Remove ai 4 from the lockfile. It comes from `linguito`, the dev-only translation CLI, and nothing imports it.
 
-## Enforced by a check
-
-None. No conformance check or oxlint rule covers the SDK.
-
 ## Copy from
 
 - Structured extraction with a strict schema: `apps/erp/app/routes/api+/ai+/csv+/$table.columns.tsx` (the action).
-- Vision extraction: `runInspectionBalloonRegionVisionAnalysis` (`apps/erp/app/modules/quality/quality.service.ts`).
-- Part number and revision from a file name: `createQuoteLineForFile` (`apps/erp/app/modules/sales/sales.service.ts`).
-- The streaming, tool-using agent: `streamChat` (`apps/erp/app/modules/agent/agent.service.ts`).
-- The browser side: `useChat` with `DefaultChatTransport` (`apps/erp/app/modules/agent/hooks/useAgentThread.ts`).
-
-## Terms
-
-- The in-app agent — `apps/erp/app/modules/agent/`. The only streaming, multi-turn, tool-using use of the SDK.
-- Structured extraction — a one-shot `generateText` that returns typed data: CSV column mapping, part numbers from a file name, drawing callouts, GL account mapping, Paperless Parts material properties, onboarding lead quality.
-
-## See also
-
-- Agent history, persistence and docs tools: `.claude/rules/agent-knowledge-base.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/chat-ai-sdk-info.md`, which loads for those files and points here.

@@ -21,17 +21,15 @@ Single source of truth: `packages/utils/src/status-colors.ts` (`*_STATUS_COLOR_M
 
 **Choose the color by lifecycle position, not by the word:**
 
-| Position | Color | Icon | Typical values |
-| --- | --- | --- | --- |
-| Not started / draft / queued | `gray` | dashed circle | Draft (100% consistent), Todo, Open, Registered, Queued |
-| Scheduled / waiting on someone / needs approval | `yellow` | clock | Planned, Needs Approval, To Review, Waiting, Invited |
-| Released / in motion / with another party | `blue` | loader | Ready ("Released"), Sent, Confirmed, To Invoice, Submitted, generic In Progress |
-| Being worked / partial / needs attention | `orange` | alert circle | Job & operation In Progress/Paused, To Ship, To Receive, Pending, Partial, Due Today |
-| Terminal success | `green` | check | Completed, Done, Posted, Paid, Active, Passed, Closed (issue/period) |
-| Terminal failure / cancelled / dead | `red` | slash | Cancelled, Voided, Rejected, Expired, Failed, Overdue, Archived, Closed (orders/RFQs) |
-| Special | `purple` | star | Skipped (only) |
-
-Known splits (follow the majority unless you're extending that exact entity family): `In Progress` blue for generic docs, **orange for production** (deliberate); `Closed` red for orders; `Pending` orange; `Overdue` red; `Archived` red; `Inactive` gray.
+| Position                                        | Color    | Icon          |
+| ----------------------------------------------- | -------- | ------------- |
+| Not started / draft / queued                    | `gray`   | dashed circle |
+| Scheduled / waiting on someone / needs approval | `yellow` | clock         |
+| Released / in motion / with another party       | `blue`   | loader        |
+| Being worked / partial / needs attention        | `orange` | alert circle  |
+| Terminal success                                | `green`  | check         |
+| Terminal failure / cancelled / dead             | `red`    | slash         |
+| Special                                         | `purple` | star          |
 
 A new status: add a map to `status-colors.ts` and a `{Entity}Status.tsx` wrapper. Never an inline color map in a component.
 

@@ -46,12 +46,7 @@ The conductor loop is unattended: it cannot ask a human anything. Every question
 
 ### Harness
 
-```bash
-crbn up --minimal --run 'pnpm --filter @carbon/harness loop <binding-path> --cwd <worktree-path>' --volumes
-```
-
 - Drives a `Binding` (in `.ai/runs/<id>/binding.loop.md`) to a gated PR
-- Writes `.ai/runs/<id>/outcome.json` → `{ state, prUrl, reason, unverified?, questions? }`
 - `openPr` is idempotent (PR-feedback re-entry reuses the same branch/PR)
 - The binding's **markdown body** is grooming context injected into the doer/judge/behavior prompts — resolved questions, repro steps, test-data hints belong there
 - GC: `pnpm --filter @carbon/harness run gc`
@@ -78,16 +73,6 @@ The harness commits and pushes every doer pass to `loop/<id>` as it goes, so a d
    - **Branch exists** → re-dispatch the SAME binding in a worktree based on it: `crbn new loop/<id> --base origin/loop/<id> --yes`, then `git merge origin/main` (always merge before starting), then the normal harness command. The loop re-plans, sees the committed progress, and continues from where it died. `openPr` is idempotent — same branch, same PR.
    - **No branch** → nothing was produced; re-dispatch fresh (base `origin/main`).
 3. Before re-dispatching after a second consecutive crash, capture evidence instead of retrying blind: post the tail (~50 lines) of the dispatch process's stdout/stderr and `.ai/runs/<id>/run.log.jsonl` (if the worktree survives) as an issue comment, label `agent:blocked`.
-
-### Agent Labels
-
-| Label | Meaning |
-| --- | --- |
-| `agent:working` | Build in flight (lease held) |
-| `agent:groomed` | Spec proposed, ready to assign |
-| `agent:needs-decomposition` | Epic-sized, breakdown proposed |
-| `agent:blocked` | Build failed/plateaued, needs human |
-| `agent:needs-verification` | Draft PR shipped without full behavior proof (or partial) — human verifies before merge |
 
 ### Safety
 

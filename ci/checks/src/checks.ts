@@ -22,6 +22,7 @@ import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-qu
 import { noInlineUniqueViolation } from "./conformance/data-access/no-inline-unique-violation";
 import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit-column";
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
+import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
 import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
@@ -107,6 +108,7 @@ export const CHECKS: Check[] = [
   routeGateNamesPage,
   noInlineUniqueViolation,
   noRawOrSearch,
+  noQueryInLoop,
   noPostgresChanges,
   noDbClientInService,
   noUnscopedKyselyWrite,

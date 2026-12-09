@@ -45,17 +45,14 @@ cd packages/utils && pnpm exec vitest list src/timekeeping src/contract-funding 
 
 - DCAA mode — `companySettings.timekeepingControls = 'DCAA'`. Off by default; every timekeeping control waits for it. Unallowable cost, cost objectives, CLINs and funding actions work in both modes.
 - `useGovernmentContracting()` — true only in DCAA mode. It hides fields and is display only; the plan feature does not decide it, the server gates stay.
-- Cost objective — Direct, IR&D, B&P, Indirect or Commercial. An Expense project takes IR&D, B&P or Indirect.
+- Cost objective — an Expense project takes IR&D, B&P or Indirect.
 - Unallowable — the account is not Allowable, or the element or an ancestor is unallowable. A line that names its own account reads that account too. The ledger keeps the flag; a reversal copies it.
 - Shop labor under DCAA — shop time on a consume-to-project job is project labor, so it is certified time. The production event skips its Labor leg and keeps a Draft timesheet entry in step (`timesheetEntry.productionEventId`). `post-timesheet` later posts the cost with the entry's job. An event with no person or no labor category is refused.
-- Dilution — an Exempt employee's DCAA week posts at `min(1, standardWeeklyHours ÷ week hours)`. It changes cost, never hours.
-- Labor transfer — a correction onto another charge number or labor category. It rebooks at the original's undiluted booked rate.
 - Certification — the latest `timesheetCertification` row of a week is current; the table has no unique key.
 - R&D tax — the work location and research role are part of a timesheet cell's key, as `jobId` and `jobOperationId` are. A left-out field takes its default; an explicit null is none.
 
 ## Never
 
-- Write `timesheetEntryRevision` or `timesheetCertification` from app code. Their policies refuse every write; only the postings write them, over Kysely.
 - Add a timesheet cell field without adding it to `timesheetRowKey` and its MES copy in `apps/mes/app/services/projects.service.ts`.
 - Gate the R&D tax fields or reports on DCAA mode.
 - Count missing time outside `get_missing_timesheet_days`. The notice, the report and the close check all read it.
@@ -68,20 +65,9 @@ cd packages/utils && pnpm exec vitest list src/timekeeping src/contract-funding 
 - jobs — `timesheetMissingTimeFunction`, woken by pg_cron only for a DCAA company (`.claude/rules/event-system.md`).
 - commercial layers — burden: `packages/ee/src/indirect-rates/AGENTS.md`; budget control and stop work: `packages/ee/src/project-control/AGENTS.md`.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-pnpm exec turbo run typecheck --filter=mes
-```
-
 ## Design records
 
 - `.ai/specs/implemented/2026-10-09-government-contracting.md` (Phases 5a, 5d)
 - `.ai/specs/2026-10-21-project-contracts.md` (shop labor, section 10.6)
 - `.ai/research/missing-time-report.md`
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/government-contracting.md`, which loads for those files and points here.

@@ -15,7 +15,7 @@ cd packages/planning && pnpm exec vitest list src/mrp
 cd tests && pnpm exec vitest list integration/items/item-operations -t "adding a predecessor"
 ```
 
-A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`. Write a title as the rule ("drops a two-item cycle instead of redirecting to self"), never as the mechanism.
+A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`.
 
 ## Rules no test proves yet
 
@@ -35,12 +35,9 @@ A cancelled job's picks: `tests/integration/production/cancel-job.test.ts`. Writ
 
 ## Domain terms
 
-- Supersession row — one `itemSupersession` row per item, keyed by `itemId` alone: mode, successor, effectivity date, discontinuation date and `conversionFactor` (1 old = N new). It lives on the predecessor. Add Predecessor on the successor's Planning tab writes the row on the old item.
-- Modes — Consume First, Prefer New and Stock Only redirect; No Stock never does. Stock Only keeps the predecessor as a service reserve, so production demand still moves.
+- Supersession row — it lives on the predecessor. Add Predecessor on the successor's Planning tab writes the row on the old item.
 - Three consumers, three questions — MRP (what to replenish, live each run), job creation (what the job consumes, frozen in `jobMaterial`), picking (what to pull, live at pick time). A job can be picked differently tomorrow than it was created. That split is intended.
 - As-of date — MRP uses today in the company time zone; job creation uses the job's build date (`jobBuildDate`). A date-effective rule can apply to one and not the other.
-- Whole assemblies — a unit that needs N of a part gets N of the same part. Consume First rounds the predecessor's usable on-hand down to whole assemblies; the odd part stays on the shelf.
-- Consume First hops — Prefer New and Stock Only collapse a chain (A→B→C is A→C). Consume First moves one hop at a time, so B's own stock is used before C.
 - Provenance — `jobMaterial.substitutedFromItemId` and `substitutionFactor`. On a line swapped at creation the column holds the predecessor; on a line pulled back onto the predecessor it holds the successor. `methodMaterial` has none, so Save Method writes a swapped item into the master BOM untraceably.
 - Usable stock — nettable, non-lineside on-hand. Quarantined predecessor stock never keeps a line on it.
 
@@ -63,18 +60,8 @@ Before picking, material already at the operation's lineside bin is credited: th
 - inventory — picking lists, the lineside credit, and the job materials Order Status (`getJobMaterialShortfallByItem`).
 - planning — MRP nets Consume First stock per contributor and moves actual demand rows with it.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - Items module: `apps/erp/app/modules/items/AGENTS.md`
 - MRP: `packages/planning/docs/mrp-system.md`
 - Picked material returns: `apps/erp/app/modules/inventory/docs/traceability-model.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/supersession-system.md`, which loads for those files and points here.

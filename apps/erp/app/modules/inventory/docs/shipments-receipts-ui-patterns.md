@@ -40,11 +40,9 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Pending — a transient posting state, not a stage. The operation sets it before the posting and back to Draft on failure.
 - Posted is a record — a posted document's location, source and lines are locked; delete is refused once `postingDate` is set.
 - Create, not upsert — a new document runs the `create` posting, which numbers it and copies the source's lines. A header save re-runs `create` when the source or location changed.
-- One Draft — Receive on an order opens its oldest Draft receipt. A rental agreement and a customer contract each allow one Draft shipment (partial unique indexes).
-- Source kept — a rental or contract document keeps its source; both source fields are read-only.
+- One Draft — Receive on an order opens its oldest Draft receipt.
 - Tag — a tracked unit's `Shipment` and `Shipment Line` attributes. A tag must name a live line of its shipment; every delete or rebuild of lines clears them (`clearShipmentTags`).
 - Serial box — a receipt serial is keyed by its line and index, not by the number. The server, not the page, decides a duplicate; the page saves on blur only.
-- Tracked source bin — a serial or batch ships from the bin it holds stock in, not the line's bin. An untracked return line takes held units first (see `apps/erp/app/modules/inventory/docs/inventory-system.md`).
 - Contract delivery — a `Customer Contract` shipment of part CLINs. It moves no stock and writes no journal; a Fixed Price delivery moves billing. Its packing slip prints as a Receiving Report.
 - Only some sources post — the source enums list more values than the postings handle; others post nothing.
 
@@ -65,19 +63,9 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - accounting — the journals are Provisional before the accounting cutover; the cutover backfill calls the same journal builders.
 - production — an outside processing receipt completes its operation and costs the job.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
 - Contract deliveries: `.ai/specs/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/shipments-receipts-ui-patterns.md`, which loads for those files and points here.

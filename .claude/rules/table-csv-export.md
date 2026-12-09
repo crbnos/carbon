@@ -12,8 +12,6 @@ paths:
 
 # Table CSV export (ERP)
 
-The Download button of the app table (`apps/erp/app/components/Table/Table.tsx`): the browser export, the background export job, and the invoice downloads. Every table built on it gets the button; there is no opt-in prop.
-
 ## The rules are the test titles
 
 ```bash
@@ -47,12 +45,8 @@ No browser or database test covers the Download button or the download route.
 
 - Browser path — every cell is the on-screen value (`meta.exportValue`, the id to name maps); the columns are the saved view's visible ones in its order, plus export-only columns. The file is `data.csv`.
 - Background path — a list with a `listKey` and more rows than `BROWSER_ROW_LIMIT`. The file holds plain database values (`formatExportValue`): ISO dates, raw numbers, the stored status. No column code runs, so a computed column needs its registry entry to write it: `exportValues` for a value computed from the row, `exportNames` for a name the table reads from a client store (people, suppliers, item groups; `itemId`, `supplierId`, `employeeId` and `customerId` resolve without an entry when the file has that column), `exportRows` for any other lookup. Only the export runs the last two. The start route warns "Background export has columns its list cannot compute" for a computed column none of them covers (`uncoveredExportColumns`).
-- No `listKey` — the export stops at `BROWSER_ROW_LIMIT` rows and says so.
 - Export-only column — hidden in the grid, always in the CSV (`meta.exportOnly`). Item columns export as two: the readable part id, and an export-only `itemName`.
-- Strip, not prefix — `stripCsvFormulaPrefix` removes a formula-leading character; `-Adjustments` exports as `Adjustments`. Every CSV goes through `@carbon/files/csv`.
 - Lock and slots — one export and one bulk action per company at a time, and `MAX_RUNNING_TABLE_JOBS` across all companies. A full start is refused, never queued. While Redis is down the route starts the job anyway.
-- Expiry — exports live in `temp-staging`; the daily cleanup deletes them after 7 days, and the download route then answers 404.
-- Job page size — `TABLE_JOB_PAGE_SIZE` is 500, because a page asks for `limit + 1` rows and PostgREST returns at most 1,000.
 
 ## Never
 
@@ -64,19 +58,6 @@ No browser or database test covers the Download button or the download route.
 
 ## How it connects
 
-- list registry — the job runs the list's `query`, `rows` and `exportValues` (`exportListRows`); see `table-infinite-scroll.md`.
 - invoicing — Sales and Purchase Invoices pass `serverExport` and `withCsvExport={false}`: their `.csv` and `.xlsx` routes read the list page by page and answer the file directly, with no job.
 - notifications — `NotificationEvent.TableExport` links to `apps/erp/app/routes/api+/table.export.$exportId.ts`.
 - @carbon/react — its `Table` is a plain HTML table with no export.
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-pnpm exec turbo run typecheck --filter=@carbon/jobs
-```
-
-## Design records
-
-- Paging, the registry, bulk actions: `.claude/rules/table-infinite-scroll.md`
-- Table jobs: `packages/jobs/AGENTS.md`

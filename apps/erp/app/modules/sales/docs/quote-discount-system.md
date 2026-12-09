@@ -13,14 +13,12 @@ cd apps/erp && pnpm exec vitest list app/modules/sales/sales.models.test.ts
 cd packages/database && pnpm exec vitest list src/price-trace
 ```
 
-Those files test other sales rules too; the pricing ones are the `applyPriceRules`, `configurationSurcharge`, `configuredQuoteBasePrice`, `decideRecalcPricing`, `resolvePreservedQuoteLinePriceFields`, `reconcileQuantityBreaks`, `withBasePriceSource`, `repricedUnitPrice` and `priceTrace` blocks.
-
 ## Rules no test proves yet
 
 - Discount rules do not stack: the highest `priority` wins, ties go to the best amount. Markup rules stack in priority order (`applyPriceRules`).
 - An override is taken in this order: the customer's, the customer type's, all customers', then the item's sale price (`resolvePrice`).
 - A price rewrite is one transaction; it throws when the quote or line is not the company's; an empty `prices` array changes nothing; an explicit array also sets `quoteLine.quantity` to its breaks (`upsertQuoteLinePrices`).
-- Changing a line's precision re-rounds its prices in the same transaction (`updateQuoteLinePrecision`). The `quoteLine` CHECK allows 2, 3 or 4.
+- Changing a line's precision re-rounds its prices in the same transaction (`updateQuoteLinePrecision`).
 - Reprice refuses a quote that is not Draft (`repriceQuoteLineFromRules`, `QuoteLockedError`).
 - Reading the price traces writes nothing (`getQuoteLinePriceTraces` calls `buildCostEffects` without a refresh).
 
@@ -37,10 +35,9 @@ Those files test other sales rules too; the pricing ones are the `applyPriceRule
 - Two layers — the line discount (`quoteLinePrice.discountPercent`, typed per break) and the pricing rule engine, which sets the unit price before the discount. `quote` and `quoteLine` have no discount.
 - Scales — `discountPercent` is a fraction (0.10 is 10%). `categoryMarkups` is whole percent (25 is 25%). The company defaults in `companySettings` are fractions, multiplied by 100 when used. A Percentage rule's `amount` is a fraction, at most 1.
 - Net price — the generated `quoteLinePrice` columns (`netUnitPrice`, `convertedNetExtendedPrice` and the rest) apply the discount and the exchange rate. Never compute them in app code for storage.
-- Price source — `system` (a calculation) or `manual` (typed). A manual price is never repriced. A new row with no source is `manual`.
+- Price source — a `manual` price is never repriced.
 - Configuration rule — a `pricingRule` for one configurable item whose `configurationPrices` add signed per-unit amounts before the discount. An override with `applyRulesOnTop` false still applies them.
 - Price trace — the steps that reached a price, stored with it on `quoteLinePrice` and `salesOrderLine`. Rules are edited in place, so only the stored trace explains yesterday's price. A typed price stores none. `quoteLine.priceTrace` is unused: one trace cannot describe several breaks.
-- Configured Make to Order base — a configured line whose part has a sale price starts from that price, not the rollup, so the quote and the order use one base (`configuredQuoteBasePrice`).
 
 ## Never
 
@@ -57,17 +54,7 @@ Those files test other sales rules too; the pricing ones are the `applyPriceRule
 - purchasing — a Purchase to Order line starts from the supplier's price break.
 - MCP — `repriceQuoteLineFromRules` is also a tool, so it checks Draft itself.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - `apps/erp/app/modules/sales/AGENTS.md`
 - `.claude/rules/numeric-precision.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/quote-discount-system.md`, which loads for those files and points here.

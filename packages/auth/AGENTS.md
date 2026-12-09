@@ -1,46 +1,19 @@
 # @carbon/auth
 
-Who the caller is and what they may do: sessions, the route gate, API keys, MFA and passkeys, the Supabase client factories, and the security middleware. The one auth source for every app.
-
-## The rules are the test titles
-
-```bash
-cd packages/auth && pnpm exec vitest list
-```
-
-- Who a gate admits (`admits`, `holdsGate`) is tested where it is written: `packages/database/src/access/`.
-- Integration tests of grants, keys and deactivation: `tests/integration/users/`. The caller check of a posting and OAuth consent: `tests/integration/platform/`.
-- The conformance checks on route gates: `ci/checks/src/conformance/authz/`.
-
 ## Rules no test proves yet
 
 - `authorize` answers a customer or supplier portal session with a 403, and destroys a session that has no role in the company.
 - `authorize` hands out the service role client only for `bypassRls` and a caller whose role is employee; anyone else gets the RLS client.
-- A request's clients share one limit of 8 calls in flight (`requestFetch`).
-- `rejectCrossSiteNavigation` throws a 403. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
 - Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
-
-## Where to start reading
-
-- The gate of every loader and action: `authorize` in `src/services/auth.server.ts`.
-- A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey` (`packages/auth/src/services/auth.server.ts`).
-- Clients bound to the request: `requestFetch` in `src/lib/supabase/client.server.ts`.
-- The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.
-- Session and MFA re-check: `requireAuthSession`, `completeMfaChallenge` (`packages/auth/src/services/session.server.ts`).
-- CSRF, CSP and headers: `securityMiddleware`; its pure decisions are in `src/lib/security.ts`.
 
 ## Domain terms
 
-- Gate — pages and levels: `{ "inventory.receipts": "Edit" }`. Two entries need both; `anyOf` passes on any one. `{}` asks only for membership. No gate names a module.
 - Member — a user whose role in the company is employee, or an API key holding some grant there. A key with no grants is admitted nowhere.
 - Portal account — a customer or supplier user. A member of the company with a few permissions, but no route of the apps is theirs.
 - `allowPortalAccounts` — admits any signed-in user whatever their role. Only for a route that acts on the user's own identity (onboarding, company switch), never one that returns company data.
 - Caller — `"session"` or `"apiKey"`, with `permissions` and `role` as `authorize` read them. Use those; do not read the claims again.
 - Console operator — on an MES console the pinned operator's claims pass the gate and `userId` is the operator. `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
 - Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong "Access Denied". A company switch clears nothing.
-- Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
-- `getCarbon` — the browser-safe client, bound to nothing. On the server use `getCarbonForRequest`.
-- `error()` — logs the failure it returns. Its message is the log template, so it is a fixed sentence, never the error's own text. A refusal the person must fix passes `null` and is not logged as an error.
 
 ## Never
 
@@ -51,24 +24,3 @@ cd packages/auth && pnpm exec vitest list
 - Remove `securityMiddleware` from a root `middleware`, write on GET without `rejectCrossSiteNavigation`, or add a path to `CROSS_ORIGIN_ENDPOINTS` for a webhook: servers send no `Origin`.
 
 Ask before changing an auth provider, the session cookie, the OAuth server routes or MCP token resolution.
-
-## How it connects
-
-- Every app — routes call `authorize`; the root `middleware` holds `securityMiddleware`, then `maintenanceMiddleware`.
-- erp — registers its service functions with `registerApi`, so `authorize` returns them bound to the caller as `api`.
-- @carbon/database — owns the gate types and `admits`. Auth calls it.
-- @carbon/ee — imports auth, never the reverse. SAML SSO, the Onshape panel's own gate (`authorizePanel`) and `writeAccessGrants` live there.
-- @carbon/logger — the request scope the clients and memos are bound to.
-- @carbon/kv — Redis for the claims and API-key caches.
-- @carbon/account — the MES and the starter reach the ERP's account routes through `proxyToErp`.
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/auth
-```
-
-## Design records
-
-- Architecture, sign-in flows, claims caching: `.claude/rules/authentication-system.md`
-- Page-level gates: `.ai/specs/2026-10-18-page-level-permissions.md`

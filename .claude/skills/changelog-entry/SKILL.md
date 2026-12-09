@@ -37,19 +37,16 @@ For each candidate feature, open the code or the reference page and confirm the 
 
 ### 2. Pick the date and slug
 
-`docs/content/changelog/YYYY-MM-DD-slug.mdx`. Carbon has no versions, so `date` is the ordering key and the filename's date must match the frontmatter's. Entries land roughly every two weeks.
+`docs/content/changelog/`, named YYYY-MM-DD-slug.mdx. Carbon has no versions, so `date` is the ordering key and the filename's date must match the frontmatter's. Entries land roughly every two weeks.
 
 ### 3. Write it
 
 Frontmatter, then a lead, then one `##` per feature. The failure mode to avoid is the 100-word unbroken paragraph with no links — see the rule for the full format, but in short:
 
-- `description` — **15–20 words**. It is the whole feed row.
 - Lead with why, then what, in one or two sentences before the first `##`.
 - One `##` per feature, 1–3 sentences, under ~60 words.
-- **Link each feature to its reference page on first mention.** There are ~94 pages under `docs/content/docs/reference/`; check for one before writing a bare noun.
 - Say where it lives (`Automate → Workflows`) only if you have verified the path.
 - `<Accordion title="Improvements">` / `"Fixes"` last, one line per bullet.
-- No em dashes.
 
 ### 4. Generate the thumbnail
 
@@ -83,7 +80,7 @@ Then look at `/changelog` and the permalink in a browser.
 
 ## Gotchas
 
-- **Any MDX component an entry uses needs a plain-HTML stand-in** in `docs/lib/changelog-feed-components.tsx`. Feed readers run no components; one that is missing renders `undefined` and **fails the build**, deliberately — a newsletter that silently drops a section is worse than a red build.
+- Any MDX component an entry uses needs a plain-HTML stand-in in `docs/lib/changelog-feed-components.tsx`.
 - `Callout` here is the Reference one (`type`/`title`/`children`), not the Guides variant with `tone`/`badge`.
 - The newsletter dispatcher reads the RSS feed, so a malformed entry reaches subscribers. Check the feed before considering the entry done.
 - Nothing sends `carbon/changelog-dispatch` automatically; publishing the entry is not the same as sending the newsletter.

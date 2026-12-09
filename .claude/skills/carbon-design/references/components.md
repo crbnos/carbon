@@ -2,96 +2,22 @@
 
 Primitives: `@carbon/react` (`packages/react/src/`, flat files, barrel `index.tsx`, subpath exports `@carbon/react/{Chart,Editor,ErrorBoundary,…}`). Form fields: `~/components/Form` (`apps/erp/app/components/Form/index.ts` — `@carbon/form` fields + ~60 domain selectors). App-level: `~/components` (`apps/erp/app/components/index.ts`) and `apps/mes/app/components`.
 
-Status legend: **canonical** = default choice · **niche** = right for one job · **don't** = dead, legacy or buggy.
-
 ## Contents
 
-1. The reuse / extend / create rule
-2. Catalog by job
-3. Choosing between overlapping components
-4. Variant semantics (Button, IconButton, Badge, others)
-5. Do-not-use list
-6. Gaps — patterns that are hand-rolled today
-7. Building a new component the Carbon way
+1. Never force a component
+2. Choosing between overlapping components
+3. Variant semantics (Button, IconButton, Badge, others)
+4. Do-not-use list
+5. Gaps — patterns that are hand-rolled today
+6. Building a new component the Carbon way
 
 ---
 
-## 1. Reuse → extend → create
+## 1. Never force a component
 
-1. **Reuse** an existing component when its _job_ matches (not just its look). Grep `packages/react/src/` and `apps/erp/app/components/` first.
-2. **Extend** it (a new variant, prop or slot) when the job matches but a real, recurring need is missing — and the extension would make sense for other call sites.
-3. **Create** a new component only when the job is genuinely new. Build it from tokens and primitives (§7) so it still looks native.
-4. **Never force** a component into a job it wasn't made for (a `Status` pill for a category, a `Table` for 3 config rows, a `Card` as a list row, `Badge` as a button, `Alert` for routine info). A forced fit reads as "almost Carbon", which is worse than a clean new piece.
+**Never force** a component into a job it wasn't made for (a `Status` pill for a category, a `Table` for 3 config rows, a `Card` as a list row, `Badge` as a button, `Alert` for routine info). A forced fit reads as "almost Carbon", which is worse than a clean new piece.
 
-## 2. Catalog by job
-
-### Actions
-
-| Component | Job | Status |
-| --- | --- | --- |
-| `Button` | every text button. Variants `primary secondary solid active destructive ghost outline link`, sizes `sm md lg`, `leftIcon/rightIcon`, `isLoading`, `isDisabled`, `asChild` (Link as button), `shortcut` | canonical |
-| `IconButton` | icon-only button; **requires** `aria-label`; always set `variant` explicitly | canonical |
-| `New` (ERP) | list "Add X" primary link-button with `LuCirclePlus`, binds `n` when sole | canonical |
-| `Submit` (form) | form submit: loading, disabled, ⌘↵, unsaved-changes blocker | canonical |
-| `SplitButton` | one main action + alternates (Job Release ▾ Mark as Planned) | niche |
-| `DropdownMenu` + `IconButton LuEllipsisVertical` | "More options" overflow | canonical |
-| `Menu`/`MenuItem`/`MenuIcon` | row actions via `Table renderContextMenu` (renders both right-click and ⋮) | canonical |
-| `Menubar`/`MenubarItem` | strip of tool actions above a section; stage flow bars | niche |
-| `Copy` | copy-to-clipboard icon button (check for 1.5s) | canonical |
-| `File` | "Upload" button opening a file picker | canonical |
-| `ActionBar`, standalone `Toggle` | — | **don't** (dead) |
-
-### Surfaces and overlays
-
-| Component | Job | Status |
-| --- | --- | --- |
-| `Card` + `CardHeader/Title/Description/Content/Footer/Action` | a section on a page; `isCollapsible` | canonical |
-| `CardAttributes/CardAttribute*` | label/value strip in a header card | niche (under-used) |
-| `ModalDrawer` (+ `ModalDrawerProvider type`) | config-row create/edit: drawer on its route, modal when opened from a picker | canonical |
-| `ModalCard` (+ `ModalCardProvider type`) | record/line form: card on the page, modal when creating | canonical |
-| `Modal` | confirm, lifecycle transition, short focused task, inline create | canonical |
-| `Drawer` | read-only drill-down, large editor, a multi-step overlay, comparison (`size lg/xl/full`) — setting up an agreement record is the page-level setup wizard (Archetype J), not a Drawer | canonical |
-| `ConfirmDelete`, `Confirm` (`~/components/Modals`) | destructive / generic confirm | canonical — never hand-roll |
-| `Popover` | click-to-open, non-committing pick or explanation | canonical |
-| `HoverCard` | rich preview on hover (documents, glossary) | niche |
-| `Tooltip` | one short line explaining an icon or truncated text | canonical |
-| `TruncatedTooltipText` | text that shows a tooltip only when clipped | canonical |
-| `BottomSheet` | MES touch action sheet | niche (MES) |
-| `ScrollArea`, `Resizable*`, `Separator`, `Collapsible`, `Accordion` | plumbing | canonical / niche |
-
-### Data display
-
-| Component | Job | Status |
-| --- | --- | --- |
-| `Table` (ERP `~/components`) | every record list | canonical |
-| `Table/Thead/Tr/Td` (`@carbon/react`) | small static tables inside cards | canonical primitive |
-| `Grid` (ERP) | small editable child lists on master data | niche |
-| `TreeView` (ERP) | hierarchies (BoM, CoA, lines with methods) | canonical |
-| `SortableList` / `LineReorder` | ordered, individually edited children | canonical |
-| `Status` (via `*Status.tsx`) | workflow state | canonical |
-| `Badge` | tags, identifiers, ad-hoc semantic facts | canonical |
-| `Enumerable` / `EnumerableGroup` (ERP) | user-defined lookup values (hash color, `+N` overflow) | canonical |
-| `Count` | number next to a label/tab ("99+") | canonical |
-| `Avatar`, `EmployeeAvatar`, `CustomerAvatar`, `SupplierAvatar`, `*AvatarGroup` | people and partners | canonical |
-| `ItemThumbnail` | item image/placeholder | canonical |
-| `Hyperlink` (ERP) | link to a record in a cell, hover "Open" | canonical |
-| `DateTime` (ERP wrapper) | every displayed date/time (company timezone popover) | canonical |
-| `BarProgress` | progress / x-of-y meter | canonical |
-| `MetricCard` | KPI tile | canonical |
-| `Activity` | history/activity row | niche |
-| `Heading`, `Subheading`, `SettingsSectionHeader` | titles, eyebrows | canonical |
-| `Chart` (subpath: `ChartContainer`, `ChartTooltip`, `ChartLegend`) | charts, with theme vars `hsl(var(--chart-N))`; pair with `DateSelect`/`PeriodSelector` for the period and `CSVLink` for export — exemplar `apps/erp/app/modules/items/ui/Item/ItemCostHistoryChart.tsx` (Card + Tabs chart/table) | canonical |
-| `Paragraph`, `Kbd`, `Progress`, `TextShimmer`, `TVColorBars`, `Brackets`, `AutodeskViewer` | — | **don't** |
-
-### Feedback and state
-
-`Alert` (in-page banner; destructive/warning/info/success), `toast` (client), `flash()` (server), `Spinner` (inline, size via `size={n}` prop), `Loading` (region), `Skeleton` (known shape), `CarbonPulse` (full-screen brand wait), `PulsingDot` ("live"), `Empty` (ERP in-panel empty), `UpgradeOverlay` (plan gating). Details in `status-and-feedback.md`.
-
-### Inputs (raw `@carbon/react` outside forms; `~/components/Form` inside `ValidatedForm`)
-
-`Input`/`InputGroup`, `NumberField`, `Textarea`, `Checkbox`, `Switch`, `RadioGroup`, `RadioGroupButton`, `ChoiceCardGroup`, `ChoiceSelect`, `Select`, `Combobox`, `CreatableCombobox`, `MultiSelect`, `CreatableMultiSelect`, `DatePicker`/`DateRangePicker`/ `DateTimePicker`/`TimePicker`, `Slider`, `InputOTP`, `Label`, `LabelWithHelp`, `TrackedEntityPicker`, `ToggleGroup`, `Tabs`, `Editor` (rich text).
-
-## 3. Choosing between overlapping components
+## 2. Choosing between overlapping components
 
 ### Overlays
 
@@ -152,7 +78,7 @@ Status legend: **canonical** = default choice · **niche** = right for one job �
 
 Page title → `Heading` (serif sizes) / `Table title`; record ID → `Heading size="h4"`; card title → `CardTitle`; eyebrow → `Subheading`; settings group → `SettingsSectionHeader`.
 
-## 4. Variant semantics
+## 3. Variant semantics
 
 ### Button (1,300 call sites)
 
@@ -186,7 +112,7 @@ Always set `variant`: `ghost` for icons sitting on a surface or row (panel toggl
 - `Switch`: `small` in dense lists, default elsewhere.
 - `DateTime variant`: `date` (default for business dates), `absolute`, `relative`, `time`.
 
-## 5. Do-not-use list
+## 4. Do-not-use list
 
 | Don't | Use instead |
 | --- | --- |
@@ -195,7 +121,7 @@ Always set `variant`: `ghost` for icons sitting on a surface or row (panel toggl
 | `Paragraph` | `text-sm text-muted-foreground` |
 | `Kbd` for shortcuts | Button `shortcut` / `ShortcutKey` |
 | `TabsTrigger variant` | (prop is ignored) |
-| `useKeyboardShortcuts`, `usePrettifyShortcut`, `LoadingBars` | deleted — `shortcut`/`useShortcutKeyMap`; `CarbonPulse` |
+| `useKeyboardShortcuts`, `LoadingBars` | deleted — `shortcut`/`useShortcutKeyMap`; `CarbonPulse` |
 | `Spinner className="size-8"` | `Spinner size={32}` (inline style wins over classes) |
 | `IconButton` without `variant` | explicit variant |
 | Raw `<button>` styled by hand | `Button`/`IconButton` (a bare `<button>` is OK only as an unstyled full-row hit target, e.g. a tree row, with focus-visible styles) |
@@ -204,7 +130,7 @@ Always set `variant`: `ghost` for icons sitting on a surface or row (panel toggl
 | `Badge` for lifecycle status | `Status` |
 | `FormLabel`/`FormError` outside `FormControl` (throws → 500) | plain `<label>` / heading |
 
-## 6. Gaps — patterns that are hand-rolled today
+## 5. Gaps — patterns that are hand-rolled today
 
 Carbon has no shared component yet for these; match the existing hand-rolled shape exactly (copy from the named exemplar) rather than inventing a variant:
 
@@ -216,7 +142,7 @@ Carbon has no shared component yet for these; match the existing hand-rolled sha
 
 If your feature would create the _third_ copy of a gap pattern, consider proposing the shared component — but ask first (`packages/react/AGENTS.md` "Ask First" covers changing the barrel or widely used APIs).
 
-## 7. Building a new component the Carbon way
+## 6. Building a new component the Carbon way
 
 Checklist for anything new:
 

@@ -1,15 +1,15 @@
 # .ai
 
-Working files for agents. The code and the schema are the source of truth. These files describe them (see `.claude/rules/keep-sources-in-sync.md`).
+Working files for agents.
 
 | Path | Holds | Keep it when |
 | --- | --- | --- |
-| `ds-rules.md`, `docs/` | Design system rules, domain and system docs | The thing they describe exists |
+| `docs/` | Domain and system docs | The thing they describe exists |
 | `specs/` | Live designs. `implemented/` holds shipped designs, `archived/` superseded ones (see `specs/AGENTS.md`) | Always |
 | `research/` | Competitor and industry surveys | Always |
-| `plans/` | Implementation plans. Working file: commit it on the branch, delete it before the PR is ready (CI checks) | The PR is a draft. An older plan: something names it |
-| `runs/` | Run logs (`runs/*.md`). Working file: commit it on the branch, delete it before the PR is ready (CI checks). `runs/<id>/` holds harness run artifacts (`packages/harness/src/layout.ts`) | The PR is a draft. An older run log: something names it |
-| `reviews/` | Point-in-time reviews. Working file: commit it on the branch, delete it before the PR is ready (CI checks) | The PR is a draft. An older review: something names it |
+| `plans/` | Implementation plans | The PR is a draft. An older plan: something names it |
+| `runs/` | Run logs (`runs/*.md`). `runs/<id>/` holds harness run artifacts (`packages/harness/src/layout.ts`) | The PR is a draft. An older run log: something names it |
+| `reviews/` | Point-in-time reviews | The PR is a draft. An older review: something names it |
 | `issues/` | Deferred issues | The issue is open |
 | `scripts/` | Agent tooling | Something uses it |
 | `scratch/` | Runtime output, gitignored | Never commit it |

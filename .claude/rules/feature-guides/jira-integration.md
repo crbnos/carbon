@@ -7,4 +7,4 @@ paths:
 
 # Jira Integration: files outside its folder
 
-These files are part of this feature. Before you change one, read `packages/ee/src/jira/AGENTS.md`.
+These files are part of this feature. Before you change one, read `packages/ee/src/issue-sync/AGENTS.md`.

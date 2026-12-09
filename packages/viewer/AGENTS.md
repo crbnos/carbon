@@ -1,48 +1,20 @@
 # @carbon/viewer
 
-3D model preview and animated assembly instructions (three.js and react-three-fiber). It backs the ERP assembly editor, the MES shop-floor player and the model previews of both apps.
-
 ## The rules are the test titles
 
-```bash
-# Unit tests beside the code: the pure plan, motion, camera and PMI logic
-cd packages/viewer && pnpm exec vitest list
-```
-
-- No database test covers this package.
 - Nothing tests what is drawn. The canvas, the hooks and the React components have no test; the assembly editor and the player are checked by hand.
-- Shared test helpers: `packages/viewer/src/test-utils.ts`.
 
 ## Rules no test proves yet
 
 - A build's orientation turns the camera frame, never the model (`useBuildFrame`).
-- The raw tier renders only when the model has no server GLB (`ModelPreview`).
-- PMI is drawn only over a server GLB, never over the raw tier (`PmiLayer`).
-- Artifact paths become preview URLs in one place (`modelPreviewUrls`).
-- The optimise status of a model is polled the same way in the ERP and the MES (`useOptimizedModel`).
-- Scene objects are indexed by `nodeId` when the GLB loads (`useAssembly`).
-
-## Where to start reading
-
-- The contract with the geometry service: `packages/viewer/src/types.ts`.
-- A plan becomes steps: `buildAssemblyStepGroups` (`packages/viewer/src/plan.ts`).
-- One step's animation: `buildStepClip` (`packages/viewer/src/clip.ts`), timed by `stepClipTiming` (`packages/viewer/src/timing.ts`).
-- Which units fly, glide or ride a step: `buildCarryPlans` (`packages/viewer/src/subassembly.ts`).
-- What a component looks like at a step: `visualForComponent` (`packages/viewer/src/visibility.ts`).
-- The camera for a step: `frameStepPose` (`packages/viewer/src/camera.ts`).
 
 ## Domain terms
 
 - nodeId — the stable id of a leaf in graph.json, also baked into the GLB. Steps, plan components and scene objects all join on it. An id the model does not have (after a new upload) is skipped, never guessed.
 - graph.json and plan.json — written by the geometry service: the assembly tree (`AssemblyGraph`) and the insertion plan (`AssemblyPlan`). A stored plan below `CURRENT_PLAN_VERSION` counts as absent, so the pipeline plans again.
-- Step — one build instruction (`AssemblyStep`): its components, a `Motion`, and optionally a camera, hidden parts and an orientation.
 - Motion — always the insertion. The player derives removal and the start pose. `waypoints` is written only by the editor.
-- Flagged — a component the planner found no collision-free path for. Its motion is `none` and it fades in at its seated pose.
-- Wave — components of one wave have no order between them.
 - Sub-assembly — a header step and the steps built on their own before it. A later step uses the finished unit. There is no nesting.
 - Bench frame — the model frame turned by a step's orientation. A saved view is stored in the bench frame, so it survives a turn.
-- Artifact tiers — a model renders from the best it has: LOD GLB, then optimised GLB, then the raw file converted in the browser.
-- View — Build, Focus or Full (`ASSEMBLY_VIEWS`). The two visibility axes behind them are the renderer's model, not a control.
 
 ## Never
 
@@ -55,20 +27,4 @@ cd packages/viewer && pnpm exec vitest list
 ## How it connects
 
 - apps/erp — the assembly editor, `CadModel` and the inspection screens. The ERP mirrors `Motion` as zod in `motionSchema`.
-- apps/mes — the assembly player and the model tab. It checks stored motions with `isPlayableMotion`.
-- @carbon/jobs — the assembly-plan and PMI inspection plan jobs, through the `steps` and `pmi` sub-exports only.
 - @carbon/react — imported by the preview components only (`ModelPreview`, `ModelUploadPreview`, `OptimizeProgress`). The plan, motion and PMI modules must stay free of React and three.js; `cn` in `packages/viewer/src/utils.ts` is a local copy for that reason.
-- @carbon/files and @carbon/utils — model formats and path helpers.
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/viewer
-```
-
-## Design records
-
-- Contracts: `.ai/specs/2026-07-04-animated-work-instructions-contracts.md`
-- Sub-assemblies: `.ai/specs/2026-09-30-assembly-sub-assemblies.md`
-- Visibility: `.ai/specs/2026-09-17-viewer-installed-component-visibility.md`
-- PMI: `.ai/specs/2026-10-26-step-pmi-viewer.md`, `.ai/specs/2026-10-27-pmi-inspection-plans.md`

@@ -23,8 +23,7 @@ git diff --name-only HEAD   # staged + unstaged vs HEAD — the full change set
 Derive every flag below from `git diff --name-only HEAD` (all changes vs the last commit). Plain `git diff --name-only` omits already-staged files, which would let staged UI/`.po` files slip past `I18N_RELEVANT` and skip Gate 6. From the changed paths, derive:
 
 - `SCHEMA_CHANGED` — any file under `packages/database/supabase/migrations/`
-- `WORKFLOW_CATALOG_RELEVANT` — the diff touches `SCHEMA_CHANGED` paths, `packages/database/src/swagger-docs-schema.ts`, or the workflow catalog source (`packages/workflows/src/catalog/**`, e.g. `entities.ts`, `actions.ts`, `moments.ts`, `operations.ts`, `labels.ts`). The catalog is generated from the DB schema plus that source, so a new column or entity change silently staleness the committed `*.generated.ts`. When true, Gate 1c regenerates the catalog so the generated copy ships in this same commit. This gate fails **regularly** and is easy to miss — a schema change that adds a column the workflow engine surfaces breaks `check:workflow-catalog` even though nothing under `packages/workflows` was edited by hand.
-- `CONFORMANCE_RELEVANT` — any `.ts`, `.tsx` or `.sql` file under `apps/` or `packages/`. When true, Gate 2b runs the `@carbon/checks` suite (the gate CI runs).
+- `WORKFLOW_CATALOG_RELEVANT` — the diff touches `SCHEMA_CHANGED` paths, `packages/database/src/swagger-docs-schema.ts`, or the workflow catalog source (`packages/ee/src/workflows/catalog/**`, e.g. `entities.ts`, `actions.ts`, `moments.ts`, `operations.ts`, `labels.ts`). The catalog is generated from the DB schema plus that source, so a new column or entity change silently staleness the committed `*.generated.ts`. When true, Gate 1c regenerates the catalog so the generated copy ships in this same commit. This gate fails **regularly** and is easy to miss — a schema change that adds a column the workflow engine surfaces breaks `check:workflow-catalog` even though nothing under `packages/ee/src/workflows/catalog` was edited by hand.
 - `I18N_RELEVANT` — the diff adds/edits UI source that can introduce new translatable strings (`apps/erp/app/**`, `apps/mes/app/**`, `packages/react/src/**`) **or** touches any `packages/locale/locales/**/*.po`. When true, Gate 3 (i18n) fills missing translations so they ship in this same commit instead of drifting behind the code.
 - the set of **touched packages** — run this to map changed files to workspace package names (these are the `--filter` values for the gates):
 
@@ -43,26 +42,13 @@ Derive every flag below from `git diff --name-only HEAD` (all changes vs the las
 Stop on failure, apply the fix policy (Step 3), re-run the failed gate.
 
 ```bash
-# Gate 1 — types (only if SCHEMA_CHANGED)
-pnpm run generate:types
-# then include the regenerated files in the commit
-
 # Gate 1c — workflow catalog (only if WORKFLOW_CATALOG_RELEVANT)
 pnpm run generate:workflow-catalog          # regenerate from schema + catalog source
 pnpm run check:workflow-catalog             # must exit 0
-# then include the regenerated packages/workflows/src/catalog/*.generated.ts in the commit.
+# then include the regenerated packages/ee/src/workflows/catalog/*.generated.ts in the commit.
 # If check:workflow-catalog still fails after regenerating (e.g. a declared moment
 # with no raise site, or a raise site naming an undeclared moment) it is a real
 # code problem, not staleness — fix the source per its message, don't commit around it.
-
-# Gate 2 — format + lint (auto-fixes in place)
-pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
-pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
-
-# Gate 2b — conformance checks (only if CONFORMANCE_RELEVANT; ~5 s)
-pnpm --filter @carbon/checks exec vitest run src/run.test.ts
-# Must exit 0. A violation prints as `<check-id>  <file>:<line>  <snippet>`; fix the code.
-# The pre-commit hook runs this same command.
 
 # Gate 3 — typecheck, one package at a time. NEVER whole-repo (`pnpm typecheck`
 # runs every package at once and OOMs the machine).
@@ -89,10 +75,8 @@ Run **last**, after the code gates are green — so no Haiku translation effort 
 
 | Failure | Action |
 | --- | --- |
-| oxfmt formatting/import order | Already fixed by `oxfmt`; re-run `pnpm exec oxfmt --check` to confirm clean |
-| Type error from stale generated types | Run Gate 1, re-run typecheck |
+| Type error from stale generated types | Run `pnpm run generate:types`, re-run typecheck |
 | Type/test error caused by this change | Fix the code, re-run |
-| Conformance violation (Gate 2b) | Fix the code. Never add it to `ci/checks/src/conformance/baseline.json`; the baseline grandfathers old code only |
 | Pre-existing failure, unrelated to this change | Note in report; don't block, don't fix |
 | Anything unclear or still failing after **2** fix attempts | STOP — report BLOCKED |
 
@@ -127,10 +111,7 @@ git commit -m "<type>(<scope>): <description>"
 
 | Gate                         | Result      | Notes                                      |
 | ---------------------------- | ----------- | ------------------------------------------ |
-| generate:types               | PASS / SKIP |                                            |
 | workflow-catalog             | PASS / SKIP | <regenerated + check exit 0>               |
-| oxlint                       | PASS        | <files auto-fixed>                         |
-| conformance (@carbon/checks) | PASS / SKIP | <0 new violations>                         |
 | typecheck (<pkgs>)           | PASS        |                                            |
 | test (<pkgs>)                | PASS        | <pre-existing failures noted>              |
 | build                        | PASS / SKIP |                                            |

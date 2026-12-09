@@ -5,7 +5,7 @@ description: 'Use to "conduct" or "loop on" one small bug, tweak or feature with
 
 # conductor — autonomous doer→gate→judge loop
 
-Iterate on one work item until its acceptance criteria are met and provable, **without human input mid-loop** — this skill runs unattended (the outer loop dispatches it headless via cron; see `.ai/docs/outer-loop.md`). Human review happens exactly once, at the end: ship a **gated PR** — never merge. Architecture context: `.ai/docs/loop-system.md`; the deterministic helpers live in `packages/harness` (see its `AGENTS.md`).
+Iterate on one work item until its acceptance criteria are met and provable, **without human input mid-loop** — this skill runs unattended (the outer loop dispatches it headless via cron; see `.ai/docs/outer-loop.md`). Human review happens exactly once, at the end: ship a **gated PR** — never merge. The deterministic helpers live in `packages/harness` (see its `AGENTS.md`).
 
 **Announce at start:** "Using the conductor skill — autonomous loop on {work item}."
 
@@ -15,7 +15,7 @@ The loop never waits on a human. Concretely:
 
 - **Never invoke `/grill`** or any interactive interview from inside a loop. If a sub-skill offers a supervised question gate (e.g. spec-writing Step 5), use its **autonomous mode** instead.
 - A decision that would normally go to the user is resolved in this order: (1) codebase precedent, (2) the research file / competitor consensus, (3) your own recommended answer. Record every such call in the ledger entry (`reason`) and collect them into an **"Assumed decisions"** section of the PR body — the human reviews them there, not mid-loop.
-- **BLOCKED, not guessed** — some calls are never made autonomously (the root `AGENTS.md` Ask-First list): production-critical schema changes, auth/RBAC/ multi-tenancy changes, public contract changes, scope reductions, new production dependencies. Hitting one of these → record BLOCKED in the outcome with the question stated crisply, and stop. Same for a visual proof the stack can't provide.
+- **BLOCKED, not guessed**: a root `AGENTS.md` Ask-First call → record BLOCKED with the question stated, and stop. Same for a visual proof the stack can't provide.
 
 ## Step 0: Isolated worktree off origin/main — always first
 
@@ -48,12 +48,7 @@ If the binding has more than a couple of criteria, decompose it into **2–6 sma
 
 ### 3.1 Doer
 
-Make the **smallest change that completes the current task** — other tasks are not this session's job. If the task won't fit in one focused session, stop at a **coherent, committable slice** (compiles, lint-clean) and record what remains — a clean partial slice is progress; a broken "complete" sprint is failure. Never batch unrelated changes. Domain rules:
-
-- **UI work**: FIRST find the nearest existing screen/component and copy its layout/components/approach — cite the precedent path. Never design from concepts.
-- **ERP-domain logic** (accounting, RMA, costing, valuation, tax…): FIRST run `/research` — never invent domain logic.
-- **Schema changes**: `pnpm run generate:types` after the migration, BEFORE typechecking (stale types make typecheck a false green).
-- **Module code**: one `{module}.service.ts` + one `{module}.models.ts`.
+Make the **smallest change that completes the current task** — other tasks are not this session's job. If the task won't fit in one focused session, stop at a **coherent, committable slice** (compiles, lint-clean) and record what remains — a clean partial slice is progress; a broken "complete" sprint is failure. Never batch unrelated changes.
 
 ### 3.2 Checkpoint, then gate
 
@@ -61,13 +56,10 @@ Make the **smallest change that completes the current task** — other tasks are
 
 Run in order; every applicable gate must be green:
 
-a. **Floor gates** — format first, then the harness gate suite (lint + `@carbon/checks` conformance + clobber detection), then scoped typechecks:
+a. **Floor gates** — the harness gate suite:
 
 ```bash
-pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
-pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
 pnpm --filter @carbon/harness gates
-pnpm exec turbo run typecheck --filter=<pkg>   # per touched package, never whole-repo
 ```
 
 b. **Behavior gate — mandatory for ANY user-facing change.** Choose the **simplest sufficient proof**:

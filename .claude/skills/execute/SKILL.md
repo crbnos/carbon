@@ -21,18 +21,11 @@ Your job is to follow the plan exactly — not to improve it. Deviations are blo
 For each unchecked task, in dependency order:
 
 1. **Read the task** and every file it lists (including the precedent file for UI tasks).
-2. **Answer the write-time checklist** (`.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts)) for each file, BEFORE writing it. A question you cannot answer from the plan is a plan gap → Step 3.
+2. A question the plan does not answer is a plan gap → Step 3.
 3. **Do exactly the steps.** Exact paths, exact code, exact commands. If the task says "copy from precedent X", open X and match its structure and idiom.
 4. **Run the task's Verify block** and compare against the expected output. A verification you didn't run counts as failed.
-5. **Re-answer the checklist over `git diff HEAD`.** Fix every "no" before the commit. A guard without a test that submits what it rejects is unfinished.
-6. **Commit via `/check-and-commit`** (it runs the gates, including the `@carbon/checks` conformance gate, stages the task's files specifically, and writes a conventional commit). One commit per task.
-7. **Check the task off** in the plan file's Progress list.
-
-Reminders that override anything the plan forgot:
-
-- After any migration is applied: `pnpm run generate:types` BEFORE typechecking.
-- Typecheck only per package: `pnpm exec turbo run typecheck --filter=<pkg>`. Never run a whole-repo typecheck.
-- Never rebuild or reset the database to make a task pass — stop and report.
+5. **Commit via `/check-and-commit`** (it runs the gates, including the `@carbon/checks` conformance gate, stages the task's files specifically, and writes a conventional commit). One commit per task.
+6. **Check the task off** in the plan file's Progress list.
 
 ## Step 3: Blockers — when to STOP
 
@@ -55,7 +48,7 @@ Red flags — thinking any of these means you are improvising; STOP instead:
 
 ## Step 4: Parallel tasks (optional)
 
-Tasks marked independent may be dispatched to subagents — one task per subagent, each given the full task text verbatim, the branch name, and the path `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) with the sections that apply named in the prompt (a subagent does not inherit this skill's Step 2). Never let two subagents touch the same file. Verify and commit each result through the same per-task loop; you (the main agent) run the gates, not the subagent.
+Tasks marked independent may go to subagents, one task each with its full text and the branch name; never two on one file. You (the main agent) run the gates.
 
 ## Step 5: Finish
 
@@ -77,6 +70,6 @@ After the last task:
 **Ready for:** PR
 ```
 
-The plan file is committed on the branch while the PR is a draft, and deleted before the PR is ready (CI fails a ready PR that adds one). Before you delete it, copy every deviation and its reason into the PR body (or this report when there is no PR): that is the record that lasts.
+Before the plan file is deleted, copy every deviation and its reason into the PR body (or this report when there is no PR): that is the record that lasts.
 
 Open a PR only if the user asked for one.

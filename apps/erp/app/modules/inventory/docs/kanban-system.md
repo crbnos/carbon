@@ -40,17 +40,11 @@ cd apps/mes && pnpm exec vitest list app/utils/kanban
 
 - Kanban number — `kanban.kanbanId`, the readable `KB` number on the card. `stockTransfer.kanbanId` is the foreign key to `kanban.id`, the same split as `job.jobId`.
 - Replenishment system — `kanbanReplenishmentSystem`: Buy, Make, Transfer. It is not the item's replenishment enum, and Transfer never reaches planning.
-- Storage units — on a Transfer kanban `fromStorageUnitId` is the source and `storageUnitId` the destination. They must differ.
-- Projected quantity — on-hand at the To unit plus the outstanding quantity of every transfer into it that is not Completed, Draft included (`get_kanban_projected_quantities`).
-- Level signal — a Transfer kanban with `replenishmentLevel` fires strictly below the level and moves the fewest whole kanban quantities that reach it. A scan always moves one quantity, with no level test.
 - Collision — a Make scan while the kanban has a linked job. Remove Job on that page only unlinks it.
 - Card — one action per card: Create (`order`), Start, Complete. Never put two codes on one card; an operator would scan the wrong one. Start and Complete are Make only.
-- Output setting — `companySettings.kanbanOutput` (label, qrcode, url) and `kanbanLabelSize` decide what the list offers and what a label prints on.
 
 ### Labels
 
-- A card is printed per action. A printer whose media holds a card (3" x 2" and up, `canHoldKanbanLabel`) prints ZPL or a one-card PDF; a ZPL printer with smaller media fails the job; a PDF printer with smaller or no media prints at the company's `kanbanLabelSize`.
-- The QR code is colored by action: black Create, emerald Start, blue Complete. ZPL is black only and relies on the caption under the code.
 - `MIN` prints with no unit: `QTY` is in the purchase unit, the level in the stock unit.
 - A new field on the card goes through both paths: the print job (`resolveKanbanData`, `renderKanbanCard`) and the route `apps/erp/app/routes/file+/kanban+/labels.$action[.]pdf.tsx`.
 
@@ -70,18 +64,8 @@ cd apps/mes && pnpm exec vitest list app/utils/kanban
 - printing — the `kanban` print context picks the printer; see `packages/printing/docs/printing-system.md`.
 - mes — Start and Complete scans open the job's operation.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - Level signal: `.ai/specs/2026-10-06-kanban-internal-replenishment-level.md`
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/kanban-system.md`, which loads for those files and points here.

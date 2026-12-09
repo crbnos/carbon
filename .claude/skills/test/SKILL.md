@@ -171,7 +171,7 @@ SLUG=$(grep '^CARBON_WORKTREE' .env.local | cut -d= -f2)
 [ -z "$SLUG" ] && SLUG=$(git branch --show-current | tr '/' '-')
 ```
 
-Save both artifacts to `.ai/scratch/e2e/` — it is gitignored (`.ai/scratch/` in `.gitignore`). Never save captures under `docs/` (that's the documentation app, and it is tracked).
+Save both artifacts to `.ai/scratch/e2e/`. Never save captures under `docs/` (that's the documentation app, and it is tracked).
 
 ```bash
 mkdir -p .ai/scratch/e2e/${SLUG}

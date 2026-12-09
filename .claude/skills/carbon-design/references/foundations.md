@@ -19,21 +19,21 @@ Read this when you set any class that affects color, size, spacing, radius, bord
 
 Tokens are CSS variables injected on `<html>` per user theme (8 themes in `packages/utils/src/themes.ts`, default `zinc`/"Modern"), mapped to Tailwind in `packages/config/tailwind/theme.css`. **Never assume the primary is blue** — themes change it.
 
-| Token (Tailwind) | Light (zinc) | Role |
-| --- | --- | --- |
-| `bg-background` | gray 95% | app chrome: nav rail, page canvas, secondary-button fill, Properties panel (`bg-background/30`) |
-| `bg-card` | white | the content you work in: content panel, `CardContent`, Modal, table, drawer body |
-| `bg-popover` | white | dropdowns, popovers, tooltips (primitives set it) |
-| `bg-muted` / `/50` `/40` `/30` | gray 93% | trays (Tabs list), row hover/selected, subtle fills, Modal footer bar (`bg-muted/40`) |
-| `bg-accent` / `/60` `/30` | gray 96% | `Card` shell tray, dropdown focus, hover fill, selected explorer row (`bg-accent/60`) |
-| `bg-active` + `text-active-foreground` | gray 85% | Button `active` variant, selected nav item |
-| `text-foreground` | near-black | primary text |
-| `text-muted-foreground` | gray 46% | secondary text, labels, metadata, decorative icons |
-| `bg-primary` / `text-primary` | ink (theme-dependent) | primary button, count bubbles, links in places, selection tint `bg-primary/10` |
-| `destructive` | red | destructive button, form errors, invalid border (`border-destructive`) |
-| `border` / `input` | gray 90% | all borders (global `* { border-border }` — plain `border` is enough) |
-| `ring` | ink | input focus ring (`focus-visible:ring-ring/50`) |
-| `success` | green | **defined but ~unused** — don't build on it; use `Status color="green"` or `text-emerald-500` icons |
+| Token (Tailwind) | Role |
+| --- | --- |
+| `bg-background` | app chrome: nav rail, page canvas, secondary-button fill, Properties panel (`bg-background/30`) |
+| `bg-card` | the content you work in: content panel, `CardContent`, Modal, table, drawer body |
+| `bg-popover` | dropdowns, popovers, tooltips (primitives set it) |
+| `bg-muted` / `/50` `/40` `/30` | trays (Tabs list), row hover/selected, subtle fills, Modal footer bar (`bg-muted/40`) |
+| `bg-accent` / `/60` `/30` | `Card` shell tray, dropdown focus, hover fill, selected explorer row (`bg-accent/60`) |
+| `bg-active` + `text-active-foreground` | Button `active` variant, selected nav item |
+| `text-foreground` | primary text |
+| `text-muted-foreground` | secondary text, labels, metadata, decorative icons |
+| `bg-primary` / `text-primary` | primary button, count bubbles, links in places, selection tint `bg-primary/10` |
+| `destructive` | destructive button, form errors, invalid border (`border-destructive`) |
+| `border` / `input` | all borders (global `* { border-border }` — plain `border` is enough) |
+| `ring` | input focus ring (`focus-visible:ring-ring/50`) |
+| `success` | **defined but ~unused** — don't build on it; use `Status color="green"` or `text-emerald-500` icons |
 
 There is **no `warning` or `info` token**. Warnings use `Status`/`Badge` yellow/orange, `Alert variant="warning"|"info"`, or an amber _icon_.
 
@@ -45,7 +45,7 @@ There is **no `warning` or `info` token**. Warnings use `Status`/`Badge` yellow/
 2. **Status:** only through `<Status color>` or Badge color variants (see `status-and-feedback.md`). Seven names: `gray yellow blue orange green red purple`.
 3. **Categorical kind (type/entity):** hue identifies _kind_ — domain icon maps in `apps/erp/app/components/Icons.tsx`, search entity chips; user-defined values via `Enumerable` (hash-colored, meaningless by design).
 4. **Signed / threshold data:** `text-red-500` for negative, overdue, failed values in cells (e.g. overdue due date). Positive is usually just neutral; `text-emerald-500` only when "on time/good" genuinely needs affirming next to a red counterpart.
-5. **Prose is never colored for status.** No `text-green-*`, `text-emerald-*`, `text-amber-*`, `text-yellow-*` sentences ("Planned automatically", "Low confidence"). Use `text-muted-foreground` + a `Lu*` icon (`LuCircleCheck`, `LuTriangleAlert`) and let the words carry the meaning (`.ai/ds-rules.md`). Chips, dots, and severity icons may carry hue.
+5. **Prose is never colored for status.** No `text-green-*`, `text-emerald-*`, `text-amber-*`, `text-yellow-*` sentences ("Planned automatically", "Low confidence"). Use `text-muted-foreground` + a `Lu*` icon (`LuCircleCheck`, `LuTriangleAlert`) and let the words carry the meaning. Chips, dots, and severity icons may carry hue.
 6. **Charts:** `hsl(var(--chart-1..6))` and theme vars, never hex.
 7. **Hue recipe when you truly need a tinted chip or cell** (match `Badge`): light `bg-{hue}-100 text-{hue}-800 border-{hue}-500/20`, dark `dark:bg-{hue}-500/15 dark:text-{hue}-400`. Green is **emerald**, purple is **violet**. A bare 500-level hue (`text-red-500`, `bg-emerald-500` dot) reads in both modes without a `dark:` pair.
 8. **Trends and deltas** ("+12% vs last month", "3 fewer late receipts"): a `Badge variant="green"|"red"` next to the value, as the purchasing dashboard does (`apps/erp/app/routes/x+/purchasing+/_index.tsx`) — not colored text, not colored arrows.

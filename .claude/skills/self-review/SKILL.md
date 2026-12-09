@@ -34,15 +34,11 @@ Actively hunt for:
 
 Call out **missing** work, not just flaws in what's present.
 
-Then run `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) over every hunk. Each "no" is a finding with `file:line`.
-
 ## Step 3: Docs freshness
 
 For every package or module directory the diff touches:
 
-1. Sibling `AGENTS.md` exists? Does the diff change anything it references (function, table, export, import path)? → flag the exact stale line.
-2. New package/module without an `AGENTS.md`? → flag it (create via `/create-agents-md`).
-3. New pattern, convention, or pitfall worth keeping? → flag it for a check, a test, a comment beside the code, or the matching rule. Spec implemented? → flag the spec for `implemented/` per `.ai/specs/AGENTS.md`.
+- New pattern, convention, or pitfall worth keeping? → flag it for a check, a test, a comment beside the code, or the matching rule. Spec implemented? → flag the spec for `implemented/` per `.ai/specs/AGENTS.md`.
 
 ## Step 4: Output
 

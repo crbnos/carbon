@@ -40,7 +40,6 @@ cd apps/erp && pnpm exec vitest list app/routes/api+/webhook.xero
 
 - Read the body as JSON before verifying the signature.
 - Trust the integration row `getAccountingIntegration` returns without the tenant re-check.
-- Answer non-2xx for an event category Carbon does not read. Xero would count it as a failed delivery.
 
 ## How it connects
 
@@ -48,18 +47,7 @@ cd apps/erp && pnpm exec vitest list app/routes/api+/webhook.xero
 - Contacts — what a Contact pull writes: `packages/ee/src/accounting/docs/xero-api-contact-structure.md`.
 - env — `XERO_WEBHOOK_SECRET` is declared in `packages/env/src/schema.ts`.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-pnpm exec turbo run typecheck --filter=@carbon/ee
-```
-
 ## Design records
 
 - Sync engine: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - The package: `packages/ee/AGENTS.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/xero-webhooks.md`, which loads for those files and points here.

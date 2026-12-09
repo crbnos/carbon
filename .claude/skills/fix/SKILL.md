@@ -74,7 +74,7 @@ Create `.ai/runs/{date}-{slug}.md` before the **first selected phase** (phase 1 
 - {READY / committed SHA / PR link / BLOCKED + why}
 ```
 
-Update it at each phase transition, when the instrument branch resolves, and on any hard stop. The run log lives in `.ai/runs/`, never in the product tree: commit it on the branch and delete it before the PR is ready.
+Update it at each phase transition, when the instrument branch resolves, and on any hard stop. The run log lives in `.ai/runs/`, never in the product tree.
 
 ## Running the phases
 
@@ -92,11 +92,7 @@ This is the mandatory core. Input: the proven root-cause brief. Output: the smal
 ### 3.1 Prerequisites
 
 1. **Read the brief.** No proven cause → you are not in Phase 3 yet; go back to Phase 1 (`/root-cause`). Never fix a guess.
-2. List the affected area's test titles (`vitest list`): they state its rules.
-3. Read the affected module/package `AGENTS.md`.
-4. Read `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts).
-5. Read `BACKWARD_COMPATIBILITY.md` if the brief lists any BC impact.
-6. If working a GitHub issue: `gh issue edit <number> --add-assignee carbon-agent --add-label "agent:working"`.
+2. If working a GitHub issue: `gh issue edit <number> --add-assignee carbon-agent --add-label "agent:working"`.
 
 ### 3.2 Plan the change
 
@@ -113,7 +109,7 @@ pnpm --filter <pkg> exec vitest run <path/to/test>
 
 A check that passes immediately proves nothing — it isn't testing the bug.
 
-Whether that check is **committed** is a separate decision. Commit it only if it passes the three questions in `.claude/rules/testing.md` (which bug turns it red, what seam, where the expected values come from). A bug in a decision or calculation gets a committed test at that seam, in the existing file's fixture builder or `it.each` table. A wiring bug (wrong argument between two of our modules, a missing `await`, a call that no longer happens) usually has no honest committed test: keep the proof in scratch, quote it in the run record, and say how it was proven in the commit message. Never mock our own modules or regex a migration to manufacture a committable test.
+Whether that check is **committed** is a separate decision: see `.claude/rules/testing.md` and the `test-driven-development` skill.
 
 If the bug is only provable in the browser (layout, visual state), the failing proof is a `/test` run + BEFORE screenshot instead — say so explicitly, and make sure Phase 4 (Browser verify) is in the phase set.
 
@@ -122,28 +118,11 @@ If the bug is only provable in the browser (layout, visual state), the failing p
 - **One concern.** Fix the bug. No refactoring, no cleanup, no "while I'm here".
 - **Checklist first.** Answer `.claude/rules/write-time-checklist.md` (with its `-server` and `-ui` parts) before writing each file.
 - **Match surrounding patterns** — grep for similar code and copy its idiom.
-- **companyId scoping** on every new or modified tenant-data query. Never skip.
-- **Module discipline**: one `{module}.service.ts`, one `{module}.models.ts`.
-- **Imports**: `~/*` app code, `@carbon/*` workspace packages.
-- **Schema changes**: follow `.claude/rules/workflow-database-migration.md`; then `pnpm run generate:types` BEFORE typechecking.
 - **Minimal blast radius**: fewest files, fewest lines, still complete.
 
 ### 3.5 Validate (scoped gates, in order)
 
-```bash
-# 1. Types (only if schema changed)
-pnpm run generate:types
-
-# 2. Format + lint the files you touched
-pnpm exec oxlint --fix --no-error-on-unmatched-pattern <changed paths>
-pnpm exec oxfmt --no-error-on-unmatched-pattern <changed paths>
-
-# 3. Typecheck each touched package — NEVER whole-repo (it OOMs)
-pnpm exec turbo run typecheck --filter=<pkg>
-
-# 4. Tests for each touched package — your new test must now PASS
-pnpm --filter <pkg> test
-```
+Run the gates of `/check-and-commit` Step 2 for the touched packages. Your new test must now pass.
 
 Gate failed? Read the error. Caused by your change → fix and re-run. Clearly pre-existing and unrelated → note it in the output, don't chase it. **Two failed fix attempts on the same gate → STOP, report BLOCKED** (🛑 hard stop — surfaces to the human even in autonomous mode).
 

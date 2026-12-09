@@ -32,7 +32,6 @@ cd packages/ee && pnpm exec vitest list src/accounting/providers/xero
 
 - One Contact, two Carbon records — Xero has no customer or supplier object. `IsCustomer` and `IsSupplier` flags on one Contact back both.
 - `UpdatedDateUTC` — a .NET date string like `/Date(1234567890000+0000)/`, not ISO. Read it with `parseDotnetDate`.
-- `PhoneType` — `DDI`, `DEFAULT`, `FAX`, `MOBILE` only. There is no `WORK` or `HOME`.
 - `ContactStatus` — modeled as `"ACTIVE"` only. Carbon derives no active flag from it.
 - Unique names — Xero refuses two active Contacts with one `Name`. So an exact name match is an identity. Two matches (an archived twin) are ambiguous, and Carbon creates rather than guesses.
 - The `where` filter — Xero filters with a query string such as `Name=="Acme"`. Quote and percent-encode the value (`findRemoteCandidates`).
@@ -52,12 +51,6 @@ cd packages/ee && pnpm exec vitest list src/accounting/providers/xero
 - Sync engine — `ContactSyncer` extends `BaseEntitySyncer`; see `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 - sales, purchasing — writes `customer`, `supplier`, their tax rows, and the `contact` linked through `customerContact` or `supplierContact`.
 - Webhooks — a Contact event queues a customer or vendor pull; see `packages/ee/src/accounting/docs/xero-webhooks.md`.
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/ee
-```
 
 ## Design records
 

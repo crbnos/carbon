@@ -13,14 +13,13 @@
 
 | Pattern | Carbon way | Exemplar |
 | --- | --- | --- |
-| Keyboard shortcuts | named constants + `Button shortcut` / `useShortcutKeys` / `useShortcutKeyMap`; listed in `ShortcutHelp.tsx` (see `actions-and-overlays.md` §6) | `packages/react/src/shortcuts.ts`, `apps/erp/app/shortcuts.ts` |
 | Global search / go-to | ⌘K palette; register sub-pages via `use{Module}Submodules`; `g` + letter module go-to | `apps/erp/app/components/Layout/Topbar/Search.tsx` |
 | Drag & drop | dnd-kit with **`KeyboardSensor` always**, pointer `activationConstraint: { distance: 8 }`, `TouchSensor` on touch boards, translated screen-reader announcements, `dropAnimation={null}` | `apps/erp/app/components/LineReorder/ReorderableLineList.tsx`, `apps/mes/app/components/Kanban/Kanban.tsx` |
 | Reorder document lines | explicit edit mode: draft order, Save/Cancel bar, Esc cancels, Save disabled until dirty | `apps/erp/app/components/LineReorder/` |
 | Reorder BoM/BoP | live reorder + throttled (~1s) save | `apps/erp/app/modules/items/ui/Item/BillOfMaterial.tsx` |
 | Hover-revealed actions (ERP only) | `opacity-0 group-hover:opacity-100` **plus** `focus-visible:opacity-100` / `group-focus-within:opacity-100`; named groups (`group/row`) | `apps/erp/app/components/Hyperlink.tsx` |
 | Context menus | same items as the ⋮ menu, via `Menu`/`MenuItem` (`Table renderContextMenu`) | `packages/react/src/Menu.tsx` |
-| Optimistic UI | read pending `fetcher.formData` and render it as truth; no React `useOptimistic` | `apps/erp/app/components/Assignee.tsx` |
+| Optimistic UI | read pending `fetcher.formData` and render it as truth; no React useOptimistic | `apps/erp/app/components/Assignee.tsx` |
 | Autosave | only on property/grid/toggle surfaces (`forms.md` §7) | `apps/erp/app/modules/quality/ui/Issue/IssueProperties.tsx` |
 | Unsaved changes | `Submit` blocker (default on) | `packages/form/src/components/Submit.tsx` |
 | Realtime | `RealtimeDataProvider` keeps picker caches fresh; screens revalidate on change but **not while a fetcher is submitting** | `apps/mes/app/hooks/useRealtime.tsx` |
@@ -49,15 +48,12 @@ Motion is sparse and functional (framer-motion in ~43 files; no page transitions
 
 ## 3. Accessibility
 
-- **Icon-only = `IconButton` with a translated `aria-label`** (type-required); wrap in `Tooltip` when not obvious. Never a bare `<button>` with only an icon.
 - **Focus always visible** via `focus-visible:` (reuse primitive rings). Any hover-revealed control must also reveal on focus.
 - **Status never color-only** — `Status` has icon + text; overdue gets text _and_ an icon.
 - **Semantics from primitives** (Radix, Base UI Tooltip, react-aria dates) — don't rebuild dialogs, menus, selects, or tooltips.
 - **Headings:** `Subheading as="h3"` when it's a real section heading; `sr-only` labels for icon-only table columns ("Actions", "Expand").
 - **Drag & drop:** keyboard sensor + translated announcements.
 - **Field help:** `LabelWithHelp` (HoverCard + `sr-only` definition).
-- **Hit areas:** ERP default buttons are 32px; for small custom targets extend the hit area with a pseudo-element (`before:-inset-2`) rather than growing the visual. MES targets ≥44px.
-- **Clickable non-buttons:** avoid `onClick` on `div`/`tr`; use `Button`, `Link` or a `<label>`.
 - **Known gaps to not copy:** untranslated aria-labels (esp. MES), hover-only reveals.
 
 ## 4. Responsive (ERP) — summary

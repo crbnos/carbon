@@ -11,7 +11,7 @@ cd packages/ee && pnpm exec vitest list src/workflows/catalog
 cd packages/jobs && pnpm exec vitest list src/workflows/event-ids
 ```
 
-- `pnpm run check:workflow-catalog` (the `catalog` job in `.github/workflows/check.yml`, `scripts/check-workflow-catalog.ts`) fails when: a declared moment has no raise site, a raise site names an undeclared moment, a registry table or column is gone, the committed catalog differs from a fresh build, a label is missing, or an action has no implementation route.
+- `pnpm run check:workflow-catalog` (`scripts/check-workflow-catalog.ts`).
 
 ## Rules no test proves yet
 
@@ -35,7 +35,7 @@ pnpm run lingui:extract && pnpm run lingui:clean   # after a label changed
 ## Domain terms
 
 - Record event — `<entity>.created`, `<entity>.deleted`, and `<entity>.<column>.changed` per watched column. There is no generic updated event: a customer picks the field. Ids are dotted camelCase on purpose.
-- Moment — a business event a row change cannot express (`WORKFLOW_MOMENTS`), raised with `raiseMoment` from `@carbon/lib/workflows`. Its key and outputs are compile-checked against the declaration.
+- Moment — a business event a row change cannot express (`WORKFLOW_MOMENTS`), raised with `raiseMoment` from `@carbon/lib/workflows`.
 - `match` — the only field that tells a record event from a moment; only the matcher reads it.
 - Reference-only entity — has a property map for dot-reading but no `watch` block, so no events and no custom-field events.
 - `watch` and `write` — not symmetric. A watched column only fires a trigger. A written column is an effect the workflow performs as its owner, so `write` is a restrictive allowlist.
@@ -46,7 +46,6 @@ pnpm run lingui:extract && pnpm run lingui:clean   # after a label changed
 
 ## Never
 
-- Hand-edit a `*.generated.ts` file.
 - Import `labels.generated.ts` outside a Vite-built app. `msg` is a build-time macro and throws in plain Node; use the `@carbon/ee/workflows/labels` subpath.
 - Raise a moment in a route when a service function exists. Raise it in the `defineServiceFn` operation or a building block it calls, so the API, MCP and workflows raise it too.
 - Raise a moment before its write commits, or inside the `try` of an operation that rolls a document back to Draft. Place it below the rollback `catch`.
@@ -62,18 +61,8 @@ pnpm run lingui:extract && pnpm run lingui:clean   # after a label changed
 - MCP tools — an action's `call` must name a tool in `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`. After changing a published function's input, run `pnpm run generate:mcp`.
 - `@carbon/content` — `help.generated.ts` maps catalog fields to glossary terms.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/ee
-```
-
 ## Design records
 
 - `.ai/specs/implemented/2026-07-30-workflows-event-catalog.md`
 - `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/workflow-event-catalog.md`, which loads for those files and points here.

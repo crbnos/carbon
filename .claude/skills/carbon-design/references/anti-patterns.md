@@ -102,7 +102,7 @@ Three kinds:
 | Local status color maps; Status without icon | `status-colors.ts` + `Status` | `771e6b5069`, `ba3a286b5c` |
 | `toLocaleString`, `new Date()` display | `DateTime`, formatter hooks | `c0f5783516` |
 | `LoadingBars` | `CarbonPulse` | `2fffd20eab` |
-| `useKeyboardShortcuts`, `usePrettifyShortcut` | `Button shortcut`, `useShortcutKeyMap` | `c1d997d77e` |
+| `useKeyboardShortcuts` | `Button shortcut`, `useShortcutKeyMap` | `c1d997d77e` |
 | `Progress` | `BarProgress` | `fe93c3c0b1` |
 | Pill (`rounded-full`) tabs | `Tabs` primitive | `409850aab5` |
 | Capped `max-h` + inner scroll on card lists | natural height | `a277baeadd` |

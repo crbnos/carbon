@@ -54,19 +54,8 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 - Carbon API — `callOperation` (`apps/erp/app/routes/api+/v1+/lib/call.server.ts`) is the same entry MCP uses. An action's `call` names a tool in `apps/erp/app/routes/api+/mcp+/lib/tool-metadata.json`.
 - notifications — `notify` queues `NotificationEvent.Workflow` through `trigger`; the summary claims recipients, never delivery.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/jobs
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - `.ai/specs/implemented/2026-07-30-workflows-catalogs.md`
 - `.ai/specs/implemented/2026-07-31-workflows-builder-ux-overhaul.md` (the webhook action's inputs)
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/workflow-actions.md`, which loads for those files and points here.

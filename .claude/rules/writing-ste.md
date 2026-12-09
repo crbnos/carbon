@@ -28,7 +28,6 @@ Applies to prose in `.ai/specs/`, `.ai/plans/`, `.ai/research/`, `.ai/runs/`, ev
 - Use simple tenses: present for facts, imperative for instructions, future only for planned behavior.
 - Write a number, a column name or a named state. Never "some", "various", "etc." or "as appropriate".
 - Use the canonical domain term from `docs/content/src/glossary/terms.ts` (Make to Order, Backflush, Lineside, Supersession). Never replace a domain term with a "simpler" word.
-- Count an identifier in code font (`jobMaterial`, `companyId`) as one word.
 - Use an `-ing` form or a phrasal verb ("set up", "picking list") when the alternative reads worse.
 - Prefer a table to prose for a comparison, a decision or a mapping. A table cell need not be a full sentence.
 
@@ -39,8 +38,6 @@ Before and after: "Utilize the existing service function to facilitate retrieval
 STE-80 is a gate, not a guideline. It applies to every file you write or change under `.ai/research/`, `.ai/specs/`, `.ai/plans/` and `.ai/runs/`, and to the message that hands any of them to the human. It applies in every mode: supervised, autonomous `/conductor` and headless runs. STE-80 is the author's job. The human reviews the decisions in a document, never its style.
 
 ### Write-time habits
-
-Use these as you write each sentence, not afterwards:
 
 1. Start with the actor: "The route action saves the row".
 2. Put one fact or one instruction in each sentence. Put a full stop where you would write "and".
@@ -60,7 +57,6 @@ Do the STE-80 review pass on each such file before you hand it off or mark a pha
 5. Split each paragraph that has more than 6 sentences.
 6. Search for "etc.", "various", "some", "as appropriate", "TBD", "utilize", "facilitate", "approximately". Replace each with a number, a name or a simpler word.
 7. List the key terms of the document. Make sure each concept has one name only.
-8. Tick every box of the self-check below before you continue.
 
 ### Subagent output is raw material
 
@@ -70,25 +66,9 @@ Do the STE-80 review pass on each such file before you hand it off or mark a pha
 4. If a subagent edits a document directly, do the review pass yourself when it reports back.
 5. Check the facts too. A rewrite can turn a careful claim into a false general one ("ProShop and E2 print it" becomes "all products print it").
 
-### Self-check before you finish a document
-
-- [ ] No instruction over 20 words, no descriptive sentence over 25 (30 for a rationale)
-- [ ] No passive sentence that hides the actor
-- [ ] Every multi-step action is a numbered list
-- [ ] Each concept has exactly one name in the whole document
-- [ ] No "etc.", "various", "as appropriate", "TBD"
-
 ## Never
 
 - Never draft in ordinary English with a plan to convert it later. Write STE-80 from the first sentence.
 - Never ask the human to check STE-80, and never hand off a file "for an STE-80 review". Rewrite until it passes.
-- Never report a file as done while one self-check box is unticked.
+- Never report a file as done while one step of the review pass fails.
 - Never skip the review pass: not for a clear subagent summary, not for "only the research file", not in autonomous mode, not because a subagent says it followed STE-80, not for a small edit.
-
-## Enforced by a check
-
-None. The review pass is the only gate.
-
-## See also
-
-- `.claude/skills/spec-writing/SKILL.md`, `.claude/skills/plan/SKILL.md`, `.claude/skills/explain/SKILL.md`

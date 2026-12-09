@@ -23,14 +23,11 @@ The module guide names the timesheet, receipt, billing and peg tests that live i
 
 ## Rules no test proves yet
 
-The code states these. Add the test before you rely on one, then delete its line here. The module guide lists more.
-
 - A failed job deletes the plan line made for it (`createProjectJob`).
 - A plan line's job links to a part CLIN only when exactly one live line matches (`findPartContractLine`).
 - A relocation pair writes no billable item (`buildContractBillableItem`).
 - A close takes the revenue run's lock, so a row is never relieved twice (`relieveProjectWipAtClose`, `lockProjectRevenue`).
 - A planning group refuses another company's location and an exception project without project stock (`upsertPlanningGroup`).
-- An employee inserts, updates and deletes only their own Draft time (`timesheetEntry` in `packages/database/src/authz/manifest.ts`).
 
 ## Where to start reading
 
@@ -45,7 +42,7 @@ The code states these. Add the test before you rely on one, then delete its line
 
 - Charge modes — `assertChargeable` takes `new` (time, an issue, a new charge: Released project) or `commitment` (receipt, invoice, job, reversal, return: also On Hold or Technically Complete).
 - Consume-to-project jobs — `job.consumeToProject`: the project is the job's cost object in place of WIP, and completion receives nothing. Refused on a Statistical or Capitalize charge number. `createProjectJob` is the one path that makes a job for a plan line or a part CLIN; `job.customerContractLineId` names the CLIN, but billing follows the billing element.
-- Capital projects — Capitalize. A capital job keeps WIP and its completion sweeps it onto `job.fixedAssetId` (`keepsWip`). Cost on an Active asset is a late cost (`postCapitalization`). Details: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`.
+- Capital projects — see `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`.
 - Project stock — the project owns the stock received for it. A Transfer opens the to-layer at the drawn cost and a Borrow at the lender's cost, no journal. A Payback gives the lender the borrowed cost; the borrower books the difference as `Payback Variance` against `inventoryAdjustmentVarianceAccount`.
 - Charge at receipt — the receipt charges the project while the goods sit in its stock. A later issue writes a zero-net relocation pair (`relocatesReceiptCharge`); only its project side is ever relieved.
 - Planning groups, pegging and distribution — commercial (`PLANNING_GROUPS`). Grouped supply carries `planningGroupId`, not `projectId`. Only `harden_pegs_for_supply` turns Soft pegs Hard, at receipt and at completion; `soften_pegs_for_return` undoes it. The returned rows split ledger rows and layers into member stripes. Price variance on consumed units goes to each member's project as `Material Variance`.
@@ -68,12 +65,6 @@ The code states these. Add the test before you rely on one, then delete its line
 - MES — posts time through `erpPosting` with system scope, after its own ownership check.
 - restore — ids inside `projectBaseline.snapshot` and `projectChangeRequestItem` JSON are not rewritten for another company.
 
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
 ## Design records
 
 - Module guide: `apps/erp/app/modules/projects/AGENTS.md`
@@ -82,7 +73,3 @@ pnpm exec turbo run typecheck --filter=erp
 - Budget control, earned value, stop work: `packages/ee/src/project-control/AGENTS.md`
 - Burden: `packages/ee/src/indirect-rates/AGENTS.md`
 - Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/2026-10-21-project-contracts.md`
-
-## Code outside this folder
-
-Listed in the `paths:` of `.claude/rules/feature-guides/projects-system.md`, which loads for those files and points here.

@@ -8,8 +8,6 @@ paths:
 
 # CSV import
 
-Bulk import of ERP records from an uploaded CSV: the wizard (upload, map columns, map enum values), the `importCsvFile` operation, and one importer per kind of table in `apps/erp/app/modules/shared/shared.service.ts`.
-
 ## The rules are the test titles
 
 ```bash
@@ -61,23 +59,3 @@ cd tests && pnpm exec vitest list integration/items/method-import integration/pl
 - Write per row with `bookAdjustment` in an import: a large file outlives the request.
 - Lock a method import's rows other than as `writeGroup` does: `FOR NO KEY UPDATE`, never `FOR UPDATE`, on the `item`, then every version via `lockItemMakeMethods`, then the target `makeMethod`.
 - Assume the server parses like the browser: the wizard previews with PapaParse, the importer re-parses with `parseCsv` and a permissive fallback.
-
-## How it connects
-
-- Table — a list opts in with `importCSV={[{ table, label }]}` on `<Table>`; `TableHeader` and `CompactToolbar` mount `ImportCSVModal`, as does the departments page.
-- lookups — values made inline in the wizard go through `createImportLookups`.
-- items — method imports reuse the editors' validators and locks (`methodImportLock`, `lockItemMakeMethods`).
-- accounting — journal imports respect cutover, closed periods and the newest closing snapshot; `externalIntegrationMapping` is shared with the accounting sync (`packages/ee/src/accounting/docs/accounting-sync-handlers.md`).
-- storage — the file sits in the company bucket; a path outside the company's prefix is refused by `storage(client).company(companyId)`.
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
-
-## Design records
-
-- Journal entry import: `.ai/specs/2026-11-14-journal-entry-import.md`
-- Quote import: `.ai/specs/2026-07-28-quote-bulk-import.md`
-- Payroll totals: `apps/erp/app/modules/projects/docs/government-contracting.md`

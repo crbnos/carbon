@@ -9,32 +9,11 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
-Use this template for writing the PR body:
-
-```markdown
-## Summary
-
-<diagram, diff-sketch, or tree>
-
-## Evidence
-
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
-
-## Merge Danger
-
-**Door:** <one-way or two-way>
-
-<optional: description>
-
-**Blast Radius:** <one-word description>
-
-<optional: potential ramifications of merge>
-```
+Write the PR body from the template in `.github/PULL_REQUEST_TEMPLATE.md` (GitHub prefills it).
 
 ## Sections
 
-Skip all preambles and keep prose brief. Use Carbon's domain terms (`docs/content/src/glossary`). The template is the same one GitHub prefills from `.github/PULL_REQUEST_TEMPLATE.md`; keep the two in step.
+Skip all preambles and keep prose brief. Use Carbon's domain terms (`docs/content/src/glossary`).
 
 ### Summary
 

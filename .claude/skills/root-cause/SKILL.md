@@ -18,16 +18,13 @@ The iron rule: **no fix without a root cause.** A fix proposed before the cause 
 ## Step 0: Load context
 
 1. The bug report — full description, repro steps, linked threads/issues.
-2. The affected area's test titles (`vitest list`) — they state its rules.
-3. Root `AGENTS.md` Task Router → the matching `.claude/rules/` guides.
-4. The affected module/package `AGENTS.md`.
 
 ## Step 1: Establish the facts
 
 1. **Read the error completely** — full stack trace, message, HTTP status, file and line numbers. The error text often contains the answer.
 2. **Reproduce or trace.** State the exact repro steps. If you cannot reproduce even mentally, gather more data — do not guess.
 3. **Check recent changes**: `git log --oneline -20 -- <affected paths>` and the branch diff. Most bugs live in what changed last.
-4. **Trace the data flow** from entry point to origin: route → loader/action → service function → query → response. Note every transformation. Follow the bad value **backward** to where it is first wrong — fix at the source, not where the symptom surfaces (see `references/root-cause-tracing.md`).
+4. **Trace the data flow** from entry point to origin: route → loader/action → service function → query → response. Note every transformation. Follow the bad value **backward** to where it is first wrong — fix at the source, not where the symptom surfaces.
 5. **Check the schema**: read the _newest_ relevant migrations (order by timestamp) and generated types. Column names and constraints must match what the code assumes.
 
 ## Step 2: Carbon-specific failure modes
@@ -170,7 +167,4 @@ Red flags — thinking any of these means you're guessing, not analyzing; STOP:
 
 ## References (read when the situation matches)
 
-- `references/root-cause-tracing.md` — tracing a bad value backward through the call stack to its origin
-- `references/defense-in-depth.md` — layering validation after the cause is found
-- `references/condition-based-waiting.md` (+ `condition-based-waiting-example.ts`) — replacing arbitrary timeouts with condition polling in flaky async tests
 - `references/find-polluter.sh` — bisecting which earlier test pollutes a failing test

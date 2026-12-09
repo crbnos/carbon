@@ -1,6 +1,6 @@
 # Carbon skills — index
 
-Source of truth for agent skills (tracked in git). Claude Code reads them here, and `.agents/skills` is a tracked link to this folder for Codex. A skill another project maintains is not copied in: its package is a devDependency of `.claude/package.json`, pinned to a commit, and `pnpm install` links the skills approved by name in `pnpm-workspace.yaml` (`permissions`) into this folder. Authoring rules: `writing-skills/SKILL.md`.
+Skills another project maintains are linked by pnpm: see `pnpm-workspace.yaml`. Authoring rules: `writing-skills/SKILL.md`.
 
 ## Pipelines
 
@@ -19,7 +19,7 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 /root-cause (its runtime path if reading cannot prove the cause) → fix (implements) → /test → /check-and-commit
 ```
 
-`/fix` runs this pipeline end-to-end: it orchestrates the diagnosis and verification phases **and** implements the fix itself (the minimal change plus a red→green regression test). At start it picks an **autonomy mode** (approval-before-each-phase vs fully autonomous — autonomous auto-resolves the conditional branches and records each choice) and a **phase set** (root-cause + fix are mandatory; runtime instrumentation is conditional on confidence, test is optional, commit runs only on explicit ask), and keeps a run record at `.ai/runs/{date}-{slug}.md`. The two 🛑 hard stops (architectural three-strikes in root-cause, BLOCKED in fix) always surface to the human.
+`/fix` runs this pipeline end to end.
 
 **Autonomous loop** (single scoped item, doer→gate→judge, no mid-loop human input, gated PR): `/conductor`.
 
@@ -51,16 +51,5 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 | `explain` | HTML explainer (STE-80 prose + one diagram) for a spec, plan or research file | `{source}.html` beside the `.md` |
 | `pr` | External (show-me by Dex Horthy, see `CREDITS.md`): THE format for every PR body — Summary, Evidence, Merge Danger | PR description |
 | `carbon-design` | Carbon's design language: principles, page archetypes, components, states, copy, anti-patterns + mandatory design review for any ERP/MES UI | design brief + reviewed UI |
-| `agent-browser` | External, copied in and since changed here: browser CLI reference | — |
 | `rust-best-practices` | External, linked by pnpm from `apollographql/skills` (MIT): idiomatic Rust. Carbon's own Rust rules are in `rust` | — |
 | `postgres` | External, linked by pnpm from `planetscale/database-skills` (MIT): Postgres queries, schema, indexes, connections | — |
-
-## Conventions every skill follows
-
-- Workflow skills announce themselves at start ("Using the {name} skill — …") so the human always knows which playbook is running.
-- Typecheck is always scoped: `pnpm exec turbo run typecheck --filter=<pkg>`. Whole-repo typecheck OOMs — no skill may prescribe it.
-- `pnpm run generate:types` after any migration, before typechecking.
-- Every file a skill writes under `.ai/research/`, `.ai/specs/`, `.ai/plans/` or `.ai/runs/`, and its hand-off message, is written in STE-80 from the first draft and passes the STE-80 review pass. The human never checks the style. The skill rewrites subagent results in STE-80 before they go into a file, and repeats the review pass after every merge (`.claude/rules/writing-ste.md` → Enforcement).
-- Commits only through `/check-and-commit` (explicit file staging, conventional messages); push only when the branch tracks a remote or the user asked.
-- Ephemeral output (screenshots, debug logs) goes to gitignored `.ai/scratch/`, never into tracked trees.
-- A skill linked by pnpm (a symlink into `node_modules`) is never edited here: change its commit in `.claude/package.json` and its approval in `pnpm-workspace.yaml`, then read the new text before you approve it. It is absent until `pnpm install` has run.

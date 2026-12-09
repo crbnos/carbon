@@ -11,8 +11,7 @@ Input: the repository on `main`. Output: a report of what the guides cost and wh
 
 ## Hard rules
 
-- Never edit `ci/checks/src/conformance/baseline.json`, and never raise `FILE_LOAD_LIMIT`, `GUIDE_LIMITS` or `FEATURE_DOCS_PER_GUIDE_LIMIT` to make a check pass. STOP and ask the user.
-- Never add a `CLAUDE.md`. One above a folder turns off every `AGENTS.md` below it.
+- Never raise `FILE_LOAD_LIMIT`, `GUIDE_LIMITS` or `FEATURE_DOCS_PER_GUIDE_LIMIT` to make a check pass. STOP and ask the user.
 - Never write a claim about code you did not open in this run. A subagent's claim counts only after you read the lines it quotes.
 - Never run a command into a guide that you did not run first.
 - Fix lines. Do not rewrite a guide that is still true.
@@ -32,7 +31,7 @@ git fetch origin main && git checkout -b docs/context-audit-$(date -u +%Y-%m-%d)
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts
 ```
 
-Expected: a line `Tests  5 passed (5)`. A failing line names its check, the file and the fix. Fix the guide text. The guide checks are listed in `ci/checks/AGENTS.md`.
+Expected: the tests pass. A failing line names its check, the file and the fix. Fix the guide text. The guide checks are listed in `ci/checks/AGENTS.md`.
 
 ## Step 3: Measure
 
@@ -110,11 +109,11 @@ A reference that no longer shows what the text says means the chapter needs the 
 pnpm --filter @carbon/checks exec vitest run src/run.test.ts && pnpm exec oxfmt --check && pnpm --filter @carbon/checks guide-report
 ```
 
-Expected: `Tests  5 passed`, `All matched files use the correct format`, then the report. Copy the report as "After".
+Expected: the tests pass, `All matched files use the correct format`, then the report. Copy the report as "After".
 
 ## Step 7: Report, then PR
 
-Commit through `/check-and-commit`. Write the PR body with the `pr` skill; the "Before" and "After" reports are its Evidence. Push only when the user says so.
+The "Before" and "After" reports are the PR's Evidence.
 
 ## Output
 

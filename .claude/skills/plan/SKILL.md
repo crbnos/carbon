@@ -14,12 +14,6 @@ Write the plan for the **weakest plausible executor**: an agent with no memory o
 ## Step 1: Check prerequisites
 
 1. Read the spec. If any Open Question is unchecked → **STOP** and return to `/spec-writing` Step 7. Do not plan around an open question.
-2. Read the module `AGENTS.md` for every module the spec touches.
-3. Read the matching guides for the work in the plan (from the root `AGENTS.md` Task Router). At minimum:
-   - migrations → `.claude/rules/workflow-database-migration.md`
-   - services → `.claude/rules/conventions-services.md`
-   - forms/UI → `.claude/rules/conventions-forms.md` + `packages/form/AGENTS.md`
-   - database access → `.claude/rules/database-patterns.md`
 
 ## Step 2: Decompose into tasks
 
@@ -60,11 +54,8 @@ Every task uses exactly this shape:
 
 Hard rules for task content:
 
-- **Write every sentence in STE-80 from the first draft.** Use the write-time habits in `.claude/rules/writing-ste.md`. Never ask the human to check the style.
 - **Prose follows STE-80** (`.claude/rules/writing-ste.md`): one instruction per step, imperative, at most 20 words. Step 5 makes the STE-80 review pass a gate. Rewrite any subagent report in STE-80 before it goes into a task.
 
-- **Migrations**: create with `pnpm db:migrate:new <name>` (never hand-pick a timestamp; never `000000` as HHMMSS). SQL must use `id('prefix')` defaults, `companyId` + composite PK `("id", "companyId")`, audit columns (`createdBy/createdAt/updatedBy/updatedAt`), RLS policies per `.claude/rules/conventions-database.md`, and be idempotent (`IF NOT EXISTS` / `DROP ... IF EXISTS` guards). Never backdate a timestamp older than the newest migration on `main`. The task after any migration is always `pnpm run generate:types`.
-- **Verification is scoped.** Typecheck a package with `pnpm exec turbo run typecheck --filter=<pkg>` (e.g. `--filter=erp`, `--filter=@carbon/react`). Never plan a whole-repo `pnpm typecheck` — it OOMs. Tests: `pnpm --filter <pkg> test`.
 - **No placeholders.** No "TBD", no "similar to Task 3", no "add appropriate logic". If you can't specify it, the spec is incomplete — go back.
 - **Escape hatches.** Where a task rests on an assumption, add: "If {assumption} turns out false, STOP and report — do not improvise."
 

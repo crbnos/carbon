@@ -1,6 +1,6 @@
 # Forms and inputs
 
-Read with `.claude/rules/conventions-forms.md` (mechanics: `ValidatedForm`, zod validator, route action). This file covers the **design** of forms: containers, layout, labels, save model, copy.
+This file covers the **design** of forms: containers, layout, labels, save model, copy.
 
 ## Contents
 
@@ -39,57 +39,6 @@ Read with `.claude/rules/conventions-forms.md` (mechanics: `ValidatedForm`, zod 
 ## 3. Canonical skeletons
 
 ### Drawer form (config row) — exemplar `modules/sales/ui/CustomerTypes/CustomerTypeForm.tsx`, `modules/accounting/ui/PaymentTerms/PaymentTermForm.tsx`
-
-```tsx
-<ModalDrawerProvider type={type}>
-  <ModalDrawer
-    open={open}
-    onOpenChange={(open) => {
-      if (!open) onClose?.();
-    }}
-  >
-    <ModalDrawerContent>
-      <ValidatedForm
-        validator={xValidator}
-        method="post"
-        action={isEditing ? path.to.x(initialValues.id!) : path.to.newX}
-        defaultValues={initialValues}
-        fetcher={fetcher}
-        className="flex flex-col h-full"
-      >
-        <ModalDrawerHeader>
-          <ModalDrawerTitle>
-            {isEditing ? (
-              <Trans>Edit Payment Term</Trans>
-            ) : (
-              <Trans>New Payment Term</Trans>
-            )}
-          </ModalDrawerTitle>
-        </ModalDrawerHeader>
-        <ModalDrawerBody>
-          <Hidden name="id" />
-          <Hidden name="type" value={type} />
-          <VStack spacing={4}>
-            <Input name="name" label={t`Name`} />
-            {/* … */}
-            <CustomFormFields table="x" />
-          </VStack>
-        </ModalDrawerBody>
-        <ModalDrawerFooter>
-          <HStack>
-            <Submit isDisabled={isDisabled}>
-              <Trans>Save</Trans>
-            </Submit>
-            <Button size="md" variant="solid" onClick={() => onClose()}>
-              <Trans>Cancel</Trans>
-            </Button>
-          </HStack>
-        </ModalDrawerFooter>
-      </ValidatedForm>
-    </ModalDrawerContent>
-  </ModalDrawer>
-</ModalDrawerProvider>
-```
 
 In modal mode the form closes itself and toasts on success via a `useEffect` on `fetcher.state`/`fetcher.data` (see CustomerTypeForm). Route: `onClose={() => navigate(-1)}`; the URL is the drawer's open state. Trivial one-field drawers add `hideShortcutKey` to Submit.
 
@@ -236,4 +185,4 @@ Properties panel fields still wrap each inline field in its own tiny `ValidatedF
 
 Inside forms import from `~/components/Form`: `Input`, `Number` (currency-aware in ERP), `Select`, `Combobox`, `CreatableCombobox`, `MultiSelect`, `DatePicker`, `DateTimePicker`, `Boolean`, `TextArea`, `Hidden`, `Submit`, `CustomFormFields`, `SequenceOrCustomId`, and domain selectors (`Customer`, `Supplier`, `Item`, `Employee`, `Location`, `UnitOfMeasure`, `Currency`, `Account`, … — check `apps/erp/app/components/Form/index.ts` before building a new one). For a foreign key **always** use (or add) a domain selector; never a raw id input. A new domain selector copies `apps/erp/app/components/Form/Customer.tsx` (creatable, opens the entity form as a modal, permission-aware empty state via `useEmptyState` in `apps/erp/app/components/Form/emptyStates.tsx`).
 
-Selection widgets: see the Selects table in `components.md` §3.
+Selection widgets: see the Selects table in `components.md` §2.

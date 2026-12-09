@@ -142,18 +142,7 @@ grep -nE 'isDisabled(\s|>|$)|isDisabled=\{true\}' $FILES           # hard-disabl
 
 ## 4. Browser verification (how)
 
-```bash
-grep '^ERP_URL' .env.local                        # per-worktree URL; never assume
-agent-browser open "$ERP_URL/login"               # then follow the `auth` skill (DEV_BYPASS_EMAIL)
-agent-browser set viewport 1440 900
-agent-browser open "$ERP_URL/x/<your route>" && sleep 4
-agent-browser screenshot <scratchpad>/1440.png     # then Read the png and look at it
-agent-browser set viewport 1024 800 && agent-browser screenshot <scratchpad>/1024.png
-agent-browser set viewport 390 844  && agent-browser screenshot <scratchpad>/390.png
-agent-browser snapshot -i                          # refs for clicking/filling to exercise capabilities
-```
-
-To change a number in a react-aria field, `click` it, `press Meta+a`, then `type` — `fill` can append to the existing value (3 → "34"). Re-read the field from `snapshot -i` before saving, and confirm the saved value in the database or the reloaded page. Revert every test edit. Pick records with the longest names, the most lines and a locked status. After each capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
+Log in with the `auth` skill and drive the screen as the `test` skill shows; screenshot at 1440, 1024 and 390 px wide and look at each. Revert every test edit. Pick records with the longest names, the most lines and a locked status. After each capability (edit qty, change a date, add/delete a line, transition), re-screenshot and confirm the page reflects it. Fix, re-render, re-look. Include what you exercised in the summary.
 
 ## 5. Review summary (write this at the end)
 

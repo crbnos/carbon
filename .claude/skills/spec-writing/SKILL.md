@@ -38,13 +38,12 @@ Run all of these before designing anything:
 ```bash
 ls .ai/specs/ .ai/specs/implemented/ .ai/specs/archived/ | grep -i {keyword}   # prior art — never duplicate a spec; archived = superseded, cite the replacement
 cd tests && pnpm exec vitest list integration/{module}           # the module's rules, as test titles
-cat .ai/docs/module-conventions.md                          # module layout rules
 cat apps/erp/app/modules/{module}/AGENTS.md                 # for every module touched
 ```
 
 Then read the `.claude/rules/` files matching the domain (use the Task Router table in the root `AGENTS.md` to find them).
 
-Find the **closest sibling**: the existing record type users would call the same kind of thing (lease ↔ rental agreement ↔ contract, sales order ↔ purchase order, RMA ↔ supplier return). Read its routes and `ui/` components, not only its service functions. The spec copies its shape; every deviation is a Design Decision that goes to Step 5.
+Find the **closest sibling** (root `AGENTS.md`). Read its routes and `ui/` components, not only its service functions. The spec copies its shape; every deviation is a Design Decision that goes to Step 5.
 
 ## Step 3: Research competitors
 
@@ -64,13 +63,12 @@ Run every new or modified entity through this checklist; decided rows go in the 
 
 | # | Heuristic | Question to answer |
 | --- | --- | --- |
-| 1 | Multi-tenancy | Does every new table have `companyId` + composite PK `("id", "companyId")` + `id('prefix')` default? |
-| 2 | Service shape | Does every service function take `client` first, return `{data, error}`, never throw? |
-| 3 | RLS coverage | Does every new table have SELECT/INSERT/UPDATE/DELETE policies per `.claude/rules/conventions-database.md`? |
-| 4 | Permission scoping | Does every operation's `permission` and every route's `authorize` name the right page and level (`{ "sales.quotes": "Edit" }`)? |
-| 5 | Form pattern | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action? |
-| 6 | Module layout | One `{module}.service.ts`, one `{module}.models.ts`, barrel `index.ts`? |
-| 7 | Backward compatibility | Any contract touched (see `BACKWARD_COMPATIBILITY.md`: a published operation, the schema, a page id, a saved workflow id, an event name, a route, an environment variable)? What is the migration path? |
+| 1 | Service shape | Is every operation a `defineServiceFn` in `{module}.server.ts`, with building blocks in `{module}.service.ts` (`.claude/rules/conventions-services.md`)? |
+| 2 | RLS coverage | Does every new table have SELECT/INSERT/UPDATE/DELETE policies per `.claude/rules/conventions-database.md`? |
+| 3 | Permission scoping | Does every operation's `permission` and every route's `authorize` name the right page and level (`{ "sales.quotes": "Edit" }`)? |
+| 4 | Form pattern | Does every form use `ValidatedForm` + `validator(zodSchema)` + a route action? |
+| 5 | Module layout | One `{module}.server.ts`, `{module}.service.ts` and `{module}.models.ts`, no barrel? |
+| 6 | Backward compatibility | Any contract touched (see `BACKWARD_COMPATIBILITY.md`: a published operation, the schema, a page id, a saved workflow id, an event name, a route, an environment variable)? What is the migration path? |
 
 At least one open question is required before proceeding. Zero questions means you haven't thought hard enough — re-read the research and the heuristics table.
 
@@ -93,17 +91,16 @@ When this skill runs inside an automated loop with no human available, **do not 
 
 - Resolve each question in this order: (1) codebase precedent, (2) research / competitor consensus, (3) your recommended answer. Record it inline as `- [x] {Question} — **Autonomous:** {answer + rationale}` so assumed decisions are distinguishable from human ones at a glance.
 - Surface the full list of autonomous resolutions in the spec changelog AND in the loop's "Assumed decisions" PR section — the human reviews them at the PR, not mid-loop.
-- **Ask-First territory is never resolved autonomously** (root `AGENTS.md`: production-critical schema, auth/RBAC/multi-tenancy, public contracts, scope reductions, new production dependencies). A question in that territory → the loop goes BLOCKED with the question stated crisply.
+- **Ask-First territory** (root `AGENTS.md`) is never resolved autonomously: the loop goes BLOCKED with the question stated.
 
 ## Step 6: Write the spec
 
 Only now. Copy `.ai/specs/template.md` to `.ai/specs/{YYYY-MM-DD}-{slug}.md` (today's date, kebab-case slug) and fill every section, with the Step-5 resolutions baked into the design. Rules:
 
 - Write every sentence in STE-80 from the first draft (`.claude/rules/writing-ste.md` → Write-time habits). Never ask the human to check the style.
-- Prose follows STE-80 (`.claude/rules/writing-ste.md`): short sentences, active voice, one term per concept. Tables over paragraphs for decisions. Step 8 does the STE-80 review pass; the spec is not final until it passes.
+- Prose follows STE-80 (`.claude/rules/writing-ste.md`): short sentences, active voice, one term per concept. Tables over paragraphs for decisions.
 - Never paste research text or a subagent report into the spec as it is. Rewrite it in STE-80 first.
-- The **Overview diagram** section holds exactly one Mermaid diagram that explains the whole change (rules below). A Data Model section with new tables may add a second one, an `erDiagram`. No other diagrams.
-- SQL sketches use `id('prefix')`, `companyId`, composite PK, audit columns — never `gen_random_uuid()`.
+- The **Overview diagram** section holds exactly one Mermaid diagram that explains the whole change (rules below). A Data Model section with new tables may add a second one, an erDiagram. No other diagrams.
 - Acceptance criteria must be testable: "user creates a PO with 3 lines and sees correct totals in the list view", not "works correctly".
 - No `{placeholders}` left in the file; mark inapplicable sections `N/A` with a reason.
 - The Open Questions section records the resolved Q&A (all boxes checked, each with its inline answer) — it is the audit trail of Step 5, not a to-do list.
@@ -116,18 +113,18 @@ Choose the type with this table. The first row that matches wins.
 | --- | --- |
 | several independent fixes (a bundle) | `flowchart LR`, one `subgraph` per fix: old node → new node |
 | a status or lifecycle | `stateDiagram-v2`, one edge per transition, labelled with its trigger |
-| work that moves between people, modules or services | `sequenceDiagram`, one participant per actor |
+| work that moves between people, modules or services | sequenceDiagram, one participant per actor |
 | a changed calculation or behavior | `flowchart LR`, two `subgraph`s named Before and After, the same steps in each |
-| new or changed tables only | `erDiagram` (precedent: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`) |
+| new or changed tables only | erDiagram (precedent: `.ai/specs/implemented/2026-07-30-workflows-foundation.md`) |
 | none of the above | `flowchart LR` of the main steps |
 
 Syntax rules — nothing in this repo validates Mermaid, and a broken diagram only shows as an error in a preview. Keep to these:
 
 1. Put every node label in double quotes: `A["Pull from Inventory (old)"]`. Parentheses, colons, slashes and `#` break unquoted labels.
-2. Node ids are plain letters and digits (`A`, `B2`, `oldPick`). No spaces, no hyphens.
+2. Node ids are plain letters and digits (`A`, `B2`, oldPick). No spaces, no hyphens.
 3. Never write the word `end` as a node id or a bare label — it closes a `subgraph`. Quote it: `E["end"]`.
 4. At most 12 nodes. A label is at most 30 characters.
-5. Mark what changes, do not color it: `:::hot` for a changed node, `:::new` for an added node, with the two `classDef` lines from the template. Use no other colors, so the diagram reads in light and dark themes.
+5. Mark what changes, do not color it: `:::hot` for a changed node, `:::new` for an added node, with the two classDef lines from the template. Use no other colors, so the diagram reads in light and dark themes.
 6. Put code identifiers in labels as plain text; backticks do not render.
 7. Every node and edge comes from the spec text or from code you opened. The diagram adds no fact.
 
@@ -144,13 +141,6 @@ Writing the spec sometimes surfaces questions Step 4 missed. When that happens:
 
 After every question is resolved: add a changelog entry, set status per `.ai/specs/AGENTS.md`.
 
-Then do the STE-80 review pass (`.claude/rules/writing-ste.md` → Enforcement). Do it again after every later edit, including edits from `/grill`, `/plan` corrections and subagent results.
-
-1. Follow the 8 steps of the review pass in that rule, in order.
-2. Tick every box of the rule's self-check list.
-
-If a box still fails after 3 rewrite passes, STOP and report the failing lines.
-
 The spec is now ready for `/plan`.
 
 Then offer the reviewer view in one line: "Want an HTML explainer of this spec? (`/explain`)". Run `/explain` only on a yes.
@@ -161,10 +151,9 @@ Then offer the reviewer view in one line: "Want an HTML explainer of this spec? 
 - [ ] Spec exists at `.ai/specs/{YYYY-MM-DD}-{slug}.md`, every section real content, design reflecting the resolutions (no section contradicts an answer)
 - [ ] Research file exists and is linked from the spec
 - [ ] The Closest Sibling section names the sibling and the files the feature copies (or N/A with the reason), and each deviation is a Design Decision
-- [ ] Every applicable heuristic (1–7) has a row in Design Decisions — no TBDs
+- [ ] Every applicable heuristic (1–6) has a row in Design Decisions — no TBDs
 - [ ] The Overview diagram section has one Mermaid diagram, chosen from the Step 6 table, that follows the syntax rules — not the template sample
 - [ ] Any questions surfaced during writing (Step 7) were also resolved before the spec was called final
-- [ ] The STE-80 review pass is done after the last edit, and every self-check box is ticked
 
 ## Anti-patterns
 
