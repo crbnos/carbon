@@ -203,6 +203,7 @@ export const RampBillSchema = z
     deep_link_url: z.string().nullish(),
     issued_at: z.string().nullish(),
     due_at: z.string().nullish(),
+    amount: z.union([RampCurrencyAmountSchema, z.number()]).optional(),
     currency_code: z.string().optional(),
     entity_id: z.string().nullish(),
     purchase_order_ids: z.array(z.string()).optional(),
