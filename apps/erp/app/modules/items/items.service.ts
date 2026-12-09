@@ -137,7 +137,9 @@ import {
   type itemTrackingTypes,
   type itemUnitSalePriceValidator,
   type itemValidator,
+  type MethodChange,
   type MethodDiffEntry,
+  type MethodRoot,
   type materialDimensionValidator,
   type materialFinishValidator,
   type materialFormValidator,
@@ -13079,4 +13081,479 @@ export function generatedMaterialUpdateRefusal(
   return generated
     ? `Material IDs are generated from the properties: this change makes the material ${generated.readableId}, named ${generated.name}. Leave out readableId and name, or send these; change the name in a call that changes no property`
     : `Material IDs are generated from the properties: this material is ${readableId}. Leave out readableId, or send it`;
+}
+
+// -----------------------------------------------------------------------------
+// Method commits (.ai/specs/2026-12-09-methods-editor-redesign.md)
+//
+// One write path for every method row: the editor, the API, sync, copies and
+// job upgrades. A document is one make-method level (an item's method, or one
+// level of a quote line's or job's tree); its revision counter lives on the
+// tree's root, so every level of one job or quote line serializes on one lock.
+// -----------------------------------------------------------------------------
+
+type MethodRootType = MethodRoot["type"];
+
+/** Row entities: each table has `id` and `lineageId`. Links and uses have neither. */
+export const METHOD_ROW_ENTITIES = [
+  "operation",
+  "step",
+  "slide",
+  "parameter",
+  "tool",
+  "material"
+] as const;
+export type MethodRowEntity = (typeof METHOD_ROW_ENTITIES)[number];
+
+type MethodTableName = keyof Database["public"]["Tables"];
+
+type MethodTables = {
+  root: "makeMethod" | "quoteMakeMethod" | "jobMakeMethod";
+  /** The column on operations and materials that names the make-method level. */
+  level: "makeMethodId" | "quoteMakeMethodId" | "jobMakeMethodId";
+  rows: Record<MethodRowEntity, MethodTableName>;
+  materialOperation: string;
+  toolStep: { table: MethodTableName; tool: string; step: string };
+  materialStep: { table: MethodTableName; material: string; step: string };
+  materialUse: { table: MethodTableName; step: string };
+};
+
+/** The tables and columns of each root type. */
+export const METHOD_ROOT_TABLES: Record<MethodRootType, MethodTables> = {
+  make: {
+    root: "makeMethod",
+    level: "makeMethodId",
+    rows: {
+      operation: "methodOperation",
+      step: "methodOperationStep",
+      slide: "methodOperationStepSlide",
+      parameter: "methodOperationParameter",
+      tool: "methodOperationTool",
+      material: "methodMaterial"
+    },
+    materialOperation: "methodOperationId",
+    toolStep: {
+      table: "methodOperationToolStep",
+      tool: "methodOperationToolId",
+      step: "methodOperationStepId"
+    },
+    materialStep: {
+      table: "methodMaterialStep",
+      material: "methodMaterialId",
+      step: "methodOperationStepId"
+    },
+    materialUse: { table: "methodMaterialUse", step: "methodOperationStepId" }
+  },
+  quote: {
+    root: "quoteMakeMethod",
+    level: "quoteMakeMethodId",
+    rows: {
+      operation: "quoteOperation",
+      step: "quoteOperationStep",
+      slide: "quoteOperationStepSlide",
+      parameter: "quoteOperationParameter",
+      tool: "quoteOperationTool",
+      material: "quoteMaterial"
+    },
+    materialOperation: "quoteOperationId",
+    toolStep: {
+      table: "quoteOperationToolStep",
+      tool: "quoteOperationToolId",
+      step: "quoteOperationStepId"
+    },
+    materialStep: {
+      table: "quoteMaterialStep",
+      material: "quoteMaterialId",
+      step: "quoteOperationStepId"
+    },
+    materialUse: { table: "quoteMaterialUse", step: "quoteOperationStepId" }
+  },
+  job: {
+    root: "jobMakeMethod",
+    level: "jobMakeMethodId",
+    rows: {
+      operation: "jobOperation",
+      step: "jobOperationStep",
+      slide: "jobOperationStepSlide",
+      parameter: "jobOperationParameter",
+      tool: "jobOperationTool",
+      material: "jobMaterial"
+    },
+    materialOperation: "jobOperationId",
+    toolStep: {
+      table: "jobOperationToolStep",
+      tool: "jobOperationToolId",
+      step: "jobOperationStepId"
+    },
+    materialStep: {
+      table: "jobMaterialStep",
+      material: "jobMaterialId",
+      step: "jobOperationStepId"
+    },
+    materialUse: { table: "jobMaterialUse", step: "jobOperationStepId" }
+  }
+};
+
+export type MethodRow = Record<string, unknown> & {
+  id: string;
+  lineageId: string;
+};
+export type MethodToolStep = { toolId: string; stepId: string };
+export type MethodMaterialStep = {
+  materialId: string;
+  stepId: string;
+  quantity: number;
+};
+export type MethodMaterialUse = {
+  id: string;
+  kitMaterialId: string;
+  itemId: string;
+  stepId: string;
+  quantity: number;
+};
+
+/** What a job has already done: the rows a commit may not delete or move. */
+export type MethodRecorded = {
+  operationIdsWithEvents: Set<string>;
+  stepIdsWithRecords: Set<string>;
+  materialIssued: Map<string, number>;
+};
+
+export type MethodDocument = {
+  root: {
+    type: MethodRootType;
+    /** The make-method level this document holds. */
+    id: string;
+    /** The tree root that holds `revision`. Equal to `id` for an item method. */
+    revisionRootId: string;
+    revision: number;
+    /** The status that decides if the method takes commits: the make method's, the quote's or the job's. */
+    status: string;
+    itemId: string;
+  };
+  rows: Record<MethodRowEntity, MethodRow[]>;
+  toolSteps: MethodToolStep[];
+  materialSteps: MethodMaterialStep[];
+  materialUses: MethodMaterialUse[];
+  /** Job documents only. */
+  recorded?: MethodRecorded;
+  /** The item ids inside each kit line, by the kit line's id. */
+  kitContents?: Map<string, Set<string>>;
+};
+
+const ROOT_QUERIES: Record<
+  MethodRootType,
+  (id: string, companyId: string) => ReturnType<typeof sql>
+> = {
+  make: (id, companyId) => sql`
+    SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId"
+    FROM "makeMethod" m
+    WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
+  quote: (id, companyId) => sql`
+    SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId"
+    FROM "quoteMakeMethod" m
+    JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
+      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
+    JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
+    WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
+  job: (id, companyId) => sql`
+    SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId"
+    FROM "jobMakeMethod" m
+    JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
+      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
+    JOIN job j ON j.id = m."jobId" AND j."companyId" = m."companyId"
+    WHERE m.id = ${id} AND m."companyId" = ${companyId}`
+};
+
+async function rowsWhereIn<R>(
+  db: Kysely<KyselyDatabase>,
+  table: string,
+  column: string,
+  ids: readonly string[],
+  companyId: string | null,
+  orderBy?: string
+): Promise<R[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await sql<R>`
+    SELECT * FROM ${sql.table(table)}
+    WHERE ${sql.ref(column)} = ANY(${[...ids]}::text[])
+    ${companyId ? sql`AND "companyId" = ${companyId}` : sql``}
+    ${orderBy ? sql`ORDER BY ${sql.ref(orderBy)}, id` : sql``}
+  `.execute(db);
+  return rows;
+}
+
+/**
+ * One make-method level with every row a commit can touch: operations, steps,
+ * slides, parameters, tools, materials, and their links and points of use.
+ * A job document also carries what the floor has recorded, and every document
+ * the contents of its kit lines. A bounded number of queries, none per row.
+ */
+export async function readMethodDocument(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<MethodDocument | null> {
+  const t = METHOD_ROOT_TABLES[root.type];
+  const head = await ROOT_QUERIES[root.type](root.id, companyId).execute(db);
+  const rootRow = head.rows[0] as MethodDocument["root"] | undefined;
+  if (!rootRow) return null;
+
+  const correction =
+    root.type === "make" ? sql`AND "methodCorrectionId" IS NULL` : sql``;
+  const [operations, materials] = await Promise.all(
+    (["operation", "material"] as const).map(async (entity) => {
+      const { rows } = await sql<MethodRow>`
+        SELECT * FROM ${sql.table(t.rows[entity])}
+        WHERE ${sql.ref(t.level)} = ${root.id} AND "companyId" = ${companyId} ${correction}
+        ORDER BY "order", id
+      `.execute(db);
+      return rows;
+    })
+  );
+  const operationIds = operations.map((row) => row.id);
+  const materialIds = materials.map((row) => row.id);
+
+  const [steps, parameters, tools, materialSteps, materialUses] =
+    await Promise.all([
+      rowsWhereIn<MethodRow>(
+        db,
+        t.rows.step,
+        "operationId",
+        operationIds,
+        companyId,
+        "sortOrder"
+      ),
+      rowsWhereIn<MethodRow>(
+        db,
+        t.rows.parameter,
+        "operationId",
+        operationIds,
+        companyId,
+        "key"
+      ),
+      rowsWhereIn<MethodRow>(
+        db,
+        t.rows.tool,
+        "operationId",
+        operationIds,
+        companyId,
+        "toolId"
+      ),
+      rowsWhereIn<Record<string, unknown>>(
+        db,
+        t.materialStep.table,
+        t.materialStep.material,
+        materialIds,
+        null
+      ),
+      rowsWhereIn<Record<string, unknown>>(
+        db,
+        t.materialUse.table,
+        "kitMaterialId",
+        materialIds,
+        companyId
+      )
+    ]);
+  const stepIds = steps.map((row) => row.id);
+  const toolIds = tools.map((row) => row.id);
+  const [slides, toolSteps, kitContents, recorded] = await Promise.all([
+    rowsWhereIn<MethodRow>(
+      db,
+      t.rows.slide,
+      "stepId",
+      stepIds,
+      companyId,
+      "sortOrder"
+    ),
+    rowsWhereIn<Record<string, unknown>>(
+      db,
+      t.toolStep.table,
+      t.toolStep.tool,
+      toolIds,
+      null
+    ),
+    readKitContents(db, root.type, materials, companyId),
+    root.type === "job"
+      ? readJobRecorded(db, operationIds, stepIds, materials, companyId)
+      : Promise.resolve(undefined)
+  ]);
+
+  return {
+    root: { ...rootRow, type: root.type, revision: Number(rootRow.revision) },
+    rows: {
+      operation: operations,
+      step: steps,
+      slide: slides,
+      parameter: parameters,
+      tool: tools,
+      material: materials
+    },
+    toolSteps: toolSteps.map((link) => ({
+      toolId: link[t.toolStep.tool] as string,
+      stepId: link[t.toolStep.step] as string
+    })),
+    materialSteps: materialSteps.map((link) => ({
+      materialId: link[t.materialStep.material] as string,
+      stepId: link[t.materialStep.step] as string,
+      quantity: Number(link.quantity)
+    })),
+    materialUses: materialUses.map((use) => ({
+      id: use.id as string,
+      kitMaterialId: use.kitMaterialId as string,
+      itemId: use.itemId as string,
+      stepId: use[t.materialUse.step] as string,
+      quantity: Number(use.quantity)
+    })),
+    recorded,
+    kitContents
+  };
+}
+
+/**
+ * The parts inside each kit line. A BOM kit's parts are its child method's
+ * materials; a loose kit's are its item's active method's. One query each.
+ */
+async function readKitContents(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  materials: MethodRow[],
+  companyId: string
+): Promise<Map<string, Set<string>>> {
+  const contents = new Map<string, Set<string>>();
+  const kits = materials.filter((m) => m.kit === true);
+  const loose = materials.filter((m) => m.kit !== true);
+  const add = (kitId: string, itemId: string) => {
+    const set = contents.get(kitId) ?? new Set<string>();
+    set.add(itemId);
+    contents.set(kitId, set);
+  };
+
+  if (kits.length > 0) {
+    const kitIds = kits.map((m) => m.id);
+    const { rows } =
+      type === "make"
+        ? await sql<{ kitId: string; itemId: string }>`
+            SELECT k.id AS "kitId", c."itemId"
+            FROM "methodMaterial" k
+            JOIN "methodMaterial" c ON c."makeMethodId" = k."materialMakeMethodId"
+              AND c."companyId" = k."companyId" AND c."methodCorrectionId" IS NULL
+            WHERE k.id = ANY(${kitIds}::text[]) AND k."companyId" = ${companyId}`.execute(
+            db
+          )
+        : await sql<{ kitId: string; itemId: string }>`
+            SELECT mm."parentMaterialId" AS "kitId", c."itemId"
+            FROM ${sql.table(METHOD_ROOT_TABLES[type].root)} mm
+            JOIN ${sql.table(METHOD_ROOT_TABLES[type].rows.material)} c
+              ON c.${sql.ref(METHOD_ROOT_TABLES[type].level)} = mm.id AND c."companyId" = mm."companyId"
+            WHERE mm."parentMaterialId" = ANY(${kitIds}::text[]) AND mm."companyId" = ${companyId}`.execute(
+            db
+          );
+    for (const row of rows) add(row.kitId, row.itemId);
+  }
+
+  if (loose.length > 0) {
+    const { rows } = await sql<{ kitId: string; itemId: string }>`
+      SELECT l.id AS "kitId", c."itemId"
+      FROM jsonb_to_recordset(${JSON.stringify(loose.map((m) => ({ id: m.id, itemId: m.itemId })))}::jsonb)
+        AS l(id text, "itemId" text)
+      JOIN item i ON i.id = l."itemId" AND i."companyId" = ${companyId} AND i."looseKit"
+      JOIN LATERAL (
+        SELECT id FROM "makeMethod"
+        WHERE "itemId" = i.id AND "companyId" = ${companyId} AND status = 'Active'
+        ORDER BY version DESC LIMIT 1
+      ) am ON true
+      JOIN "methodMaterial" c ON c."makeMethodId" = am.id
+        AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`.execute(
+      db
+    );
+    for (const row of rows) add(row.kitId, row.itemId);
+  }
+  return contents;
+}
+
+async function readJobRecorded(
+  db: Kysely<KyselyDatabase>,
+  operationIds: string[],
+  stepIds: string[],
+  materials: MethodRow[],
+  companyId: string
+): Promise<MethodRecorded> {
+  const [events, records] = await Promise.all([
+    operationIds.length === 0
+      ? { rows: [] as { id: string }[] }
+      : sql<{ id: string }>`
+          SELECT DISTINCT "jobOperationId" AS id FROM "productionEvent"
+          WHERE "jobOperationId" = ANY(${operationIds}::text[]) AND "companyId" = ${companyId}
+          UNION
+          SELECT DISTINCT "jobOperationId" FROM "productionQuantity"
+          WHERE "jobOperationId" = ANY(${operationIds}::text[]) AND "companyId" = ${companyId}`.execute(
+          db
+        ),
+    stepIds.length === 0
+      ? { rows: [] as { id: string }[] }
+      : sql<{ id: string }>`
+          SELECT DISTINCT "jobOperationStepId" AS id FROM "jobOperationStepRecord"
+          WHERE "jobOperationStepId" = ANY(${stepIds}::text[]) AND "companyId" = ${companyId}`.execute(
+          db
+        )
+  ]);
+  return {
+    operationIdsWithEvents: new Set(events.rows.map((row) => row.id)),
+    stepIdsWithRecords: new Set(records.rows.map((row) => row.id)),
+    materialIssued: new Map(
+      materials
+        .filter((m) => Number(m.quantityIssued ?? 0) > 0)
+        .map((m) => [m.id, Number(m.quantityIssued)])
+    )
+  };
+}
+
+/**
+ * Lock the rows a changeset touches, in id order, one statement per table.
+ * Taken after the root lock and before the document read, so the planner
+ * decides on committed values: a floor writer (a step record, an issue) that
+ * holds one of these rows finishes first, and its row is then read.
+ */
+export async function lockMethodRows(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<void> {
+  const t = METHOD_ROOT_TABLES[root.type];
+  const lineages = new Map<MethodRowEntity, Set<string>>();
+  for (const change of changes) {
+    if (change.op === "create") continue;
+    const entity =
+      change.entity === "workInstruction" ? "operation" : change.entity;
+    if (!(METHOD_ROW_ENTITIES as readonly string[]).includes(entity)) continue;
+    const set = lineages.get(entity as MethodRowEntity) ?? new Set<string>();
+    set.add(change.lineageId);
+    lineages.set(entity as MethodRowEntity, set);
+  }
+  const correction =
+    root.type === "make" ? sql`AND o."methodCorrectionId" IS NULL` : sql``;
+  const levelOperations = sql`SELECT o.id FROM ${sql.table(t.rows.operation)} o
+    WHERE o.${sql.ref(t.level)} = ${root.id} AND o."companyId" = ${companyId} ${correction}`;
+  const scope: Record<MethodRowEntity, ReturnType<typeof sql>> = {
+    operation: sql`r.id IN (${levelOperations})`,
+    material: sql`r.${sql.ref(t.level)} = ${root.id}`,
+    step: sql`r."operationId" IN (${levelOperations})`,
+    parameter: sql`r."operationId" IN (${levelOperations})`,
+    tool: sql`r."operationId" IN (${levelOperations})`,
+    slide: sql`r."stepId" IN (SELECT s.id FROM ${sql.table(t.rows.step)} s
+      WHERE s."operationId" IN (${levelOperations}))`
+  };
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const ids = lineages.get(entity);
+    if (!ids) continue;
+    await sql`
+      SELECT r.id FROM ${sql.table(t.rows[entity])} r
+      WHERE r."lineageId" = ANY(${[...ids]}::text[]) AND r."companyId" = ${companyId}
+        AND ${scope[entity]}
+      ORDER BY r.id
+      FOR UPDATE
+    `.execute(tx);
+  }
 }

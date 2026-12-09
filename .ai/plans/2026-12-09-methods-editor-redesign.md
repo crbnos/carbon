@@ -42,7 +42,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 4: Authz rules, attachments, backups, datasets
 - [x] Task 5: Apply migrations and generate types
 - [x] Task 6: Changeset models
-- [ ] Task 7: Root adapters and `readMethodDocument`
+- [x] Task 7: Root adapters and `readMethodDocument`
 - [ ] Task 8: `planMethodChange` — create, update, delete, move, diff
 - [ ] Task 9: `planMethodChange` — move-with-links rules
 - [ ] Task 10: `planMethodChange` — job, quote and kit rules

@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// The method commit engine: one write path for every method row
+// (.ai/specs/2026-12-09-methods-editor-redesign.md).
+
+import { USER } from "@tests/helpers/company";
+import {
+  createMethodImport,
+  type MethodImport
+} from "@tests/helpers/method-import";
+import { expect, test } from "@tests/helpers/test";
+import { readMethodDocument } from "~/modules/items/items.service";
+
+/**
+ * A Draft method on `ASSY`: operation A (steps A1 and A2, a tool linked to
+ * A1, `COMP-1` linked to A1), operation B (step B1), and one method
+ * correction operation that the editor never shows.
+ */
+async function seedMethod(m: MethodImport) {
+  const { db, companyId, prefix } = { ...m, prefix: m.itemId("") };
+  const makeMethodId = await m.methodOf("ASSY");
+  const id = (name: string) => `${prefix}${name}`;
+  const base = { companyId, createdBy: USER };
+
+  await db
+    .insertInto("methodOperation")
+    .values([
+      {
+        ...base,
+        id: id("op-a"),
+        makeMethodId,
+        order: 1,
+        description: "Cut",
+        processId: m.processId("machining")
+      },
+      {
+        ...base,
+        id: id("op-b"),
+        makeMethodId,
+        order: 2,
+        description: "Join",
+        processId: m.processId("bench-assembly")
+      }
+    ])
+    .execute();
+  await db
+    .insertInto("methodCorrection")
+    .values({ ...base, id: id("corr"), makeMethodId, name: "Rework" })
+    .execute();
+  await db
+    .insertInto("methodOperation")
+    .values({
+      ...base,
+      id: id("op-corr"),
+      makeMethodId,
+      order: 3,
+      description: "Rework",
+      processId: m.processId("machining"),
+      methodCorrectionId: id("corr")
+    })
+    .execute();
+  await db
+    .insertInto("methodOperationStep")
+    .values([
+      {
+        ...base,
+        id: id("a1"),
+        operationId: id("op-a"),
+        name: "Saw",
+        type: "Task",
+        sortOrder: 1
+      },
+      {
+        ...base,
+        id: id("a2"),
+        operationId: id("op-a"),
+        name: "Deburr",
+        type: "Task",
+        sortOrder: 2
+      },
+      {
+        ...base,
+        id: id("b1"),
+        operationId: id("op-b"),
+        name: "Weld",
+        type: "Task",
+        sortOrder: 1
+      }
+    ])
+    .execute();
+  await db
+    .insertInto("methodOperationTool")
+    .values({
+      ...base,
+      id: id("tool"),
+      operationId: id("op-a"),
+      toolId: m.itemId("TOOL-1"),
+      quantity: 1
+    })
+    .execute();
+  await db
+    .insertInto("methodOperationToolStep")
+    .values({
+      methodOperationToolId: id("tool"),
+      methodOperationStepId: id("a1")
+    })
+    .execute();
+  await db
+    .insertInto("methodMaterial")
+    .values({
+      ...base,
+      id: id("comp"),
+      makeMethodId,
+      methodOperationId: id("op-a"),
+      itemId: m.itemId("COMP-1"),
+      itemType: "Part",
+      methodType: "Pull from Inventory",
+      quantity: 2,
+      unitOfMeasureCode: "EA"
+    })
+    .execute();
+  await db
+    .insertInto("methodMaterialStep")
+    .values({
+      methodMaterialId: id("comp"),
+      methodOperationStepId: id("a1"),
+      quantity: 2
+    })
+    .execute();
+
+  return { makeMethodId, id };
+}
+
+test("a method document holds the level's rows and links, without its correction rows", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    m.companyId
+  );
+
+  expect(doc?.root).toEqual({
+    type: "make",
+    id: makeMethodId,
+    revisionRootId: makeMethodId,
+    revision: 0,
+    status: "Draft",
+    itemId: m.itemId("ASSY")
+  });
+  expect(doc?.rows.operation.map((row) => row.id)).toEqual([
+    id("op-a"),
+    id("op-b")
+  ]);
+  expect(doc?.rows.step.map((row) => row.id)).toEqual([
+    id("a1"),
+    id("b1"),
+    id("a2")
+  ]);
+  expect(doc?.toolSteps).toEqual([{ toolId: id("tool"), stepId: id("a1") }]);
+  expect(doc?.materialSteps).toEqual([
+    { materialId: id("comp"), stepId: id("a1"), quantity: 2 }
+  ]);
+});
+
+test("a method of another company is not found", async ({ db }) => {
+  const m = await createMethodImport(db);
+  const other = await createMethodImport(db);
+
+  expect(
+    await readMethodDocument(
+      db,
+      { type: "make", id: await m.methodOf("ASSY") },
+      other.companyId
+    )
+  ).toBeNull();
+});
