@@ -754,9 +754,21 @@ export async function getAccountsBlockingSync(
   const remaining = [...accountIds].filter((id) => !mappedSet.has(id));
   if (remaining.length === 0) return { data: [], error: null };
 
+  // Only this company's chart: a parked operation can name an account the
+  // company cannot map (one copied from another company), and the caller may
+  // see other groups' accounts. Listing it offered a mapping the save refuses.
+  const company = await client
+    .from("company")
+    .select("companyGroupId")
+    .eq("id", args.companyId)
+    .single();
+  if (company.error) return { data: null, error: company.error.message };
+  if (!company.data.companyGroupId) return { data: [], error: null };
+
   const accounts = await client
     .from("account")
     .select("id, number, name")
+    .eq("companyGroupId", company.data.companyGroupId)
     .in("id", remaining)
     .order("number", { ascending: true });
   if (accounts.error) return { data: null, error: accounts.error.message };
@@ -845,6 +857,54 @@ export async function skipOperation(
     completedAt: now,
     updatedAt: now
   });
+}
+
+/** The record an operation syncs: at most one live (Pending or In Flight) row each. */
+type SyncRecordKey = {
+  integration: string;
+  entityType: string;
+  entityId: string;
+  direction: string;
+};
+
+const syncRecordKey = (operation: SyncRecordKey) =>
+  [
+    operation.integration,
+    operation.entityType,
+    operation.entityId,
+    operation.direction
+  ].join("|");
+
+/**
+ * Which selected operations a retry moves back to Pending. A record has at
+ * most one live row (`accountingSyncOperation_live_uq`), so one already
+ * queued is not queued again, and of several selected rows for one record
+ * only the newest is. The rest are `alreadyQueued`: the record syncs anyway.
+ * A selected row that is itself live is in neither list: the status update
+ * refuses it with its own reason.
+ */
+export function planSyncOperationRetry(args: {
+  selected: Array<SyncRecordKey & { id: string; createdAt: string }>;
+  live: Array<SyncRecordKey & { id: string }>;
+}): { retry: string[]; alreadyQueued: string[] } {
+  const queued = new Set(args.live.map(syncRecordKey));
+  const liveIds = new Set(args.live.map((operation) => operation.id));
+  const newestFirst = [...args.selected].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  const retry: string[] = [];
+  const alreadyQueued: string[] = [];
+  for (const operation of newestFirst) {
+    if (liveIds.has(operation.id)) continue;
+    const key = syncRecordKey(operation);
+    if (queued.has(key)) {
+      alreadyQueued.push(operation.id);
+      continue;
+    }
+    queued.add(key);
+    retry.push(operation.id);
+  }
+  return { retry, alreadyQueued };
 }
 
 /**

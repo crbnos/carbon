@@ -122,7 +122,7 @@ sequenceDiagram
 
 ## Data Model Changes
 
-Migration `20261208170000_inspection-device-results.sql`:
+Migration `20261209020000_inspection-device-results.sql`:
 
 ```sql
 -- 5 step tables: procedureStep, methodOperationStep, quoteOperationStep,
@@ -166,7 +166,7 @@ CREATE TABLE "jobOperationStepResultFile" (
 -- unique: (resultId, captureId); (companyId, path)
 ```
 
-Both tables are read-only to employees of the company (authz manifest, `20261208222648_inspection-device-results-policies.sql`). Only the service writes them, through the system connection. No triggers.
+Both tables are read-only to employees of the company (authz manifest, `20261209020100_inspection-device-results-policies.sql`). Only the service writes them, through the system connection. No triggers.
 
 `inspectionSpec` shape (zod in `@carbon/utils/inspection-spec`):
 

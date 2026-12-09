@@ -637,8 +637,14 @@ export async function syncRampBillPayments(
     metadata.cardLiabilityAccountId
   );
 
+  // `successful`/`failed` are keyed by the Ramp payment, as the Sync Activity
+  // ledger is. Ramp's BILL_PAYMENT_SYNC is keyed by the BILL (a batch payment
+  // is one payment id shared by many bills), so each outcome is also fanned
+  // out to every bill it settles for the confirm.
   const successful: SyncItem[] = [];
   const failed: FailItem[] = [];
+  const confirmSuccessful: SyncItem[] = [];
+  const confirmFailed: FailItem[] = [];
   let reconfirmed = 0;
   const unconfigured = new Set<"bank" | "card">();
   const requestWarnings: FailItem[] = [];
@@ -662,7 +668,6 @@ export async function syncRampBillPayments(
     const pending: RampBill[] = [];
     for await (const page of ramp.listBills({
       sync_ready: true,
-      // TODO(task-1): confirm the BILL_SYNCED sync_status string.
       sync_status: "BILL_SYNCED"
     })) {
       for (const bill of page as RampBill[]) {
@@ -714,6 +719,8 @@ export async function syncRampBillPayments(
 
     for (const group of groups) {
       const [{ bill, request }] = group as [RampPaidBill];
+      const perBill = <T extends { id: string }>(item: T) =>
+        group.map((member) => ({ ...item, id: member.bill.id }));
       const payment = bill.payment!;
       // Already in Carbon: confirm again without staging or posting. A batch
       // always re-checks that its payment settles every bill.
@@ -729,6 +736,7 @@ export async function syncRampBillPayments(
         });
       if (finished) {
         successful.push(finished);
+        confirmSuccessful.push(...perBill(finished));
         reconfirmed += 1;
         continue;
       }
@@ -745,13 +753,14 @@ export async function syncRampBillPayments(
       };
       if (warning) requestWarnings.push(warning);
       if (warnings) requestWarnings.push(...warnings);
-      if ("ok" in outcome) {
-        successful.push(outcome.ok);
-      } else if ("skip" in outcome) {
-        successful.push(outcome.skip);
-        reconfirmed += 1;
+      if ("ok" in outcome || "skip" in outcome) {
+        const item = "ok" in outcome ? outcome.ok : outcome.skip;
+        if ("skip" in outcome) reconfirmed += 1;
+        successful.push(item);
+        confirmSuccessful.push(...perBill(item));
       } else {
         failed.push(outcome.fail);
+        confirmFailed.push(...perBill(outcome.fail));
       }
     }
   } catch (familyError) {
@@ -774,8 +783,8 @@ export async function syncRampBillPayments(
   try {
     await confirmSyncs(client, companyId, {
       syncType: "BILL_PAYMENT_SYNC",
-      successful,
-      failed
+      successful: confirmSuccessful,
+      failed: confirmFailed
     });
   } catch (confirmError) {
     logger.error("Ramp bill payment sync confirm failed", {

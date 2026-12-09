@@ -933,6 +933,7 @@ export const Constants = {
         "Purchase Invoice Post",
         "Purchase Order Finalize"
       ],
+      purchaseRequisitionStatus: ["Open", "Dismissed", "Cancelled"],
       purchaseReturnOrderStatus: ["Draft", "To Ship", "Completed", "Cancelled"],
       purchasingRfqStatus: ["Draft", "Requested", "Closed"],
       qualityDocumentStatus: ["Draft", "Active", "Archived"],

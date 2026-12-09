@@ -409,6 +409,90 @@ describe("what Ramp sends back", () => {
     expect(Number(invoice.balance)).toBe(750);
   });
 
+  test("confirms a payment to Ramp by its bill, and confirms the rest when Ramp cannot find one", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const first = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    const second = await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+    api.bills = [f.paidBill(first.id, 10000), f.paidBill(second.id, 20000)];
+    const stale = `bill-${first.id}`;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const body = url.endsWith("/developer/v1/accounting/syncs")
+        ? (JSON.parse(String(init?.body)) as {
+            successful_syncs?: { id: string }[];
+          })
+        : undefined;
+      if (body?.successful_syncs?.some((item) => item.id === stale)) {
+        await api.fetch(input, init);
+        return Response.json(
+          {
+            error_v2: {
+              error_code: "DEVELOPER_7002",
+              message: `Cannot find the following sync objects: ['${stale}']`
+            }
+          },
+          { status: 404 }
+        );
+      }
+      return api.fetch(input, init);
+    });
+
+    const result = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(result.confirmError).toBeUndefined();
+    const { paymentId } = await f.status(second.id);
+    const payments = api
+      .confirmations()
+      .filter((body) => body.sync_type === "BILL_PAYMENT_SYNC");
+    expect(payments.map((body) => body.successful_syncs)).toEqual([
+      expect.arrayContaining([
+        expect.objectContaining({ id: stale }),
+        expect.objectContaining({ id: `bill-${second.id}` })
+      ]),
+      [
+        expect.objectContaining({
+          id: `bill-${second.id}`,
+          reference_id: paymentId
+        })
+      ]
+    ]);
+  });
+
+  test("reports a batch payment it cannot record against every bill it paid", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    // Both requests pay one invoice, which a batch refuses.
+    const first = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    const second = await f.request({ purchaseInvoiceId: f.invoiceId }, 200);
+    const batch = (bill: RampBill): RampBill => ({
+      ...bill,
+      payment: {
+        ...bill.payment!,
+        id: "payment-batch",
+        amount: { amount: 30000, currency_code: "USD" }
+      }
+    });
+    api.bills = [
+      batch(f.paidBill(first.id, 10000)),
+      batch(f.paidBill(second.id, 20000))
+    ];
+
+    const result = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(result).toMatchObject({ created: 0, failed: 1 });
+    const [confirm] = api
+      .confirmations()
+      .filter((body) => body.sync_type === "BILL_PAYMENT_SYNC");
+    expect(confirm?.failed_syncs?.map((item) => item.id).sort()).toEqual(
+      [`bill-${first.id}`, `bill-${second.id}`].sort()
+    );
+  });
+
   test("returns the request to Planned when its payment is voided", async ({
     db,
     client
