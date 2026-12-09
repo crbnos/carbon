@@ -20,6 +20,7 @@ import {
   getJob,
   getJobFiles,
   getJobMakeMethod,
+  getMethodVersion,
   getJobMaterialsByOperationId,
   getJobOperationById,
   getJobOperationForCompany,
@@ -158,6 +159,7 @@ export async function loadStepScreen(
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     procedure,
     tools,
     ncrs,
@@ -191,6 +193,9 @@ export async function loadStepScreen(
     ),
     unitsPromise,
     makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     procedurePromise,
     getToolsByOperationId(serviceRole, operationId),
     getNcrsByJobOperationId(serviceRole, operationId),
@@ -423,6 +428,7 @@ export async function loadStepScreen(
     procedure,
     tools: tools.data ?? [],
     ncrs: ncrs.data ?? [],
+    methodVersion,
     requiresSerialTracking:
       jobMakeMethod?.data?.requiresSerialTracking ?? false,
     requiresBatchTracking: jobMakeMethod?.data?.requiresBatchTracking ?? false,

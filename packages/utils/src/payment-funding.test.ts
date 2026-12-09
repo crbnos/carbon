@@ -156,6 +156,36 @@ it("payment132 applies110 and retains22 document /20 base from current cash", ()
   ]);
 });
 
+it("a 50.83 payment closes a 50.8333 payable and keeps the 0.0033 on its settlement, none on account", () => {
+  // Lines of 30.00 and 20.8333 book payables at 50.8333; the invoice shows
+  // 50.83. Paying 50.83 closes it, so the settlement releases the whole
+  // carrying value. The aging reads cash back as applied − FX (AP).
+  const result = allocate(
+    source("current", 50.83),
+    [request("invoice", 50.83, 1, { remainingBase: 50.8333 })],
+    { isAR: false }
+  );
+  expect(result).toEqual({
+    applications: [
+      {
+        targetId: "invoice",
+        sourcePaymentId: null,
+        sourceAmount: 50.83,
+        sourceExchangeRate: 1,
+        targetExchangeRate: 1,
+        appliedAmount: 50.8333,
+        discountAmount: 0,
+        writeOffAmount: 0,
+        fxGainLossAmount: 0.0033
+      }
+    ],
+    newOnAccountDocument: 0,
+    sourceRemainders: [
+      { paymentId: "current", remainingDocument: 0, remainingBase: 0 }
+    ]
+  });
+});
+
 it("two invoices at1.10 and1.20 funded by230 at1.15 reconcile to zero net FX", () => {
   const result = allocate(source("current", 230, 1.15), [
     request("a", 110, 1.1),

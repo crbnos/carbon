@@ -1177,6 +1177,8 @@ export const manifest = {
   oauthClient: serviceOnly(),
   oauthCode: serviceOnly(),
   oauthToken: serviceOnly(),
+  // The MES idle check's heartbeats: written and read by the server only.
+  operatorActivity: serviceOnly(),
   // Quotes owns it, but a new RFQ and a new sales order each insert their
   // opportunity as the caller.
   opportunity: company({
@@ -1404,6 +1406,9 @@ export const manifest = {
     select: viaParent("purchaseOrderId", "purchaseOrder", "view"),
     insert: viaParent("purchaseOrderId", "purchaseOrder", "update")
   }),
+  // Every read and write goes through the purchasing operations, which gate the
+  // requester (any employee) and the buyer (Purchase Orders) apart.
+  purchaseRequisition: serviceOnly(),
   purchaseReturnOrder: company({ read: "employee" }),
   purchaseReturnOrderCreditLine: company({ read: "employee" }),
   purchaseReturnOrderLine: company({ read: "employee" }),

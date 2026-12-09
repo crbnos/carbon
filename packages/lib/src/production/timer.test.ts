@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  autoStartOperationTimer,
   endOperationTimer,
   startOperationTimer,
   type TimerDeps
@@ -550,5 +551,74 @@ describe("endOperationTimer", () => {
       eventId: "ev_1"
     });
     expect(ended.ok).toBe(true);
+  });
+});
+
+describe("autoStartOperationTimer", () => {
+  const autoStart = (fake: ReturnType<typeof fakeClient>) =>
+    autoStartOperationTimer(depsOf(fake).deps, {
+      companyId: "co",
+      employeeId: "operator",
+      jobOperationId: op
+    });
+  const times = { setupTime: 0, laborTime: 0, machineTime: 0 };
+
+  it.each([
+    [{ setupTime: 5, laborTime: 10 }, "Setup"],
+    [{ laborTime: 10 }, "Labor"],
+    [{}, "Labor"]
+  ])(
+    "starts the first planned type of an untouched operation (%o)",
+    async (planned, type) => {
+      const fake = floor({ operation: { ...times, ...planned } });
+      expect(await autoStart(fake)).toMatchObject({
+        ok: true,
+        started: true,
+        type
+      });
+      expect(eventWrites(fake)).toEqual([
+        expect.objectContaining({
+          op: "insert",
+          values: expect.objectContaining({ type, employeeId: "operator" })
+        })
+      ]);
+    }
+  );
+
+  it("starts nothing once anyone has clocked time on the operation", async () => {
+    const fake = floor({
+      operation: times,
+      extra: {
+        productionEvent: [
+          {
+            id: "ev_1",
+            jobOperationId: op,
+            companyId: "co",
+            employeeId: "someone"
+          }
+        ]
+      }
+    });
+    expect(await autoStart(fake)).toEqual({ ok: true, started: false });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it.each([
+    { status: "Done" },
+    { status: "Canceled" },
+    { jobOperationBatchId: "bat_1" }
+  ])("starts nothing for %o", async (operation) => {
+    const fake = floor({ operation: { ...times, ...operation } });
+    expect(await autoStart(fake)).toEqual({ ok: true, started: false });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it("refuses as a Start would on a job that is not released", async () => {
+    const fake = floor({ jobStatus: "Draft", operation: times });
+    expect(await autoStart(fake)).toMatchObject({
+      ok: false,
+      category: "rule"
+    });
+    expect(fake.writes()).toEqual([]);
   });
 });

@@ -34,6 +34,7 @@ import { z } from "zod";
  */
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
+import { runIsolatedCompanyStep } from "../integrations/accounting-auth-failure";
 import {
   type DrainSummary,
   drainSyncOperations,
@@ -253,10 +254,15 @@ export const syncFunction = inngest.createFunction(
       // Step 2: drain — claim Pending operations (including UI retries and
       // stale In Flight rows) and run the entity syncers. A throw re-runs
       // the step; claim/complete are idempotent so retries cannot
-      // duplicate work.
-      const drainSummary = (await step.run(
-        `drain-${companyId}-${provider}`,
-        async () => {
+      // duplicate work. Isolated, so one integration's rate limit or dead
+      // grant never stops the drains after it; the crons count a dead grant.
+      const drained = await runIsolatedCompanyStep<DrainSummary>({
+        step,
+        client,
+        id: `drain-${companyId}-${provider}`,
+        target: { companyId, providerId: provider },
+        countAuthFailure: false,
+        fn: async () => {
           const resolved = await resolveSyncProvider(
             client,
             companyId,
@@ -280,7 +286,9 @@ export const syncFunction = inngest.createFunction(
             integrationMetadata: resolved.metadata
           });
         }
-      )) as DrainSummary;
+      });
+      if (!("groups" in drained)) continue;
+      const drainSummary = drained;
 
       for (const group of drainSummary.groups) {
         logger.info("Sync result", {

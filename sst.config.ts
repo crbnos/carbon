@@ -276,6 +276,27 @@ export default $config({
               },
             },
           ],
+          // The Inngest callback (/api/inngest) carries the rendered HTML of
+          // every transactional email in its POST body. That trips
+          // CrossSiteScripting_BODY and is 403'd at the WAF before reaching the
+          // app, so the send-email function never runs and no mail goes out
+          // (invites included) with nothing in the app logs. Skip the managed
+          // group for this path only — it is authenticated by the Inngest
+          // signing key (unsigned calls get a 401 from the app), and the
+          // rate-limit rule above still applies.
+          scopeDownStatement: {
+            notStatement: {
+              statements: [
+                {
+                  regexMatchStatement: {
+                    regexString: "^/api/inngest",
+                    fieldToMatch: { uriPath: {} },
+                    textTransformations: [{ priority: 0, type: "NONE" }],
+                  },
+                },
+              ],
+            },
+          },
         },
       },
       priority: 2,

@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# 链接} other {# 链接}}"
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# 项需要处理} other {# 项需要处理}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# 份未结请购单} other {# 份未结请购单}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# 道工序无工时定额} other {# 道工序无工时定额}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {已复制 # 个分配} other {已复制 # 个分配}}"
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {创建 # 个元素} other {创建 # 个元素}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {忽略 # 份请购单} other {忽略 # 份请购单}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -830,34 +838,17 @@ msgstr "{0}/{1} 已查看"
 msgid "{0}/h"
 msgstr "{0}/小时"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}天"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}天提前"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0} 天在其他地方"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}天延迟"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}天假"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 空闲"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h 需要"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -1064,8 +1055,14 @@ msgstr "{days}天"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "在其他部门 {daysElsewhere} 天"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "距 {due} 还有 {daysLeft, plural, one {# 天} other {# 天}}"
+
+msgid "{daysOff}d off"
+msgstr "休假 {daysOff} 天"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}将其发布到您的分类账，因此Carbon不会推送它。您保存的选择将被保留，以防情况发生变化。"
@@ -1116,6 +1113,9 @@ msgstr "{fieldLabel} 十六进制值"
 msgid "{foundHere} found here"
 msgstr "在此找到 {foundHere}"
 
+msgid "{freeHours}h free"
+msgstr "空闲 {freeHours} 小时"
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1131,6 +1131,12 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# 组} other {# 组}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# 份请购单已处理} other {# 份请购单已处理}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, one {# 人} other {# 人}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {还有 # 条记录。} other {还有 # 条记录。}}"
@@ -1260,11 +1266,17 @@ msgstr "{name} 在 {day}"
 msgid "{name} path"
 msgstr "{name}路径"
 
+msgid "{name} removed for the week"
+msgstr "{name} 已从本周移除"
+
 msgid "{name} replaced"
 msgstr "{name} 已替换"
 
 msgid "{name} returns!"
 msgstr "{name}回来了！"
+
+msgid "{name} unassigned"
+msgstr "已取消 {name} 的分配"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1352,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期间} other {期间}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {# 人天} other {# 人天}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {已放置 # 名符合条件的人员，已高亮显示} other {已放置 # 名符合条件的人员，已高亮显示}}"
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -1427,6 +1445,12 @@ msgstr "{serialLabel} 在 Carbon 中无记录的零件。请改用该物料的�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
+
+msgid "{staffed}h staffed"
+msgstr "已排班 {staffed} 小时"
+
+msgid "{staffedHours}h staffed"
+msgstr "已排班 {staffedHours} 小时"
 
 msgid "{stale} changed since the page loaded"
 msgstr "自加载页面以来已更改 {stale}"
@@ -1557,6 +1581,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} 更多"
+
+msgid "+{quantity} on order"
+msgstr "已订购 +{quantity}"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
@@ -2442,6 +2469,9 @@ msgstr "已下达工单上的工艺路线步骤，工单对工序的自有副本
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "运行在期间锁定时或通过\"运行期间\"开始。每次运行都计算实际费率、负担项目并对成本加成行的负担计费。"
 
+msgid "A running timer runs until the operator stops it."
+msgstr "计时器会一直运行，直到操作员将其停止。"
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "一份销售文件，根据协议向客户收取服务物料费用：包括一次性费用和循环费用，按计划排程从确认到结束或取消期间开票。"
 
@@ -3236,6 +3266,9 @@ msgstr "添加步骤"
 msgid "Add a step or question"
 msgstr "添加步骤或问题"
 
+msgid "Add a supplier part"
+msgstr "添加供应商零件"
+
 msgid "Add Ability"
 msgstr "添加能力"
 
@@ -3661,6 +3694,9 @@ msgstr "添加至"
 msgid "Add to batch"
 msgstr "添加到生产批次"
 
+msgid "Add to PO"
+msgstr "添加到采购订单"
+
 msgid "Add to stock for future use"
 msgstr "添加到库存以供将来使用"
 
@@ -3742,6 +3778,9 @@ msgstr "地址行2"
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "为资产添加未曾计入的成本，例如未记录任何成本的工单的人工和材料。该成本将从其原支出账户计入资产：上年度的未分配利润或本年度的人工、材料费用。"
 
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "添加到 {draftPurchaseOrderReadableId}"
+
 msgid "Adds to an existing batch"
 msgstr "添加到现有生产批次"
 
@@ -3795,6 +3834,21 @@ msgstr "之后"
 
 msgid "After (calculation method)"
 msgstr "之后（计算方法）"
+
+msgid "After 1 hour"
+msgstr "1 小时后"
+
+msgid "After 10 minutes"
+msgstr "10 分钟后"
+
+msgid "After 15 minutes"
+msgstr "15 分钟后"
+
+msgid "After 30 minutes"
+msgstr "30 分钟后"
+
+msgid "After 5 minutes"
+msgstr "5 分钟后"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "质量部门放行后，重新打开工单，将该件产品入库。"
@@ -3901,6 +3955,9 @@ msgstr "所有项目"
 
 msgid "All Items"
 msgstr "所有物料"
+
+msgid "All locations"
+msgstr "所有地点"
 
 msgid "All Locations"
 msgstr "所有位置"
@@ -5313,6 +5370,9 @@ msgstr "升序"
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "请求具有{0}权限的管理员添加第一个{1}。"
 
+msgid "Ask whether the operator is still working after"
+msgstr "超过以下时长后询问操作员是否仍在工作"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "向折旧查询本期的新运行现在会折旧什么，并检查本期结束的草稿运行。创建运行并过账，以便本期具有其折旧费用和累计折旧。如果本期不适用折旧，请跳过并说明理由。"
 
@@ -5412,11 +5472,23 @@ msgstr "资产"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "某一日期的资产、负债和所有者权益"
 
+msgid "Assign"
+msgstr "分配"
+
+msgid "Assign {employee} to…"
+msgstr "将 {employee} 分配到…"
+
+msgid "Assign {name}'s week to…"
+msgstr "将 {name} 的本周安排分配到…"
+
 msgid "Assign a Batch"
 msgstr "分配生产批次"
 
 msgid "Assign Batch"
 msgstr "分配生产批次"
+
+msgid "Assign for the week"
+msgstr "分配本周安排"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "将未被加载工序认领的机器工时分配给正确的工单，或将其放弃。"
@@ -5483,6 +5555,9 @@ msgstr "假设"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "每小时 {billRate}（工单的账单费率）"
+
+msgid "at {elsewhereStationNames}"
+msgstr "在 {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "在 {locationName}"
@@ -5623,7 +5698,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "自动创建{dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "自动创建工单"
 
 msgid "Auto-generated QR Code"
 msgstr "自动生成的二维码"
@@ -5691,6 +5766,9 @@ msgstr "可用的操作（点击添加）"
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "在{0}之后可用"
+
+msgid "Available all week"
+msgstr "全周可用"
 
 msgid "Available hours"
 msgstr "可用小时数"
@@ -6314,6 +6392,9 @@ msgstr "与 Carbon 预约通话"
 
 msgid "Book Depreciation"
 msgstr "账面折旧"
+
+msgid "Booked in other departments"
+msgstr "已在其他部门排班"
 
 msgid "Books lock date (manual)"
 msgstr "账册锁定日期（手动）"
@@ -7131,6 +7212,9 @@ msgstr "更改状态"
 
 msgid "Change status of {taskName}"
 msgstr "更改{taskName}的状态"
+
+msgid "Change supplier"
+msgstr "更换供应商"
 
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "更改物料类型（例如零件、原材料、刀具等）"
@@ -8561,8 +8645,8 @@ msgstr "控制物料编号（零件、原料、耗材、工具和服务）是否
 msgid "Controller, Accountant"
 msgstr "控制器，会计"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "控制计划如何处理已停用物料：先消耗在切换到后继物料前用尽现有库存，优先使用新品立即将新需求重定向到后继物料，仅库存仅保留最小服务储备，无库存将物料从计划中完全删除。"
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "控制计划如何处理停产物料：先消耗会在切换到后继物料之前耗尽现有库存；优先新物料会在后继物料生效后，将新需求改由后继物料满足；仅库存会将新需求改由后继物料满足，并为旧物料保留最低服务储备量；无库存则将该物料完全移出计划。"
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "控制已下达（生产）修订版的物料清单和工序清单是否可以在变更单之外进行编辑。"
@@ -9339,7 +9423,7 @@ msgid "Create and approve purchase orders"
 msgstr "创建并审批采购订单"
 
 msgid "Create and release"
-msgstr ""
+msgstr "创建并下达"
 
 msgid "Create audit trail entries"
 msgstr "创建审计跟踪条目"
@@ -9404,11 +9488,17 @@ msgstr "创建操作员"
 msgid "Create picking lists on release"
 msgstr "下达时创建拣货单"
 
+msgid "Create PO"
+msgstr "创建采购订单"
+
 msgid "Create PO Line"
 msgstr "创建采购订单行"
 
 msgid "Create PO Revision"
 msgstr "创建采购订单修订版本"
+
+msgid "Create POs"
+msgstr "批量创建采购订单"
 
 msgid "Create Production Event"
 msgstr "创建生产事件"
@@ -9494,7 +9584,7 @@ msgid "Created By"
 msgstr "由...创建"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "由 MRP 创建"
 
 msgid "Created change notice action"
 msgstr "已创建变更通知操作"
@@ -10261,6 +10351,9 @@ msgstr "天数"
 msgid "Days After Entry"
 msgstr "输入后的天数"
 
+msgid "Days at this station this week"
+msgstr "本周在此工位的天数"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "在租赁的通知或结束日期前多少天提醒其负责人。"
 
@@ -10275,6 +10368,9 @@ msgstr "从订购零件到库存可用的天数；计划偏移按此向后推移
 
 msgid "Days Off"
 msgstr "休息日"
+
+msgid "Days off this week"
+msgstr "本周休假天数"
 
 msgid "Days Past Due"
 msgstr "逾期天数"
@@ -11729,9 +11825,6 @@ msgstr "拖动步骤到此处以单独构建它们。"
 msgid "Drag the red waypoints in the viewer"
 msgstr "在查看器中拖动红色路点"
 
-msgid "Drag to assign"
-msgstr "拖动以分配"
-
 msgid "Drag to place on drawing"
 msgstr "拖动以在图纸上放置"
 
@@ -12317,6 +12410,12 @@ msgstr "编辑组"
 
 msgid "Edit Holiday"
 msgstr "编辑假期"
+
+msgid "Edit hours or split the day…"
+msgstr "编辑工时或拆分当天…"
+
+msgid "Edit hours…"
+msgstr "编辑工时…"
 
 msgid "Edit Inspection Plan"
 msgstr "编辑检验计划"
@@ -13344,6 +13443,9 @@ msgstr "每件都有费率。"
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "符合列表筛选条件的每个用户。本操作不适用的用户将被跳过。"
+
+msgid "Everyone is assigned"
+msgstr "所有人员均已分配"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "每个人在打开此公司之前都必须设置身份验证器应用程序。"
@@ -14516,6 +14618,9 @@ msgstr "例如：站点或下单人"
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
 
+msgid "For job {jobReadableId}"
+msgstr "用于工单 {jobReadableId}"
+
 msgid "Force delete"
 msgstr "强制删除"
 
@@ -15596,6 +15701,9 @@ msgstr "实际拣货了多少件？"
 msgid "How many, and the rate each one bills."
 msgstr "数量及每个的计费费率。"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "MRP 如何为补货策略为固定再订货量或最大数量的物料制定计划。"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "客户多久开票一次，从何时开始。下面的发票遵循"
 
@@ -15751,6 +15859,18 @@ msgstr "身份提供商 (IdP)"
 
 msgid "Idle"
 msgstr "空闲"
+
+msgid "Idle check disabled"
+msgstr "已禁用空闲检查"
+
+msgid "Idle check enabled"
+msgstr "已启用空闲检查"
+
+msgid "Idle timers are stopped"
+msgstr "空闲计时器已停止"
+
+msgid "Idle timers keep running"
+msgstr "空闲计时器继续运行"
 
 msgid "IdP Metadata URL"
 msgstr "IdP 元数据 URL"
@@ -17095,7 +17215,7 @@ msgid "Jobs in Production"
 msgstr "生产中的工单"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "此处由 MRP 根据建议为该物料生成的工单。“创建并下达”还会将这些工单下达到车间。"
 
 msgid "Jobs Required"
 msgstr "所需工单"
@@ -18359,7 +18479,7 @@ msgid "Made"
 msgstr "已生产"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "由 MRP 生成"
 
 msgid "Made parts are left off picking lists"
 msgstr "自制零件不列入拣货单"
@@ -19103,6 +19223,9 @@ msgstr "最小 {minimumBatchQuantity} — 未达到"
 msgid "Min Qty"
 msgstr "最小数量"
 
+msgid "Min. order {minimum}"
+msgstr "最小订购量 {minimum}"
+
 msgid "Minimum"
 msgstr "最小值"
 
@@ -19322,6 +19445,9 @@ msgstr "更多选项"
 msgid "More options for {0}"
 msgstr "{0} 的更多选项"
 
+msgid "More options for {part}"
+msgstr "{part} 的更多选项"
+
 msgid "More options for {readableId}"
 msgstr "{readableId} 的更多选项"
 
@@ -19360,6 +19486,9 @@ msgstr "移动 {0}"
 msgid "Move {accountName}"
 msgstr "移动 {accountName}"
 
+msgid "Move {employee} to…"
+msgstr "将 {employee} 移动到…"
+
 msgid "Move {itemName} down"
 msgstr "将{itemName}下移"
 
@@ -19371,6 +19500,9 @@ msgstr "将{itemName}上移"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "在{listLabel}中将{itemName}上移"
+
+msgid "Move {name}'s week to…"
+msgstr "将 {name} 的本周安排移动到…"
 
 msgid "Move back to Planned"
 msgstr "退回至已计划"
@@ -19430,6 +19562,9 @@ msgstr "移动至…"
 msgid "Move up"
 msgstr "上移"
 
+msgid "Move week to…"
+msgstr "将本周安排移动到…"
+
 msgid "Moved"
 msgstr "已移动"
 
@@ -19438,11 +19573,11 @@ msgstr "已移动"
 msgid "Moved {0} to {1} bucket"
 msgstr "已将 {0} 移至 {1} 存储桶"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "将 {employeeName} 移至 {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr "已将 {employee} 移动到 {station}"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "将 {employeeName} 的周移至 {targetName}"
+msgid "Moved {employee}'s week to {station}"
+msgstr "已将 {employee} 的本周安排移动到 {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "已将{itemName}移至位置{newPosition}"
@@ -19468,6 +19603,9 @@ msgstr "移动"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "移动{0}已取消"
+
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "现有库存的移动平均成本。收货、采购发票和工单完工会更新它。"
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -19523,6 +19661,9 @@ msgstr "相互同意不允许的"
 
 msgid "My Documents"
 msgstr "我的文档"
+
+msgid "My Requisitions"
+msgstr "我的请购单"
 
 msgid "My Saved View"
 msgstr "我的保存视图"
@@ -19594,11 +19735,17 @@ msgstr "需要日期"
 msgid "Needed {0}"
 msgstr "需要{0}"
 
+msgid "Needed By"
+msgstr "需求日期"
+
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "需要的是排程在该工作站该天安排的换型和人工小时数，除以 {personDayHours} 小时并向上舍入 — 您过滤的班次，或该地点最常见的班次长度。选择班次后，仅计算在该班次内安排的小时数。机器工时不需要人员，没有照明的工作站也不需要，除非其工艺需要有资质的操作员。"
 
 msgid "Needed when the date is before the entry window"
 msgstr "当日期在输入窗口之前时需要"
+
+msgid "Needs {abilities}"
+msgstr "需要 {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "需要业务或合作伙伴计划。"
@@ -19951,6 +20098,9 @@ msgstr "新拣货单"
 msgid "New Planning Group"
 msgstr "新计划组"
 
+msgid "New PO"
+msgstr "新建采购订单"
+
 msgid "New Pool"
 msgstr "新池"
 
@@ -20007,6 +20157,9 @@ msgstr "新建租赁协议"
 
 msgid "New Request"
 msgstr "新请求"
+
+msgid "New Requisition"
+msgstr "新建请购单"
 
 msgid "New Revision"
 msgstr "新修订版"
@@ -20869,11 +21022,8 @@ msgstr "没有备注"
 msgid "No notes were given."
 msgstr "未提供备注。"
 
-msgid "No one assigned"
-msgstr "没有人员配备"
-
-msgid "No one to assign"
-msgstr "没有人员可分配"
+msgid "No one to assign matches"
+msgstr "没有可分配的匹配人员"
 
 msgid "No open change requests"
 msgstr "没有未结的变更请求"
@@ -20904,6 +21054,9 @@ msgstr "没有未结工序"
 
 msgid "No open orders for this item are available to link."
 msgstr "此物料没有未结订单可供链接。"
+
+msgid "No open purchase requisitions"
+msgstr "没有未结的采购请购单"
 
 msgid "No open reimbursements"
 msgstr "没有未结报销单"
@@ -21266,6 +21419,9 @@ msgstr "没有存储单元或追踪号与之匹配。"
 msgid "No Supplier"
 msgstr "无供应商"
 
+msgid "No supplier found."
+msgstr "未找到供应商。"
+
 msgid "No supplier parts have been added yet."
 msgstr "尚未添加供应商零件。"
 
@@ -21417,6 +21573,15 @@ msgstr "没有人有资质执行 {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
+msgid "Nobody staffed"
+msgstr "无人排班"
+
+msgid "Nobody this week"
+msgstr "本周无人排班"
+
+msgid "Nobody yet"
+msgstr "暂无人员"
+
 msgid "Nobody yet."
 msgstr "暂无。"
 
@@ -21552,6 +21717,9 @@ msgstr "不在页面上"
 msgid "Not posted"
 msgstr "未过账"
 
+msgid "Not qualified"
+msgstr "不具备资质"
+
 msgid "Not Qualified"
 msgstr "未合格"
 
@@ -21614,6 +21782,9 @@ msgstr "还未"
 
 msgid "Note"
 msgstr "备注"
+
+msgid "Note: {note}"
+msgstr "备注：{note}"
 
 msgid "Notes"
 msgstr "备注"
@@ -22140,6 +22311,9 @@ msgstr "仅具有序列号且已作为固定资产资本化的件才能出租。
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "仅绘制最近 {RUN_LIMIT} 次运行。"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "只有再订货点和最高库存量会订购新的供应。销售订单、工单物料和父物料的需求会显示，但不参与计划。拥有独立项目库存的项目，其需求仍参与计划。"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "只有这些员工可以在DCAA工时记录中向项目计工时。"
 
@@ -22230,6 +22404,9 @@ msgstr "打开 {0} 详情"
 
 msgid "Open {appName} accounts"
 msgstr "打开{appName}账户"
+
+msgid "Open {poNumber}"
+msgstr "打开 {poNumber}"
 
 msgid "Open a change notice"
 msgstr "打开变更通知"
@@ -22354,6 +22531,9 @@ msgstr "打开 NCR"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "打开一个以更改审核者批准后才能应用的草稿中的计划。"
+
+msgid "Open orders"
+msgstr "未结订单"
 
 msgid "Open Orders"
 msgstr "未结订单"
@@ -22698,6 +22878,9 @@ msgstr "订单总计"
 
 msgid "Ordered"
 msgstr "已订购"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "已向 {names} 订购 {count, plural, one {# 份请购单} other {# 份请购单}}"
 
 msgid "Ordered Quantity"
 msgstr "订购数量"
@@ -23121,6 +23304,12 @@ msgstr "部分通过"
 
 msgid "Partially Returned"
 msgstr "部分已退回"
+
+msgid "Partly assigned"
+msgstr "部分已分配"
+
+msgid "Partly booked in other departments"
+msgstr "部分时段已被其他部门占用"
 
 msgid "Partly Recognized"
 msgstr "部分已确认"
@@ -23724,6 +23913,12 @@ msgstr "计划"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "通过按物料和地点投影需求进行超前规划，然后将其直接送入MRP和排程。"
 
+msgid "Plan from stock levels and demand"
+msgstr "按库存水平和需求计划"
+
+msgid "Plan from stock levels only"
+msgstr "仅按库存水平计划"
+
 msgid "Plan lock"
 msgstr "计划锁定"
 
@@ -23732,6 +23927,9 @@ msgstr "检验计划名称"
 
 msgid "Plan order"
 msgstr "计划订单"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "再订货点物料仅按库存水平计划"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "将多个项目作为一个计划，为所有项目一次购买，并查看每个订单对应的项目。"
@@ -24077,6 +24275,9 @@ msgstr "根据车间排程预测提前期"
 msgid "Predicting lead time…"
 msgstr "正在预测提前期…"
 
+msgid "Preferred"
+msgstr "首选"
+
 msgid "Preferred Supplier"
 msgstr "首选供应商"
 
@@ -24127,6 +24328,9 @@ msgstr "在任意页面上按 ? 打开此列表。在字段中输入时快捷键
 
 msgid "Press '/' for commands"
 msgstr "按 '/' 查看命令"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "按“/”使用命令，或输入 {mentionChar} 提及零件"
 
 msgid "Prev"
 msgstr "上一页"
@@ -26221,6 +26425,9 @@ msgstr "移除筛选{filterName}: {valueLabel}"
 msgid "Remove Filters"
 msgstr "移除筛选"
 
+msgid "Remove for the week"
+msgstr "本周移除"
+
 msgid "Remove from batch"
 msgstr "从批次中移除"
 
@@ -26473,6 +26680,15 @@ msgstr "重新订购数量"
 msgid "Reorder Quantity:"
 msgstr "重新订购数量："
 
+msgid "Reorder-Point Items"
+msgstr "再订货点物料"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "再订货点物料仅按库存水平计划"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "再订货点物料按其需求计划"
+
 msgid "Reordering"
 msgstr "补货"
 
@@ -26618,6 +26834,12 @@ msgstr "请求强制删除"
 
 msgid "Request marked paid"
 msgstr "请求已标记为已付款"
+
+msgid "Request purchase"
+msgstr "申请采购"
+
+msgid "Request Purchase"
+msgstr "申请采购"
 
 msgid "Request Quote"
 msgstr "请求报价"
@@ -26769,6 +26991,9 @@ msgstr "需要维修"
 
 msgid "Requires staffing"
 msgstr "需要人工配置"
+
+msgid "Requisitions"
+msgstr "请购单"
 
 msgid "Reschedule from today"
 msgstr "从今天起重新安排"
@@ -27747,6 +27972,9 @@ msgstr "销售订单"
 msgid "Sales Orders"
 msgstr "销售订单"
 
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "销售订单、工单物料以及父级物料的需求会减少库存，再订货点则会触发更多订购。"
+
 msgid "Sales Person"
 msgstr "销售人员"
 
@@ -28282,6 +28510,9 @@ msgstr "搜索或创建..."
 msgid "Search parts..."
 msgstr "搜索零件..."
 
+msgid "Search people or skills"
+msgstr "搜索人员或技能"
+
 msgid "Search processes..."
 msgstr "搜索流程..."
 
@@ -28776,6 +29007,9 @@ msgstr "发送订单确认"
 
 msgid "Send Reminder"
 msgstr "发送提醒"
+
+msgid "Send Requisition"
+msgstr "发送请购单"
 
 msgid "Send RFQ to Suppliers"
 msgstr "向供应商发送询价单"
@@ -29495,6 +29729,9 @@ msgstr "缺货"
 msgid "short {0}"
 msgstr "短缺 {0}"
 
+msgid "Short {shortBy}h"
+msgstr "缺 {shortBy} 小时"
+
 msgid "Short Description"
 msgstr "简短描述"
 
@@ -29530,6 +29767,9 @@ msgstr "显示{0}个更多"
 
 msgid "Show {count} results"
 msgstr "显示 {count} 条结果"
+
+msgid "Show {hidden} more"
+msgstr "再显示 {hidden} 项"
 
 msgid "Show {label}"
 msgstr "显示 {label}"
@@ -29582,6 +29822,9 @@ msgstr "显示图纸"
 
 msgid "Show Durations"
 msgstr "显示时长"
+
+msgid "Show fewer"
+msgstr "收起"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "在 BoM 浏览器行中显示物料 ID"
@@ -29651,6 +29894,9 @@ msgstr "显示 {shown} / {total}，截至 {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "显示货币：{parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "仅显示最早需要的 {limit} 项。请订购或忽略部分申请以查看其余项。"
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "仅显示前 {limit} 行。请搜索或筛选以查看其余行。"
@@ -29886,6 +30132,9 @@ msgstr "解决方案工程师"
 
 msgid "Some balances have no Carbon account"
 msgstr "某些余额没有 Carbon 账户"
+
+msgid "Some days off"
+msgstr "部分日期休假"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "某些输入具有另一个单位并被排除"
@@ -30211,6 +30460,9 @@ msgstr "州"
 
 msgid "Station"
 msgstr "工作站"
+
+msgid "Stations"
+msgstr "工位"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34078,6 +34330,9 @@ msgstr "至 {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "已发送至 {sentTo}，{sentDate}"
 
+msgid "To assign"
+msgstr "待分配"
+
 msgid "To date"
 msgstr "截止日期"
 
@@ -34746,6 +35001,9 @@ msgstr "未分配现金作为此文件的预收款持有。"
 msgid "Unapproved Supplier"
 msgstr "未批准的供应商"
 
+msgid "Unassign"
+msgstr "取消分配"
+
 msgid "Unassign rule"
 msgstr "取消分配规则"
 
@@ -34811,6 +35069,9 @@ msgstr "仍待支付的未折现支付额，按会计年度列示，扣除剩余
 
 msgid "Undo"
 msgstr "撤销"
+
+msgid "Undone"
+msgstr "未完成"
 
 msgid "Unfirm"
 msgstr "取消确认"
@@ -34932,8 +35193,8 @@ msgstr "在操作中报告为无法恢复的单位,带有原因 — 返工的替
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "抽样不合格的单元仍为已拒绝。其他所有单元，包括从未抽样的单元，均可上架。"
 
-msgid "Units this customer owns show here once registered."
-msgstr "此客户拥有的单位在已登记后显示在此处。"
+msgid "Units this customer bought or rents show here."
+msgstr "此处显示该客户已购买或正在租赁的各件产品。"
 
 msgid "Units with an open issue are now on hold"
 msgstr "有未关闭问题的单元现在会被搁置"
@@ -35875,6 +36136,9 @@ msgstr "查看收据"
 msgid "View Receivables"
 msgstr "查看应收款项"
 
+msgid "View Rental Agreement"
+msgstr "查看租赁合同"
+
 msgid "View replacement purchase order"
 msgstr "查看替换采购订单"
 
@@ -36193,8 +36457,8 @@ msgstr "周从周日开始。第1周是包含1月1日的那一周，因此跨年
 msgid "Weighted Average"
 msgstr "加权平均"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "上年加权平均成本在发票过账时计算"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "过去一年的加权平均采购成本。更新时间由采购设置决定。"
 
 msgid "Weighted-average discount rate"
 msgstr "加权平均折现率"
@@ -36496,6 +36760,9 @@ msgstr "当收货地点期望库存到达时；驱动目的地的 MRP 可用性�
 msgid "When the rental starts, and whether it has an end."
 msgstr "租赁何时开始，以及是否有结束日期。"
 
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "当操作员的计时器运行时，若车间应用长时间未被使用，系统会询问其是否仍在工作。一分钟内未作回应，其换型时间和人工工时将停止在最后一次输入处。若应用已关闭，计时将在几分钟后停止。"
+
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "供应商何时承诺交货;计划使用该日期进行入库库存到达预测。"
 
@@ -36787,6 +37054,9 @@ msgstr "该行被拒绝的原因;显示在可打印报价上,并为损益报告�
 msgid "Why this restore failed"
 msgstr "还原失败原因"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "为何不予订购？申请人会看到此说明。"
+
 msgid "Will remain as a comment line"
 msgstr "将保留为注释行"
 
@@ -36930,9 +37200,6 @@ msgstr "工作流运行"
 
 msgid "Workflows"
 msgstr "工作流"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "在 {elsewhereStationNames} 工作"
 
 msgid "Working sessions on configuration and data"
 msgstr "配置和数据工作会议"
@@ -37084,6 +37351,9 @@ msgstr "您有从 PDF 中提取的 {0} 行未映射到任何库存物料。"
 
 msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
+
+msgid "You haven't requested anything yet"
+msgstr "您还没有提交任何申请。"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"

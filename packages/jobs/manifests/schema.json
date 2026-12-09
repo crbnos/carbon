@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261208110000",
+  "schemaVersion": "20261209160104",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-08T09:09:34.446Z",
+  "exportedAt": "2026-12-09T18:57:04.455Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -527,7 +527,9 @@
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock",
+        "operationIdleTimeoutMinutes"
       ]
     },
     {
@@ -1717,6 +1719,11 @@
         "enabled",
         "updatedAt"
       ]
+    },
+    {
+      "name": "operatorActivity",
+      "rows": 0,
+      "columns": ["companyId", "employeeId", "lastActiveAt"]
     },
     {
       "name": "part",
@@ -7894,6 +7901,28 @@
         "updatedBy",
         "updatedAt",
         "taxCodeId"
+      ]
+    },
+    {
+      "name": "purchaseRequisition",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "locationId",
+        "itemId",
+        "quantity",
+        "neededBy",
+        "jobId",
+        "note",
+        "supplierId",
+        "status",
+        "purchaseOrderLineId",
+        "dismissedReason",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {

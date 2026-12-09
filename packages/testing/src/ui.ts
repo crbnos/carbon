@@ -364,10 +364,13 @@ async function openInApp(to: string): Promise<"loaded" | "reload"> {
     return "reload";
   const leaf = () => router.state.matches.at(-1)?.route.id;
   // Every navigation the router makes, to the same path too, is a new key:
-  // false when it went nowhere.
+  // false when it went nowhere. Each is drawn before the next starts
+  // (`flushSync`): the router draws a navigation as a React transition, which
+  // React drops when the next one overtakes it, so on a slow computer the
+  // home was never drawn and the page already open kept its dialog.
   const go = async (path: string) => {
     const { key } = router.state.location;
-    await router.navigate(path);
+    await router.navigate(path, { flushSync: true });
     return router.state.location.key !== key;
   };
   const from = leaf();

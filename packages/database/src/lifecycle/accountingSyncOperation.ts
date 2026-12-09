@@ -28,8 +28,9 @@ export const accountingSyncOperationStatus =
     moves: {
       // `SYNC_OPERATION_ALLOWED_TRANSITIONS` (Skip), plus the drain's claim.
       Pending: ["In Flight", "Skipped"],
-      // The drain: `completeOperation`, `failOperation`, `skipOperation`.
-      "In Flight": ["Completed", "Failed", "Warning", "Skipped"],
+      // The drain: `completeOperation`, `failOperation`, `skipOperation`, and
+      // `releaseOperations` when a rate limit or dead grant stops it.
+      "In Flight": ["Completed", "Failed", "Warning", "Skipped", "Pending"],
       // Re-send.
       Completed: ["Pending"],
       // Retry, Skip.
