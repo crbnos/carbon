@@ -13600,12 +13600,13 @@ export function planMethodChange(
     entity: MethodRowEntity,
     values: Record<string, unknown>,
     auto: boolean,
-    id?: string
+    id?: string,
+    lineageId?: string
   ): MethodRow => {
     const row: MethodRow = {
       ...values,
       id: id ?? ctx.newId(METHOD_ID_PREFIX[type][entity]),
-      lineageId: ctx.newId("lin")
+      lineageId: lineageId ?? ctx.newId("lin")
     };
     rows[entity].set(row.id, row);
     lineage[entity].set(row.lineageId, row.id);
@@ -13641,6 +13642,15 @@ export function planMethodChange(
       if (entity && change.entity !== "workInstruction") {
         if (!editable(entity, change.fields, change.ref, change.entity))
           continue;
+        if (change.lineageId && lineage[entity].has(change.lineageId)) {
+          refuse(
+            "duplicate_ref",
+            change.entity,
+            change.ref,
+            "A row of that lineage is already on this method"
+          );
+          continue;
+        }
         const parentEntity = entity === "slide" ? "step" : "operation";
         const parentId = resolve(parentEntity, change.parent);
         const needsParent = entity !== "operation" && entity !== "material";
@@ -13661,7 +13671,7 @@ export function planMethodChange(
           values[t.materialOperation] = parentId ?? null;
         else if (entity === "slide") values.stepId = parentId;
         else if (entity !== "operation") values.operationId = parentId;
-        const row = addRow(entity, values, false, change.id);
+        const row = addRow(entity, values, false, change.id, change.lineageId);
         const column = ORDER_COLUMN[entity];
         if (column) {
           // An explicit order (an API caller's) wins over a position.
@@ -14276,6 +14286,362 @@ export type MethodCommitSummary = {
   message: string;
   source: MethodRevisionSource;
 };
+
+/** Why an upgrade cannot take one of the released version's changes by itself. */
+export type UpgradeConflict = {
+  entity: MethodEntity;
+  /** The row's lineage, or a link's key. */
+  lineageId: string;
+  /** The field both sides changed; null when the conflict is the whole row. */
+  field: string | null;
+  reason:
+    | "both_changed"
+    | "changed_here_deleted_upstream"
+    | "deleted_here_changed_upstream"
+    | MethodRefusalCode;
+  base?: unknown;
+  theirs?: unknown;
+  ours?: unknown;
+  message: string;
+};
+
+/** A row's parent in a snapshot: the field that names it, and its entity. */
+const SNAPSHOT_PARENT: Record<MethodRowEntity, "operation" | "step" | null> = {
+  operation: null,
+  material: "operation",
+  step: "operation",
+  parameter: "operation",
+  tool: "operation",
+  slide: "step"
+};
+
+/** Parents first, so a created child can name a parent created before it. */
+const MERGE_ORDER = [
+  "operation",
+  "material",
+  "step",
+  "tool",
+  "parameter",
+  "slide"
+] as const satisfies readonly MethodRowEntity[];
+
+type SnapshotRow = Record<string, unknown>;
+
+/**
+ * PURE. The changes that bring a job or quote method (`ours`) from the
+ * released version it was copied from (`base`) to a newer one (`theirs`),
+ * paired by lineage: a three-way merge. A field the release changed and ours
+ * did not is taken; a field both changed to different values is a conflict,
+ * as is a change the method's recorded work refuses. Ours keeps its own edits.
+ */
+export function mergeMethodUpgrade(
+  base: MethodSnapshot,
+  theirs: MethodSnapshot,
+  oursDoc: MethodDocument
+): { changes: MethodChange[]; conflicts: UpgradeConflict[] } {
+  const ours = buildMethodSnapshot(oursDoc);
+  const byLineage = (snapshot: MethodSnapshot) =>
+    Object.fromEntries(
+      METHOD_ROW_ENTITIES.map((entity) => [
+        entity,
+        new Map(
+          snapshot.rows[entity].map((row) => [row.lineage as string, row])
+        )
+      ])
+    ) as Record<MethodRowEntity, Map<string, SnapshotRow>>;
+  const B = byLineage(base);
+  const T = byLineage(theirs);
+  const O = byLineage(ours);
+  const type = oursDoc.root.type;
+  const writable = (entity: MethodRowEntity) =>
+    new Set([
+      ...EDITABLE_FIELDS[entity],
+      ...(ROOT_EDITABLE_FIELDS[type]?.[entity] ?? []),
+      ...(ORDER_COLUMN[entity] ? [ORDER_COLUMN[entity]] : [])
+    ]);
+
+  const changes: MethodChange[] = [];
+  const conflicts: UpgradeConflict[] = [];
+  const created = new Set<string>();
+  const deleted = new Set<string>();
+  const key = (entity: string, lineageId: string) => `${entity}:${lineageId}`;
+  const refOf = (entity: MethodRowEntity, lineageId: string): EntityRef =>
+    created.has(key(entity, lineageId))
+      ? { ref: key(entity, lineageId) }
+      : { lineageId };
+  const has = (entity: MethodRowEntity, lineageId: string) =>
+    O[entity].has(lineageId) || created.has(key(entity, lineageId));
+  const changedFrom = (was: SnapshotRow, now: SnapshotRow) =>
+    Object.keys(was).some((field) => !valuesEqual(was[field], now[field]));
+
+  for (const entity of MERGE_ORDER) {
+    const fields = writable(entity);
+    const parent = SNAPSHOT_PARENT[entity];
+    for (const [lineageId, their] of T[entity]) {
+      const was = B[entity].get(lineageId);
+      const our = O[entity].get(lineageId);
+      if (!was) {
+        // Added by the release. Already here: a merge that ran before.
+        if (our) continue;
+        const parentLineage = parent ? (their[parent] as string | null) : null;
+        if (parent && parentLineage && !has(parent, parentLineage)) {
+          conflicts.push({
+            entity,
+            lineageId,
+            field: null,
+            reason: "deleted_here_changed_upstream",
+            message: `The release adds a ${entity} to a ${parent} this method removed`
+          });
+          continue;
+        }
+        changes.push({
+          op: "create",
+          entity,
+          ref: key(entity, lineageId),
+          lineageId,
+          ...(parent &&
+            parentLineage && { parent: refOf(parent, parentLineage) }),
+          fields: Object.fromEntries(
+            Object.entries(their).filter(([field]) => fields.has(field))
+          )
+        });
+        created.add(key(entity, lineageId));
+        continue;
+      }
+      if (!our) {
+        if (changedFrom(was, their)) {
+          conflicts.push({
+            entity,
+            lineageId,
+            field: null,
+            reason: "deleted_here_changed_upstream",
+            message: `The release changes a ${entity} this method removed`
+          });
+        }
+        continue;
+      }
+      const update: Record<string, unknown> = {};
+      for (const field of Object.keys(their)) {
+        if (!fields.has(field) || !(field in our)) continue;
+        const [b, t, o] = [was[field], their[field], our[field]];
+        if (valuesEqual(b, t) || valuesEqual(o, t)) continue;
+        if (valuesEqual(o, b)) update[field] = t;
+        else {
+          conflicts.push({
+            entity,
+            lineageId,
+            field,
+            reason: "both_changed",
+            base: b,
+            theirs: t,
+            ours: o,
+            message: `Both the release and this method changed ${field}`
+          });
+        }
+      }
+      if (Object.keys(update).length > 0) {
+        changes.push({ op: "update", entity, lineageId, fields: update });
+      }
+      // A move to another operation.
+      if (parent === "operation" && entity !== "parameter") {
+        const [b, t, o] = [was.operation, their.operation, our.operation];
+        if (!valuesEqual(b, t) && !valuesEqual(o, t)) {
+          if (valuesEqual(o, b)) {
+            changes.push({
+              op: "move",
+              entity: entity as "step" | "material" | "tool",
+              lineageId,
+              to: {
+                operation: typeof t === "string" ? refOf("operation", t) : null
+              }
+            });
+          } else {
+            conflicts.push({
+              entity,
+              lineageId,
+              field: "operation",
+              reason: "both_changed",
+              base: b,
+              theirs: t,
+              ours: o,
+              message: `Both the release and this method moved the ${entity}`
+            });
+          }
+        }
+      }
+    }
+    // Removed by the release: delete it, unless ours changed it since, or
+    // its parent goes with it.
+    for (const [lineageId, was] of B[entity]) {
+      if (T[entity].has(lineageId)) continue;
+      const our = O[entity].get(lineageId);
+      if (!our) continue;
+      const parentLineage = parent ? (was[parent] as string | null) : null;
+      if (parent && parentLineage && deleted.has(key(parent, parentLineage))) {
+        deleted.add(key(entity, lineageId));
+        continue;
+      }
+      if (changedFrom(was, our)) {
+        conflicts.push({
+          entity,
+          lineageId,
+          field: null,
+          reason: "changed_here_deleted_upstream",
+          message: `The release removes a ${entity} this method changed`
+        });
+        continue;
+      }
+      changes.push({ op: "delete", entity, lineageId });
+      deleted.add(key(entity, lineageId));
+    }
+  }
+
+  mergeLinks({
+    base,
+    theirs,
+    ours,
+    changes,
+    conflicts,
+    refOf,
+    has,
+    gone: (entity, lineageId) => deleted.has(key(entity, lineageId))
+  });
+
+  // Refused changes become conflicts; what depends on one is refused next.
+  let pending = changes;
+  let n = 0;
+  for (;;) {
+    const plan = planMethodChange(oursDoc, pending, {
+      newId: (prefix) => `${prefix}_merge${++n}`
+    });
+    if (plan.refusals.length === 0) break;
+    const refused = new Set(plan.refusals.map((refusal) => refusal.key));
+    const kept = pending.filter(
+      (change) =>
+        !refused.has(change.op === "create" ? change.ref : change.lineageId)
+    );
+    for (const refusal of plan.refusals) {
+      conflicts.push({
+        entity: refusal.entity,
+        lineageId: refusal.key,
+        field: null,
+        reason: refusal.code,
+        message: refusal.message
+      });
+    }
+    if (kept.length === pending.length) break;
+    pending = kept;
+  }
+  return { changes: pending, conflicts };
+}
+
+/** The step and point-of-use links of a three-way merge. */
+function mergeLinks(args: {
+  base: MethodSnapshot;
+  theirs: MethodSnapshot;
+  ours: MethodSnapshot;
+  changes: MethodChange[];
+  conflicts: UpgradeConflict[];
+  refOf: (entity: MethodRowEntity, lineageId: string) => EntityRef;
+  has: (entity: MethodRowEntity, lineageId: string) => boolean;
+  gone: (entity: MethodRowEntity, lineageId: string) => boolean;
+}) {
+  const { changes, conflicts, refOf, has, gone } = args;
+  type Link = Record<string, unknown>;
+  const kinds = [
+    {
+      entity: "toolStep" as const,
+      of: (s: MethodSnapshot) => s.toolSteps as Link[],
+      key: (l: Link) => `${l.tool}:${l.step}`,
+      ends: (l: Link) =>
+        [
+          ["tool", l.tool],
+          ["step", l.step]
+        ] as const,
+      fields: (l: Link) => ({ tool: refOf("tool", l.tool as string) })
+    },
+    {
+      entity: "materialStep" as const,
+      of: (s: MethodSnapshot) => s.materialSteps as Link[],
+      key: (l: Link) => `${l.material}:${l.step}`,
+      ends: (l: Link) =>
+        [
+          ["material", l.material],
+          ["step", l.step]
+        ] as const,
+      fields: (l: Link) => ({
+        material: refOf("material", l.material as string),
+        quantity: l.quantity
+      })
+    },
+    {
+      entity: "materialUse" as const,
+      of: (s: MethodSnapshot) => s.materialUses as Link[],
+      key: (l: Link) => `${l.kitMaterial}:${l.itemId}:${l.step}`,
+      ends: (l: Link) =>
+        [
+          ["material", l.kitMaterial],
+          ["step", l.step]
+        ] as const,
+      fields: (l: Link) => ({
+        kitMaterial: refOf("material", l.kitMaterial as string),
+        itemId: l.itemId,
+        quantity: l.quantity
+      })
+    }
+  ];
+  for (const kind of kinds) {
+    const index = (s: MethodSnapshot) =>
+      new Map(kind.of(s).map((link) => [kind.key(link), link]));
+    const [B, T, O] = [index(args.base), index(args.theirs), index(args.ours)];
+    for (const [lineageId, their] of T) {
+      const was = B.get(lineageId);
+      const our = O.get(lineageId);
+      if (!was) {
+        if (our) continue;
+        const ends = kind.ends(their);
+        if (!ends.every(([entity, lin]) => has(entity, lin as string)))
+          continue;
+        changes.push({
+          op: "create",
+          entity: kind.entity,
+          ref: `${kind.entity}:${lineageId}`,
+          parent: refOf("step", their.step as string),
+          fields: kind.fields(their)
+        });
+        continue;
+      }
+      if (!our || valuesEqual(was.quantity, their.quantity)) continue;
+      if (valuesEqual(our.quantity, their.quantity)) continue;
+      if (valuesEqual(our.quantity, was.quantity)) {
+        changes.push({
+          op: "update",
+          entity: kind.entity,
+          lineageId,
+          fields: { quantity: their.quantity }
+        });
+      } else {
+        conflicts.push({
+          entity: kind.entity,
+          lineageId,
+          field: "quantity",
+          reason: "both_changed",
+          base: was.quantity,
+          theirs: their.quantity,
+          ours: our.quantity,
+          message: "Both the release and this method changed the quantity"
+        });
+      }
+    }
+    for (const [lineageId, was] of B) {
+      if (T.has(lineageId) || !O.has(lineageId)) continue;
+      // A link of a deleted row goes with the row.
+      if (kind.ends(was).some(([entity, lin]) => gone(entity, lin as string)))
+        continue;
+      changes.push({ op: "delete", entity: kind.entity, lineageId });
+    }
+  }
+}
 
 export type MethodCommitResult =
   | {

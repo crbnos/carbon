@@ -1616,6 +1616,8 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
     ref: z.string().min(1),
     /** The new row's id, when the caller chooses it; unused ids only. */
     id: z.string().min(1).optional(),
+    /** The new row's lineage, to keep a row an upgrade adds paired with the item's; unused lineages only. */
+    lineageId: z.string().min(1).optional(),
     parent: entityRefValidator.optional(),
     position: positionValidator.optional(),
     fields: changeFields

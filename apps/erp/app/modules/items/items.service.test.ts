@@ -16,6 +16,7 @@ import {
   getUnreleasedChangeOrderItems,
   hashMethodSnapshot,
   LOCKED_REVISION_MESSAGE,
+  mergeMethodUpgrade,
   type MethodDocument,
   type MethodRecorded,
   methodWriteRefusal,
@@ -743,6 +744,21 @@ function plan(changes: MethodChange[], doc = methodDoc()) {
 }
 
 describe("planMethodChange", () => {
+  // An upgrade creates a released row under its own lineage; a second row of it would split one step in two.
+  it("refuses a created row whose lineage the method already has", () => {
+    const result = plan([
+      {
+        op: "create",
+        entity: "step",
+        ref: "s-new",
+        lineageId: "L-s1",
+        parent: { lineageId: "L-op10" },
+        fields: { name: "Saw again" }
+      }
+    ]);
+    expect(result.refusals.map((r) => r.code)).toEqual(["duplicate_ref"]);
+  });
+
   it("records only the fields an update changes", () => {
     const result = plan([
       {
@@ -1220,5 +1236,148 @@ describe("method snapshot", () => {
       { lineage: "L-s2", operation: "L-op10", sortOrder: 2, name: "Deburr" },
       { lineage: "L-s3", operation: "L-op20", sortOrder: 1, name: "Weld" }
     ]);
+  });
+});
+
+describe("mergeMethodUpgrade", () => {
+  type Rows = MethodDocument["rows"];
+  // A method with one entity's rows changed.
+  const withRows = (
+    entity: keyof Rows,
+    change: (rows: Rows[keyof Rows]) => Rows[keyof Rows],
+    over: Partial<MethodDocument> = {}
+  ) => {
+    const doc = methodDoc(over);
+    return {
+      ...doc,
+      rows: { ...doc.rows, [entity]: change(doc.rows[entity]) }
+    };
+  };
+  const rename = (id: string, name: string) => (rows: Rows["step"]) =>
+    rows.map((row) => (row.id === id ? { ...row, name } : row));
+  const base = buildMethodSnapshot(methodDoc());
+  const merge = (theirs: MethodDocument, ours: MethodDocument = methodDoc()) =>
+    mergeMethodUpgrade(base, buildMethodSnapshot(theirs), ours);
+
+  it("takes a field the release changed and the method did not", () => {
+    expect(merge(withRows("step", rename("s2", "Grind")))).toEqual({
+      changes: [
+        {
+          op: "update",
+          entity: "step",
+          lineageId: "L-s2",
+          fields: { name: "Grind" }
+        }
+      ],
+      conflicts: []
+    });
+  });
+
+  it("keeps a field both changed differently, as a conflict", () => {
+    expect(
+      merge(
+        withRows("step", rename("s2", "Grind")),
+        withRows("step", rename("s2", "Polish"))
+      )
+    ).toEqual({
+      changes: [],
+      conflicts: [
+        {
+          entity: "step",
+          lineageId: "L-s2",
+          field: "name",
+          reason: "both_changed",
+          base: "Deburr",
+          theirs: "Grind",
+          ours: "Polish",
+          message: "Both the release and this method changed name"
+        }
+      ]
+    });
+  });
+
+  it("adds a row the release added, keeping its lineage", () => {
+    const theirs = withRows("step", (rows) => [
+      ...rows,
+      {
+        id: "s4",
+        lineageId: "L-s4",
+        operationId: "op20",
+        sortOrder: 2,
+        name: "Grind"
+      }
+    ]);
+    expect(merge(theirs)).toEqual({
+      changes: [
+        {
+          op: "create",
+          entity: "step",
+          ref: "step:L-s4",
+          lineageId: "L-s4",
+          parent: { lineageId: "L-op20" },
+          fields: { sortOrder: 2, name: "Grind" }
+        }
+      ],
+      conflicts: []
+    });
+  });
+
+  it("deletes a row the release removed and the method kept as it was", () => {
+    const theirs = withRows("step", (rows) =>
+      rows.filter((row) => row.id !== "s3")
+    );
+    expect(merge(theirs)).toEqual({
+      changes: [{ op: "delete", entity: "step", lineageId: "L-s3" }],
+      conflicts: []
+    });
+  });
+
+  it("refuses to delete a step the floor recorded results on", () => {
+    // A job with no parts: its rows otherwise match the item's.
+    const strip = (doc: MethodDocument): MethodDocument => ({
+      ...doc,
+      materialSteps: [],
+      rows: { ...doc.rows, material: [] }
+    });
+    const job = strip(
+      methodDoc({
+        root: { ...methodDoc().root, type: "job" },
+        recorded: {
+          operationIdsWithEvents: new Set(),
+          stepIdsWithRecords: new Set(["s3"]),
+          materialIssued: new Map()
+        }
+      })
+    );
+    const result = mergeMethodUpgrade(
+      buildMethodSnapshot(strip(methodDoc())),
+      buildMethodSnapshot(
+        strip(withRows("step", (rows) => rows.filter((row) => row.id !== "s3")))
+      ),
+      job
+    );
+    expect(result.changes).toEqual([]);
+    expect(result.conflicts.map((c) => [c.lineageId, c.reason])).toEqual([
+      ["L-s3", "step_has_records"]
+    ]);
+  });
+
+  it("moves a step the release moved to another operation", () => {
+    const theirs = withRows("step", (rows) =>
+      rows.map((row) =>
+        row.id === "s2" ? { ...row, operationId: "op20" } : row
+      )
+    );
+    expect(merge(theirs)).toEqual({
+      changes: [
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s2",
+          to: { operation: { lineageId: "L-op20" } }
+        }
+      ],
+      conflicts: []
+    });
   });
 });

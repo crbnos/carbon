@@ -77,7 +77,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
   1. `CarbonError` has a new optional `details` field, which `toResult` sends. A route's `api` drops `cause`, so a 409 could not name the later commits. A commit conflict and a refused change now carry their data in it, for MCP and HTTP callers too.
   2. New operation `getMethodDocument` (JSON-safe), for the document route.
   3. The routes share `apps/erp/app/utils/method-api.server.ts`.
-- [ ] Task 24: `mergeMethodUpgrade`
+- [x] Task 24: `mergeMethodUpgrade` — deviation: a create may carry a `lineageId` (the planner refuses a duplicate with `duplicate_ref`), so an upgrade keeps the release's lineage; refusals of the merged changes drop those changes and become conflicts
 - [ ] Task 25: Rollout read
 - [ ] Task 26: Upgrade operation and Inngest function
 - [x] Task 27: Points of use in scrap and MES
