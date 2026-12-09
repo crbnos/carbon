@@ -459,6 +459,17 @@
  * The covered backdrop fades out while the new one fades in, and back again
  * as it closes (a closing backdrop is `data-state=closed` and stops covering).
  * Unlayered, so it outranks the overlays' own background/blur utilities.
+ *
+ * A layer is a <body> child: a backdrop itself (Modal, BottomSheet), or the
+ * Drawer's wrapper around its backdrop (`data-backdrop-layer`), which carries
+ * the same `data-state`. The rule compares <body> children only.
+ * Never match a later sibling's subtree (`:has(~ * …)`): Safari then re-checks
+ * whole subtrees on every DOM insert, and a large page such as the MES
+ * schedule freezes for many seconds.
+ *
+ * A backdrop that is not a layer never paints: a call site's own
+ * `<ModalOverlay />` renders in place, beside the overlay ModalContent
+ * portals to <body>, and would dim the page twice.
  */
 [data-backdrop] {
   transition:
@@ -469,15 +480,14 @@
 
 body
   > [data-backdrop]:has(
-    ~ [data-backdrop][data-state="open"],
-    ~ * [data-backdrop][data-state="open"]
+    ~ :is([data-backdrop], [data-backdrop-layer])[data-state="open"]
   ),
 body
-  > :has(
-    ~ [data-backdrop][data-state="open"],
-    ~ * [data-backdrop][data-state="open"]
+  > [data-backdrop-layer]:has(
+    ~ :is([data-backdrop], [data-backdrop-layer])[data-state="open"]
   )
-  [data-backdrop] {
+  > [data-backdrop],
+[data-backdrop]:not(body > *, [data-backdrop-layer] > *) {
   background-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
