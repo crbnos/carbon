@@ -14,14 +14,21 @@ import {
   LuShieldCheck,
   LuSquareUser,
   LuStar,
+  LuTag,
   LuWrench
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { CustomerAvatar, Empty, Hyperlink, New, Table } from "~/components";
 import { useDateFormatter, usePermissions } from "~/hooks";
+import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
 import { useCustomers } from "~/stores";
 import { path } from "~/utils/path";
-import { customerAssetStatuses, warrantyStatuses } from "../../service.models";
+import {
+  type CustomerAssetType,
+  customerAssetListStatuses,
+  customerAssetTypes,
+  warrantyStatuses
+} from "../../service.models";
 import type { CustomerAsset } from "../../types";
 import {
   CustomerAssetStatus,
@@ -29,9 +36,19 @@ import {
   WarrantyBadge
 } from "../ServiceStatus";
 
-/** The asset's open service jobs: the filtered count `CUSTOMER_ASSET_COLUMNS` embeds. */
-function openServiceJobCount(asset: CustomerAsset) {
-  return asset.openServiceJobs?.[0]?.count ?? 0;
+/** A sold unit opens its asset page; a rented unit opens its rental agreement. */
+function assetPath(asset: CustomerAsset) {
+  return asset.assetType === "Rental" && asset.rentalAgreementId
+    ? path.to.rentalAgreement(asset.rentalAgreementId)
+    : path.to.customerAsset(asset.id);
+}
+
+function AssetStatus({ asset }: { asset: Pick<CustomerAsset, "status"> }) {
+  return asset.status === "On Rent" ? (
+    <RentalStatus status={asset.status} />
+  ) : (
+    <CustomerAssetStatus status={asset.status} />
+  );
 }
 
 type CustomerAssetsTableProps = {
@@ -49,18 +66,20 @@ const CustomerAssetsTable = memo(
     const { formatDate } = useDateFormatter();
     const [customers] = useCustomers();
     const warrantyLabels = useWarrantyStatusLabels();
+    const assetTypeLabels: Record<CustomerAssetType, string> = useMemo(
+      () => ({ Sale: t`Sale`, Rental: t`Rental` }),
+      [t]
+    );
 
     const columns = useMemo<ColumnDef<CustomerAsset>[]>(() => {
       const all: (ColumnDef<CustomerAsset> | null)[] = [
         {
-          id: "serial",
+          accessorKey: "serialNumber",
           header: t`Serial`,
-          enableSorting: false,
-          accessorFn: (row) => row.trackedEntity?.readableId ?? "",
           cell: ({ row }) => (
-            <Hyperlink to={path.to.customerAsset(row.original.id)}>
+            <Hyperlink to={assetPath(row.original)}>
               <span className="whitespace-nowrap">
-                {row.original.trackedEntity?.readableId}
+                {row.original.serialNumber}
               </span>
             </Hyperlink>
           ),
@@ -74,11 +93,11 @@ const CustomerAssetsTable = memo(
           cell: ({ row }) => (
             <div className="flex flex-col min-w-0">
               <span className="truncate">
-                {row.original.item?.readableIdWithRevision}
+                {row.original.itemReadableIdWithRevision}
               </span>
-              {row.original.item?.name && (
+              {row.original.itemName && (
                 <span className="text-xs text-muted-foreground truncate">
-                  {row.original.item.name}
+                  {row.original.itemName}
                 </span>
               )}
             </div>
@@ -86,7 +105,7 @@ const CustomerAssetsTable = memo(
           meta: {
             icon: <LuPackage />,
             exportValue: (row: CustomerAsset) =>
-              row.item?.readableIdWithRevision ?? row.itemId
+              row.itemReadableIdWithRevision ?? row.itemId
           }
         },
         customerId
@@ -107,17 +126,33 @@ const CustomerAssetsTable = memo(
                 },
                 icon: <LuSquareUser />,
                 exportValue: (row: CustomerAsset) =>
-                  row.customer?.name ?? row.customerId
+                  row.customerName ?? row.customerId
               }
             },
         {
           id: "site",
           header: t`Site`,
           enableSorting: false,
-          accessorFn: (row) => row.customerLocation?.name ?? "",
-          cell: ({ row }) => row.original.customerLocation?.name ?? "—",
+          accessorFn: (row) => row.customerLocationName ?? "",
+          cell: ({ row }) => row.original.customerLocationName ?? "—",
           meta: {
             icon: <LuMapPin />
+          }
+        },
+        {
+          accessorKey: "assetType",
+          header: t`Type`,
+          cell: ({ row }) => assetTypeLabels[row.original.assetType],
+          meta: {
+            filter: {
+              type: "static",
+              options: customerAssetTypes.map((assetType) => ({
+                value: assetType,
+                label: assetTypeLabels[assetType]
+              }))
+            },
+            icon: <LuTag />,
+            exportValue: (row: CustomerAsset) => assetTypeLabels[row.assetType]
           }
         },
         {
@@ -132,7 +167,12 @@ const CustomerAssetsTable = memo(
           id: "warrantyStatus",
           header: t`Warranty`,
           enableSorting: false,
-          cell: ({ row }) => <WarrantyBadge asset={row.original} />,
+          cell: ({ row }) =>
+            row.original.assetType === "Rental" ? (
+              "—"
+            ) : (
+              <WarrantyBadge asset={row.original} />
+            ),
           meta: {
             filter: {
               type: "static",
@@ -145,11 +185,9 @@ const CustomerAssetsTable = memo(
           }
         },
         {
-          id: "openServiceJobs",
+          accessorKey: "openServiceJobs",
           header: t`Open Jobs`,
-          enableSorting: false,
-          accessorFn: openServiceJobCount,
-          cell: ({ row }) => openServiceJobCount(row.original) || "—",
+          cell: ({ row }) => row.original.openServiceJobs || "—",
           meta: {
             icon: <LuWrench />
           }
@@ -157,15 +195,13 @@ const CustomerAssetsTable = memo(
         {
           accessorKey: "status",
           header: t`Status`,
-          cell: ({ row }) => (
-            <CustomerAssetStatus status={row.original.status} />
-          ),
+          cell: ({ row }) => <AssetStatus asset={row.original} />,
           meta: {
             filter: {
               type: "static",
-              options: customerAssetStatuses.map((status) => ({
+              options: customerAssetListStatuses.map((status) => ({
                 value: status,
-                label: <CustomerAssetStatus status={status} />
+                label: <AssetStatus asset={{ status }} />
               }))
             },
             pluralHeader: t`Statuses`,
@@ -176,28 +212,34 @@ const CustomerAssetsTable = memo(
       return all.filter(
         (column): column is ColumnDef<CustomerAsset> => column !== null
       );
-    }, [customerId, customers, formatDate, t, warrantyLabels]);
+    }, [assetTypeLabels, customerId, customers, formatDate, t, warrantyLabels]);
 
     const renderContextMenu = useMemo(() => {
-      return (row: CustomerAsset) => (
-        <>
-          <MenuItem onClick={() => navigate(path.to.customerAsset(row.id))}>
+      return (row: CustomerAsset) =>
+        row.assetType === "Rental" ? (
+          <MenuItem onClick={() => navigate(assetPath(row))}>
             <MenuIcon icon={<LuBookMarked />} />
-            <Trans>View Asset</Trans>
+            <Trans>View Rental Agreement</Trans>
           </MenuItem>
-          <MenuItem
-            disabled={!permissions.has({ "service.jobs": "Create" })}
-            onClick={() =>
-              navigate(
-                `${path.to.newServiceJob}?customerId=${row.customerId}&customerAssetId=${row.id}`
-              )
-            }
-          >
-            <MenuIcon icon={<LuWrench />} />
-            <Trans>New Service Job</Trans>
-          </MenuItem>
-        </>
-      );
+        ) : (
+          <>
+            <MenuItem onClick={() => navigate(assetPath(row))}>
+              <MenuIcon icon={<LuBookMarked />} />
+              <Trans>View Asset</Trans>
+            </MenuItem>
+            <MenuItem
+              disabled={!permissions.has({ "service.jobs": "Create" })}
+              onClick={() =>
+                navigate(
+                  `${path.to.newServiceJob}?customerId=${row.customerId}&customerAssetId=${row.id}`
+                )
+              }
+            >
+              <MenuIcon icon={<LuWrench />} />
+              <Trans>New Service Job</Trans>
+            </MenuItem>
+          </>
+        );
     }, [navigate, permissions]);
 
     const newAssetPath = customerId
@@ -226,9 +268,7 @@ const CustomerAssetsTable = memo(
             <Empty
               title={<Trans>No assets</Trans>}
               description={
-                <Trans>
-                  Units this customer owns show here once registered.
-                </Trans>
+                <Trans>Units this customer bought or rents show here.</Trans>
               }
             />
           ) : undefined

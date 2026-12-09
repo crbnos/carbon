@@ -100688,6 +100688,108 @@ export default {
         tags: ["tag"]
       }
     },
+    "/customerAssets": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.assetType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.trackedEntityId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.serialNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemReadableIdWithRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.itemName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerLocationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.customerLocationName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.shippedDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.laborWarrantyEndDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.partsWarrantyEndDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.openServiceJobs"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.rentalAgreementId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.rentalAgreementReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.customerAssets.createdAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/customerAssets"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["customerAssets"]
+      }
+    },
     "/paymentTerm": {
       get: {
         parameters: [
@@ -193212,6 +193314,91 @@ export default {
       },
       type: "object"
     },
+    customerAssets: {
+      properties: {
+        id: {
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          format: "text",
+          type: "string"
+        },
+        assetType: {
+          format: "text",
+          type: "string"
+        },
+        trackedEntityId: {
+          format: "text",
+          type: "string"
+        },
+        serialNumber: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          format: "text",
+          type: "string"
+        },
+        itemReadableIdWithRevision: {
+          format: "text",
+          type: "string"
+        },
+        itemName: {
+          format: "text",
+          type: "string"
+        },
+        customerId: {
+          format: "text",
+          type: "string"
+        },
+        customerName: {
+          format: "text",
+          type: "string"
+        },
+        customerLocationId: {
+          format: "text",
+          type: "string"
+        },
+        customerLocationName: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          format: "text",
+          type: "string"
+        },
+        shippedDate: {
+          format: "date",
+          type: "string"
+        },
+        laborWarrantyEndDate: {
+          format: "date",
+          type: "string"
+        },
+        partsWarrantyEndDate: {
+          format: "date",
+          type: "string"
+        },
+        openServiceJobs: {
+          format: "integer",
+          type: "integer"
+        },
+        rentalAgreementId: {
+          format: "text",
+          type: "string"
+        },
+        rentalAgreementReadableId: {
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     paymentTerm: {
       required: [
         "id",
@@ -258555,6 +258742,135 @@ export default {
     },
     "rowFilter.tag.updatedBy": {
       name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.customerAssets": {
+      name: "customerAssets",
+      description: "customerAssets",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/customerAssets"
+      }
+    },
+    "rowFilter.customerAssets.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.assetType": {
+      name: "assetType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.trackedEntityId": {
+      name: "trackedEntityId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.serialNumber": {
+      name: "serialNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemReadableIdWithRevision": {
+      name: "itemReadableIdWithRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.itemName": {
+      name: "itemName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerId": {
+      name: "customerId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerName": {
+      name: "customerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerLocationId": {
+      name: "customerLocationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.customerLocationName": {
+      name: "customerLocationName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.shippedDate": {
+      name: "shippedDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.laborWarrantyEndDate": {
+      name: "laborWarrantyEndDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.partsWarrantyEndDate": {
+      name: "partsWarrantyEndDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.openServiceJobs": {
+      name: "openServiceJobs",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.rentalAgreementId": {
+      name: "rentalAgreementId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.rentalAgreementReadableId": {
+      name: "rentalAgreementReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.customerAssets.createdAt": {
+      name: "createdAt",
       required: false,
       in: "query",
       type: "string"

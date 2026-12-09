@@ -35190,8 +35190,8 @@ msgstr "Einheiten, die bei einer Operation mit einem Grund als nicht behebbar ge
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Einheiten, die bei einer Stichprobe durchgefallen sind, bleiben abgelehnt. Alle anderen Einheiten, auch nie geprüfte, sind bereit zur Einlagerung."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Einheiten, die dieser Kunde besitzt, werden hier angezeigt, sobald sie registriert sind."
+msgid "Units this customer bought or rents show here."
+msgstr "Hier werden die Einheiten angezeigt, die dieser Kunde gekauft hat oder mietet."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Einheiten mit einem offenen Problem werden jetzt angehalten"
@@ -36132,6 +36132,9 @@ msgstr "Beleg anzeigen"
 
 msgid "View Receivables"
 msgstr "Forderungen anzeigen"
+
+msgid "View Rental Agreement"
+msgstr "Mietvertrag anzeigen"
 
 msgid "View replacement purchase order"
 msgstr "Ersatz-Bestellung anzeigen"

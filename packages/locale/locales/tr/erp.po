@@ -35190,8 +35190,8 @@ msgstr "Bir işlemde kurtarılamaz olarak raporlanan birimler, bir nedenle — y
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Bir numunede başarısız olan birimler reddedilmiş kalır. Hiç numune alınmayanlar dahil diğer tüm birimler yerleştirmeye hazırdır."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Bu müşterinin sahip olduğu adetler kaydedildikten sonra burada gösterilir."
+msgid "Units this customer bought or rents show here."
+msgstr "Bu müşterinin satın aldığı veya kiraladığı adetler burada görünür."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Açık sorunu olan birimler artık askıya alınıyor"
@@ -36132,6 +36132,9 @@ msgstr "Makbuzu Görüntüle"
 
 msgid "View Receivables"
 msgstr "Alacakları Görüntüle"
+
+msgid "View Rental Agreement"
+msgstr "Kira sözleşmesini görüntüle"
 
 msgid "View replacement purchase order"
 msgstr "Yedek Satın Alma Siparişini Görüntüle"

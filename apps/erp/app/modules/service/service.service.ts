@@ -82,6 +82,8 @@ import { getUser } from "../users/users.service";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,
+  CustomerAssetRow,
+  CustomerAssetType,
   ServiceBillingMethod,
   ServiceCoverage,
   ServiceEstimateStatus,
@@ -132,9 +134,10 @@ const CLOSED_SERVICE_JOB_STATUSES = `(${serviceJobStatus.states
   .join(",")})`;
 
 /**
- * Lists the company's customer assets. Filters: customer, item, the
- * warranty status on `today` (the company's day, `YYYY-MM-DD`) and a serial
- * search.
+ * Lists the units at customers from the `customerAssets` view: sold or
+ * registered units (`assetType` Sale) and units out on rent on a rental
+ * agreement (Rental). Filters: customer, item, asset type, the warranty status
+ * on `today` (the company's day, `YYYY-MM-DD`) and a serial search.
  */
 export async function getCustomerAssets(
   client: Client,
@@ -143,23 +146,26 @@ export async function getCustomerAssets(
     search: string | null;
     customerId?: string | null;
     itemId?: string | null;
+    assetType?: CustomerAssetType | null;
     warrantyStatus?: WarrantyStatus | null;
     today: string;
   }
 ) {
   let query = client
-    .from("customerAsset")
-    .select(CUSTOMER_ASSET_COLUMNS, { count: LIST_COUNT })
-    .eq("companyId", companyId)
-    .not("openServiceJobs.status", "in", CLOSED_SERVICE_JOB_STATUSES);
+    .from("customerAssets")
+    .select("*", { count: LIST_COUNT })
+    .eq("companyId", companyId);
 
   if (args.search) {
-    query = query.ilike("trackedEntity.readableId", `%${args.search}%`);
+    query = query.ilike("serialNumber", `%${args.search}%`);
   }
   if (args.customerId) query = query.eq("customerId", args.customerId);
   if (args.itemId) query = query.eq("itemId", args.itemId);
+  if (args.assetType) query = query.eq("assetType", args.assetType);
 
   const today = args.today;
+  // A rented unit has no warranty, so no warranty status matches it.
+  if (args.warrantyStatus) query = query.eq("assetType", "Sale");
   switch (args.warrantyStatus) {
     case "In warranty":
       query = query.gte("laborWarrantyEndDate", today);
@@ -179,7 +185,7 @@ export async function getCustomerAssets(
   query = setGenericQueryFilters(query, args, [
     { column: "createdAt", ascending: false }
   ]);
-  return query;
+  return query.overrideTypes<CustomerAssetRow[], { merge: false }>();
 }
 
 /** One customer asset with its serial, item, customer, site and shipment. */

@@ -35190,8 +35190,8 @@ msgstr "공정작업에서 사유와 함께 회복 불가로 보고된 수량으
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "샘플에서 불합격한 단위는 반려 상태로 유지됩니다. 샘플링되지 않은 단위를 포함한 나머지는 모두 적치할 수 있습니다."
 
-msgid "Units this customer owns show here once registered."
-msgstr "이 고객이 보유한 개(단위)는 등록되면 여기에 표시됩니다."
+msgid "Units this customer bought or rents show here."
+msgstr "이 고객이 구매하거나 임대 중인 개 단위 자산이 여기에 표시됩니다."
 
 msgid "Units with an open issue are now on hold"
 msgstr "이제 미결 이슈가 있는 유닛은 보류됩니다"
@@ -36132,6 +36132,9 @@ msgstr "입고 보기"
 
 msgid "View Receivables"
 msgstr "매출채권 보기"
+
+msgid "View Rental Agreement"
+msgstr "임대 계약 보기"
 
 msgid "View replacement purchase order"
 msgstr "대체 발주서 보기"
