@@ -3,14 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getJobDatabaseClient } from "../../../db";
-import { drainEventOutbox, pruneEventOutbox } from "../../../event-outbox";
+import { drainEventOutbox, maintainEventOutbox } from "../../../event-outbox";
 import { inngest } from "../../client";
 
 /**
  * The backstop for the ERP's outbox relay: sends what it has not within a
  * minute. Where a relay runs (ECS) this finds nothing. Where none can (the ERP
  * on Vercel) it is the only sender, and events arrive within a minute instead
- * of a second.
+ * of a second. It also reports dead-lettered events and prunes old ones.
  */
 export const eventOutboxFunction = inngest.createFunction(
   { id: "event-outbox", retries: 0, concurrency: 1 },
@@ -20,7 +20,9 @@ export const eventOutboxFunction = inngest.createFunction(
     const drained = await step.run("drain", () =>
       drainEventOutbox(db, (events) => inngest.send(events))
     );
-    const dropped = await step.run("prune", () => pruneEventOutbox(db));
-    return { ...drained, dropped };
+    const maintained = await step.run("maintain", () =>
+      maintainEventOutbox(db)
+    );
+    return { ...drained, ...maintained };
   }
 );

@@ -171,7 +171,7 @@ Accepted:
 - NOTIFY takes a database-wide lock at the commit of each transaction that
   emits an event. Events are low-rate, and their commits were already the
   writes being made.
-- The relay is never stopped on shutdown. No effect on correctness.
+- The relay is never stopped on shutdown. Fixed later; see below.
 - In outbox mode, events go where the ERP's Inngest SDK settings point, not
   to the URL `set_inngest_event_url` stored.
 
@@ -214,3 +214,31 @@ Dev-environment notes (not part of this change):
   itself. For these runs a TCP proxy was added in its network namespace.
 - `crbn test --e2e` always starts its own stack. To target a running
   instance, run `playwright test` from `tests/e2e`.
+
+## Failure handling, after open-mrp's outbox
+
+Changes taken from open-mrp's outbox:
+- **Dead letter.** The 25th failed send sets `failedAt`, and the claim skips
+  such rows. Backoff starts at 1 s and doubles up to 1 h, jittered ±25%, so
+  25 attempts span about 14 h.
+- **Report.** `reportEventOutboxFailures` logs one error per newly
+  dead-lettered batch, stamping `alertedAt` in the same statement so each row
+  is reported once. It also logs an error when a due row has gone 10 minutes
+  unclaimed, which means nothing is sending. Error logs become error spans,
+  which Carbon's trace store alerts on. The Inngest cron runs it every minute,
+  and the relay every 5 minutes.
+- **Prune.** Only dead-lettered rows are deleted, 30 days after they fail,
+  200 per DELETE.
+- **Shutdown.** `@carbon/serve` calls the entry module's `onShutdown` after
+  in-flight requests finish. The ERP entry stops the relay there.
+
+Tests: "an event refused for the last time is dead-lettered and not sent
+again" (it fails if the claim does not skip `failedAt`), "a dead-lettered
+event is reported once", "an event nothing has claimed for ten minutes is
+reported as stalled", and "dead-lettered events are deleted after 30 days,
+and not before". 25 of 25 pass on the isolated stack. A SIGTERM to a served
+build runs `onShutdown` after the server closes.
+
+Health check before the cutover decision: watch for the error-span messages
+"{count} database events were dead-lettered after {attempts} failed sends"
+and "Database events have waited since {stalledSince} to be sent".

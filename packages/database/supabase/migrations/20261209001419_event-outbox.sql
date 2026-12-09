@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS util."eventTransport" (
 );
 INSERT INTO util."eventTransport" DEFAULT VALUES ON CONFLICT DO NOTHING;
 
--- A queue: every row is deleted once sent, so vacuum often.
+-- A queue: every row is deleted once sent, so vacuum often. A row that fails
+-- MAX_ATTEMPTS sends stays, dead-lettered, until it is reported and its
+-- retention runs out.
 CREATE TABLE IF NOT EXISTS util."eventOutbox" (
   -- Sent as the Inngest event id: Inngest drops a second event with the same
   -- id for 24 hours, so sending a row twice (a relay that sent and then died
@@ -29,10 +31,19 @@ CREATE TABLE IF NOT EXISTS util."eventOutbox" (
   -- When a relay may claim it: now, or later while claimed or backing off.
   "availableAt" TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   attempts INTEGER NOT NULL DEFAULT 0,
-  "lastError" TEXT
+  "lastError" TEXT,
+  -- Set when the relay gives up: no relay claims it again.
+  "failedAt" TIMESTAMPTZ,
+  -- Set once a dead-lettered row has been reported, so it is reported once.
+  "alertedAt" TIMESTAMPTZ
 ) WITH (autovacuum_vacuum_scale_factor = 0.01, autovacuum_vacuum_threshold = 100);
 
-CREATE INDEX IF NOT EXISTS "eventOutbox_availableAt_idx" ON util."eventOutbox" ("availableAt");
+-- The claim's: rows still being sent.
+CREATE INDEX IF NOT EXISTS "eventOutbox_availableAt_idx" ON util."eventOutbox" ("availableAt")
+  WHERE "failedAt" IS NULL;
+-- The report's and the prune's: dead-lettered rows only.
+CREATE INDEX IF NOT EXISTS "eventOutbox_failedAt_idx" ON util."eventOutbox" ("failedAt")
+  WHERE "failedAt" IS NOT NULL;
 
 -- The relay connects as the application's role; the API roles get nothing.
 REVOKE ALL ON util."eventOutbox", util."eventTransport" FROM PUBLIC;

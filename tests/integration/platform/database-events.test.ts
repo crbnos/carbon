@@ -6,6 +6,11 @@
 // sweeper uses to reach Inngest. It holds for both transports, pg_net and the
 // outbox: the tests see only what arrives at the event API.
 
+import {
+  MAX_ATTEMPTS,
+  pruneEventOutbox,
+  reportEventOutboxFailures
+} from "@carbon/jobs/event-outbox";
 import { createJob, USER } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import {
@@ -15,7 +20,8 @@ import {
 } from "@tests/helpers/database-events";
 import { localDatabaseUrl } from "@tests/helpers/database-url";
 import { expect, test } from "@tests/helpers/test";
-import { Client } from "pg";
+import { Kysely, PostgresDialect } from "kysely";
+import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe } from "vitest";
 
 const SETTLE_MS = 3_000;
@@ -293,5 +299,115 @@ describe("the outbox relay", () => {
     } finally {
       await sink.close();
     }
+  });
+});
+
+describe("dead-lettered events", () => {
+  let control: Client;
+  let db: Kysely<any>;
+  beforeAll(async () => {
+    control = new Client({ connectionString: localDatabaseUrl() });
+    await control.connect();
+    db = new Kysely({
+      dialect: new PostgresDialect({
+        pool: new Pool({ connectionString: localDatabaseUrl(), max: 2 })
+      })
+    });
+  });
+  afterAll(async () => {
+    await control.query(
+      `DELETE FROM util."eventOutbox" WHERE name LIKE 'test/database-events.%'`
+    );
+    await db.destroy();
+    await control.end();
+  });
+
+  /** Writes a row straight to the outbox, with the given columns set. */
+  const insert = async (event: string, columns: Record<string, unknown>) => {
+    const keys = Object.keys(columns);
+    const { rows } = await control.query<{ id: string }>(
+      `INSERT INTO util."eventOutbox" (name, data${keys.map((k) => `, "${k}"`).join("")})
+       VALUES ($1, '{}'${keys.map((_, i) => `, $${i + 2}`).join("")}) RETURNING id`,
+      [event, ...Object.values(columns)]
+    );
+    return rows[0]!.id;
+  };
+  const row = async (id: string) =>
+    (
+      await control.query(
+        `SELECT attempts, "failedAt", "alertedAt", "lastError" FROM util."eventOutbox" WHERE id = $1`,
+        [id]
+      )
+    ).rows[0];
+
+  test("an event refused for the last time is dead-lettered and not sent again", async () => {
+    const event = name("dead");
+    const sink = await startDatabaseEventSink(control, "outbox", {
+      wrapSend: (send) => async (events) => {
+        if (events.some((e) => e.name === event)) throw new Error("refused");
+        await send(events);
+      }
+    });
+    try {
+      const id = await insert(event, { attempts: MAX_ATTEMPTS - 1 });
+      const deadline = Date.now() + 10_000;
+      while (!(await row(id))?.failedAt && Date.now() < deadline) {
+        await sleep(100);
+      }
+      // Due again, as if its backoff had run out: only failedAt keeps the
+      // relay (polling every 500 ms) from claiming it.
+      await control.query(
+        `UPDATE util."eventOutbox" SET "availableAt" = now() WHERE id = $1`,
+        [id]
+      );
+      await sleep(2_000);
+      expect(await row(id)).toMatchObject({
+        attempts: MAX_ATTEMPTS,
+        failedAt: expect.any(Date),
+        lastError: "Error: refused"
+      });
+    } finally {
+      await sink.close();
+    }
+  });
+
+  test("a dead-lettered event is reported once", async () => {
+    const id = await insert(name("reported"), {
+      attempts: MAX_ATTEMPTS,
+      failedAt: new Date()
+    });
+    const first = await reportEventOutboxFailures(db);
+    expect(first.dead.map((e) => e.id)).toContain(id);
+    expect((await row(id)).alertedAt).toEqual(expect.any(Date));
+    const again = await reportEventOutboxFailures(db);
+    expect(again.dead.map((e) => e.id)).not.toContain(id);
+  });
+
+  test("an event nothing has claimed for ten minutes is reported as stalled", async () => {
+    const id = await insert(name("stalled"), {
+      availableAt: new Date(Date.now() - 11 * 60_000)
+    });
+    try {
+      expect((await reportEventOutboxFailures(db)).stalledSince).not.toBeNull();
+    } finally {
+      await control.query(`DELETE FROM util."eventOutbox" WHERE id = $1`, [id]);
+    }
+    expect((await reportEventOutboxFailures(db)).stalledSince).toBeNull();
+  });
+
+  test("dead-lettered events are deleted after 30 days, and not before", async () => {
+    const day = 24 * 60 * 60_000;
+    const old = await insert(name("old"), {
+      failedAt: new Date(Date.now() - 31 * day),
+      alertedAt: new Date()
+    });
+    const failedAt = new Date(Date.now() - day);
+    const recent = await insert(name("recent"), {
+      failedAt,
+      alertedAt: new Date()
+    });
+    await pruneEventOutbox(db);
+    expect(await row(old)).toBeUndefined();
+    expect((await row(recent))?.failedAt).toEqual(failedAt);
   });
 });

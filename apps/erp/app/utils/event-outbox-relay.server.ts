@@ -6,8 +6,10 @@ import { getJobDatabaseClient } from "@carbon/jobs/db";
 import { startEventOutboxRelay } from "@carbon/jobs/event-outbox";
 import { inngest } from "@carbon/lib/inngest";
 
+// On globalThis: Vite re-evaluates this module in dev, and a second relay
+// would be started for every edit.
 const globalForRelay = globalThis as typeof globalThis & {
-  __carbonEventOutboxRelay?: boolean;
+  __carbonEventOutboxRelay?: { stop(): Promise<void> };
 };
 
 /**
@@ -24,11 +26,15 @@ export function startEventOutboxRelayOnce() {
   if (process.env.VITEST || process.env.CARBON_EVENT_RELAY === "off") return;
   const listenUrl = process.env.SUPABASE_DB_URL;
   if (!listenUrl || globalForRelay.__carbonEventOutboxRelay) return;
-  globalForRelay.__carbonEventOutboxRelay = true;
-
-  startEventOutboxRelay({
+  globalForRelay.__carbonEventOutboxRelay = startEventOutboxRelay({
     db: getJobDatabaseClient(),
     send: (events) => inngest.send(events),
     listenUrl
   });
+}
+
+/** Lets a drain in flight finish, so its rows are not left claimed until the
+ *  lease runs out. */
+export async function stopEventOutboxRelay() {
+  await globalForRelay.__carbonEventOutboxRelay?.stop();
 }

@@ -37,12 +37,19 @@ const MAX_BATCH_BYTES = 256 * 1024;
  *  backoff) lets another relay send the row again: same id, so Inngest drops
  *  the copy, and the late relay's failure update skips the reclaimed row. */
 const LEASE_SECONDS = 120;
-const MAX_BACKOFF_SECONDS = 300;
+/** Sends before a row is dead-lettered: about 14 hours of retries. */
+export const MAX_ATTEMPTS = 25;
+/** The backoff doubles from 1 s to this, each wait jittered by ±25% so that
+ *  rows refused together are not retried together. */
+const MAX_BACKOFF_SECONDS = 3600;
 /** Single sends that fail in a row before a drain stops: Inngest is down. */
 const MAX_SINGLE_FAILURES = 3;
-/** A row this old is dropped, so a deployment without Inngest does not grow
- *  the table forever. pg_net dropped such an event at once. */
-export const RETENTION = "3 days";
+/** How long a dead-lettered row is kept after it fails, to be looked into. */
+const DEAD_RETENTION = "30 days";
+const PRUNE_BATCH = 200;
+const PRUNE_MAX_BATCHES = 100;
+/** A due row nothing has claimed for this long means no relay is running. */
+const STALLED_MINUTES = 10;
 
 type Claimed = OutboxEvent & { attempts: number; createdAt: string };
 
@@ -50,7 +57,7 @@ async function claim(db: Db, limit: number) {
   const { rows } = await sql<Claimed>`
     WITH due AS (
       SELECT id FROM util."eventOutbox"
-       WHERE "availableAt" <= clock_timestamp()
+       WHERE "failedAt" IS NULL AND "availableAt" <= clock_timestamp()
        ORDER BY "availableAt"
        LIMIT ${limit}
          FOR UPDATE SKIP LOCKED
@@ -135,7 +142,7 @@ async function sendBatch(events: Claimed[], send: SendEvents) {
 /**
  * Sends every due event, a batch at a time, until none is left or a send
  * fails. A failed event comes due again after a backoff that doubles with its
- * attempts.
+ * attempts, until its MAX_ATTEMPTS-th failure dead-letters it.
  */
 export async function drainEventOutbox(
   db: Db,
@@ -156,9 +163,12 @@ export async function drainEventOutbox(
       // another relay has claimed since.
       await sql`
         UPDATE util."eventOutbox" o
-           SET "availableAt" = clock_timestamp()
-                 + make_interval(secs => least(power(2, o.attempts), ${MAX_BACKOFF_SECONDS})),
-               "lastError" = ${String(error).slice(0, 1000)}
+           SET "availableAt" = clock_timestamp() + make_interval(secs =>
+                 least(power(2, o.attempts - 1), ${MAX_BACKOFF_SECONDS})
+                   * (0.75 + random() * 0.5)),
+               "lastError" = ${String(error).slice(0, 1000)},
+               "failedAt" = CASE WHEN o.attempts >= ${MAX_ATTEMPTS}
+                                 THEN clock_timestamp() END
           FROM unnest(${failed.map((e) => e.id)}::uuid[],
                       ${failed.map((e) => e.attempts)}::int[]) AS f(id, attempts)
          WHERE o.id = f.id AND o.attempts = f.attempts`.execute(db);
@@ -172,21 +182,96 @@ export async function drainEventOutbox(
   }
 }
 
-/** Drops events older than RETENTION, which no relay could send. */
-export async function pruneEventOutbox(db: Db): Promise<number> {
-  const result = await sql`
-    DELETE FROM util."eventOutbox"
-     WHERE "createdAt" < clock_timestamp() - ${RETENTION}::interval`.execute(
+export type DeadEvent = {
+  id: string;
+  name: string;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+};
+
+/**
+ * Logs, as an error, every dead-lettered row not yet reported, and marks it
+ * reported in the same statement, so concurrent callers report each row once.
+ * Also logs an error while a due row has waited STALLED_MINUTES unclaimed: no
+ * relay and no cron is sending.
+ */
+export async function reportEventOutboxFailures(
+  db: Db
+): Promise<{ dead: DeadEvent[]; stalledSince: string | null }> {
+  const { rows: dead } = await sql<DeadEvent>`
+    WITH due AS (
+      SELECT id FROM util."eventOutbox"
+       WHERE "failedAt" IS NOT NULL AND "alertedAt" IS NULL
+       ORDER BY "failedAt"
+       LIMIT 100
+         FOR UPDATE SKIP LOCKED
+    )
+    UPDATE util."eventOutbox" o
+       SET "alertedAt" = clock_timestamp()
+      FROM due
+     WHERE o.id = due.id
+    RETURNING o.id, o.name, o.attempts, o."lastError", o."createdAt"`.execute(
     db
   );
-  const dropped = Number(result.numAffectedRows ?? 0);
-  if (dropped > 0) {
-    logger.error("Dropped {dropped} outbox events older than {retention}", {
-      dropped,
-      retention: RETENTION
-    });
+  if (dead.length > 0) {
+    logger.error(
+      "{count} database events were dead-lettered after {attempts} failed sends",
+      { count: dead.length, attempts: MAX_ATTEMPTS, events: dead }
+    );
   }
-  return dropped;
+
+  // The claim's partial index answers this without reading the table.
+  const { rows } = await sql<{ stalledSince: string | null }>`
+    SELECT min("availableAt") AS "stalledSince" FROM util."eventOutbox"
+     WHERE "failedAt" IS NULL
+    HAVING min("availableAt") < clock_timestamp() - make_interval(mins => ${STALLED_MINUTES})`.execute(
+    db
+  );
+  const stalledSince = rows[0]?.stalledSince ?? null;
+  if (stalledSince) {
+    logger.error(
+      "Database events have waited since {stalledSince} to be sent",
+      {
+        stalledSince
+      }
+    );
+  }
+  return { dead, stalledSince };
+}
+
+/** Deletes dead-lettered rows past DEAD_RETENTION, PRUNE_BATCH at a time so no
+ *  one statement holds many locks; a larger backlog continues next time. */
+export async function pruneEventOutbox(db: Db): Promise<number> {
+  let pruned = 0;
+  for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+    const result = await sql`
+      DELETE FROM util."eventOutbox" WHERE id IN (
+        SELECT id FROM util."eventOutbox"
+         WHERE "failedAt" < clock_timestamp() - ${DEAD_RETENTION}::interval
+         LIMIT ${PRUNE_BATCH})`.execute(db);
+    const deleted = Number(result.numAffectedRows ?? 0);
+    pruned += deleted;
+    if (deleted < PRUNE_BATCH) break;
+  }
+  if (pruned > 0) {
+    logger.info(
+      "Deleted {pruned} dead-lettered outbox events past {retention}",
+      {
+        pruned,
+        retention: DEAD_RETENTION
+      }
+    );
+  }
+  return pruned;
+}
+
+/** Reports failures, then prunes: the relay runs it every few minutes, the
+ *  Inngest cron every minute. Safe to run anywhere at once. */
+export async function maintainEventOutbox(db: Db) {
+  const { dead, stalledSince } = await reportEventOutboxFailures(db);
+  const pruned = await pruneEventOutbox(db);
+  return { reported: dead.length, stalledSince, pruned };
 }
 
 export type RelayOptions = {
@@ -198,7 +283,7 @@ export type RelayOptions = {
   pollMs?: number;
 };
 
-const PRUNE_EVERY_MS = 60 * 60 * 1000;
+const MAINTAIN_EVERY_MS = 5 * 60 * 1000;
 
 /**
  * Drains on every NOTIFY event_outbox (the commit of a transaction that wrote
@@ -215,7 +300,7 @@ export function startEventOutboxRelay({
   let pending = true;
   let wake: (() => void) | undefined;
   let listener: pg.Client | undefined;
-  let prunedAt = 0;
+  let maintainedAt = 0;
 
   const kick = () => {
     pending = true;
@@ -265,9 +350,9 @@ export function startEventOutboxRelay({
         try {
           await drainEventOutbox(db, send);
           // Here too, not only in the Inngest cron: without Inngest that never runs.
-          if (Date.now() - prunedAt > PRUNE_EVERY_MS) {
-            prunedAt = Date.now();
-            await pruneEventOutbox(db);
+          if (Date.now() - maintainedAt > MAINTAIN_EVERY_MS) {
+            maintainedAt = Date.now();
+            await maintainEventOutbox(db);
           }
         } catch (error) {
           logger.warning("Event outbox drain failed", { error });

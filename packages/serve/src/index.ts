@@ -245,14 +245,22 @@ export async function serve({
       handler(request, new RouterContextProvider())
   });
 
+  // The entry's own background work, stopped after the requests that may
+  // have started some.
+  const { onShutdown } = (build.entry?.module ?? {}) as {
+    onShutdown?: () => Promise<void>;
+  };
+
   // On a signal, or an error nothing caught: stop taking requests, let
-  // those in flight finish, exit. A rejection nothing awaited is only logged
-  // (`ensureLoggingConfigured`): one abandoned page load must not stop the app.
+  // those in flight finish, then the entry's work, exit. A rejection nothing
+  // awaited is only logged (`ensureLoggingConfigured`): one abandoned page
+  // load must not stop the app. All within SHUTDOWN_MS.
   closeWithGrace(
     { delay: SHUTDOWN_MS, skip: ["unhandledRejection"] },
     async ({ err }) => {
       if (err) app.log.error({ err }, "shutting down after an error");
       await app.close();
+      await onShutdown?.();
     }
   );
 
