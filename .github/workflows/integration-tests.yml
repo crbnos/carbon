@@ -47,7 +47,9 @@ on:
   workflow_dispatch:
   # Nothing runs on a push to main, and a pull request runs only what its
   # change can affect. This catches what that selection misses: a dependency
-  # neither a test's imports nor the trigger list name.
+  # neither a test's imports nor the trigger list name. It also saves main's
+  # test database, which every pull request can restore. A night when nothing
+  # the tests read changed runs nothing.
   schedule:
     - cron: "0 3 * * *"
 
@@ -59,8 +61,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  nightly:
+    name: Anything to test tonight
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # The pull requests' paths, below.
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >-
+          .github/scripts/nightly-changed.sh integration-tests.yml
+          apps/erp/ apps/mes/ tests/ packages/ ci/checks/ package.json pnpm-lock.yaml
+          pnpm-workspace.yaml patches/ .nvmrc lingui.config.js scripts/generate-db-types.ts
+          scripts/generate-swagger-docs.ts scripts/lib/generate-db-types.ts
+          scripts/lib/swagger-schema.ts .github/workflows/integration-tests.yml
+          >> "$GITHUB_OUTPUT"
+
   integration-tests:
     name: Integration tests
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -78,26 +110,37 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # The migrated database's snapshot image: loading it takes seconds,
-      # building it about a minute. Main saves one when a migration lands
-      # (test-snapshot.yml). A pull request that changes what it is made from
-      # has none there, so its own run saves one: GitHub lets a run restore
-      # only what its own branch or its base saved, so that image reaches this
-      # pull request's later runs and no other.
+      # The test database's images (packages/dev/src/services/test-snapshot.ts):
+      # this run's own when an earlier run saved them, else the newest an
+      # earlier run of this pull request or main's nightly run saved. GitHub
+      # lets a run restore only what its own branch or its base saved. crbn
+      # test builds the images the restored ones lack, often only the last.
       - name: Restore the database snapshot
         id: snapshot
-        # While the tools and the workspace install; waited for before the load.
         background: true
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
-          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/database/src/event-system/**', 'packages/database/src/access/**', '!packages/database/src/**/*.test.ts', 'packages/dev/docker/init.sql', 'packages/dev/docker/shared-init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-snapshot.ts') }}
+          restore-keys: crbn-test-db-
       - parallel:
           - uses: pnpm/action-setup@v6
           - uses: actions/setup-node@v7
             with:
               node-version-file: .nvmrc
               package-manager-cache: false
+      - name: Wait for the database snapshot
+        wait: snapshot
+      # While the workspace installs. The file goes once loaded: one there at
+      # the end is images crbn test built, to save.
+      - name: Load the database snapshot
+        id: load
+        background: true
+        run: |
+          tar="$RUNNER_TEMP/crbn-test-db.tar.zst"
+          [ -f "$tar" ] || exit 0
+          zstd -dc "$tar" | docker load -q
+          rm "$tar"
       - run: pnpm install --frozen-lockfile
 
       # A deploy applies a migration dated before main's newest after it, and a
@@ -125,11 +168,8 @@ jobs:
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
-      - name: Wait for the database snapshot
-        wait: snapshot
-      - name: Load the database snapshot
-        if: steps.snapshot.outputs.cache-hit == 'true'
-        run: zstd -dc "$RUNNER_TEMP/crbn-test-db.tar.zst" | docker load -q
+      - name: Wait for the snapshot's load
+        wait: load
 
       # The tests a change reaches, then the SQL tests, on a stack of the run's
       # own. With --generate it first writes the types and swagger from that
@@ -139,6 +179,8 @@ jobs:
         env:
           # Where crbn test writes the run's results, for the report below.
           CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
+          # Where crbn test writes the database's images when it built one.
+          CARBON_TEST_SNAPSHOT_TAR: ${{ runner.temp }}/crbn-test-db.tar.zst
         run: >-
           packages/dev/bin/crbn test --integration
           ${{ env.CHECK_GENERATED && '--generate' || '' }}
@@ -168,22 +210,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # A run keeps the snapshot image it built, for the runs after it: main's
-      # for every pull request, a pull request's for itself.
-      - name: Save the database snapshot
-        id: save-snapshot
-        if: ${{ !cancelled() && steps.snapshot.outputs.cache-hit != 'true' }}
+      # A run keeps the images it built, for the runs after it: main's for
+      # every pull request, a pull request's for itself. Saved when the tests
+      # fail too: the images do not depend on them.
+      - name: Did crbn test build the database
+        id: built
+        if: ${{ !cancelled() }}
         run: |
-          image=$(docker images crbn-test-db --format '{{.Repository}}:{{.Tag}}' | head -1)
-          if [ -n "$image" ]; then
-            docker save "$image" | zstd -T0 -3 -q -o "$RUNNER_TEMP/crbn-test-db.tar.zst"
-            echo "saved=1" >> "$GITHUB_OUTPUT"
-          fi
+          if [ -f "$RUNNER_TEMP/crbn-test-db.tar.zst" ]; then echo "save=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/cache/save@v6
-        if: steps.save-snapshot.outputs.saved == '1'
+        if: ${{ !cancelled() && steps.built.outputs.save == '1' }}
         with:
           path: ${{ runner.temp }}/crbn-test-db.tar.zst
-          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/dev/docker/init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-stack.ts') }}
+          key: crbn-test-db-${{ hashFiles('packages/database/supabase/migrations/**', 'packages/database/src/authz/**', 'packages/database/src/event-system/**', 'packages/database/src/access/**', '!packages/database/src/**/*.test.ts', 'packages/dev/docker/init.sql', 'packages/dev/docker/shared-init.sql', 'packages/dev/docker/docker-compose.*.yml', 'packages/dev/src/services/test-snapshot.ts') }}
 
       - name: Committed types and swagger match the migrations
         if: ${{ !cancelled() && env.CHECK_GENERATED }}

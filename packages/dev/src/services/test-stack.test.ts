@@ -2,26 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "pathe";
 import { describe, expect, it } from "vitest";
-import {
-  appEnv,
-  isPortTaken,
-  SNAPSHOT_INPUTS,
-  snapshotKey,
-  snapshotsToRemove,
-  stackProject,
-  suiteEnv
-} from "./test-stack.js";
+import { appEnv, isPortTaken, stackProject, suiteEnv } from "./test-stack.js";
 
 describe("isPortTaken", () => {
   it("knows Docker's answer for a host port another process holds, and nothing else", () => {
@@ -56,93 +38,6 @@ const stack = {
   redisPort: 5003,
   inngestPort: 5004
 };
-const images = {
-  postgres: "postgres:1",
-  gotrue: "gotrue:1",
-  storage: "storage:1",
-  realtime: "realtime:1"
-};
-
-/** A repository with one of each file the snapshot image is made from. */
-function repository() {
-  const root = mkdtempSync(join(tmpdir(), "crbn-test-"));
-  const files = {
-    "packages/database/supabase/migrations/20260101000000_a.sql": "select 1;",
-    "packages/database/src/authz/manifest.ts": "export {};",
-    "packages/dev/docker/init.sql": "-- roles",
-    "packages/dev/src/services/test-stack.ts": "// stack"
-  };
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), content);
-  }
-  return root;
-}
-
-describe("snapshotKey", () => {
-  it("changes when a migration changes, and only then", () => {
-    const root = repository();
-    const before = snapshotKey(root, images);
-    expect(snapshotKey(root, images)).toBe(before);
-
-    writeFileSync(
-      join(root, "packages/database/supabase/migrations/20260101000000_a.sql"),
-      "select 2;"
-    );
-    expect(snapshotKey(root, images)).not.toBe(before);
-  });
-
-  it("changes with an image that builds the schemas", () => {
-    const root = repository();
-    const before = snapshotKey(root, images);
-    expect(snapshotKey(root, { ...images, gotrue: "gotrue:2" })).not.toBe(
-      before
-    );
-  });
-});
-
-describe("CI's cache of the snapshot image", () => {
-  const root = resolve(import.meta.dirname, "../../../..");
-  const workflows = join(root, ".github/workflows");
-  const keys = readdirSync(workflows).flatMap((file) =>
-    [
-      ...readFileSync(join(workflows, file), "utf8").matchAll(
-        /key: (crbn-test-db-\$\{\{ hashFiles\((.*?)\) \}\})/g
-      )
-    ].map((match) => ({ file, key: match[1], paths: match[2] }))
-  );
-  // A folder is hashed by every file under it. The compose files hold the
-  // tags of the images snapshotKey takes.
-  const hashed = [
-    ...SNAPSHOT_INPUTS.map((input) =>
-      statSync(join(root, input)).isDirectory() ? `${input}/**` : input
-    ),
-    "packages/dev/docker/docker-compose.*.yml"
-  ];
-
-  it("is keyed by what snapshotKey hashes, in every workflow that restores or saves it", () => {
-    expect(new Set(keys.map(({ file }) => file))).toEqual(
-      new Set([
-        "browser-tests.yml",
-        "integration-tests.yml",
-        "test-snapshot.yml"
-      ])
-    );
-    for (const { file, paths } of keys) {
-      const listed = [...(paths ?? "").matchAll(/'([^']+)'/g)].map(
-        (match) => match[1]
-      );
-      expect(listed.toSorted(), file).toEqual(hashed.toSorted());
-    }
-    expect(new Set(keys.map(({ key }) => key)).size).toBe(1);
-  });
-
-  it("is saved when a push to main changes one of those paths", () => {
-    const saved = readFileSync(join(workflows, "test-snapshot.yml"), "utf8");
-    for (const path of hashed) expect(saved).toContain(`- "${path}"`);
-  });
-});
-
 describe("suiteEnv", () => {
   it("names the run's database as postgres, and empties the pooler", () => {
     const env = suiteEnv(stack, jwt);
@@ -207,20 +102,5 @@ describe("appEnv", () => {
       appEnv(stack, jwt, { erp: 6001, mes: 6002 }).RATE_LIMIT
     );
     expect(limit).toBeGreaterThanOrEqual(1000);
-  });
-});
-
-describe("snapshotsToRemove", () => {
-  it("keeps the 3 newest, the run's own among them", () => {
-    expect(snapshotsToRemove(["e", "d", "c", "b", "a"], "c")).toEqual([
-      "b",
-      "a"
-    ]);
-    expect(snapshotsToRemove(["e", "d", "c", "b", "a"], "z")).toEqual([
-      "c",
-      "b",
-      "a"
-    ]);
-    expect(snapshotsToRemove(["a"], "a")).toEqual([]);
   });
 });
