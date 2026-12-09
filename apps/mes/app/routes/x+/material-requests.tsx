@@ -78,7 +78,11 @@ function boardRequest({
 }: OpenMaterialRequest): BoardRequest {
   return {
     ...request,
-    delivery: materialRequestDelivery({ item: request.item, line: jobMaterial })
+    delivery: materialRequestDelivery({
+      item: request.item,
+      line: jobMaterial,
+      hasUnit: !!request.parentTrackedEntityId
+    })
   };
 }
 
@@ -264,6 +268,7 @@ type RequestSummaryFields = Pick<
   | "workCenter"
   | "jobOperation"
   | "requester"
+  | "unit"
 > & {
   item: Pick<
     NonNullable<OpenMaterialRequest["item"]>,
@@ -413,9 +418,9 @@ function RequestSummary({ request }: { request: RequestSummaryFields }) {
   );
 }
 
-/** The operator's note and the job it is for. */
+/** The operator's note, and the job and unit it is for. */
 function RequestFooter({ request }: { request: RequestSummaryFields }) {
-  const { jobOperation } = request;
+  const { jobOperation, unit } = request;
   return (
     <>
       {request.note && (
@@ -424,7 +429,7 @@ function RequestFooter({ request }: { request: RequestSummaryFields }) {
         </p>
       )}
       <p className="mt-auto truncate text-sm text-muted-foreground">
-        {[jobOperation?.job?.jobId, jobOperation?.description]
+        {[jobOperation?.job?.jobId, unit?.readableId, jobOperation?.description]
           .filter(Boolean)
           .join(" · ")}
       </p>

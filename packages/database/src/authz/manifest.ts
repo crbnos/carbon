@@ -186,6 +186,12 @@ const materialRequestReferences = and(
   or(
     isNull("jobMaterialId"),
     exists("jobMaterial", "jobMaterialId", "employee", { sameCompany: true })
+  ),
+  or(
+    isNull("parentTrackedEntityId"),
+    exists("trackedEntity", "parentTrackedEntityId", "employee", {
+      sameCompany: true
+    })
   )
 );
 

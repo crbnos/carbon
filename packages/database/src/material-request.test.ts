@@ -13,6 +13,7 @@ const request = (
 ): MaterialRequestDeliveryInput => ({
   item: { id: "bolt", type: "Part", itemTrackingType: "Inventory" },
   line: { itemId: "bolt", methodType: "Pull from Inventory" },
+  hasUnit: false,
   ...over
 });
 
@@ -51,8 +52,35 @@ describe("materialRequestDelivery", () => {
     ).toBe("bring");
   });
 
-  it.each(["Serial", "Batch", "Non-Inventory"] as const)(
-    "only brings a %s part: it is not drawn from a bin here",
+  it.each(["Serial", "Batch"] as const)(
+    "issues a %s part into the unit the request names",
+    (itemTrackingType) => {
+      expect(
+        materialRequestDelivery(
+          request({
+            item: { id: "bolt", type: "Part", itemTrackingType },
+            hasUnit: true
+          })
+        )
+      ).toBe("issue");
+    }
+  );
+
+  it("adds a serial part the job does not list as an extra in its unit", () => {
+    expect(
+      materialRequestDelivery(
+        request({
+          item: { id: "bolt", type: "Part", itemTrackingType: "Serial" },
+          line: null,
+          hasUnit: true
+        })
+      )
+    ).toBe("extra");
+  });
+
+  // Without the unit a lot goes into, the station scans it in.
+  it.each(["Serial", "Batch"] as const)(
+    "only brings a %s part when the request names no unit",
     (itemTrackingType) => {
       expect(
         materialRequestDelivery(
@@ -61,6 +89,28 @@ describe("materialRequestDelivery", () => {
       ).toBe("bring");
     }
   );
+
+  it("only brings a part not kept in stock", () => {
+    expect(
+      materialRequestDelivery(
+        request({
+          item: { id: "bolt", type: "Part", itemTrackingType: "Non-Inventory" },
+          hasUnit: true
+        })
+      )
+    ).toBe("bring");
+  });
+
+  it("only brings a serial tool, even for a unit", () => {
+    expect(
+      materialRequestDelivery(
+        request({
+          item: { id: "bolt", type: "Tool", itemTrackingType: "Serial" },
+          hasUnit: true
+        })
+      )
+    ).toBe("bring");
+  });
 
   it.each(["Tool", "Fixture"] as const)(
     "only brings a %s: it is lent to the station, not used up",

@@ -110,17 +110,26 @@ export const issueInput = z.discriminatedUnion("type", [
     // planned `quantity` is not issued again.
     maxQuantityIssued: z.number().optional()
   }),
-  // A line feeder delivers a material request: an untracked part is issued
-  // from `storageUnitId` to the request's operation, and the request
-  // resolves, in one transaction. A request already resolved posts nothing,
-  // so a retry is safe; one dismissed or cancelled is refused. A note-only or
-  // tracked request resolves with no stock: the operator scans a serial or
-  // batch in at the station.
+  // A line feeder delivers a material request, and the request resolves, in
+  // one transaction: an untracked part is issued from `storageUnitId`; the
+  // serials or batches in `trackedEntities` are consumed into the unit the
+  // request names, as a station scan consumes them. A request already
+  // resolved posts nothing, so a retry is safe; one dismissed or cancelled is
+  // refused. With neither, the request closes and no stock moves.
   z.object({
     type: z.literal("resolveMaterialRequest"),
     materialRequestId: z.string(),
     storageUnitId: z.string().optional(),
-    quantity: z.number().positive().optional()
+    quantity: z.number().positive().optional(),
+    trackedEntities: z
+      .array(
+        z.object({
+          trackedEntityId: z.string(),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1)
+      .optional()
   }),
   z.object({
     type: z.literal("scrapTrackedEntity"),

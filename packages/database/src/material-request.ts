@@ -22,8 +22,12 @@ import type { Database } from "./types.ts";
  * - `extra`: the job does not list the part; it is drawn from a bin and added
  *   to the job as an unplanned material.
  * - `bring`: the feeder brings it and resolves the request; no stock moves.
- *   A serial or batch part is scanned in at the station, a tool or fixture is
- *   lent rather than used up, and a part the job makes comes from its maker.
+ *   A tool or fixture is lent rather than used up, a part the job makes comes
+ *   from its maker, and a serial or batch part with no unit to go into is
+ *   scanned in at the station.
+ *
+ * A serial or batch part is issued (or added) like any other once the request
+ * names its unit: the lots the feeder scans go into that unit.
  * - `close`: the request names no part, so it only closes.
  */
 export type MaterialRequestDelivery = "issue" | "extra" | "bring" | "close";
@@ -38,6 +42,8 @@ export type MaterialRequestDeliveryInput = {
   } | null;
   /** The job material line the request names, as it is now. */
   line: { itemId: string; methodType: Enums["methodType"] } | null;
+  /** Whether the request names the unit a serial or batch goes into. */
+  hasUnit: boolean;
 };
 
 /** Item types lent to a station and handed back: never issued to a job. */
@@ -52,11 +58,13 @@ const LENT_ITEM_TYPES: ReadonlySet<Enums["itemType"]> = new Set([
  */
 export function materialRequestDelivery({
   item,
-  line
+  line,
+  hasUnit
 }: MaterialRequestDeliveryInput): MaterialRequestDelivery {
   if (!item) return "close";
-  if (item.itemTrackingType !== "Inventory") return "bring";
+  if (item.itemTrackingType === "Non-Inventory") return "bring";
   if (LENT_ITEM_TYPES.has(item.type)) return "bring";
+  if (item.itemTrackingType !== "Inventory" && !hasUnit) return "bring";
   // A line since changed to another part no longer plans this one.
   const planned = line?.itemId === item.id ? line : null;
   if (!planned) return "extra";
@@ -76,6 +84,11 @@ export async function createMaterialRequest(
     quantity?: number | null;
     note?: string | null;
     fallbackLocationId?: string | null;
+    /**
+     * The unit a serial or batch part goes into, as the caller resolved it
+     * for the operation (`resolveWorkUnit`); kept only with an item.
+     */
+    parentTrackedEntityId?: string | null;
   }
 ): Promise<{ data: { id: string } | null; error: string | null }> {
   const itemId = args.itemId || null;
@@ -138,6 +151,7 @@ export async function createMaterialRequest(
       jobOperationId: operation.data.id,
       itemId,
       jobMaterialId,
+      parentTrackedEntityId: (itemId && args.parentTrackedEntityId) || null,
       quantity: args.quantity ?? null,
       note,
       createdBy: args.userId

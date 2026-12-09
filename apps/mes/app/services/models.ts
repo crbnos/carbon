@@ -503,7 +503,9 @@ export const materialRequestValidator = z
     quantity: zfd.numeric(
       z.number().positive({ message: "Ask for more than zero" }).optional()
     ),
-    note: zfd.text(z.string().trim().optional())
+    note: zfd.text(z.string().trim().optional()),
+    /** The unit on the operator's screen: a serial or batch part goes into it. */
+    parentTrackedEntityId: zfd.text(z.string().optional())
   })
   // A UI hint: createMaterialRequest enforces it.
   .refine((request) => request.itemId || request.note, {
@@ -522,12 +524,31 @@ export const materialRequestDeliveryValidator = z
     storageUnitId: zfd.text(z.string().optional()),
     quantity: zfd.numeric(
       z.number().positive({ message: "Deliver more than zero" }).optional()
+    ),
+    /** The serials or batches scanned for a tracked part, each `id:quantity`. */
+    lots: zfd.repeatableOfType(
+      zfd.text(
+        z
+          .string()
+          .regex(/^[^:]+:\d+(\.\d+)?$/)
+          .transform((lot) => {
+            const at = lot.lastIndexOf(":");
+            return {
+              trackedEntityId: lot.slice(0, at),
+              quantity: Number(lot.slice(at + 1))
+            };
+          })
+      )
     )
   })
   // A bin and a quantity deliver together; neither only closes the request.
   .refine((delivery) => !delivery.storageUnitId === !delivery.quantity, {
     path: ["quantity"],
     message: "Choose a bin and a quantity"
+  })
+  .refine((delivery) => delivery.lots.length === 0 || !delivery.storageUnitId, {
+    path: ["lots"],
+    message: "Deliver from a bin or from lots, not both"
   });
 
 export const maintenanceDispatchIssueValidator = z.object({

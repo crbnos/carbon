@@ -3342,6 +3342,7 @@ export const JobOperation = ({
 
       <NeedMaterialModal
         operationId={operation.id}
+        unitId={trackedEntityId}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />

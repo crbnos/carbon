@@ -126507,6 +126507,9 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126623,6 +126626,9 @@ export default {
             $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
           },
           {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126691,6 +126697,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.materialRequest.dismissedReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.materialRequest.parentTrackedEntityId"
           },
           {
             $ref: "#/parameters/body.materialRequest"
@@ -128021,6 +128030,85 @@ export default {
           }
         },
         tags: ["(rpc) reconcile_item_stock_quantities"]
+      }
+    },
+    "/rpc/get_material_request_lots": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_location_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_item_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_lots"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_item_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_company_id", "p_location_id", "p_item_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) get_material_request_lots"]
       }
     },
     "/rpc/delete_from_search_index": {
@@ -206160,6 +206248,12 @@ export default {
         dismissedReason: {
           format: "text",
           type: "string"
+        },
+        parentTrackedEntityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `trackedEntity.id`.<fk table='trackedEntity' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -273023,6 +273117,12 @@ export default {
     },
     "rowFilter.materialRequest.dismissedReason": {
       name: "dismissedReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materialRequest.parentTrackedEntityId": {
+      name: "parentTrackedEntityId",
       required: false,
       in: "query",
       type: "string"

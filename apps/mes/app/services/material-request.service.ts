@@ -34,17 +34,23 @@ export type RequestableItem = CatalogItem & {
   delivery: MaterialRequestDelivery;
 };
 
-/** An item as a request for it would be delivered, from `line` if any. */
+/**
+ * An item as a request for it would be delivered, from `line` if any.
+ * `hasUnit`: the request will name the unit a serial or batch goes into, as
+ * one raised at a station outside a batched run does.
+ */
 function requestable(
   item: CatalogItem,
-  line: { id: string; methodType: MethodType } | null
+  line: { id: string; methodType: MethodType } | null,
+  hasUnit: boolean
 ): RequestableItem {
   return {
     ...item,
     ...(line ? { jobMaterialId: line.id } : {}),
     delivery: materialRequestDelivery({
       item,
-      line: line ? { itemId: item.id, methodType: line.methodType } : null
+      line: line ? { itemId: item.id, methodType: line.methodType } : null,
+      hasUnit
     })
   };
 }
@@ -60,7 +66,7 @@ export async function getJobRequestItems(
   const operation = await client
     .from("jobOperation")
     .select(
-      `jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(id, kit, methodType, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
+      `jobOperationBatchId, jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(id, kit, methodType, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
     )
     .eq("id", args.jobOperationId)
     .eq("companyId", args.companyId)
@@ -70,6 +76,7 @@ export async function getJobRequestItems(
   type Line = { id: string; methodType: MethodType; item: CatalogItem | null };
   // The embed's type is too deep for PostgREST's parser to infer.
   const own = operation.data as {
+    jobOperationBatchId: string | null;
     jobMakeMethod: {
       jobMaterial: (Line & { kit: boolean; kitMethods: { id: string }[] })[];
     } | null;
@@ -93,15 +100,17 @@ export async function getJobRequestItems(
   // Keyed by item: a part can sit on several material lines. A delivery
   // issues to the first line that lists it, the job's own before a kit's; a
   // tool has no line, and is only brought.
+  // A batched run's request names no unit (`material-request.new.tsx`).
+  const hasUnit = !own?.jobOperationBatchId;
   const items = new Map<string, RequestableItem>();
   for (const line of [...materials, ...(components.data as Line[])]) {
     if (line.item && !items.has(line.item.id)) {
-      items.set(line.item.id, requestable(line.item, line));
+      items.set(line.item.id, requestable(line.item, line, hasUnit));
     }
   }
   for (const { item } of own?.jobOperationTool ?? []) {
     if (item && !items.has(item.id))
-      items.set(item.id, requestable(item, null));
+      items.set(item.id, requestable(item, null, hasUnit));
   }
   return { data: [...items.values()], error: null };
 }
@@ -141,9 +150,10 @@ export async function searchRequestCatalog(
     ? catalog.or(searchFilter(["readableId", "name"], search))
     : catalog);
   if (found.error) return { data: null, error: found.error.message };
-  // Off the job's list: an extra part, or brought.
+  // Off the job's list: an extra part, or brought. A station's request names
+  // its unit; only a batched run's does not, and the catalog is not per run.
   return {
-    data: found.data.map((item) => requestable(item, null)),
+    data: found.data.map((item) => requestable(item, null, true)),
     error: null
   };
 }
@@ -159,7 +169,7 @@ export function getOpenMaterialRequests(
   return client
     .from("materialRequest")
     .select(
-      `id, note, quantity, createdAt, item(${ITEM_COLUMNS}), jobMaterial(itemId, methodType), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl)`
+      `id, note, quantity, createdAt, parentTrackedEntityId, unit:trackedEntity(readableId), item(${ITEM_COLUMNS}), jobMaterial(itemId, methodType), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl)`
     )
     .eq("status", "Open")
     .eq("companyId", args.companyId)
@@ -195,7 +205,7 @@ export function getClosedMaterialRequests(
     client
       .from("materialRequest")
       .select(
-        `id, status, note, quantity, createdAt, updatedAt, deliveredQuantity, dismissedReason, item(${ITEM_COLUMNS}), workCenter(name), jobOperation(description, job(jobId)), storageUnit(name), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl), closedBy:user!materialRequest_updatedBy_fkey(fullName)`
+        `id, status, note, quantity, createdAt, updatedAt, deliveredQuantity, dismissedReason, unit:trackedEntity(readableId), item(${ITEM_COLUMNS}), workCenter(name), jobOperation(description, job(jobId)), storageUnit(name), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl), closedBy:user!materialRequest_updatedBy_fkey(fullName)`
       )
       .eq("companyId", args.companyId)
       .eq("locationId", args.locationId)
@@ -287,6 +297,34 @@ export function getMaterialRequestBins(
   );
 }
 
+/** A serial or batch a line feeder may deliver, in the warehouse bin it is in. */
+export type MaterialRequestLot = {
+  trackedEntityId: string;
+  readableId: string | null;
+  expirationDate: string | null;
+  storageUnitId: string;
+  storageUnitName: string;
+  quantity: number;
+};
+
+/**
+ * The Available serials or batches of an item in a location's warehouse bins,
+ * soonest to expire first: what a delivery scans against. Paged past
+ * PostgREST's row cap.
+ */
+export function getMaterialRequestLots(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string; itemId: string }
+) {
+  return fetchAllRecords<MaterialRequestLot>(() =>
+    client.rpc("get_material_request_lots", {
+      p_company_id: args.companyId,
+      p_location_id: args.locationId,
+      p_item_id: args.itemId
+    })
+  );
+}
+
 /** Groups the bin rows by item, keeping their order. */
 export function binsByItem(
   rows: BinRow[]
@@ -314,7 +352,7 @@ export function getMaterialRequestForDelivery(
   return client
     .from("materialRequest")
     .select(
-      "id, status, quantity, note, locationId, deliveredQuantity, dismissedReason, updatedAt, item(id, readableIdWithRevision, name, type, itemTrackingType, unitOfMeasureCode), jobMaterial(itemId, methodType), workCenter(name), jobOperation(job(jobId)), storageUnit(name), closedBy:user!materialRequest_updatedBy_fkey(fullName)"
+      "id, status, quantity, note, locationId, deliveredQuantity, parentTrackedEntityId, unit:trackedEntity(readableId), dismissedReason, updatedAt, item(id, readableIdWithRevision, name, type, itemTrackingType, unitOfMeasureCode), jobMaterial(itemId, methodType), workCenter(name), jobOperation(job(jobId)), storageUnit(name), closedBy:user!materialRequest_updatedBy_fkey(fullName)"
     )
     .eq("id", args.materialRequestId)
     .eq("companyId", args.companyId)
@@ -344,7 +382,11 @@ export function deliveryView({
 } {
   return {
     request,
-    delivery: materialRequestDelivery({ item: request.item, line: jobMaterial })
+    delivery: materialRequestDelivery({
+      item: request.item,
+      line: jobMaterial,
+      hasUnit: !!request.parentTrackedEntityId
+    })
   };
 }
 
