@@ -5,6 +5,7 @@
 import { round } from "@carbon/database/precision";
 import { describe, expect, it } from "vitest";
 import { scaleLinesToTotal, scaleRepaymentLines } from "../allocation";
+import { RampApiError } from "../client";
 import { RAMP_COST_CENTER_FIELD_ID } from "../coding";
 import {
   buildCostCenterFieldBody,
@@ -14,6 +15,7 @@ import {
   costCenterFingerprint,
   diffChartOfAccounts,
   diffCostCenterOptions,
+  missingSyncObjectIds,
   RAMP_ACCOUNTS_BATCH_SIZE,
   type RampAccountMapping,
   type RampCostCenterMapping,
@@ -518,5 +520,32 @@ describe("buildSyncConfirmBody", () => {
       reference_id: "PI-1",
       deep_link_url: "https://erp/x"
     });
+  });
+});
+
+describe("missingSyncObjectIds", () => {
+  it("reads the ids a 404 DEVELOPER_7002 names", () => {
+    const err = new RampApiError(
+      404,
+      "DEVELOPER_7002",
+      "Cannot find the following sync objects: ['b_1', 'b_2']"
+    );
+    expect(missingSyncObjectIds(err)).toEqual(new Set(["b_1", "b_2"]));
+  });
+
+  it("is null for any other error", () => {
+    expect(
+      missingSyncObjectIds(new RampApiError(404, undefined, "Not Found"))
+    ).toBeNull();
+    expect(
+      missingSyncObjectIds(
+        new RampApiError(
+          400,
+          "DEVELOPER_7005",
+          "Idempotency key already exists"
+        )
+      )
+    ).toBeNull();
+    expect(missingSyncObjectIds(new Error("[b_1]"))).toBeNull();
   });
 });

@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# bağlantı} other {# bağlantılar}}"
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# satır dikkat gerektiriyor} other {# satır dikkat gerektiriyor}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# açık satın alma talebi} other {# açık satın alma talebi}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# operasyon için zaman standardı yok} other {# operasyon için zaman standardı yok}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {# görevlendirme kopyalandı} other {# görevlendirme k
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {# öğe oluştur} other {# öğe oluştur}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {# satın alma talebini kaldır} other {# satın alma talebini kaldır}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -1124,6 +1132,9 @@ msgstr "{group} {number}"
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# grup} other {# grup}}"
 
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# satın alma talebi zaten işlenmiş} other {# satın alma talebi zaten işlenmiş}}"
+
 msgid "{headcount, plural, one {# person} other {# people}}"
 msgstr ""
 
@@ -1570,6 +1581,9 @@ msgstr "+{0}s"
 
 msgid "+{more} more"
 msgstr "+{more} daha"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} sipariş edildi"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Bu ürün için bir tedarikçi parçası ekleyin</0> tercih edilen tedarikçi ayarlamak için."
@@ -3249,6 +3263,9 @@ msgstr "Bir adım ekle"
 msgid "Add a step or question"
 msgstr "Bir adım veya soru ekle"
 
+msgid "Add a supplier part"
+msgstr "Tedarikçi parçası ekle"
+
 msgid "Add Ability"
 msgstr "Yetkinlik Ekle"
 
@@ -3674,6 +3691,9 @@ msgstr "Ekle"
 msgid "Add to batch"
 msgstr "Partiye Ekle"
 
+msgid "Add to PO"
+msgstr "Satınalma siparişine ekle"
+
 msgid "Add to stock for future use"
 msgstr "Gelecekteki kullanım için stoğa ekle"
 
@@ -3754,6 +3774,9 @@ msgstr "Adres satırı 2"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Varlığın hiçbir zaman yüklenmediği, örneğin maliyeti kaydedilmemiş bir iş emrinin İşçiliği ve malzemeleri gibi maliyetleri ekler. Değer, harcanan hesaptan varlığa kaydedilir: önceki yıl için Dağıtılmamış kârlar veya bu yıl'ın İşçilik veya malzeme gideri."
+
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "{draftPurchaseOrderReadableId} satınalma siparişine eklenir"
 
 msgid "Adds to an existing batch"
 msgstr "Mevcut bir partiye ekler"
@@ -3914,6 +3937,9 @@ msgstr "Tüm öğeler"
 
 msgid "All Items"
 msgstr "Tüm Öğeler"
+
+msgid "All locations"
+msgstr "Tüm lokasyonlar"
 
 msgid "All Locations"
 msgstr "Tüm Konumlar"
@@ -7166,6 +7192,9 @@ msgstr "Durum değiştir"
 msgid "Change status of {taskName}"
 msgstr "{taskName} durumunu değiştir"
 
+msgid "Change supplier"
+msgstr "Tedarikçiyi değiştir"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Stok kartı türünü değiştir (örn. Parça, Malzeme, Takım, vb.)"
 
@@ -8595,8 +8624,8 @@ msgstr "Stok kartı ID'lerinin (parçalar, malzeme, sarf malzemeleri, takımlar 
 msgid "Controller, Accountant"
 msgstr "Kontrolör, Muhasebeci"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Planlamanın kullanımdan kaldırılan bir öğeyi nasıl işlediğini kontrol eder: Önce Tüket mevcut stoğu tüketir ve ardından halefi kullanmaya geçer, Yeni Tercih et yeni talebi hemen halefi yönlendirir, Yalnızca Stok minimum bir hizmet rezervi tutar ve Stok Yok öğeyi planlama işleminden tamamen çıkarır.\""
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Planlamanın kullanımdan kaldırılmış bir stok kartını nasıl ele alacağını denetler: Önce tüket, ardıl stok kartına geçmeden önce mevcut stoku tüketir; Yeniyi tercih et, yeni talepleri yürürlüğe girdiğinde ardıl stok kartına yönlendirir; Yalnızca stok, yeni talepleri ardıl stok kartına yönlendirir ve eski stok kartından asgari emniyet stoku tutar; Stok yok, stok kartını planlamadan tamamen çıkarır."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Serbest bırakılan (Üretim) revizyonun ürün ağacı ve operasyon listesinin bir değişiklik emri dışında düzenlenmesine izin verip vermediğini kontrol eder."
@@ -9438,11 +9467,17 @@ msgstr "Operatör oluştur"
 msgid "Create picking lists on release"
 msgstr "Serbest bırakıldığında toplama listeleri oluştur"
 
+msgid "Create PO"
+msgstr "Satınalma siparişi oluştur"
+
 msgid "Create PO Line"
 msgstr "Satın alma siparişi satırı oluştur"
 
 msgid "Create PO Revision"
 msgstr "PO Revizyonu Oluştur"
+
+msgid "Create POs"
+msgstr "Satınalma siparişleri oluştur"
 
 msgid "Create Production Event"
 msgstr "Üretim olayı oluştur"
@@ -14562,6 +14597,9 @@ msgstr "Örneğin Tesis veya Sıralama ölçütü"
 msgid "For Form 6765 Section E"
 msgstr "Form 6765 Bölüm E için"
 
+msgid "For job {jobReadableId}"
+msgstr "{jobReadableId} iş emri için"
+
 msgid "Force delete"
 msgstr "Zorla sil"
 
@@ -19152,6 +19190,9 @@ msgstr "en az {minimumBatchQuantity} — eksik"
 msgid "Min Qty"
 msgstr "Min Miktar"
 
+msgid "Min. order {minimum}"
+msgstr "Min. sipariş {minimum}"
+
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -19371,6 +19412,9 @@ msgstr "Daha fazla seçenek"
 msgid "More options for {0}"
 msgstr "Daha fazla seçenek {0}"
 
+msgid "More options for {part}"
+msgstr "{part} için diğer seçenekler"
+
 msgid "More options for {readableId}"
 msgstr "Daha fazla seçenek {readableId}"
 
@@ -19527,6 +19571,9 @@ msgstr "Hareketler"
 msgid "Moving {0} was cancelled"
 msgstr "{0} öğesinin taşınması iptal edildi"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Eldeki stokun hareketli ortalaması. Mal kabuller, alış faturaları ve iş emri tamamlamaları bunu günceller."
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "Taşınan adım {0} iptal edildi"
@@ -19581,6 +19628,9 @@ msgstr "Karşılıklı Olarak Kabul Edilen İzin Verilmeyen"
 
 msgid "My Documents"
 msgstr "Belgelerim"
+
+msgid "My Requisitions"
+msgstr "Satın Alma Taleplerim"
 
 msgid "My Saved View"
 msgstr "Kaydedilmiş Görünümüm"
@@ -19651,6 +19701,9 @@ msgstr "Gerek duyulan hedef"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "Gerekli {0}"
+
+msgid "Needed By"
+msgstr "İhtiyaç tarihi"
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Gerekli olan, o gün istasyonda program tarafından ayrılan hazırlık ve işçilik saatleridir, {personDayHours}s'ye bölünür ve yukarı yuvarlanır — filtrelediğiniz vardiya veya bu lokasyondaki en yaygın vardiya uzunluğu. Bir vardiya seçildiğinde, sadece o vardiya içinde ayrılan saatler sayılır. Makine süresi kimseyi gerektirmez ve ışıksız istasyonlar da gerektirmez; ancak prosesi yeterli nitelikli bir operatör gerektirirse gerekir."
@@ -20012,6 +20065,9 @@ msgstr "Yeni Toplama Listesi"
 msgid "New Planning Group"
 msgstr "Yeni Planlama Grubu"
 
+msgid "New PO"
+msgstr "Yeni satınalma siparişi"
+
 msgid "New Pool"
 msgstr "Yeni Havuz"
 
@@ -20068,6 +20124,9 @@ msgstr "Yeni Kira Sözleşmesi"
 
 msgid "New Request"
 msgstr "Yeni İstek"
+
+msgid "New Requisition"
+msgstr "Yeni Satın Alma Talebi"
 
 msgid "New Revision"
 msgstr "Yeni Revizyon"
@@ -20963,6 +21022,9 @@ msgstr "Açık operasyon yok"
 msgid "No open orders for this item are available to link."
 msgstr "Bu Stok kartı için bağlantı kurmak amacıyla Açık siparişler bulunmamaktadır."
 
+msgid "No open purchase requisitions"
+msgstr "Açık satın alma talebi yok"
+
 msgid "No open reimbursements"
 msgstr "Açık Gider Talebileri Yok"
 
@@ -21324,6 +21386,9 @@ msgstr "Depolama birimleri veya takip numaraları eşleşmiyor."
 msgid "No Supplier"
 msgstr "Tedarikçi yok"
 
+msgid "No supplier found."
+msgstr "Tedarikçi bulunamadı."
+
 msgid "No supplier parts have been added yet."
 msgstr "Hiçbir tedarikçi parçası henüz eklenmemiş."
 
@@ -21684,6 +21749,9 @@ msgstr "Henüz değil"
 
 msgid "Note"
 msgstr "Not"
+
+msgid "Note: {note}"
+msgstr "Not: {note}"
 
 msgid "Notes"
 msgstr "Notlar"
@@ -22304,6 +22372,9 @@ msgstr "{0} ayrıntılarını aç"
 msgid "Open {appName} accounts"
 msgstr "{appName} hesaplarını aç"
 
+msgid "Open {poNumber}"
+msgstr "{poNumber} aç"
+
 msgid "Open a change notice"
 msgstr "Bir değişiklik bildirisi aç"
 
@@ -22427,6 +22498,9 @@ msgstr "NCR aç"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Tasarıdaki planı değiştirmek için birini açın; inceleyenler onaylamadan önce uygulanır."
+
+msgid "Open orders"
+msgstr "Açık siparişler"
 
 msgid "Open Orders"
 msgstr "Açık Siparişler"
@@ -22771,6 +22845,9 @@ msgstr "Toplam Sipariş Tutarı"
 
 msgid "Ordered"
 msgstr "Sipariş Edildi"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "{count, plural, one {# satın alma talebi} other {# satın alma talebi}} sipariş edildi: {names}"
 
 msgid "Ordered Quantity"
 msgstr "Sipariş Edilen Miktar"
@@ -24164,6 +24241,9 @@ msgstr "Tedarik süresini atölye planından tahmin et"
 
 msgid "Predicting lead time…"
 msgstr "Tedarik süresi tahmin ediliyor…"
+
+msgid "Preferred"
+msgstr "Tercih edilen"
 
 msgid "Preferred Supplier"
 msgstr "Tercih Edilen Tedarikçi"
@@ -26719,6 +26799,12 @@ msgstr "Talebi zorla sil"
 msgid "Request marked paid"
 msgstr "Talep ödendi olarak işaretlendi"
 
+msgid "Request purchase"
+msgstr "Satınalma talep et"
+
+msgid "Request Purchase"
+msgstr "Satınalma Talep Et"
+
 msgid "Request Quote"
 msgstr "Teklif iste"
 
@@ -26869,6 +26955,9 @@ msgstr "Onarım Gerektirir"
 
 msgid "Requires staffing"
 msgstr "Personel gerektirir"
+
+msgid "Requisitions"
+msgstr "Satın Alma Talepleri"
 
 msgid "Reschedule from today"
 msgstr "Bugünden itibaren yeniden planla"
@@ -28883,6 +28972,9 @@ msgstr "Sipariş onayı gönder"
 msgid "Send Reminder"
 msgstr "Hatırlatıcı Gönder"
 
+msgid "Send Requisition"
+msgstr "Satın Alma Talebini Gönder"
+
 msgid "Send RFQ to Suppliers"
 msgstr "Tedarikçilere RFQ Gönder"
 
@@ -29766,6 +29858,9 @@ msgstr "{total} içinden {shown} gösteriliyor, {last} dahil"
 
 msgid "Showing in {parentCurrency}"
 msgstr "{parentCurrency} cinsinden gösteriliyor"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "En erken ihtiyaç duyulan {limit} kalem gösteriliyor. Kalanları görmek için bazılarını sipariş edin veya reddedin."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "İlk {limit} satır gösteriliyor. Kalanları görmek için ara veya filtrele."
@@ -36323,8 +36418,8 @@ msgstr "Haftalar Pazar günü başlar. 1. hafta, 1 Ocak'ı içeren haftadır; bu
 msgid "Weighted Average"
 msgstr "Ağırlıklı Ortalama"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Faturanın işlendiği sırada hesaplanan ağırlıklı ortalama maliyet"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Son bir yılın ağırlıklı ortalama satın alma maliyeti. Ne zaman güncelleneceğini Satın alma ayarları belirler."
 
 msgid "Weighted-average discount rate"
 msgstr "Ağırlıklı ortalama iskonto oranı"
@@ -36917,6 +37012,9 @@ msgstr "Bu satırın neden reddedildiği; yazdırılabilir teklifte gösterilir 
 msgid "Why this restore failed"
 msgstr "Bu geri yükleme neden başarısız oldu"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "Bu neden sipariş edilmeyecek? Talebi açan kişi bunu görür."
+
 msgid "Will remain as a comment line"
 msgstr "Yorum satırı olarak kalacak"
 
@@ -37211,6 +37309,9 @@ msgstr "{0} satırı PDF'den çıkarıldı ancak hiçbir envanter öğesine eşl
 
 msgid "You haven't created any contacts yet."
 msgstr "Henüz hiç ilgili kişi oluşturmadınız."
+
+msgid "You haven't requested anything yet"
+msgstr "Henüz hiçbir şey talep etmediniz"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Birimi defterlerinizde tutarsınız ve amorti edersiniz. Kira, kazanıldığı için hasılatdır."

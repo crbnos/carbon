@@ -1404,6 +1404,9 @@ export const manifest = {
     select: viaParent("purchaseOrderId", "purchaseOrder", "view"),
     insert: viaParent("purchaseOrderId", "purchaseOrder", "update")
   }),
+  // Every read and write goes through the purchasing operations, which gate the
+  // requester (any employee) and the buyer (Purchase Orders) apart.
+  purchaseRequisition: serviceOnly(),
   purchaseReturnOrder: company({ read: "employee" }),
   purchaseReturnOrderCreditLine: company({ read: "employee" }),
   purchaseReturnOrderLine: company({ read: "employee" }),

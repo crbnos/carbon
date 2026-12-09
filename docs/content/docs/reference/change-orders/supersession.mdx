@@ -19,7 +19,7 @@ Set these on a Revision or Replacement Part affected item before you release.
 
 <FieldTable>
   <Field name="Supersession Mode" type="enum" required>How planning treats the old item. See the modes below. Defaults to **Consume First**.</Field>
-  <Field name="Discontinuation Date" type="date">When the old item stops being usable. Empty means no planned discontinuation.</Field>
+  <Field name="Discontinuation Date" type="date">From this date, planning suggests no new orders of the old item, bought or made. It applies to **Consume First** and **Prefer New**; **Stock Only** keeps its reserve regardless. Empty means no planned discontinuation.</Field>
   <Field name="Successor Effectivity Date" type="date">When the successor becomes effective for redirect. Empty means effective immediately at release.</Field>
 </FieldTable>
 
@@ -29,31 +29,40 @@ The <Term id="supersession-mode">supersession mode</Term> controls how planning 
 
 | Mode | Behavior |
 | --- | --- |
-| Consume First | Exhaust on-hand of the old item, then redirect new demand to the successor. |
-| Prefer New | Redirect new demand to the successor immediately. |
-| Stock Only | Keep only a minimum service reserve of the old item; no production use. |
-| No Stock | Drop the old item from planning entirely. |
+| Consume First | Use up the old item's stock first, then redirect new demand to the successor. |
+| Prefer New | Redirect new demand to the successor once it is effective. |
+| Stock Only | Redirect new demand to the successor, and keep the old item stocked up to its **Minimum Reserve Quantity** as a service reserve. A job never picks the old item. |
+| No Stock | Drop the old item from planning. Picking skips it, and its demand goes to no successor. |
 
-<Callout type="info" title="Only Consume First and Prefer New redirect demand.">
-Those two modes tell planning to route the old item's demand — times its conversion factor — to the
-successor. Stock Only and No Stock govern the old item's own stocking rather than redirecting to a successor.
+Set **Minimum Reserve Quantity** on the old item's **Planning** tab, per location. Planning ignores it for every mode but Stock Only.
+
+<Screenshot label="A part's Planning tab, Supersession section with Stock Only selected and the Minimum Reserve Quantity field shown" />
+
+<Callout type="info" title="Three modes redirect demand. No Stock does not.">
+Consume First, Prefer New and Stock Only route the old item's demand, times its conversion factor, to the
+successor. No Stock has no successor: it takes the old item out of planning instead.
 </Callout>
 
 ## How downstream honors it
 
-On or after the successor-effectivity date, two systems apply the supersession:
+Three systems apply the supersession once the successor is effective. Each checks the date on its own terms:
 
-- **MRP** redirects planned demand for the old item to the successor, applying the conversion factor and
-  collapsing multi-hop chains (if A was superseded by B and B by C, demand routes straight to C).
+- **MRP** redirects planned demand for the old item to the successor as of today, applying the conversion
+  factor and collapsing multi-hop chains (if A was superseded by B and B by C, demand routes straight to C).
+  Consume First is the exception: it moves one step at a time, so B's own stock is used before C.
 - **Get Method** substitutes the successor onto Buy and Pull bill-of-materials lines when a new job is
-  created, recording the source item so the substitution is traceable.
+  created, recording the source item so the substitution is traceable. It checks the job's start date (else
+  its due date), so a job created today that starts after the effectivity date already gets the successor.
+- **Picking** chooses the item to pull when a picking list is generated, from the stock on hand then.
+  Consume First pulls the old item while it has stock. Prefer New falls back to the old item only while the
+  successor is out.
 
 <Callout type="warning" title="Release never touches work already in flight.">
 Existing stock stays on the old item, and jobs already created keep the exact materials and method version
 they were built against. Open documents follow the same rule: a purchase order, sales order, or quote line
-that names the old item keeps it; nothing warns or rewrites it at release. Supersession only steers *forward*
-planning — a job created after the successor's effectivity date picks up the new item; one created before it
-does not shift. That's what makes releasing safe on a busy floor.
+that names the old item keeps it; nothing warns or rewrites it at release. Supersession steers *forward*
+work. The one exception is picking, which decides what to pull at pick time, so an existing job can be
+picked from the successor.
 </Callout>
 
 ## Related
