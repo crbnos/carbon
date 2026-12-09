@@ -1459,9 +1459,6 @@ msgstr "Certifico esta declaração"
 msgid "I understand and want to complete without issuing"
 msgstr "Eu entendo e desejo concluir sem emitir"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "Ainda Estou Trabalhando"
 
@@ -2899,8 +2896,8 @@ msgstr "Reabrir o subconjunto e criar uma unidade de substituição"
 msgid "Repairable"
 msgstr "Reparável"
 
-msgid "Replacement"
-msgstr "Reposição"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "Solicitar material"
@@ -2988,9 +2985,6 @@ msgstr "Assinatura salva"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Salvando {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "Refugar unidade"
 
 msgid "Scrapped"
 msgstr "Refugado"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Refugado. Pegue as reposições na prateleira."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Refugado. O abastecedor está trazendo as reposições."
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "Os valores quebram uma regra neste registro."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Os valores quebram a regra «{constraint}»."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "As vistas dessas fotos foram removidas desta etapa. Elas permanecem no registro."

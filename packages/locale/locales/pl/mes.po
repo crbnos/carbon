@@ -1459,9 +1459,6 @@ msgstr "Poświadczam to oświadczenie"
 msgid "I understand and want to complete without issuing"
 msgstr "Rozumiem i chcę ukończyć bez wydania"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "Nadal pracuję"
 
@@ -2899,8 +2896,8 @@ msgstr "Ponownie otwórz podzespół i utwórz zastępczą jednostkę"
 msgid "Repairable"
 msgstr "Do naprawy"
 
-msgid "Replacement"
-msgstr "Zamiennik"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "Zamów materiał"
@@ -2988,9 +2985,6 @@ msgstr "Zapisany podpis"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Zapisywanie {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "Przenieś sztukę na braki"
 
 msgid "Scrapped"
 msgstr "Odrzucone"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Oddano na braki. Weź zamienniki z półki."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Oddano na braki. Osoba zaopatrująca linię przynosi zamienniki."
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "Wartości naruszają regułę dla tego rekordu."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Wartości naruszają regułę „{constraint}\"."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Ich widoki usunięto z tego kroku. Pozostają w rekordzie."

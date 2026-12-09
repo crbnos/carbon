@@ -1459,9 +1459,6 @@ msgstr "Я удостоверяю это заявление"
 msgid "I understand and want to complete without issuing"
 msgstr "Я понимаю и хочу завершить без выдачи"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "Я ещё работаю"
 
@@ -2899,8 +2896,8 @@ msgstr "Открыть заново узел и создать единицу д
 msgid "Repairable"
 msgstr "Подлежит ремонту"
 
-msgid "Replacement"
-msgstr "Замена"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "Запросить материал"
@@ -2988,9 +2985,6 @@ msgstr "Подпись сохранена"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "Отправить единицу в брак"
 
 msgid "Scrapped"
 msgstr "Списано в брак"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Списано в брак. Возьмите замены с полки."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Списано в брак. Раздатчик подает замены."
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "Значения нарушают правило для этой зап�
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Значения нарушают правило «{constraint}»."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Их ракурсы удалены из этого шага. Фото остаются в записи."

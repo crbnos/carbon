@@ -1459,9 +1459,6 @@ msgstr "この声明を認証します"
 msgid "I understand and want to complete without issuing"
 msgstr "理解した上で払出なしで完了します"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "まだ作業中です"
 
@@ -2899,8 +2896,8 @@ msgstr "サブアセンブリを再オープンし、代替品を作成"
 msgid "Repairable"
 msgstr "修理可能"
 
-msgid "Replacement"
-msgstr "代替品"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "資材を依頼"
@@ -2988,9 +2985,6 @@ msgstr "署名が保存されました"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "保存中 {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "個をスクラップ"
 
 msgid "Scrapped"
 msgstr "スクラップ済み"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "スクラップしました。代替品は棚から取り出してください。"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "スクラップしました。水すましが代替品を運んでいます。"
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "値はこのレコードのルールを破っています。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "値はルール「{constraint}」を破っています。"
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "これらのビューはこのステップから削除されました。写真はレコードに残ります。"

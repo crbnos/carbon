@@ -1459,9 +1459,6 @@ msgstr "我认证此声明"
 msgid "I understand and want to complete without issuing"
 msgstr "我理解并希望在不发放物料的情况下完成"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "我还在工作"
 
@@ -2899,8 +2896,8 @@ msgstr "重新打开子装配件并创建替代件"
 msgid "Repairable"
 msgstr "可修复"
 
-msgid "Replacement"
-msgstr "替换件"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "申请物料"
@@ -2988,9 +2985,6 @@ msgstr "已保存签名"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "报废该件"
 
 msgid "Scrapped"
 msgstr "已报废"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "已报废。请从货架取替换件。"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "已报废。物料配送员正在配送替换件。"
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "这些值违反了此记录上的规则。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则「{constraint}」。"
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "这些照片的视图已从此步骤中移除。照片仍保留在记录中。"

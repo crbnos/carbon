@@ -1459,9 +1459,6 @@ msgstr "मैं इस विवरण को प्रमाणित कर�
 msgid "I understand and want to complete without issuing"
 msgstr "मैं समझता हूँ और बिना जारी किए पूरा करना चाहता हूँ"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "मैं अभी भी काम कर रहा हूँ"
 
@@ -2899,8 +2896,8 @@ msgstr "सब-असेंबली को फिर से खोलें औ
 msgid "Repairable"
 msgstr "मरम्मत योग्य"
 
-msgid "Replacement"
-msgstr "प्रतिस्थापन"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"
@@ -2988,9 +2985,6 @@ msgstr "हस्ताक्षर सहेजा गया"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "इकाई स्क्रैप करें"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "स्क्रैप किया गया। शेल्फ से प्रतिस्थापन उठाएँ।"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "स्क्रैप किया गया। वॉटर स्पाइडर प्रतिस्थापन ला रहा है।"
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "मान इस रिकॉर्ड पर एक नियम को
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "मान नियम «{constraint}» को तोड़ते हैं।"
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "इनके व्यू इस चरण से हटा दिए गए हैं। ये रिकॉर्ड के साथ बनी रहती हैं।"

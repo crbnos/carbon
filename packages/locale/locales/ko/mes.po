@@ -1459,9 +1459,6 @@ msgstr "이 진술을 인증합니다"
 msgid "I understand and want to complete without issuing"
 msgstr "이해했으며 출고 없이 완료하겠습니다"
 
-msgid "I'll grab it"
-msgstr ""
-
 msgid "I'm Still Working"
 msgstr "아직 작업 중입니다"
 
@@ -2899,8 +2896,8 @@ msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 msgid "Repairable"
 msgstr "수리 가능"
 
-msgid "Replacement"
-msgstr "대체품"
+msgid "Replacement requested: {requested}"
+msgstr ""
 
 msgid "Request material"
 msgstr "자재 요청"
@@ -2988,9 +2985,6 @@ msgstr "서명 저장됨"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "저장 중 {0}/{1}"
-
-msgid "Say who brings the replacement"
-msgstr ""
 
 msgid "Say why"
 msgstr ""
@@ -3081,9 +3075,6 @@ msgstr "개 스크랩"
 
 msgid "Scrapped"
 msgstr "스크랩됨"
-
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "스크랩됨. 대체품은 선반에서 가져가세요."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "스크랩됨. 자재 공급 담당자가 대체품을 가져오는 중입니다."
@@ -3590,7 +3581,7 @@ msgstr ""
 msgid "Tap the ruined parts"
 msgstr ""
 
-msgid "Tap what is ruined, say why, and who brings the replacement."
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
 msgstr ""
 
 msgid "Text color"
@@ -3661,6 +3652,9 @@ msgstr "값이 이 기록의 규칙을 위반합니다."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»을(를) 위반합니다."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr ""
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "해당 뷰가 이 단계에서 제거되었습니다. 사진은 레코드에 그대로 남습니다."

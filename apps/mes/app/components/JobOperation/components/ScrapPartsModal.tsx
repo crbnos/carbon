@@ -23,9 +23,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import {
   LuChevronLeft,
   LuChevronRight,
-  LuHand,
   LuMinus,
-  LuPersonStanding,
   LuPlus,
   LuSearch,
   LuX
@@ -37,7 +35,6 @@ import { path } from "#/utils/path";
 import { QuantityKeypad } from "./QuantityKeypad";
 import { useScrapReasons } from "./ScrapReason";
 
-type Replacement = "Shelf" | "Water Spider";
 type Reason = { value: string; label: string };
 
 // The station's last few reasons, newest first: the reason list's shortcut
@@ -175,8 +172,6 @@ function ScrapPartsForm({
   const [pickedReasonId, setPickedReasonId] = useState<string | null>(
     () => recentIds[0] ?? null
   );
-  // Never preselected: the operator says who fetches the replacement.
-  const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [view, setView] = useState<"ticket" | "reasons">("ticket");
   // Phones show one pane at a time: the parts, then the ticket.
   const [step, setStep] = useState<"parts" | "review">("parts");
@@ -262,22 +257,14 @@ function ScrapPartsForm({
         ].slice(0, RECENT_COUNT);
 
   const missing =
-    total === 0
-      ? t`Tap the ruined parts`
-      : !reasonId
-        ? t`Say why`
-        : !replacement
-          ? t`Say who brings the replacement`
-          : null;
+    total === 0 ? t`Tap the ruined parts` : !reasonId ? t`Say why` : null;
 
   const action = useAction<{ success: boolean; message: string }>({
     onSuccess: () => {
       if (reasonId) rememberReason(reasonId);
       toast.success(
         [
-          replacement === "Water Spider"
-            ? t`Scrapped. The water spider is bringing replacements.`
-            : t`Scrapped. Grab replacements from the shelf.`,
+          t`Scrapped. The water spider is bringing replacements.`,
           anyTracked ? t`Scan the replacement serials and batches in.` : ""
         ]
           .filter(Boolean)
@@ -300,14 +287,15 @@ function ScrapPartsForm({
       <Hidden name="idempotencyKey" value={idempotencyKey} />
       <Hidden name="lines" value={JSON.stringify(lines)} />
       <Hidden name="scrapReasonId" value={reasonId ?? ""} />
-      <Hidden name="replacement" value={replacement ?? ""} />
+      <Hidden name="replacement" value="Water Spider" />
       <ModalHeader className="mb-3">
         <ModalTitle className="text-xl">
           <Trans>Scrap parts</Trans>
         </ModalTitle>
         <ModalDescription>
           <Trans>
-            Tap what is ruined, say why, and who brings the replacement.
+            Tap what is ruined and say why. The water spider brings the
+            replacement.
           </Trans>
         </ModalDescription>
       </ModalHeader>
@@ -410,25 +398,6 @@ function ScrapPartsForm({
                     <Trans>All {reasons.length} reasons</Trans>
                   </Button>
                 )}
-              </Section>
-
-              <Section title={t`Replacement`}>
-                <div className="grid grid-cols-2 gap-2">
-                  <Tile
-                    selected={replacement === "Shelf"}
-                    onClick={() => setReplacement("Shelf")}
-                  >
-                    <LuHand className="size-6 shrink-0" />
-                    <Trans>I'll grab it</Trans>
-                  </Tile>
-                  <Tile
-                    selected={replacement === "Water Spider"}
-                    onClick={() => setReplacement("Water Spider")}
-                  >
-                    <LuPersonStanding className="size-6 shrink-0" />
-                    <Trans>Water spider</Trans>
-                  </Tile>
-                </div>
               </Section>
             </div>
 
