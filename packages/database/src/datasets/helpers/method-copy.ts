@@ -88,6 +88,7 @@ type SourceOperation = Row & {
 };
 
 type SourceMaterial = Row & {
+  lineageId: string;
   itemId: string;
   methodType: string;
   materialMakeMethodId: string | null;
@@ -296,6 +297,7 @@ function pick(row: Row, columns: string[]): Row {
 
 function materialCore(material: SourceMaterial): Row {
   return {
+    lineageId: material.lineageId,
     itemId: material.itemId,
     itemType: material.itemType,
     methodType: material.methodType,
@@ -452,8 +454,8 @@ async function copyOperationChildren(
   const params = [op.id, operationId, ctx.companyId, ctx.userId];
   await ctx.client.query(
     `INSERT INTO "${tables.tool}"
-       ("operationId", "toolId", "quantity", "companyId", "createdBy")
-     SELECT $2, t."toolId", t."quantity", $3, $4
+       ("operationId", "toolId", "quantity", "lineageId", "companyId", "createdBy")
+     SELECT $2, t."toolId", t."quantity", t."lineageId", $3, $4
      FROM "methodOperationTool" t
      WHERE t."operationId" = $1 AND t."companyId" = $3`,
     params
@@ -462,8 +464,8 @@ async function copyOperationChildren(
   if (!op.procedureId) {
     await ctx.client.query(
       `INSERT INTO "${tables.parameter}"
-         ("operationId", "key", "value", "companyId", "createdBy")
-       SELECT $2, p."key", p."value", $3, $4
+         ("operationId", "key", "value", "lineageId", "companyId", "createdBy")
+       SELECT $2, p."key", p."value", p."lineageId", $3, $4
        FROM "methodOperationParameter" p
        WHERE p."operationId" = $1 AND p."companyId" = $3`,
       params

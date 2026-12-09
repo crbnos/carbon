@@ -48,6 +48,13 @@ const ITEM_CHILDREN: readonly Child[] = [
     table: "methodMaterialStep",
     path: [["methodMaterialId", "methodMaterial"], MAKE_METHOD, ITEM]
   },
+  {
+    table: "methodMaterialUse",
+    path: [["kitMaterialId", "methodMaterial"], MAKE_METHOD, ITEM]
+  },
+  // A quote or job commit row checks its own root's page in its policy.
+  { table: "methodRevision", path: [MAKE_METHOD, ITEM] },
+  { table: "methodVersionSnapshot", path: [MAKE_METHOD, ITEM] },
   { table: "methodOperationParameter", path: [OPERATION, MAKE_METHOD, ITEM] },
   { table: "methodOperationStep", path: [OPERATION, MAKE_METHOD, ITEM] },
   { table: "methodOperationTool", path: [OPERATION, MAKE_METHOD, ITEM] },

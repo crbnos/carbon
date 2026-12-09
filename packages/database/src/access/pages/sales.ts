@@ -64,6 +64,7 @@ export const PAGES = [
       "quoteMakeMethod",
       "quoteMaterial",
       "quoteMaterialStep",
+      "quoteMaterialUse",
       "quoteOperation",
       "quoteOperationParameter",
       "quoteOperationStep",

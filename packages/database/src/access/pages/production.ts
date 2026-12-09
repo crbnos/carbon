@@ -19,6 +19,7 @@ export const PAGES = [
       "jobMaterial",
       "jobMaterialScrap",
       "jobMaterialStep",
+      "jobMaterialUse",
       "jobOperation",
       "jobOperationNote",
       "jobOperationParameter",
