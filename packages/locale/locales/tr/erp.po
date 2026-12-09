@@ -8561,8 +8561,8 @@ msgstr "Stok kartı ID'lerinin (parçalar, malzeme, sarf malzemeleri, takımlar 
 msgid "Controller, Accountant"
 msgstr "Kontrolör, Muhasebeci"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Planlamanın kullanımdan kaldırılan bir öğeyi nasıl işlediğini kontrol eder: Önce Tüket mevcut stoğu tüketir ve ardından halefi kullanmaya geçer, Yeni Tercih et yeni talebi hemen halefi yönlendirir, Yalnızca Stok minimum bir hizmet rezervi tutar ve Stok Yok öğeyi planlama işleminden tamamen çıkarır.\""
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Planlamanın kullanımdan kaldırılmış bir stok kartını nasıl ele alacağını denetler: Önce tüket, ardıl stok kartına geçmeden önce mevcut stoku tüketir; Yeniyi tercih et, yeni talepleri yürürlüğe girdiğinde ardıl stok kartına yönlendirir; Yalnızca stok, yeni talepleri ardıl stok kartına yönlendirir ve eski stok kartından asgari emniyet stoku tutar; Stok yok, stok kartını planlamadan tamamen çıkarır."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Serbest bırakılan (Üretim) revizyonun ürün ağacı ve operasyon listesinin bir değişiklik emri dışında düzenlenmesine izin verip vermediğini kontrol eder."

@@ -8561,8 +8561,8 @@ msgstr "Steuern Sie, ob Artikel-IDs (Teile, Materialien, Verbrauchsmaterialien, 
 msgid "Controller, Accountant"
 msgstr "Controller, Buchhalter"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Steuert, wie die Planung mit eingestellten Artikeln umgeht: „Zuerst verbrauchen\" verbraucht den verfügbaren Bestand bevor zum Nachfolger gewechselt wird, „Bevorzuge Neu\" leitet neue Nachfrage sofort zum Nachfolger um, „Nur Bestand\" behält nur eine minimale Servicereserve, und „Kein Bestand\" entfernt den Artikel vollständig aus der Planung."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Legt fest, wie die Planung einen abgekündigten Artikel behandelt: „Zuerst verbrauchen“ verbraucht den vorhandenen Bestand, bevor auf den Nachfolger umgestellt wird; „Neue bevorzugen“ leitet neuen Bedarf an den Nachfolger um, sobald dieser wirksam ist; „Nur Bestand“ leitet neuen Bedarf um und behält eine Mindestreserve des alten Artikels für die Versorgung; „Kein Bestand“ nimmt den Artikel vollständig aus der Planung heraus."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Steuert, ob die Stückliste und Arbeitsgangliste einer aktivierten (Produktion) Revision außerhalb eines Änderungsauftrags bearbeitet werden können."

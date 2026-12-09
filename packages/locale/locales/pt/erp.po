@@ -8561,8 +8561,8 @@ msgstr "Controle se os IDs de itens (peças, materiais, consumíveis, ferramenta
 msgid "Controller, Accountant"
 msgstr "Controlador, Contador"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Controla como o planejamento lida com um item descontinuado: Consumir Primeiro esgota o estoque existente antes de mudar para o sucessor, Preferir Novo redireciona a nova demanda para o sucessor imediatamente, Apenas Estoque mantém apenas uma reserva mínima de serviço, e Sem Estoque remove o item do planejamento inteiramente."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Controla como o planejamento trata um item descontinuado: Consumir primeiro esgota o estoque disponível antes de mudar para o sucessor, Preferir novo redireciona a nova demanda para o sucessor assim que ele estiver em vigor, Somente estoque redireciona a nova demanda e mantém uma reserva mínima de atendimento do item antigo, e Sem estoque retira o item do planejamento por completo."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Controla se a lista de materiais e a lista de operações de uma revisão liberada (Produção) podem ser editadas fora de uma ordem de alteração."

@@ -8561,8 +8561,8 @@ msgstr "Kontroluj, czy identyfikatory pozycji (części, materiały, materiały 
 msgid "Controller, Accountant"
 msgstr "Kontroler, Księgowy"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Kontroluje, jak planowanie obsługuje wycofany artykuł: Najpierw zużyj wyczerpuje zapasy przed przejściem na następnika, Preferuj nowy natychmiast przekierowuje nowe zapotrzebowanie do następnika, Tylko zapas utrzymuje minimalną rezerwę serwisową, a Bez zapasu usuwa artykuł z planowania całkowicie."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Określa, jak planowanie obsługuje wycofany artykuł: Najpierw zużyj wyczerpuje zapas przed przejściem na następnik, Preferuj nowy kieruje nowe zapotrzebowanie na następnik od chwili jego obowiązywania, Tylko zapas kieruje nowe zapotrzebowanie na następnik i zachowuje minimalny zapas bezpieczeństwa starego artykułu, a Bez zapasu usuwa artykuł z planowania całkowicie."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Kontroluje, czy można edytować BOM i listę operacji zwolnionej rewizji (Produkcja) poza zleceniem zmiany."

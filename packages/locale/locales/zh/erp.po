@@ -8561,8 +8561,8 @@ msgstr "控制物料编号（零件、原料、耗材、工具和服务）是否
 msgid "Controller, Accountant"
 msgstr "控制器，会计"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "控制计划如何处理已停用物料：先消耗在切换到后继物料前用尽现有库存，优先使用新品立即将新需求重定向到后继物料，仅库存仅保留最小服务储备，无库存将物料从计划中完全删除。"
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "控制计划如何处理停产物料：先消耗会在切换到后继物料之前耗尽现有库存；优先新物料会在后继物料生效后，将新需求改由后继物料满足；仅库存会将新需求改由后继物料满足，并为旧物料保留最低服务储备量；无库存则将该物料完全移出计划。"
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "控制已下达（生产）修订版的物料清单和工序清单是否可以在变更单之外进行编辑。"
