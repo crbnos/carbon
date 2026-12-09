@@ -2469,6 +2469,9 @@ msgstr "Krok marszruty w zwolnionym zleceniu produkcyjnym, własna kopia operacj
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Przebieg rozpoczyna się, gdy okres się blokuje, lub z przebiegiem okresu. Każdy przebieg oblicza stawki rzeczywiste, obciąża projekty i rozlicza obciążenie na liniach na zasadzie kosztów plus."
 
+msgid "A running timer runs until the operator stops it."
+msgstr ""
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Dokument sprzedaży, który rozlicza klienta za pozycje Usługi zgodnie z umową: jednorazowe opłaty i powtarzające się stawki, fakturowane zgodnie z zaplanowanym harmonogramem od potwierdzenia do zakończenia lub anulowania."
 
@@ -3831,6 +3834,21 @@ msgstr "Po"
 
 msgid "After (calculation method)"
 msgstr "Po (metoda obliczenia)"
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 10 minutes"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 30 minutes"
+msgstr ""
+
+msgid "After 5 minutes"
+msgstr ""
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Gdy dział jakości zwolni jednostkę, otwórz ponownie zlecenie, aby przyjąć ją do magazynu."
@@ -5351,6 +5369,9 @@ msgstr "Rosnąco"
 #. placeholder {1}: copy.noun
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Poproś administratora z uprawnieniami {0} o dodanie pierwszego {1}."
+
+msgid "Ask whether the operator is still working after"
+msgstr ""
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Pyta amortyzację, co nowy przebieg w tym okresie amortyzowałby teraz, i sprawdza przebiegi w wersji roboczej kończące się w okresie. Utwórz przebieg i zaksięguj go, aby okres miał swój wydatek amortyzacji i umorzenie. Pomiń z powodem, jeśli amortyzacja nie dotyczy tego okresu."
@@ -15838,6 +15859,18 @@ msgstr "Dostawca tożsamości (IdP)"
 
 msgid "Idle"
 msgstr "Bezczynny"
+
+msgid "Idle check disabled"
+msgstr ""
+
+msgid "Idle check enabled"
+msgstr ""
+
+msgid "Idle timers are stopped"
+msgstr ""
+
+msgid "Idle timers keep running"
+msgstr ""
 
 msgid "IdP Metadata URL"
 msgstr "Adres URL metadanych IdP"
@@ -36720,6 +36753,9 @@ msgstr "Gdy lokalizacja przyjęcia oczekuje na przybycie zapasu; napędza dostę
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "Kiedy rozpoczyna się wynajęcie i czy ma koniec."
+
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr ""
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Kiedy dostawca zobowiązał się do dostawy; planowanie wykorzystuje tę datę do projekcji przybycia zapasów przychodzących."

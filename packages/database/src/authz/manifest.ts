@@ -1177,6 +1177,8 @@ export const manifest = {
   oauthClient: serviceOnly(),
   oauthCode: serviceOnly(),
   oauthToken: serviceOnly(),
+  // The MES idle check's heartbeats: written and read by the server only.
+  operatorActivity: serviceOnly(),
   // Quotes owns it, but a new RFQ and a new sales order each insert their
   // opportunity as the caller.
   opportunity: company({

@@ -8,6 +8,7 @@ export {
   dispatchFunction,
   generateMaintenanceForScheduleFunction
 } from "./dispatch";
+export { idleTimersFunction } from "./idle-timers";
 export { mrpFunction, mrpRequestedFunction } from "./mrp";
 export { nightlyReplanFunction } from "./nightly-replan";
 export { notificationDigestFunction } from "./notification-digest";

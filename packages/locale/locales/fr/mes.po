@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Niv. {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Êtes-vous sûr de vouloir supprimer cette clé d'accès ? Vous ne pourrez plus l'utiliser pour vous connecter."
 
@@ -2197,6 +2200,9 @@ msgstr "Aucun poste de travail n'est bloqué"
 msgid "No work centers exist"
 msgstr "Aucun poste de travail n'existe"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "Exclu du calcul des besoins"
 
@@ -3631,6 +3637,9 @@ msgstr "Ces articles ont encore du matériel à prélever. L'arrêt maintenant m
 msgid "This batch has no work instructions."
 msgstr "Ce lot de production n'a pas de modes opératoires."
 
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Ces informations seront visibles par tous les utilisateurs, soyez prudent quant à ce que vous partagez."
 
@@ -4034,6 +4043,9 @@ msgstr "Écrire une note…"
 msgid "Yes"
 msgstr "Oui"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "Vous pouvez toujours commencer cette opération."
 
@@ -4076,3 +4088,6 @@ msgstr "Votre signature"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "Votre station : {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""
