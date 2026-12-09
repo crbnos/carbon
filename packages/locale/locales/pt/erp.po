@@ -1021,7 +1021,7 @@ msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# lote de produção dissolvido} other {# lotes de produção dissolvidos}}"
 
 msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
-msgstr ""
+msgstr "{count, plural, one {# linha movida para {order}} other {# linhas movidas para {order}}}"
 
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Horas extras definidas para # pessoa} other {Horas extras definidas para # pessoas}}"
@@ -1042,7 +1042,7 @@ msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# ordem de produção liberada} other {# ordens de produção liberadas}}"
 
 msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
-msgstr ""
+msgstr "{count, plural, one {# linha com preço recalculado} other {# linhas com preço recalculado}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Selecionar a # linha correspondente} other {Selecionar todas as # linhas correspondentes}}"
@@ -18371,7 +18371,7 @@ msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Linhas faturadas do trabalho do projeto e as faturas que as faturaram."
 
 msgid "Lines keep their job, price and tax"
-msgstr ""
+msgstr "As linhas mantêm a ordem de produção, o preço e o imposto"
 
 msgid "Lines need internal part numbers"
 msgstr "As linhas precisam de números de peça internos"
@@ -18537,7 +18537,7 @@ msgid "Loading part files"
 msgstr "Carregando arquivos de peça"
 
 msgid "Loading prices..."
-msgstr ""
+msgstr "Carregando preços..."
 
 msgid "Loading related items..."
 msgstr "Carregando itens relacionados..."
@@ -19881,7 +19881,7 @@ msgid "Move item"
 msgstr "Mover item"
 
 msgid "Move Lines"
-msgstr ""
+msgstr "Mover linhas"
 
 msgid "Move Out of Sub-Assembly"
 msgstr "Mover Para Fora do Sub-Conjunto"
@@ -19905,7 +19905,7 @@ msgid "Move to Group"
 msgstr "Mover para Grupo"
 
 msgid "Move to Purchase Order"
-msgstr ""
+msgstr "Mover para pedido de compra"
 
 msgid "Move to tax codes"
 msgstr "Mover para códigos de imposto"
@@ -20624,7 +20624,7 @@ msgid "New Unit of Measure"
 msgstr "Nova Unidade de Medida"
 
 msgid "New unit price"
-msgstr ""
+msgstr "Novo preço unitário"
 
 msgid "New Value"
 msgstr "Novo valor"
@@ -21465,7 +21465,7 @@ msgid "No other tax codes"
 msgstr "Nenhum outro código de imposto"
 
 msgid "No outside processing lines"
-msgstr ""
+msgstr "Nenhuma linha de beneficiamento externo"
 
 msgid "No outstanding trainings"
 msgstr "Nenhum treinamento pendente"
@@ -22566,7 +22566,7 @@ msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project
 msgstr "Uma linha por CLIN. Linhas Tempo & Materiais e Custo Mais cobram do custo do projeto; uma linha Preço Fixo cobra seu preço. Clique em uma célula para alterá-la."
 
 msgid "One minimum for each process on this order"
-msgstr ""
+msgstr "Um mínimo para cada processo neste pedido"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Um de Nenhum, Visualizar, Criar, Editar ou Completo em um módulo; cada nível inclui os anteriores, e Completo acrescenta a exclusão de registros."
@@ -27261,10 +27261,10 @@ msgid "Reports"
 msgstr "Relatórios"
 
 msgid "Reprice"
-msgstr ""
+msgstr "Recalcular preço"
 
 msgid "Reprice Outside Processing"
-msgstr ""
+msgstr "Recalcular beneficiamento externo"
 
 msgid "Reprice with current rules"
 msgstr "Recalcular preço com as regras vigentes"
@@ -29128,7 +29128,7 @@ msgid "Select {jobReadableId}"
 msgstr "Selecionar {jobReadableId}"
 
 msgid "Select {name}"
-msgstr ""
+msgstr "Selecionar {name}"
 
 msgid "Select {operationName}"
 msgstr "Selecionar {operationName}"

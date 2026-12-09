@@ -1021,7 +1021,7 @@ msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {已关闭 # 生产批次} other {已关闭 # 生产批次}}"
 
 msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
-msgstr ""
+msgstr "{count, plural, one {已将 # 行移至 {order}} other {已将 # 行移至 {order}}}"
 
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {已为 # 人设置加班时间} other {已为 # 人设置加班时间}}"
@@ -1042,7 +1042,7 @@ msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {已下达 # 工单} other {已下达 # 工单}}"
 
 msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
-msgstr ""
+msgstr "{count, plural, one {已重新定价 # 行} other {已重新定价 # 行}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {选择全部 # 行匹配项} other {选择全部 # 行匹配项}}"
@@ -18371,7 +18371,7 @@ msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "从项目工作开单的行及其发票。"
 
 msgid "Lines keep their job, price and tax"
-msgstr ""
+msgstr "行保留工单、价格和税"
 
 msgid "Lines need internal part numbers"
 msgstr "行需要内部零件号"
@@ -18537,7 +18537,7 @@ msgid "Loading part files"
 msgstr "正在加载零件文件"
 
 msgid "Loading prices..."
-msgstr ""
+msgstr "正在加载价格..."
 
 msgid "Loading related items..."
 msgstr "正在加载相关项目..."
@@ -19881,7 +19881,7 @@ msgid "Move item"
 msgstr "移动项目"
 
 msgid "Move Lines"
-msgstr ""
+msgstr "移动行"
 
 msgid "Move Out of Sub-Assembly"
 msgstr "从子装配移出"
@@ -19905,7 +19905,7 @@ msgid "Move to Group"
 msgstr "移动到组"
 
 msgid "Move to Purchase Order"
-msgstr ""
+msgstr "移至采购订单"
 
 msgid "Move to tax codes"
 msgstr "转移到税码"
@@ -20624,7 +20624,7 @@ msgid "New Unit of Measure"
 msgstr "新计量单位"
 
 msgid "New unit price"
-msgstr ""
+msgstr "新单价"
 
 msgid "New Value"
 msgstr "新值"
@@ -21465,7 +21465,7 @@ msgid "No other tax codes"
 msgstr "没有其他税码"
 
 msgid "No outside processing lines"
-msgstr ""
+msgstr "没有委外加工行"
 
 msgid "No outstanding trainings"
 msgstr "没有未完成的培训"
@@ -22566,7 +22566,7 @@ msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project
 msgstr "每个CLIN一行。工时和材料及成本加成行从项目成本计费；固定价格行按其价格计费。点击单元格进行更改。"
 
 msgid "One minimum for each process on this order"
-msgstr ""
+msgstr "此订单中每道工艺各收取一次最低费用"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "模块的访问级别为“无”、“查看”、“创建”、“编辑”或“完全”之一；每一级别包含其之前的级别，“完全”级别另外包括删除记录。"
@@ -27261,10 +27261,10 @@ msgid "Reports"
 msgstr "报告"
 
 msgid "Reprice"
-msgstr ""
+msgstr "重新定价"
 
 msgid "Reprice Outside Processing"
-msgstr ""
+msgstr "重新定价委外加工"
 
 msgid "Reprice with current rules"
 msgstr "按当前规则重新定价"
@@ -29128,7 +29128,7 @@ msgid "Select {jobReadableId}"
 msgstr "选择 {jobReadableId}"
 
 msgid "Select {name}"
-msgstr ""
+msgstr "选择 {name}"
 
 msgid "Select {operationName}"
 msgstr "选择 {operationName}"
