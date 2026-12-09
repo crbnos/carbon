@@ -742,6 +742,47 @@ describe("planMethodChange", () => {
     ]);
   });
 
+  // API callers send the order they want; a reorder still reads as one move.
+  it("records an explicit new order on an update as a move", () => {
+    const result = plan([
+      {
+        op: "update",
+        entity: "step",
+        lineageId: "L-s2",
+        fields: { sortOrder: 0, name: "Deburr edges" }
+      }
+    ]);
+    expect(result.changes).toEqual([
+      {
+        entity: "step",
+        lineageId: "L-s2",
+        op: "move",
+        fields: { sortOrder: { before: 2, after: 0 } }
+      },
+      {
+        entity: "step",
+        lineageId: "L-s2",
+        op: "update",
+        fields: { name: { before: "Deburr", after: "Deburr edges" } }
+      }
+    ]);
+  });
+
+  it("creates a row at the explicit order it is sent", () => {
+    const result = plan([
+      {
+        op: "create",
+        entity: "step",
+        ref: "new-step",
+        parent: { lineageId: "L-op10" },
+        fields: { name: "Mark", sortOrder: 1.5 }
+      }
+    ]);
+    expect(result.rows.step.inserts).toEqual([
+      expect.objectContaining({ name: "Mark", sortOrder: 1.5 })
+    ]);
+  });
+
   it("adds a step to an operation created earlier in the same changeset", () => {
     const result = plan([
       {

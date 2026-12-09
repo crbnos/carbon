@@ -13869,7 +13869,7 @@ export function planMethodChange(
     report: MethodEntity
   ) => {
     const unknown = Object.keys(fields).filter(
-      (f) => !EDITABLE_FIELDS[entity].includes(f)
+      (f) => !EDITABLE_FIELDS[entity].includes(f) && f !== ORDER_COLUMN[entity]
     );
     for (const field of unknown) {
       refuse(
@@ -14062,8 +14062,15 @@ export function planMethodChange(
         const row = addRow(entity, values, false);
         const column = ORDER_COLUMN[entity];
         if (column) {
-          const position = positionAfter(entity, change.position);
-          row[column] = orderFor(entity, row, position.after);
+          // An explicit order (an API caller's) wins over a position.
+          row[column] =
+            change.fields[column] !== undefined
+              ? Number(change.fields[column])
+              : orderFor(
+                  entity,
+                  row,
+                  positionAfter(entity, change.position).after
+                );
           entries.at(-1)!.fields![column] = {
             before: null,
             after: row[column]
@@ -14211,6 +14218,17 @@ export function planMethodChange(
           if (valuesEqual(row[field], after)) continue;
           fields[field] = { before: row[field] ?? null, after };
           row[field] = after;
+        }
+        // A new order is a move, so history shows a reorder as one entry.
+        const column = ORDER_COLUMN[entity];
+        if (column && fields[column]) {
+          entries.push({
+            entity: change.entity,
+            lineageId: change.lineageId,
+            op: "move",
+            fields: { [column]: fields[column] }
+          });
+          delete fields[column];
         }
         if (Object.keys(fields).length > 0) {
           entries.push({
@@ -15360,4 +15378,200 @@ export function methodCommitOutcome(
     case "not_found":
       return ctx.error("notFound", "The method is not found", result);
   }
+}
+
+/** A row named by id, or a row created earlier in the same changeset. */
+type MethodRowRef = { id: string } | { ref: string };
+
+/**
+ * A change that names rows by id, as the per-row operations' callers do. A
+ * link (`toolStep`, `materialStep`, `materialUse`) is named by its two row ids
+ * joined with `:` (a use: kit line, item, step).
+ */
+export type MethodRowChange =
+  | {
+      op: "create";
+      entity: MethodEntity;
+      ref: string;
+      parent?: MethodRowRef;
+      position?: { after: MethodRowRef | null };
+      fields: Record<string, unknown>;
+    }
+  | {
+      op: "update";
+      entity: MethodEntity;
+      id: string;
+      fields: Record<string, unknown>;
+    }
+  | {
+      op: "move";
+      entity: "operation" | "step" | "material" | "tool";
+      id: string;
+      to: { operation?: MethodRowRef };
+      position?: { after: MethodRowRef | null };
+    }
+  | { op: "delete"; entity: MethodEntity; id: string };
+
+const LINK_ENTITIES = new Set<MethodEntity>([
+  "toolStep",
+  "materialStep",
+  "materialUse"
+]);
+
+/** Every row id a row change names, in its ids, refs and link keys. */
+function rowIdsOf(changes: readonly MethodRowChange[]): Set<string> {
+  const ids = new Set<string>();
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id === "string" && Object.keys(record).length === 1) {
+      ids.add(record.id);
+      return;
+    }
+    Object.values(record).forEach(visit);
+  };
+  for (const change of changes) {
+    if ("id" in change) {
+      for (const part of LINK_ENTITIES.has(change.entity)
+        ? change.id.split(":")
+        : [change.id])
+        ids.add(part);
+    }
+    visit({ ...change, id: undefined });
+  }
+  return ids;
+}
+
+/** The change with each row id swapped for its lineage; a part of a link key that is no row (a use's item) stays. */
+function toLineageChange(
+  change: MethodRowChange,
+  lineageOf: Map<string, string>
+): MethodChange {
+  const swap = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(swap);
+    if (!value || typeof value !== "object") return value;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id === "string" && Object.keys(record).length === 1)
+      return { lineageId: lineageOf.get(record.id) };
+    return Object.fromEntries(
+      Object.entries(record).map(([k, v]) => [k, swap(v)])
+    );
+  };
+  if (!("id" in change)) return swap(change) as MethodChange;
+  const { id, ...rest } = change;
+  const lineageId = LINK_ENTITIES.has(change.entity)
+    ? id
+        .split(":")
+        .map((part) => lineageOf.get(part) ?? part)
+        .join(":")
+    : lineageOf.get(id)!;
+  return { ...(swap(rest) as object), lineageId } as MethodChange;
+}
+
+/** The make-method level a row of `entity` sits on: one indexed read up its parents. */
+async function methodLevelOfRow(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  entity: MethodRowEntity,
+  id: string,
+  companyId: string
+): Promise<string | null> {
+  const t = METHOD_ROOT_TABLES[type];
+  const op = t.rows.operation;
+  const level = sql.ref(`o.${t.level}`);
+  const query =
+    entity === "operation" || entity === "material"
+      ? sql<{ level: string }>`SELECT ${sql.ref(t.level)} AS level
+          FROM ${sql.table(t.rows[entity])} WHERE id = ${id} AND "companyId" = ${companyId}`
+      : entity === "slide"
+        ? sql<{ level: string }>`SELECT ${level} AS level
+            FROM ${sql.table(t.rows.slide)} x
+            JOIN ${sql.table(t.rows.step)} s ON s.id = x."stepId" AND s."companyId" = x."companyId"
+            JOIN ${sql.table(op)} o ON o.id = s."operationId" AND o."companyId" = s."companyId"
+            WHERE x.id = ${id} AND x."companyId" = ${companyId}`
+        : sql<{ level: string }>`SELECT ${level} AS level
+            FROM ${sql.table(t.rows[entity])} x
+            JOIN ${sql.table(op)} o ON o.id = x."operationId" AND o."companyId" = x."companyId"
+            WHERE x.id = ${id} AND x."companyId" = ${companyId}`;
+  const { rows } = await query.execute(db);
+  return rows[0]?.level ?? null;
+}
+
+/**
+ * Commit changes that name rows by id at the method's head revision: the
+ * write path of the per-row operations, whose callers hold no revision. Ids
+ * become lineages in one read; a commit that lands in between is retried on
+ * the new head, at most 3 times, since each change states its whole intent.
+ *
+ * @param on - The level: a make-method id, or any row of the level
+ */
+export async function commitMethodRows(
+  ctx: ServiceContext,
+  input: {
+    type: MethodRootType;
+    on: { method: string } | { entity: MethodRowEntity; id: string };
+    changes: MethodRowChange[];
+    message: string;
+  }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const t = METHOD_ROOT_TABLES[input.type];
+
+  const methodId =
+    "method" in input.on
+      ? input.on.method
+      : await methodLevelOfRow(
+          db,
+          input.type,
+          input.on.entity,
+          input.on.id,
+          companyId
+        );
+  if (!methodId) return ctx.error("notFound", "The method is not found");
+
+  const ids = [...rowIdsOf(input.changes)];
+  const lineageOf = new Map<string, string>();
+  if (ids.length > 0) {
+    const { rows } = await sql<{ id: string; lineageId: string }>`
+      ${sql.join(
+        METHOD_ROW_ENTITIES.map(
+          (
+            entity
+          ) => sql`SELECT id, "lineageId" FROM ${sql.table(t.rows[entity])}
+            WHERE id = ANY(${ids}) AND "companyId" = ${companyId}`
+        ),
+        sql` UNION ALL `
+      )}`.execute(db);
+    for (const row of rows) lineageOf.set(row.id, row.lineageId);
+  }
+  const missing = input.changes.find(
+    (c) => "id" in c && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
+  );
+  if (missing)
+    return ctx.error("notFound", `The ${missing.entity} is not found`);
+
+  const root = { type: input.type, id: methodId };
+  const changes = input.changes.map((c) => toLineageChange(c, lineageOf));
+  const idempotencyKey = `api:${nanoid()}`;
+  let result: MethodCommitResult = { ok: false, error: "not_found" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rootId = await getRevisionRootId(db, root, companyId);
+    if (!rootId) break;
+    const { rows } = await sql<{ revision: number }>`
+      SELECT revision FROM ${sql.table(t.root)}
+      WHERE id = ${rootId} AND "companyId" = ${companyId}`.execute(db);
+    result = await commitMethodChange(db, {
+      root,
+      baseRevision: rows[0]?.revision ?? 0,
+      changes,
+      message: input.message,
+      source: "API",
+      idempotencyKey,
+      userId: ctx.auditUserId,
+      companyId
+    });
+    if (result.ok || result.error !== "revision_conflict") break;
+  }
+  return methodCommitOutcome(ctx, result);
 }

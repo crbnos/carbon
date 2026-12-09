@@ -6,12 +6,16 @@
 // (.ai/specs/2026-12-09-methods-editor-redesign.md).
 
 import { USER } from "@tests/helpers/company";
+import { systemServiceOf } from "@tests/helpers/handles";
 import {
   createMethodImport,
   type MethodImport
 } from "@tests/helpers/method-import";
 import { expect, test } from "@tests/helpers/test";
-import { readMethodDocument } from "~/modules/items/items.service";
+import {
+  commitMethodRows,
+  readMethodDocument
+} from "~/modules/items/items.service";
 
 /**
  * A Draft method on `ASSY`: operation A (steps A1 and A2, a tool linked to
@@ -180,4 +184,71 @@ test("a method of another company is not found", async ({ db }) => {
       other.companyId
     )
   ).toBeNull();
+});
+
+// The per-row operations name rows by id and hold no revision.
+test("a change by row id commits at the head revision, and an unknown row is not found", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const ctx = systemServiceOf(
+    { db, companyId: m.companyId, userId: USER },
+    m.companyId
+  );
+
+  const first = await commitMethodRows(ctx, {
+    type: "make",
+    on: { entity: "step", id: id("a2") },
+    changes: [
+      {
+        op: "update",
+        entity: "step",
+        id: id("a2"),
+        fields: { name: "Deburr edges" }
+      }
+    ],
+    message: "Rename"
+  });
+  const second = await commitMethodRows(ctx, {
+    type: "make",
+    on: { method: makeMethodId },
+    changes: [
+      {
+        op: "create",
+        entity: "step",
+        ref: "s",
+        parent: { id: id("op-b") },
+        fields: { name: "Grind", type: "Task" }
+      },
+      { op: "delete", entity: "toolStep", id: `${id("tool")}:${id("a1")}` }
+    ],
+    message: "Add a step"
+  });
+  const missing = await commitMethodRows(ctx, {
+    type: "make",
+    on: { method: makeMethodId },
+    changes: [{ op: "delete", entity: "step", id: id("gone") }],
+    message: "Delete"
+  });
+
+  expect([first, second]).toMatchObject([
+    { ok: true, revision: 1 },
+    { ok: true, revision: 2 }
+  ]);
+  expect(missing).toMatchObject({ category: "notFound" });
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    m.companyId
+  );
+  expect(
+    doc?.rows.step.map((row) => [row.operationId, row.name]).sort()
+  ).toEqual([
+    [id("op-a"), "Deburr edges"],
+    [id("op-a"), "Saw"],
+    [id("op-b"), "Grind"],
+    [id("op-b"), "Weld"]
+  ]);
+  expect(doc?.toolSteps).toEqual([]);
 });
