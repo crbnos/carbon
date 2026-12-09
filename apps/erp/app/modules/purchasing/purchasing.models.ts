@@ -2407,6 +2407,36 @@ export function lockedReturnLineField(
  * Credit dialog: repeatable per-line quantity rows (same encoding as
  * selectedLines — a JSON-encoded field)
  */
+/** The prices the Reprice preview showed, as its dialog sends them. */
+export const outsideProcessingRepriceValidator = z.object({
+  lines: z
+    .string()
+    .transform((val, ctx) => {
+      try {
+        return JSON.parse(val) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid lines" });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            supplierUnitPrice: z.number().finite().min(0)
+          })
+        )
+        .min(1, { message: "At least one line is required" })
+    )
+});
+
+/** The lines Move lines moves, and the order they go to: none makes a new one. */
+export const purchaseOrderLinesMoveValidator = z.object({
+  lineIds: zfd.repeatableOfType(z.string().min(1)),
+  targetPurchaseOrderId: zfd.text(z.string().optional())
+});
+
 export const purchaseReturnOrderCreditValidator = z.object({
   lines: z
     .string()
