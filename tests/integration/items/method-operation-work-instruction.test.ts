@@ -59,7 +59,11 @@ describe("writing a method operation's work instruction as text", () => {
             { type: "text", text: "Mount four " },
             {
               type: "mention",
-              attrs: { id: wheel, label: "WHEEL", mentionSuggestionChar: "@" }
+              attrs: {
+                id: wheel,
+                label: `${wheel} · WHEEL`,
+                mentionSuggestionChar: "@"
+              }
             },
             { type: "text", text: " wheels." }
           ]

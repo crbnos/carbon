@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { MentionSuggestion } from "@carbon/react/Editor";
-import { distinctItemText } from "@carbon/utils/items";
+import { distinctItemText, partLinkLabel } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { MethodItemTypeIcon } from "~/components/Icons";
@@ -35,6 +35,7 @@ export function useItemMentions(
         helper: item.name
           ? distinctItemText(item.name, item.readableIdWithRevision)
           : undefined,
+        chipLabel: partLinkLabel(item),
         group: isMaterial ? t`Materials` : t`All items`,
         icon: <MethodItemTypeIcon type={item.type} className="size-4" />
       };

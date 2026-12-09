@@ -31,6 +31,14 @@ type Row =
   | { kind: "header"; group: string }
   | { kind: "item"; item: MentionSuggestion; index: number };
 
+/**
+ * The link a picked suggestion inserts. Only its id and label: the menu's
+ * icon, helper and section are not the link's.
+ */
+export function mentionAttrs(item: MentionSuggestion) {
+  return { id: item.id, label: item.chipLabel ?? item.label };
+}
+
 /** The items, with a header row where each named section starts. */
 function toRows(items: MentionSuggestion[]): Row[] {
   const rows: Row[] = [];
@@ -106,7 +114,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         }
         if (event.key === "Enter" || event.key === "Tab") {
           const item = items[selectedIndex];
-          if (item) props.command(item);
+          if (item) props.command(mentionAttrs(item));
           return true;
         }
         return false;
@@ -179,7 +187,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
                   // Keep focus in the editor, so typing goes on narrowing.
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setSelection({ items, index })}
-                  onClick={() => props.command(item)}
+                  onClick={() => props.command(mentionAttrs(item))}
                 >
                   {item.icon && (
                     <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">

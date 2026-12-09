@@ -6,6 +6,7 @@ import { getSchema } from "@tiptap/core";
 import { EditorState } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
+import { mentionAttrs } from "../components/mention-list";
 import {
   createMentionExtension,
   createMentionSuggestion,
@@ -115,5 +116,25 @@ describe("when the mention menu may open, with spaces allowed", () => {
 
   it("stays shut in a code block, which cannot hold a part link", () => {
     expect(opens("codeBlock", "@m4")).toBe(false);
+  });
+});
+
+describe("the link a picked suggestion inserts", () => {
+  it("keeps the label the suggestion gives for the link, not the menu's", () => {
+    expect(
+      mentionAttrs({
+        id: "rw",
+        label: "Reaction Wheel",
+        helper: "RW-010",
+        chipLabel: "RW-010 · Reaction Wheel"
+      })
+    ).toEqual({ id: "rw", label: "RW-010 · Reaction Wheel" });
+  });
+
+  it("uses the menu's label when the suggestion gives none for the link", () => {
+    expect(mentionAttrs(part("plate", "Plate", "MAT-PLT"))).toEqual({
+      id: "plate",
+      label: "Plate"
+    });
   });
 });
