@@ -31,16 +31,20 @@ const logger = getLogger("ee", "ramp");
  * Including `ok`/`message` keeps genuine duplicates idempotent (identical
  * outcome ⇒ identical key ⇒ Ramp rejects the repeat, which is what we want)
  * while letting a CHANGED outcome (failed ⇒ succeeded) through as new work.
+ *
+ * Resolves with the ids Ramp could not find (see the 404 retry below), empty
+ * when every item was accepted or there was nothing to send.
  */
 export async function confirmSyncs(
   serviceRole: SupabaseClient<Database>,
   companyId: string,
   args: ConfirmBatch & { syncType: string }
-): Promise<void> {
-  if (args.successful.length === 0 && args.failed.length === 0) return;
+): Promise<{ missing: string[] }> {
+  const none: { missing: string[] } = { missing: [] };
+  if (args.successful.length === 0 && args.failed.length === 0) return none;
 
   const integration = await getRampIntegration(serviceRole, companyId);
-  if (!integration) return;
+  if (!integration) return none;
 
   // `POST /accounting/syncs` needs `accounting:write`, which a push-only install
   // does not hold — and confirming is the SEAT-HOLDER's job anyway: the sync
@@ -50,7 +54,7 @@ export async function confirmSyncs(
   //
   // Skipping is safe: idempotency here is the `externalIntegrationMapping`, not
   // the confirm — the same reason repayments have never confirmed.
-  if (!rampOwnsCodingSurface(integration.metadata)) return;
+  if (!rampOwnsCodingSurface(integration.metadata)) return none;
 
   const { client } = integration;
   const post = async (batch: ConfirmBatch) => {
@@ -94,6 +98,7 @@ export async function confirmSyncs(
 
   try {
     await post(args);
+    return none;
   } catch (err) {
     // Ramp rejects the WHOLE batch with a 404 naming the ids it cannot find
     // (an object no longer awaiting this sync type, or a wrong id). One stale
@@ -119,8 +124,8 @@ export async function confirmSyncs(
         missing: [...missing]
       }
     );
-    if (rest.successful.length === 0 && rest.failed.length === 0) return;
-    await post(rest);
+    if (rest.successful.length + rest.failed.length > 0) await post(rest);
+    return { missing: [...missing] };
   }
 }
 
