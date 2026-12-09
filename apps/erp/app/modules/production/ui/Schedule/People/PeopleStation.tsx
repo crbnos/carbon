@@ -3,10 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn } from "@carbon/react";
-import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
 import type {
   CardEditorContext,
   CardHandlers,
@@ -15,17 +13,7 @@ import type {
 import { cardId, PeopleCard } from "./PeopleCard";
 import { formatHours } from "./peopleShared";
 
-/** How the person being dragged fits a station; null when nothing is dragged. */
-export type DragFit =
-  | { kind: "open" }
-  | { kind: "qualified" }
-  | { kind: "missing"; missing: string[] };
-
-/**
- * One station as a drop tile. While a person is dragged, every gated tile
- * previews whether they're qualified, so you see where they fit before the
- * drop. Advisory only — the server decides what an assignment allows.
- */
+/** One station: who's on it, how covered it is, and its Assign control. */
 export function PeopleStation({
   id,
   name,
@@ -34,8 +22,8 @@ export function PeopleStation({
   isDisabled,
   editor,
   cardHandlers,
-  isOver,
-  dragFit,
+  cardActions,
+  wrapCard,
   assignSlot
 }: {
   id: string;
@@ -45,17 +33,13 @@ export function PeopleStation({
   isDisabled: boolean;
   editor: CardEditorContext;
   cardHandlers: CardHandlers;
-  isOver: boolean;
-  dragFit: DragFit | null;
+  /** the ⋯ menu for an assigned card */
+  cardActions: (item: PeopleCardItem) => ReactNode;
+  /** anchors the card's Move picker around it */
+  wrapCard: (item: PeopleCardItem, card: ReactNode) => ReactNode;
   /** the station's Assign control (a picker trigger), always last */
   assignSlot: ReactNode;
 }) {
-  const { setNodeRef } = useSortable({
-    id,
-    data: { type: "column", column: { id, title: name } },
-    disabled: { draggable: true, droppable: false }
-  });
-  const itemIds = useMemo(() => items.map(cardId), [items]);
   const staffedHours = items.reduce(
     (sum, item) => sum + (item.displayHours ?? 0),
     0
@@ -63,20 +47,10 @@ export function PeopleStation({
   const short = requiredHours > 0 && staffedHours < requiredHours;
   const fill =
     requiredHours > 0 ? Math.min(1, staffedHours / requiredHours) : 0;
-  const qualified = dragFit?.kind === "qualified";
-  const missing = dragFit?.kind === "missing" ? dragFit.missing : null;
-
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "flex min-h-[132px] flex-col rounded-xl border bg-card transition-[box-shadow,background-color]",
-        qualified && "ring-1 ring-emerald-500/50",
-        missing && "ring-1 ring-amber-500/50",
-        isOver && "ring-2 ring-primary",
-        isOver && qualified && "bg-emerald-500/5 ring-emerald-500",
-        isOver && missing && "bg-amber-500/5 ring-amber-500"
-      )}
+    <section
+      aria-label={name}
+      className="flex min-h-[132px] flex-col rounded-xl border bg-card"
     >
       <div className="flex flex-col gap-1.5 px-3 pt-2.5 pb-2">
         <div className="flex items-baseline gap-2">
@@ -87,15 +61,7 @@ export function PeopleStation({
             {items.length}
           </span>
         </div>
-        {missing ? (
-          <p className="truncate text-xs font-medium text-amber-600 dark:text-amber-400">
-            <Trans>Not qualified: needs {missing.join(", ")}</Trans>
-          </p>
-        ) : qualified ? (
-          <p className="truncate text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <Trans>Qualified</Trans>
-          </p>
-        ) : requiredHours > 0 ? (
+        {requiredHours > 0 ? (
           <div className="flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
               <div
@@ -127,20 +93,25 @@ export function PeopleStation({
           </p>
         )}
       </div>
-      <SortableContext items={itemIds}>
-        <div className="flex flex-1 flex-col gap-1 px-2 pb-2">
-          {items.map((item) => (
-            <PeopleCard
-              key={cardId(item)}
-              item={item}
-              editor={editor}
-              isDisabled={isDisabled}
-              {...cardHandlers}
-            />
-          ))}
-          {assignSlot}
-        </div>
-      </SortableContext>
-    </div>
+      <div className="flex flex-1 flex-col gap-1 px-2 pb-2">
+        {items.map((item) => (
+          <div key={cardId(item)}>
+            {wrapCard(
+              item,
+              <div>
+                <PeopleCard
+                  item={item}
+                  editor={editor}
+                  isDisabled={isDisabled}
+                  actions={cardActions(item)}
+                  {...cardHandlers}
+                />
+              </div>
+            )}
+          </div>
+        ))}
+        {assignSlot}
+      </div>
+    </section>
   );
 }

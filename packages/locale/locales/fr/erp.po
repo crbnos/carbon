@@ -537,6 +537,10 @@ msgstr "{0} factures ont été facturées dans votre système précédent et ne 
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} est {1}, pas un Brouillon ou Planifié"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr ""
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} est clôturé. Son temps ne peut pas changer."
@@ -5445,7 +5449,8 @@ msgid "Assigned"
 msgstr "Assigné"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
 msgstr ""
 
 msgid "Assigned {changed} planning actions"
@@ -12331,6 +12336,9 @@ msgid "Edit Holiday"
 msgstr "Modifier le congé"
 
 msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
 msgstr ""
 
 msgid "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "Déplacer"
 msgid "Move {0}"
 msgstr "Déplacer {0}"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr ""
+
 msgid "Move {accountName}"
 msgstr "Déplacer {accountName}"
 
@@ -19454,13 +19466,15 @@ msgstr "Monter"
 msgid "Moved"
 msgstr "Déplacé"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr ""
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "Déplacé {0} vers le bucket {1}"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName} déplacé vers {targetName}"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "La semaine de {employeeName} déplacée vers {targetName}"
@@ -21593,10 +21607,6 @@ msgstr ""
 msgid "Not Qualified"
 msgstr "Non qualifié"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr ""
-
 msgid "Not reached"
 msgstr "Non atteint"
 
@@ -23443,6 +23453,9 @@ msgstr "Paiement en attente, non comptabilisé"
 
 msgid "People"
 msgstr "Personnes"
+
+msgid "People to assign"
+msgstr ""
 
 msgid "Per"
 msgstr "Par"
@@ -34827,6 +34840,9 @@ msgstr "Les sommes non affectées sont conservées comme avance pour ce document
 
 msgid "Unapproved Supplier"
 msgstr "Fournisseur non approuvé"
+
+msgid "Unassign"
+msgstr ""
 
 msgid "Unassign rule"
 msgstr "Retirer la règle"

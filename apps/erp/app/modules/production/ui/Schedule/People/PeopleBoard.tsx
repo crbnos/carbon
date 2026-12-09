@@ -2,46 +2,40 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Button, ClientOnly, toast } from "@carbon/react";
-import { formatTimeOfDay } from "@carbon/utils/date";
-import type {
-  DragEndEvent,
-  DragOverEvent,
-  DragStartEvent
-} from "@dnd-kit/core";
 import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors
-} from "@dnd-kit/core";
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
+  toast
+} from "@carbon/react";
+import { formatTimeOfDay } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { LuPlus } from "react-icons/lu";
+import { useMemo, useState } from "react";
+import {
+  LuArrowRightLeft,
+  LuClock,
+  LuEllipsis,
+  LuPlus,
+  LuUserMinus
+} from "react-icons/lu";
 import { useFetchers, useSubmit } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import {
-  ALWAYS_MEASURE_DROPPABLES,
-  MOUSE_SENSOR_OPTIONS,
-  SORTABLE_KEYBOARD_SENSOR_OPTIONS,
-  TOUCH_SENSOR_OPTIONS
-} from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
-import { hasDraggableData } from "../Kanban/utils";
 import type {
   CardEditorContext,
   CardHandlers,
   PeopleCardItem
 } from "./PeopleCard";
-import { cardId, PeopleCard } from "./PeopleCard";
+import { cardId } from "./PeopleCard";
 import { PeopleHoursModal } from "./PeopleHoursModal";
 import type { PickerGroup } from "./PeoplePicker";
 import { PeoplePicker } from "./PeoplePicker";
@@ -61,7 +55,6 @@ import {
   ladderShiftTime,
   UNASSIGNED
 } from "./peopleShared";
-import type { DragFit } from "./PeopleStation";
 import { PeopleStation } from "./PeopleStation";
 
 export type {
@@ -124,7 +117,9 @@ function usePendingMoves() {
       return (
         fetcher.formAction === path.to.priorityPeopleUpdate &&
         fetcher.formData != null &&
-        ["assign", "unassign"].includes(String(fetcher.formData.get("intent")))
+        ["assign", "unassign", "move"].includes(
+          String(fetcher.formData.get("intent"))
+        )
       );
     })
     .map((fetcher) => ({
@@ -170,26 +165,16 @@ const PeopleBoard = ({
     "production.resourcePlanning": "Edit"
   });
 
-  const [activeItem, setActiveItem] = useState<PeopleCardItem | null>(null);
-  // the column under the pointer, so tiles can preview the drop
-  const [overColumnId, setOverColumnId] = useState<string | null>(null);
-  // one picker open at a time: a station's people list, or a person's stations
+  // one picker open at a time: a station's people, a person's stations, or
+  // where to move an assigned card
   const [picker, setPicker] = useState<
-    { kind: "station"; id: string } | { kind: "person"; key: string } | null
+    | { kind: "station"; id: string }
+    | { kind: "person"; key: string }
+    | { kind: "move"; key: string }
+    | null
   >(null);
   const hoursEditor = useDrawerItem<PeopleCardItem>();
   const editorItem = hoursEditor.item;
-  // a completed drag still fires a click on the source card — swallow it
-  const recentDragRef = useRef(false);
-
-  const sensors = useSensors(
-    // mouse: a few px of travel starts a drag, less is a click (opens the
-    // editor). touch: press-and-hold drags, so a swipe still scrolls the lists
-    useSensor(MouseSensor, MOUSE_SENSOR_OPTIONS),
-    useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
-    useSensor(KeyboardSensor, SORTABLE_KEYBOARD_SENSOR_OPTIONS)
-  );
-
   const pendingMoves = usePendingMoves();
 
   const hoursLadder = { shiftHoursById, employeeShiftHours, defaultShiftHours };
@@ -221,6 +206,18 @@ const PeopleBoard = ({
             hours: null
           }
         ]);
+      } else if (move.intent === "move") {
+        const rows = map.get(move.employeeId);
+        if (rows) {
+          map.set(
+            move.employeeId,
+            rows.map((row) =>
+              row.id === move.id
+                ? { ...row, workCenterId: move.workCenterId }
+                : row
+            )
+          );
+        }
       } else if (move.intent === "unassign") {
         // only the row being removed — a split person keeps their others
         const kept = (map.get(move.employeeId) ?? []).filter(
@@ -290,9 +287,13 @@ const PeopleBoard = ({
       .map((a) => a.abilityName);
   };
 
-  // drag preview: only gated stations get a verdict — tinting every open
-  // station "ok" would drown the stations where it matters
-  const fitFor = (employeeId: string, workCenterId: string): DragFit => {
+  // only gated stations get a verdict — marking every open station "ok"
+  // would drown the stations where it matters
+  type Fit =
+    | { kind: "open" }
+    | { kind: "qualified" }
+    | { kind: "missing"; missing: string[] };
+  const fitFor = (employeeId: string, workCenterId: string): Fit => {
     if ((requiredByWorkCenter.get(workCenterId) ?? []).length === 0) {
       return { kind: "open" };
     }
@@ -466,18 +467,6 @@ const PeopleBoard = ({
   const shiftForEmployee = (employeeId: string) =>
     employeeShiftId[employeeId] ?? null;
 
-  // a column id directly, or the column of the card under the pointer
-  function columnOf(over: DragEndEvent["over"]): string | null {
-    if (!over || !hasDraggableData(over)) return null;
-    const overData = over.data.current;
-    if (overData?.type === "column") return String(over.id);
-    if (overData?.type === "item") {
-      const overItem = overData.item as unknown as PeopleCardItem;
-      return overItem.assignment?.workCenterId ?? UNASSIGNED;
-    }
-    return null;
-  }
-
   // pool card: fresh person = whole shift; remainder card = its free hours
   function assignFromPool(item: PeopleCardItem, workCenterId: string) {
     const assignShiftId = shiftForEmployee(item.employee.id);
@@ -492,68 +481,31 @@ const PeopleBoard = ({
     });
   }
 
-  function onDragOver(event: DragOverEvent) {
-    setOverColumnId(columnOf(event.over));
+  const stationNameOf = (workCenterId: string) =>
+    workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
+
+  function moveAssignment(item: PeopleCardItem, workCenterId: string) {
+    if (!item.assignment) return;
+    submitIntent({
+      intent: "move",
+      id: item.assignment.id,
+      employeeId: item.employee.id,
+      workCenterId
+    });
+    toast.success(
+      t`Moved ${item.employee.name ?? ""} to ${stationNameOf(workCenterId)}`
+    );
   }
 
-  function onDragStart(event: DragStartEvent) {
-    if (!hasDraggableData(event.active)) return;
-    const data = event.active.data.current;
-    if (data?.type === "item") {
-      recentDragRef.current = true;
-      setActiveItem(data.item as unknown as PeopleCardItem);
-    }
-  }
-
-  function onDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    setActiveItem(null);
-    setOverColumnId(null);
-    // let this drag's trailing click pass before re-enabling tap-to-open
-    setTimeout(() => {
-      recentDragRef.current = false;
-    }, 0);
-    if (!over || isDisabled) return;
-    if (!hasDraggableData(active)) return;
-
-    const activeData = active.data.current;
-    if (activeData?.type !== "item") return;
-    const item = activeData.item as unknown as PeopleCardItem;
-
-    const targetColumnId = columnOf(over);
-    if (!targetColumnId) return;
-
-    const currentColumnId = item.assignment?.workCenterId ?? UNASSIGNED;
-    if (targetColumnId === currentColumnId) return;
-
-    if (targetColumnId === UNASSIGNED) {
-      if (item.assignment) {
-        submitIntent({
-          intent: "unassign",
-          id: item.assignment.id,
-          employeeId: item.employee.id
-        });
-      }
-      return;
-    }
-
-    if (item.assignment) {
-      // dropping an assigned card on another station always MOVES it —
-      // splitting is done on the card (hours chip) + the free-hours pool
-      submitIntent({
-        intent: "move",
-        id: item.assignment.id,
-        employeeId: item.employee.id,
-        workCenterId: targetColumnId
-      });
-      const employeeName = item.employee.name ?? "";
-      const targetName =
-        workCenters.find((wc) => wc.id === targetColumnId)?.name ?? "";
-      toast.success(t`Moved ${employeeName} to ${targetName}`);
-      return;
-    }
-
-    assignFromPool(item, targetColumnId);
+  // only this row — a split day keeps its other stations
+  function unassign(item: PeopleCardItem) {
+    if (!item.assignment) return;
+    submitIntent({
+      intent: "unassign",
+      id: item.assignment.id,
+      employeeId: item.employee.id
+    });
+    toast.success(t`${item.employee.name ?? ""} is back in To assign`);
   }
 
   // a person still to place opens "Assign to…"; anyone already placed (or
@@ -562,7 +514,6 @@ const PeopleBoard = ({
     !item.assignment && !item.isAbsent && !item.bookedElsewhere;
   const cardHandlers: CardHandlers = {
     onOpen: (item: PeopleCardItem) => {
-      if (recentDragRef.current) return;
       if (isPlaceable(item) && !isDisabled) {
         setPicker({ kind: "person", key: cardId(item) });
       } else {
@@ -633,11 +584,15 @@ const PeopleBoard = ({
 
   // person -> stations: qualified gated first, then open, then not qualified;
   // within each, the biggest shortfall against required hours first
-  const stationGroupsFor = (item: PeopleCardItem): PickerGroup[] => {
+  const stationGroupsFor = (
+    item: PeopleCardItem,
+    exclude: Set<string> = new Set()
+  ): PickerGroup[] => {
     const qualified: (PickerGroup["options"][number] & { gap: number })[] = [];
     const open: typeof qualified = [];
     const warn: typeof qualified = [];
     for (const workCenter of workCenters) {
+      if (exclude.has(workCenter.id)) continue;
       const fit = fitFor(item.employee.id, workCenter.id);
       const required = requiredHoursByWorkCenter[workCenter.id] ?? 0;
       const staffed = staffedHoursAt(workCenter.id);
@@ -697,14 +652,74 @@ const PeopleBoard = ({
         groups={stationGroupsFor(item)}
         onSelect={(workCenterId) => {
           assignFromPool(item, workCenterId);
-          const target =
-            workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
-          toast.success(t`Assigned ${item.employee.name ?? ""} to ${target}`);
+          toast.success(
+            t`Assigned ${item.employee.name ?? ""} to ${stationNameOf(workCenterId)}`
+          );
         }}
         footer={{
           label: t`Edit hours or split the day…`,
           onSelect: () => hoursEditor.open(item)
         }}
+      />
+    );
+  };
+
+  // assigned card: ⋯ → Move to… (the station picker), Edit hours, Unassign
+  const cardActionsFor = (item: PeopleCardItem) => {
+    if (isDisabled || !item.assignment) return null;
+    const key = cardId(item);
+    const name = item.employee.name ?? "";
+    const trigger = (
+      <IconButton
+        aria-label={t`Actions for ${name}`}
+        variant="ghost"
+        size="sm"
+        icon={<LuEllipsis />}
+        // hover-revealed for mouse; always shown where there is no hover
+        className="text-muted-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 data-[state=open]:opacity-100"
+      />
+    );
+    const menu = (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          // the Move picker anchors here; keep focus from bouncing back
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
+          <DropdownMenuItem onSelect={() => setPicker({ kind: "move", key })}>
+            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+            {t`Move to…`}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => hoursEditor.open(item)}>
+            <DropdownMenuIcon icon={<LuClock />} />
+            {t`Edit hours…`}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem destructive onSelect={() => unassign(item)}>
+            <DropdownMenuIcon icon={<LuUserMinus />} />
+            {t`Unassign`}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    return menu;
+  };
+
+  const wrapStationCard = (item: PeopleCardItem, card: ReactNode) => {
+    if (picker?.kind !== "move" || picker.key !== cardId(item)) return card;
+    return (
+      <PeoplePicker
+        open
+        onOpenChange={closePicker}
+        anchor={card}
+        placeholder={t`Move ${item.employee.name ?? ""} to…`}
+        // their own stations aren't a move
+        groups={stationGroupsFor(
+          item,
+          new Set(item.dayRows.map((row) => row.workCenterId))
+        )}
+        onSelect={(workCenterId) => moveAssignment(item, workCenterId)}
       />
     );
   };
@@ -769,29 +784,13 @@ const PeopleBoard = ({
     : [];
 
   return (
-    <DndContext
-      sensors={sensors}
-      // both panes scroll independently, so droppable rects must be
-      // re-measured while dragging (cached rects drift as they scroll)
-      measuring={ALWAYS_MEASURE_DROPPABLES}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDragEnd={onDragEnd}
-      onDragCancel={() => {
-        setActiveItem(null);
-        setOverColumnId(null);
-        setTimeout(() => {
-          recentDragRef.current = false;
-        }, 0);
-      }}
-    >
+    <>
       <div className="flex h-full w-full overflow-hidden max-md:flex-col">
         <PeoplePool
           items={itemsByColumn.get(UNASSIGNED) ?? []}
           isDisabled={isDisabled}
           editor={editor}
           cardHandlers={cardHandlers}
-          isOver={activeItem !== null && overColumnId === UNASSIGNED}
           wrapCard={wrapPoolCard}
         />
         <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
@@ -806,40 +805,17 @@ const PeopleBoard = ({
                 isDisabled={isDisabled}
                 editor={editor}
                 cardHandlers={cardHandlers}
-                isOver={overColumnId === workCenter.id}
+                cardActions={cardActionsFor}
+                wrapCard={wrapStationCard}
                 assignSlot={assignSlotFor(
                   workCenter.id,
                   (itemsByColumn.get(workCenter.id) ?? []).length === 0
                 )}
-                dragFit={
-                  activeItem
-                    ? fitFor(activeItem.employee.id, workCenter.id)
-                    : null
-                }
               />
             ))}
           </div>
         </div>
       </div>
-
-      <ClientOnly fallback={null}>
-        {() =>
-          createPortal(
-            <DragOverlay>
-              {activeItem && (
-                <PeopleCard
-                  item={activeItem}
-                  editor={editor}
-                  isOverlay
-                  isDisabled
-                  {...cardHandlers}
-                />
-              )}
-            </DragOverlay>,
-            document.body
-          )
-        }
-      </ClientOnly>
 
       {editorItem && (
         <PeopleHoursModal
@@ -887,7 +863,7 @@ const PeopleBoard = ({
           absenceId={editorItem.absenceId}
         />
       )}
-    </DndContext>
+    </>
   );
 };
 

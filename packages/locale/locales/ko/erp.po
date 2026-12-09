@@ -537,6 +537,10 @@ msgstr "{0}개 송장이 이전 시스템에서 청구되었으며 다시 초안
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0}은 {1}이며 초안 또는 계획됨이 아닙니다"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr ""
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}은(는) 마감됨입니다. 시간을 변경할 수 없습니다."
@@ -5445,7 +5449,8 @@ msgid "Assigned"
 msgstr "배정됨"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
 msgstr ""
 
 msgid "Assigned {changed} planning actions"
@@ -12331,6 +12336,9 @@ msgid "Edit Holiday"
 msgstr "휴일 편집"
 
 msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
 msgstr ""
 
 msgid "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "이동"
 msgid "Move {0}"
 msgstr "{0} 이동"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr ""
+
 msgid "Move {accountName}"
 msgstr "{accountName} 이동"
 
@@ -19454,13 +19466,15 @@ msgstr "위로 이동"
 msgid "Moved"
 msgstr "이동됨"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr ""
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0}을(를) {1} 버킷으로 이동함"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName}을(를) {targetName}으로 이동"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "{employeeName}의 주간을 {targetName}으로 이동"
@@ -21593,10 +21607,6 @@ msgstr ""
 msgid "Not Qualified"
 msgstr "부적격"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr ""
-
 msgid "Not reached"
 msgstr "도달하지 않음"
 
@@ -23443,6 +23453,9 @@ msgstr "대기 중인 지불, 미전기"
 
 msgid "People"
 msgstr "인원"
+
+msgid "People to assign"
+msgstr ""
 
 msgid "Per"
 msgstr "당"
@@ -34827,6 +34840,9 @@ msgstr "미적용 현금은 이 문서의 선수금으로 보유됩니다."
 
 msgid "Unapproved Supplier"
 msgstr "미승인 공급업체"
+
+msgid "Unassign"
+msgstr ""
 
 msgid "Unassign rule"
 msgstr "규칙 할당 해제"

@@ -537,6 +537,10 @@ msgstr "{0} fatura önceki sisteminizde faturalandırıldı ve tekrar taslak ola
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0}, Taslak veya Planlandı değildir; {1}"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr ""
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} kapalı. Süresi değişemez."
@@ -5445,7 +5449,8 @@ msgid "Assigned"
 msgstr "Atanmış"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
 msgstr ""
 
 msgid "Assigned {changed} planning actions"
@@ -12331,6 +12336,9 @@ msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
 
 msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
 msgstr ""
 
 msgid "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "Taşış"
 msgid "Move {0}"
 msgstr "{0}'ı Taşı"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr ""
+
 msgid "Move {accountName}"
 msgstr "{accountName} Taşı"
 
@@ -19454,13 +19466,15 @@ msgstr "Yukarı taşı"
 msgid "Moved"
 msgstr "Taşındı"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr ""
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0} dosyası {1} klasörüne taşındı"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName} öğesi {targetName} adresine taşındı"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "{employeeName} öğesinin haftası {targetName} adresine taşındı"
@@ -21593,10 +21607,6 @@ msgstr ""
 msgid "Not Qualified"
 msgstr "Uygun Değil"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr ""
-
 msgid "Not reached"
 msgstr "Ulaşılmadı"
 
@@ -23443,6 +23453,9 @@ msgstr "Bekleyen ödeme, muhasebeleştirilmedi"
 
 msgid "People"
 msgstr "Personel"
+
+msgid "People to assign"
+msgstr ""
 
 msgid "Per"
 msgstr "Her"
@@ -34827,6 +34840,9 @@ msgstr "Uygulanmamış nakit, bu belge için avans olarak tutulur."
 
 msgid "Unapproved Supplier"
 msgstr "Onaylanmamış Tedarikçi"
+
+msgid "Unassign"
+msgstr ""
 
 msgid "Unassign rule"
 msgstr "Kuralı kaldır"

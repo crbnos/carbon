@@ -537,6 +537,10 @@ msgstr "{0} счета-фактур были выставлены в вашей 
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} это {1}, а не Черновик или Запланировано"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr ""
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} закрыт. Его время нельзя изменять."
@@ -5445,7 +5449,8 @@ msgid "Assigned"
 msgstr "Назначено"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
 msgstr ""
 
 msgid "Assigned {changed} planning actions"
@@ -12331,6 +12336,9 @@ msgid "Edit Holiday"
 msgstr "Изменить праздник"
 
 msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
 msgstr ""
 
 msgid "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "Переместить"
 msgid "Move {0}"
 msgstr "Переместить {0}"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr ""
+
 msgid "Move {accountName}"
 msgstr "Переместить {accountName}"
 
@@ -19454,13 +19466,15 @@ msgstr "Переместить вверх"
 msgid "Moved"
 msgstr "Перемещено"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr ""
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "Перемещено {0} в хранилище {1}"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Перемещен {employeeName} на {targetName}"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "Неделя {employeeName} перемещена на {targetName}"
@@ -21593,10 +21607,6 @@ msgstr ""
 msgid "Not Qualified"
 msgstr "Не квалифицировано"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr ""
-
 msgid "Not reached"
 msgstr "Не достигнуто"
 
@@ -23443,6 +23453,9 @@ msgstr "Платеж в ожидании, не проведен"
 
 msgid "People"
 msgstr "Сотрудники"
+
+msgid "People to assign"
+msgstr ""
 
 msgid "Per"
 msgstr "За"
@@ -34827,6 +34840,9 @@ msgstr "Нераспределенные денежные средства уч�
 
 msgid "Unapproved Supplier"
 msgstr "Неодобренный поставщик"
+
+msgid "Unassign"
+msgstr ""
 
 msgid "Unassign rule"
 msgstr "Отменить назначение правила"

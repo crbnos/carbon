@@ -537,6 +537,10 @@ msgstr "{0} Rechnungen wurden in Ihrem vorherigen System fakturiert und werden n
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} ist {1}, nicht Entwurf oder Geplant"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr ""
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} ist abgeschlossen. Die Zeit kann nicht geändert werden."
@@ -5445,7 +5449,8 @@ msgid "Assigned"
 msgstr "Zugewiesen"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
 msgstr ""
 
 msgid "Assigned {changed} planning actions"
@@ -12331,6 +12336,9 @@ msgid "Edit Holiday"
 msgstr "Feiertag bearbeiten"
 
 msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
 msgstr ""
 
 msgid "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "Verschieben"
 msgid "Move {0}"
 msgstr "Umlagern {0}"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr ""
+
 msgid "Move {accountName}"
 msgstr "{accountName} verschieben"
 
@@ -19454,13 +19466,15 @@ msgstr "Nach oben verschieben"
 msgid "Moved"
 msgstr "Umgelagert"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr ""
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "Verschoben {0} zu {1} Bucket"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName} zu {targetName} verschoben"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "Woche von {employeeName} zu {targetName} verschoben"
@@ -21593,10 +21607,6 @@ msgstr ""
 msgid "Not Qualified"
 msgstr "Nicht qualifiziert"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr ""
-
 msgid "Not reached"
 msgstr "Nicht erreicht"
 
@@ -23443,6 +23453,9 @@ msgstr "Ausstehende Zahlung, nicht gebucht"
 
 msgid "People"
 msgstr "Personen"
+
+msgid "People to assign"
+msgstr ""
 
 msgid "Per"
 msgstr "Pro"
@@ -34827,6 +34840,9 @@ msgstr "Nicht zugeordnete Zahlungen werden als Vorschuss für dieses Dokument ge
 
 msgid "Unapproved Supplier"
 msgstr "Nicht genehmigter Lieferant"
+
+msgid "Unassign"
+msgstr ""
 
 msgid "Unassign rule"
 msgstr "Regel entfernen"

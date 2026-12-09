@@ -537,6 +537,10 @@ msgstr "{0} invoices were billed in your previous system and are not drafted aga
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} is {1}, not Draft or Planned"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "{0} is back in To assign"
+msgstr "{0} is back in To assign"
+
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} is closed. Its time cannot change."
@@ -5445,8 +5449,9 @@ msgid "Assigned"
 msgstr "Assigned"
 
 #. placeholder {0}: item.employee.name ?? ""
-msgid "Assigned {0} to {target}"
-msgstr "Assigned {0} to {target}"
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Assigned {0} to {1}"
+msgstr "Assigned {0} to {1}"
 
 msgid "Assigned {changed} planning actions"
 msgstr "Assigned {changed} planning actions"
@@ -12332,6 +12337,9 @@ msgstr "Edit Holiday"
 
 msgid "Edit hours or split the day…"
 msgstr "Edit hours or split the day…"
+
+msgid "Edit hours…"
+msgstr "Edit hours…"
 
 msgid "Edit Inspection Plan"
 msgstr "Edit Inspection Plan"
@@ -19378,6 +19386,10 @@ msgstr "Move"
 msgid "Move {0}"
 msgstr "Move {0}"
 
+#. placeholder {0}: item.employee.name ?? ""
+msgid "Move {0} to…"
+msgstr "Move {0} to…"
+
 msgid "Move {accountName}"
 msgstr "Move {accountName}"
 
@@ -19454,13 +19466,15 @@ msgstr "Move up"
 msgid "Moved"
 msgstr "Moved"
 
+#. placeholder {0}: item.employee.name ?? ""
+#. placeholder {1}: stationNameOf(workCenterId)
+msgid "Moved {0} to {1}"
+msgstr "Moved {0} to {1}"
+
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "Moved {0} to {1} bucket"
-
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Moved {employeeName} to {targetName}"
 
 msgid "Moved {employeeName}'s week to {targetName}"
 msgstr "Moved {employeeName}'s week to {targetName}"
@@ -21593,10 +21607,6 @@ msgstr "Not qualified"
 msgid "Not Qualified"
 msgstr "Not Qualified"
 
-#. placeholder {0}: missing.join(", ")
-msgid "Not qualified: needs {0}"
-msgstr "Not qualified: needs {0}"
-
 msgid "Not reached"
 msgstr "Not reached"
 
@@ -23443,6 +23453,9 @@ msgstr "Pending payment, not posted"
 
 msgid "People"
 msgstr "People"
+
+msgid "People to assign"
+msgstr "People to assign"
 
 msgid "Per"
 msgstr "Per"
@@ -34827,6 +34840,9 @@ msgstr "Unapplied cash is held as an advance for this document."
 
 msgid "Unapproved Supplier"
 msgstr "Unapproved Supplier"
+
+msgid "Unassign"
+msgstr "Unassign"
 
 msgid "Unassign rule"
 msgstr "Unassign rule"

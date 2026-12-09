@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Badge, cn, Input, ScrollArea } from "@carbon/react";
+import { Badge, Input, ScrollArea } from "@carbon/react";
 import { formatTimeOfDay } from "@carbon/utils/date";
-import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
@@ -16,7 +15,6 @@ import type {
   PeopleCardItem
 } from "./PeopleCard";
 import { cardId, PeopleCard } from "./PeopleCard";
-import { UNASSIGNED } from "./peopleShared";
 
 type PoolGroup = { key: string; label: string; items: PeopleCardItem[] };
 
@@ -33,27 +31,18 @@ export function PeoplePool({
   isDisabled,
   editor,
   cardHandlers,
-  isOver,
   wrapCard
 }: {
   items: PeopleCardItem[];
   isDisabled: boolean;
   editor: CardEditorContext;
   cardHandlers: CardHandlers;
-  isOver: boolean;
   /** anchors the person's "Assign to…" picker around their card */
   wrapCard: (item: PeopleCardItem, card: ReactNode) => ReactNode;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const [query, setQuery] = useState("");
-  const { setNodeRef } = useSortable({
-    id: UNASSIGNED,
-    data: { type: "column", column: { id: UNASSIGNED } },
-    // droppable only — `true` would disable the drop target as well
-    disabled: { draggable: true, droppable: false }
-  });
-
   const groups = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matches = (item: PeopleCardItem) =>
@@ -117,18 +106,14 @@ export function PeoplePool({
     return result;
   }, [items, query, locale, t]);
 
-  const itemIds = useMemo(() => items.map(cardId), [items]);
   const toPlace = items.filter(
     (item) => !item.isAbsent && !item.bookedElsewhere
   ).length;
 
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "flex w-[300px] flex-shrink-0 flex-col border-r bg-card transition-colors max-md:h-[45dvh] max-md:w-full max-md:border-b max-md:border-r-0",
-        isOver && "bg-accent/40"
-      )}
+    <aside
+      aria-label={t`People to assign`}
+      className="flex w-[300px] flex-shrink-0 flex-col border-r bg-card max-md:h-[45dvh] max-md:w-full max-md:border-b max-md:border-r-0"
     >
       <div className="flex flex-col gap-2 border-b p-3">
         <div className="flex items-center justify-between">
@@ -150,44 +135,42 @@ export function PeoplePool({
         </div>
       </div>
       <ScrollArea className="flex-1">
-        <SortableContext items={itemIds}>
-          <div className="flex flex-col gap-4 p-2">
-            {groups.map((group) => (
-              <section key={group.key} className="flex flex-col gap-1">
-                <h3 className="flex items-center justify-between px-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
-                  <span>{group.label}</span>
-                  <span className="tabular-nums">{group.items.length}</span>
-                </h3>
-                {group.items.map((item) => (
-                  <div key={cardId(item)}>
-                    {wrapCard(
-                      item,
-                      <div>
-                        <PeopleCard
-                          item={item}
-                          editor={editor}
-                          isDisabled={isDisabled}
-                          variant="pool"
-                          {...cardHandlers}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </section>
-            ))}
-            {groups.length === 0 && (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                {query ? (
-                  <Trans>No one matches</Trans>
-                ) : (
-                  <Trans>Everyone is assigned</Trans>
-                )}
-              </p>
-            )}
-          </div>
-        </SortableContext>
+        <div className="flex flex-col gap-4 p-2">
+          {groups.map((group) => (
+            <section key={group.key} className="flex flex-col gap-1">
+              <h3 className="flex items-center justify-between px-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
+                <span>{group.label}</span>
+                <span className="tabular-nums">{group.items.length}</span>
+              </h3>
+              {group.items.map((item) => (
+                <div key={cardId(item)}>
+                  {wrapCard(
+                    item,
+                    <div>
+                      <PeopleCard
+                        item={item}
+                        editor={editor}
+                        isDisabled={isDisabled}
+                        variant="pool"
+                        {...cardHandlers}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          ))}
+          {groups.length === 0 && (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              {query ? (
+                <Trans>No one matches</Trans>
+              ) : (
+                <Trans>Everyone is assigned</Trans>
+              )}
+            </p>
+          )}
+        </div>
       </ScrollArea>
-    </div>
+    </aside>
   );
 }
