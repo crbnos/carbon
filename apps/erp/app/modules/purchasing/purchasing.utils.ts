@@ -145,7 +145,6 @@ export function priceOutsideProcessingLines(
   const quantityTotal = inputs.reduce((sum, line) => sum + line.quantity, 0);
   const unitPrice = (line: (typeof inputs)[number], index: number) => {
     if (minimum <= baseTotal) return line.unitCost;
-    // Each line's share of the group total, then per unit of the line.
     const share =
       baseTotal > 0
         ? (total * bases[index]!) / baseTotal
