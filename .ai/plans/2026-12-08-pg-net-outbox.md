@@ -146,3 +146,31 @@ Before the contract PR:
   session, then run `UPDATE util."eventTransport" SET transport = 'outbox'`.
   To go back, run the same statement with `'pg_net'`. Rows already written are
   still sent.
+
+## Adversarial review
+
+A read-only reviewer was given the contract and the outbox files.
+
+Fixed:
+- The LISTEN client's `error` handler was `once`. pg can emit `error` twice
+  when a socket resets, and the second one was unhandled and crashed the
+  process. It is now a persistent handler, attached before connecting, with
+  `keepAlive` so that a silently dead connection is noticed.
+- One event that Inngest refuses failed its whole batch every time, and the
+  events beside it were pruned after 3 days. Now, when a batch fails, its
+  events are sent one at a time, stopping after 3 failures in a row (an
+  outage). Batches are also capped at 256 KiB. Tests: "an event the event API
+  refuses does not hold back the rest of its batch" and "large events go in
+  more than one request".
+- Pruning only ran in the Inngest cron. The relay now also prunes hourly.
+- A late failure update could overwrite another relay's lease. It now
+  matches `attempts`, so a reclaimed row is left alone. The lease is 120 s,
+  and its comment no longer claims the SDK gives up sooner.
+
+Accepted:
+- NOTIFY takes a database-wide lock at the commit of each transaction that
+  emits an event. Events are low-rate, and their commits were already the
+  writes being made.
+- The relay is never stopped on shutdown. No effect on correctness.
+- In outbox mode, events go where the ERP's Inngest SDK settings point, not
+  to the URL `set_inngest_event_url` stored.

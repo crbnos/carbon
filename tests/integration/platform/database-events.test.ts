@@ -216,6 +216,55 @@ describe("the outbox relay", () => {
     }
   });
 
+  test("an event the event API refuses does not hold back the rest of its batch", async ({
+    pg
+  }) => {
+    const poison = name("poison");
+    const sink = await startDatabaseEventSink(control, "outbox", {
+      wrapSend: (send) => async (events) => {
+        if (events.some((e) => e.name === poison)) throw new Error("400");
+        await send(events);
+      }
+    });
+    try {
+      const good = Array.from({ length: 5 }, (_, i) => name(`beside-${i}`));
+      await pg.query("BEGIN");
+      await send(pg, good[0], {});
+      await send(pg, poison, {});
+      for (const event of good.slice(1)) await send(pg, event, {});
+      await pg.query("COMMIT");
+      await Promise.all(good.map((event) => sink.next(event, 10_000)));
+      const { rows } = await pg.query(
+        `SELECT name, "lastError" FROM util."eventOutbox" WHERE name LIKE 'test/database-events.%'`
+      );
+      expect(rows).toEqual([{ name: poison, lastError: "Error: 400" }]);
+    } finally {
+      await sink.close();
+    }
+  });
+
+  test("large events go in more than one request", async ({ pg }) => {
+    const sizes: number[] = [];
+    const sink = await startDatabaseEventSink(control, "outbox", {
+      wrapSend: (send) => async (events) => {
+        sizes.push(Buffer.byteLength(JSON.stringify(events)));
+        await send(events);
+      }
+    });
+    try {
+      const events = Array.from({ length: 4 }, (_, i) => name(`large-${i}`));
+      const blob = "x".repeat(100 * 1024);
+      await pg.query("BEGIN");
+      for (const event of events) await send(pg, event, { blob });
+      await pg.query("COMMIT");
+      await Promise.all(events.map((event) => sink.next(event, 10_000)));
+      expect(sizes.length).toBeGreaterThan(1);
+      expect(Math.max(...sizes)).toBeLessThan(256 * 1024);
+    } finally {
+      await sink.close();
+    }
+  });
+
   test("an event sent but not recorded as sent goes again with the same id", async ({
     pg
   }) => {
