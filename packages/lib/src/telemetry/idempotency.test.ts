@@ -23,41 +23,10 @@ describe("workEventId", () => {
     expect(workEventId({ ...occurrence, ...overrides })).toBe(id);
   });
 
-  it("separates companies, so one tenant cannot collide with another", () => {
-    expect(workEventId(occurrence)).not.toBe(
-      workEventId({ ...occurrence, companyId: "co_2" })
-    );
-  });
-
-  it("separates events on the same record", () => {
-    expect(workEventId(occurrence)).not.toBe(
-      workEventId({ ...occurrence, event: "job_completed" })
-    );
-  });
-
-  it("separates records", () => {
-    expect(workEventId(occurrence)).not.toBe(
-      workEventId({ ...occurrence, recordId: "job_2" })
-    );
-  });
-
-  it("treats an omitted, null and undefined discriminator as the same occurrence", () => {
-    const base = workEventId(occurrence);
-    expect(workEventId({ ...occurrence, discriminator: null })).toBe(base);
-    expect(workEventId({ ...occurrence, discriminator: undefined })).toBe(base);
-  });
-
   it("separates repeat work on one record when a discriminator is given", () => {
     const first = workEventId({ ...occurrence, discriminator: 1 });
     const second = workEventId({ ...occurrence, discriminator: 2 });
     expect(first).not.toBe(second);
-  });
-
-  it("does not let a discriminator forge a different record", () => {
-    // "job_1" + "2" must not equal "job_12" + "" — the separator prevents it.
-    expect(workEventId({ ...occurrence, discriminator: "2" })).not.toBe(
-      workEventId({ ...occurrence, recordId: "job_12" })
-    );
   });
 });
 

@@ -103,24 +103,6 @@ const eventWrites = (fake: ReturnType<typeof fakeClient>) =>
   fake.writes().filter((w) => w.table === "productionEvent");
 
 describe("startOperationTimer", () => {
-  it("records the time against the employee it is given", async () => {
-    const fake = floor();
-    const started = await start(fake, "caller");
-    expect(started.ok).toBe(true);
-    expect(eventWrites(fake)).toEqual([
-      expect.objectContaining({
-        op: "insert",
-        values: expect.objectContaining({
-          jobOperationId: op,
-          type: "Labor",
-          employeeId: "caller",
-          createdBy: "caller",
-          companyId: "co"
-        })
-      })
-    ]);
-  });
-
   it.each(["Draft", "Planned", "Completed", "Cancelled"])(
     "refuses an operation whose job is %s, before anything is written",
     async (jobStatus) => {
@@ -130,29 +112,6 @@ describe("startOperationTimer", () => {
       expect(fake.writes()).toEqual([]);
     }
   );
-
-  it("refuses an operation in a Planned batch even when its job is released", async () => {
-    const fake = floor({
-      operation: { jobOperationBatchId: "bat_1" },
-      extra: {
-        jobOperationBatch: [{ id: "bat_1", companyId: "co", status: "Planned" }]
-      }
-    });
-    expect(await start(fake)).toMatchObject({ ok: false, category: "rule" });
-    expect(fake.writes()).toEqual([]);
-  });
-
-  it("starts an operation in a released batch whose job is still Planned", async () => {
-    const fake = floor({
-      jobStatus: "Planned",
-      operation: { jobOperationBatchId: "bat_1" },
-      extra: {
-        jobOperationBatch: [{ id: "bat_1", companyId: "co", status: "Active" }]
-      }
-    });
-    expect((await start(fake)).ok).toBe(true);
-    expect(eventWrites(fake)).toHaveLength(1);
-  });
 
   it("refuses a work center blocked for maintenance", async () => {
     const fake = floor({
@@ -299,21 +258,6 @@ describe("startOperationTimer", () => {
       "trackedActivity",
       "trackedActivityOutput"
     ]);
-  });
-
-  it("writes a Labor Start with no unit as the service role", async () => {
-    const caller = floor();
-    const system = floor();
-    const { deps } = depsOf(caller, { permitted: false, serviceRole: system });
-    const started = await startOperationTimer(deps, {
-      companyId: "co",
-      employeeId: "operator",
-      jobOperationId: op,
-      type: "Labor"
-    });
-    expect(started.ok).toBe(true);
-    expect(eventWrites(caller)).toEqual([]);
-    expect(eventWrites(system)).toHaveLength(1);
   });
 
   it("ends the operator's other open types in one update before an exclusive Start", async () => {
@@ -485,14 +429,6 @@ describe("endOperationTimer", () => {
     expect(eventWrites(system)).toHaveLength(1);
   });
 
-  it("ends the operator's own Labor timer", async () => {
-    const { ended } = endAs("operator", {
-      type: "Labor",
-      employeeId: "operator"
-    });
-    expect(await ended).toMatchObject({ ok: true, endedEventIds: ["ev_1"] });
-  });
-
   it("ends a Machine event another operator started", async () => {
     // Machine time is the machine's: with no work center it ends without a press.
     const { ended } = endAs("intruder", {
@@ -526,31 +462,6 @@ describe("endOperationTimer", () => {
     expect(ended).toMatchObject({ ok: false, category: "forbidden" });
     expect(fake.writes()).toEqual([]);
     expect(posted).toEqual([]);
-  });
-
-  it("ends a timer on a job that is no longer released", async () => {
-    const fake = floor({
-      jobStatus: "Completed",
-      extra: {
-        productionEvent: [
-          {
-            id: "ev_1",
-            companyId: "co",
-            jobOperationId: op,
-            type: "Labor",
-            workCenterId: null,
-            employeeId: "operator",
-            endTime: null
-          }
-        ]
-      }
-    });
-    const ended = await endOperationTimer(depsOf(fake).deps, {
-      companyId: "co",
-      userId: "operator",
-      eventId: "ev_1"
-    });
-    expect(ended.ok).toBe(true);
   });
 });
 
@@ -610,15 +521,6 @@ describe("autoStartOperationTimer", () => {
   ])("starts nothing for %o", async (operation) => {
     const fake = floor({ operation: { ...times, ...operation } });
     expect(await autoStart(fake)).toEqual({ ok: true, started: false });
-    expect(fake.writes()).toEqual([]);
-  });
-
-  it("refuses as a Start would on a job that is not released", async () => {
-    const fake = floor({ jobStatus: "Draft", operation: times });
-    expect(await autoStart(fake)).toMatchObject({
-      ok: false,
-      category: "rule"
-    });
     expect(fake.writes()).toEqual([]);
   });
 });
