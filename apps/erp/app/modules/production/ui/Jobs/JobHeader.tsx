@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -91,6 +92,7 @@ import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { flattenTree } from "~/components/TreeView";
 import {
+  useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
   useRouteData,
@@ -788,6 +790,7 @@ export function JobStartModal({
 }) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
   const companySettings = useCompanySettings();
   const strictBackflush = companySettings?.requireBackflushStorageUnit === true;
@@ -1003,23 +1006,44 @@ export function JobStartModal({
     setSelectedSupplierProcessByOperationId(resolvedSupplierChoice);
 
     if (uniqueSupplierIds.size) {
-      const draftPurchaseOrders = await carbon
-        .from("purchaseOrder")
-        .select("id, purchaseOrderId, supplierId")
-        .eq("status", "Draft")
-        .in("supplierId", Array.from(uniqueSupplierIds));
+      // Only an order release can add to: a Draft or Planned Outside
+      // Processing order of the supplier, in the supplier's currency.
+      const [draftPurchaseOrders, supplierCurrencies] = await Promise.all([
+        carbon
+          .from("purchaseOrder")
+          .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("purchaseOrderType", "Outside Processing")
+          .in("status", [...purchaseOrderStatus.sets.staging])
+          .in("supplierId", Array.from(uniqueSupplierIds)),
+        carbon
+          .from("supplier")
+          .select("id, currencyCode")
+          .in("id", Array.from(uniqueSupplierIds))
+      ]);
+      const currencyOf = new Map(
+        (supplierCurrencies.error ? [] : (supplierCurrencies.data ?? [])).map(
+          (supplier) => [supplier.id, supplier.currencyCode ?? baseCurrency]
+        )
+      );
 
       setExistingPurchaseOrdersBySupplierId(
-        draftPurchaseOrders.data?.reduce<
-          Record<string, { id: string; purchaseOrderId: string }[]>
-        >((acc, po) => {
-          acc[po.supplierId] = acc[po.supplierId] || [];
-          acc[po.supplierId].push({
-            id: po.id,
-            purchaseOrderId: po.purchaseOrderId
-          });
-          return acc;
-        }, {}) ?? {}
+        (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
+          .filter(
+            (po) =>
+              !supplierCurrencies.error &&
+              po.currencyCode === currencyOf.get(po.supplierId)
+          )
+          .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
+            (acc, po) => {
+              acc[po.supplierId] = acc[po.supplierId] || [];
+              acc[po.supplierId].push({
+                id: po.id,
+                purchaseOrderId: po.purchaseOrderId
+              });
+              return acc;
+            },
+            {}
+          )
       );
     }
 

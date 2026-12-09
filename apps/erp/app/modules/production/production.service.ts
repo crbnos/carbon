@@ -73,6 +73,7 @@ import {
   plannedOrderStatus,
   planningActionStatus,
   productionRecordStatus,
+  purchaseOrderStatus,
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
@@ -4511,16 +4512,44 @@ export async function getJobReleaseReadiness(
     ({ op }) => op.jobId
   );
   const resolvedByJob = groupBy(resolved, ({ op }) => op.jobId);
-  const drafts = await fetchAllByIds(supplierIds, (batch) =>
+  // Only an order release can add to (`outsideProcessingTargetRefusal`): a
+  // Draft or Planned Outside Processing order in the supplier's currency.
+  const [drafts, supplierCurrencies, company] = await Promise.all([
+    fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId, supplierId, currencyCode")
+        .eq("purchaseOrderType", "Outside Processing")
+        .in("status", [...purchaseOrderStatus.sets.staging])
+        .in("supplierId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("supplier")
+        .select("id, currencyCode")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
     client
-      .from("purchaseOrder")
-      .select("id, purchaseOrderId, supplierId")
-      .eq("status", "Draft")
-      .in("supplierId", batch)
-      .eq("companyId", companyId)
-      .order("id")
-  );
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", companyId)
+      .single()
+  ]);
   if (drafts.error) return { data: null, error: drafts.error };
+  if (supplierCurrencies.error) {
+    return { data: null, error: supplierCurrencies.error };
+  }
+  if (company.error) return { data: null, error: company.error };
+  const supplierCurrency = new Map(
+    (supplierCurrencies.data ?? []).map((supplier) => [
+      supplier.id,
+      supplier.currencyCode ?? company.data.baseCurrencyCode
+    ])
+  );
 
   const materialsByJob = groupBy(materials.data ?? [], (m) => m.jobId ?? "");
   const operationsByJob = groupBy(operations.data ?? [], (op) => op.jobId);
@@ -4579,7 +4608,11 @@ export async function getJobReleaseReadiness(
       suppliers: supplierIds.map((supplierId) => ({
         supplierId,
         draftPurchaseOrders: (drafts.data ?? [])
-          .filter((po) => po.supplierId === supplierId)
+          .filter(
+            (po) =>
+              po.supplierId === supplierId &&
+              po.currencyCode === supplierCurrency.get(supplierId)
+          )
           .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId }))
       }))
     },
