@@ -1568,3 +1568,93 @@ export const changeNoticeTypeValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" })
 });
+
+// -----------------------------------------------------------------------------
+// Method commits (.ai/specs/2026-12-09-methods-editor-redesign.md)
+// -----------------------------------------------------------------------------
+
+/** The method a commit writes: an item's make method, or a quote line's or job's root method. */
+export const methodRootValidator = z.object({
+  type: z.enum(["make", "quote", "job"]),
+  id: z.string().min(1)
+});
+
+export const methodEntities = [
+  "operation",
+  "step",
+  "slide",
+  "parameter",
+  "tool",
+  "toolStep",
+  "material",
+  "materialStep",
+  "materialUse",
+  "workInstruction"
+] as const;
+
+export const methodEntityValidator = z.enum(methodEntities);
+
+/** A row that exists (`lineageId`), or one created earlier in the same changeset (`ref`). */
+export const entityRefValidator = z.union([
+  z.object({ lineageId: z.string().min(1) }),
+  z.object({ ref: z.string().min(1) })
+]);
+
+/** Where a row goes among its siblings; the server computes `order` or `sortOrder`. */
+export const positionValidator = z.object({
+  after: entityRefValidator.nullable()
+});
+
+const changeFields = z.record(z.string(), z.unknown());
+
+export const methodChangeValidator = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("create"),
+    entity: methodEntityValidator,
+    ref: z.string().min(1),
+    parent: entityRefValidator.optional(),
+    position: positionValidator.optional(),
+    fields: changeFields
+  }),
+  z.object({
+    op: z.literal("update"),
+    entity: methodEntityValidator,
+    lineageId: z.string().min(1),
+    fields: changeFields
+  }),
+  z.object({
+    op: z.literal("move"),
+    entity: z.enum(["operation", "step", "material", "tool"]),
+    lineageId: z.string().min(1),
+    to: z.object({ operation: entityRefValidator.optional() }),
+    position: positionValidator.optional()
+  }),
+  z.object({
+    op: z.literal("delete"),
+    entity: methodEntityValidator,
+    lineageId: z.string().min(1)
+  })
+]);
+
+export const methodCommitValidator = z.object({
+  root: methodRootValidator,
+  baseRevision: z.number().int().min(0),
+  message: z.string().trim().min(1).max(500),
+  changes: z.array(methodChangeValidator).min(1).max(2000)
+});
+
+/** A user's unsaved changeset; `baseValues` is keyed `"{entity}:{lineageId}:{field}"`. */
+export const methodDraftValidator = z.object({
+  root: methodRootValidator,
+  baseRevision: z.number().int().min(0),
+  changes: z.array(methodChangeValidator).max(2000),
+  baseValues: z.record(z.string(), z.unknown())
+});
+
+export type MethodRoot = z.infer<typeof methodRootValidator>;
+export type MethodEntity = z.infer<typeof methodEntityValidator>;
+export type EntityRef = z.infer<typeof entityRefValidator>;
+export type Position = z.infer<typeof positionValidator>;
+export type MethodChange = z.infer<typeof methodChangeValidator>;
+export type MethodCommitInput = z.infer<typeof methodCommitValidator>;
+export type MethodDraftInput = z.infer<typeof methodDraftValidator>;

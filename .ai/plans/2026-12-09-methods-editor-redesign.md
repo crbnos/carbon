@@ -41,7 +41,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 3: Migration — lineage backfill and NOT VALID checks
 - [x] Task 4: Authz rules, attachments, backups, datasets
 - [x] Task 5: Apply migrations and generate types
-- [ ] Task 6: Changeset models
+- [x] Task 6: Changeset models
 - [ ] Task 7: Root adapters and `readMethodDocument`
 - [ ] Task 8: `planMethodChange` — create, update, delete, move, diff
 - [ ] Task 9: `planMethodChange` — move-with-links rules
