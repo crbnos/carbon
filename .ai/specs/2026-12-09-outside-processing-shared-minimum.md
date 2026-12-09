@@ -63,18 +63,22 @@ The function does these steps:
 1. Compute each line's base amount: `quantity × unitCost`.
 2. Take the group minimum: the largest `minimumCost` of the group's lines.
 3. Compute the group total: the larger of the sum of base amounts and the group minimum.
-4. Convert the group total to the supplier's currency: multiply it by the exchange rate.
-5. Spread the group total across the lines in proportion to their base amounts.
-6. Compute each line's `supplierUnitPrice`: its line amount divided by its quantity.
+4. Spread the group total across the lines in proportion to their base amounts.
+5. Compute each line's unit price in the company currency: its share of the group total divided by its quantity.
+6. Convert each unit price to the supplier's currency: multiply it by the exchange rate.
+7. Round each `supplierUnitPrice` with `round` at `SCALE`.
+
+If the group minimum is not above the sum of base amounts, each line's unit price is its `unitCost` times the exchange rate.
 
 Rules for the edge cases:
 
-- If every base amount is 0, the function spreads the group total in proportion to quantity.
+- If every base amount is 0, the function spreads the group total in proportion to quantity. Each line then gets the same unit price.
 - If every quantity is 0 too, the function spreads the group total in equal parts.
-- If a line's quantity is 0, its `supplierUnitPrice` is its line amount. Release does the same today.
+- If a line's quantity is 0 and the group pays its minimum, its `supplierUnitPrice` is its share of the group total. Release does the same today.
 - If the exchange rate is 0, negative or not a number, the function uses 1. The generated columns of `purchaseOrderLine` treat a rate of 0 the same way.
-- The function rounds the line amounts with `distributeRoundingResidual` (`packages/database/src/precision.ts`), so the line amounts add up to the group total.
-- The function rounds each `supplierUnitPrice` with `round` at `SCALE`.
+- If a quantity, unit cost or minimum is negative or not a number, the function uses 0.
+
+The function stores no line amount. `purchaseOrderLine` generates the extended price from `supplierUnitPrice` and `purchaseQuantity`. A line amount rounded to the currency's decimals would change the unit price of a line that pays no minimum.
 
 A group of one line gives today's result, converted to the supplier's currency. A job sent alone keeps its own minimum.
 
@@ -84,7 +88,7 @@ Release keeps its behavior, with 3 changes:
 
 1. Release prices each line with `priceOutsideProcessingLines`, in a group of one line. Release never shares a minimum across lines.
 2. Release converts with the order's exchange rate. If release adds lines to an existing order, the lines take that order's `exchangeRate`, not today's rate.
-3. Release computes the tax amount from the converted line amount.
+3. Release computes the tax amount from the converted price: `taxableBase(supplierUnitPrice, purchaseQuantity, 0)`.
 
 Release accepts an existing order only if it passes the target rule in section 5. Release checks each existing order before it releases the first job. If one order fails the rule, release refuses and releases no job. The release dialog lists only the orders that pass the rule.
 
@@ -172,7 +176,7 @@ Move lines refuses the whole request if one of these is true:
 | Group key | `jobOperation.processId` on one order. | The supplier charges its minimum for one process. One order already means one supplier. |
 | Group minimum | The largest `operationMinimumCost` of the group. | The user can edit the minimum on each operation. The largest is never below one job's own minimum. |
 | Spread of the group total | In proportion to each line's base amount. Then by quantity, then in equal parts. | The research shows a spread in proportion. A larger job carries more of the minimum. |
-| Rounding | `distributeRoundingResidual`, then `round` at `SCALE`. | The repo's largest-remainder helper. `no-raw-rounding` forbids other rounding. |
+| Rounding | `round` at `SCALE` on each unit price. No line amount is stored. | `numeric-precision.md` stores a per-unit price at `SCALE`. A rounded line amount would change the unit price of a line with no minimum. |
 | Source of unit cost and minimum | The job operation, read when Reprice runs. | The rate and the minimum stay on the operation, as the request asks. |
 | Tax on Reprice | Keep `taxCodeId` and `taxPercent`. Restate `supplierTaxAmount`. | The price changes. The tax code does not. `newPurchaseLineTax` would replace a code the user changed. |
 | Preview against confirm | The write sends the preview's prices and refuses on a difference. | An operation's cost can change between the preview and the confirm. |
@@ -261,11 +265,13 @@ Pricing (unit tests of `priceOutsideProcessingLines`):
 - [ ] Quantities 10, 5 and 5, unit cost 5.00, minimum 150.00: unit prices 7.50, 7.50 and 7.50. Group total 150.00.
 - [ ] One line, quantity 10, unit cost 5.00, minimum 150.00: unit price 15.00, the same as release today.
 - [ ] Minimums 100.00 and 150.00 in one group below both: the group total is 150.00.
-- [ ] Unit cost 0 and minimum 90.00, quantities 1 and 2: line amounts 30.00 and 60.00.
-- [ ] Unit cost 0, minimum 90.00, quantities 0 and 0: line amounts 45.00 and 45.00.
-- [ ] Group total 100.00 across 3 equal lines: the line amounts add up to exactly 100.00.
+- [ ] Unit cost 0 and minimum 90.00, quantities 1 and 2: unit prices 30.00 and 30.00.
+- [ ] Unit cost 0, minimum 90.00, quantities 0 and 0: unit prices 45.00 and 45.00.
+- [ ] Unit cost 0, minimum 100.00, 3 lines of quantity 3: each unit price is 11.11111.
 - [ ] Exchange rate 0.9, unit cost 5.00, quantity 10, minimum 0: unit price 4.50.
 - [ ] Exchange rate 0 or NaN: the function uses 1.
+- [ ] Quantity 0, unit cost 5.00, minimum 0: unit price 5.00.
+- [ ] Unit costs 5.00 and 10.00, quantities 10 and 5, minimum 150.00: unit prices 7.50 and 15.00.
 
 Release (integration tests):
 
@@ -281,7 +287,7 @@ Reprice (integration tests):
 - [ ] An order with 3 lines of one process (quantities 10, 5 and 5): after Reprice, the order total is 150.00 plus tax.
 - [ ] An order with 2 processes: each process gets its own group minimum.
 - [ ] A line with no `jobOperationId` keeps its price.
-- [ ] Reprice keeps `taxCodeId` and `taxPercent`. On a line with a tax code, `supplierTaxAmount` equals the new line amount times `taxPercent`, rounded to the currency's decimals.
+- [ ] Reprice keeps `taxCodeId` and `taxPercent`. On a line with a tax code, `supplierTaxAmount` equals `taxableBase` of the new price times `taxPercent`, rounded to the currency's decimals.
 - [ ] A line with no tax code keeps its `supplierTaxAmount`.
 - [ ] Reprice on an order in To Receive: refused, nothing written.
 - [ ] An operation's unit cost changes after the preview: Reprice refuses and writes nothing.
@@ -308,7 +314,7 @@ Lifecycle:
 | Release prices change for a supplier in another currency. | Med | Same-currency suppliers see no change, and a test proves it. The PR names the change. |
 | Reprice replaces a price that the user typed on an outside processing line. | Med | The dialog shows each change first. The user confirms. |
 | A reopened order: finalize already set each operation's minimum to 0 and its unit cost to the line price. Reprice then keeps the current prices. | Low | The dialog shows the result before the write. |
-| `supplierUnitPrice` rounds to 5 decimals. A line's extended price can differ from its line amount by up to `purchaseQuantity` × 0.000005. | Low | Release has the same rounding today. |
+| `supplierUnitPrice` rounds to 5 decimals. A line's extended price can differ from its share of the group total by up to `purchaseQuantity` × 0.000005. | Low | The difference stays below 0.01 for a quantity below 2,000. |
 | After a move, the source order's job badge can name a job that is no longer on it. | Low | The badge has no effect on cost or posting. |
 | Two writers change the same orders at the same time. | Med | Both writes lock both orders in id order. A two-connection test proves it. |
 
