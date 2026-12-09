@@ -2107,6 +2107,9 @@ msgstr "Seçenek bulunamadı."
 msgid "No parts added yet"
 msgstr "Henüz parça eklenmedi"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "Henüz hiçbir geçiş anahtarı kaydedilmedi."
 
@@ -3106,6 +3109,9 @@ msgstr "Operatörleri ara..."
 
 msgid "Search parts, consumables and tools"
 msgstr "Parça, sarf malzemesi ve takım ara"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Projeleri ve Görevleri Arayın"

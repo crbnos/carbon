@@ -2107,6 +2107,9 @@ msgstr "Варианты не найдены."
 msgid "No parts added yet"
 msgstr "Детали ещё не добавлены"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "Пока нет зарегистрированных ключей доступа."
 
@@ -3106,6 +3109,9 @@ msgstr "Поиск операторов..."
 
 msgid "Search parts, consumables and tools"
 msgstr "Поиск деталей, расходных материалов и инструментов"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Поиск проектов и задач"

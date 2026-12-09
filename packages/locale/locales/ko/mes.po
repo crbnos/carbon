@@ -2107,6 +2107,9 @@ msgstr "옵션이 없습니다."
 msgid "No parts added yet"
 msgstr "아직 부품이 추가되지 않았습니다"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "등록된 패스키가 없습니다."
 
@@ -3106,6 +3109,9 @@ msgstr "작업자 검색..."
 
 msgid "Search parts, consumables and tools"
 msgstr "부품, 소모품, 공구 검색"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "프로젝트 및 작업 검색"

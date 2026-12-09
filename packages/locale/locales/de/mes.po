@@ -2107,6 +2107,9 @@ msgstr "Keine Optionen gefunden."
 msgid "No parts added yet"
 msgstr "Noch keine Teile hinzugefügt"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "Noch keine Passkeys registriert."
 
@@ -3106,6 +3109,9 @@ msgstr "Werker suchen..."
 
 msgid "Search parts, consumables and tools"
 msgstr "Teile, Verbrauchsmaterial und Werkzeuge suchen"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Projekte und Aufgaben durchsuchen"

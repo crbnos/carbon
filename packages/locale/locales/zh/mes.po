@@ -2107,6 +2107,9 @@ msgstr "未找到选项。"
 msgid "No parts added yet"
 msgstr "还未添加零件"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "还未注册任何通行密钥。"
 
@@ -3106,6 +3109,9 @@ msgstr "搜索操作员..."
 
 msgid "Search parts, consumables and tools"
 msgstr "搜索零件、耗材和刀具"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "搜索项目和任务"

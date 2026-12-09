@@ -2107,6 +2107,9 @@ msgstr "कोई विकल्प नहीं मिला।"
 msgid "No parts added yet"
 msgstr "अभी कोई पार्ट्स नहीं जोड़े गए"
 
+msgid "No parts match \"{partQuery}\""
+msgstr ""
+
 msgid "No passkeys registered yet."
 msgstr "अभी तक कोई पासकी पंजीकृत नहीं है।"
 
@@ -3106,6 +3109,9 @@ msgstr "ऑपरेटर खोजें..."
 
 msgid "Search parts, consumables and tools"
 msgstr "पार्ट्स, उपभोग्य सामग्री और टूल खोजें"
+
+msgid "Search parts, serials and batches"
+msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "परियोजनाओं और कार्यों को खोजें"

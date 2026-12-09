@@ -11,6 +11,8 @@ import {
   cn,
   IconButton,
   Input,
+  InputGroup,
+  InputLeftElement,
   Modal,
   ModalBody,
   ModalContent,
@@ -23,13 +25,14 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import {
   LuCheck,
   LuHand,
   LuMinus,
   LuPersonStanding,
-  LuPlus
+  LuPlus,
+  LuSearch
 } from "react-icons/lu";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type { loader } from "#/routes/x+/scrap-parts.$operationId";
@@ -57,8 +60,17 @@ function remember(key: string, value: string) {
   }
 }
 
-// Above this many reasons the list gets a search box.
+// Above this many parts or reasons, the list gets a search box.
+const SEARCHABLE_PARTS = 3;
 const SEARCHABLE_REASONS = 6;
+
+const matches = (query: string, ...texts: (string | null | undefined)[]) =>
+  texts.some((text) => text?.toLowerCase().includes(query));
+
+// A scanner ends with Enter: it searches, it must not submit the form.
+const holdEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+  if (event.key === "Enter") event.preventDefault();
+};
 
 // A serial or batch is counted under its own key, apart from the part's.
 const entityKey = (trackedEntityId: string) => `#${trackedEntityId}`;
@@ -82,7 +94,7 @@ export function useScrapParts(operationId: string) {
           if (!open) close();
         }}
       >
-        <ModalContent size="large">
+        <ModalContent size="xlarge">
           <ScrapPartsForm
             operationId={operationId}
             focusMaterialId={state.materialId}
@@ -119,6 +131,7 @@ function ScrapPartsForm({
     remembered(LAST_REASON)
   );
   const [reasonQuery, setReasonQuery] = useState("");
+  const [partQuery, setPartQuery] = useState("");
   // Never preselected: the operator says who fetches the replacement.
   const [replacement, setReplacement] = useState<Replacement | null>(null);
 
@@ -168,10 +181,26 @@ function ScrapPartsForm({
     : null;
   const query = reasonQuery.trim().toLowerCase();
   const shownReasons = query
-    ? reasons.filter(
-        (r) => r.value === reasonId || r.label.toLowerCase().includes(query)
-      )
+    ? reasons.filter((r) => r.value === reasonId || matches(query, r.label))
     : reasons;
+  // A part already counted stays in view when the search moves on from it.
+  const partTerm = partQuery.trim().toLowerCase();
+  const isCounted = (part: ScrappableGroup) =>
+    countOf(part.key) > 0 ||
+    part.tracked.some((e) => countOf(entityKey(e.trackedEntityId)) > 0);
+  const shownParts = partTerm
+    ? parts.filter(
+        (part) =>
+          isCounted(part) ||
+          matches(
+            partTerm,
+            part.readableId,
+            part.name,
+            part.kit?.readableId,
+            ...part.tracked.flatMap((e) => [e.readableId, e.kitReadableId])
+          )
+      )
+    : parts;
 
   const action = useAction<{ success: boolean; message: string }>({
     onSuccess: () => {
@@ -213,25 +242,29 @@ function ScrapPartsForm({
         <Hidden name="scrapReasonId" value={reasonId ?? ""} />
         <Hidden name="replacement" value={replacement ?? ""} />
         <VStack spacing={4}>
-          <Choices label={t`Replacement`}>
-            <Tile
-              selected={replacement === "Shelf"}
-              onClick={() => setReplacement("Shelf")}
-            >
-              <LuHand /> <Trans>I'll grab it from the shelf</Trans>
-            </Tile>
-            <Tile
-              selected={replacement === "Water Spider"}
-              onClick={() => setReplacement("Water Spider")}
-            >
-              <LuPersonStanding /> <Trans>Ask the water spider</Trans>
-            </Tile>
-          </Choices>
-
           <fieldset className="w-full min-w-0">
             <legend className="mb-2 text-sm font-medium">
               <Trans>Parts</Trans>
             </legend>
+            {parts.length > SEARCHABLE_PARTS && (
+              // Stays in view while the body scrolls under it.
+              <div className="sticky -top-1 z-10 -mx-1 bg-card px-1 pt-1 pb-2">
+                <InputGroup size="lg">
+                  <InputLeftElement>
+                    <LuSearch className="size-5 text-muted-foreground" />
+                  </InputLeftElement>
+                  <Input
+                    type="search"
+                    className="h-14 text-lg"
+                    aria-label={t`Search parts, serials and batches`}
+                    placeholder={t`Search parts, serials and batches`}
+                    value={partQuery}
+                    onChange={(e) => setPartQuery(e.target.value)}
+                    onKeyDown={holdEnter}
+                  />
+                </InputGroup>
+              </div>
+            )}
             {loaded.isLoading ? (
               <p className="text-muted-foreground">
                 <Trans>Loading parts...</Trans>
@@ -243,12 +276,17 @@ function ScrapPartsForm({
                   batches show once they are issued.
                 </Trans>
               </p>
+            ) : shownParts.length === 0 ? (
+              <p className="py-4 text-center text-muted-foreground">
+                <Trans>No parts match "{partQuery}"</Trans>
+              </p>
             ) : (
-              <div className="flex max-h-[40vh] flex-col gap-2 overflow-y-auto">
-                {parts.map((part) => (
+              <div className="flex flex-col gap-3">
+                {shownParts.map((part) => (
                   <PartRow
                     key={part.key}
                     part={part}
+                    selected={isCounted(part)}
                     countOf={countOf}
                     setCount={setCount}
                   />
@@ -262,17 +300,22 @@ function ScrapPartsForm({
               <Trans>Reason</Trans>
             </legend>
             {reasons.length > SEARCHABLE_REASONS && (
-              <Input
-                type="search"
-                size="lg"
-                className="mb-2"
-                aria-label={t`Search reasons`}
-                placeholder={t`Search reasons`}
-                value={reasonQuery}
-                onChange={(e) => setReasonQuery(e.target.value)}
-              />
+              <InputGroup size="lg" className="mb-2">
+                <InputLeftElement>
+                  <LuSearch className="size-5 text-muted-foreground" />
+                </InputLeftElement>
+                <Input
+                  type="search"
+                  className="h-14 text-lg"
+                  aria-label={t`Search reasons`}
+                  placeholder={t`Search reasons`}
+                  value={reasonQuery}
+                  onChange={(e) => setReasonQuery(e.target.value)}
+                  onKeyDown={holdEnter}
+                />
+              </InputGroup>
             )}
-            <div className="grid max-h-[30vh] grid-cols-1 gap-2 overflow-y-auto p-0.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 p-0.5 sm:grid-cols-2">
               {shownReasons.map((reason) => (
                 <Tile
                   key={reason.value}
@@ -284,6 +327,23 @@ function ScrapPartsForm({
               ))}
             </div>
           </fieldset>
+
+          <Choices label={t`Replacement`}>
+            <Tile
+              selected={replacement === "Shelf"}
+              onClick={() => setReplacement("Shelf")}
+            >
+              <LuHand className="size-6 shrink-0" />{" "}
+              <Trans>I'll grab it from the shelf</Trans>
+            </Tile>
+            <Tile
+              selected={replacement === "Water Spider"}
+              onClick={() => setReplacement("Water Spider")}
+            >
+              <LuPersonStanding className="size-6 shrink-0" />{" "}
+              <Trans>Ask the water spider</Trans>
+            </Tile>
+          </Choices>
         </VStack>
       </ModalBody>
       <ModalFooter>
@@ -309,10 +369,12 @@ function ScrapPartsForm({
 /** One part: its picture, how many the operation has, and what to scrap. */
 function PartRow({
   part,
+  selected,
   countOf,
   setCount
 }: {
   part: ScrappableGroup;
+  selected: boolean;
   countOf: (key: string) => number;
   setCount: (key: string, value: number) => void;
 }) {
@@ -320,21 +382,20 @@ function PartRow({
   const serials = part.tracked.filter((e) => e.trackingType === "Serial");
   const batches = part.tracked.filter((e) => e.trackingType === "Batch");
   const counted = part.materialIds.length > 0;
-  const selected =
-    countOf(part.key) > 0 ||
-    part.tracked.some((e) => countOf(entityKey(e.trackedEntityId)) > 0);
   const { quantity } = part;
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-lg border px-3 py-2",
+        "flex min-w-0 flex-col gap-3 rounded-xl border p-3",
         selected && "border-primary bg-primary/10"
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         <ItemThumbnail thumbnailPath={part.thumbnailPath} size="lg" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium">{part.readableId}</span>
+        <div className="flex min-w-0 flex-1 basis-40 flex-col">
+          <span className="truncate text-lg font-medium">
+            {part.readableId}
+          </span>
           <span className="truncate text-sm text-muted-foreground">
             {part.name}
           </span>
@@ -372,7 +433,7 @@ function PartRow({
                 aria-pressed={picked}
                 onClick={() => setCount(key, picked ? 0 : 1)}
                 className={cn(
-                  "flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium",
+                  "flex min-h-14 min-w-24 items-center justify-center gap-2 rounded-lg border px-4 text-base font-medium",
                   picked
                     ? "border-primary bg-primary text-primary-foreground"
                     : "hover:bg-accent"
@@ -391,8 +452,8 @@ function PartRow({
         const key = entityKey(batch.trackedEntityId);
         const { readableId, quantity: used, kitReadableId } = batch;
         return (
-          <div key={key} className="flex min-w-0 items-center gap-3">
-            <span className="min-w-0 flex-1 truncate text-sm">
+          <div key={key} className="flex min-w-0 flex-wrap items-center gap-3">
+            <span className="min-w-0 flex-1 basis-40 text-base">
               {kitReadableId ? (
                 <Trans>
                   Batch {readableId} · {used} used · in kit {kitReadableId}
@@ -422,34 +483,45 @@ function Stepper({
   max,
   onChange
 }: {
-  /** Names the buttons: two batches of one part need their numbers. */
+  /** Names the controls: two batches of one part need their numbers. */
   label: string;
   value: number;
   max?: number;
   onChange: (value: number) => void;
 }) {
   const { t } = useLingui();
+  const clamp = (n: number) => (max === undefined ? n : Math.min(n, max));
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="ml-auto flex shrink-0 items-center gap-2">
       <IconButton
         aria-label={t`One less ${label}`}
         variant="secondary"
         size="lg"
-        icon={<LuMinus />}
+        className="size-14"
+        icon={<LuMinus className="size-6" />}
         isDisabled={value === 0}
         onClick={() => onChange(value - 1)}
       />
-      <span
+      {/* Typed for a large count: tapping + forty times is no way to work. */}
+      <input
+        type="text"
+        inputMode="numeric"
         aria-label={t`${label} to scrap`}
-        className="w-8 text-center text-lg font-semibold tabular-nums"
-      >
-        {value}
-      </span>
+        value={value}
+        onFocus={(e) => e.target.select()}
+        onKeyDown={holdEnter}
+        onChange={(e) => {
+          const n = Number.parseInt(e.target.value.replace(/\D/g, ""), 10);
+          onChange(Number.isNaN(n) ? 0 : clamp(n));
+        }}
+        className="h-14 w-16 rounded-lg border bg-background text-center text-xl font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      />
       <IconButton
         aria-label={t`One more ${label}`}
         variant="secondary"
         size="lg"
-        icon={<LuPlus />}
+        className="size-14"
+        icon={<LuPlus className="size-6" />}
         isDisabled={max !== undefined && value >= max}
         onClick={() => onChange(value + 1)}
       />
@@ -481,7 +553,7 @@ function Tile({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "flex min-h-14 w-full min-w-0 items-center gap-2 rounded-lg border px-4 py-2 text-left font-medium",
+        "flex min-h-16 w-full min-w-0 items-center gap-3 rounded-lg border px-4 py-2 text-left text-base font-medium",
         selected
           ? "border-primary bg-primary/10 ring-2 ring-primary"
           : "hover:bg-accent"
