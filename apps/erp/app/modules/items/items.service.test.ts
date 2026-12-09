@@ -7,12 +7,14 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { MethodChange } from "./items.models";
 import {
+  buildMethodSnapshot,
   chooseSyncMethod,
   diffMethod,
   getItemDemand,
   getLockVerdict,
   getUnreleasedChangeOrderIssue,
   getUnreleasedChangeOrderItems,
+  hashMethodSnapshot,
   LOCKED_REVISION_MESSAGE,
   type MethodDocument,
   type MethodRecorded,
@@ -1106,5 +1108,73 @@ describe("planMethodChange", () => {
         "use_upstream"
       ]);
     });
+  });
+});
+
+describe("method snapshot", () => {
+  const hashOf = (doc: MethodDocument) =>
+    hashMethodSnapshot(buildMethodSnapshot(doc));
+
+  it("hashes the same rows read in another order the same", () => {
+    const doc = methodDoc();
+    const reversed = methodDoc({
+      rows: Object.fromEntries(
+        Object.entries(doc.rows).map(([entity, rows]) => [
+          entity,
+          rows
+            .toReversed()
+            .map((row) => Object.fromEntries(Object.entries(row).toReversed()))
+        ])
+      ) as MethodDocument["rows"],
+      toolSteps: doc.toolSteps.toReversed(),
+      materialSteps: doc.materialSteps.toReversed()
+    });
+    expect(hashOf(reversed)).toBe(hashOf(doc));
+  });
+
+  it("hashes a renamed step differently", () => {
+    const doc = methodDoc();
+    const renamed = methodDoc({
+      rows: {
+        ...doc.rows,
+        step: doc.rows.step.map((row) =>
+          row.id === "s2" ? { ...row, name: "Grind" } : row
+        )
+      }
+    });
+    expect(hashOf(renamed)).not.toBe(hashOf(doc));
+  });
+
+  it("gives a copy with new row ids and the same lineage the same snapshot", () => {
+    const doc = methodDoc();
+    const copyId = (id: unknown) =>
+      typeof id === "string" ? `copy-${id}` : id;
+    const copy = methodDoc({
+      root: { ...doc.root, id: "mm2", revisionRootId: "mm2" },
+      rows: Object.fromEntries(
+        Object.entries(doc.rows).map(([entity, rows]) => [
+          entity,
+          rows.map((row) => ({
+            ...row,
+            id: copyId(row.id) as string,
+            ...("operationId" in row
+              ? { operationId: copyId(row.operationId) }
+              : {}),
+            ...("methodOperationId" in row
+              ? { methodOperationId: copyId(row.methodOperationId) }
+              : {}),
+            ...("makeMethodId" in row ? { makeMethodId: "mm2" } : {})
+          }))
+        ])
+      ) as MethodDocument["rows"],
+      toolSteps: [{ toolId: "copy-t1", stepId: "copy-s1" }],
+      materialSteps: [{ materialId: "copy-p1", stepId: "copy-s1", quantity: 4 }]
+    });
+    expect(buildMethodSnapshot(copy)).toEqual(buildMethodSnapshot(doc));
+    expect(buildMethodSnapshot(doc).rows.step).toEqual([
+      { lineage: "L-s1", operation: "L-op10", sortOrder: 1, name: "Saw" },
+      { lineage: "L-s2", operation: "L-op10", sortOrder: 2, name: "Deburr" },
+      { lineage: "L-s3", operation: "L-op20", sortOrder: 1, name: "Weld" }
+    ]);
   });
 });

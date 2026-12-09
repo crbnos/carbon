@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createHash } from "node:crypto";
 import { NotFoundError, ServerFnError } from "@carbon/api/errors";
 import {
   type GateLevel,
@@ -12595,6 +12596,125 @@ export type MethodDocument = {
   /** The quantity per kit of each part inside each kit line, by the kit line's id and then the item's. */
   kitContents: Map<string, Map<string, number>>;
 };
+
+/** A released method's content, keyed by lineage: what an upgrade compares. */
+export type MethodSnapshot = {
+  rows: Record<MethodRowEntity, Record<string, unknown>[]>;
+  toolSteps: { tool: string; step: string }[];
+  materialSteps: { material: string; step: string; quantity: number }[];
+  materialUses: {
+    kitMaterial: string;
+    itemId: string;
+    step: string;
+    quantity: number;
+  }[];
+};
+
+// Ids, audit columns and the columns that place a row in one tree: none is
+// content, and each differs between a method and its copies.
+const SNAPSHOT_DROPPED = new Set([
+  "id",
+  "lineageId",
+  "companyId",
+  "createdAt",
+  "createdBy",
+  "updatedAt",
+  "updatedBy",
+  "makeMethodId",
+  "quoteMakeMethodId",
+  "jobMakeMethodId",
+  "methodCorrectionId",
+  "jobId",
+  "quoteId",
+  "quoteLineId"
+]);
+
+/**
+ * The content of a method, with every row named by its lineage and every
+ * reference to another row by that row's lineage. Arrays sort by lineage, so
+ * the same method gives the same snapshot whatever its ids or read order.
+ */
+export function buildMethodSnapshot(doc: MethodDocument): MethodSnapshot {
+  const lineageOf = new Map<string, string>();
+  for (const rows of Object.values(doc.rows)) {
+    for (const row of rows) lineageOf.set(row.id, row.lineageId);
+  }
+  const lineage = (id: unknown) =>
+    (typeof id === "string" && lineageOf.get(id)) || null;
+  const refs: Record<string, string> = {
+    operationId: "operation",
+    stepId: "step",
+    [METHOD_ROOT_TABLES[doc.root.type].materialOperation]: "operation"
+  };
+  // Code-unit order, not localeCompare: the hash must not depend on the locale.
+  const byKey = <T>(rows: T[], key: (row: T) => string) =>
+    rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+
+  const rows = Object.fromEntries(
+    METHOD_ROW_ENTITIES.map((entity) => [
+      entity,
+      byKey(doc.rows[entity], (row) => row.lineageId).map((row) => {
+        const content: Record<string, unknown> = { lineage: row.lineageId };
+        for (const [field, value] of Object.entries(row)) {
+          if (SNAPSHOT_DROPPED.has(field)) continue;
+          if (field in refs) content[refs[field]!] = lineage(value);
+          else content[field] = value;
+        }
+        return content;
+      })
+    ])
+  ) as MethodSnapshot["rows"];
+
+  const linkKey = (link: Record<string, unknown>) =>
+    Object.values(link).join(":");
+  return {
+    rows,
+    toolSteps: byKey(
+      doc.toolSteps.map((link) => ({
+        tool: lineage(link.toolId)!,
+        step: lineage(link.stepId)!
+      })),
+      linkKey
+    ),
+    materialSteps: byKey(
+      doc.materialSteps.map((link) => ({
+        material: lineage(link.materialId)!,
+        step: lineage(link.stepId)!,
+        quantity: link.quantity
+      })),
+      linkKey
+    ),
+    materialUses: byKey(
+      doc.materialUses.map((use) => ({
+        kitMaterial: lineage(use.kitMaterialId)!,
+        itemId: use.itemId,
+        step: lineage(use.stepId)!,
+        quantity: use.quantity
+      })),
+      linkKey
+    )
+  };
+}
+
+/** SHA-256 of the snapshot as JSON with sorted keys: equal content, equal hash. */
+export function hashMethodSnapshot(snapshot: MethodSnapshot): string {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === "object" && !(value instanceof Date)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [
+                key,
+                canonical((value as Record<string, unknown>)[key])
+              ])
+          )
+        : value;
+  return createHash("sha256")
+    .update(JSON.stringify(canonical(snapshot)))
+    .digest("hex");
+}
 
 const ROOT_QUERIES: Record<
   MethodRootType,

@@ -61,7 +61,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
   5. Onshape `claimManualMethodLine` became the set-based `claimManualMethodLines`.
   6. If a line disappears mid-push, the Onshape push of that method now fails whole. Before, it skipped the line.
   7. A failed Paperless method write rolls back that method whole. The import still keeps the item or quote line.
-- [ ] Task 19: Snapshot builder and hash
+- [x] Task 19: Snapshot builder and hash. Rows sort by code unit, not `localeCompare`, so the hash does not depend on the locale.
 - [ ] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job
 - [ ] Task 21: History reads and lineage diff
 - [ ] Task 22: Draft service
