@@ -478,7 +478,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · 检验水平 {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "您还在工作吗？"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "您确定要删除此通行密钥吗?删除后您将无法使用它登录。"
@@ -620,7 +620,7 @@ msgid "Billable"
 msgstr "可计费"
 
 msgid "Bin"
-msgstr ""
+msgstr "料箱"
 
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
@@ -778,7 +778,7 @@ msgid "Click or drop to replace"
 msgstr "点击或拖放以替换"
 
 msgid "Click to issue or scrap"
-msgstr ""
+msgstr "点击领料或报废"
 
 msgid "Clock In"
 msgstr "开工"
@@ -1880,7 +1880,7 @@ msgid "Message"
 msgstr "消息"
 
 msgid "Method version:"
-msgstr ""
+msgstr "方法版本："
 
 msgid "Metric"
 msgstr "公制"
@@ -2207,7 +2207,7 @@ msgid "No work centers exist"
 msgstr "无工作中心"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "否，停止计时"
 
 msgid "Non-nettable"
 msgstr "不计入MRP"
@@ -2228,7 +2228,7 @@ msgid "Normal"
 msgstr "正常检验"
 
 msgid "Not a material on this job."
-msgstr ""
+msgstr "此工单中不包含该物料。"
 
 msgid "Not in this operation"
 msgstr "不在此工序中"
@@ -2632,7 +2632,7 @@ msgid "Press '/' for commands"
 msgstr "按'/'显示命令"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "按 '/' 输入命令，或按 {mentionChar} 提及零件"
 
 msgid "Prev"
 msgstr "上一个"
@@ -3650,7 +3650,7 @@ msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "若不作答，此窗口将在 {seconds} 秒后关闭，计时器也将停止。"
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "此信息将对所有用户可见，请谨慎分享。"
@@ -4056,7 +4056,7 @@ msgid "Yes"
 msgstr "是"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "是，我还在工作"
 
 msgid "You can still start this operation."
 msgstr "您仍然可以开始此工序。"
@@ -4102,4 +4102,4 @@ msgid "Your station: {0}"
 msgstr "您的会话因不活跃而被锁定。"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "您的计时器仍在运行，但此页面已有 {timeoutMinutes} 分钟未被使用。"

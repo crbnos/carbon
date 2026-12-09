@@ -1056,13 +1056,13 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr ""
+msgstr "{daysElsewhere} g diğer departmanlarda"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# gün} other {# gün}} {due}'a kadar"
 
 msgid "{daysOff}d off"
-msgstr ""
+msgstr "{daysOff} g izinli"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} bunu muhasebe defterinize gönderir, bu nedenle Carbon onu göndermez. Kaydedilen seçiminiz değişmesi durumunda korunur."
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "{foundHere} burada bulundu"
 
 msgid "{freeHours}h free"
-msgstr ""
+msgstr "{freeHours} sa boş"
 
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {# satın alma talebi zaten işlenmiş} other {# satın alma talebi zaten işlenmiş}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr ""
+msgstr "{headcount, plural, one {# kişi} other {# kişi}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Ve # daha fazla kayıt.} other {Ve # daha fazla kayıt.}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} yolu"
 
 msgid "{name} removed for the week"
-msgstr ""
+msgstr "{name} bu hafta için çıkarıldı"
 
 msgid "{name} replaced"
 msgstr "{name} değiştirildi"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} geri dönüyor!"
 
 msgid "{name} unassigned"
-msgstr ""
+msgstr "{name} ataması kaldırıldı"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,10 +1365,10 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {dönem} other {dönem}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr ""
+msgstr "{personDays, plural, one {# kişi-gün} other {# kişi-gün}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr ""
+msgstr "{placedMatches, plural, one {# eşleşen kişi yerleştirildi, vurgulandı} other {# eşleşen kişi yerleştirildi, vurgulandı}}"
 
 msgid "{position} of {total}"
 msgstr "{position} / {total}"
@@ -1447,10 +1447,10 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# satır atlandı} other {# satır atlandı}}"
 
 msgid "{staffed}h staffed"
-msgstr ""
+msgstr "{staffed} sa kadrolu"
 
 msgid "{staffedHours}h staffed"
-msgstr ""
+msgstr "{staffedHours} sa kadrolu"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} sayfa yüklendikten sonra değişti"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Bir çalışma, bir dönem kilitlendiğinde veya Dönem Çalıştır ile başlar. Her çalışma Gerçek oranları hesaplar, projeleri yükler ve Cost Plus satırlarında yükü faturalandırır."
 
 msgid "A running timer runs until the operator stops it."
-msgstr ""
+msgstr "Çalışan bir sayaç, operatör durdurana kadar çalışır."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Bir satış belgesi bir müşteriye anlaşma kapsamındaki Hizmet öğeleri için faturalandırır: tek seferlik ve yinelenen ücretler, teyit edilmesinden sona erene veya iptal edilene kadar planlı bir programda faturalandırılır."
@@ -3836,19 +3836,19 @@ msgid "After (calculation method)"
 msgstr "Sonra (hesaplama yöntemi)"
 
 msgid "After 1 hour"
-msgstr ""
+msgstr "1 saat sonra"
 
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10 dakika sonra"
 
 msgid "After 15 minutes"
-msgstr ""
+msgstr "15 dakika sonra"
 
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30 dakika sonra"
 
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5 dakika sonra"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Kalite birimi bir ürünü serbest bıraktığında, ürünü stoğa almak için iş emrini yeniden açın."
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0} İzni olan bir yöneticiden ilk {1} öğesini eklemesini isteyin."
 
 msgid "Ask whether the operator is still working after"
-msgstr ""
+msgstr "Operatörün hâlâ çalışıp çalışmadığını şu süreden sonra sor"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Amortisman, bu dönem için yeni bir çalışmanın şimdi ne amorti edeceğini sorar ve dönemde sonlanan taslak çalışmaları denetler. Çalışmayı oluşturun ve muhasebeleştirin, böylece dönemin amortisman gideri ve birikmiş amortismanı olur. Bu dönemde amortisman geçerli değilse bir nedense atla."
@@ -5473,13 +5473,13 @@ msgid "Assets, liabilities and equity as of a date"
 msgstr "Bir tarih itibariyle varlıklar, yükümlülükler ve özkaynak"
 
 msgid "Assign"
-msgstr ""
+msgstr "Ata"
 
 msgid "Assign {employee} to…"
-msgstr ""
+msgstr "{employee} kişisini ata…"
 
 msgid "Assign {name}'s week to…"
-msgstr ""
+msgstr "{name} kişisinin haftasını ata…"
 
 msgid "Assign a Batch"
 msgstr "Bir parti ata"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "Parti ata"
 
 msgid "Assign for the week"
-msgstr ""
+msgstr "Hafta için ata"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Yüklü bir operasyonun talep etmediği makine süresini doğru işe atayın veya göz ardı edin."
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Saatte {billRate} (iş emrinin fatura oranı)"
 
 msgid "at {elsewhereStationNames}"
-msgstr ""
+msgstr "{elsewhereStationNames} istasyonunda"
 
 msgid "At {locationName}"
 msgstr "{locationName}'da"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "{0}'den sonra kullanılabilir"
 
 msgid "Available all week"
-msgstr ""
+msgstr "Tüm hafta kullanılabilir"
 
 msgid "Available hours"
 msgstr "Kullanılabilir saatler"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "Defter Amortismanı"
 
 msgid "Booked in other departments"
-msgstr ""
+msgstr "Diğer departmanlarda planlandı"
 
 msgid "Books lock date (manual)"
 msgstr "Defterlerin kilitlenme tarihi (manuel)"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "Giriş Sonrası Günler"
 
 msgid "Days at this station this week"
-msgstr ""
+msgstr "Bu hafta bu istasyonda çalışılan günler"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Kiranın bildirim veya bitiş tarihinden kaç gün önce sahibinin hatırlanacağı."
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "İzin Günleri"
 
 msgid "Days off this week"
-msgstr ""
+msgstr "Bu hafta izin günleri"
 
 msgid "Days Past Due"
 msgstr "Vade Tarihini Geçen Gün"
@@ -12412,10 +12412,10 @@ msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
 
 msgid "Edit hours or split the day…"
-msgstr ""
+msgstr "Saatleri düzenle veya günü böl…"
 
 msgid "Edit hours…"
-msgstr ""
+msgstr "Saatleri düzenle…"
 
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "Listenin filtrelerine uyan her kullanıcı. Bu işlemin uygulanmadığı kullanıcılar atlanır."
 
 msgid "Everyone is assigned"
-msgstr ""
+msgstr "Herkes atandı"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Herkes bu şirketi açmadan önce bir kimlik doğrulaması uygulaması kurması gerekir."
@@ -15861,16 +15861,16 @@ msgid "Idle"
 msgstr "Boş"
 
 msgid "Idle check disabled"
-msgstr ""
+msgstr "Boşta kalma kontrolü devre dışı"
 
 msgid "Idle check enabled"
-msgstr ""
+msgstr "Boşta kalma kontrolü etkin"
 
 msgid "Idle timers are stopped"
-msgstr ""
+msgstr "Boşta kalma sayaçları durduruldu"
 
 msgid "Idle timers keep running"
-msgstr ""
+msgstr "Boşta kalma sayaçları çalışmaya devam ediyor"
 
 msgid "IdP Metadata URL"
 msgstr "IdP Meta Veri URL'si"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "{accountName} Taşı"
 
 msgid "Move {employee} to…"
-msgstr ""
+msgstr "{employee} kişisini taşı…"
 
 msgid "Move {itemName} down"
 msgstr "{itemName} öğesini aşağı taşı"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{itemName} öğesini {listLabel} içinde yukarı taşı"
 
 msgid "Move {name}'s week to…"
-msgstr ""
+msgstr "{name} kişisinin haftasını taşı…"
 
 msgid "Move back to Planned"
 msgstr "Planlandı durumuna geri döndür"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "Yukarı taşı"
 
 msgid "Move week to…"
-msgstr ""
+msgstr "Haftayı taşı…"
 
 msgid "Moved"
 msgstr "Taşındı"
@@ -19574,10 +19574,10 @@ msgid "Moved {0} to {1} bucket"
 msgstr "{0} dosyası {1} klasörüne taşındı"
 
 msgid "Moved {employee} to {station}"
-msgstr ""
+msgstr "{employee}, {station} istasyonuna taşındı"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr ""
+msgstr "{employee} kişisinin haftası {station} istasyonuna taşındı"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} öğesi {newPosition} konumuna taşındı"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "Giriş penceresinden önceki tarihler için gereklidir"
 
 msgid "Needs {abilities}"
-msgstr ""
+msgstr "{abilities} gerekli"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Business veya Partner planı gereklidir."
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "Hiç not verilmedi."
 
 msgid "No one to assign matches"
-msgstr ""
+msgstr "Eşleşen atanacak kimse yok"
 
 msgid "No open change requests"
 msgstr "Açık değişiklik istekleri yok"
@@ -21574,13 +21574,13 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Yeterli nitelikli kimse yok. Bu prosesin yetkinliğine birisi ekleyin."
 
 msgid "Nobody staffed"
-msgstr ""
+msgstr "Kimse atanmadı"
 
 msgid "Nobody this week"
-msgstr ""
+msgstr "Bu hafta kimse yok"
 
 msgid "Nobody yet"
-msgstr ""
+msgstr "Henüz kimse yok"
 
 msgid "Nobody yet."
 msgstr "Henüz kimse yok."
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "Muhasebeleştirilmedi"
 
 msgid "Not qualified"
-msgstr ""
+msgstr "Yeterliliği yok"
 
 msgid "Not Qualified"
 msgstr "Uygun Değil"
@@ -23306,10 +23306,10 @@ msgid "Partially Returned"
 msgstr "Kısmen İade Edildi"
 
 msgid "Partly assigned"
-msgstr ""
+msgstr "Kısmen atandı"
 
 msgid "Partly booked in other departments"
-msgstr ""
+msgstr "Diğer departmanlarda kısmen planlandı"
 
 msgid "Partly Recognized"
 msgstr "Kısmen Tanındı"
@@ -24330,7 +24330,7 @@ msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "Komutlar için '/' tuşuna basın veya bir parçayı anmak için {mentionChar} yazın"
 
 msgid "Prev"
 msgstr "Önceki"
@@ -26426,7 +26426,7 @@ msgid "Remove Filters"
 msgstr "Filtreleri Kaldır"
 
 msgid "Remove for the week"
-msgstr ""
+msgstr "Hafta için kaldır"
 
 msgid "Remove from batch"
 msgstr "Toplu İşten Kaldır"
@@ -28511,7 +28511,7 @@ msgid "Search parts..."
 msgstr "Parça ara..."
 
 msgid "Search people or skills"
-msgstr ""
+msgstr "Personel veya yetkinliklerde ara"
 
 msgid "Search processes..."
 msgstr "Süreçleri ara..."
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "{0} eksik"
 
 msgid "Short {shortBy}h"
-msgstr ""
+msgstr "{shortBy} sa eksik"
 
 msgid "Short Description"
 msgstr "Kısa Açıklama"
@@ -29769,7 +29769,7 @@ msgid "Show {count} results"
 msgstr "{count} sonuç göster"
 
 msgid "Show {hidden} more"
-msgstr ""
+msgstr "{hidden} tane daha göster"
 
 msgid "Show {label}"
 msgstr "{label}'ı göster"
@@ -29824,7 +29824,7 @@ msgid "Show Durations"
 msgstr "Süreleri Göster"
 
 msgid "Show fewer"
-msgstr ""
+msgstr "Daha azını göster"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
@@ -30134,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "Bazı bakiyeler Carbon hesabına sahip değil"
 
 msgid "Some days off"
-msgstr ""
+msgstr "Bazı izin günleri"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Bazı girdiler başka bir birime sahip ve dışarıda bırakılmıştır"
@@ -30462,7 +30462,7 @@ msgid "Station"
 msgstr "İstasyon"
 
 msgid "Stations"
-msgstr ""
+msgstr "İstasyonlar"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34331,7 +34331,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate} tarihinde {sentTo}'a"
 
 msgid "To assign"
-msgstr ""
+msgstr "Atanacak"
 
 msgid "To date"
 msgstr "Bitiş tarihi"
@@ -35002,7 +35002,7 @@ msgid "Unapproved Supplier"
 msgstr "Onaylanmamış Tedarikçi"
 
 msgid "Unassign"
-msgstr ""
+msgstr "Atamayı kaldır"
 
 msgid "Unassign rule"
 msgstr "Kuralı kaldır"
@@ -35071,7 +35071,7 @@ msgid "Undo"
 msgstr "Geri Al"
 
 msgid "Undone"
-msgstr ""
+msgstr "Tamamlanmadı"
 
 msgid "Unfirm"
 msgstr "Kesinleştirmeyi geri al"
@@ -36758,7 +36758,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Kiralamanın ne zaman başladığı ve bir sonu olup olmadığı."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr ""
+msgstr "Operatörün zamanlayıcısı çalışırken atölye uygulaması kullanılmazsa, uygulama operatörün hâlâ çalışıp çalışmadığını sorar. Bir dakika içinde yanıt gelmezse, hazırlık ve işçilik süreleri son girdilerinde durur. Uygulama kapatıldıysa süre birkaç dakika sonra durur."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Tedarikçi teslim etmeyi ne zaman taahhüt etti; planlama bu tarihi gelen stok varışı tahmini için kullanır."

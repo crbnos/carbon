@@ -478,7 +478,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Seviye {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Hâlâ çalışıyor musunuz?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Bu geçiş anahtarını silmek istediğinizden emin misiniz? Artık bununla oturum açamayacaksınız."
@@ -620,7 +620,7 @@ msgid "Billable"
 msgstr "Faturalanabilir"
 
 msgid "Bin"
-msgstr ""
+msgstr "Göz"
 
 msgid "Blend the background into the selected items color."
 msgstr "Arka planı seçili öğelerin rengine karıştırır."
@@ -778,7 +778,7 @@ msgid "Click or drop to replace"
 msgstr "Değiştirmek için tıklayın veya bırakın"
 
 msgid "Click to issue or scrap"
-msgstr ""
+msgstr "Malzeme çıkışı yapmak veya fire vermek için tıklayın"
 
 msgid "Clock In"
 msgstr "İş başlangıcı"
@@ -1880,7 +1880,7 @@ msgid "Message"
 msgstr "Mesaj"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Yöntem sürümü:"
 
 msgid "Metric"
 msgstr "Metrik"
@@ -2207,7 +2207,7 @@ msgid "No work centers exist"
 msgstr "Çalışma merkezi bulunmamaktadır"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Hayır, zamanlayıcımı durdur"
 
 msgid "Non-nettable"
 msgstr "MRP dışı"
@@ -2228,7 +2228,7 @@ msgid "Normal"
 msgstr "Normal"
 
 msgid "Not a material on this job."
-msgstr ""
+msgstr "Bu iş emrinin malzemesi değil."
 
 msgid "Not in this operation"
 msgstr "Bu operasyonda yok"
@@ -2632,7 +2632,7 @@ msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "Komutlar için '/' tuşuna, bir parçayı anmak için {mentionChar} tuşuna basın"
 
 msgid "Prev"
 msgstr "Önceki"
@@ -3650,7 +3650,7 @@ msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Yanıt vermezseniz bu pencere {seconds} saniye içinde kapanır ve zamanlayıcınız durur."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Bu bilgiler tüm kullanıcılara görünür olacak, bu nedenle paylaştığınız şeylere dikkat edin."
@@ -4056,7 +4056,7 @@ msgid "Yes"
 msgstr "Evet"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Evet, hâlâ çalışıyorum"
 
 msgid "You can still start this operation."
 msgstr "Bu operasyonu yine de başlatabilirsiniz."
@@ -4102,4 +4102,4 @@ msgid "Your station: {0}"
 msgstr "İstasyonunuz: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Zamanlayıcınız çalışıyor, ancak bu ekran {timeoutMinutes} dakikadır kullanılmadı."

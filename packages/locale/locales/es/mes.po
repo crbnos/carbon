@@ -478,7 +478,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Nivel {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "¿Sigues trabajando?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "¿Está seguro de que desea eliminar esta llave de acceso? No podrá usarla para iniciar sesión."
@@ -620,7 +620,7 @@ msgid "Billable"
 msgstr "Facturable"
 
 msgid "Bin"
-msgstr ""
+msgstr "Contenedor"
 
 msgid "Blend the background into the selected items color."
 msgstr "Fundir el fondo con el color de los elementos seleccionados."
@@ -778,7 +778,7 @@ msgid "Click or drop to replace"
 msgstr "Haga clic o suelte para reemplazar"
 
 msgid "Click to issue or scrap"
-msgstr ""
+msgstr "Haga clic para registrar una salida de material o un desperdicio"
 
 msgid "Clock In"
 msgstr "Fichar entrada"
@@ -1880,7 +1880,7 @@ msgid "Message"
 msgstr "Mensaje"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Versión del método:"
 
 msgid "Metric"
 msgstr "Métrico"
@@ -2207,7 +2207,7 @@ msgid "No work centers exist"
 msgstr "No existen centros de trabajo"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "No, detener mi cronómetro"
 
 msgid "Non-nettable"
 msgstr "No neteable"
@@ -2228,7 +2228,7 @@ msgid "Normal"
 msgstr "Normal"
 
 msgid "Not a material on this job."
-msgstr ""
+msgstr "No es un material de esta orden de trabajo."
 
 msgid "Not in this operation"
 msgstr "No está en esta operación"
@@ -2632,7 +2632,7 @@ msgid "Press '/' for commands"
 msgstr "Presiona «/» para comandos"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "Pulse '/' para comandos o {mentionChar} para mencionar una pieza"
 
 msgid "Prev"
 msgstr "Anterior"
@@ -3650,7 +3650,7 @@ msgid "This batch has no work instructions."
 msgstr "Este lote de producción no tiene instrucciones de trabajo."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Esta ventana se cerrará y tu cronómetro se detendrá en {seconds} segundos si no respondes."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Esta información será visible para todos los usuarios, así que ten cuidado con lo que compartes."
@@ -4056,7 +4056,7 @@ msgid "Yes"
 msgstr "Sí"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Sí, sigo trabajando"
 
 msgid "You can still start this operation."
 msgstr "Aún puede iniciar esta operación."
@@ -4102,4 +4102,4 @@ msgid "Your station: {0}"
 msgstr "Su estación: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Tu cronómetro está en marcha, pero esta pantalla no se ha usado durante {timeoutMinutes} minutos."

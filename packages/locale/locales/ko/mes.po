@@ -478,7 +478,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · 수준 {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "아직 작업 중이신가요?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "이 패스키를 삭제하시겠습니까? 더 이상 이 패스키로 로그인할 수 없습니다."
@@ -620,7 +620,7 @@ msgid "Billable"
 msgstr "청구 가능"
 
 msgid "Bin"
-msgstr ""
+msgstr "빈"
 
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
@@ -778,7 +778,7 @@ msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
 
 msgid "Click to issue or scrap"
-msgstr ""
+msgstr "클릭하여 불출 또는 스크랩"
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -1880,7 +1880,7 @@ msgid "Message"
 msgstr "메시지"
 
 msgid "Method version:"
-msgstr ""
+msgstr "방법 버전:"
 
 msgid "Metric"
 msgstr "미터법"
@@ -2207,7 +2207,7 @@ msgid "No work centers exist"
 msgstr "존재하는 작업장이 없습니다"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "아니요, 타이머를 중지합니다"
 
 msgid "Non-nettable"
 msgstr "MRP 제외"
@@ -2228,7 +2228,7 @@ msgid "Normal"
 msgstr "보통 검사"
 
 msgid "Not a material on this job."
-msgstr ""
+msgstr "이 작업 지시에 포함되지 않은 품목입니다."
 
 msgid "Not in this operation"
 msgstr "이 공정에 없음"
@@ -2632,7 +2632,7 @@ msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령을 실행하세요"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "명령은 '/', 부품 언급은 {mentionChar} 키를 누르세요"
 
 msgid "Prev"
 msgstr "이전"
@@ -3650,7 +3650,7 @@ msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "응답하지 않으면 {seconds}초 후 창이 닫히고 타이머가 중지됩니다."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "이 정보는 모든 사용자에게 표시되므로 공유 내용을 주의하십시오."
@@ -4056,7 +4056,7 @@ msgid "Yes"
 msgstr "예"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "예, 아직 작업 중입니다"
 
 msgid "You can still start this operation."
 msgstr "이 공정을 계속 시작할 수 있습니다."
@@ -4102,4 +4102,4 @@ msgid "Your station: {0}"
 msgstr "비활성으로 인해 세션이 잠겼습니다."
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "타이머가 실행 중이지만 이 화면을 {timeoutMinutes}분 동안 사용하지 않았습니다."

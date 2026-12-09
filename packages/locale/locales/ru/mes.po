@@ -478,7 +478,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Ур. {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Вы всё ещё работаете?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Вы уверены, что хотите удалить этот ключ доступа? Вы больше не сможете использовать его для входа."
@@ -620,7 +620,7 @@ msgid "Billable"
 msgstr "Подлежит оплате"
 
 msgid "Bin"
-msgstr ""
+msgstr "Ячейка"
 
 msgid "Blend the background into the selected items color."
 msgstr "Плавно переводить фон в цвет выбранных элементов."
@@ -778,7 +778,7 @@ msgid "Click or drop to replace"
 msgstr "Нажмите или перетащите для замены"
 
 msgid "Click to issue or scrap"
-msgstr ""
+msgstr "Нажмите, чтобы списать в производство или отметить брак"
 
 msgid "Clock In"
 msgstr "Начало работы"
@@ -1880,7 +1880,7 @@ msgid "Message"
 msgstr "Сообщение"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Версия метода:"
 
 msgid "Metric"
 msgstr "Метрическая"
@@ -2207,7 +2207,7 @@ msgid "No work centers exist"
 msgstr "Рабочие центры отсутствуют"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Нет, остановить таймер"
 
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
@@ -2228,7 +2228,7 @@ msgid "Normal"
 msgstr "Нормальный"
 
 msgid "Not a material on this job."
-msgstr ""
+msgstr "Это не материал этого производственного заказа."
 
 msgid "Not in this operation"
 msgstr "Нет в этой операции"
@@ -2632,7 +2632,7 @@ msgid "Press '/' for commands"
 msgstr "Нажмите «/» для команд"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "Нажмите '/' для команд или {mentionChar}, чтобы упомянуть деталь"
 
 msgid "Prev"
 msgstr "Назад"
@@ -3650,7 +3650,7 @@ msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Окно закроется, и таймер остановится через {seconds} с, если вы не ответите."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."
@@ -4056,7 +4056,7 @@ msgid "Yes"
 msgstr "Да"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Да, я всё ещё работаю"
 
 msgid "You can still start this operation."
 msgstr "Вы все еще можете начать эту операцию."
@@ -4102,4 +4102,4 @@ msgid "Your station: {0}"
 msgstr "Ваша станция: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Таймер работает, но этим экраном не пользовались {timeoutMinutes} мин."

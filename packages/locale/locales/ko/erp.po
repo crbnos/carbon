@@ -1056,13 +1056,13 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr ""
+msgstr "다른 부서에서 {daysElsewhere}일"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# 일} other {# 일}} {due}까지"
 
 msgid "{daysOff}d off"
-msgstr ""
+msgstr "휴무 {daysOff}일"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}가(이) 이를 귀사의 원장에 게시하므로 Carbon은 이를 푸시하지 않습니다. 변경되는 경우에 대비하여 저장된 선택 사항이 유지됩니다."
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "여기에서 {foundHere}를 찾았습니다"
 
 msgid "{freeHours}h free"
-msgstr ""
+msgstr "여유 {freeHours}시간"
 
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {구매요청 #건은 이미 처리되었습니다} other {구매요청 #건은 이미 처리되었습니다}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr ""
+msgstr "{headcount, plural, one {#명} other {#명}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {그리고 # 개 이상의 기록.} other {그리고 # 개 이상의 기록.}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} 경로"
 
 msgid "{name} removed for the week"
-msgstr ""
+msgstr "{name} 이번 주 제외됨"
 
 msgid "{name} replaced"
 msgstr "{name} 대체됨"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name}님 돌아오셨습니다!"
 
 msgid "{name} unassigned"
-msgstr ""
+msgstr "{name} 할당 해제됨"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,10 +1365,10 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {기간} other {기간}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr ""
+msgstr "{personDays, plural, one {#인일} other {#인일}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr ""
+msgstr "{placedMatches, plural, one {일치하는 인원 #명 배치됨, 강조 표시됨} other {일치하는 인원 #명 배치됨, 강조 표시됨}}"
 
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
@@ -1447,10 +1447,10 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 행이 건너뜀} other {# 행이 건너뜀}}"
 
 msgid "{staffed}h staffed"
-msgstr ""
+msgstr "{staffed}시간 배치됨"
 
 msgid "{staffedHours}h staffed"
-msgstr ""
+msgstr "{staffedHours}시간 배치됨"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale}은(는) 페이지를 로드한 이후 변경되었습니다"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "기간이 잠기거나 실행 기간으로 실행이 시작됩니다. 각 실행은 실제 요금을 계산하고 프로젝트에 부담을 지우며 비용 가산 라인에서 부담을 청구합니다."
 
 msgid "A running timer runs until the operator stops it."
-msgstr ""
+msgstr "실행 중인 타이머는 작업자가 멈출 때까지 계속 실행됩니다."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "계약에 따라 고객에게 서비스 품목에 대한 송장을 발행하는 영업 문서: 일회성 요금 및 반복 요금, 확정에서 끝나거나 취소될 때까지 계획된 일정에 따라 송장 발행됨."
@@ -3836,19 +3836,19 @@ msgid "After (calculation method)"
 msgstr "이후(계산 방법)"
 
 msgid "After 1 hour"
-msgstr ""
+msgstr "1시간 후"
 
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10분 후"
 
 msgid "After 15 minutes"
-msgstr ""
+msgstr "15분 후"
 
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30분 후"
 
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5분 후"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "품질 부서에서 보류를 해제하면 작업을 다시 열어 해당 단위를 입고하세요."
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0} 권한이 있는 관리자에게 첫 {1} 추가를 요청하세요."
 
 msgid "Ask whether the operator is still working after"
-msgstr ""
+msgstr "다음 시간이 지나면 작업자가 아직 작업 중인지 확인"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "이 기간에 새로운 실행이 지금 감가상각할 항목을 요청하고, 기간에서 종료되는 초안 실행을 확인합니다. 실행을 생성하고 전기하여 기간에 감가상각 비용과 감가상각누계액을 포함하도록 합니다. 이 기간에 감가상각이 적용되지 않으면 이유와 함께 건너뜁니다."
@@ -5473,13 +5473,13 @@ msgid "Assets, liabilities and equity as of a date"
 msgstr "특정 날짜 기준 자산, 부채 및 자본"
 
 msgid "Assign"
-msgstr ""
+msgstr "할당"
 
 msgid "Assign {employee} to…"
-msgstr ""
+msgstr "{employee} 할당…"
 
 msgid "Assign {name}'s week to…"
-msgstr ""
+msgstr "{name}의 주간 일정 할당…"
 
 msgid "Assign a Batch"
 msgstr "배치 할당"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "배치 할당"
 
 msgid "Assign for the week"
-msgstr ""
+msgstr "이번 주 할당"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "로드된 공정이 청구하지 않은 기계 시간을 올바른 작업 지시에 할당하거나 거부하세요."
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "시간당 {billRate} (작업 지시의 청구 요금)"
 
 msgid "at {elsewhereStationNames}"
-msgstr ""
+msgstr "{elsewhereStationNames}에서"
 
 msgid "At {locationName}"
 msgstr "{locationName}에서"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "{0} 이후 가용"
 
 msgid "Available all week"
-msgstr ""
+msgstr "주간 내내 가용"
 
 msgid "Available hours"
 msgstr "가용 시간"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "장부 감가상각"
 
 msgid "Booked in other departments"
-msgstr ""
+msgstr "다른 부서에 배정됨"
 
 msgid "Books lock date (manual)"
 msgstr "장부 잠금 날짜(수동)"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "기입 후 일 수"
 
 msgid "Days at this station this week"
-msgstr ""
+msgstr "이번 주 이 작업대 근무 일수"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "리스의 공지 또는 종료 날짜 전에 책임자가 알림을 받을 날 수입니다."
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "휴무일"
 
 msgid "Days off this week"
-msgstr ""
+msgstr "이번 주 휴무일"
 
 msgid "Days Past Due"
 msgstr "지급 기한 경과 일수"
@@ -12412,10 +12412,10 @@ msgid "Edit Holiday"
 msgstr "휴일 편집"
 
 msgid "Edit hours or split the day…"
-msgstr ""
+msgstr "시간 편집 또는 하루 분할…"
 
 msgid "Edit hours…"
-msgstr ""
+msgstr "시간 편집…"
 
 msgid "Edit Inspection Plan"
 msgstr "검사 계획 편집"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "목록 필터와 일치하는 모든 사용자입니다. 이 작업이 적용되지 않는 사용자는 건너뜁니다."
 
 msgid "Everyone is assigned"
-msgstr ""
+msgstr "모두 할당됨"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "이 회사를 열기 전에 모든 사람이 인증기 앱을 설정해야 합니다."
@@ -15861,16 +15861,16 @@ msgid "Idle"
 msgstr "유휴"
 
 msgid "Idle check disabled"
-msgstr ""
+msgstr "유휴 확인 비활성화됨"
 
 msgid "Idle check enabled"
-msgstr ""
+msgstr "유휴 확인 활성화됨"
 
 msgid "Idle timers are stopped"
-msgstr ""
+msgstr "유휴 타이머가 중지됨"
 
 msgid "Idle timers keep running"
-msgstr ""
+msgstr "유휴 타이머가 계속 실행됨"
 
 msgid "IdP Metadata URL"
 msgstr "IdP 메타데이터 URL"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "{accountName} 이동"
 
 msgid "Move {employee} to…"
-msgstr ""
+msgstr "{employee} 이동…"
 
 msgid "Move {itemName} down"
 msgstr "{itemName} 아래로 이동"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}에서 {itemName} 위로 이동"
 
 msgid "Move {name}'s week to…"
-msgstr ""
+msgstr "{name}의 주간 일정 이동…"
 
 msgid "Move back to Planned"
 msgstr "계획됨으로 되돌리기"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "위로 이동"
 
 msgid "Move week to…"
-msgstr ""
+msgstr "주간 일정 이동…"
 
 msgid "Moved"
 msgstr "이동됨"
@@ -19574,10 +19574,10 @@ msgid "Moved {0} to {1} bucket"
 msgstr "{0}을(를) {1} 버킷으로 이동함"
 
 msgid "Moved {employee} to {station}"
-msgstr ""
+msgstr "{employee}을(를) {station}(으)로 이동함"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr ""
+msgstr "{employee}의 주간 일정을 {station}(으)로 이동함"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName}을(를) {newPosition} 위치로 이동함"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "날짜가 입력 윈도우보다 빠를 때 필요합니다"
 
 msgid "Needs {abilities}"
-msgstr ""
+msgstr "필요 역량: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Business 또는 Partner 요금제가 필요합니다."
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "메모가 제공되지 않았습니다."
 
 msgid "No one to assign matches"
-msgstr ""
+msgstr "할당과 일치하는 사람 없음"
 
 msgid "No open change requests"
 msgstr "미결 변경 요청 없음"
@@ -21574,13 +21574,13 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "숙련된 사람이 없습니다. 공법의 역량에 누군가를 추가하세요."
 
 msgid "Nobody staffed"
-msgstr ""
+msgstr "배치된 인원 없음"
 
 msgid "Nobody this week"
-msgstr ""
+msgstr "이번 주 배치 인원 없음"
 
 msgid "Nobody yet"
-msgstr ""
+msgstr "아직 아무도 없음"
 
 msgid "Nobody yet."
 msgstr "아직 없습니다."
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "전기되지 않음"
 
 msgid "Not qualified"
-msgstr ""
+msgstr "자격 없음"
 
 msgid "Not Qualified"
 msgstr "부적격"
@@ -23306,10 +23306,10 @@ msgid "Partially Returned"
 msgstr "부분 반품"
 
 msgid "Partly assigned"
-msgstr ""
+msgstr "일부만 할당됨"
 
 msgid "Partly booked in other departments"
-msgstr ""
+msgstr "다른 부서에서 일부 예약됨"
 
 msgid "Partly Recognized"
 msgstr "부분 인식됨"
@@ -24330,7 +24330,7 @@ msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령어 표시"
 
 msgid "Press '/' for commands or {mentionChar} to mention a part"
-msgstr ""
+msgstr "명령은 '/', 부품 언급은 {mentionChar}를 누르세요"
 
 msgid "Prev"
 msgstr "이전"
@@ -26426,7 +26426,7 @@ msgid "Remove Filters"
 msgstr "필터 제거"
 
 msgid "Remove for the week"
-msgstr ""
+msgstr "이번 주 제거"
 
 msgid "Remove from batch"
 msgstr "배치에서 제거"
@@ -28511,7 +28511,7 @@ msgid "Search parts..."
 msgstr "부품 검색..."
 
 msgid "Search people or skills"
-msgstr ""
+msgstr "인원 또는 역량 검색"
 
 msgid "Search processes..."
 msgstr "공정 검색..."
@@ -29730,7 +29730,7 @@ msgid "short {0}"
 msgstr "{0} 부족"
 
 msgid "Short {shortBy}h"
-msgstr ""
+msgstr "{shortBy}시간 부족"
 
 msgid "Short Description"
 msgstr "간단 설명"
@@ -29769,7 +29769,7 @@ msgid "Show {count} results"
 msgstr "{count}개 결과 표시"
 
 msgid "Show {hidden} more"
-msgstr ""
+msgstr "{hidden}개 더 보기"
 
 msgid "Show {label}"
 msgstr "{label} 표시"
@@ -29824,7 +29824,7 @@ msgid "Show Durations"
 msgstr "소요 시간 표시"
 
 msgid "Show fewer"
-msgstr ""
+msgstr "접기"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM 탐색기 라인에 품목 ID 표시"
@@ -30134,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "일부 잔액에는 Carbon 계정이 없습니다"
 
 msgid "Some days off"
-msgstr ""
+msgstr "일부 휴무일"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "일부 입력은 다른 단위를 가지며 제외됩니다"
@@ -30462,7 +30462,7 @@ msgid "Station"
 msgstr "역"
 
 msgid "Stations"
-msgstr ""
+msgstr "작업대"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34331,7 +34331,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate}에 {sentTo}로"
 
 msgid "To assign"
-msgstr ""
+msgstr "할당 필요"
 
 msgid "To date"
 msgstr "종료일"
@@ -35002,7 +35002,7 @@ msgid "Unapproved Supplier"
 msgstr "미승인 공급업체"
 
 msgid "Unassign"
-msgstr ""
+msgstr "할당 해제"
 
 msgid "Unassign rule"
 msgstr "규칙 할당 해제"
@@ -35071,7 +35071,7 @@ msgid "Undo"
 msgstr "실행 취소"
 
 msgid "Undone"
-msgstr ""
+msgstr "미완료"
 
 msgid "Unfirm"
 msgstr "확정 해제"
@@ -36758,7 +36758,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "렌탈이 시작할 때와 종료가 있는지 여부입니다."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr ""
+msgstr "작업자의 타이머가 돌아가는 동안 현장 앱을 사용하지 않으면, 앱이 작업자에게 아직 작업 중인지 묻습니다. 1분 동안 응답이 없으면 셋업 및 노무 시간은 마지막으로 입력한 시점에서 멈춥니다. 앱을 닫은 경우에는 몇 분 뒤에 시간이 멈춥니다."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "공급업체가 납품을 약속한 시점으로, 계획에서는 이 날짜를 입고 재고 도착 예측에 사용합니다."
