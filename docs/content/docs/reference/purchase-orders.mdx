@@ -23,6 +23,14 @@ Each purchase-order line tracks received and invoiced quantities independently. 
 
 A purchase order is one of three kinds: a plain **Purchase**, a **Return** to the supplier, or **<Term id="outside-operation">Outside Processing</Term>** — sending parts out to a vendor for a production step, where the line links to a job operation.
 
+## Outside processing prices
+
+Job release puts each outside processing operation on its own line and prices it alone: the quantity times the operation's unit cost, or the operation's minimum when that is higher. Release converts the price from your company's currency to the supplier's at the order's exchange rate.
+
+A supplier that charges its minimum once for a batch invoices less than those lines add up to when several jobs share an order. To price them together, pick **Reprice Outside Processing** in the actions menu of a Draft or Planned order. Reprice groups the outside processing lines by process and charges each group the larger of its total and its largest minimum, once. Any minimum spreads across the group's lines in proportion to their amounts, and each line keeps its job, so each job's cost carries its share. The dialog shows every line's current and new unit price before it writes them. A line with a tax code gets its tax amount restated; other lines keep theirs.
+
+To combine lines that release put on separate orders, pick **Move Lines** in the actions menu, or **Move to Purchase Order** on a line. The lines go to another Draft or Planned Outside Processing order of the same supplier and currency, or to a new order. They keep their prices: run Reprice on the order they went to. A line that a shipment, receipt, invoice, non-conformance or return already names stays where it is.
+
 ## Status
 
 The status is computed from the state of its lines, never set by hand.
@@ -127,6 +135,14 @@ Your company requires a promised date to finalize. Set the **Promised Date** on 
 
 ### "The supplier contact has no email address"
 **Send Via** is set to **Email**, and the chosen supplier contact has no email address. Add an email to the contact, pick another contact, or set **Send Via** to **None**.
+
+### "Prices changed since the preview. Open Reprice again."
+
+A job operation's unit cost or minimum changed after the Reprice dialog loaded its prices, so nothing was written. The dialog loads the new prices; check them and reprice again.
+
+### "… has a saved version. Lines on it cannot move."
+
+The order was finalized once and reopened, so a saved version holds its lines. Restoring that version would bring a moved line back, so its lines stay on it. Release the jobs' remaining work onto another order instead.
 
 ### "Failed to finalize purchase order"
 Generic wrapper. Common underlying causes: no PO number sequence configured for the company, or a PDF/email step failing (separate "Failed to generate PDF" / "Failed to send email" messages). Ask for the full error text and check the supplier contact's email if sending failed.
