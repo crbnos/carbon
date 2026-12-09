@@ -2469,6 +2469,9 @@ msgstr "릴리스됨 작업 지시의 라우팅 단계로 공정의 작업 지�
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "기간이 잠기거나 실행 기간으로 실행이 시작됩니다. 각 실행은 실제 요금을 계산하고 프로젝트에 부담을 지우며 비용 가산 라인에서 부담을 청구합니다."
 
+msgid "A running timer runs until the operator stops it."
+msgstr ""
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "계약에 따라 고객에게 서비스 품목에 대한 송장을 발행하는 영업 문서: 일회성 요금 및 반복 요금, 확정에서 끝나거나 취소될 때까지 계획된 일정에 따라 송장 발행됨."
 
@@ -3837,6 +3840,21 @@ msgstr "이후"
 
 msgid "After (calculation method)"
 msgstr "이후(계산 방법)"
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 10 minutes"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 30 minutes"
+msgstr ""
+
+msgid "After 5 minutes"
+msgstr ""
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "품질 부서에서 보류를 해제하면 작업을 다시 열어 해당 단위를 입고하세요."
@@ -5357,6 +5375,9 @@ msgstr "오름차순"
 #. placeholder {1}: copy.noun
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0} 권한이 있는 관리자에게 첫 {1} 추가를 요청하세요."
+
+msgid "Ask whether the operator is still working after"
+msgstr ""
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "이 기간에 새로운 실행이 지금 감가상각할 항목을 요청하고, 기간에서 종료되는 초안 실행을 확인합니다. 실행을 생성하고 전기하여 기간에 감가상각 비용과 감가상각누계액을 포함하도록 합니다. 이 기간에 감가상각이 적용되지 않으면 이유와 함께 건너뜁니다."
@@ -15859,6 +15880,18 @@ msgstr "자격 증명 공급자(IdP)"
 
 msgid "Idle"
 msgstr "유휴"
+
+msgid "Idle check disabled"
+msgstr ""
+
+msgid "Idle check enabled"
+msgstr ""
+
+msgid "Idle timers are stopped"
+msgstr ""
+
+msgid "Idle timers keep running"
+msgstr ""
 
 msgid "IdP Metadata URL"
 msgstr "IdP 메타데이터 URL"
@@ -36789,6 +36822,9 @@ msgstr "입고 사업장이 재고가 도착할 것으로 예상할 때; 목적�
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "렌탈이 시작할 때와 종료가 있는지 여부입니다."
+
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr ""
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "공급업체가 납품을 약속한 시점으로, 계획에서는 이 날짜를 입고 재고 도착 예측에 사용합니다."

@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261209020100",
+  "schemaVersion": "20261209140100",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-09T13:34:24.628Z",
+  "exportedAt": "2026-12-09T13:51:26.514Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -528,7 +528,8 @@
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
         "pickMadePartsOnRelease",
-        "planReorderPointItemsFromStock"
+        "planReorderPointItemsFromStock",
+        "operationIdleTimeoutMinutes"
       ]
     },
     {
@@ -1718,6 +1719,11 @@
         "enabled",
         "updatedAt"
       ]
+    },
+    {
+      "name": "operatorActivity",
+      "rows": 0,
+      "columns": ["companyId", "employeeId", "lastActiveAt"]
     },
     {
       "name": "part",

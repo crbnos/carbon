@@ -442,7 +442,9 @@ export const updateItemsSettings = defineServiceFn({
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified when an
  * inventory or a sales job completes, whether opening an operation starts its
- * timer, whether the job traveler lists materials and operations, whether
+ * timer, after how many idle minutes an operation screen asks whether the
+ * operator is still working and stops their timer when nobody answers (null
+ * turns the check off), whether the job traveler lists materials and operations, whether
  * tracked material is pre-selected without a picking list, when a produced
  * unit draws its serial number (when the job is created, when it is released,
  * or the first time the unit is worked on, scrapped or received), and whether
@@ -460,6 +462,13 @@ export const updateProductionSettings = defineServiceFn({
     inventoryJobCompletedNotificationGroup: notificationGroup.optional(),
     salesJobCompletedNotificationGroup: notificationGroup.optional(),
     autoStartOperationTimer: z.boolean().optional(),
+    operationIdleTimeoutMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(1440)
+      .nullable()
+      .optional(),
     includeMaterialsOnTraveler: z.boolean().optional(),
     includeOperationsOnTraveler: z.boolean().optional(),
     autoSelectMaterialWithoutPickingList: z.boolean().optional(),

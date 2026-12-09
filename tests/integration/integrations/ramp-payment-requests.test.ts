@@ -196,6 +196,16 @@ async function createPayable(db: Db, client: SupabaseClient<Database>) {
   };
 }
 
+/** The Sync Activity rows for a company's Ramp confirms, by sync type. */
+const confirmWarnings = (db: Db, companyId: string) =>
+  db
+    .selectFrom("accountingSyncOperation")
+    .select(["entityId", "status", "errorCode"])
+    .where("companyId", "=", companyId)
+    .where("integration", "=", "ramp")
+    .where("entityType", "=", "syncConfirm")
+    .execute();
+
 const draftsCreated = () =>
   api.requests.filter(
     (r) => r.method === "POST" && r.path === "/developer/v1/bills/drafts"
@@ -459,6 +469,51 @@ describe("what Ramp sends back", () => {
         })
       ]
     ]);
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([
+      {
+        entityId: "BILL_PAYMENT_SYNC",
+        status: "Warning",
+        errorCode: "RAMP_CONFIRM_PARTIAL"
+      }
+    ]);
+  });
+
+  test("shows a rejected confirm in Sync Activity until a confirm succeeds", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 100);
+    api.bills = [f.paidBill(request.id, 10000)];
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/developer/v1/accounting/syncs")) {
+        return Response.json(
+          {
+            error_v2: { error_code: "DEVELOPER_7000", message: "Bad request" }
+          },
+          { status: 400 }
+        );
+      }
+      return api.fetch(input, init);
+    });
+
+    const rejected = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(rejected.confirmError).toMatch(/Bad request/);
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([
+      {
+        entityId: "BILL_PAYMENT_SYNC",
+        status: "Warning",
+        errorCode: "RAMP_CONFIRM_FAILED"
+      }
+    ]);
+
+    vi.mocked(globalThis.fetch).mockImplementation(api.fetch);
+    const confirmed = await syncRampBillPayments(f.ctx, f.ramp, undefined);
+
+    expect(confirmed.confirmError).toBeUndefined();
+    expect(await confirmWarnings(f.db, f.companyId)).toEqual([]);
   });
 
   test("reports a batch payment it cannot record against every bill it paid", async ({

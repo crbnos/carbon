@@ -12,7 +12,6 @@ import {
 import { round } from "@carbon/database/precision";
 import {
   codeSelections,
-  confirmSyncs,
   type RampBill,
   type RampClient,
   resolveRampSupplier
@@ -43,6 +42,7 @@ import {
   isRampInboundFamilyEnabled
 } from "./ramp-sync-policy";
 import {
+  confirmRampSyncs,
   documentTypeForFile,
   type FailItem,
   type FamilyResult,
@@ -509,7 +509,7 @@ export async function syncRampBills(
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled("bills", metadata)) return result;
 
@@ -548,23 +548,11 @@ export async function syncRampBills(
     recordRampFamilyError(result, familyError);
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "BILL_SYNC",
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp bill sync confirm failed", {
-      companyId,
-      syncType: "BILL_SYNC",
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "BILL_SYNC",
+    successful,
+    failed
+  });
 
   result.created = successful.length - reconfirmed;
   result.reconfirmed = reconfirmed;
@@ -624,7 +612,7 @@ export async function syncRampBillPayments(
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<RampBillPaymentsResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   // Bill payments ride the same gate as bills (no separate flag). With them
   // off, a card-paid bill's transaction is booked as a charge.
@@ -780,23 +768,11 @@ export async function syncRampBillPayments(
     );
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "BILL_PAYMENT_SYNC",
-      successful: confirmSuccessful,
-      failed: confirmFailed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp bill payment sync confirm failed", {
-      companyId,
-      syncType: "BILL_PAYMENT_SYNC",
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "BILL_PAYMENT_SYNC",
+    successful: confirmSuccessful,
+    failed: confirmFailed
+  });
 
   result.created = successful.length - reconfirmed;
   result.reconfirmed = reconfirmed;

@@ -1175,17 +1175,30 @@ export async function getJobProjects(
   return { data, error: null };
 }
 
-export async function getActiveJobCount(
+/**
+ * The shell's view of the operator's open time, from one read of their open
+ * events: how many operations they are on, and whether their own Setup or
+ * Labor time runs (what the idle check watches). Open events per operator are
+ * few, so the counting happens here rather than in a second query.
+ */
+export async function getOpenEventSummary(
   client: SupabaseClient<Database>,
-  args: {
-    employeeId: string;
-    companyId: string;
-  }
+  args: { employeeId: string; companyId: string }
 ) {
-  return client.rpc("get_active_job_count", {
-    employee_id: args.employeeId,
-    company_id: args.companyId
-  });
+  const open = await client
+    .from("productionEvent")
+    .select("jobOperationId, type")
+    .eq("employeeId", args.employeeId)
+    .eq("companyId", args.companyId)
+    .is("endTime", null);
+  if (open.error) return { data: null, error: open.error };
+  return {
+    data: {
+      activeJobs: new Set(open.data.map((e) => e.jobOperationId)).size,
+      ownTimerRunning: open.data.some((e) => e.type !== "Machine")
+    },
+    error: null
+  };
 }
 
 export async function getCustomers(

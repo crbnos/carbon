@@ -2469,6 +2469,9 @@ msgstr "A routing step on a released job, the job's own copy of an operation, ca
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 
+msgid "A running timer runs until the operator stops it."
+msgstr "A running timer runs until the operator stops it."
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 
@@ -3837,6 +3840,21 @@ msgstr "After"
 
 msgid "After (calculation method)"
 msgstr "After (calculation method)"
+
+msgid "After 1 hour"
+msgstr "After 1 hour"
+
+msgid "After 10 minutes"
+msgstr "After 10 minutes"
+
+msgid "After 15 minutes"
+msgstr "After 15 minutes"
+
+msgid "After 30 minutes"
+msgstr "After 30 minutes"
+
+msgid "After 5 minutes"
+msgstr "After 5 minutes"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "After Quality releases a unit, reopen the job to receive it."
@@ -5357,6 +5375,9 @@ msgstr "Ascending"
 #. placeholder {1}: copy.noun
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Ask an admin with {0} permission to add the first {1}."
+
+msgid "Ask whether the operator is still working after"
+msgstr "Ask whether the operator is still working after"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
@@ -15859,6 +15880,18 @@ msgstr "Identity provider (IdP)"
 
 msgid "Idle"
 msgstr "Idle"
+
+msgid "Idle check disabled"
+msgstr "Idle check disabled"
+
+msgid "Idle check enabled"
+msgstr "Idle check enabled"
+
+msgid "Idle timers are stopped"
+msgstr "Idle timers are stopped"
+
+msgid "Idle timers keep running"
+msgstr "Idle timers keep running"
 
 msgid "IdP Metadata URL"
 msgstr "IdP Metadata URL"
@@ -36789,6 +36822,9 @@ msgstr "When the receiving location expects the stock to arrive; drives MRP avai
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "When the rental starts, and whether it has an end."
+
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."

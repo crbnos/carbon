@@ -2469,6 +2469,9 @@ msgstr "Шаг маршрута для запущенного производс
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Прогон начинается, когда период блокируется или с помощью прогона периода. Каждый прогон вычисляет фактические ставки, бремени проектов и выставляет счета бремени на строках Cost Plus."
 
+msgid "A running timer runs until the operator stops it."
+msgstr ""
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Документ продажи, который выставляет счет-фактуру покупателю за позиции услуг по договору: единовременные и повторяющиеся платежи, выставляемые по запланированному графику с момента подтверждения до завершения или отмены."
 
@@ -3837,6 +3840,21 @@ msgstr "После"
 
 msgid "After (calculation method)"
 msgstr "После (способ расчета)"
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 10 minutes"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 30 minutes"
+msgstr ""
+
+msgid "After 5 minutes"
+msgstr ""
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Когда отдел качества разрешит использовать изделие, снова откройте производственный заказ, чтобы принять изделие на склад."
@@ -5357,6 +5375,9 @@ msgstr "По возрастанию"
 #. placeholder {1}: copy.noun
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Попросите администратора с правом доступа {0} добавить первую {1}."
+
+msgid "Ask whether the operator is still working after"
+msgstr ""
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Запрашивает амортизацию, что новый расчет для этого периода должен амортизировать сейчас, и проверяет наличие черновых расчетов, завершающихся в периоде. Создайте расчет и проведите его, чтобы период имел расход амортизации и накопленную амортизацию. Пропустите с причиной, если амортизация не применяется в этом периоде."
@@ -15859,6 +15880,18 @@ msgstr "Поставщик удостоверений (IdP)"
 
 msgid "Idle"
 msgstr "Ожидание"
+
+msgid "Idle check disabled"
+msgstr ""
+
+msgid "Idle check enabled"
+msgstr ""
+
+msgid "Idle timers are stopped"
+msgstr ""
+
+msgid "Idle timers keep running"
+msgstr ""
 
 msgid "IdP Metadata URL"
 msgstr "URL метаданных IdP"
@@ -36789,6 +36822,9 @@ msgstr "Когда Площадка приемки ожидает прибыти
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "Когда начинается аренда и есть ли у нее конец."
+
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr ""
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Когда поставщик обязался доставить; планирование использует эту дату для прогноза прибытия входящего запаса."

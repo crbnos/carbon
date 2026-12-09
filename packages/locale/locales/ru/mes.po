@@ -485,6 +485,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Ур. {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Вы уверены, что хотите удалить этот ключ доступа? Вы больше не сможете использовать его для входа."
 
@@ -2211,6 +2214,9 @@ msgstr "Нет заблокированных рабочих центров"
 msgid "No work centers exist"
 msgstr "Рабочие центры отсутствуют"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
 
@@ -3657,6 +3663,9 @@ msgstr "Эти позиции еще содержат материал для о
 msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."
 
@@ -4066,6 +4075,9 @@ msgstr "Напишите примечание…"
 msgid "Yes"
 msgstr "Да"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "Вы все еще можете начать эту операцию."
 
@@ -4108,3 +4120,6 @@ msgstr "Ваша подпись"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "Ваша станция: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""

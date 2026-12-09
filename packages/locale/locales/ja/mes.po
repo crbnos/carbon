@@ -485,6 +485,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · 検査水準 {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "このパスキーを削除してもよろしいですか？削除後、このパスキーを使ってサインインできなくなります。"
 
@@ -2211,6 +2214,9 @@ msgstr "ブロックされた作業区はありません。"
 msgid "No work centers exist"
 msgstr "作業区が存在しません。"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "MRP対象外"
 
@@ -3657,6 +3663,9 @@ msgstr "これらの品目にはまだピッキングする材料があります
 msgid "This batch has no work instructions."
 msgstr "このバッチには作業手順書がありません。"
 
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "この情報はすべてのユーザーに表示されるため、共有内容に注意してください。"
 
@@ -4066,6 +4075,9 @@ msgstr "メモを書く…"
 msgid "Yes"
 msgstr "はい"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "この工程をまだ開始できます。"
 
@@ -4108,3 +4120,6 @@ msgstr "署名"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "無操作のためセッションがロック中になりました。"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""
