@@ -46,7 +46,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 8: `planMethodChange` — create, update, delete, move, diff
 - [x] Task 9: `planMethodChange` — move-with-links rules
 - [x] Task 10: `planMethodChange` — job, quote and kit rules
-- [ ] Task 11: `commitMethodChange` and `stampMethodRevision`
+- [x] Task 11: `commitMethodChange` and `stampMethodRevision`
 - [ ] Task 12: Concurrency and idempotency integration tests
 - [ ] Task 13: Item operations through the commit engine
 - [ ] Task 14: Quote operations through the commit engine
@@ -377,6 +377,8 @@ cd apps/erp && pnpm exec vitest run app/modules/items/items.service.test.ts -t "
 8. Add `commitMethod` to items.server.ts with `defineServiceFn`. Permission by root type: `itemRule("Edit")` for make, `{ sales: "Edit" }` for quote, `{ production: "Edit" }` for job. Use the narrowest page each module uses today for these tables.
 9. Map the results to error categories: `revision_conflict` to `conflict` (409), `change_refused` and `method_not_editable` to `rule` (422). Put the details in `cause`.
 10. Tag the operation `@mcp`.
+
+**Deviation (executed):** a published keyed permission must name a page gate for every value, and make methods are gated per item type (`itemRule`). So step 8 ships 3 operations: `commitItemMethod` (`itemRule("Edit")`), `commitQuoteMethod` (`sales.quotes` Edit) and `commitJobMethod` (`production.jobs` Edit). They share `runMethodCommit`.
 
 **Verify:**
 

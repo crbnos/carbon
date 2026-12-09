@@ -151,7 +151,8 @@ test("a method document holds the level's rows and links, without its correction
     revisionRootId: makeMethodId,
     revision: 0,
     status: "Draft",
-    itemId: m.itemId("ASSY")
+    itemId: m.itemId("ASSY"),
+    scope: {}
   });
   expect(doc?.rows.operation.map((row) => row.id)).toEqual([
     id("op-a"),

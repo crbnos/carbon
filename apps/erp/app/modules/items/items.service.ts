@@ -36,10 +36,17 @@ import { toJson } from "@carbon/database/json";
 import {
   changeOrderActionTaskStatus,
   changeOrderStatus,
+  jobStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
-import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
+import {
+  insertRows,
+  many,
+  maybeSingle,
+  newIds,
+  updateRowsById
+} from "@carbon/database/rows";
 import {
   hasPendingApproval,
   pendingApprovalDocumentIds
@@ -14606,5 +14613,751 @@ export function planMethodChange(
         deletes: [...oldUses.keys()].filter((id) => !uses.has(id))
       }
     };
+  }
+}
+
+export type MethodRevisionSource =
+  Database["public"]["Enums"]["methodRevisionSource"];
+
+/** The root column of `methodRevision` and `methodDraft` for each root type. */
+const ROOT_COLUMN = {
+  make: "makeMethodId",
+  quote: "quoteMakeMethodId",
+  job: "jobMakeMethodId"
+} as const;
+
+/** A later commit's change that a changeset also makes. */
+export type MethodConflict = {
+  entity: MethodEntity;
+  lineageId: string;
+  /** The field both changed; absent when the later commit deleted the row. */
+  field?: string;
+  revision: number;
+};
+
+export type MethodCommitSummary = {
+  revision: number;
+  createdBy: string;
+  createdAt: string;
+  message: string;
+  source: MethodRevisionSource;
+};
+
+export type MethodCommitResult =
+  | {
+      ok: true;
+      revision: number;
+      changes: RevisionChange[];
+      created: MethodPlan["created"];
+      /** True when an earlier call with the same idempotency key made the commit. */
+      replayed: boolean;
+      /** The release-control warning, when the company warns rather than refuses. */
+      warning?: string;
+    }
+  | {
+      ok: false;
+      error: "revision_conflict";
+      head: number;
+      commits: MethodCommitSummary[];
+      conflicts: MethodConflict[];
+    }
+  | { ok: false; error: "change_refused"; refusals: MethodRefusal[] }
+  | { ok: false; error: "method_not_editable"; message: string }
+  | { ok: false; error: "not_found" };
+
+/** Carries a refused commit out of its savepoint, so the revision bump rolls back. */
+class MethodCommitRefused extends Error {
+  constructor(readonly result: Extract<MethodCommitResult, { ok: false }>) {
+    super(result.error);
+  }
+}
+
+/**
+ * Run `fn` in its own transaction, or in a savepoint of the caller's: a throw
+ * then undoes only this commit, and the caller's transaction goes on.
+ */
+async function inSavepoint<T>(
+  db: Kysely<KyselyDatabase>,
+  fn: (tx: Kysely<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  if (!db.isTransaction) return db.transaction().execute(fn);
+  await sql`SAVEPOINT method_commit`.execute(db);
+  try {
+    const result = await fn(db);
+    await sql`RELEASE SAVEPOINT method_commit`.execute(db);
+    return result;
+  } catch (error) {
+    await sql`ROLLBACK TO SAVEPOINT method_commit`.execute(db);
+    throw error;
+  }
+}
+
+/** The tree root that holds a level's revision counter, or null. */
+export async function getRevisionRootId(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<string | null> {
+  if (root.type === "make") return root.id;
+  const t = METHOD_ROOT_TABLES[root.type];
+  const tree = root.type === "job" ? "jobId" : "quoteLineId";
+  const { rows } = await sql<{ id: string }>`
+    SELECT r.id FROM ${sql.table(t.root)} m
+    JOIN ${sql.table(t.root)} r ON r.${sql.ref(tree)} = m.${sql.ref(tree)}
+      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
+    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(db);
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * Why the method may not take commits, or null; locks the parent document
+ * `FOR SHARE` so its status cannot move while the commit runs. An item method
+ * takes commits while Draft, outside a locked change notice, and past the
+ * release control; a quote's while the quote is Draft; a job's until it is
+ * Completed, Cancelled or Closed.
+ */
+async function methodNotEditable(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<{ refusal: string | null; warning?: string }> {
+  if (root.type === "quote" || root.type === "job") {
+    const parent = root.type === "job" ? "job" : "quote";
+    const { rows } = await sql<{ status: string }>`
+      SELECT p.status::text AS status
+      FROM ${sql.table(METHOD_ROOT_TABLES[root.type].root)} m
+      JOIN ${sql.table(parent)} p ON p.id = m.${sql.ref(`${parent}Id`)} AND p."companyId" = m."companyId"
+      WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
+      FOR SHARE OF p`.execute(tx);
+    const status = rows[0]?.status;
+    if (root.type === "quote") {
+      return {
+        refusal:
+          status === "Draft"
+            ? null
+            : "A quote's method changes only while the quote is Draft"
+      };
+    }
+    return {
+      refusal:
+        status && !jobStatus.is("locked", status as never)
+          ? null
+          : "A job's method does not change once the job is Completed, Cancelled or Closed"
+    };
+  }
+
+  // The make method row is the root: the revision UPDATE already holds its lock.
+  const { rows } = await sql<{
+    status: string;
+    changeOrderId: string | null;
+    changeOrderStatus: string | null;
+    revisionStatus: ItemRevisionStatus | null;
+    releaseControl: ReleaseControl | null;
+  }>`
+    SELECT m.status::text AS status, m."changeOrderId", co.status::text AS "changeOrderStatus",
+      i."revisionStatus", cs."plmReleaseControl"::text AS "releaseControl"
+    FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    LEFT JOIN "changeOrder" co ON co.id = m."changeOrderId" AND co."companyId" = m."companyId"
+    LEFT JOIN "companySettings" cs ON cs.id = m."companyId"
+    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
+    FOR SHARE OF i`.execute(tx);
+  const method = rows[0];
+  if (!method) return { refusal: "The method is not found" };
+  if (method.status !== "Draft") {
+    return {
+      refusal:
+        "An Active or Archived version does not change: make a new version"
+    };
+  }
+  if (method.changeOrderId) {
+    const locked = await getChangeNoticeEngineeringLock(
+      method.changeOrderId,
+      method.changeOrderStatus
+    );
+    if (locked) return { refusal: locked };
+  }
+  const verdict = getLockVerdict({
+    isLocked: method.revisionStatus === "Production",
+    releaseControl: method.releaseControl ?? "enforce"
+  });
+  return verdict.ok
+    ? { refusal: null, warning: verdict.warn ? verdict.message : undefined }
+    : { refusal: verdict.message ?? LOCKED_REVISION_MESSAGE };
+}
+
+/** The (entity, lineage, field) each change writes, to match against later commits. */
+function touchedFields(changes: readonly MethodChange[]) {
+  const touched: { entity: MethodEntity; lineageId: string; field: string }[] =
+    [];
+  for (const change of changes) {
+    if (change.op === "create") {
+      if (change.parent && "lineageId" in change.parent) {
+        const parentEntity =
+          change.entity === "slide"
+            ? "step"
+            : change.entity === "material"
+              ? "operation"
+              : change.entity === "operation"
+                ? null
+                : change.entity === "materialUse" ||
+                    change.entity === "toolStep" ||
+                    change.entity === "materialStep"
+                  ? "step"
+                  : "operation";
+        if (parentEntity)
+          touched.push({
+            entity: parentEntity,
+            lineageId: change.parent.lineageId,
+            field: "*"
+          });
+      }
+      continue;
+    }
+    const entity =
+      change.entity === "workInstruction" ? "operation" : change.entity;
+    if (change.op === "update") {
+      for (const field of Object.keys(change.fields))
+        touched.push({ entity, lineageId: change.lineageId, field });
+    } else
+      touched.push({
+        entity,
+        lineageId: change.lineageId,
+        field: change.op === "move" ? "position" : "*"
+      });
+  }
+  return touched;
+}
+
+/**
+ * The changes of a changeset that commits after its base also made: the
+ * same field of the same row, or any change to a row a later commit deleted.
+ */
+export function conflictsSince(
+  changes: readonly MethodChange[],
+  later: readonly { revision: number; changes: RevisionChange[] }[]
+): MethodConflict[] {
+  const written = new Map<string, number>();
+  const deleted = new Map<string, number>();
+  for (const commit of later) {
+    for (const entry of commit.changes) {
+      const entity =
+        entry.entity === "workInstruction" ? "operation" : entry.entity;
+      const row = `${entity}:${entry.lineageId}`;
+      if (entry.op === "delete") deleted.set(row, commit.revision);
+      else if (entry.op === "move")
+        written.set(`${row}:position`, commit.revision);
+      else
+        for (const field of Object.keys(entry.fields ?? {}))
+          written.set(`${row}:${field}`, commit.revision);
+    }
+  }
+  const conflicts: MethodConflict[] = [];
+  const seen = new Set<string>();
+  for (const { entity, lineageId, field } of touchedFields(changes)) {
+    const row = `${entity}:${lineageId}`;
+    const deletedAt = deleted.get(row);
+    const writtenAt =
+      field === "*"
+        ? [...written].find(([key]) => key.startsWith(`${row}:`))?.[1]
+        : written.get(`${row}:${field}`);
+    const key = deletedAt !== undefined ? row : `${row}:${field}`;
+    if (seen.has(key)) continue;
+    if (deletedAt !== undefined) {
+      seen.add(key);
+      conflicts.push({ entity, lineageId, revision: deletedAt });
+    } else if (writtenAt !== undefined && field !== "*") {
+      seen.add(key);
+      conflicts.push({ entity, lineageId, field, revision: writtenAt });
+    }
+  }
+  return conflicts;
+}
+
+/** Insert rows that share their columns in one statement each: `insertRows` writes NULL, not the default, for a key a row leaves out. */
+async function insertByShape(
+  tx: Kysely<KyselyDatabase>,
+  table: MethodTableName,
+  rows: Record<string, unknown>[]
+) {
+  const shapes = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const key = Object.keys(row)
+      .filter((k) => row[k] !== undefined)
+      .sort()
+      .join(",");
+    shapes.set(key, [...(shapes.get(key) ?? []), row]);
+  }
+  for (const group of shapes.values())
+    await insertRows(tx, table, group as never);
+}
+
+/** Write a plan: inserts parents first, then updates, then deletes children first. */
+async function applyMethodWrites(
+  tx: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  plan: MethodPlan,
+  audit: { companyId: string; userId: string; now: string }
+) {
+  const t = METHOD_ROOT_TABLES[type];
+  const createdBy = { companyId: audit.companyId, createdBy: audit.userId };
+  for (const entity of [
+    "operation",
+    "material",
+    "step",
+    "parameter",
+    "tool",
+    "slide"
+  ] as const) {
+    const inserts = plan.rows[entity].inserts;
+    if (inserts.length > 0)
+      await insertByShape(
+        tx,
+        t.rows[entity],
+        inserts.map((row) => ({ ...row, ...createdBy }))
+      );
+  }
+  if (plan.toolSteps.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.toolStep.table,
+      plan.toolSteps.inserts.map((l) => ({
+        [t.toolStep.tool]: l.toolId,
+        [t.toolStep.step]: l.stepId
+      })) as never
+    );
+  }
+  if (plan.materialSteps.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.materialStep.table,
+      plan.materialSteps.inserts.map((l) => ({
+        [t.materialStep.material]: l.materialId,
+        [t.materialStep.step]: l.stepId,
+        quantity: l.quantity
+      })) as never
+    );
+  }
+  if (plan.materialUses.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.materialUse.table,
+      plan.materialUses.inserts.map((u) => ({
+        id: u.id,
+        kitMaterialId: u.kitMaterialId,
+        itemId: u.itemId,
+        [t.materialUse.step]: u.stepId,
+        quantity: u.quantity,
+        ...createdBy
+      })) as never
+    );
+  }
+
+  const stamp = { updatedBy: audit.userId, updatedAt: audit.now };
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const updates = plan.rows[entity].updates;
+    if (updates.length > 0) {
+      await updateRowsById(
+        tx,
+        t.rows[entity],
+        audit.companyId,
+        updates.map((u) => ({
+          id: u.id,
+          data: { ...u.data, ...stamp }
+        })) as never
+      );
+    }
+  }
+  if (plan.materialUses.updates.length > 0) {
+    await updateRowsById(
+      tx,
+      t.materialUse.table,
+      audit.companyId,
+      plan.materialUses.updates.map((u) => ({
+        id: u.id,
+        data: { quantity: u.quantity, ...stamp }
+      })) as never
+    );
+  }
+  if (plan.materialSteps.updates.length > 0) {
+    await sql`
+      UPDATE ${sql.table(t.materialStep.table)} AS l SET quantity = v.quantity
+      FROM jsonb_to_recordset(${JSON.stringify(plan.materialSteps.updates)}::jsonb)
+        AS v("materialId" text, "stepId" text, quantity numeric)
+      WHERE l.${sql.ref(t.materialStep.material)} = v."materialId" AND l.${sql.ref(t.materialStep.step)} = v."stepId"
+        AND l.${sql.ref(t.materialStep.material)} IN (
+          SELECT id FROM ${sql.table(t.rows.material)} WHERE "companyId" = ${audit.companyId})`.execute(
+      tx
+    );
+  }
+
+  if (plan.materialUses.deletes.length > 0) {
+    await sql`DELETE FROM ${sql.table(t.materialUse.table)}
+      WHERE id = ANY(${plan.materialUses.deletes}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  }
+  for (const [links, spec, a] of [
+    [
+      plan.toolSteps.deletes.map((l) => [l.toolId, l.stepId]),
+      t.toolStep,
+      t.toolStep.tool
+    ],
+    [
+      plan.materialSteps.deletes.map((l) => [l.materialId, l.stepId]),
+      t.materialStep,
+      t.materialStep.material
+    ]
+  ] as const) {
+    if (links.length === 0) continue;
+    const parent = a === t.toolStep.tool ? t.rows.tool : t.rows.material;
+    await sql`
+      DELETE FROM ${sql.table(spec.table)} AS l
+      USING jsonb_to_recordset(${JSON.stringify(links.map(([x, y]) => ({ a: x, b: y })))}::jsonb) AS v(a text, b text)
+      WHERE l.${sql.ref(a)} = v.a AND l.${sql.ref(spec.step)} = v.b
+        AND l.${sql.ref(a)} IN (SELECT id FROM ${sql.table(parent)} WHERE "companyId" = ${audit.companyId})`.execute(
+      tx
+    );
+  }
+  for (const entity of [
+    "slide",
+    "step",
+    "parameter",
+    "tool",
+    "material",
+    "operation"
+  ] as const) {
+    const ids = plan.rows[entity].deletes;
+    if (ids.length === 0) continue;
+    await sql`DELETE FROM ${sql.table(t.rows[entity])}
+      WHERE id = ANY(${ids}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  }
+}
+
+/** One make-method level's commits after `baseRevision`, oldest first. */
+async function commitsSince(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  revisionRootId: string,
+  baseRevision: number,
+  companyId: string
+) {
+  const { rows } = await sql<
+    MethodCommitSummary & { changes: RevisionChange[] }
+  >`
+    SELECT revision, "createdBy", "createdAt", message, source::text AS source, changes
+    FROM "methodRevision"
+    WHERE ${sql.ref(ROOT_COLUMN[type])} = ${revisionRootId} AND "companyId" = ${companyId}
+      AND revision > ${baseRevision}
+    ORDER BY revision`.execute(db);
+  return rows;
+}
+
+async function revisionByKey(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  key: string
+) {
+  const { rows } = await sql<{ revision: number; changes: RevisionChange[] }>`
+    SELECT revision, changes FROM "methodRevision"
+    WHERE "companyId" = ${companyId} AND "idempotencyKey" = ${key}`.execute(db);
+  return rows[0];
+}
+
+/**
+ * The one way a method's rows change (spec section 2). Locks the revision
+ * root and checks the base in one UPDATE, locks the parent `FOR SHARE` and
+ * the touched rows `FOR UPDATE` in id order, plans against rows read under
+ * those locks, and writes the rows and one `methodRevision` row. A refusal or
+ * conflict writes nothing. The same idempotency key returns the first commit.
+ * Lock order, for every writer of method rows: root, parent, rows by id.
+ */
+export async function commitMethodChange(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRoot;
+    baseRevision: number;
+    changes: readonly MethodChange[];
+    message: string;
+    source: MethodRevisionSource;
+    idempotencyKey: string;
+    userId: string;
+    companyId: string;
+    upgrade?: {
+      fromSnapshotId: string;
+      toSnapshotId: string;
+      exceptions: string[];
+    };
+  }
+): Promise<MethodCommitResult> {
+  const { root, companyId } = input;
+  const replay = async () => {
+    const done = await revisionByKey(db, companyId, input.idempotencyKey);
+    return done
+      ? ({
+          ok: true,
+          revision: done.revision,
+          changes: done.changes,
+          created: {},
+          replayed: true
+        } as const)
+      : null;
+  };
+  const first = await replay();
+  if (first) return first;
+
+  try {
+    return await inSavepoint(db, async (tx) => {
+      const revisionRootId = await getRevisionRootId(tx, root, companyId);
+      if (!revisionRootId)
+        throw new MethodCommitRefused({ ok: false, error: "not_found" });
+      const t = METHOD_ROOT_TABLES[root.type];
+
+      const { rows: bumped } = await sql<{ revision: number }>`
+        UPDATE ${sql.table(t.root)} SET revision = revision + 1
+        WHERE id = ${revisionRootId} AND "companyId" = ${companyId} AND revision = ${input.baseRevision}
+        RETURNING revision`.execute(tx);
+      if (bumped.length === 0) {
+        const { rows: head } = await sql<{ revision: number }>`
+          SELECT revision FROM ${sql.table(t.root)}
+          WHERE id = ${revisionRootId} AND "companyId" = ${companyId}`.execute(
+          tx
+        );
+        const later = await commitsSince(
+          tx,
+          root.type,
+          revisionRootId,
+          input.baseRevision,
+          companyId
+        );
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "revision_conflict",
+          head: head[0]?.revision ?? input.baseRevision,
+          commits: later.map(({ changes: _, ...summary }) => summary),
+          conflicts: conflictsSince(input.changes, later)
+        });
+      }
+      const revision = bumped[0]!.revision;
+
+      const editable = await methodNotEditable(tx, root, companyId);
+      if (editable.refusal) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "method_not_editable",
+          message: editable.refusal
+        });
+      }
+      await lockMethodRows(tx, root, input.changes, companyId);
+      const doc = await readMethodDocument(tx, root, companyId);
+      if (!doc)
+        throw new MethodCommitRefused({ ok: false, error: "not_found" });
+
+      const plan = planMethodChange(doc, input.changes, {
+        newId: (prefix) => `${prefix}_${nanoid(22)}`
+      });
+      if (plan.refusals.length > 0) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "change_refused",
+          refusals: plan.refusals
+        });
+      }
+
+      const now = datetime.timestamp();
+      await applyMethodWrites(tx, root.type, plan, {
+        companyId,
+        userId: input.userId,
+        now
+      });
+      const changes =
+        root.id === revisionRootId
+          ? plan.changes
+          : plan.changes.map((c) => ({ ...c, methodId: root.id }));
+      await insertMethodRevision(tx, {
+        type: root.type,
+        revisionRootId,
+        revision,
+        baseRevision: input.baseRevision,
+        source: input.source,
+        message: input.message,
+        changes,
+        idempotencyKey: input.idempotencyKey,
+        userId: input.userId,
+        companyId,
+        upgrade: input.upgrade
+      });
+      if (input.source === "Editor") {
+        await sql`DELETE FROM "methodDraft"
+          WHERE "userId" = ${input.userId} AND "companyId" = ${companyId}
+            AND ${sql.ref(ROOT_COLUMN[root.type])} = ${root.id}`.execute(tx);
+      }
+      return {
+        ok: true,
+        revision,
+        changes,
+        created: plan.created,
+        replayed: false,
+        warning: editable.warning
+      } as const;
+    });
+  } catch (error) {
+    if (!(error instanceof MethodCommitRefused)) {
+      // A retry that lost the race to its own first attempt: the key holds its commit.
+      if (isUniqueViolation(error)) {
+        const again = await replay();
+        if (again) return again;
+      }
+      throw error;
+    }
+    if (error.result.error === "revision_conflict") {
+      const again = await replay();
+      if (again) return again;
+    }
+    return error.result;
+  }
+}
+
+async function insertMethodRevision(
+  tx: Kysely<KyselyDatabase>,
+  row: {
+    type: MethodRootType;
+    revisionRootId: string;
+    revision: number;
+    baseRevision: number;
+    source: MethodRevisionSource;
+    message: string;
+    changes: unknown[];
+    idempotencyKey: string;
+    userId: string;
+    companyId: string;
+    upgrade?: {
+      fromSnapshotId: string;
+      toSnapshotId: string;
+      exceptions: string[];
+    };
+  }
+) {
+  await tx
+    .insertInto("methodRevision")
+    .values({
+      companyId: row.companyId,
+      [ROOT_COLUMN[row.type]]: row.revisionRootId,
+      revision: row.revision,
+      baseRevision: row.baseRevision,
+      source: row.source,
+      message: row.message,
+      changes: JSON.stringify(row.changes),
+      idempotencyKey: row.idempotencyKey,
+      createdBy: row.userId,
+      fromSnapshotId: row.upgrade?.fromSnapshotId ?? null,
+      toSnapshotId: row.upgrade?.toSnapshotId ?? null,
+      exceptions: row.upgrade ? JSON.stringify(row.upgrade.exceptions) : null
+    })
+    .execute();
+}
+
+/**
+ * Record a bulk write (a copy, a sync, an import) as one commit, in the
+ * writer's transaction. It moves `revision` with no base check, so an editor
+ * holding the old revision gets a conflict; it takes the root lock first,
+ * as every writer of method rows does. Returns the new revision.
+ */
+export async function stampMethodRevision(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRoot;
+    source: MethodRevisionSource;
+    message: string;
+    summary: Record<string, unknown>;
+    userId: string;
+    companyId: string;
+    idempotencyKey?: string;
+  }
+): Promise<number | null> {
+  return withTransaction(db, async (tx) => {
+    const revisionRootId = await getRevisionRootId(
+      tx,
+      input.root,
+      input.companyId
+    );
+    if (!revisionRootId) return null;
+    const { rows } = await sql<{ revision: number }>`
+      UPDATE ${sql.table(METHOD_ROOT_TABLES[input.root.type].root)} SET revision = revision + 1
+      WHERE id = ${revisionRootId} AND "companyId" = ${input.companyId}
+      RETURNING revision`.execute(tx);
+    const revision = rows[0]!.revision;
+    await insertMethodRevision(tx, {
+      type: input.root.type,
+      revisionRootId,
+      revision,
+      baseRevision: revision - 1,
+      source: input.source,
+      message: input.message,
+      changes: [
+        {
+          ...input.summary,
+          ...(input.root.id !== revisionRootId && { methodId: input.root.id })
+        }
+      ],
+      idempotencyKey:
+        input.idempotencyKey ?? `${input.source}:${revisionRootId}:${revision}`,
+      userId: input.userId,
+      companyId: input.companyId
+    });
+    return revision;
+  });
+}
+
+/** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */
+export async function runMethodCommit(
+  ctx: ServiceContext,
+  root: MethodRoot,
+  input: {
+    baseRevision: number;
+    message: string;
+    changes: MethodChange[];
+    source: "Editor" | "API";
+    idempotencyKey?: string;
+  }
+) {
+  const result = await commitMethodChange(ctx.asSystem.pg, {
+    root,
+    baseRevision: input.baseRevision,
+    changes: input.changes,
+    message: input.message,
+    source: input.source,
+    idempotencyKey: input.idempotencyKey ?? `api:${nanoid()}`,
+    userId: ctx.auditUserId,
+    companyId: ctx.company.id
+  });
+  return methodCommitOutcome(ctx, result);
+}
+
+/** A commit's result as a service function returns it: the revision, or a refusal whose cause holds the details. */
+export function methodCommitOutcome(
+  ctx: ServiceContext,
+  result: MethodCommitResult
+) {
+  if (result.ok) return result;
+  switch (result.error) {
+    case "revision_conflict":
+      return ctx.error(
+        "conflict",
+        `The method changed since revision ${result.head - result.commits.length}: review the later commits`,
+        result
+      );
+    case "change_refused":
+      return ctx.error(
+        "rule",
+        result.refusals.map((r) => r.message).join("; "),
+        result
+      );
+    case "method_not_editable":
+      return ctx.error("rule", result.message, result);
+    case "not_found":
+      return ctx.error("notFound", "The method is not found", result);
   }
 }

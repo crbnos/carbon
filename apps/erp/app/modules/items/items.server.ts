@@ -78,6 +78,7 @@ import {
   itemSupersessionValidator,
   itemTrackingTypes,
   makeMethodVersionValidator,
+  methodChangeValidator,
   partFields,
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
@@ -7605,4 +7606,91 @@ export const getBuildableQuantity = defineServiceFn({
       );
     }
   }
+});
+
+const methodCommitFields = {
+  baseRevision: z.number().int().min(0),
+  message: z.string().trim().min(1).max(500),
+  changes: z.array(methodChangeValidator).min(1).max(2000),
+  source: z.enum(["Editor", "API"]).default("API"),
+  idempotencyKey: z.string().min(1).max(200).optional()
+};
+
+/**
+ * Commit a changeset to an item's make method
+ *
+ * @remarks
+ * Applies every change to a Draft make method version as one revision, or
+ * none. `baseRevision` is the revision the changes were made on: when another
+ * commit came first the call is refused as a conflict that names the later
+ * commits and the fields both changed. A refused change names its rule. The
+ * same `idempotencyKey` returns the first call's revision.
+ *
+ * @param makeMethodId - The Draft make method version
+ * @param baseRevision - The revision the changes were made on
+ * @param changes - Creates, updates, moves and deletes, by lineage id
+ * @param idempotencyKey - A key the caller chooses, to retry safely
+ *
+ * @mcp
+ */
+export const commitItemMethod = defineServiceFn({
+  input: z.object({ makeMethodId: z.string().min(1), ...methodCommitFields }),
+  permission: service.itemRule("Edit", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: (ctx, { makeMethodId, ...input }) =>
+    service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
+});
+
+/**
+ * Commit a changeset to a quote line's method
+ *
+ * @remarks
+ * Applies every change to one level of a Draft quote line's method as one
+ * revision, or none, with the conflict and refusal rules of
+ * `commitItemMethod`.
+ *
+ * @param quoteMakeMethodId - The quote make method the changes are on
+ * @param baseRevision - The quote line's method revision the changes were made on
+ *
+ * @mcp
+ */
+export const commitQuoteMethod = defineServiceFn({
+  input: z.object({
+    quoteMakeMethodId: z.string().min(1),
+    ...methodCommitFields
+  }),
+  permission: { "sales.quotes": "Edit" },
+  run: (ctx, { quoteMakeMethodId, ...input }) =>
+    service.runMethodCommit(
+      ctx,
+      { type: "quote", id: quoteMakeMethodId },
+      input
+    )
+});
+
+/**
+ * Commit a changeset to a job's method
+ *
+ * @remarks
+ * Applies every change to one level of an open job's method as one revision,
+ * or none, with the conflict and refusal rules of `commitItemMethod`. Work
+ * the floor recorded is refused: an operation with production, a step with
+ * results, an issued material.
+ *
+ * @param jobMakeMethodId - The job make method the changes are on
+ * @param baseRevision - The job's method revision the changes were made on
+ *
+ * @mcp
+ */
+export const commitJobMethod = defineServiceFn({
+  input: z.object({
+    jobMakeMethodId: z.string().min(1),
+    ...methodCommitFields
+  }),
+  permission: { "production.jobs": "Edit" },
+  run: (ctx, { jobMakeMethodId, ...input }) =>
+    service.runMethodCommit(ctx, { type: "job", id: jobMakeMethodId }, input)
 });
