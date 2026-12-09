@@ -1147,37 +1147,30 @@ export async function getJobProjects(
   return { data, error: null };
 }
 
-export async function getActiveJobCount(
-  client: SupabaseClient<Database>,
-  args: {
-    employeeId: string;
-    companyId: string;
-  }
-) {
-  return client.rpc("get_active_job_count", {
-    employee_id: args.employeeId,
-    company_id: args.companyId
-  });
-}
-
 /**
- * Whether the operator's own Setup or Labor time runs on any operation. A
- * failed read throws, so the caller decides; it is never read as "none".
+ * The shell's view of the operator's open time, from one read of their open
+ * events: how many operations they are on, and whether their own Setup or
+ * Labor time runs (what the idle check watches). Open events per operator are
+ * few, so the counting happens here rather than in a second query.
  */
-export async function hasOwnRunningTimer(
+export async function getOpenEventSummary(
   client: SupabaseClient<Database>,
-  args: { companyId: string; employeeId: string }
+  args: { employeeId: string; companyId: string }
 ) {
   const open = await client
     .from("productionEvent")
-    .select("id")
+    .select("jobOperationId, type")
     .eq("employeeId", args.employeeId)
     .eq("companyId", args.companyId)
-    .is("endTime", null)
-    .in("type", ["Setup", "Labor"])
-    .limit(1);
-  if (open.error) throw open.error;
-  return open.data.length > 0;
+    .is("endTime", null);
+  if (open.error) return { data: null, error: open.error };
+  return {
+    data: {
+      activeJobs: new Set(open.data.map((e) => e.jobOperationId)).size,
+      ownTimerRunning: open.data.some((e) => e.type !== "Machine")
+    },
+    error: null
+  };
 }
 
 export async function getCustomers(

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { RoundingMode, round } from "@carbon/database/precision";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { path } from "#/utils/path";
@@ -28,9 +27,8 @@ const HEARTBEAT_MS = 60_000;
  *
  * While the timer runs, input also sends a throttled heartbeat: the server
  * sweep ends the time of an operator whose screen went away without asking
- * (a closed tab, a sleeping tablet). The screen only asks; the server decides
- * what ends and when (`endIdleOperationTimers`), from how long the screen was
- * idle, so the time ends at the operator's last input.
+ * (a closed tab, a sleeping tablet). The screen only asks: the server ends
+ * the time at the operator's last heartbeat (`@carbon/database/idle-time`).
  */
 export function useIdleTimerCheck({
   timeoutMinutes,
@@ -64,16 +62,10 @@ export function useIdleTimerCheck({
   }, []);
 
   const stop = useCallback(() => {
-    const now = Date.now();
-    const idleSeconds = round(
-      (now - lastInputAt.current) / 1000,
-      0,
-      RoundingMode.Down
-    );
     // Not asked again while the stop is on its way.
-    lastInputAt.current = now;
+    lastInputAt.current = Date.now();
     close();
-    submit({ idleSeconds }, { method: "post", action: path.to.endIdleTimers });
+    submit({}, { method: "post", action: path.to.endIdleTimers });
   }, [close, submit]);
   // The ticker reads the latest `stop` without restarting the idle clock.
   const stopRef = useRef(stop);

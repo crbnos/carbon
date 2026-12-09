@@ -12,10 +12,10 @@ import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { endOperatorIdleTime } from "@carbon/database/idle-time";
 import { validationError, validator } from "@carbon/form";
 import {
   autoStartOperationTimer,
-  endIdleOperationTimers,
   endOperationTimer,
   startOperationTimer,
   type TimerDeps,
@@ -23,7 +23,6 @@ import {
 } from "@carbon/lib/production/timer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
-import { z } from "zod";
 import { productionEventValidator } from "#/services/models";
 import { postEndedProductionEvents } from "#/services/operations.service";
 import type { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
@@ -83,42 +82,42 @@ export async function autoStartTimerAction(
   );
 }
 
-const idleStopValidator = z.object({
-  idleSeconds: z.coerce.number().int().min(0)
-});
-
 /**
- * The operator did not answer "Are you still working?" (`IdleTimerCheck`):
- * end their own Setup and Labor time from their last input
- * (`endIdleOperationTimers`).
+ * The operator did not answer "Are you still working?", or said no
+ * (`IdleTimerCheck`): end their own Setup and Labor time when they were last
+ * seen (`endOperatorIdleTime`). The screen sends nothing to trust: the time
+ * comes from the server's own record of their activity. Repeating it ends
+ * nothing more.
  */
 export async function idleStopTimerAction(
-  deps: ProductionEventDeps,
+  deps: Pick<ProductionEventDeps, "client" | "db">,
   {
     request,
     companyId,
     userId
   }: { request: Request; companyId: string; userId: string }
 ) {
-  const parsed = idleStopValidator.safeParse(
-    Object.fromEntries(await request.formData())
-  );
-  if (!parsed.success) {
-    return data({ ended: 0 }, { status: 400 });
-  }
-  const ended = await endIdleOperationTimers(
-    timerDeps(deps, { companyId, userId }),
-    { companyId, userId, idleSeconds: parsed.data.idleSeconds }
-  );
-  if (!ended.ok) {
+  let ended: { id: string }[];
+  try {
+    ended = await endOperatorIdleTime(deps.db(), {
+      companyId,
+      employeeId: userId
+    });
+  } catch (cause) {
     return data(
       { ended: 0 },
-      await flash(request, error(ended.cause ?? null, ended.message))
+      await flash(request, error(cause, "Failed to stop your timer"))
     );
   }
-  if (ended.endedEventIds.length === 0) return data({ ended: 0 });
+  if (ended.length === 0) return data({ ended: 0 });
+  // Batch time posts when the batch completes: this skips it.
+  await postEndedProductionEvents(deps.client, {
+    companyId,
+    userId,
+    ids: ended.map((e) => e.id)
+  });
   return data(
-    { ended: ended.endedEventIds.length },
+    { ended: ended.length },
     await flash(request, success("Your timer was stopped while you were away"))
   );
 }

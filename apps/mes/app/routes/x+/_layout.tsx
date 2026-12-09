@@ -98,9 +98,8 @@ import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
-  getActiveJobCount,
   getLocationsByCompany,
-  hasOwnRunningTimer
+  getOpenEventSummary
 } from "#/services/operations.service";
 import { getOpenClockEntry } from "#/services/people.service";
 import { getOpenServiceJobsCount } from "#/services/service.service";
@@ -197,7 +196,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getActiveMaintenanceEventsCount(client, locationId),
     getStripeCustomerByCompanyId(companyId, userId),
     getLocationsByCompany(client, companyId),
-    getActiveJobCount(client, {
+    getOpenEventSummary(client, {
       employeeId: effectiveUserId,
       companyId
     }),
@@ -207,27 +206,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes"
       )
       .eq("id", companyId)
-      .single()
-      .then(async (settings) => ({
-        ...settings,
-        // Read only when the idle check is on: whether the operator's own
-        // Setup or Labor time runs anywhere, which the shell's idle check
-        // watches on every page.
-        idleTimerRunning: settings.data?.operationIdleTimeoutMinutes
-          ? // A failed read must not take down the shell: this screen
-            // skips the question, and the server sweep still ends the time.
-            await hasOwnRunningTimer(client, {
-              companyId,
-              employeeId: effectiveUserId
-            }).catch((error) => {
-              log.error("Failed to read the operator's running timer", {
-                companyId,
-                error
-              });
-              return false;
-            })
-          : false
-      })),
+      .single(),
     getOpenClockEntry(client, effectiveUserId, companyId),
     // Get employees at current location for console mode pin-in filtering
     consoleMode && locationId
@@ -269,6 +248,15 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // the ERP's /x routes (which would themselves bounce a no-company user,
     // i.e. a redirect loop).
     throw redirect(path.to.setupRequired);
+  }
+
+  // Shown as nothing open, and the idle check skips this screen; the idle
+  // sweep still ends abandoned time on the server.
+  if (activeEvents.error) {
+    log.error("Failed to read the operator's open events", {
+      companyId,
+      error: activeEvents.error
+    });
   }
 
   const locationEmployeeIds =
@@ -336,7 +324,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       expiresIn,
       expiresAt
     },
-    activeEvents: activeEvents.data ?? 0,
+    activeEvents: activeEvents.data?.activeJobs ?? 0,
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
@@ -363,7 +351,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // screen asks whether the operator is still working; null when it is off.
     idleCheck: {
       timeoutMinutes: companySettings.data?.operationIdleTimeoutMinutes ?? null,
-      running: companySettings.idleTimerRunning
+      running: activeEvents.data?.ownTimerRunning ?? false
     },
     user: user.data,
     itarCertification,

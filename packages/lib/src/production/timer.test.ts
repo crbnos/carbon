@@ -9,7 +9,6 @@
 import { describe, expect, it } from "vitest";
 import {
   autoStartOperationTimer,
-  endIdleOperationTimers,
   endOperationTimer,
   startOperationTimer,
   type TimerDeps
@@ -621,86 +620,5 @@ describe("autoStartOperationTimer", () => {
       category: "rule"
     });
     expect(fake.writes()).toEqual([]);
-  });
-});
-
-describe("endIdleOperationTimers", () => {
-  /** A Kysely update chain that records its `set` and `where`s. */
-  function fakeDb(ids: string[]) {
-    const seen: { set?: Record<string, unknown>; where: unknown[][] } = {
-      where: []
-    };
-    const eb = {
-      fn: (name: string, args: unknown[]) => ({ fn: name, args }),
-      ref: (column: string) => ({ ref: column }),
-      val: (value: unknown) => value
-    };
-    const chain = {
-      updateTable: () => chain,
-      set: (build: (e: typeof eb) => Record<string, unknown>) => {
-        seen.set = build(eb);
-        return chain;
-      },
-      where: (...args: unknown[]) => {
-        seen.where.push(args);
-        return chain;
-      },
-      returning: () => chain,
-      execute: async () => ids.map((id) => ({ id }))
-    };
-    return { db: () => chain as unknown as ReturnType<TimerDeps["db"]>, seen };
-  }
-
-  const settings = (minutes: number | null) =>
-    fakeClient({
-      companySettings: [{ id: "co", operationIdleTimeoutMinutes: minutes }]
-    });
-
-  it("refuses, and ends nothing, while the idle check is off", async () => {
-    const { db, seen } = fakeDb(["e1"]);
-    const posted: string[][] = [];
-    const ended = await endIdleOperationTimers(
-      {
-        serviceRole: settings(null).client,
-        db,
-        postEnded: async (ids) => {
-          posted.push(ids);
-        }
-      },
-      { companyId: "co", userId: "operator", idleSeconds: 600 }
-    );
-    expect(ended).toMatchObject({ ok: false, category: "rule" });
-    expect(seen.set).toBeUndefined();
-    expect(posted).toEqual([]);
-  });
-
-  it("ends the operator's Setup and Labor at their last input, capped at the timeout", async () => {
-    const { db, seen } = fakeDb(["e1", "e2"]);
-    const posted: string[][] = [];
-    const before = Date.now();
-    const ended = await endIdleOperationTimers(
-      {
-        serviceRole: settings(10).client,
-        db,
-        postEnded: async (ids) => {
-          posted.push(ids);
-        }
-      },
-      // A screen claiming a day idle takes back no more than 10 min + window.
-      { companyId: "co", userId: "operator", idleSeconds: 86_400 }
-    );
-    expect(ended).toEqual({ ok: true, endedEventIds: ["e1", "e2"] });
-    expect(posted).toEqual([["e1", "e2"]]);
-
-    const endTime = seen.set?.endTime as { fn: string; args: unknown[] };
-    expect(endTime.fn).toBe("greatest");
-    expect(endTime.args[0]).toEqual({ ref: "startTime" });
-    const endMs = Date.parse(endTime.args[1] as string);
-    expect(before - endMs).toBeLessThanOrEqual((10 * 60 + 120) * 1000);
-    expect(before - endMs).toBeGreaterThan((10 * 60 + 119) * 1000);
-
-    expect(seen.where).toContainEqual(["employeeId", "=", "operator"]);
-    expect(seen.where).toContainEqual(["endTime", "is", null]);
-    expect(seen.where).toContainEqual(["type", "in", ["Setup", "Labor"]]);
   });
 });
