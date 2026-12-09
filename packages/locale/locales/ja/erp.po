@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# 行} other {# 行}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, other {この処理の # 個のツールはステップに紐付いていないため、すべてのステップに表示されます。}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# 件の警告} other {# 件の警告}}"
 
@@ -3529,6 +3532,12 @@ msgstr "ペアを追加"
 msgid "Add Parameter"
 msgstr "パラメータを追加"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "パートナーを追加"
 
@@ -3699,6 +3708,9 @@ msgstr "POに追加"
 
 msgid "Add to stock for future use"
 msgstr "将来の使用のためにストックに追加"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "ツールを追加"
@@ -3922,6 +3934,9 @@ msgstr "すべての当局"
 
 msgid "All change requests"
 msgstr "すべての変更リクエスト"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "監査対象エンティティへのすべての変更が記録されています。"
@@ -11792,6 +11807,9 @@ msgstr "下書きは編集可能です。アクティブは使用中で変更に
 msgid "Draft Journal Entries"
 msgstr "下書き仕訳"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "下書きのみ"
 
@@ -11800,6 +11818,9 @@ msgstr "支払期日の仕入先請求書は毎日下書きで作成されます
 
 msgid "Draft Request"
 msgstr "下書きリクエスト"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "<0/>に下書きしました。それまで何も保存されません。"
@@ -17763,12 +17784,18 @@ msgstr "空欄のままにすると、設定 → 販売のチェックが使用�
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "空のままにするか、0を入力して、MRPが計画するすべてを表示します。"
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "このページを離れる"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "カスタムフィールド「{0}」を印刷するには、値を空のままにします。"
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "左側の項目"
@@ -19547,6 +19574,9 @@ msgstr "別の保管ユニットへ移動"
 msgid "Move to Group"
 msgstr "グループに移動"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "税コードに移動"
 
@@ -21064,6 +21094,9 @@ msgstr "オープン受注明細がありません"
 msgid "No open work has a target date."
 msgstr "オープン作業に目標日がありません"
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "工程なし"
 
@@ -21082,6 +21115,9 @@ msgstr "工程が選択されていません"
 
 msgid "No operations yet"
 msgstr "工程はまだありません"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "作業者がいません。"
@@ -23328,6 +23364,9 @@ msgstr "部品"
 
 msgid "Parts & items"
 msgstr "部品・品目"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "期日までに支払う未払残高の一部です。"
@@ -28100,6 +28139,9 @@ msgstr "ディメンション設定を保存"
 msgid "Save Draft"
 msgstr "下書きを保存"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "メソッドを保存"
 
@@ -28181,6 +28223,9 @@ msgstr "保存中 {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "現在のデータのコピーを保存中"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "この変更を保存すると計画オーダーが確定されます。その後MRPは数量と日付を維持し、不一致がある場合は計画アクションを発行します。確定を解除すると、オーダーはMRPに戻ります。"
@@ -29052,6 +29097,9 @@ msgstr "メール通知がオンになっている各受信者に送信されま
 
 msgid "Sent via Stripe"
 msgstr "Stripe経由で送信"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "採番"
@@ -32367,6 +32415,9 @@ msgstr "文書をダウンロードできませんでした。"
 msgid "The document could not be opened."
 msgstr "文書を開けませんでした。"
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "最も早い納期は{earliest}です。"
 
@@ -32911,6 +32962,9 @@ msgstr "部品は在庫に戻り、その原価は反対仕訳されます。"
 msgid "The part has a newer model than this instruction."
 msgstr "部品はこの指示よりも新しいモデルを持っています。"
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "必要な親が構築される場合、部品は独自のジョブとして製造されます。"
 
@@ -33275,6 +33329,9 @@ msgstr "すべてのプロジェクトおよび外注サービスオーダーが
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "シフトからのステーションの営業時間から、休日とステーションをオフラインにする保全を差し引いたもの。割当済みの人員の時間が下に表示されます。"
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "ステップの設定。この実行は、使用された値の記録より前のものです。"
@@ -35348,6 +35405,9 @@ msgstr "無題の図"
 msgid "Untitled line"
 msgstr "無題の行"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "無題のステップ"
 
@@ -37114,6 +37174,9 @@ msgstr "作業区"
 msgid "Work center (optional)"
 msgstr "作業区（オプション）"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} の作業区"
 
@@ -37440,6 +37503,9 @@ msgstr "あなたの招待は無効であるか、既に受け入れられてい
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "ここでのあなたの仕事：各行の実際のサンプルを確認してから、検証済みとしてマークしてください。基礎データが最初に読み込まれ、次にマスターレコード、その後カットオーバー時にオープントランザクションが読み込まれます。"
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "最新の変更は保存できませんでした。このページを離れてもよろしいですか？"

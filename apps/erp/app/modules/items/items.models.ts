@@ -13,6 +13,7 @@ import {
   methodOperationOrders,
   methodType,
   operationTypes,
+  procedureStepType,
   sourcingType,
   standardFactorType
 } from "../shared/shared.models";
@@ -1666,6 +1667,45 @@ export const methodCommitFieldsValidator = z.object({
   source: z.enum(["Editor", "API"]).default("API"),
   idempotencyKey: z.string().min(1).max(200).optional()
 });
+
+/** One row's fields in the method editor. Each field commits to the editor as it changes, so the form never submits. */
+export const methodRowFieldsValidator = z.looseObject({});
+
+/**
+ * The fields a new row needs before the method editor adds it: the planner's
+ * required fields, asked for up front so the user is never shown a refusal
+ * for a row they have only just added.
+ */
+export const methodNewRowValidators = {
+  operation: z.object({
+    processId: z.string().min(1, { message: "Process is required" }),
+    description: zfd.text(z.string().optional()),
+    operationType: z.enum(operationTypes, { error: "Type is required" })
+  }),
+  step: z.object({
+    name: z.string().trim().min(1, { message: "Name is required" }),
+    type: z.enum(procedureStepType, { error: "Type is required" })
+  }),
+  tool: z.object({
+    toolId: z.string().min(1, { message: "Tool is required" }),
+    quantity: zfd.numeric(z.number().min(0))
+  }),
+  parameter: z.object({
+    key: z.string().trim().min(1, { message: "Key is required" }),
+    value: z.string().trim().min(1, { message: "Value is required" })
+  }),
+  material: z.object({
+    itemId: z.string().min(1, { message: "Item is required" }),
+    itemType: z.enum(methodItemType, { error: "Item type is required" }),
+    methodType: z.enum(methodType, { error: "Method type is required" }),
+    quantity: zfd.numeric(z.number().min(0)),
+    unitOfMeasureCode: z
+      .string()
+      .min(1, { message: "Unit of Measure is required" })
+  })
+} as const;
+
+export type MethodNewRowEntity = keyof typeof methodNewRowValidators;
 
 export type MethodRoot = z.infer<typeof methodRootValidator>;
 export type MethodEntity = z.infer<typeof methodEntityValidator>;

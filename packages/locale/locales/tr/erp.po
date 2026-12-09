@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# satır} other {# satır}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {Bu operasyondaki # araç bir adıma bağlı değil, bu yüzden her adımda gösterilir.} other {Bu operasyondaki # araç bir adıma bağlı değil, bu yüzden her adımda gösterilir.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# uyarı} other {# uyarı}}"
 
@@ -3529,6 +3532,12 @@ msgstr "Ekle"
 msgid "Add Parameter"
 msgstr "Parametre Ekle"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "Ortak Ekle"
 
@@ -3699,6 +3708,9 @@ msgstr "Satınalma siparişine ekle"
 
 msgid "Add to stock for future use"
 msgstr "Gelecekteki kullanım için stoğa ekle"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "Araç ekle"
@@ -3922,6 +3934,9 @@ msgstr "Tüm otoriteler"
 
 msgid "All change requests"
 msgstr "Tüm değişiklik istekleri"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "Denetlenebilir varlıklardaki tüm değişiklikler kaydediliyor."
@@ -11792,6 +11807,9 @@ msgstr "Taslak düzenlenebilir; Aktif kullanımda ve değiştirmek için yeni bi
 msgid "Draft Journal Entries"
 msgstr "Taslak Muhasebe fişi girişleri"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "Yalnızca taslak"
 
@@ -11800,6 +11818,9 @@ msgstr "Vadesi gelen ödemeler için her gün Taslak alış faturaları oluştur
 
 msgid "Draft Request"
 msgstr "Taslak İstek"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "<0/> tarihinde taslak olarak hazırlandı. Bu zamana kadar hiçbir şey kaydedilmez."
@@ -17763,12 +17784,18 @@ msgstr "Ayarlar → Satış'taki kontrolü kullanmak için boş bırakın."
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "Tüm MRP planlarını görmek için boş bırakın veya 0 girin."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "Bu sayfadan ayrıl"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” özel alanını yazdırmak için Değer'i boş bırakın."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "Sol öğe"
@@ -19547,6 +19574,9 @@ msgstr "Başka bir depolama birimine taşı"
 msgid "Move to Group"
 msgstr "Gruba Taşı"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "Vergi Kodlarına Taşı"
 
@@ -21064,6 +21094,9 @@ msgstr "Açık satış sipariş satırı yok"
 msgid "No open work has a target date."
 msgstr "Hiçbir açık işin hedef tarihi yoktur."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "Operasyonlar yok"
 
@@ -21082,6 +21115,9 @@ msgstr "Seçilen operasyon yok"
 
 msgid "No operations yet"
 msgstr "Henüz operasyon yok"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "Hiç operatör yok."
@@ -23328,6 +23364,9 @@ msgstr "Parçalar"
 
 msgid "Parts & items"
 msgstr "Parçalar ve ürünler"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Ödenmemiş bakiyenin bir tarihe kadar ödenecek kısımları."
@@ -28100,6 +28139,9 @@ msgstr "Boyut ayarlarını kaydet"
 msgid "Save Draft"
 msgstr "Taslağı Kaydet"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "Yöntemi Kaydet"
 
@@ -28181,6 +28223,9 @@ msgstr "Kaydediliyor {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Mevcut verilerinizin bir kopyası kaydediliyor"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "Bu değişikliği kaydetmek planlanan siparişi kesinleştirir. Bundan sonra MRP miktarını ve tarihleri korur ve bunlarla uyuşmadığında bir planlama aksiyonu oluşturur. Kesinleştirmeyi kaldırmak siparişi MRP'ye geri verir."
@@ -29052,6 +29097,9 @@ msgstr "E-posta bildirimleri açık olan her alıcıya gönderilir."
 
 msgid "Sent via Stripe"
 msgstr "Stripe aracılığıyla gönderildi"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "Numaralandırma"
@@ -32367,6 +32415,9 @@ msgstr "Belge indirilemedi."
 msgid "The document could not be opened."
 msgstr "Belge açılamadı."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "En erken teslim tarihi {earliest}."
 
@@ -32911,6 +32962,9 @@ msgstr "Parça stoka geri döner ve maliyeti ters kayıt yapılır."
 msgid "The part has a newer model than this instruction."
 msgstr "Parçanın bu talimattan daha yeni bir modeli var."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "Parça, ihtiyacı olan üst öğe inşa edildiğinde kendi işi olarak üretilir."
 
@@ -33275,6 +33329,9 @@ msgstr "Her projenin ve hizmet emrinin kullandığı durumlar. Her grubun varsay
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "istasyonun vardiyalarından çalışma saatleri, eksi tatiller ve çevrimdışı olması gereken bakım. Atanan saatler (atadığınız personel) aşağıda gösterilir."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Adımın ayarları — bu çalıştırma, kullanılan değerleri kaydetmekten öncedir."
@@ -35348,6 +35405,9 @@ msgstr "Başlıksız Diyagram"
 msgid "Untitled line"
 msgstr "Başlıksız satır"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "Başlıksız Adım"
 
@@ -37114,6 +37174,9 @@ msgstr "İş Merkezi"
 msgid "Work center (optional)"
 msgstr "İş merkezi (isteğe bağlı)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} için iş merkezi"
 
@@ -37441,6 +37504,9 @@ msgstr "Davetiyeniz geçersiz veya zaten Kabul edilmiştir. Bu bir hata olduğun
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "Buradaki işiniz: her satırın gerçek bir örneğini kontrol edin, ardından doğrulanmış olarak işaretleyin. Temel veriler önce yüklenir, ardından ana kayıtlar, ardından kesme noktasında açık işlemler."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "Son değişiklikleriniz kaydedilemedi. Bu sayfadan çıkmak istediğinizden emin misiniz?"

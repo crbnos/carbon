@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# строка} few {# строки} many {# стр
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# инструмент этой операции не привязан к шагу, поэтому он показывается на каждом шаге.} few {# инструмента этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.} many {# инструментов этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.} other {# инструмента этой операции не привязаны к шагу, поэтому они показываются на каждом шаге.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# предупреждение} few {# предупреждения} many {# предупреждений} other {# предупреждения}}"
 
@@ -3529,6 +3532,12 @@ msgstr "Добавить пару"
 msgid "Add Parameter"
 msgstr "Добавить параметр"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "Добавить партнера"
 
@@ -3699,6 +3708,9 @@ msgstr "Добавить в заказ на закупку"
 
 msgid "Add to stock for future use"
 msgstr "Добавить в запас для будущего использования"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "Добавить инструменты"
@@ -3922,6 +3934,9 @@ msgstr "Все органы"
 
 msgid "All change requests"
 msgstr "Все запросы на изменение"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "Все изменения в аудируемых сущностях записываются."
@@ -11792,6 +11807,9 @@ msgstr "Черновик доступен для редактирования; �
 msgid "Draft Journal Entries"
 msgstr "Черновые операции"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "Только черновик"
 
@@ -11800,6 +11818,9 @@ msgstr "Ежедневно создаются черновики счетов-ф
 
 msgid "Draft Request"
 msgstr "Черновик запроса"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "Черновик создан <0/>. Пока ничего не сохранено."
@@ -17763,12 +17784,18 @@ msgstr "Оставьте пустым, чтобы использовать пр�
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "Оставьте пусто или введите 0, чтобы показать все, что планирует MRP."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "Покинуть эту страницу"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Оставьте поле «Значение» пустым, чтобы напечатать настраиваемое поле «{0}»."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "Левый элемент"
@@ -19547,6 +19574,9 @@ msgstr "Переместить в другую единицу хранения"
 msgid "Move to Group"
 msgstr "Переместить в группу"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "Переместить в коды налога"
 
@@ -21064,6 +21094,9 @@ msgstr "Нет открытых строк заказов покупателя"
 msgid "No open work has a target date."
 msgstr "Ни одна открытая работа не имеет целевой даты."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "Нет операций"
 
@@ -21082,6 +21115,9 @@ msgstr "Операции не выбраны"
 
 msgid "No operations yet"
 msgstr "Нет операций ещё"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "Нет операторов."
@@ -23328,6 +23364,9 @@ msgstr "Детали"
 
 msgid "Parts & items"
 msgstr "Детали и товары"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Части неоплаченного остатка, которые нужно оплатить к определённой дате."
@@ -28100,6 +28139,9 @@ msgstr "Сохранить настройки измерений"
 msgid "Save Draft"
 msgstr "Сохранить черновик"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "Сохранить метод"
 
@@ -28181,6 +28223,9 @@ msgstr "Сохранение {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Сохранение копии текущих данных"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "Сохранение этого изменения фиксирует плановый заказ. MRP затем сохраняет его количество и даты и создает действие по планированию, если они расходятся. Снятие фиксации возвращает заказ в MRP."
@@ -29052,6 +29097,9 @@ msgstr "Отправляется каждому получателю, у кот�
 
 msgid "Sent via Stripe"
 msgstr "Отправлено через Stripe"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "Нумерация"
@@ -32367,6 +32415,9 @@ msgstr "Не удалось скачать документ."
 msgid "The document could not be opened."
 msgstr "Не удалось открыть документ."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "Самая ранняя дата поставки: {earliest}."
 
@@ -32911,6 +32962,9 @@ msgstr "Деталь возвращается в запасы, и ее себе�
 msgid "The part has a newer model than this instruction."
 msgstr "Деталь имеет более новую модель, чем эта инструкция."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "Деталь производится как собственное задание, когда производится родитель, который ее нужен."
 
@@ -33275,6 +33329,9 @@ msgstr "Состояния, которые использует каждый п�
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "рабочие часы рабочего центра согласно его сменам, минус выходные и техническое обслуживание, которое временно отключает его. Укомплектованные часы (назначенные вами сотрудники) показаны ниже."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Настройки этого шага — этот запуск предшествует записи использованных им значений."
@@ -35348,6 +35405,9 @@ msgstr "Безымянная диаграмма"
 msgid "Untitled line"
 msgstr "Безымянная строка"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "Шаг без названия"
 
@@ -37114,6 +37174,9 @@ msgstr "Рабочий центр"
 msgid "Work center (optional)"
 msgstr "Рабочий центр (опционально)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "Рабочий центр для {deviceName}"
 
@@ -37440,6 +37503,9 @@ msgstr "Ваше приглашение недействительно или у
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "Ваша задача здесь: проверьте реальный образец каждой строки, затем отметьте её как проверенную. Данные фундамента загружаются первыми, затем основные записи, затем открытые транзакции при переходе."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "Ваши последние изменения не были сохранены. Вы уверены, что хотите покинуть эту страницу?"

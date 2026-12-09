@@ -83,7 +83,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 27: Points of use in scrap and MES
 - [x] Task 28: Issue fixes
 - [x] Task 29: Editor store — deviations: `applyChanges` runs the server's `planMethodChange` (moved with the pure engine to `items.utils.ts` in its own commit), so the working copy and its refusal hints are what the commit would write; `baseValuesFor` and `draftConflicts` find what changed under a resumed draft; `setHead` is `committed`, and `resolveConflict` clears one conflict
-- [ ] Task 30: Outline, detail panel and commands
+- [x] Task 30: Outline, detail panel and commands — deviations: rows open inline into their fields instead of a side detail panel (the centre pane is too narrow at 1024 px); the planner refuses a row missing a required field (`required_field`), and new rows are added through a dialog that asks for those fields; a step or part moves by drag or "Move to Operation" (multi-select, cut and paste left out); the leave guard asks only while the latest changes are not yet in the saved draft
 - [ ] Task 31: Review, conflicts and history panel
 - [ ] Task 32: Where-used matrix
 - [ ] Task 33: Wire the editor into item, quote and job routes; remove the old editor

@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# पंक्ति} other {# पंक्ति�
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {इस ऑपरेशन का # टूल किसी चरण से जुड़ा नहीं है, इसलिए यह हर चरण में दिखता है।} other {इस ऑपरेशन के # टूल किसी चरण से जुड़े नहीं हैं, इसलिए वे हर चरण में दिखते हैं।}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# चेतावनी} other {# चेतावनियाँ}}"
 
@@ -3529,6 +3532,12 @@ msgstr "जोड़ी जोड़ें"
 msgid "Add Parameter"
 msgstr "पैरामीटर जोड़ें"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "पार्टनर जोड़ें"
 
@@ -3699,6 +3708,9 @@ msgstr "PO में जोड़ें"
 
 msgid "Add to stock for future use"
 msgstr "भविष्य के उपयोग के लिए स्टॉक में जोड़ें"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "उपकरण जोड़ें"
@@ -3922,6 +3934,9 @@ msgstr "सभी प्राधिकरण"
 
 msgid "All change requests"
 msgstr "सभी परिवर्तन अनुरोध"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "सभी ऑडिट योग्य संस्थाओं में किए गए परिवर्तन रिकॉर्ड किए जा रहे हैं।"
@@ -11792,6 +11807,9 @@ msgstr "ड्राफ्ट संपादन योग्य है; सक�
 msgid "Draft Journal Entries"
 msgstr "ड्राफ्ट जर्नल प्रविष्टियाँ"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "केवल ड्राफ्ट"
 
@@ -11800,6 +11818,9 @@ msgstr "ड्राफ्ट क्रय चालान प्रतिदि
 
 msgid "Draft Request"
 msgstr "ड्राफ्ट अनुरोध"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "<0/> पर ड्राफ्ट किया गया। तब तक कुछ भी सेव नहीं होता।"
@@ -17763,12 +17784,18 @@ msgstr "सेटिंग्स → बिक्री की जाँच इ�
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "MRP द्वारा योजनाबद्ध सब कुछ दिखाने के लिए खाली छोड़ें, या 0 दर्ज करें।"
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "इस पृष्ठ को छोड़ें"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” कस्टम फ़ील्ड प्रिंट करने के लिए मान खाली छोड़ें।"
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "बाईं ओर की वस्तु"
@@ -19547,6 +19574,9 @@ msgstr "दूसरी भंडारण इकाई में स्था�
 msgid "Move to Group"
 msgstr "समूह में ले जाएँ"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "कर कोड में स्थानांतरित करें"
 
@@ -21064,6 +21094,9 @@ msgstr "कोई खुली विक्रय आदेश पंक्त�
 msgid "No open work has a target date."
 msgstr "कोई भी खुला काम लक्ष्य तारीख नहीं है।"
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "कोई ऑपरेशन नहीं"
 
@@ -21082,6 +21115,9 @@ msgstr "कोई ऑपरेशन चयनित नहीं"
 
 msgid "No operations yet"
 msgstr "अभी कोई ऑपरेशन नहीं है"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "कोई ऑपरेटर नहीं।"
@@ -23328,6 +23364,9 @@ msgstr "पार्ट्स"
 
 msgid "Parts & items"
 msgstr "पार्ट्स और आइटम्स"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "बकाया शेष राशि का वह हिस्सा जिसे किसी तारीख तक चुकाना है।"
@@ -28100,6 +28139,9 @@ msgstr "आयाम सेटिंग्स सहेजें"
 msgid "Save Draft"
 msgstr "ड्राफ्ट सहेजें"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "विधि सहेजें"
 
@@ -28181,6 +28223,9 @@ msgstr "सहेजा जा रहा है {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "आपके वर्तमान डेटा की प्रति सहेज रहे हैं"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "इस बदलाव को सहेजने पर योजनाबद्ध ऑर्डर पक्का हो जाता है। इसके बाद MRP उसकी मात्रा और तिथियाँ बनाए रखता है, और असहमति होने पर योजना कार्रवाई उठाता है। अनफ़र्म करने पर ऑर्डर वापस MRP के पास चला जाता है।"
@@ -29052,6 +29097,9 @@ msgstr "प्रत्येक प्राप्तकर्ता को भ
 
 msgid "Sent via Stripe"
 msgstr "Stripe के माध्यम से भेजा गया"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "अनुक्रम"
@@ -32367,6 +32415,9 @@ msgstr "दस्तावेज़ डाउनलोड नहीं किय
 msgid "The document could not be opened."
 msgstr "दस्तावेज़ खोला नहीं जा सका।"
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "सबसे जल्दी की डिलीवरी तिथि {earliest} है।"
 
@@ -32911,6 +32962,9 @@ msgstr "पार्ट इन्वेंटरी में वापस ज�
 msgid "The part has a newer model than this instruction."
 msgstr "पार्ट के पास इस निर्देशिका से एक नया मॉडल है।"
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "जब माता-पिता जो इसकी आवश्यकता है वह बनाया जाता है तब भाग अपनी स्वयं की नौकरी के रूप में निर्मित होता है।"
 
@@ -33275,6 +33329,9 @@ msgstr "प्रत्येक प्रोजेक्ट और सेवा
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "स्टेशन के शिफ्ट से काम के घंटे, छुट्टियों और रखरखाव को कम करें जो इसे ऑफलाइन ले जाता है। कर्मचारी घंटे (आपके द्वारा असाइन किए गए लोग) नीचे दिखाई देते हैं।"
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "चरण की सेटिंग — यह रन उन मानों को रिकॉर्ड करने से पहले का है जो इसने उपयोग किए।"
@@ -35348,6 +35405,9 @@ msgstr "बिना शीर्षक वाला आरेख"
 msgid "Untitled line"
 msgstr "बिना शीर्षक की पंक्ति"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "बिना शीर्षक वाला चरण"
 
@@ -37114,6 +37174,9 @@ msgstr "वर्क सेंटर"
 msgid "Work center (optional)"
 msgstr "वर्क सेंटर (वैकल्पिक)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} के लिए वर्क सेंटर"
 
@@ -37440,6 +37503,9 @@ msgstr "आपका निमंत्रण अमान्य है या �
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "आपका काम यहाँ है: प्रत्येक पंक्ति का एक वास्तविक नमूना जांचें, फिर इसे सत्यापित के रूप में चिह्नित करें। फाउंडेशन डेटा पहले लोड होता है, फिर मास्टर रिकॉर्ड, फिर कटओवर पर खुले लेनदेन।"
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "आपके नवीनतम परिवर्तन सहेजे नहीं जा सके। क्या आप निश्चित हैं कि आप इस पृष्ठ को छोड़ना चाहते हैं?"

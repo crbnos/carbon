@@ -425,6 +425,18 @@ export type MethodDocument = {
   kitContents: Map<string, Map<string, number>>;
 };
 
+/** A user's unsaved draft of one method, and who else is editing it. */
+export type MethodDraftState = {
+  draft: {
+    baseRevision: number;
+    changes: MethodChange[];
+    baseValues: Record<string, unknown>;
+    updatedAt: string;
+  } | null;
+  /** Other users with a draft of the method saved in the last 15 minutes. */
+  editors: { userId: string; name: string | null; updatedAt: string }[];
+};
+
 /** A method document as JSON carries it: its sets and maps as arrays and objects. */
 export type MethodDocumentJson = Omit<
   MethodDocument,
@@ -591,7 +603,8 @@ type MethodRefusalCode =
   | "recorded_step_moved"
   | "use_over_quantity"
   | "use_upstream"
-  | "use_not_in_kit";
+  | "use_not_in_kit"
+  | "required_field";
 
 export type MethodRefusal = {
   code: MethodRefusalCode;
@@ -738,6 +751,16 @@ export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "tags",
     "customFields"
   ]
+};
+
+/** The fields a row cannot be saved without: the table's NOT NULL columns with no default. */
+const REQUIRED_FIELDS: Record<MethodRowEntity, readonly string[]> = {
+  operation: ["processId"],
+  step: ["name", "type"],
+  slide: [],
+  parameter: ["key", "value"],
+  tool: ["toolId"],
+  material: ["itemId", "quantity", "unitOfMeasureCode"]
 };
 
 /** Fields only one root type's table has. */
@@ -899,6 +922,24 @@ export function planMethodChange(
       );
     }
     return unknown.length === 0;
+  };
+  // A create names every required field; an update may not empty one.
+  const complete = (
+    entity: MethodRowEntity,
+    fields: Record<string, unknown>,
+    key: string,
+    report: MethodEntity,
+    creating: boolean
+  ) => {
+    const missing = REQUIRED_FIELDS[entity].filter(
+      (f) =>
+        (creating || f in fields) &&
+        (fields[f] === undefined || fields[f] === null || fields[f] === "")
+    );
+    for (const field of missing) {
+      refuse("required_field", report, key, `${field} is required`);
+    }
+    return missing.length === 0;
   };
 
   // Deletes, with what goes with each row. Every removed row is one history entry.
@@ -1062,7 +1103,10 @@ export function planMethodChange(
         continue;
       }
       if (entity && change.entity !== "workInstruction") {
-        if (!editable(entity, change.fields, change.ref, change.entity))
+        if (
+          !editable(entity, change.fields, change.ref, change.entity) ||
+          !complete(entity, change.fields, change.ref, change.entity, true)
+        )
           continue;
         if (change.lineageId && lineage[entity].has(change.lineageId)) {
           refuse(
@@ -1228,7 +1272,16 @@ export function planMethodChange(
           );
           continue;
         }
-        if (!editable(entity, change.fields, change.lineageId, change.entity))
+        if (
+          !editable(entity, change.fields, change.lineageId, change.entity) ||
+          !complete(
+            entity,
+            change.fields,
+            change.lineageId,
+            change.entity,
+            false
+          )
+        )
           continue;
         const row = rows[entity].get(id)!;
         if (

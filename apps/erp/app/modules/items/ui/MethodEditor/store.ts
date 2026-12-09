@@ -14,7 +14,8 @@ import {
   type WorkingCopy
 } from "./apply-changes";
 
-export type DraftState = "idle" | "saving" | "saved" | "error";
+/** `pending`: changes wait for the draft save; `saved`: the server holds them. */
+export type DraftState = "idle" | "pending" | "saving" | "saved" | "error";
 
 export type MethodEditorState = {
   root: MethodRoot;
@@ -29,6 +30,8 @@ export type MethodEditorState = {
   selection: string[];
   conflicts: EditorConflict[];
   draftState: DraftState;
+  /** Moves when changes are taken back (undo, discard, rebase, commit), so open forms show the new values. */
+  resetKey: number;
   apply: (changes: MethodChange[]) => void;
   undo: () => void;
   discard: () => void;
@@ -37,6 +40,8 @@ export type MethodEditorState = {
   /** A commit saved the changes: they are now the head. */
   committed: (head: MethodDocument) => void;
   select: (keys: string[]) => void;
+  /** Saves a waiting draft now, before the page is left. */
+  flushDraft: () => Promise<void>;
   resolveConflict: (conflict: EditorConflict) => void;
 };
 
@@ -90,6 +95,7 @@ export function createMethodEditorStore({
     };
     const scheduleDraft = () => {
       clearTimeout(timer);
+      set({ draftState: "pending" });
       timer = setTimeout(saveDraft, DRAFT_DELAY_MS);
     };
     const withChanges = (
@@ -118,30 +124,54 @@ export function createMethodEditorStore({
           ? draftConflicts(head, baseValues)
           : [],
       draftState: "idle",
+      resetKey: 0,
 
       apply: (next) => {
         if (next.length === 0) return;
         const { changes, history, head, baseValues } = get();
-        withChanges([...changes, ...next], {
-          history: [...history, changes.length],
-          baseValues: baseValuesFor(head, baseValues, next)
-        });
+        const last = changes.at(-1);
+        const edit = next.length === 1 ? next[0]! : undefined;
+        // Typing in one row's fields is one edit, not one per field.
+        const merged =
+          edit?.op === "update" &&
+          last?.op === "update" &&
+          last.entity === edit.entity &&
+          last.lineageId === edit.lineageId
+            ? { ...last, fields: { ...last.fields, ...edit.fields } }
+            : undefined;
+        withChanges(
+          merged ? [...changes.slice(0, -1), merged] : [...changes, ...next],
+          {
+            history: merged ? history : [...history, changes.length],
+            baseValues: baseValuesFor(head, baseValues, next)
+          }
+        );
         scheduleDraft();
       },
       undo: () => {
         const { history, changes } = get();
         if (history.length === 0) return;
         withChanges(changes.slice(0, history.at(-1)), {
-          history: history.slice(0, -1)
+          history: history.slice(0, -1),
+          resetKey: get().resetKey + 1
         });
         scheduleDraft();
       },
       discard: () => {
-        withChanges([], { history: [], baseValues: {}, conflicts: [] });
+        withChanges([], {
+          history: [],
+          baseValues: {},
+          conflicts: [],
+          resetKey: get().resetKey + 1
+        });
         scheduleDraft();
       },
       rebase: (head, conflicts) => {
-        withChanges(get().changes, { head, conflicts });
+        withChanges(get().changes, {
+          head,
+          conflicts,
+          resetKey: get().resetKey + 1
+        });
         scheduleDraft();
       },
       committed: (head) => {
@@ -152,10 +182,16 @@ export function createMethodEditorStore({
           history: [],
           baseValues: {},
           conflicts: [],
-          draftState: "idle"
+          draftState: "idle",
+          resetKey: get().resetKey + 1
         });
       },
       select: (keys) => set({ selection: keys }),
+      flushDraft: async () => {
+        if (get().draftState !== "pending") return;
+        clearTimeout(timer);
+        await saveDraft();
+      },
       resolveConflict: (conflict) =>
         set({
           conflicts: get().conflicts.filter(

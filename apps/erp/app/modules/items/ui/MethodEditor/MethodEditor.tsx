@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  Button,
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle
+} from "@carbon/react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useMemo, useState } from "react";
+import { LuPlus, LuUndo2 } from "react-icons/lu";
+import { useBlocker } from "react-router";
+import type { MethodRoot } from "../../items.models";
+import {
+  type MethodDocumentJson,
+  type MethodDraftState,
+  methodDocumentFromJson
+} from "../../items.utils";
+import { AddRowDialog, type NewRowTarget } from "./AddRowDialog";
+import {
+  MethodEditorProvider,
+  useMethodEditor,
+  useMethodEditorApi
+} from "./context";
+import { MoveToOperationDialog } from "./MoveToOperationDialog";
+import { Outline } from "./Outline";
+import type { DraftState } from "./store";
+
+type MethodEditorProps = {
+  root: MethodRoot;
+  document: MethodDocumentJson;
+  draft: MethodDraftState["draft"];
+  /** A hint only: the commit refuses a method that does not take changes. */
+  isDisabled: boolean;
+  title: string;
+};
+
+/**
+ * The whole method in one place: edits gather as a private draft and are
+ * saved together, on review, as one commit.
+ */
+export function MethodEditor({
+  root,
+  document,
+  draft,
+  isDisabled,
+  title
+}: MethodEditorProps) {
+  const head = useMemo(() => methodDocumentFromJson(document), [document]);
+  return (
+    <MethodEditorProvider
+      key={`${root.type}:${root.id}`}
+      root={root}
+      head={head}
+      draft={draft}
+    >
+      <MethodEditorCard isDisabled={isDisabled} title={title} />
+    </MethodEditorProvider>
+  );
+}
+
+// Undo in a text field is the field's own.
+const outsideTextFields = (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement | null;
+  return !(
+    target?.isContentEditable ||
+    target?.tagName === "INPUT" ||
+    target?.tagName === "TEXTAREA"
+  );
+};
+
+function MethodEditorCard({
+  isDisabled,
+  title
+}: {
+  isDisabled: boolean;
+  title: string;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorApi();
+  const count = useMethodEditor((s) => s.changes.length);
+  const canUndo = useMethodEditor((s) => s.history.length > 0);
+  const draftState = useMethodEditor((s) => s.draftState);
+  const [adding, setAdding] = useState<NewRowTarget | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>
+            {count > 0 ? (
+              <>
+                <Plural
+                  value={count}
+                  one="# unsaved change"
+                  other="# unsaved changes"
+                />
+                <DraftStatus state={draftState} />
+              </>
+            ) : (
+              <Trans>All changes saved</Trans>
+            )}
+          </CardDescription>
+          <CardAction className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              leftIcon={<LuUndo2 />}
+              isDisabled={isDisabled || !canUndo}
+              shortcut="mod+z"
+              shortcutGuard={outsideTextFields}
+              onClick={() => store.getState().undo()}
+            >
+              <Trans>Undo</Trans>
+            </Button>
+            <Button
+              variant="secondary"
+              isDisabled={isDisabled || count === 0}
+              onClick={() => store.getState().discard()}
+            >
+              <Trans>Discard</Trans>
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<LuPlus />}
+              isDisabled={isDisabled}
+              onClick={() => setAdding({ entity: "operation" })}
+            >
+              <Trans>Add Operation</Trans>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          <Outline
+            isDisabled={isDisabled}
+            onAdd={setAdding}
+            onMoveToOperation={setMoving}
+          />
+          {!isDisabled && (
+            <Button
+              variant="ghost"
+              leftIcon={<LuPlus />}
+              className="mt-2"
+              onClick={() => setAdding({ entity: "material" })}
+            >
+              <Trans>Add Part to the Whole Method</Trans>
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+      <AddRowDialog target={adding} onClose={() => setAdding(null)} />
+      <MoveToOperationDialog rowKey={moving} onClose={() => setMoving(null)} />
+      <LeaveGuard />
+      <span className="sr-only" aria-live="polite">
+        {draftState === "error" ? t`The draft could not be saved` : ""}
+      </span>
+    </>
+  );
+}
+
+function DraftStatus({ state }: { state: DraftState }) {
+  switch (state) {
+    case "pending":
+    case "saving":
+      return (
+        <>
+          {" · "}
+          <Trans>Saving draft…</Trans>
+        </>
+      );
+    case "saved":
+      return (
+        <>
+          {" · "}
+          <Trans>Draft saved</Trans>
+        </>
+      );
+    case "error":
+      return (
+        <span className="text-red-600 dark:text-red-400">
+          {" · "}
+          <Trans>Draft not saved</Trans>
+        </span>
+      );
+    default:
+      return null;
+  }
+}
+
+/**
+ * Asks before leaving while the latest changes are not yet in the saved
+ * draft; once they are, leaving loses nothing and is not asked about.
+ */
+function LeaveGuard() {
+  const store = useMethodEditorApi();
+  const unsafe = useMethodEditor(
+    (s) => s.changes.length > 0 && s.draftState !== "saved"
+  );
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      unsafe && currentLocation.pathname !== nextLocation.pathname
+  );
+  const blocked = blocker.state === "blocked";
+  return (
+    <Modal
+      open={blocked}
+      onOpenChange={(open) => {
+        if (!open && blocked) blocker.reset();
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Leave the method?</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              Your latest changes are not in your draft yet. Save the draft to
+              keep them for later.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button
+            variant="secondary"
+            onClick={() => blocked && blocker.proceed()}
+          >
+            <Trans>Leave without saving</Trans>
+          </Button>
+          <Button
+            onClick={async () => {
+              await store.getState().flushDraft();
+              if (store.getState().draftState === "saved" && blocked) {
+                blocker.proceed();
+              }
+            }}
+          >
+            <Trans>Save draft and leave</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}

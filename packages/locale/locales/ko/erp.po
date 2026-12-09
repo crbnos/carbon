@@ -977,6 +977,9 @@ msgstr "{count, plural, one {#행} other {#행}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, other {이 작업의 도구 #개가 단계에 연결되어 있지 않아 모든 단계에 표시됩니다.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {경고 #건} other {경고 #건}}"
 
@@ -3529,6 +3532,12 @@ msgstr "쌍 추가"
 msgid "Add Parameter"
 msgstr "파라미터 추가"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "파트너 추가"
 
@@ -3699,6 +3708,9 @@ msgstr "발주서에 추가"
 
 msgid "Add to stock for future use"
 msgstr "향후 사용을 위해 재고에 추가"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "도구 추가"
@@ -3922,6 +3934,9 @@ msgstr "모든 세무 당국"
 
 msgid "All change requests"
 msgstr "모든 변경 요청"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "감사 대상 개체에 대한 모든 변경 사항이 기록되고 있습니다."
@@ -11792,6 +11807,9 @@ msgstr "초안은 수정 가능하고, 활성은 사용 중이므로 변경하�
 msgid "Draft Journal Entries"
 msgstr "초안 전표"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "초안만"
 
@@ -11800,6 +11818,9 @@ msgstr "매일 지불할 매입 송장 초안이 생성됩니다. 이를 사용�
 
 msgid "Draft Request"
 msgstr "초안 요청"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "<0/>에 초안으로 작성되었습니다. 그 전까지는 아무것도 저장되지 않습니다."
@@ -17763,12 +17784,18 @@ msgstr "설정 → 판매의 검사를 사용하려면 비워 두세요."
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "MRP가 계획한 모든 것을 표시하려면 공란으로 두거나 0을 입력하세요."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "이 페이지 나가기"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "“{0}” 사용자 정의 필드를 인쇄하려면 값을 비워 두세요."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "왼쪽 품목"
@@ -19547,6 +19574,9 @@ msgstr "다른 보관 단위로 이동"
 msgid "Move to Group"
 msgstr "그룹으로 이동"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "세금 코드로 이동"
 
@@ -21064,6 +21094,9 @@ msgstr "미결 수주 라인이 없습니다."
 msgid "No open work has a target date."
 msgstr "미결 작업에 대상 날짜가 없습니다."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "공정 없음"
 
@@ -21082,6 +21115,9 @@ msgstr "선택된 공정이 없습니다"
 
 msgid "No operations yet"
 msgstr "아직 공정이 없습니다."
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "작업자가 없습니다."
@@ -23328,6 +23364,9 @@ msgstr "부품"
 
 msgid "Parts & items"
 msgstr "부품 & 품목"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "기한별로 지급할 미지급 잔액의 일부입니다."
@@ -28100,6 +28139,9 @@ msgstr "차원 설정 저장"
 msgid "Save Draft"
 msgstr "초안 저장"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "저장 방법"
 
@@ -28181,6 +28223,9 @@ msgstr "저장 중 {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "현재 데이터의 사본 저장 중"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "이 변경을 저장하면 계획 주문이 확정됩니다. 이후 MRP는 수량과 날짜를 유지하며, 이에 동의하지 않으면 계획 조치를 발생시킵니다. 확정 해제하면 주문이 MRP로 돌아갑니다."
@@ -29052,6 +29097,9 @@ msgstr "이메일 알림이 켜져 있는 각 수신자에게 전송됩니다."
 
 msgid "Sent via Stripe"
 msgstr "Stripe를 통해 발송됨"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "채번 규칙"
@@ -32367,6 +32415,9 @@ msgstr "문서를 다운로드할 수 없습니다."
 msgid "The document could not be opened."
 msgstr "문서를 열 수 없습니다."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "가장 이른 납기일은 {earliest}입니다."
 
@@ -32911,6 +32962,9 @@ msgstr "부품이 재고로 반환되고 그 원가는 역분개됩니다."
 msgid "The part has a newer model than this instruction."
 msgstr "부품이 이 작업 지시보다 최신 모델입니다."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "상위 품목이 제작될 때 이 품목은 별도의 작업으로 제조됩니다."
 
@@ -33275,6 +33329,9 @@ msgstr "모든 프로젝트 및 서비스 주문이 사용하는 상태. 각 그
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "그 작업장의 교대조로부터의 근무 시간(휴일 및 오프라인으로 만드는 유지보수 제외). 배치된 인원 시간(할당한 사람들)이 아래에 표시됩니다."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "단계의 설정입니다 — 이 실행은 사용한 값을 기록하기 전의 것입니다."
@@ -35348,6 +35405,9 @@ msgstr "제목 없는 다이어그램"
 msgid "Untitled line"
 msgstr "제목 없는 라인"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "제목 없는 단계"
 
@@ -37114,6 +37174,9 @@ msgstr "작업장"
 msgid "Work center (optional)"
 msgstr "작업장 (선택사항)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} 작업장"
 
@@ -37440,6 +37503,9 @@ msgstr "초대가 유효하지 않거나 이미 수락되었습니다. 이것이
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "여기서 할 일: 각 행의 실제 샘플을 확인한 후 검증 완료로 표시하세요. 기초 데이터가 먼저 로드되고, 이어서 마스터 레코드, 전환 시점의 미결 거래 순으로 로드됩니다."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "최근 변경 사항을 저장할 수 없습니다. 이 페이지를 떠나시겠습니까?"

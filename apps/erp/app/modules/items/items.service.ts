@@ -193,6 +193,7 @@ import {
   type MethodRolloutJob,
   methodRolloutState,
   type MethodRootType,
+  type MethodDraftState,
   type MethodRow,
   type MethodRowEntity,
   type MethodSnapshot,
@@ -13955,18 +13956,6 @@ export function methodRootRule<const L extends GateLevel>(
     path: [["itemId", "item"]]
   });
 }
-
-/** A user's unsaved draft of one method, and who else is editing it. */
-export type MethodDraftState = {
-  draft: {
-    baseRevision: number;
-    changes: MethodChange[];
-    baseValues: Record<string, unknown>;
-    updatedAt: string;
-  } | null;
-  /** Other users with a draft of the method saved in the last 15 minutes. */
-  editors: { userId: string; name: string | null; updatedAt: string }[];
-};
 
 /**
  * Saves the user's draft of a method, replacing the one before. A draft is

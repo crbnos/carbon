@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# riga} other {# righe}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# utensile di questa operazione non è collegato a un passaggio, quindi viene mostrato in ogni passaggio.} other {# utensili di questa operazione non sono collegati a un passaggio, quindi vengono mostrati in ogni passaggio.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# avviso} other {# avvisi}}"
 
@@ -3529,6 +3532,12 @@ msgstr "Aggiungi Coppia"
 msgid "Add Parameter"
 msgstr "Aggiungi Parametro"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "Aggiungi Partner"
 
@@ -3699,6 +3708,9 @@ msgstr "Aggiungi a PO"
 
 msgid "Add to stock for future use"
 msgstr "Aggiungi alle scorte per uso futuro"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "Aggiungi strumenti"
@@ -3922,6 +3934,9 @@ msgstr "Tutte le autorità"
 
 msgid "All change requests"
 msgstr "Tutte le richieste di modifica"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "Tutte le modifiche alle entità controllabili vengono registrate."
@@ -11792,6 +11807,9 @@ msgstr "La bozza è modificabile; Attivo è in uso e richiede una nuova versione
 msgid "Draft Journal Entries"
 msgstr "Bozze di prima nota"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "Solo Bozza"
 
@@ -11800,6 +11818,9 @@ msgstr "Ogni giorno vengono create bozze di fatture di acquisto per i pagamenti 
 
 msgid "Draft Request"
 msgstr "Richiesta Bozza"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "Creata in bozza il <0/>. Fino ad allora non viene salvato nulla."
@@ -17763,12 +17784,18 @@ msgstr "Lascia vuoto per usare il controllo in Impostazioni → Vendite."
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "Lascia vuoto, oppure inserisci 0, per mostrare tutto quello che l'MRP pianifica."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "Lascia questa pagina"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Lascia vuoto Valore per stampare il campo personalizzato “{0}”."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "Elemento sinistro"
@@ -19547,6 +19574,9 @@ msgstr "Sposta in un'altra unità di stoccaggio"
 msgid "Move to Group"
 msgstr "Sposta in Gruppo"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "Vai ai codici fiscali"
 
@@ -21064,6 +21094,9 @@ msgstr "Nessuna riga di ordine di vendita aperta"
 msgid "No open work has a target date."
 msgstr "Nessun lavoro aperto ha una data target."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "Nessuna operazione"
 
@@ -21082,6 +21115,9 @@ msgstr "Nessuna operazione selezionata"
 
 msgid "No operations yet"
 msgstr "Nessuna operazione ancora"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "Nessun operatore."
@@ -23328,6 +23364,9 @@ msgstr "Componenti"
 
 msgid "Parts & items"
 msgstr "Componenti e articoli"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Quote del saldo aperto da pagare entro una data."
@@ -28100,6 +28139,9 @@ msgstr "Salva impostazioni dimensionali"
 msgid "Save Draft"
 msgstr "Salva bozza"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "Salva Metodo"
 
@@ -28181,6 +28223,9 @@ msgstr "Salvataggio {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Salvataggio di una copia dei dati attuali"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "Salvando questa modifica l'ordine pianificato viene confermato. MRP mantiene quindi quantità e date e genera un'azione di pianificazione quando non concorda. Annullare la conferma restituisce l'ordine a MRP."
@@ -29052,6 +29097,9 @@ msgstr "Inviato a ogni destinatario che ha le notifiche email attivate."
 
 msgid "Sent via Stripe"
 msgstr "Inviato tramite Stripe"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "Sequenza"
@@ -32367,6 +32415,9 @@ msgstr "Impossibile scaricare il documento."
 msgid "The document could not be opened."
 msgstr "Impossibile aprire il documento."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "La data di consegna più vicina è {earliest}."
 
@@ -32911,6 +32962,9 @@ msgstr "Il componente torna al magazzino e il suo costo è stornato."
 msgid "The part has a newer model than this instruction."
 msgstr "Il componente ha un modello più recente rispetto a questa istruzione."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "La parte viene fabbricata come suo proprio lavoro quando il genitore che la necessita è costruito."
 
@@ -33275,6 +33329,9 @@ msgstr "Gli stati che ogni progetto e ordine di servizio utilizza. L'impostazion
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "le ore di lavoro della stazione dai suoi turni, meno le festività e la manutenzione che la mette offline. Le ore presidiate (le persone che hai assegnato) vengono visualizzate sotto."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Le impostazioni del passaggio — questa esecuzione precede la registrazione dei valori che ha utilizzato."
@@ -35348,6 +35405,9 @@ msgstr "Diagramma senza titolo"
 msgid "Untitled line"
 msgstr "Riga senza titolo"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "Passo senza titolo"
 
@@ -37114,6 +37174,9 @@ msgstr "Centro di Lavoro"
 msgid "Work center (optional)"
 msgstr "Centro di lavoro (opzionale)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "Centro di lavoro per {deviceName}"
 
@@ -37442,6 +37505,9 @@ msgstr "Il tuo invito non è valido o è già stato accettato. Contatta il suppo
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "Il tuo compito qui: controlla un campione reale di ogni riga, quindi contrassegnala come convalidata. I dati di base vengono caricati per primi, poi i record master, quindi le transazioni aperte al cutover."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "Non è stato possibile salvare i tuoi ultimi cambiamenti. Sei sicuro di voler abbandonare questa pagina?"

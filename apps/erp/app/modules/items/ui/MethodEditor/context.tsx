@@ -15,7 +15,8 @@ const MethodEditorContext = createContext<StoreApi<MethodEditorState> | null>(
   null
 );
 
-function useMethodEditorStoreApi(): StoreApi<MethodEditorState> {
+/** The store itself, for a handler that reads state when it runs. */
+export function useMethodEditorApi(): StoreApi<MethodEditorState> {
   const store = useContext(MethodEditorContext);
   if (!store) {
     throw new Error(
@@ -28,7 +29,7 @@ function useMethodEditorStoreApi(): StoreApi<MethodEditorState> {
 export function useMethodEditor<T>(
   selector: (state: MethodEditorState) => T
 ): T {
-  return useStore(useMethodEditorStoreApi(), selector);
+  return useStore(useMethodEditorApi(), selector);
 }
 
 /** For a selector that builds a new array or object each call: compares element by element. */

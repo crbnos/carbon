@@ -68,14 +68,14 @@ describe("applyChanges", () => {
         op: "create",
         entity: "operation",
         ref: "op",
-        fields: { description: "Paint" }
+        fields: { description: "Paint", processId: "PAINT" }
       },
       {
         op: "create",
         entity: "step",
         ref: "step",
         parent: { ref: "op" },
-        fields: { name: "Mask" }
+        fields: { name: "Mask", type: "Task" }
       }
     ]);
     const operation = working.created.op!;

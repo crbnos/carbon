@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# Zeile} other {# Zeilen}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# Werkzeug dieser Operation ist keinem Schritt zugeordnet und wird daher bei jedem Schritt angezeigt.} other {# Werkzeuge dieser Operation sind keinem Schritt zugeordnet und werden daher bei jedem Schritt angezeigt.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# Warnung} other {# Warnungen}}"
 
@@ -3529,6 +3532,12 @@ msgstr "Paar hinzufügen"
 msgid "Add Parameter"
 msgstr "Parameter hinzufügen"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "Partner hinzufügen"
 
@@ -3699,6 +3708,9 @@ msgstr "Zu Bestellung hinzufügen"
 
 msgid "Add to stock for future use"
 msgstr "Zum Bestand hinzufügen zur zukünftigen Verwendung"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "Werkzeuge hinzufügen"
@@ -3922,6 +3934,9 @@ msgstr "Alle Behörden"
 
 msgid "All change requests"
 msgstr "Alle Änderungsanfragen"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "Alle Änderungen an prüfbaren Entitäten werden aufgezeichnet."
@@ -11792,6 +11807,9 @@ msgstr "Entwurf ist bearbeitbar; Aktiv ist in Verwendung und erfordert eine neue
 msgid "Draft Journal Entries"
 msgstr "Entwurfs-Buchungszeilen"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "Nur Entwurf"
 
@@ -11800,6 +11818,9 @@ msgstr "Täglich werden Entwürfe von Eingangsrechnungen für fällige Zahlungen
 
 msgid "Draft Request"
 msgstr "Anfrage im Entwurf"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "Als Entwurf angelegt am <0/>. Bis dahin wird nichts gespeichert."
@@ -17763,12 +17784,18 @@ msgstr "Leer lassen, um die Prüfung aus Einstellungen → Verkauf zu verwenden.
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "Leer lassen oder 0 eingeben, um alles anzuzeigen, das MRP plant."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "Diese Seite verlassen"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Lassen Sie Wert leer, um das benutzerdefinierte Feld „{0}“ zu drucken."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "Linkes Element"
@@ -19547,6 +19574,9 @@ msgstr "In eine andere Lagereinheit umlagern"
 msgid "Move to Group"
 msgstr "In Gruppe verschieben"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "Zu Steuercodes verschieben"
 
@@ -21064,6 +21094,9 @@ msgstr "Keine offenen Kundenauftragsposition"
 msgid "No open work has a target date."
 msgstr "Keine offene Arbeit hat ein Zieldatum."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "Keine Arbeitsgänge"
 
@@ -21082,6 +21115,9 @@ msgstr "Keine Arbeitsgänge ausgewählt"
 
 msgid "No operations yet"
 msgstr "Noch keine Arbeitsgänge"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "Keine Werker."
@@ -23328,6 +23364,9 @@ msgstr "Teile"
 
 msgid "Parts & items"
 msgstr "Teile & Artikel"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Teilbeträge des offenen Betrags, die bis zu einem Stichtag zu zahlen sind."
@@ -28100,6 +28139,9 @@ msgstr "Dimensionseinstellungen speichern"
 msgid "Save Draft"
 msgstr "Entwurf speichern"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "Methode speichern"
 
@@ -28181,6 +28223,9 @@ msgstr "Speichern {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Eine Kopie Ihrer aktuellen Daten wird gespeichert"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "Beim Speichern dieser Änderung wird der geplante Auftrag fixiert. MRP behält dann Menge und Termine bei und erzeugt eine Planungsaktion, wenn es abweicht. Die Fixierung aufheben gibt den Auftrag an MRP zurück."
@@ -29052,6 +29097,9 @@ msgstr "Versendet an jeden Empfänger, der E-Mail-Benachrichtigungen aktiviert h
 
 msgid "Sent via Stripe"
 msgstr "Über Stripe versandt"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "Nummernkreis"
@@ -32367,6 +32415,9 @@ msgstr "Das Dokument konnte nicht heruntergeladen werden."
 msgid "The document could not be opened."
 msgstr "Das Dokument konnte nicht geöffnet werden."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "Der früheste Liefertermin ist {earliest}."
 
@@ -32911,6 +32962,9 @@ msgstr "Der Teil wird an den Bestand zurückgegeben und seine Kosten werden stor
 msgid "The part has a newer model than this instruction."
 msgstr "Das Teil hat ein neueres Modell als diese Anleitung."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "Der Teil wird als eigener Auftrag hergestellt, wenn das Elternteil, das es benötigt, gebaut wird."
 
@@ -33275,6 +33329,9 @@ msgstr "Die Zustände, die jedes Projekt und jede Serviceauftrag verwendet. Der 
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "die Betriebsstunden der Station aus ihren Schichten, minus Feiertage und Instandhaltung, die sie offline nimmt. Die besetzten Stunden (die von Ihnen zugewiesenen Personen) werden darunter angezeigt."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Die Einstellungen des Schritts — diese Ausführung stammt von vor dem Aufzeichnen der verwendeten Werte."
@@ -35348,6 +35405,9 @@ msgstr "Unbenanntes Diagramm"
 msgid "Untitled line"
 msgstr "Unbenannte Zeile"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "Unbenannter Schritt"
 
@@ -37114,6 +37174,9 @@ msgstr "Arbeitsplatz"
 msgid "Work center (optional)"
 msgstr "Arbeitsplatz (optional)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "Arbeitsplatz für {deviceName}"
 
@@ -37440,6 +37503,9 @@ msgstr "Ihre Einladung ist ungültig oder wurde bereits angenommen. Bitte kontak
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "Ihre Aufgabe hier: Überprüfen Sie ein echtes Beispiel jeder Zeile und markieren Sie es dann als validiert. Grundlagendaten werden zuerst geladen, dann Masterdatensätze, dann offene Transaktionen beim Cutover."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "Ihre letzten Änderungen konnten nicht gespeichert werden. Sind Sie sicher, dass Sie diese Seite verlassen möchten?"

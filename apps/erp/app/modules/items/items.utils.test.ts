@@ -92,6 +92,29 @@ function plan(changes: MethodChange[], doc = methodDoc()) {
 }
 
 describe("planMethodChange", () => {
+  // A row without them fails its insert: the planner refuses it with a reason instead.
+  it("refuses a created row without a required field, and an update that empties one", () => {
+    const result = plan([
+      {
+        op: "create",
+        entity: "step",
+        ref: "a",
+        parent: { lineageId: "L-op10" },
+        fields: { name: "Grind" }
+      },
+      {
+        op: "update",
+        entity: "material",
+        lineageId: "L-p1",
+        fields: { itemId: "" }
+      }
+    ]);
+    expect(result.refusals.map((r) => [r.code, r.key, r.message])).toEqual([
+      ["required_field", "a", "type is required"],
+      ["required_field", "L-p1", "itemId is required"]
+    ]);
+  });
+
   // An upgrade creates a released row under its own lineage; a second row of it would split one step in two.
   it("refuses a created row whose lineage the method already has", () => {
     const result = plan([
@@ -101,7 +124,7 @@ describe("planMethodChange", () => {
         ref: "s-new",
         lineageId: "L-s1",
         parent: { lineageId: "L-op10" },
-        fields: { name: "Saw again" }
+        fields: { name: "Saw again", type: "Task" }
       }
     ]);
     expect(result.refusals.map((r) => r.code)).toEqual(["duplicate_ref"]);
@@ -185,7 +208,7 @@ describe("planMethodChange", () => {
         entity: "step",
         ref: "new-step",
         parent: { lineageId: "L-op10" },
-        fields: { name: "Mark", sortOrder: 1.5 }
+        fields: { name: "Mark", type: "Task", sortOrder: 1.5 }
       }
     ]);
     expect(result.rows.step.inserts).toEqual([
@@ -199,14 +222,14 @@ describe("planMethodChange", () => {
         op: "create",
         entity: "operation",
         ref: "new-op",
-        fields: { description: "Paint" }
+        fields: { description: "Paint", processId: "PAINT" }
       },
       {
         op: "create",
         entity: "step",
         ref: "new-step",
         parent: { ref: "new-op" },
-        fields: { name: "Mask" }
+        fields: { name: "Mask", type: "Task" }
       }
     ]);
     expect(result.refusals).toEqual([]);
@@ -215,6 +238,7 @@ describe("planMethodChange", () => {
         id: "mop_1",
         lineageId: "lin_2",
         description: "Paint",
+        processId: "PAINT",
         makeMethodId: "mm",
         order: 3
       }
@@ -224,6 +248,7 @@ describe("planMethodChange", () => {
         id: "mos_3",
         lineageId: "lin_4",
         name: "Mask",
+        type: "Task",
         operationId: "mop_1",
         sortOrder: 1
       }
@@ -651,7 +676,8 @@ describe("mergeMethodUpgrade", () => {
         lineageId: "L-s4",
         operationId: "op20",
         sortOrder: 2,
-        name: "Grind"
+        name: "Grind",
+        type: "Task"
       }
     ]);
     expect(merge(theirs)).toEqual({
@@ -662,7 +688,7 @@ describe("mergeMethodUpgrade", () => {
           ref: "step:L-s4",
           lineageId: "L-s4",
           parent: { lineageId: "L-op20" },
-          fields: { sortOrder: 2, name: "Grind" }
+          fields: { sortOrder: 2, name: "Grind", type: "Task" }
         }
       ],
       conflicts: []

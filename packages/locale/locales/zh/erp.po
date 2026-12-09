@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# 行} other {# 行}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, other {此操作中有 # 个工具未关联到步骤，因此会在每个步骤中显示。}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# 条警告} other {# 条警告}}"
 
@@ -3529,6 +3532,12 @@ msgstr "添加配对"
 msgid "Add Parameter"
 msgstr "添加参数"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "添加合作伙伴"
 
@@ -3699,6 +3708,9 @@ msgstr "添加到采购订单"
 
 msgid "Add to stock for future use"
 msgstr "添加到库存以供将来使用"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "添加工具"
@@ -3922,6 +3934,9 @@ msgstr "所有机构"
 
 msgid "All change requests"
 msgstr "所有变更请求"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "所有可审计实体的更改都正在被记录。"
@@ -11792,6 +11807,9 @@ msgstr "草稿可编辑；启用表示正在使用，需要新版本才能更改
 msgid "Draft Journal Entries"
 msgstr "草稿分录"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "仅限草稿"
 
@@ -11800,6 +11818,9 @@ msgstr "每天为到期付款创建草稿采购发票。使用此选项立即生
 
 msgid "Draft Request"
 msgstr "草稿请求"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "已于 <0/> 保存为草稿。在此之前不会保存任何内容。"
@@ -17763,12 +17784,18 @@ msgstr "留空以使用 设置 → 销售 中的检查。"
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "留空或输入 0 以显示 MRP 计划的所有内容。"
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "离开此页面"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "将值留空以打印“{0}”自定义字段。"
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "左项"
@@ -19547,6 +19574,9 @@ msgstr "移动到其他存储单元"
 msgid "Move to Group"
 msgstr "移动到组"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "转移到税码"
 
@@ -21064,6 +21094,9 @@ msgstr "没有未结销售订单行"
 msgid "No open work has a target date."
 msgstr "没有未结工作设置了目标日期。"
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "无工序"
 
@@ -21082,6 +21115,9 @@ msgstr "未选择操作"
 
 msgid "No operations yet"
 msgstr "暂无工序"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "没有操作员。"
@@ -23328,6 +23364,9 @@ msgstr "零件"
 
 msgid "Parts & items"
 msgstr "零件和物料"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "在某一日期前需支付的未付余额部分。"
@@ -28100,6 +28139,9 @@ msgstr "保存维度设置"
 msgid "Save Draft"
 msgstr "保存草稿"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "保存方法"
 
@@ -28181,6 +28223,9 @@ msgstr "正在保存 {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "正在保存您当前数据的副本"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "保存此更改将确认该计划订单。随后 MRP 保留其数量和日期，并在两者不一致时生成计划操作。取消确认将把该订单退回 MRP。"
@@ -29052,6 +29097,9 @@ msgstr "发送给打开了电子邮件通知的每个收件人。"
 
 msgid "Sent via Stripe"
 msgstr "已通过 Stripe 发送"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "编号规则"
@@ -32367,6 +32415,9 @@ msgstr "无法下载文档。"
 msgid "The document could not be opened."
 msgstr "无法打开文件。"
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "最早交货日期为 {earliest}。"
 
@@ -32911,6 +32962,9 @@ msgstr "零件返回库存，其成本已冲销。"
 msgid "The part has a newer model than this instruction."
 msgstr "该零件有比此说明更新的模型。"
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "当需要该零件的父级被构造时，该零件被制造为其自己的工作。"
 
@@ -33275,6 +33329,9 @@ msgstr "每个项目和服务订单使用的状态。每个组的默认值是新
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "该工作站从其班次的工作时间，减去使其脱机的假日和维护。配置的小时数（您分配的人员）显示在下方。"
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "步骤的设置 — 此运行早于记录其使用的值。"
@@ -35348,6 +35405,9 @@ msgstr "未命名图表"
 msgid "Untitled line"
 msgstr "未命名行"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "未命名步骤"
 
@@ -37114,6 +37174,9 @@ msgstr "工作中心"
 msgid "Work center (optional)"
 msgstr "工作中心（可选）"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} 的工作中心"
 
@@ -37441,6 +37504,9 @@ msgstr "您的邀请无效或已被接受。如果您认为这是错误，请联
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "你的工作是：检查每一行的真实样本，然后标记为已验证。基础数据首先加载，然后是主记录，最后是截止时的未结交易。"
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "您的最新更改未能保存。您确定要离开此页面吗？"

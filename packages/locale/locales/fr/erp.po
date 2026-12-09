@@ -977,6 +977,9 @@ msgstr "{count, plural, one {# ligne} other {# lignes}}"
 msgid "{count, plural, one {# tool on this operation is not linked to a step, so it shows on every step.} other {# tools on this operation are not linked to a step, so they show on every step.}}"
 msgstr "{count, plural, one {# outil de cette opération n'est lié à aucune étape, il s'affiche donc à chaque étape.} other {# outils de cette opération ne sont liés à aucune étape, ils s'affichent donc à chaque étape.}}"
 
+msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
+msgstr ""
+
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# avertissement} other {# avertissements}}"
 
@@ -3529,6 +3532,12 @@ msgstr "Ajouter une paire"
 msgid "Add Parameter"
 msgstr "Ajouter un paramètre"
 
+msgid "Add Part"
+msgstr ""
+
+msgid "Add Part to the Whole Method"
+msgstr ""
+
 msgid "Add Partner"
 msgstr "Ajouter un partenaire"
 
@@ -3699,6 +3708,9 @@ msgstr "Ajouter au BDC"
 
 msgid "Add to stock for future use"
 msgstr "Ajouter au stock pour utilisation future"
+
+msgid "Add Tool"
+msgstr ""
 
 msgid "Add tools"
 msgstr "Ajouter des outils"
@@ -3922,6 +3934,9 @@ msgstr "Toutes les autorités"
 
 msgid "All change requests"
 msgstr "Toutes les demandes de modification"
+
+msgid "All changes saved"
+msgstr ""
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "Tous les changements apportés aux entités vérifiables sont enregistrés."
@@ -11792,6 +11807,9 @@ msgstr "Le brouillon est modifiable ; Actif est utilisé et nécessite une nouve
 msgid "Draft Journal Entries"
 msgstr "Écritures de journal brouillon"
 
+msgid "Draft not saved"
+msgstr ""
+
 msgid "Draft only"
 msgstr "Brouillon uniquement"
 
@@ -11800,6 +11818,9 @@ msgstr "Des brouillons de factures d'achat sont créés chaque jour pour les pai
 
 msgid "Draft Request"
 msgstr "Demande en brouillon"
+
+msgid "Draft saved"
+msgstr ""
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "Créé en brouillon le <0/>. Rien n'est enregistré avant."
@@ -17763,12 +17784,18 @@ msgstr "Laissez vide pour utiliser la vérification de Paramètres → Ventes."
 msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "Laisser vide ou entrer 0 pour afficher tout ce que le MRP planifie."
 
+msgid "Leave the method?"
+msgstr ""
+
 msgid "Leave this page"
 msgstr "Quitter cette page"
 
 #. placeholder {0}: field.name
 msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "Laissez Valeur vide pour imprimer le champ personnalisé « {0} »."
+
+msgid "Leave without saving"
+msgstr ""
 
 msgid "Left item"
 msgstr "Élément de gauche"
@@ -19547,6 +19574,9 @@ msgstr "Déplacer vers une autre unité de stockage"
 msgid "Move to Group"
 msgstr "Déplacer vers le groupe"
 
+msgid "Move to Operation"
+msgstr ""
+
 msgid "Move to tax codes"
 msgstr "Déplacer vers les codes de taxe"
 
@@ -21064,6 +21094,9 @@ msgstr "Aucune ligne de commande client ouverte"
 msgid "No open work has a target date."
 msgstr "Aucun travail ouvert n'a de date cible."
 
+msgid "No operation (issued to the whole method)"
+msgstr ""
+
 msgid "No operations"
 msgstr "Aucune opération"
 
@@ -21082,6 +21115,9 @@ msgstr "Aucune opération sélectionnée"
 
 msgid "No operations yet"
 msgstr "Aucune opération pour le moment"
+
+msgid "No operations yet. Add one to start the method."
+msgstr ""
 
 msgid "No operators."
 msgstr "Aucun opérateur."
@@ -23328,6 +23364,9 @@ msgstr "Pièces"
 
 msgid "Parts & items"
 msgstr "Pièces & articles"
+
+msgid "Parts issued to the whole method"
+msgstr ""
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "Fractions du solde ouvert à payer à une date donnée."
@@ -28100,6 +28139,9 @@ msgstr "Enregistrer les paramètres d'axe analytique"
 msgid "Save Draft"
 msgstr "Enregistrer le brouillon"
 
+msgid "Save draft and leave"
+msgstr ""
+
 msgid "Save Method"
 msgstr "Enregistrer la méthode"
 
@@ -28181,6 +28223,9 @@ msgstr "Enregistrement {0}/{1}"
 
 msgid "Saving a copy of your current data"
 msgstr "Enregistrement d'une copie de vos données actuelles"
+
+msgid "Saving draft…"
+msgstr ""
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "Enregistrer cette modification fige l'ordre planifié. La MRP conserve alors sa quantité et ses dates, et crée une action de planification lorsqu'elle est en désaccord. Défiger rend l'ordre à la MRP."
@@ -29052,6 +29097,9 @@ msgstr "Envoyé à chaque destinataire qui a activé les notifications par email
 
 msgid "Sent via Stripe"
 msgstr "Envoyé via Stripe"
+
+msgid "Separate options with commas"
+msgstr ""
 
 msgid "Sequence"
 msgstr "Séquence"
@@ -32367,6 +32415,9 @@ msgstr "Le document n'a pas pu être téléchargé."
 msgid "The document could not be opened."
 msgstr "Le document n'a pas pu être ouvert."
 
+msgid "The draft could not be saved"
+msgstr ""
+
 msgid "The earliest delivery date is {earliest}."
 msgstr "La date de livraison la plus proche est {earliest}."
 
@@ -32911,6 +32962,9 @@ msgstr "La pièce retourne dans les stocks et son coût est extourné."
 msgid "The part has a newer model than this instruction."
 msgstr "La pièce a un modèle plus récent que cette instruction."
 
+msgid "The part is issued at the operation you choose."
+msgstr ""
+
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "La pièce est fabriquée comme son propre travail quand le parent qui en a besoin est construit."
 
@@ -33275,6 +33329,9 @@ msgstr "Les états que chaque projet et commande de prestation utilise. Le défa
 
 msgid "the station's working hours from its shifts, less holidays and maintenance that takes it offline. Staffed hours (the people you've assigned) show beneath."
 msgstr "les heures de travail de la station à partir de ses équipes, moins les congés et la maintenance qui la met hors ligne. Les heures de personnel (les personnes que vous avez assignées) s'affichent ci-dessous."
+
+msgid "The step takes its tools and its parts with it."
+msgstr ""
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "Les paramètres de l'étape — cette exécution est antérieure à l'enregistrement des valeurs qu'elle a utilisées."
@@ -35348,6 +35405,9 @@ msgstr "Diagramme sans titre"
 msgid "Untitled line"
 msgstr "Ligne sans titre"
 
+msgid "Untitled operation"
+msgstr ""
+
 msgid "Untitled step"
 msgstr "Étape sans titre"
 
@@ -37114,6 +37174,9 @@ msgstr "Poste de travail"
 msgid "Work center (optional)"
 msgstr "Poste de travail (optionnel)"
 
+msgid "Work Center and Time"
+msgstr ""
+
 msgid "Work center for {deviceName}"
 msgstr "Poste de travail pour {deviceName}"
 
@@ -37443,6 +37506,9 @@ msgstr "Votre invitation est invalide ou a déjà été acceptée. Veuillez cont
 
 msgid "Your job here: check a real sample of each row, then mark it validated. Foundation data loads first, then master records, then open transactions at cutover."
 msgstr "Votre travail ici : vérifiez un vrai échantillon de chaque ligne, puis marquez-le comme validé. Les données de base se chargent en premier, puis les enregistrements principaux, puis les transactions ouvertes au basculement."
+
+msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
+msgstr ""
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "Vos dernières modifications n'ont pas pu être enregistrées. Êtes-vous sûr de vouloir quitter cette page ?"
