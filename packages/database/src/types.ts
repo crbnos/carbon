@@ -48660,6 +48660,7 @@ export type Database = {
           employeeId: string;
           lastActiveAt: string;
         };
+        ComputedFields: never;
         Insert: {
           companyId: string;
           employeeId: string;
@@ -48670,7 +48671,71 @@ export type Database = {
           employeeId?: string;
           lastActiveAt?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
       };
       opportunity: {
         Row: {

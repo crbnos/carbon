@@ -9321,6 +9321,123 @@ export default {
         tags: ["eventSystemTrigger"]
       }
     },
+    "/operatorActivity": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/operatorActivity"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.operatorActivity"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.employeeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.operatorActivity.lastActiveAt"
+          },
+          {
+            $ref: "#/parameters/body.operatorActivity"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["operatorActivity"]
+      }
+    },
     "/jobOperationsWithDependencies": {
       get: {
         parameters: [
@@ -122913,6 +123030,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123290,6 +123410,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -123619,6 +123742,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.planReorderPointItemsFromStock"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.operationIdleTimeoutMinutes"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -149614,6 +149740,29 @@ export default {
         },
         systemTriggerName: {
           format: "name",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    operatorActivity: {
+      required: ["companyId", "employeeId", "lastActiveAt"],
+      properties: {
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        employeeId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        lastActiveAt: {
+          default: "now()",
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -204292,6 +204441,10 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        },
+        operationIdleTimeoutMinutes: {
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -209952,6 +210105,33 @@ export default {
     },
     "rowFilter.eventSystemTrigger.systemTriggerName": {
       name: "systemTriggerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.operatorActivity": {
+      name: "operatorActivity",
+      description: "operatorActivity",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/operatorActivity"
+      }
+    },
+    "rowFilter.operatorActivity.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.operatorActivity.employeeId": {
+      name: "employeeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.operatorActivity.lastActiveAt": {
+      name: "lastActiveAt",
       required: false,
       in: "query",
       type: "string"
@@ -270770,6 +270950,12 @@ export default {
     },
     "rowFilter.companySettings.planReorderPointItemsFromStock": {
       name: "planReorderPointItemsFromStock",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.operationIdleTimeoutMinutes": {
+      name: "operationIdleTimeoutMinutes",
       required: false,
       in: "query",
       type: "string"
