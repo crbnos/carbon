@@ -574,7 +574,6 @@ export default function ServiceJobRoute() {
         back={{ to: path.to.service, label: <Trans>Service</Trans> }}
         tabs={[
           { value: "work", label: <Trans>Work</Trans> },
-          { value: "notes", label: <Trans>Notes</Trans> },
           { value: "photos", label: <Trans>Photos</Trans> },
           { value: "details", label: <Trans>Details</Trans> }
         ]}
@@ -700,6 +699,14 @@ export default function ServiceJobRoute() {
             </WorkRecordSection>
           )}
 
+          {/* What was found, beside the problem it explains. */}
+          <ServiceJobNotesSection
+            jobId={job.id}
+            field="findings"
+            content={job.findings as JSONContent | null}
+            isLocked={isLocked}
+          />
+
           <RepairableSection
             jobId={job.id}
             repairable={job.repairable}
@@ -758,6 +765,13 @@ export default function ServiceJobRoute() {
               </WorkRecordList>
             </WorkRecordSection>
           )}
+
+          <ServiceJobNotesSection
+            jobId={job.id}
+            field="resolution"
+            content={job.resolution as JSONContent | null}
+            isLocked={isLocked}
+          />
         </WorkRecordPane>
 
         {/* Details: time, warranty, and history. */}
@@ -839,21 +853,6 @@ export default function ServiceJobRoute() {
               </WorkRecordList>
             </WorkRecordSection>
           )}
-        </WorkRecordPane>
-
-        <WorkRecordPane value="notes">
-          <ServiceJobNotesSection
-            jobId={job.id}
-            field="findings"
-            content={job.findings as JSONContent | null}
-            isLocked={isLocked}
-          />
-          <ServiceJobNotesSection
-            jobId={job.id}
-            field="resolution"
-            content={job.resolution as JSONContent | null}
-            isLocked={isLocked}
-          />
         </WorkRecordPane>
 
         <WorkRecordPane value="photos">

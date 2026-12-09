@@ -107,9 +107,9 @@ msgstr "{0} bakım ekranı"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} adet {1}"
 
@@ -326,6 +326,9 @@ msgstr "Lotu Kabul Et"
 msgid "Accept lot?"
 msgstr "Lotu kabul et?"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "Hesap"
 
@@ -524,6 +527,9 @@ msgstr "Bana Atananlar"
 msgid "Assignee"
 msgstr "Atanan"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "Dosya ekle"
 
@@ -718,6 +724,9 @@ msgstr "Grafik"
 msgid "Chart of {series}"
 msgstr "{series} grafiği"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "E-postanızı kontrol edin"
 
@@ -738,6 +747,9 @@ msgstr "Dosya seç"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon'un sizi nasıl ulaştığını seçin."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "Uygun veya Uygun değil seçin"
@@ -1180,6 +1192,9 @@ msgstr "Boş iş merkezleri"
 msgid "End Operations"
 msgstr "Operasyonları Sonlandır"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
 
@@ -1495,6 +1510,9 @@ msgstr "Eksik"
 
 msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} alanını artır"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "Ürünü İncele"
@@ -1856,6 +1874,9 @@ msgstr "Verilen Malzemeler"
 
 msgid "Maximum number of records reached"
 msgstr "Maksimum kayıt sayısına ulaşıldı"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "Mesaj"
@@ -2406,6 +2427,9 @@ msgstr "Stok tükendi"
 msgid "Output lot"
 msgstr "Çıktı Lotu"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "Genel sonuç"
 
@@ -2770,6 +2794,9 @@ msgstr "Kısmi Kaydı"
 msgid "Record sections"
 msgstr "Kayıt bölümleri"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "Bu adımı her iş emrinden kaydedin"
 
@@ -2951,6 +2978,9 @@ msgstr "İmza kaydedildi"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Kaydediliyor {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "Tarama"
@@ -3297,6 +3327,9 @@ msgstr "Outlook ile giriş yap"
 
 msgid "Sign in with Passkey"
 msgstr "Geçiş anahtarı ile oturum aç"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "Oturumu kapat"
@@ -3815,6 +3848,13 @@ msgstr "Yayımlanmamış seri/parti malzemeleri"
 
 msgid "Unit"
 msgstr "Adet"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "Bilinmeyen ölçüm aleti"

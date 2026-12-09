@@ -107,9 +107,9 @@ msgstr "{0} रखरखाव प्रदर्शन"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} में से {1}"
 
@@ -326,6 +326,9 @@ msgstr "लॉट स्वीकार करें"
 msgid "Accept lot?"
 msgstr "लॉट स्वीकार करें?"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "खाता"
 
@@ -524,6 +527,9 @@ msgstr "मुझे असाइन किया गया"
 msgid "Assignee"
 msgstr "असाइनी"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "फ़ाइल संलग्न करें"
 
@@ -718,6 +724,9 @@ msgstr "चार्ट"
 msgid "Chart of {series}"
 msgstr "{series} का चार्ट"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "अपना ईमेल जांचें"
 
@@ -738,6 +747,9 @@ msgstr "फ़ाइल चुनें"
 
 msgid "Choose how Carbon reaches you."
 msgstr "चुनें कि Carbon आपको कैसे पहुंचता है।"
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
@@ -1180,6 +1192,9 @@ msgstr "खाली वर्क सेंटर"
 msgid "End Operations"
 msgstr "ऑपरेशन समाप्त करें"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
 
@@ -1495,6 +1510,9 @@ msgstr "अधूरा"
 
 msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} बढ़ाएँ"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "आइटम का निरीक्षण करें"
@@ -1856,6 +1874,9 @@ msgstr "सामग्री जारी की गई"
 
 msgid "Maximum number of records reached"
 msgstr "रिकॉर्ड की अधिकतम संख्या तक पहुंच गई"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "संदेश"
@@ -2406,6 +2427,9 @@ msgstr "स्टॉक खत्म"
 msgid "Output lot"
 msgstr "आउटपुट लॉट"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "समग्र परिणाम"
 
@@ -2770,6 +2794,9 @@ msgstr "आंशिक रिकॉर्ड करें"
 msgid "Record sections"
 msgstr "रिकॉर्ड खंड"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "यह चरण प्रत्येक जॉब से दर्ज करें"
 
@@ -2951,6 +2978,9 @@ msgstr "हस्ताक्षर सहेजा गया"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "स्कैन करें"
@@ -3297,6 +3327,9 @@ msgstr "Outlook के साथ साइन इन करें"
 
 msgid "Sign in with Passkey"
 msgstr "पासकी के साथ साइन इन करें"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "साइन आउट करें"
@@ -3815,6 +3848,13 @@ msgstr "अजारी सीरीज़/बैच सामग्री"
 
 msgid "Unit"
 msgstr "इकाई"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "अज्ञात गेज"

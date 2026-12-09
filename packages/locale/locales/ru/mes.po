@@ -107,9 +107,9 @@ msgstr "Экран техобслуживания — {0}"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} из {1}"
 
@@ -326,6 +326,9 @@ msgstr "Принять партию"
 msgid "Accept lot?"
 msgstr "Принять партию?"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "Учетная запись"
 
@@ -524,6 +527,9 @@ msgstr "Назначенные мне"
 msgid "Assignee"
 msgstr "Исполнитель"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "Прикрепить файл"
 
@@ -718,6 +724,9 @@ msgstr "Диаграмма"
 msgid "Chart of {series}"
 msgstr "Диаграмма: {series}"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "Проверьте вашу электронную почту"
 
@@ -738,6 +747,9 @@ msgstr "Выбрать файл"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Выберите, как Carbon будет вас уведомлять."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "Выберите Годен или Не годен"
@@ -1180,6 +1192,9 @@ msgstr "Пустые рабочие центры"
 msgid "End Operations"
 msgstr "Завершить операции"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
 
@@ -1495,6 +1510,9 @@ msgstr "Не завершено"
 
 msgid "Increase {fieldLabel}"
 msgstr "Увеличить {fieldLabel}"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "Проверить элемент"
@@ -1856,6 +1874,9 @@ msgstr "Отпущенные материалы"
 
 msgid "Maximum number of records reached"
 msgstr "Достигнуто максимальное количество записей"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "Сообщение"
@@ -2406,6 +2427,9 @@ msgstr "Нет в наличии"
 msgid "Output lot"
 msgstr "Партия выпуска"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "Общий результат"
 
@@ -2770,6 +2794,9 @@ msgstr "Записать частичный результат"
 msgid "Record sections"
 msgstr "Разделы записи"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "Фиксировать этот шаг из каждого производственного заказа"
 
@@ -2951,6 +2978,9 @@ msgstr "Подпись сохранена"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "Сканировать"
@@ -3297,6 +3327,9 @@ msgstr "Войти через Outlook"
 
 msgid "Sign in with Passkey"
 msgstr "Войти с ключом доступа"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "Выход"
@@ -3815,6 +3848,13 @@ msgstr "Невыданные серийные/партионные матери�
 
 msgid "Unit"
 msgstr "Единица"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "Неизвестное средство измерения"

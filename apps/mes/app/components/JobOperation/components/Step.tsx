@@ -22,7 +22,6 @@ import {
   Checkbox,
   cn,
   generateHTML,
-  HStack,
   IconButton,
   ImageZoomViewer,
   Modal,
@@ -179,7 +178,6 @@ export function StepsListItem({
   activeStep,
   unitId,
   step,
-  compact = false,
   operationId,
   className,
   onRecord,
@@ -191,7 +189,6 @@ export function StepsListItem({
   /** The serial unit the record is for; the server keys the record by it. */
   unitId?: string;
   step: JobOperationStep;
-  compact?: boolean;
   // The step's 1-based position in the list, so its action buttons name it.
   stepNumber?: number;
   operationId?: string;
@@ -231,74 +228,47 @@ export function StepsListItem({
     <div
       ref={rowRef}
       data-recorded={!!record}
-      className={cn("border-b hover:bg-muted/30 p-6", className)}
+      className={cn("border-b px-4 py-3 hover:bg-muted/30 lg:px-6", className)}
     >
-      <div className="flex flex-1 justify-between items-center w-full gap-2">
-        <HStack spacing={4} className="w-2/3">
-          <HStack spacing={4} className="flex-1">
-            <div className="bg-muted border rounded-full flex items-center justify-center p-2">
-              <ProcedureStepTypeIcon type={type} />
-            </div>
-            <VStack spacing={0}>
-              <HStack>
-                <span className="text-foreground text-sm font-medium">
-                  {name}
-                </span>
-              </HStack>
-              {type === "Measurement" && (
-                <span className="text-xs text-muted-foreground">{limits}</span>
-              )}
-            </VStack>
-            {!compact && (
-              <PreviewStepRecord step={step} activeStep={activeStep} />
-            )}
-          </HStack>
-        </HStack>
-        <div className="flex items-center justify-end gap-2">
+      <div className="flex w-full items-center gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted">
+          <ProcedureStepTypeIcon type={type} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground">{name}</span>
+          {type === "Measurement" && (
+            <span className="text-xs text-muted-foreground">{limits}</span>
+          )}
+          {/* What was recorded, under the step it answers. */}
+          <PreviewStepRecord
+            step={step}
+            activeStep={activeStep}
+            className="min-w-0 text-left"
+          />
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-1.5">
           {record ? (
-            <div className="flex items-center gap-2">
-              {type !== "Task" &&
-                (compact ? (
-                  <IconButton
-                    aria-label={t`Update ${stepLabel}`}
-                    variant="secondary"
-                    size="lg"
-                    icon={<LuCircleCheck />}
-                    isDisabled={disabled || record?.createdBy !== user?.id}
-                    onClick={() => onRecord(step)}
-                    className={cn(
-                      "text-emerald-500",
-                      step.minValue !== null &&
-                        record?.numericValue != null &&
-                        record?.numericValue < step.minValue &&
-                        "text-red-500",
-                      step.maxValue !== null &&
-                        record?.numericValue != null &&
-                        record?.numericValue > step.maxValue &&
-                        "text-red-500"
-                    )}
-                  />
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    rightIcon={<LuCircleCheck />}
-                    isDisabled={disabled}
-                    onClick={() => onRecord(step)}
-                    aria-label={t`Update ${stepLabel}`}
-                  >
-                    <Trans>Update</Trans>
-                  </Button>
-                ))}
+            <>
+              {type !== "Task" && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  isDisabled={disabled || record?.createdBy !== user?.id}
+                  onClick={() => onRecord(step)}
+                  aria-label={t`Update ${stepLabel}`}
+                >
+                  <Trans>Update</Trans>
+                </Button>
+              )}
               <IconButton
                 aria-label={t`Delete ${stepLabel}`}
-                variant="secondary"
+                variant="ghost"
                 size="lg"
                 icon={<LuTrash />}
                 isDisabled={disabled || record?.createdBy !== user?.id}
                 onClick={() => onDelete(step)}
               />
-            </div>
+            </>
           ) : type === "Task" ? (
             <fetcher.Form method="post" action={path.to.record}>
               <input type="hidden" name="index" value={activeStep} />
@@ -306,49 +276,25 @@ export function StepsListItem({
                 <input type="hidden" name="trackedEntityId" value={unitId} />
               )}
               <input type="hidden" name="jobOperationStepId" value={step.id} />
-
               <input type="hidden" name="booleanValue" value="true" />
-              {compact ? (
-                <IconButton
-                  data-step-action
-                  aria-label={t`Record ${stepLabel}`}
-                  variant="secondary"
-                  size="lg"
-                  icon={<LuCircleCheck />}
-                  type="submit"
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={disabled || fetcher.state !== "idle"}
-                />
-              ) : (
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  size="lg"
-                  rightIcon={<LuCircleCheck />}
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={disabled || fetcher.state !== "idle"}
-                  data-step-action
-                  aria-label={t`Complete ${stepLabel}`}
-                >
-                  <Trans>Complete</Trans>
-                </Button>
-              )}
+              <Button
+                type="submit"
+                variant="secondary"
+                size="lg"
+                leftIcon={<LuCircleCheck />}
+                isLoading={fetcher.state !== "idle"}
+                isDisabled={disabled || fetcher.state !== "idle"}
+                data-step-action
+                aria-label={t`Complete ${stepLabel}`}
+              >
+                <Trans>Complete</Trans>
+              </Button>
             </fetcher.Form>
-          ) : compact ? (
-            <IconButton
-              data-step-action
-              aria-label={t`Record ${stepLabel}`}
-              variant="secondary"
-              size="lg"
-              icon={<LuCircleCheck />}
-              isDisabled={disabled}
-              onClick={() => onRecord(step)}
-            />
           ) : (
             <Button
               variant="secondary"
               size="lg"
-              rightIcon={<LuCircleCheck />}
+              leftIcon={<LuCircleCheck />}
               isDisabled={disabled}
               onClick={() => onRecord(step)}
               data-step-action
@@ -372,11 +318,14 @@ export function StepsListItem({
           )}
         </div>
       </div>
-      <StepMedia
-        description={description}
-        slides={step.jobOperationStepSlide ?? []}
-        showDescription={disclosure.isOpen && hasDescription}
-      />
+      {/* Indented under the name it explains. */}
+      <div className="pl-12">
+        <StepMedia
+          description={description}
+          slides={step.jobOperationStepSlide ?? []}
+          showDescription={disclosure.isOpen && hasDescription}
+        />
+      </div>
     </div>
   );
 }
@@ -471,7 +420,7 @@ export function StepMedia({
       )}
       {showDescription && (
         <div
-          className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+          className="mb-1 mt-2 max-w-[72ch] text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
           dangerouslySetInnerHTML={{
             __html: generateHTML(description as JSONContent)
           }}
@@ -543,10 +492,12 @@ function ItemsSummaryTable({ itemsIds }: { itemsIds: string[] }) {
 
 export function PreviewStepRecord({
   activeStep,
-  step
+  step,
+  className
 }: {
   activeStep: number;
   step: JobOperationStep;
+  className?: string;
 }) {
   const [employees] = usePeople();
   const numberFormatter = useNumberFormatter();
@@ -563,7 +514,9 @@ export function PreviewStepRecord({
   if (step.type === "Checkbox" && record?.booleanValue == null) return null;
 
   return (
-    <div className="min-w-[200px] truncate text-right font-medium">
+    <div
+      className={cn("min-w-[200px] truncate text-right font-medium", className)}
+    >
       {step.type === "Task" && (
         <span className="inline-flex items-center gap-1 text-sm text-emerald-500">
           <LuCircleCheck aria-hidden="true" />

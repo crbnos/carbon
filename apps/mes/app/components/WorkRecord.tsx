@@ -265,7 +265,9 @@ export function WorkRecordSection({
   return (
     <>
       <Separator />
-      <div className="flex flex-col gap-4 p-4 lg:p-6 w-full">
+      {/* Capped so prose and lists keep a readable line length on wide
+          screens. */}
+      <div className="flex w-full max-w-4xl flex-col gap-4 p-4 lg:p-6">
         <HStack className="justify-between w-full">
           <Heading size="h3">{title}</Heading>
           {action}

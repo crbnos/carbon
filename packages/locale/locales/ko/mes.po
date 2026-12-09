@@ -107,9 +107,9 @@ msgstr "{0} 유지보수 화면"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{1} 중 {0}"
 
@@ -326,6 +326,9 @@ msgstr "로트 수락"
 msgid "Accept lot?"
 msgstr "로트를 수락하시겠습니까?"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "계정"
 
@@ -524,6 +527,9 @@ msgstr "나에게 배정됨"
 msgid "Assignee"
 msgstr "담당자"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "파일 첨부"
 
@@ -718,6 +724,9 @@ msgstr "차트"
 msgid "Chart of {series}"
 msgstr "{series} 차트"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "이메일을 확인하세요"
 
@@ -738,6 +747,9 @@ msgstr "파일 선택"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon과의 소통 방식을 선택하세요."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "합격 또는 불합격 선택"
@@ -1180,6 +1192,9 @@ msgstr "빈 작업장"
 msgid "End Operations"
 msgstr "공정작업 종료"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
@@ -1495,6 +1510,9 @@ msgstr "미완료"
 
 msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} 증가"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "항목 검사"
@@ -1856,6 +1874,9 @@ msgstr "발급된 자재"
 
 msgid "Maximum number of records reached"
 msgstr "최대 레코드 수에 도달했습니다"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "메시지"
@@ -2406,6 +2427,9 @@ msgstr "재고 없음"
 msgid "Output lot"
 msgstr "출력 로트"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "전체 결과"
 
@@ -2770,6 +2794,9 @@ msgstr "부분 기록"
 msgid "Record sections"
 msgstr "레코드 구간"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "각 작업 지시에서 이 단계를 기록"
 
@@ -2951,6 +2978,9 @@ msgstr "서명 저장됨"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "저장 중 {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "스캔"
@@ -3297,6 +3327,9 @@ msgstr "Outlook으로 로그인"
 
 msgid "Sign in with Passkey"
 msgstr "패스키로 로그인"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "로그아웃"
@@ -3815,6 +3848,13 @@ msgstr "출고되지 않은 일련번호/배치 자재"
 
 msgid "Unit"
 msgstr "개"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "알 수 없는 계측기"

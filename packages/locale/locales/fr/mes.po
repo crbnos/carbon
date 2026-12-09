@@ -107,9 +107,9 @@ msgstr "Affichage de la maintenance de {0}"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} sur {1}"
 
@@ -326,6 +326,9 @@ msgstr "Accepter lot"
 msgid "Accept lot?"
 msgstr "Accepter lot ?"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "Compte"
 
@@ -524,6 +527,9 @@ msgstr "Assigné à moi"
 msgid "Assignee"
 msgstr "Assigné à"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "Joindre un fichier"
 
@@ -718,6 +724,9 @@ msgstr "Graphique"
 msgid "Chart of {series}"
 msgstr "Graphique de {series}"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "Vérifiez votre e-mail"
 
@@ -738,6 +747,9 @@ msgstr "Choisir un fichier"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Choisissez comment Carbon vous contacte."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "Choisir Conforme ou Non conforme"
@@ -1180,6 +1192,9 @@ msgstr "Postes de travail vides"
 msgid "End Operations"
 msgstr "Arrêter les opérations"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Entrez la valeur de chaque ordre de fabrication, ou remplissez tous les ordres à la fois à partir de la première ligne. Les lignes vides sont ignorées."
 
@@ -1495,6 +1510,9 @@ msgstr "Incomplet"
 
 msgid "Increase {fieldLabel}"
 msgstr "Augmenter {fieldLabel}"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "Inspecter l'article"
@@ -1856,6 +1874,9 @@ msgstr "Matières émises"
 
 msgid "Maximum number of records reached"
 msgstr "Nombre maximum d'enregistrements atteint"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "Message"
@@ -2406,6 +2427,9 @@ msgstr "Rupture de stock"
 msgid "Output lot"
 msgstr "Lot de sortie"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "Résultat global"
 
@@ -2770,6 +2794,9 @@ msgstr "Enregistrer partiellement"
 msgid "Record sections"
 msgstr "Sections de l'enregistrement"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "Enregistrer cette étape depuis chaque ordre de fabrication"
 
@@ -2951,6 +2978,9 @@ msgstr "Signature enregistrée"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Enregistrement {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "Scanner"
@@ -3297,6 +3327,9 @@ msgstr "Se connecter avec Outlook"
 
 msgid "Sign in with Passkey"
 msgstr "Se connecter avec une clé d'accès"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "Se déconnecter"
@@ -3815,6 +3848,13 @@ msgstr "Matériaux série/lot non distribués"
 
 msgid "Unit"
 msgstr "Unité"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "Instrument de mesure inconnu"

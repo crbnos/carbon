@@ -75,8 +75,12 @@ export function InspectionLotHeader({
       subtitle={joinDetails(itemLabel, detail)}
       badges={
         <>
-          {/* The lot's status never gives way to the actions. */}
-          <Badge variant={lot.statusVariant} className="shrink-0">
+          {/* Below lg the status moves to the progress strip, so the lot
+              number keeps its room beside the labeled actions. */}
+          <Badge
+            variant={lot.statusVariant}
+            className="hidden shrink-0 lg:inline-flex"
+          >
             {lot.statusLabel}
           </Badge>
           {badge}
@@ -115,8 +119,8 @@ export function InspectionLotMetaBar({
   const { t } = useLingui();
   const size = Math.max(1, inspection.sampleSize);
   return (
-    <div className="flex min-h-11 shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-1.5 lg:px-5">
-      <Badge variant={lot.statusVariant} className="shrink-0 md:hidden">
+    <div className="flex min-h-11 shrink-0 items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-1.5 max-md:flex-wrap lg:px-5">
+      <Badge variant={lot.statusVariant} className="shrink-0 lg:hidden">
         {lot.statusLabel}
       </Badge>
       {badges}
@@ -149,6 +153,18 @@ export function InspectionLotMetaBar({
           </span>
         )}
       </div>
+      {/* Why Accept is off, where it can be read on a touch screen. */}
+      {!lot.isLocked && !lot.canAccept ? (
+        <span className="min-w-0 truncate text-sm text-muted-foreground max-md:basis-full max-md:order-last">
+          {lot.failedStatistically ? (
+            <Trans>Over the reject limit: this lot can only be rejected.</Trans>
+          ) : lot.gridBusy ? (
+            <Trans>Saving readings…</Trans>
+          ) : (
+            <Trans>Accept unlocks when every sample is recorded in spec.</Trans>
+          )}
+        </span>
+      ) : null}
       {children}
       <div className="flex-1" />
       <Popover>

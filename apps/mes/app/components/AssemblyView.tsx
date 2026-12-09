@@ -586,6 +586,18 @@ export function AssemblyView({
   const origin = useOrigin();
   // Which main panel is shown: the assembly details, the 3D model, or chat.
   const [tab, setTab] = useState<"details" | "model" | "chat">("details");
+  // What the step asks of the operator, not its field type. A plain task
+  // needs no label: its Record button says it.
+  const stepActionLabels: Record<string, string | undefined> = {
+    Value: t`Enter a value`,
+    Measurement: t`Measure`,
+    Checkbox: t`Check off`,
+    Timestamp: t`Record the time`,
+    Person: t`Sign off`,
+    List: t`Choose one`,
+    File: t`Attach a file`,
+    Inspection: t`Inspect`
+  };
   const notes = useOperationNotes(operation?.id);
   useAutoStartTimer(operationId, events.length === 0);
 
@@ -2038,13 +2050,13 @@ export function AssemblyView({
         back={origin}
         timers={headerTimers}
       >
-        {moreActions}
         <MesHeaderAction
           icon={<LuTriangleAlert />}
           onClick={openSheet("problem")}
         >
           <Trans>Report problem</Trans>
         </MesHeaderAction>
+        {moreActions}
         {canPickUnit ? (
           <MesHeaderAction
             tone="primary"
@@ -2290,30 +2302,32 @@ export function AssemblyView({
           <div
             role="group"
             aria-label={t`Assembly view`}
-            className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5 max-md:gap-5 max-md:px-4 max-md:py-0 max-md:[&>*]:flex-1"
+            className="flex shrink-0 items-center border-b border-border px-3 py-1.5 max-md:gap-5 max-md:px-4 max-md:py-0 max-md:[&>*]:flex-1"
           >
-            <TabButton
-              active={tab === "details"}
-              onClick={() => setTab("details")}
-            >
-              <Trans>Details</Trans>
-            </TabButton>
-            {modelPath ? (
+            <div className="flex items-center gap-0.5 rounded-lg bg-muted p-1 max-md:contents">
               <TabButton
-                active={tab === "model"}
-                onClick={() => setTab("model")}
+                active={tab === "details"}
+                onClick={() => setTab("details")}
               >
-                <Trans>Model</Trans>
+                <Trans>Instructions</Trans>
               </TabButton>
-            ) : null}
-            <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
-              <span className="flex items-center gap-1.5">
-                <Trans>Notes</Trans>
-                {notes.messages.length > 0 && (
-                  <Count count={notes.messages.length} />
-                )}
-              </span>
-            </TabButton>
+              {modelPath ? (
+                <TabButton
+                  active={tab === "model"}
+                  onClick={() => setTab("model")}
+                >
+                  <Trans>Model</Trans>
+                </TabButton>
+              ) : null}
+              <TabButton active={tab === "chat"} onClick={() => setTab("chat")}>
+                <span className="flex items-center gap-1.5">
+                  <Trans>Notes</Trans>
+                  {notes.messages.length > 0 && (
+                    <Count count={notes.messages.length} />
+                  )}
+                </span>
+              </TabButton>
+            </div>
           </div>
 
           {tab === "model" && modelPath ? (
@@ -2344,7 +2358,7 @@ export function AssemblyView({
                   assemblyPlayback ? (
                     // Animated instruction playback pinned to the operator's current
                     // step. The player owns orbit/zoom; replay via the step's motion.
-                    <div className="relative mx-auto h-[55vh] max-h-[65vh] w-full overflow-hidden rounded-lg border border-border bg-muted/40">
+                    <div className="relative mx-auto h-[40vh] max-h-[480px] min-h-[200px] w-full overflow-hidden rounded-lg border border-border bg-muted/40 max-md:h-[30vh]">
                       <ClientOnly
                         fallback={
                           <div className="flex h-full w-full items-center justify-center">
@@ -2378,7 +2392,7 @@ export function AssemblyView({
                     // 3D model slide: the interactive viewer replaces the picture. The
                     // viewer has its own orbit/zoom controls, so no fullscreen overlay
                     // button and no annotation pins (pins are image-only).
-                    <div className="relative mx-auto h-[55vh] max-h-[65vh] w-full overflow-hidden rounded-lg border border-border bg-muted/40">
+                    <div className="relative mx-auto h-[40vh] max-h-[480px] min-h-[200px] w-full overflow-hidden rounded-lg border border-border bg-muted/40 max-md:h-[30vh]">
                       {selectedModelUrl ? (
                         <ModelPreview
                           key={`slide-model-${selectedModelUrl}`}
@@ -2410,7 +2424,7 @@ export function AssemblyView({
                       <img
                         src={mainImage}
                         alt="Assembly reference"
-                        className="block h-auto max-h-[65vh] w-full object-contain"
+                        className="block h-auto max-h-[min(40vh,480px)] w-full object-contain max-md:max-h-[30vh]"
                       />
                       {showPins && (
                         <SlidePins
@@ -2532,9 +2546,9 @@ export function AssemblyView({
                         ) : (
                           <Badge variant="green">Done</Badge>
                         ))}
-                      {step.type ? (
+                      {stepActionLabels[step.type ?? "Task"] ? (
                         <Badge variant="secondary" className="normal-case">
-                          {step.type}
+                          {stepActionLabels[step.type ?? "Task"]}
                         </Badge>
                       ) : null}
                       {/* The recorded value is shown here, where it has room
@@ -3925,10 +3939,10 @@ function TabButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+        "h-8 rounded-md px-3 text-sm font-medium transition-colors",
         "max-md:min-h-11 max-md:min-w-11 max-md:rounded-none max-md:border-b-2 max-md:border-transparent max-md:px-0 max-md:text-[0.9375rem]",
         active
-          ? "bg-foreground text-background max-md:border-foreground max-md:bg-transparent max-md:text-foreground"
+          ? "bg-background text-foreground shadow-sm max-md:border-foreground max-md:bg-transparent max-md:shadow-none"
           : "text-muted-foreground hover:bg-muted hover:text-foreground max-md:hover:bg-transparent"
       )}
     >

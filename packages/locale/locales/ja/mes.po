@@ -107,9 +107,9 @@ msgstr "{0} の保全表示"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} / {1}"
 
@@ -326,6 +326,9 @@ msgstr "ロット承諾"
 msgid "Accept lot?"
 msgstr "ロットを承諾しますか？"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "アカウント"
 
@@ -524,6 +527,9 @@ msgstr "自分に割当"
 msgid "Assignee"
 msgstr "担当者"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "ファイルを添付"
 
@@ -718,6 +724,9 @@ msgstr "グラフ"
 msgid "Chart of {series}"
 msgstr "{series}のグラフ"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "メールを確認してください"
 
@@ -738,6 +747,9 @@ msgstr "ファイルを選択"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Carbon があなたに連絡する方法を選択します。"
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "合格または不合格を選択"
@@ -1180,6 +1192,9 @@ msgstr "作業区が空です"
 msgid "End Operations"
 msgstr "工程を終了"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
 
@@ -1495,6 +1510,9 @@ msgstr "未完了"
 
 msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel}を増やす"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "アイテムを検査"
@@ -1856,6 +1874,9 @@ msgstr "発行済み材料"
 
 msgid "Maximum number of records reached"
 msgstr "レコードの最大数に達しました"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "メッセージ"
@@ -2406,6 +2427,9 @@ msgstr "在庫切れ"
 msgid "Output lot"
 msgstr "出力ロット"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "全体的な結果"
 
@@ -2770,6 +2794,9 @@ msgstr "一部を記録"
 msgid "Record sections"
 msgstr "レコードのセクション"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "各製造指図からこのステップを記録"
 
@@ -2951,6 +2978,9 @@ msgstr "署名が保存されました"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "保存中 {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "スキャン"
@@ -3297,6 +3327,9 @@ msgstr "Outlookでサインイン"
 
 msgid "Sign in with Passkey"
 msgstr "パスキーでサインイン"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "サインアウト"
@@ -3815,6 +3848,13 @@ msgstr "未払出のシリアル/バッチ材料"
 
 msgid "Unit"
 msgstr "個"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "不明な測定器"

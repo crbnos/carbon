@@ -937,10 +937,15 @@ function CompletePassedButton({
         title={label}
         icon={<LuCheckCheck />}
       >
-        {/* The label only where the header has room for it; the count
-            always. */}
+        {/* The full label where the header has room; else the verb and
+            the count, never the count alone. */}
         <span className="hidden tabular-nums xl:inline">{label}</span>
-        <span className="tabular-nums xl:hidden">{count}</span>
+        <span className="flex items-center gap-1.5 xl:hidden">
+          <Trans>Complete</Trans>
+          <span className="rounded-full bg-white/20 px-1.5 text-xs tabular-nums">
+            {count}
+          </span>
+        </span>
       </MesHeaderAction>
     </fetcher.Form>
   );

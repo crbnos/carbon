@@ -107,9 +107,9 @@ msgstr "{0} 维护显示"
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
 #. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: operation.targetQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} / {1}"
 
@@ -326,6 +326,9 @@ msgstr "接受批次"
 msgid "Accept lot?"
 msgstr "接受批次？"
 
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
+
 msgid "Account"
 msgstr "账户"
 
@@ -524,6 +527,9 @@ msgstr "已分配给我"
 msgid "Assignee"
 msgstr "经办人"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach file"
 msgstr "附加文件"
 
@@ -718,6 +724,9 @@ msgstr "图表"
 msgid "Chart of {series}"
 msgstr "{series}图表"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check your email"
 msgstr "请查收邮件"
 
@@ -738,6 +747,9 @@ msgstr "选择文件"
 
 msgid "Choose how Carbon reaches you."
 msgstr "选择 Carbon 如何与您联系。"
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose Pass or Fail"
 msgstr "选择合格或不合格"
@@ -1180,6 +1192,9 @@ msgstr "空的工作中心"
 msgid "End Operations"
 msgstr "结束工序"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
@@ -1495,6 +1510,9 @@ msgstr "未完成"
 
 msgid "Increase {fieldLabel}"
 msgstr "增加{fieldLabel}"
+
+msgid "Inspect"
+msgstr ""
 
 msgid "Inspect Item"
 msgstr "检验物品"
@@ -1856,6 +1874,9 @@ msgstr "已发出原材料"
 
 msgid "Maximum number of records reached"
 msgstr "已达到最大记录数"
+
+msgid "Measure"
+msgstr ""
 
 msgid "Message"
 msgstr "消息"
@@ -2406,6 +2427,9 @@ msgstr "缺货"
 msgid "Output lot"
 msgstr "输出批次"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Overall result"
 msgstr "总体结果"
 
@@ -2770,6 +2794,9 @@ msgstr "记录部分"
 msgid "Record sections"
 msgstr "记录分区"
 
+msgid "Record the time"
+msgstr ""
+
 msgid "Record this step from each job"
 msgstr "在每个工单中记录此步骤"
 
@@ -2951,6 +2978,9 @@ msgstr "已保存签名"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Scan"
 msgstr "扫码"
@@ -3297,6 +3327,9 @@ msgstr "使用 Outlook 登录"
 
 msgid "Sign in with Passkey"
 msgstr "使用通行密钥登录"
+
+msgid "Sign off"
+msgstr ""
 
 msgid "Sign out"
 msgstr "登出"
@@ -3815,6 +3848,13 @@ msgstr "未领料的序列号/生产批次物料"
 
 msgid "Unit"
 msgstr "件"
+
+#. placeholder {0}: serialIndex + 1
+#. placeholder {0}: unitPosition + 1
+#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
+#. placeholder {1}: operation.operationQuantity
+msgid "Unit {0} of {1}"
+msgstr ""
 
 msgid "Unknown gauge"
 msgstr "未知量具"
