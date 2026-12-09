@@ -1281,11 +1281,17 @@ msgstr "{name} retorna!"
 msgid "{name} unassigned"
 msgstr "{name} desatribuído(a)"
 
+msgid "{name} was deleted while you changed it"
+msgstr ""
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr ""
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "Escolha quais números de peça as novas linhas de pedido de compra impr
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "Escolha quais números de peça as novas linhas de orçamento, pedido, fatura e romaneio imprimem. Um cliente pode sobrescrever esta escolha."
 
+msgid "Choose which value to keep"
+msgstr ""
+
 msgid "Choose your style"
 msgstr "Escolha seu estilo"
 
@@ -13380,6 +13389,9 @@ msgstr "Todo ativo precisa de uma linha de pagamento antes de ativar."
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "As linhas de pagamento de todo ativo são cortadas novamente a partir das condições de pagamento. As linhas que você editou, adicionou ou deletou são substituídas."
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr ""
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "Toda alteração em um aluguel ativo, com os valores antes e depois."
 
@@ -13449,6 +13461,9 @@ msgstr "Cada tarefa necessária deve estar Feita ou Ignorada antes que o períod
 
 msgid "Every row was imported successfully."
 msgstr "Cada linha foi importada com sucesso."
+
+msgid "Every saved change to this method, newest first."
+msgstr ""
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Toda unidade de armazenamento deste tipo não está disponível para MRP: o MRP e a separação ignoram seu estoque."
@@ -17320,6 +17335,9 @@ msgstr "Manter dados de demonstração e excluir seus dados anteriores?"
 msgid "Keep editing"
 msgstr "Continuar editando"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep existing pricing, only add new items"
 msgstr "Manter precificação existente, apenas adicionar itens novos"
 
@@ -17337,6 +17355,9 @@ msgstr "Manter itens correspondentes"
 
 msgid "Keep mine"
 msgstr "Manter a minha"
+
+msgid "Keep Mine"
+msgstr ""
 
 msgid "Keep my numbers"
 msgstr "Manter meus números"
@@ -19187,6 +19208,9 @@ msgstr "Operações de Método"
 msgid "Method Revision"
 msgstr "Revisão do Método"
 
+msgid "Method saved"
+msgstr ""
+
 msgid "Method type"
 msgstr "Tipo de suprimento"
 
@@ -19611,6 +19635,9 @@ msgstr "{itemName} movido para a posição {newPosition}"
 
 msgid "Moved account"
 msgstr "Conta movida"
+
+msgid "Moved deburr ahead of inspection"
+msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "Nenhuma alteração"
 
 msgid "No changes recorded"
 msgstr "Nenhuma alteração registrada"
+
+msgid "No changes saved yet"
+msgstr ""
 
 msgid "No changes yet."
 msgstr "Nenhuma mudança ainda."
@@ -27530,11 +27560,17 @@ msgstr "Revisar"
 msgid "Review & create"
 msgstr "Revisar e criar"
 
+msgid "Review & Save"
+msgstr ""
+
 msgid "Review a correction"
 msgstr "Revisar uma correção"
 
 msgid "Review again"
 msgstr "Revisar novamente"
+
+msgid "Review Changes"
+msgstr ""
 
 msgid "Review Date"
 msgstr "Data de Revisão"
@@ -29886,6 +29922,9 @@ msgstr "Mostrar receita mensal"
 msgid "Show more"
 msgstr "Mostrar mais"
 
+msgid "Show older"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Mostrar neste documento"
 
@@ -31525,6 +31564,9 @@ msgstr "Pegar o último item"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "Usar a vida de prateleira restante mais curta entre os materiais consumidos para fabricar este item. Use quando a validade do produto depende de seus ingredientes."
 
+msgid "Take Theirs"
+msgstr ""
+
 msgid "taken"
 msgstr "tomado"
 
@@ -32210,6 +32252,9 @@ msgstr "O código impresso no cartão kanban que os operadores escaneiam para ma
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "O código que identifica um banco internacionalmente, com 8 ou 11 caracteres. Um pagamento transfronteiriço não será roteado sem ele, enquanto uma transferência doméstica geralmente usa o código de roteamento local em vez disso."
 
+msgid "The commit could not be read"
+msgstr ""
+
 msgid "The company already has a posted opening balance journal."
 msgstr "A empresa já possui um diário de abertura contabilizado."
 
@@ -32553,6 +32598,9 @@ msgstr "Os graus que classificam seus materiais"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "A conta de grupo a qual esta conta é agregada; determina seu tipo, classe e posicionamento no relatório."
 
+msgid "The history could not be read"
+msgstr ""
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "O custo horário da mão de obra do operador neste centro de trabalho; combinado com as horas de mão de obra registradas para cobrar o custo de mão de obra no produto em processo da ordem de produção."
 
@@ -32834,6 +32882,15 @@ msgstr "O material é comprado de um fornecedor para esse pedido específico, em
 
 msgid "The material types you organize your stock by"
 msgstr "Os tipos de material pelos quais você organiza seu estoque"
+
+msgid "The method could not be read"
+msgstr ""
+
+msgid "The method was not saved"
+msgstr ""
+
+msgid "The method was saved by someone else while you edited"
+msgstr ""
 
 msgid "The model is still loading."
 msgstr "O modelo ainda está carregando."
@@ -33605,6 +33662,9 @@ msgstr "Estas são as notas do próprio registro. Alterá-las aqui também as al
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "Estas linhas da lista de materiais usam uma unidade diferente da unidade de estoque do item, por isso não podem ser comparadas com o estoque. Corrija a linha ou a unidade de medida do item."
+
+msgid "These changes cannot be saved"
+msgstr ""
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "Estes campos personalizados estarão disponíveis apenas para entidades com as mesmas tags"
@@ -36540,6 +36600,9 @@ msgstr "Para que fim a unidade de uma linha de RMA volta: Devolução para Estoq
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "Qual categoria de falha é essa — Mecânica, Elétrica, Software, Operador, Material, etc.; resume no relatório de pareto do modo de falha para que a divisão de categorias seja significativa."
+
+msgid "What changed and why"
+msgstr ""
 
 msgid "What changes day to day"
 msgstr "O que muda dia a dia"

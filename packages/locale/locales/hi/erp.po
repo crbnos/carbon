@@ -1281,11 +1281,17 @@ msgstr "{name} वापस आया!"
 msgid "{name} unassigned"
 msgstr "{name} का असाइनमेंट हटाया गया"
 
+msgid "{name} was deleted while you changed it"
+msgstr ""
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr ""
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "चुनें कि नई क्रय आदेश पंक्त�
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "चुनें कि नई कोटेशन, ऑर्डर, चालान और पैकिंग स्लिप की पंक्तियों पर कौन से पार्ट नंबर प्रिंट हों। ग्राहक इस चुनाव को बदल सकता है।"
 
+msgid "Choose which value to keep"
+msgstr ""
+
 msgid "Choose your style"
 msgstr "अपनी शैली चुनें"
 
@@ -13380,6 +13389,9 @@ msgstr "सक्रियण से पहले प्रत्येक स�
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "प्रत्येक संपत्ति की भुगतान पंक्तियाँ भुगतान शर्तों से फिर से काट दी जाती हैं। पंक्तियाँ जो आपने संपादित की हैं, जोड़ी हैं या हटाई हैं, प्रतिस्थापित की जाती हैं।"
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr ""
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "सक्रिय लीज में हर परिवर्तन, पहले और बाद की राशि के साथ।"
 
@@ -13449,6 +13461,9 @@ msgstr "अवधि को बंद करने से पहले प्र
 
 msgid "Every row was imported successfully."
 msgstr "हर पंक्ति सफलतापूर्वक आयात की गई।"
+
+msgid "Every saved change to this method, newest first."
+msgstr ""
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "इस प्रकार की हर भंडारण इकाई MRP से बाहर है: MRP और पिकिंग इसके स्टॉक को अनदेखा करते हैं।"
@@ -17320,6 +17335,9 @@ msgstr "डेमो डेटा रखें और अपने पिछल�
 msgid "Keep editing"
 msgstr "संपादन जारी रखें"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep existing pricing, only add new items"
 msgstr "मौजूदा मूल्य निर्धारण रखें, केवल नई वस्तुएं जोड़ें"
 
@@ -17337,6 +17355,9 @@ msgstr "मेल खाने वाले आइटम रखें"
 
 msgid "Keep mine"
 msgstr "मेरे बदलाव रखें"
+
+msgid "Keep Mine"
+msgstr ""
 
 msgid "Keep my numbers"
 msgstr "मेरे आंकड़े रखें"
@@ -19187,6 +19208,9 @@ msgstr "विधि ऑपरेशन"
 msgid "Method Revision"
 msgstr "तरीका रिवीजन"
 
+msgid "Method saved"
+msgstr ""
+
 msgid "Method type"
 msgstr "आपूर्ति प्रकार"
 
@@ -19611,6 +19635,9 @@ msgstr "{itemName} को स्थिति {newPosition} पर ले जा�
 
 msgid "Moved account"
 msgstr "खाता स्थानांतरित किया गया"
+
+msgid "Moved deburr ahead of inspection"
+msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "कोई परिवर्तन नहीं"
 
 msgid "No changes recorded"
 msgstr "कोई परिवर्तन दर्ज नहीं किया गया"
+
+msgid "No changes saved yet"
+msgstr ""
 
 msgid "No changes yet."
 msgstr "अभी तक कोई परिवर्तन नहीं।"
@@ -27530,11 +27560,17 @@ msgstr "समीक्षा"
 msgid "Review & create"
 msgstr "समीक्षा और बनाएं"
 
+msgid "Review & Save"
+msgstr ""
+
 msgid "Review a correction"
 msgstr "सुधार की समीक्षा करें"
 
 msgid "Review again"
 msgstr "फिर से समीक्षा करें"
+
+msgid "Review Changes"
+msgstr ""
 
 msgid "Review Date"
 msgstr "समीक्षा तिथि"
@@ -29886,6 +29922,9 @@ msgstr "मासिक राजस्व दिखाएं"
 msgid "Show more"
 msgstr "और दिखाएँ"
 
+msgid "Show older"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "इस दस्तावेज़ पर दिखाएँ"
 
@@ -31525,6 +31564,9 @@ msgstr "अंतिम आइटम लें"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "इस आइटम को बनाने के लिए उपयोग की गई सामग्रियों में सबसे कम शेष शेल्फ लाइफ लें। जब उत्पाद की समाप्ति तारीख इसकी सामग्री पर निर्भर करती है तो उपयोग करें।"
 
+msgid "Take Theirs"
+msgstr ""
+
 msgid "taken"
 msgstr "लिया गया"
 
@@ -32210,6 +32252,9 @@ msgstr "कानबान कार्ड पर मुद्रित को�
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "यह कोड अंतर्राष्ट्रीय स्तर पर एक बैंक को पहचानता है, 8 या 11 वर्ण। एक अंतर्राष्ट्रीय भुगतान इसके बिना रूट नहीं होगा, जबकि एक घरेलू स्थानांतरण आमतौर पर स्थानीय रूटिंग कोड का उपयोग करता है।"
 
+msgid "The commit could not be read"
+msgstr ""
+
 msgid "The company already has a posted opening balance journal."
 msgstr "कंपनी के पास पहले से एक पोस्ट किया गया ओपनिंग शेष राशि जर्नल है।"
 
@@ -32553,6 +32598,9 @@ msgstr "वह ग्रेड जो आपकी सामग्री को 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "वह समूह खाता जिसमें यह खाता जोड़ा जाता है; इसका प्रकार, वर्ग और विवरण प्लेसमेंट निर्धारित करता है।"
 
+msgid "The history could not be read"
+msgstr ""
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "इस वर्क सेंटर पर ऑपरेटर श्रम की प्रति घंटा लागत; दर्ज श्रम घंटों के साथ संयुक्त होकर श्रम लागत को जॉब के WIP में चार्ज करने के लिए।"
 
@@ -32834,6 +32882,15 @@ msgstr "सामग्री एक विशेष आदेश के लि�
 
 msgid "The material types you organize your stock by"
 msgstr "आप अपने स्टॉक को जिन सामग्री प्रकारों से व्यवस्थित करते हैं"
+
+msgid "The method could not be read"
+msgstr ""
+
+msgid "The method was not saved"
+msgstr ""
+
+msgid "The method was saved by someone else while you edited"
+msgstr ""
 
 msgid "The model is still loading."
 msgstr "मॉडल अभी भी लोड हो रहा है।"
@@ -33605,6 +33662,9 @@ msgstr "ये रिकॉर्ड के अपने नोट्स है�
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "इन सामग्री सूची पंक्तियों में वह इकाई अलग है जिसमें उनका आइटम स्टॉक में रखा जाता है, इसलिए उनकी स्टॉक से तुलना नहीं हो सकती। पंक्ति या आइटम की माप की इकाई सुधारें।"
+
+msgid "These changes cannot be saved"
+msgstr ""
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "ये कस्टम फ़ील्ड केवल समान टैग वाली संस्थाओं के लिए उपलब्ध होंगी"
@@ -36540,6 +36600,9 @@ msgstr "RMA पंक्ति की इकाई किस कारण से
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "यह किस विफलता श्रेणी का है — यांत्रिक, विद्युत, सॉफ्टवेयर, ऑपरेटर, सामग्री, आदि; विफलता-मोड पेरेटो रिपोर्ट में संक्षेपित होता है ताकि श्रेणी विभाजन सार्थक हो।"
+
+msgid "What changed and why"
+msgstr ""
 
 msgid "What changes day to day"
 msgstr "दिन-प्रतिदिन क्या बदलता है"

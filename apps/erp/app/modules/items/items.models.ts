@@ -1668,6 +1668,11 @@ export const methodCommitFieldsValidator = z.object({
   idempotencyKey: z.string().min(1).max(200).optional()
 });
 
+/** The message the method editor's review asks for before it commits. */
+export const methodCommitMessageValidator = methodCommitFieldsValidator.pick({
+  message: true
+});
+
 /** One row's fields in the method editor. Each field commits to the editor as it changes, so the form never submits. */
 export const methodRowFieldsValidator = z.looseObject({});
 

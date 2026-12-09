@@ -434,6 +434,19 @@ export type MethodDocument = {
   kitContents: Map<string, Map<string, number>>;
 };
 
+/** One commit of a method's history, without its changes. */
+export type MethodCommitEntry = {
+  revision: number;
+  baseRevision: number;
+  source: MethodRevisionSource;
+  message: string;
+  createdBy: string;
+  createdByName: string | null;
+  createdAt: string;
+  fromSnapshotId: string | null;
+  toSnapshotId: string | null;
+};
+
 /** A user's unsaved draft of one method, and who else is editing it. */
 export type MethodDraftState = {
   draft: {

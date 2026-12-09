@@ -42,7 +42,10 @@ export type MethodEditorState = {
   select: (keys: string[]) => void;
   /** Saves a waiting draft now, before the page is left. */
   flushDraft: () => Promise<void>;
+  /** Keeps the user's value for a conflict. */
   resolveConflict: (conflict: EditorConflict) => void;
+  /** Takes the saved value for a conflict: the user's change to that field (or, for a deleted row, to that row) is dropped. */
+  takeTheirs: (conflict: EditorConflict) => void;
 };
 
 type InitialDraft = {
@@ -52,6 +55,17 @@ type InitialDraft = {
 };
 
 const DRAFT_DELAY_MS = 2000;
+
+const withoutConflict = (
+  conflicts: EditorConflict[],
+  conflict: EditorConflict
+) =>
+  conflicts.filter(
+    (c) =>
+      c.entity !== conflict.entity ||
+      c.lineageId !== conflict.lineageId ||
+      c.field !== conflict.field
+  );
 
 /**
  * One editor's state. The working copy is derived by the planner from the
@@ -193,14 +207,27 @@ export function createMethodEditorStore({
         await saveDraft();
       },
       resolveConflict: (conflict) =>
-        set({
-          conflicts: get().conflicts.filter(
-            (c) =>
-              c.entity !== conflict.entity ||
-              c.lineageId !== conflict.lineageId ||
-              c.field !== conflict.field
-          )
-        })
+        set({ conflicts: withoutConflict(get().conflicts, conflict) }),
+      takeTheirs: (conflict) => {
+        const same = (c: MethodChange) =>
+          c.entity === conflict.entity &&
+          "lineageId" in c &&
+          c.lineageId === conflict.lineageId;
+        const changes = get().changes.flatMap((c): MethodChange[] => {
+          if (!same(c)) return [c];
+          if (!conflict.field) return [];
+          if (c.op !== "update") return [c];
+          const { [conflict.field]: _dropped, ...fields } = c.fields;
+          return Object.keys(fields).length > 0 ? [{ ...c, fields }] : [];
+        });
+        withChanges(changes, {
+          // Positions in the history no longer line up with the changes.
+          history: [],
+          conflicts: withoutConflict(get().conflicts, conflict),
+          resetKey: get().resetKey + 1
+        });
+        scheduleDraft();
+      }
     };
   });
 }

@@ -1281,11 +1281,17 @@ msgstr "{name} вернулся!"
 msgid "{name} unassigned"
 msgstr "{name} снят с назначения"
 
+msgid "{name} was deleted while you changed it"
+msgstr ""
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr ""
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "Выберите, какие номера деталей будут пе
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "Выберите, какие номера деталей будут печататься в новых строках коммерческих предложений, заказов, счетов-фактур и упаковочных листов. Покупатель может переопределить этот выбор."
 
+msgid "Choose which value to keep"
+msgstr ""
+
 msgid "Choose your style"
 msgstr "Выберите свой стиль"
 
@@ -13380,6 +13389,9 @@ msgstr "Каждому активу требуется строка платеж
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "Строки платежей каждого актива пересчитываются из условий оплаты. Все отредактированные, добавленные или удаленные строки будут заменены."
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr ""
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "Все изменения активной аренды с суммами до и после."
 
@@ -13449,6 +13461,9 @@ msgstr "Каждая требуемая задача должна быть Го�
 
 msgid "Every row was imported successfully."
 msgstr "Каждая строка была успешно импортирована."
+
+msgid "Every saved change to this method, newest first."
+msgstr ""
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Каждая единица хранения этого типа не учитывается в MRP: MRP и отбор игнорируют её запас."
@@ -17320,6 +17335,9 @@ msgstr "Сохранить демонстрационные данные и уд
 msgid "Keep editing"
 msgstr "Продолжить редактирование"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep existing pricing, only add new items"
 msgstr "Сохранить существующее ценообразование, добавить только новую номенклатуру"
 
@@ -17337,6 +17355,9 @@ msgstr "Сохранить соответствующие элементы"
 
 msgid "Keep mine"
 msgstr "Оставить мою версию"
+
+msgid "Keep Mine"
+msgstr ""
 
 msgid "Keep my numbers"
 msgstr "Сохранять мои значения"
@@ -19187,6 +19208,9 @@ msgstr "Операции метода"
 msgid "Method Revision"
 msgstr "Ревизия метода"
 
+msgid "Method saved"
+msgstr ""
+
 msgid "Method type"
 msgstr "способ обеспечения"
 
@@ -19611,6 +19635,9 @@ msgstr "{itemName} перемещен на позицию {newPosition}"
 
 msgid "Moved account"
 msgstr "Перемещённый счёт"
+
+msgid "Moved deburr ahead of inspection"
+msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "Нет изменений"
 
 msgid "No changes recorded"
 msgstr "Изменений не записано"
+
+msgid "No changes saved yet"
+msgstr ""
 
 msgid "No changes yet."
 msgstr "Пока нет изменений."
@@ -27530,11 +27560,17 @@ msgstr "Рассмотрение"
 msgid "Review & create"
 msgstr "Просмотр и создание"
 
+msgid "Review & Save"
+msgstr ""
+
 msgid "Review a correction"
 msgstr "Проверить исправление"
 
 msgid "Review again"
 msgstr "Проверить снова"
+
+msgid "Review Changes"
+msgstr ""
 
 msgid "Review Date"
 msgstr "Дата проверки"
@@ -29886,6 +29922,9 @@ msgstr "Показать месячную выручку"
 msgid "Show more"
 msgstr "Показать ещё"
 
+msgid "Show older"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Показывать в этом документе"
 
@@ -31525,6 +31564,9 @@ msgstr "Взять последнюю номенклатуру"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "Возьмите кратчайший оставшийся срок хранения из всей используемой номенклатуры для производства этой номенклатуры. Используйте, когда срок годности продукта зависит от его компонентов."
 
+msgid "Take Theirs"
+msgstr ""
+
 msgid "taken"
 msgstr "взято"
 
@@ -32210,6 +32252,9 @@ msgstr "Код, напечатанный на карточке канбана, �
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "Код, идентифицирующий банк на международном уровне, 8 или 11 символов. Международный платеж не будет маршрутизирован без него, тогда как внутренний денежный перевод обычно проходит по местному маршрутному коду."
 
+msgid "The commit could not be read"
+msgstr ""
+
 msgid "The company already has a posted opening balance journal."
 msgstr "У организации уже есть проведённая операция открывающего сальдо."
 
@@ -32553,6 +32598,9 @@ msgstr "Сорта, которые классифицируют ваши мат�
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Групповой счет, на который свертывается этот счет, определяет его тип, класс и расположение в отчете."
 
+msgid "The history could not be read"
+msgstr ""
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Почасовая Себестоимость Труда оператора на этом Рабочем центре; в сочетании с зарегистрированными часами Труда начисляется Себестоимость Труда в Незавершенное производство Производственного заказа."
 
@@ -32834,6 +32882,15 @@ msgstr "Материал закупается у поставщика для э�
 
 msgid "The material types you organize your stock by"
 msgstr "Типы материалов, по которым вы организуете свой запас"
+
+msgid "The method could not be read"
+msgstr ""
+
+msgid "The method was not saved"
+msgstr ""
+
+msgid "The method was saved by someone else while you edited"
+msgstr ""
 
 msgid "The model is still loading."
 msgstr "Модель еще загружается."
@@ -33605,6 +33662,9 @@ msgstr "Это собственные примечания записи. Изм�
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "Строки спецификации используют единицу, отличную от той, в которой номенклатура ведется на складе, поэтому их нельзя сравнить с запасом. Исправьте строку или единицу измерения номенклатуры."
+
+msgid "These changes cannot be saved"
+msgstr ""
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "Эти пользовательские поля будут доступны только для объектов с одинаковыми тегами"
@@ -36540,6 +36600,9 @@ msgstr "Для чего возвращается единица строки RMA
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "Какая это категория отказа — Механическая, Электрическая, Программная, Оператор, Материал и т. д.; обобщается в отчете парето режима отказа, чтобы разбиение по категориям было значимым."
+
+msgid "What changed and why"
+msgstr ""
 
 msgid "What changes day to day"
 msgstr "Что меняется день за днем"

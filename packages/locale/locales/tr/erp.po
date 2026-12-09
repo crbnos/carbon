@@ -1281,11 +1281,17 @@ msgstr "{name} geri dönüyor!"
 msgid "{name} unassigned"
 msgstr "{name} atamasının kaldırıldı"
 
+msgid "{name} was deleted while you changed it"
+msgstr ""
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr ""
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "Yeni satın alma siparişi satırlarında hangi parça numaralarının y
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "Yeni teklif, sipariş, fatura ve irsaliye satırlarında hangi parça numaralarının yazdırılacağını seçin. Müşteri bu seçimi geçersiz kılabilir."
 
+msgid "Choose which value to keep"
+msgstr ""
+
 msgid "Choose your style"
 msgstr "Stilini seçin"
 
@@ -13380,6 +13389,9 @@ msgstr "Etkinleştirmeden önce her varlığın bir ödeme satırı olmalıdır.
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "Her varlığın ödeme satırları ödeme koşullarından yeniden kesilir. Düzenlediğiniz, eklediğiniz veya sildiğiniz satırlar değiştirilir."
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr ""
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "Aktif kiralamada yapılan her değişiklik, önceki ve sonraki tutarlarla birlikte."
 
@@ -13449,6 +13461,9 @@ msgstr "Dönem kapatılmadan önce her gerekli görev Bitti veya Atlandı olmal�
 
 msgid "Every row was imported successfully."
 msgstr "Her satır başarıyla içe aktarıldı."
+
+msgid "Every saved change to this method, newest first."
+msgstr ""
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Bu türdeki her depolama birimi MRP dışıdır: MRP ve toplama içindeki stoku yok sayar."
@@ -17320,6 +17335,9 @@ msgstr "Demo verilerini tutun ve önceki verilerinizi silin mi?"
 msgid "Keep editing"
 msgstr "Düzenlemeye devam et"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep existing pricing, only add new items"
 msgstr "Mevcut fiyatlandırmayı koru, yalnızca yeni öğeler ekle"
 
@@ -17337,6 +17355,9 @@ msgstr "Eşleşen öğeleri sakla"
 
 msgid "Keep mine"
 msgstr "Benimkini koru"
+
+msgid "Keep Mine"
+msgstr ""
 
 msgid "Keep my numbers"
 msgstr "Numaralarımı koru"
@@ -19187,6 +19208,9 @@ msgstr "Yöntem operasyonları"
 msgid "Method Revision"
 msgstr "Yöntem Revizyonu"
 
+msgid "Method saved"
+msgstr ""
+
 msgid "Method type"
 msgstr "Tedarik şekli"
 
@@ -19611,6 +19635,9 @@ msgstr "{itemName} öğesi {newPosition} konumuna taşındı"
 
 msgid "Moved account"
 msgstr "Taşınan hesap"
+
+msgid "Moved deburr ahead of inspection"
+msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "Değişiklik yok"
 
 msgid "No changes recorded"
 msgstr "Değişiklik kaydedilmedi"
+
+msgid "No changes saved yet"
+msgstr ""
 
 msgid "No changes yet."
 msgstr "Henüz değişiklik yok."
@@ -27530,11 +27560,17 @@ msgstr "İncele"
 msgid "Review & create"
 msgstr "İncele ve oluştur"
 
+msgid "Review & Save"
+msgstr ""
+
 msgid "Review a correction"
 msgstr "Bir düzeltmeyi incele"
 
 msgid "Review again"
 msgstr "Yeniden incele"
+
+msgid "Review Changes"
+msgstr ""
 
 msgid "Review Date"
 msgstr "İnceleme Tarihi"
@@ -29886,6 +29922,9 @@ msgstr "Aylık Hasılatı Göster"
 msgid "Show more"
 msgstr "Daha fazla göster"
 
+msgid "Show older"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Bu belgede göster"
 
@@ -31525,6 +31564,9 @@ msgstr "Son stok kartını al"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "Bu öğeyi üretmek için tüketilen malzemelerdeki en kısa kalan raf ömrünü alır. Ürünün son kullanma tarihinin bileşenlerine bağlı olduğu durumlarda kullanılır."
 
+msgid "Take Theirs"
+msgstr ""
+
 msgid "taken"
 msgstr "alındı"
 
@@ -32210,6 +32252,9 @@ msgstr "Operatörlerin işi tamamlandı olarak işaretlemek için taradığı ka
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "Bir bankayı uluslararası olarak tanımlayan kod, 8 veya 11 karakter. Sınırlar arası bir ödeme bunu olmadan yönlendirilmeyecek, ancak yurtiçi havale genellikle yerel yönlendirme kodu yerine hareket eder."
 
+msgid "The commit could not be read"
+msgstr ""
+
 msgid "The company already has a posted opening balance journal."
 msgstr "Şirket zaten muhasebeleştirilmiş bir açılış bakiyesi muhasebe fişine sahip."
 
@@ -32553,6 +32598,9 @@ msgstr "Malzemelerinizi sınıflandıran dereceler"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Bu hesabın toplanacağı grup hesabı; türünü, sınıfını ve beyan yerleşimini belirler."
 
+msgid "The history could not be read"
+msgstr ""
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Bu İş merkezi üzerinde operatör İşçiliğinin saatlik Maliyeti; kaydedilen işçilik saatlerine göre bir İş emrinin Yarı mamul Maliyetine yüklenir."
 
@@ -32834,6 +32882,15 @@ msgstr "Malzeme, yapılmak veya stoktan çekilmek yerine, bu belirli sipariş i�
 
 msgid "The material types you organize your stock by"
 msgstr "Stok organizasyonunuz için kullandığınız malzeme türleri"
+
+msgid "The method could not be read"
+msgstr ""
+
+msgid "The method was not saved"
+msgstr ""
+
+msgid "The method was saved by someone else while you edited"
+msgstr ""
 
 msgid "The model is still loading."
 msgstr "Model yükleniyor."
@@ -33605,6 +33662,9 @@ msgstr "Bunlar kaydın kendi notlarıdır. Burada değiştirmek kayıtta da değ
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "Bu ürün ağacı satırları, stok kartının stoklandığı birimden farklı bir birim kullanıyor; bu nedenle stokla karşılaştırılamazlar. Satırı veya stok kartının ölçü birimini düzeltin."
+
+msgid "These changes cannot be saved"
+msgstr ""
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "Bu özel alanlar yalnızca aynı etiketlere sahip varlıklar için kullanılabilir"
@@ -36540,6 +36600,9 @@ msgstr "RMA satırının adetinin hangi amaçla geri döndüğü: Stoka İade, o
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "Bu hangi başarısızlık kategorisidir — Mekanik, Elektrik, Yazılım, Operatör, Malzeme, vb.; arıza modu pareto raporunda özetlenir, böylece kategori dökümü anlamlı olur."
+
+msgid "What changed and why"
+msgstr ""
 
 msgid "What changes day to day"
 msgstr "Günden güne ne değişir"

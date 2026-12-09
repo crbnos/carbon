@@ -1281,11 +1281,17 @@ msgstr "{name}が戻ってきました！"
 msgid "{name} unassigned"
 msgstr "{name}の割当を解除"
 
+msgid "{name} was deleted while you changed it"
+msgstr ""
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr ""
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "新規の発注書明細に印刷する部品番号を選択します。
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "新規の見積、受注、請求書、納品書の明細に印刷する部品番号を選択します。得意先ごとにこの設定を上書きできます。"
 
+msgid "Choose which value to keep"
+msgstr ""
+
 msgid "Choose your style"
 msgstr "あなたのスタイルを選択"
 
@@ -13380,6 +13389,9 @@ msgstr "有効化する前に、すべての資産が支払明細を必要とし
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "すべての資産の支払明細は支払条件から再度切り出されます。編集、追加、または除去した行は置き換えられます。"
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr ""
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "有効リースのすべての変更。変更前後の金額付き。"
 
@@ -13449,6 +13461,9 @@ msgstr "すべての必須タスクは期間がクローズされる前に完了
 
 msgid "Every row was imported successfully."
 msgstr "すべての行が正常にインポートされました。"
+
+msgid "Every saved change to this method, newest first."
+msgstr ""
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "このタイプのすべての保管ユニットはMRP対象外です。MRPとピッキングはその在庫を無視します。"
@@ -17320,6 +17335,9 @@ msgstr "デモデータを保持し、以前のデータを削除しますか？
 msgid "Keep editing"
 msgstr "編集を続ける"
 
+msgid "Keep Editing"
+msgstr ""
+
 msgid "Keep existing pricing, only add new items"
 msgstr "既存の価格設定を保持し、新しい品目のみを追加"
 
@@ -17337,6 +17355,9 @@ msgstr "一致する品目を保持"
 
 msgid "Keep mine"
 msgstr "自分の変更を保持"
+
+msgid "Keep Mine"
+msgstr ""
 
 msgid "Keep my numbers"
 msgstr "自分の数値を維持"
@@ -19187,6 +19208,9 @@ msgstr "製法工程"
 msgid "Method Revision"
 msgstr "方法リビジョン"
 
+msgid "Method saved"
+msgstr ""
+
 msgid "Method type"
 msgstr "供給方式"
 
@@ -19611,6 +19635,9 @@ msgstr "{itemName}を位置{newPosition}に移動しました"
 
 msgid "Moved account"
 msgstr "移動されたアカウント"
+
+msgid "Moved deburr ahead of inspection"
+msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "変更なし"
 
 msgid "No changes recorded"
 msgstr "変更が記録されていません"
+
+msgid "No changes saved yet"
+msgstr ""
 
 msgid "No changes yet."
 msgstr "まだ変更がありません。"
@@ -27530,11 +27560,17 @@ msgstr "レビュー"
 msgid "Review & create"
 msgstr "確認と作成"
 
+msgid "Review & Save"
+msgstr ""
+
 msgid "Review a correction"
 msgstr "修正をレビュー"
 
 msgid "Review again"
 msgstr "再度レビュー"
+
+msgid "Review Changes"
+msgstr ""
 
 msgid "Review Date"
 msgstr "レビュー日"
@@ -29886,6 +29922,9 @@ msgstr "月別売上高を表示"
 msgid "Show more"
 msgstr "さらに表示"
 
+msgid "Show older"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "この文書に表示"
 
@@ -31525,6 +31564,9 @@ msgstr "最後の品目を取得"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "このアイテムを製造するために消費される材料全体で最短の保存期間を使用してください。製品の使用期限がその成分に依存する場合に使用してください。"
 
+msgid "Take Theirs"
+msgstr ""
+
 msgid "taken"
 msgstr "実施"
 
@@ -32210,6 +32252,9 @@ msgstr "かんばんカードに印刷されるコード。作業者がスキャ
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "銀行を国際的に識別するコード（8文字または11文字）。国際送金はこれなしではルーティングされません。一方、国内振替は通常、ローカルルーティングコードで行われます。"
 
+msgid "The commit could not be read"
+msgstr ""
+
 msgid "The company already has a posted opening balance journal."
 msgstr "会社には既に転記済の期首残高仕訳があります。"
 
@@ -32553,6 +32598,9 @@ msgstr "あなたの材料を分類するグレード"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "このアカウントがロールアップされるグループアカウント。種類、クラス、および明細書の配置を決定します。"
 
+msgid "The history could not be read"
+msgstr ""
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "この作業区の作業者労務の時間原価。ログ記録された労務時間と組み合わせて、製造指図の仕掛品に労務原価を転記します。"
 
@@ -32834,6 +32882,15 @@ msgstr "この材料は、製造または在庫から取得するのではなく
 
 msgid "The material types you organize your stock by"
 msgstr "あなたが在庫を整理する材料タイプ"
+
+msgid "The method could not be read"
+msgstr ""
+
+msgid "The method was not saved"
+msgstr ""
+
+msgid "The method was saved by someone else while you edited"
+msgstr ""
 
 msgid "The model is still loading."
 msgstr "モデルはまだ読み込み中です。"
@@ -33605,6 +33662,9 @@ msgstr "これはレコード自体のメモです。ここで変更すると、
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "これらの部品表明細は、品目の在庫単位と異なる単位を使用しているため、在庫と比較できません。明細または品目の単位を修正してください。"
+
+msgid "These changes cannot be saved"
+msgstr ""
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "これらのカスタムフィールドは、同じタグを持つエンティティでのみ利用可能です"
@@ -36540,6 +36600,9 @@ msgstr "RMA明細のユニットが戻る理由：在庫返却は元の原価で
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "障害のカテゴリー（機械的、電気的、ソフトウェア、作業者、材料など）を指定します。障害モードパレート報告書に集計されるため、カテゴリー分類が意味のあるものになります。"
+
+msgid "What changed and why"
+msgstr ""
 
 msgid "What changes day to day"
 msgstr "日々変わること"

@@ -186,6 +186,7 @@ import {
   type MethodRolloutJob,
   methodRolloutState,
   type MethodRootType,
+  type MethodCommitEntry,
   type MethodDraftState,
   type MethodRow,
   type MethodRowEntity,
@@ -13431,19 +13432,6 @@ export async function runMethodCommit(
   });
   return methodCommitOutcome(ctx, result);
 }
-
-/** One commit of a method's history, without its changes. */
-export type MethodCommitEntry = {
-  revision: number;
-  baseRevision: number;
-  source: MethodRevisionSource;
-  message: string;
-  createdBy: string;
-  createdByName: string | null;
-  createdAt: string;
-  fromSnapshotId: string | null;
-  toSnapshotId: string | null;
-};
 
 /** The method's revision root, when the method is in the company. */
 async function historyRootOf(

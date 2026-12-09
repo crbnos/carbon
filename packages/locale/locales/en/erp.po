@@ -1281,11 +1281,17 @@ msgstr "{name} returns!"
 msgid "{name} unassigned"
 msgstr "{name} unassigned"
 
+msgid "{name} was deleted while you changed it"
+msgstr "{name} was deleted while you changed it"
+
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
 
 msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
+
+msgid "{name}: {field} was changed by both of you"
+msgstr "{name}: {field} was changed by both of you"
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -7598,6 +7604,9 @@ msgstr "Choose which part numbers new purchase order lines print. A supplier can
 msgid "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 msgstr "Choose which part numbers new quote, order, invoice and packing slip lines print. A customer can override this choice."
 
+msgid "Choose which value to keep"
+msgstr "Choose which value to keep"
+
 msgid "Choose your style"
 msgstr "Choose your style"
 
@@ -13380,6 +13389,9 @@ msgstr "Every asset needs a payment row before activating."
 msgid "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 msgstr "Every asset's payment rows are cut again from the payment terms. Rows you edited, added or deleted are replaced."
 
+msgid "Every change below is saved together as one revision of the method."
+msgstr "Every change below is saved together as one revision of the method."
+
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "Every change to an active lease, with the amounts before and after."
 
@@ -13449,6 +13461,9 @@ msgstr "Every required task must be Done or Skipped before the period can be clo
 
 msgid "Every row was imported successfully."
 msgstr "Every row was imported successfully."
+
+msgid "Every saved change to this method, newest first."
+msgstr "Every saved change to this method, newest first."
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
@@ -17320,6 +17335,9 @@ msgstr "Keep demo data and delete your previous data?"
 msgid "Keep editing"
 msgstr "Keep editing"
 
+msgid "Keep Editing"
+msgstr "Keep Editing"
+
 msgid "Keep existing pricing, only add new items"
 msgstr "Keep existing pricing, only add new items"
 
@@ -17337,6 +17355,9 @@ msgstr "Keep matching items"
 
 msgid "Keep mine"
 msgstr "Keep mine"
+
+msgid "Keep Mine"
+msgstr "Keep Mine"
 
 msgid "Keep my numbers"
 msgstr "Keep my numbers"
@@ -19187,6 +19208,9 @@ msgstr "Method Operations"
 msgid "Method Revision"
 msgstr "Method Revision"
 
+msgid "Method saved"
+msgstr "Method saved"
+
 msgid "Method type"
 msgstr "Method type"
 
@@ -19611,6 +19635,9 @@ msgstr "Moved {itemName} to position {newPosition}"
 
 msgid "Moved account"
 msgstr "Moved account"
+
+msgid "Moved deburr ahead of inspection"
+msgstr "Moved deburr ahead of inspection"
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
@@ -20608,6 +20635,9 @@ msgstr "No changes"
 
 msgid "No changes recorded"
 msgstr "No changes recorded"
+
+msgid "No changes saved yet"
+msgstr "No changes saved yet"
 
 msgid "No changes yet."
 msgstr "No changes yet."
@@ -27530,11 +27560,17 @@ msgstr "Review"
 msgid "Review & create"
 msgstr "Review & create"
 
+msgid "Review & Save"
+msgstr "Review & Save"
+
 msgid "Review a correction"
 msgstr "Review a correction"
 
 msgid "Review again"
 msgstr "Review again"
+
+msgid "Review Changes"
+msgstr "Review Changes"
 
 msgid "Review Date"
 msgstr "Review Date"
@@ -29886,6 +29922,9 @@ msgstr "Show monthly revenue"
 msgid "Show more"
 msgstr "Show more"
 
+msgid "Show older"
+msgstr "Show older"
+
 msgid "Show on this document"
 msgstr "Show on this document"
 
@@ -31525,6 +31564,9 @@ msgstr "Take the last item"
 msgid "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 msgstr "Take the shortest remaining shelf life across the materials consumed to make this item. Use when the product's expiry depends on its ingredients."
 
+msgid "Take Theirs"
+msgstr "Take Theirs"
+
 msgid "taken"
 msgstr "taken"
 
@@ -32210,6 +32252,9 @@ msgstr "The code printed on the kanban card that operators scan to mark the job 
 msgid "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 msgstr "The code that identifies a bank internationally, 8 or 11 characters. A cross-border payment will not route without it, while a domestic transfer usually travels on the local routing code instead."
 
+msgid "The commit could not be read"
+msgstr "The commit could not be read"
+
 msgid "The company already has a posted opening balance journal."
 msgstr "The company already has a posted opening balance journal."
 
@@ -32553,6 +32598,9 @@ msgstr "The grades that classify your materials"
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "The group account this account rolls up to; determines its type, class, and statement placement."
 
+msgid "The history could not be read"
+msgstr "The history could not be read"
+
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 
@@ -32834,6 +32882,15 @@ msgstr "The material is purchased from a supplier for that specific order, rathe
 
 msgid "The material types you organize your stock by"
 msgstr "The material types you organize your stock by"
+
+msgid "The method could not be read"
+msgstr "The method could not be read"
+
+msgid "The method was not saved"
+msgstr "The method was not saved"
+
+msgid "The method was saved by someone else while you edited"
+msgstr "The method was saved by someone else while you edited"
 
 msgid "The model is still loading."
 msgstr "The model is still loading."
@@ -33605,6 +33662,9 @@ msgstr "These are the record's own notes. Changing them here changes them on the
 
 msgid "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
 msgstr "These bill of materials lines use a different unit than their item is stocked in, so they can't be compared with stock. Correct the line or the item's unit of measure."
+
+msgid "These changes cannot be saved"
+msgstr "These changes cannot be saved"
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "These custom fields will only be available for entities with the same tags"
@@ -36540,6 +36600,9 @@ msgstr "What an RMA line's unit comes back for: Return to Stock is restocked at 
 
 msgid "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
 msgstr "What category of failure this is — Mechanical, Electrical, Software, Operator, Material, etc.; rolls up into the failure-mode pareto report so the category breakdown is meaningful."
+
+msgid "What changed and why"
+msgstr "What changed and why"
 
 msgid "What changes day to day"
 msgstr "What changes day to day"

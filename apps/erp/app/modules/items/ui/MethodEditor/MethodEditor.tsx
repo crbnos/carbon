@@ -19,7 +19,7 @@ import {
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import { LuPlus, LuUndo2 } from "react-icons/lu";
+import { LuHistory, LuPlus, LuUndo2 } from "react-icons/lu";
 import { useBlocker } from "react-router";
 import type { MethodRoot } from "../../items.models";
 import {
@@ -33,8 +33,10 @@ import {
   useMethodEditor,
   useMethodEditorApi
 } from "./context";
+import { HistoryPanel } from "./HistoryPanel";
 import { MoveToOperationDialog } from "./MoveToOperationDialog";
 import { Outline } from "./Outline";
+import { ReviewDialog } from "./ReviewDialog";
 import type { DraftState } from "./store";
 
 type MethodEditorProps = {
@@ -94,6 +96,8 @@ function MethodEditorCard({
   const draftState = useMethodEditor((s) => s.draftState);
   const [adding, setAdding] = useState<NewRowTarget | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   return (
     <>
@@ -140,6 +144,20 @@ function MethodEditorCard({
             >
               <Trans>Add Operation</Trans>
             </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<LuHistory />}
+              onClick={() => setShowHistory(true)}
+            >
+              <Trans>History</Trans>
+            </Button>
+            <Button
+              isDisabled={isDisabled || count === 0}
+              shortcut="mod+enter"
+              onClick={() => setReviewing(true)}
+            >
+              <Trans>Review & Save</Trans>
+            </Button>
           </CardAction>
         </CardHeader>
         <CardContent>
@@ -162,6 +180,8 @@ function MethodEditorCard({
       </Card>
       <AddRowDialog target={adding} onClose={() => setAdding(null)} />
       <MoveToOperationDialog rowKey={moving} onClose={() => setMoving(null)} />
+      <ReviewDialog open={reviewing} onClose={() => setReviewing(false)} />
+      <HistoryPanel open={showHistory} onClose={() => setShowHistory(false)} />
       <LeaveGuard />
       <span className="sr-only" aria-live="polite">
         {draftState === "error" ? t`The draft could not be saved` : ""}
