@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "इस आइटम के लिए MRP अपने सुझावों से यहाँ जो जॉब बनाता है। \"बनाएँ और जारी करें\" उन्हें शॉप फ़्लोर पर भी जारी कर देता है।"
 msgstr "MRP इस आइटम के लिए अपने सुझावों से यहाँ जो जॉब बनाता है। “बनाएँ और जारी करें” उन्हें शॉप फ़्लोर पर भी जारी करता है।"
 
 msgid "Jobs Required"
@@ -18401,7 +18400,6 @@ msgid "Made"
 msgstr "बनाया गया"
 
 msgid "Made by MRP"
-msgstr "MRP द्वारा बनाया गया"
 msgstr "MRP द्वारा निर्मित"
 
 msgid "Made parts are left off picking lists"

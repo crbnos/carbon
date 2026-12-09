@@ -29,7 +29,8 @@ import { httpResponds, onShutdown, waitUntil } from "../helpers.js";
 import {
   ensurePortlessInstalled,
   ensureProxyPrivileges,
-  syncHostsFile
+  syncHostsFile,
+  warnShortListenQueue
 } from "../portless-setup.js";
 import { pickApps, pickBorrowSlug } from "../prompts.js";
 import { withExponentialBackoff } from "../retry.js";
@@ -203,6 +204,7 @@ export async function up(opts: UpOpts = {}) {
   if (portless) {
     await ensurePortlessInstalled();
     await ensureProxyPrivileges();
+    await warnShortListenQueue();
   } else {
     log.info("portless disabled — using localhost URLs");
   }

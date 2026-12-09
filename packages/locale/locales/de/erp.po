@@ -9529,7 +9529,6 @@ msgid "Created By"
 msgstr "Erstellt von"
 
 msgid "Created by mrp"
-msgstr "Von MRP erstellt"
 msgstr "Durch MRP erstellt"
 
 msgid "Created change notice action"
@@ -17137,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Fertigungsaufträge in Produktion"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Fertigungsaufträge, die MRP hier aus seinen Vorschlägen für diesen Artikel erstellt. „Erstellen und freigeben“ gibt sie zusätzlich zur Fertigung frei."
 msgstr "Fertigungsaufträge, die MRP für diesen Artikel hier aus seinen Vorschlägen anlegt. „Erstellen und freigeben“ gibt sie außerdem zur Fertigung frei."
 
 msgid "Jobs Required"
@@ -18402,7 +18400,6 @@ msgid "Made"
 msgstr "Gefertigt"
 
 msgid "Made by MRP"
-msgstr "Von MRP erstellt"
 msgstr "Durch MRP eigengefertigt"
 
 msgid "Made parts are left off picking lists"

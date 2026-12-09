@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "生産中の製造指図"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "MRPが提案からこの拠点の品目について作成する製造指図です。「作成してリリース」を選ぶと、現場にもリリースされます。"
 msgstr "この品目についてMRPが提案から作成する製造指図をここに表示します。「作成してリリース」を選ぶと、それらを現場にもリリースします。"
 
 msgid "Jobs Required"
@@ -18401,7 +18400,6 @@ msgid "Made"
 msgstr "製造数"
 
 msgid "Made by MRP"
-msgstr "MRPにより作成"
 msgstr "MRPにより製造"
 
 msgid "Made parts are left off picking lists"

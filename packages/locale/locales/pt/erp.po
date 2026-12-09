@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Ordens de produção em andamento"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Ordens de produção que o MRP gera para este item aqui, a partir das sugestões. Criar e liberar também as libera para o chão de fábrica."
 msgstr "Ordens de produção que o MRP gera para este item, a partir das suas sugestões. Criar e liberar também as libera para o chão de fábrica."
 
 msgid "Jobs Required"
@@ -18401,7 +18400,6 @@ msgid "Made"
 msgstr "Produzido"
 
 msgid "Made by MRP"
-msgstr "Fabricado pelo MRP"
 msgstr "Gerado pelo MRP"
 
 msgid "Made parts are left off picking lists"

@@ -17136,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "生产中的工单"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "MRP 根据此地点该物料的建议生成的工单。“创建并下达”还会将这些工单下达到车间。"
 msgstr "此处由 MRP 根据建议为该物料生成的工单。“创建并下达”还会将这些工单下达到车间。"
 
 msgid "Jobs Required"

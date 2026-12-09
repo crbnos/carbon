@@ -5649,7 +5649,6 @@ msgid "Auto-create {dimensionName}"
 msgstr "Créer automatiquement {dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr "Créer automatiquement des ordres de fabrication"
 msgstr "Créer automatiquement les ordres de fabrication"
 
 msgid "Auto-generated QR Code"
@@ -17137,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Ordres de fabrication en production"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Ordres de fabrication que le MRP génère pour cet article ici à partir de ses suggestions. « Créer et lancer » les lance aussi à l'atelier."
 msgstr "Ordres de fabrication que MRP génère pour cet article à partir de ses suggestions. « Créer et lancer » les lance également en atelier."
 
 msgid "Jobs Required"
@@ -18402,7 +18400,6 @@ msgid "Made"
 msgstr "Fabriqué"
 
 msgid "Made by MRP"
-msgstr "Généré par MRP"
 msgstr "Fabriqué par MRP"
 
 msgid "Made parts are left off picking lists"

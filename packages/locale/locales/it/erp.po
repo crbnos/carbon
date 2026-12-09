@@ -9529,7 +9529,6 @@ msgid "Created By"
 msgstr "Creato da"
 
 msgid "Created by mrp"
-msgstr "Creato da mrp"
 msgstr "Creato da MRP"
 
 msgid "Created change notice action"
@@ -17137,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "Ordini di produzione in corso"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "Gli ordini di produzione che MRP genera qui per questo articolo, a partire dalle sue proposte. Crea e rilascia comporta anche il rilascio in produzione."
 msgstr "Ordini di produzione che MRP genera per questo articolo dalle sue proposte. «Crea e rilascia» li rilascia anche in produzione."
 
 msgid "Jobs Required"
@@ -18402,7 +18400,6 @@ msgid "Made"
 msgstr "Prodotti"
 
 msgid "Made by MRP"
-msgstr "Creato da MRP"
 msgstr "Generato da MRP"
 
 msgid "Made parts are left off picking lists"

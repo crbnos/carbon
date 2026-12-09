@@ -9368,7 +9368,6 @@ msgid "Create and approve purchase orders"
 msgstr "발주서를 생성하고 승인합니다."
 
 msgid "Create and release"
-msgstr "생성 후 릴리스"
 msgstr "생성 및 릴리스"
 
 msgid "Create audit trail entries"
@@ -17137,7 +17136,6 @@ msgid "Jobs in Production"
 msgstr "생산 중인 작업 지시"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr "MRP가 이 사업장에서 이 품목에 대해 제안으로부터 생성하는 작업 지시입니다. “생성 후 릴리스”는 작업 지시를 현장에도 릴리스합니다."
 msgstr "MRP가 이 품목에 대해 제안으로부터 생성하는 작업 지시입니다. “생성 및 릴리스”는 작업 지시를 현장에도 릴리스합니다."
 
 msgid "Jobs Required"
@@ -18402,7 +18400,6 @@ msgid "Made"
 msgstr "생산됨"
 
 msgid "Made by MRP"
-msgstr "MRP에서 생성됨"
 msgstr "MRP에서 사내 생산됨"
 
 msgid "Made parts are left off picking lists"

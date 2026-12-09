@@ -240,6 +240,39 @@ async function portlessInstalledByPnpm(): Promise<boolean> {
   return !!pnpmBin && !!portlessBin && dirname(portlessBin) === pnpmBin;
 }
 
+// Safari asks for every dev module of a page at once, and portless opens a new
+// connection to Vite for each. macOS caps a server's queue of waiting
+// connections at 128 by default: past it the connections fail, portless
+// answers 502, and one failed import stops the client entry. The page then
+// renders but never hydrates, which looks like an app hang. Chromium paces its
+// requests and stays under the cap.
+const MIN_LISTEN_QUEUE = 1024;
+
+/** The warning for a Mac whose listen queue is too short for Safari, or null. */
+export function listenQueueWarning(
+  platform: NodeJS.Platform,
+  somaxconn: string
+): string | null {
+  const limit = Number.parseInt(somaxconn.trim(), 10);
+  if (platform !== "darwin" || Number.isNaN(limit)) return null;
+  if (limit >= MIN_LISTEN_QUEUE) return null;
+  return [
+    `macOS lets a dev server queue only ${limit} connections (kern.ipc.somaxconn).`,
+    "Safari pages can then render but never respond to clicks: portless answers 502 for some module files.",
+    `Raise it until the next restart: ${pc.cyan(`sudo sysctl -w kern.ipc.somaxconn=${MIN_LISTEN_QUEUE}`)}, then run crbn up again.`
+  ].join("\n");
+}
+
+/** Warns, never stops the boot: Chromium works without the fix. */
+export async function warnShortListenQueue() {
+  if (process.platform !== "darwin") return;
+  const r = await execa("sysctl", ["-n", "kern.ipc.somaxconn"], {
+    reject: false
+  });
+  const warning = listenQueueWarning(process.platform, r.stdout ?? "");
+  if (warning) log.warn(warning);
+}
+
 /**
  * portless needs sudo to bind :443 and write /etc/hosts. `.dev` is a public
  * HSTS-preloaded TLD so we rely on /etc/hosts (no /etc/resolver/<tld> for
