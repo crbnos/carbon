@@ -143,7 +143,8 @@ import {
   type TaxRateOption,
   toXeroTaxRateOptions,
   XERO_MAX_JOURNAL_DIMENSION_SLOTS,
-  type XeroProvider
+  type XeroProvider,
+  SYNC_OPERATION_ALLOWED_TRANSITIONS
 } from "@carbon/ee/accounting";
 import { enableAuditLog } from "@carbon/ee/audit.server";
 import {
@@ -3082,15 +3083,19 @@ export async function transitionSyncOperations(
   if (queued.error) return { moved: 0, failures: [], error: queued.error };
   const toMove = ids.filter((id) => !queued.data.has(id));
 
+  // A person moves only what the UI allows; the drain's own moves (In Flight
+  // → Pending among them) stay the drain's.
+  const movable = (
+    Object.keys(SYNC_OPERATION_ALLOWED_TRANSITIONS) as Array<
+      keyof typeof SYNC_OPERATION_ALLOWED_TRANSITIONS
+    >
+  ).filter((from) => SYNC_OPERATION_ALLOWED_TRANSITIONS[from].includes(to));
   const updated = await client
     .from("accountingSyncOperation")
     .update({ status: to, updatedBy: userId, updatedAt: datetime.timestamp() })
     .eq("companyId", companyId)
     .in("id", toMove)
-    .in("status", accountingSyncOperationStatus.from(to))
-    // Only the drain moves a row it holds: a person retries or skips the
-    // rest, never an operation being pushed.
-    .neq("status", "In Flight")
+    .in("status", accountingSyncOperationStatus.from(to, movable))
     .select("id");
   if (updated.error) return { moved: 0, failures: [], error: updated.error };
 
@@ -3112,6 +3117,7 @@ export async function transitionSyncOperations(
   const statusById = new Map(
     (current.data ?? []).map((row) => [row.id, row.status])
   );
+  const movableSet = new Set<string>(movable);
   const failures = missed.map((id) => {
     const status = statusById.get(id);
     return {
@@ -3120,10 +3126,10 @@ export async function transitionSyncOperations(
         ? current.error.message
         : !status
           ? `Sync operation ${id} not found`
-          : status === "In Flight"
-            ? `Sync operation ${id} is being synced right now`
-            : accountingSyncOperationStatus.can(status, to)
-              ? `Sync operation ${id} changed while it was being updated`
+          : movableSet.has(status)
+            ? `Sync operation ${id} changed while it was being updated`
+            : status === "In Flight"
+              ? `Sync operation ${id} is being synced now. Wait for it to finish, then try again.`
               : accountingSyncOperationStatus.refusal(status, to)
     };
   });

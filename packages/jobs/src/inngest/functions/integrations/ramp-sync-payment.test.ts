@@ -18,10 +18,13 @@ import {
   assertNoLegacyUntrackedPayment,
   ensureRampPaymentPosted,
   finishedRampBillPayment,
+  groupRampBillsByPayment,
   loadRampBillPaymentPageState,
   preserveStagedPaymentExchangeRate,
   type RampBillPaymentDependencies,
   rampPaymentDate,
+  splitRampBatchPayment,
+  syncRampBatchPayment,
   syncRampBillPayment
 } from "./ramp-sync-payment";
 
@@ -353,5 +356,128 @@ describe("finishedRampBillPayment", () => {
     ]
   ])("%s", (_, args, expected) => {
     expect(finishedRampBillPayment(links, args)).toEqual(expected);
+  });
+});
+
+describe("Ramp payments that pay several bills", () => {
+  const paid = (billId: string, paymentId?: string) => ({
+    bill: { id: billId, payment: paymentId ? { id: paymentId } : {} }
+  });
+
+  it("groups bills by the Ramp payment that paid them, across pages", () => {
+    const groups = groupRampBillsByPayment([
+      paid("b1", "ach-1"),
+      paid("b2", "ach-2"),
+      paid("b3", "ach-1"),
+      paid("b4")
+    ]);
+    expect(groups.map((g) => g.map(({ bill }) => bill.id))).toEqual([
+      ["b1", "b3"],
+      ["b2"],
+      ["b4"]
+    ]);
+  });
+
+  // Goodwin's 11/19 ACH: four bills, $96,570.49.
+  const goodwin = [33754.79, 49233, 11895.2, 1687.5];
+
+  it("settles each bill at its total when every bill carries the whole payment", () => {
+    expect(
+      splitRampBatchPayment(
+        goodwin.map((amount, i) => ({
+          billId: `b${i}`,
+          billAmount: amount,
+          paymentAmount: 96570.49
+        }))
+      )
+    ).toEqual({
+      total: 96570.49,
+      settlements: goodwin.map((amount, i) => ({ billId: `b${i}`, amount }))
+    });
+  });
+
+  it("settles each bill at its share when Ramp reports shares", () => {
+    const split = splitRampBatchPayment([
+      { billId: "b1", billAmount: 285642, paymentAmount: 285642 },
+      { billId: "b2", billAmount: 109912.59, paymentAmount: 100000 }
+    ]);
+    expect(split).toMatchObject({
+      settlements: [
+        { billId: "b1", amount: 285642 },
+        { billId: "b2", amount: 100000 }
+      ]
+    });
+    expect((split as { total: number }).total).toBeCloseTo(385642, 2);
+  });
+
+  it("refuses amounts that are neither the whole payment nor shares", () => {
+    expect(
+      splitRampBatchPayment([
+        { billId: "b1", billAmount: 100, paymentAmount: 150 },
+        { billId: "b2", billAmount: 100, paymentAmount: 150 }
+      ])
+    ).toEqual({ error: expect.stringContaining("matches neither") });
+  });
+
+  const deps = (
+    overrides: Partial<RampBillPaymentDependencies> = {}
+  ): RampBillPaymentDependencies =>
+    ({
+      companyId: "co",
+      baseCurrency: "USD",
+      statementBankAccountId: "bank",
+      card: { accountId: "card" },
+      getMappedInvoiceId: async (id: string) => `inv-${id}`,
+      ...overrides
+    }) as RampBillPaymentDependencies;
+  const ach = { id: "ach-1", payment_method: "ACH" };
+
+  // These cases return before the database is read.
+  it("fails the whole payment, once, when one of its bills is unmapped", async () => {
+    const result = await syncRampBatchPayment(
+      deps({
+        getMappedInvoiceId: async (id) => (id === "b2" ? null : `inv-${id}`)
+      }),
+      [
+        { bill: { id: "b1", payment: ach } },
+        { bill: { id: "b2", invoice_number: "12739962", payment: ach } }
+      ]
+    );
+    expect(result).toEqual({
+      fail: {
+        id: "ach-1",
+        message:
+          "Bill 12739962 was never synced to Carbon — sync the bill first"
+      }
+    });
+  });
+
+  it("refuses a deposit request paid together with other bills", async () => {
+    const result = await syncRampBatchPayment(deps(), [
+      { bill: { id: "b1", payment: ach } },
+      {
+        bill: { id: "b2", payment: ach },
+        request: { id: "req", purchaseOrderId: "po" } as PaymentRequestRow
+      }
+    ]);
+    expect(result).toEqual({
+      fail: { id: "ach-1", message: expect.stringContaining("deposit request") }
+    });
+  });
+
+  it("refuses two bills that map to one invoice", async () => {
+    const result = await syncRampBatchPayment(
+      deps({ getMappedInvoiceId: async () => "inv-1" }),
+      [
+        { bill: { id: "b1", payment: ach } },
+        { bill: { id: "b2", payment: ach } }
+      ]
+    );
+    expect(result).toEqual({
+      fail: {
+        id: "ach-1",
+        message: expect.stringContaining("one Carbon invoice")
+      }
+    });
   });
 });
