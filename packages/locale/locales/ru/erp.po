@@ -838,34 +838,17 @@ msgstr "{0}/{1} просмотрено"
 msgid "{0}/h"
 msgstr "{0}/ч"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}д"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}д рано"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}д в других местах"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}д поздно"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}д выходной"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}ч свободно"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}ч требуется"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -1072,8 +1055,14 @@ msgstr "{days}д"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {Отставание от плана на # день} other {Отставание от плана на # дней}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr ""
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# день} other {# дней}} до {due}"
+
+msgid "{daysOff}d off"
+msgstr ""
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "${delegatedTo} отправляет это в вашу бухгалтерскую книгу, поэтому Carbon не отправляет это. Ваш сохраненный выбор сохраняется на случай, если это изменится."
@@ -1124,6 +1113,9 @@ msgstr "Шестнадцатеричное значение: {fieldLabel}"
 msgid "{foundHere} found here"
 msgstr "{foundHere} найдено здесь"
 
+msgid "{freeHours}h free"
+msgstr ""
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1142,6 +1134,9 @@ msgstr "{groups, plural, one {# группа} few {# группы} many {# гр�
 
 msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
 msgstr "{handled, plural, one {# заявка на закупку уже обработана} few {# заявки на закупку уже обработаны} many {# заявок на закупку уже обработаны} other {# заявок на закупку уже обработаны}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr ""
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Еще # запись.} other {Еще # записей.}}"
@@ -1271,11 +1266,17 @@ msgstr "{name} на {day}"
 msgid "{name} path"
 msgstr "{name} траектория"
 
+msgid "{name} removed for the week"
+msgstr ""
+
 msgid "{name} replaced"
 msgstr "{name} заменено"
 
 msgid "{name} returns!"
 msgstr "{name} вернулся!"
+
+msgid "{name} unassigned"
+msgstr ""
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1363,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {период} few {периода} many {периодов} other {периода}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr ""
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
 
@@ -1438,6 +1445,12 @@ msgstr "{serialLabel} не содержит компонентов, записа
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# строка пропущена} other {# строк пропущено}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
+
+msgid "{staffedHours}h staffed"
+msgstr ""
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} изменилось с момента загрузки страницы"
@@ -5444,11 +5457,23 @@ msgstr "Активы"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Активы, обязательства и собственный капитал на определенную дату"
 
+msgid "Assign"
+msgstr ""
+
+msgid "Assign {employee} to…"
+msgstr ""
+
+msgid "Assign {name}'s week to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "Назначить серию"
 
 msgid "Assign Batch"
 msgstr "Назначить серию"
+
+msgid "Assign for the week"
+msgstr ""
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Назначьте машинное время обработки, которое ни одна загруженная операция не требовала, правильному производственному заказу, или отклоните его."
@@ -5515,6 +5540,9 @@ msgstr "Предположения"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "По {billRate} в час (почасовая ставка производственного заказа)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "В {locationName}"
@@ -5726,6 +5754,9 @@ msgstr "Доступные действия (нажмите, чтобы доба
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "Доступно после {0}"
+
+msgid "Available all week"
+msgstr ""
 
 msgid "Available hours"
 msgstr "Доступные часы"
@@ -6349,6 +6380,9 @@ msgstr "Забронировать звонок с Carbon"
 
 msgid "Book Depreciation"
 msgstr "Амортизация по книге"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "Дата блокировки книг (вручную)"
@@ -10308,6 +10342,9 @@ msgstr "Дни"
 msgid "Days After Entry"
 msgstr "Дни после входа"
 
+msgid "Days at this station this week"
+msgstr ""
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Количество дней до даты уведомления или окончания аренды, за которые ответственный получит напоминание."
 
@@ -10322,6 +10359,9 @@ msgstr "Дни от заказа детали до ее доступности; 
 
 msgid "Days Off"
 msgstr "Выходные дни"
+
+msgid "Days off this week"
+msgstr ""
 
 msgid "Days Past Due"
 msgstr "Дни просрочки"
@@ -11776,9 +11816,6 @@ msgstr "Перетащите шаги сюда, чтобы построить и
 msgid "Drag the red waypoints in the viewer"
 msgstr "Перетащите красные точки маршрута в средство просмотра"
 
-msgid "Drag to assign"
-msgstr "Перетащите для назначения"
-
 msgid "Drag to place on drawing"
 msgstr "Перетащите, чтобы разместить на чертеже"
 
@@ -12367,6 +12404,12 @@ msgstr "Изменить группу"
 
 msgid "Edit Holiday"
 msgstr "Изменить праздник"
+
+msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "Изменить план контроля"
@@ -13394,6 +13437,9 @@ msgstr "Каждая единица имеет ставку."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Каждый пользователь, подходящий под фильтры списка. Пользователи, к которым это действие не применяется, пропускаются."
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Все должны установить приложение-аутентификатор перед открытием этой организации."
@@ -19440,6 +19486,9 @@ msgstr "Переместить {0}"
 msgid "Move {accountName}"
 msgstr "Переместить {accountName}"
 
+msgid "Move {employee} to…"
+msgstr ""
+
 msgid "Move {itemName} down"
 msgstr "Переместить {itemName} вниз"
 
@@ -19451,6 +19500,9 @@ msgstr "Переместить {itemName} вверх"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Переместить {itemName} вверх в {listLabel}"
+
+msgid "Move {name}'s week to…"
+msgstr ""
 
 msgid "Move back to Planned"
 msgstr "Вернуть в статус «Запланировано»"
@@ -19510,6 +19562,9 @@ msgstr "Переместить в…"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "Move week to…"
+msgstr ""
+
 msgid "Moved"
 msgstr "Перемещено"
 
@@ -19518,11 +19573,11 @@ msgstr "Перемещено"
 msgid "Moved {0} to {1} bucket"
 msgstr "Перемещено {0} в хранилище {1}"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Перемещен {employeeName} на {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr ""
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "Неделя {employeeName} перемещена на {targetName}"
+msgid "Moved {employee}'s week to {station}"
+msgstr ""
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} перемещен на позицию {newPosition}"
@@ -19688,6 +19743,9 @@ msgstr "Требуемое количество — это часы наладк
 
 msgid "Needed when the date is before the entry window"
 msgstr "Требуется, когда дата находится перед окном ввода"
+
+msgid "Needs {abilities}"
+msgstr ""
 
 msgid "Needs a Business or Partner plan."
 msgstr "Требуется план Business или Partner."
@@ -20964,11 +21022,8 @@ msgstr "Нет примечаний"
 msgid "No notes were given."
 msgstr "Примечания не указаны."
 
-msgid "No one assigned"
-msgstr "Никто не назначен"
-
-msgid "No one to assign"
-msgstr "Некого назначать"
+msgid "No one to assign matches"
+msgstr ""
 
 msgid "No open change requests"
 msgstr "Нет открытых запросов на изменение"
@@ -21521,6 +21576,15 @@ msgstr "Никто не имеет навыка {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Никто не имеет требуемого навыка. Добавьте сотрудника к этому навыку процесса."
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody this week"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "Пока никого нет."
 
@@ -21655,6 +21719,9 @@ msgstr "Нет на странице"
 
 msgid "Not posted"
 msgstr "Не проведено"
+
+msgid "Not qualified"
+msgstr ""
 
 msgid "Not Qualified"
 msgstr "Не квалифицировано"
@@ -23246,6 +23313,12 @@ msgstr "Частично пройдено"
 
 msgid "Partially Returned"
 msgstr "Частично возвращено"
+
+msgid "Partly assigned"
+msgstr ""
+
+msgid "Partly booked in other departments"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "Частично признано"
@@ -26370,6 +26443,9 @@ msgstr "Убрать фильтр {filterName}: {valueLabel}"
 msgid "Remove Filters"
 msgstr "Убрать фильтры"
 
+msgid "Remove for the week"
+msgstr ""
+
 msgid "Remove from batch"
 msgstr "Удалить из партии"
 
@@ -28458,6 +28534,9 @@ msgstr "Поиск или создание..."
 msgid "Search parts..."
 msgstr "Поиск деталей..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "Поиск процессов..."
 
@@ -29674,6 +29753,9 @@ msgstr "Недостача"
 msgid "short {0}"
 msgstr "нехватка {0}"
 
+msgid "Short {shortBy}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "Краткое описание"
 
@@ -29709,6 +29791,9 @@ msgstr "Показать еще {0}"
 
 msgid "Show {count} results"
 msgstr "Показать {count} результатов"
+
+msgid "Show {hidden} more"
+msgstr ""
 
 msgid "Show {label}"
 msgstr "Показать {label}"
@@ -29761,6 +29846,9 @@ msgstr "Показать чертёж"
 
 msgid "Show Durations"
 msgstr "Показать длительность"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Показывать ID номенклатуры в строках обозревателя спецификаций"
@@ -30071,6 +30159,9 @@ msgstr "Инженер решений"
 
 msgid "Some balances have no Carbon account"
 msgstr "Некоторые остатки не имеют счета Carbon"
+
+msgid "Some days off"
+msgstr ""
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Некоторые входные данные имеют другую единицу и исключены"
@@ -30396,6 +30487,9 @@ msgstr "Состояния"
 
 msgid "Station"
 msgstr "Станция"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34266,6 +34360,9 @@ msgstr "в {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "Для {sentTo} на {sentDate}"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "Конечная дата"
 
@@ -34934,6 +35031,9 @@ msgstr "Нераспределенные денежные средства уч�
 msgid "Unapproved Supplier"
 msgstr "Неодобренный поставщик"
 
+msgid "Unassign"
+msgstr ""
+
 msgid "Unassign rule"
 msgstr "Отменить назначение правила"
 
@@ -34999,6 +35099,9 @@ msgstr "Недисконтированные платежи, которые ещ
 
 msgid "Undo"
 msgstr "Отменить"
+
+msgid "Undone"
+msgstr ""
 
 msgid "Unfirm"
 msgstr "Снять фиксацию"
@@ -37124,9 +37227,6 @@ msgstr "Запуск рабочего процесса"
 
 msgid "Workflows"
 msgstr "Рабочие процессы"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "работающих в {elsewhereStationNames}"
 
 msgid "Working sessions on configuration and data"
 msgstr "Рабочие сессии по конфигурации и данным"

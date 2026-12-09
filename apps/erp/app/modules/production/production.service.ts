@@ -7244,6 +7244,141 @@ async function requirePeopleBoardRefs(
   }
 }
 
+/** What an unassign answers with, so the same rows can be restored. */
+export const PEOPLE_ASSIGNMENT_SNAPSHOT = [
+  "id",
+  "workCenterId",
+  "employeeId",
+  "locationId",
+  "date",
+  "shiftId",
+  "hours",
+  "note",
+  "overtimeHours"
+] as const;
+
+/**
+ * Serialize writers of one person's day. A day's rules (a whole-shift row
+ * stands alone; part rows share the shift) are read-then-written, which two
+ * concurrent writers could both pass; the lock is transaction-scoped.
+ */
+async function lockPersonDay(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeId: string,
+  date: string
+) {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`peopleDay:${companyId}:${employeeId}:${date}`}, 0))`.execute(
+    trx
+  );
+}
+
+/**
+ * Put back rows an unassign removed, all or nothing. A row whose day has
+ * since been filled (a whole shift booked, or any booking when the row was a
+ * whole shift) is refused rather than double-booking the person; a row whose
+ * id is already back counts as restored, so the undo is safe to retry.
+ */
+export async function restorePeopleAssignments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  createdBy: string,
+  rows: {
+    id: string;
+    workCenterId: string;
+    employeeId: string;
+    locationId: string;
+    date: string;
+    shiftId: string | null;
+    hours: number | null;
+    note: string | null;
+    overtimeHours: number;
+  }[]
+): Promise<{ restored: number } | { conflict: string }> {
+  return db
+    .transaction()
+    .execute(async (trx) => {
+      // lock in a stable order so two restores can't deadlock
+      const days = [
+        ...new Set(rows.map((row) => `${row.employeeId}\u0000${row.date}`))
+      ].sort();
+      for (const day of days) {
+        const [employeeId, date] = day.split("\u0000");
+        await lockPersonDay(trx, companyId, employeeId, date);
+      }
+
+      // a shift-less row counts as the person's own shift, as the week
+      // assign and the boards read it
+      const ownShift = new Map(
+        (
+          await trx
+            .selectFrom("employeeShift")
+            .select(["employeeId", "shiftId"])
+            .where("companyId", "=", companyId)
+            .where("employeeId", "in", [
+              ...new Set(rows.map((row) => row.employeeId))
+            ])
+            .execute()
+        ).map((own) => [own.employeeId, own.shiftId])
+      );
+
+      let restored = 0;
+      for (const row of rows) {
+        const effectiveShiftId =
+          row.shiftId ?? ownShift.get(row.employeeId) ?? null;
+        let sameShift = trx
+          .selectFrom("peopleAssignment")
+          .select(["id", "hours"])
+          .where("companyId", "=", companyId)
+          .where("locationId", "=", row.locationId)
+          .where("employeeId", "=", row.employeeId)
+          .where("date", "=", row.date)
+          .where("id", "!=", row.id);
+        sameShift = effectiveShiftId
+          ? sameShift.where(whereEffectiveShift(effectiveShiftId, companyId))
+          : sameShift.where("shiftId", "is", null);
+        const taken = await sameShift.execute();
+        if (
+          taken.some((other) => other.hours === null) ||
+          (row.hours === null && taken.length > 0)
+        ) {
+          throw new RestoreConflict(row.date);
+        }
+
+        const inserted = await trx
+          .insertInto("peopleAssignment")
+          .values({ ...row, companyId, createdBy })
+          .onConflict((oc) => oc.doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (inserted) {
+          restored += 1;
+          continue;
+        }
+        // nothing written: either this undo already ran, or the station is
+        // booked for that day by a newer row
+        const already = await trx
+          .selectFrom("peopleAssignment")
+          .select("id")
+          .where("id", "=", row.id)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+        if (!already) throw new RestoreConflict(row.date);
+      }
+      return { restored };
+    })
+    .catch((err: unknown) => {
+      if (err instanceof RestoreConflict) return { conflict: err.date };
+      throw err;
+    });
+}
+
+class RestoreConflict extends Error {
+  constructor(readonly date: string) {
+    super(`People assignment day changed: ${date}`);
+  }
+}
+
 /**
  * Move-semantics upsert: one magnet per person per date/shift — any existing
  * assignment for the person on that date/shift is replaced.
@@ -7274,6 +7409,12 @@ export async function upsertPeopleAssignment(
     // remainder assignment: ADD hours at this station without touching the
     // person's other stations; same-station rows merge their hours
     return db.transaction().execute(async (trx) => {
+      await lockPersonDay(
+        trx,
+        assignment.companyId,
+        assignment.employeeId,
+        assignment.date
+      );
       let existing = trx
         .selectFrom("peopleAssignment")
         .select(["id", "hours"])
@@ -7319,6 +7460,12 @@ export async function upsertPeopleAssignment(
     });
   }
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(
+      trx,
+      assignment.companyId,
+      assignment.employeeId,
+      assignment.date
+    );
     // Every read AND write here is location-scoped: the board is per-location,
     // so a person assigned at another site must never be read from or deleted by
     // an action taken on this one.
@@ -7371,13 +7518,18 @@ export async function deletePeopleAssignment(
   id: string,
   companyId: string
 ) {
-  return client
-    .from("peopleAssignment")
-    .delete()
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id, workCenterId, employeeId")
-    .single();
+  return (
+    client
+      .from("peopleAssignment")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      // the same columns as PEOPLE_ASSIGNMENT_SNAPSHOT, literal for the types
+      .select(
+        "id, workCenterId, employeeId, locationId, date, shiftId, hours, note, overtimeHours"
+      )
+      .single()
+  );
 }
 
 /** The write only; `production.people.*` also checks the board's ids and reschedules. */
@@ -7648,6 +7800,7 @@ export async function setPeopleDay(
     workCenterIds: args.rows.map((row) => row.workCenterId)
   });
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(trx, args.companyId, args.employeeId, args.date);
     // location-scoped: the rows this reconciliation may DELETE must be limited
     // to the board the edit was made on
     let existingQuery = trx
@@ -7924,6 +8077,15 @@ export async function assignPeopleWeek(
     workCenterIds: [args.workCenterId]
   });
   return db.transaction().execute(async (trx) => {
+    // the week's person-days, in date order (the order restore locks them)
+    for (let offset = 0; offset < 7; offset++) {
+      await lockPersonDay(
+        trx,
+        args.companyId,
+        args.employeeId,
+        addIsoDays(args.weekStart, offset)
+      );
+    }
     // working days: the chosen shift's weekdays → the person's own shift's
     // weekdays → Mon–Fri
     let activeWeekdays: readonly string[] = WEEKDAYS_MONDAY_FIRST.slice(0, 5);
@@ -8068,7 +8230,7 @@ export async function unassignPeopleWeek(
   if (args.shiftId) {
     query = query.where(whereEffectiveShift(args.shiftId, args.companyId));
   }
-  return query.execute();
+  return query.returning(PEOPLE_ASSIGNMENT_SNAPSHOT).execute();
 }
 
 /**

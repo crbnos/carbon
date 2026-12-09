@@ -1,5 +1,5 @@
 {
-  "totalTools": 1905,
+  "totalTools": 1906,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -875,6 +875,7 @@
     {"name":"production_reorderScheduleOperations","classification":"WRITE","schema":"6c26805d2cdb","response":"2ad56d1b8c6e","permission":"production.priorities:create+update+view","paginates":false},
     {"name":"production_replanAssembly","classification":"WRITE","schema":"6e2c068fb7ee","response":"03b7f8cb8bd5","permission":"production.assemblies:create+update+view","paginates":false},
     {"name":"production_reprioritizeBatch","classification":"WRITE","schema":"fac2b7e1e76b","response":"979f64cb9229","permission":"production.batches:create+update+view","paginates":false},
+    {"name":"production_restorePersonAssignments","classification":"WRITE","schema":"b475d605ea53","response":"4c4da855b54b","permission":"production.resourcePlanning:create+update+view","paginates":false},
     {"name":"production_resumeJob","classification":"WRITE","schema":"e3efee9a18c7","response":"64aaffa78287","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_reviewProductionRecord","classification":"WRITE","schema":"955f3e277240","response":"4fb8e02d5ab3","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_runMRP","classification":"WRITE","schema":"20590ee6ce3b","response":"1ac1f259a7ae","permission":"production.materialPlanning:create+update+view","paginates":false},
@@ -897,8 +898,8 @@
     {"name":"production_startOperationTimer","classification":"WRITE","schema":"36f1a25437de","response":"40c45c335fe7","permission":"production.jobs:create+view","paginates":false},
     {"name":"production_syncAssemblyToOperation","classification":"DESTRUCTIVE","schema":"e96acb10683d","response":"4348d3bad80b","permission":"production:create+update+view","paginates":false},
     {"name":"production_syncJobOperationProcedure","classification":"WRITE","schema":"eb60f0c2e600","response":"c407a9edb930","permission":"production.jobs:create+update+view","paginates":false},
-    {"name":"production_unassignPerson","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"3797626bd17e","permission":"production.resourcePlanning:create+update+view","paginates":false},
-    {"name":"production_unassignPersonWeek","classification":"DESTRUCTIVE","schema":"07c0dfa27c0a","response":"3d90cb5d0437","permission":"production.resourcePlanning:create+update+view","paginates":false},
+    {"name":"production_unassignPerson","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"58e9256e1db9","permission":"production.resourcePlanning:create+update+view","paginates":false},
+    {"name":"production_unassignPersonWeek","classification":"DESTRUCTIVE","schema":"07c0dfa27c0a","response":"b1b1c2ba4e75","permission":"production.resourcePlanning:create+update+view","paginates":false},
     {"name":"production_ungroupAssemblySubAssembly","classification":"DESTRUCTIVE","schema":"c29a5552dda1","response":"none","permission":"production.assemblies:create+update+view","paginates":false},
     {"name":"production_unreleaseBatch","classification":"WRITE","schema":"979f64cb9229","response":"979f64cb9229","permission":"production.batches:create+update+view","paginates":false},
     {"name":"production_updateAssemblyInstructionStatus","classification":"WRITE","schema":"7ab6a01d851e","response":"3797626bd17e","permission":"production.assemblies:create+update+view","paginates":false},

@@ -838,34 +838,17 @@ msgstr "{0}/{1} viewed"
 msgid "{0}/h"
 msgstr "{0}/h"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}d"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}d early"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}d elsewhere"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}d late"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}d off"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h free"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h required"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -1072,8 +1055,14 @@ msgstr "{days}d"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "{daysElsewhere}d in other departments"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# day} other {# days}} until {due}"
+
+msgid "{daysOff}d off"
+msgstr "{daysOff}d off"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
@@ -1124,6 +1113,9 @@ msgstr "{fieldLabel} hex value"
 msgid "{foundHere} found here"
 msgstr "{foundHere} found here"
 
+msgid "{freeHours}h free"
+msgstr "{freeHours}h free"
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1142,6 +1134,9 @@ msgstr "{groups, plural, one {# group} other {# groups}}"
 
 msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
 msgstr "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, one {# person} other {# people}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {And # more record.} other {And # more records.}}"
@@ -1271,11 +1266,17 @@ msgstr "{name} on {day}"
 msgid "{name} path"
 msgstr "{name} path"
 
+msgid "{name} removed for the week"
+msgstr "{name} removed for the week"
+
 msgid "{name} replaced"
 msgstr "{name} replaced"
 
 msgid "{name} returns!"
 msgstr "{name} returns!"
+
+msgid "{name} unassigned"
+msgstr "{name} unassigned"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1363,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {period} other {periods}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {# person-day} other {# person-days}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
@@ -1438,6 +1445,12 @@ msgstr "{serialLabel} has no components recorded in Carbon. Build from the item'
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# row skipped} other {# rows skipped}}"
+
+msgid "{staffed}h staffed"
+msgstr "{staffed}h staffed"
+
+msgid "{staffedHours}h staffed"
+msgstr "{staffedHours}h staffed"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} changed since the page loaded"
@@ -5444,11 +5457,23 @@ msgstr "Assets"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Assets, liabilities and equity as of a date"
 
+msgid "Assign"
+msgstr "Assign"
+
+msgid "Assign {employee} to…"
+msgstr "Assign {employee} to…"
+
+msgid "Assign {name}'s week to…"
+msgstr "Assign {name}'s week to…"
+
 msgid "Assign a Batch"
 msgstr "Assign a Batch"
 
 msgid "Assign Batch"
 msgstr "Assign Batch"
+
+msgid "Assign for the week"
+msgstr "Assign for the week"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
@@ -5515,6 +5540,9 @@ msgstr "Assumptions"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "At {billRate} per hour (the job's bill rate)"
+
+msgid "at {elsewhereStationNames}"
+msgstr "at {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "At {locationName}"
@@ -5726,6 +5754,9 @@ msgstr "Available Actions (click to add)"
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "Available after {0}"
+
+msgid "Available all week"
+msgstr "Available all week"
 
 msgid "Available hours"
 msgstr "Available hours"
@@ -6349,6 +6380,9 @@ msgstr "Book a call with Carbon"
 
 msgid "Book Depreciation"
 msgstr "Book Depreciation"
+
+msgid "Booked in other departments"
+msgstr "Booked in other departments"
 
 msgid "Books lock date (manual)"
 msgstr "Books lock date (manual)"
@@ -10308,6 +10342,9 @@ msgstr "Days"
 msgid "Days After Entry"
 msgstr "Days After Entry"
 
+msgid "Days at this station this week"
+msgstr "Days at this station this week"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Days before a lease's notice or end date that its owner is reminded."
 
@@ -10322,6 +10359,9 @@ msgstr "Days from ordering a part to having it available; planning offsets deman
 
 msgid "Days Off"
 msgstr "Days Off"
+
+msgid "Days off this week"
+msgstr "Days off this week"
 
 msgid "Days Past Due"
 msgstr "Days Past Due"
@@ -11776,9 +11816,6 @@ msgstr "Drag steps here to build them on their own."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Drag the red waypoints in the viewer"
 
-msgid "Drag to assign"
-msgstr "Drag to assign"
-
 msgid "Drag to place on drawing"
 msgstr "Drag to place on drawing"
 
@@ -12367,6 +12404,12 @@ msgstr "Edit Group"
 
 msgid "Edit Holiday"
 msgstr "Edit Holiday"
+
+msgid "Edit hours or split the day…"
+msgstr "Edit hours or split the day…"
+
+msgid "Edit hours…"
+msgstr "Edit hours…"
 
 msgid "Edit Inspection Plan"
 msgstr "Edit Inspection Plan"
@@ -13394,6 +13437,9 @@ msgstr "Every unit has a rate."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Every user that matches the list's filters. Users this action does not apply to are skipped."
+
+msgid "Everyone is assigned"
+msgstr "Everyone is assigned"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Everyone must set up an authenticator app before opening this company."
@@ -19440,6 +19486,9 @@ msgstr "Move {0}"
 msgid "Move {accountName}"
 msgstr "Move {accountName}"
 
+msgid "Move {employee} to…"
+msgstr "Move {employee} to…"
+
 msgid "Move {itemName} down"
 msgstr "Move {itemName} down"
 
@@ -19451,6 +19500,9 @@ msgstr "Move {itemName} up"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "Move {itemName} up in {listLabel}"
+
+msgid "Move {name}'s week to…"
+msgstr "Move {name}'s week to…"
 
 msgid "Move back to Planned"
 msgstr "Move back to Planned"
@@ -19510,6 +19562,9 @@ msgstr "Move to…"
 msgid "Move up"
 msgstr "Move up"
 
+msgid "Move week to…"
+msgstr "Move week to…"
+
 msgid "Moved"
 msgstr "Moved"
 
@@ -19518,11 +19573,11 @@ msgstr "Moved"
 msgid "Moved {0} to {1} bucket"
 msgstr "Moved {0} to {1} bucket"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "Moved {employeeName} to {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr "Moved {employee} to {station}"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "Moved {employeeName}'s week to {targetName}"
+msgid "Moved {employee}'s week to {station}"
+msgstr "Moved {employee}'s week to {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "Moved {itemName} to position {newPosition}"
@@ -19688,6 +19743,9 @@ msgstr "Needed is the setup and labor hours the schedule books at the station th
 
 msgid "Needed when the date is before the entry window"
 msgstr "Needed when the date is before the entry window"
+
+msgid "Needs {abilities}"
+msgstr "Needs {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Needs a Business or Partner plan."
@@ -20964,11 +21022,8 @@ msgstr "No notes"
 msgid "No notes were given."
 msgstr "No notes were given."
 
-msgid "No one assigned"
-msgstr "No one assigned"
-
-msgid "No one to assign"
-msgstr "No one to assign"
+msgid "No one to assign matches"
+msgstr "No one to assign matches"
 
 msgid "No open change requests"
 msgstr "No open change requests"
@@ -21521,6 +21576,15 @@ msgstr "Nobody is qualified for {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nobody is qualified. Add someone to the process's ability."
 
+msgid "Nobody staffed"
+msgstr "Nobody staffed"
+
+msgid "Nobody this week"
+msgstr "Nobody this week"
+
+msgid "Nobody yet"
+msgstr "Nobody yet"
+
 msgid "Nobody yet."
 msgstr "Nobody yet."
 
@@ -21655,6 +21719,9 @@ msgstr "Not on the page"
 
 msgid "Not posted"
 msgstr "Not posted"
+
+msgid "Not qualified"
+msgstr "Not qualified"
 
 msgid "Not Qualified"
 msgstr "Not Qualified"
@@ -23246,6 +23313,12 @@ msgstr "Partially Passed"
 
 msgid "Partially Returned"
 msgstr "Partially Returned"
+
+msgid "Partly assigned"
+msgstr "Partly assigned"
+
+msgid "Partly booked in other departments"
+msgstr "Partly booked in other departments"
 
 msgid "Partly Recognized"
 msgstr "Partly Recognized"
@@ -26370,6 +26443,9 @@ msgstr "Remove filter {filterName}: {valueLabel}"
 msgid "Remove Filters"
 msgstr "Remove Filters"
 
+msgid "Remove for the week"
+msgstr "Remove for the week"
+
 msgid "Remove from batch"
 msgstr "Remove from batch"
 
@@ -28458,6 +28534,9 @@ msgstr "Search or create..."
 msgid "Search parts..."
 msgstr "Search parts..."
 
+msgid "Search people or skills"
+msgstr "Search people or skills"
+
 msgid "Search processes..."
 msgstr "Search processes..."
 
@@ -29674,6 +29753,9 @@ msgstr "Short"
 msgid "short {0}"
 msgstr "short {0}"
 
+msgid "Short {shortBy}h"
+msgstr "Short {shortBy}h"
+
 msgid "Short Description"
 msgstr "Short Description"
 
@@ -29709,6 +29791,9 @@ msgstr "Show {0} more"
 
 msgid "Show {count} results"
 msgstr "Show {count} results"
+
+msgid "Show {hidden} more"
+msgstr "Show {hidden} more"
 
 msgid "Show {label}"
 msgstr "Show {label}"
@@ -29761,6 +29846,9 @@ msgstr "Show drawing"
 
 msgid "Show Durations"
 msgstr "Show Durations"
+
+msgid "Show fewer"
+msgstr "Show fewer"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Show item IDs on BoM Explorer lines"
@@ -30071,6 +30159,9 @@ msgstr "Solutions Engineer"
 
 msgid "Some balances have no Carbon account"
 msgstr "Some balances have no Carbon account"
+
+msgid "Some days off"
+msgstr "Some days off"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Some inputs have another unit and are left out"
@@ -30396,6 +30487,9 @@ msgstr "States"
 
 msgid "Station"
 msgstr "Station"
+
+msgid "Stations"
+msgstr "Stations"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34266,6 +34360,9 @@ msgstr "to {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "To {sentTo} on {sentDate}"
 
+msgid "To assign"
+msgstr "To assign"
+
 msgid "To date"
 msgstr "To date"
 
@@ -34934,6 +35031,9 @@ msgstr "Unapplied cash is held as an advance for this document."
 msgid "Unapproved Supplier"
 msgstr "Unapproved Supplier"
 
+msgid "Unassign"
+msgstr "Unassign"
+
 msgid "Unassign rule"
 msgstr "Unassign rule"
 
@@ -34999,6 +35099,9 @@ msgstr "Undiscounted payments still to come, by fiscal year, less the interest t
 
 msgid "Undo"
 msgstr "Undo"
+
+msgid "Undone"
+msgstr "Undone"
 
 msgid "Unfirm"
 msgstr "Unfirm"
@@ -37124,9 +37227,6 @@ msgstr "Workflow run"
 
 msgid "Workflows"
 msgstr "Workflows"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "working at {elsewhereStationNames}"
 
 msgid "Working sessions on configuration and data"
 msgstr "Working sessions on configuration and data"
