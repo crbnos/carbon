@@ -4,11 +4,7 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import {
-  fetchAllByIds,
-  fetchAllRecords,
-  getLocationTimeZone
-} from "@carbon/database";
+import { fetchAllByIds, getLocationTimeZone } from "@carbon/database";
 import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/shop-floor";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -1038,20 +1034,28 @@ async function getClaimOptions(
   const makeMethodIds = [...new Set(operations.map((r) => r.jobMakeMethodId))];
   if (!itemId || makeMethodIds.length === 0) return none;
 
+  // In groups of ids: off an operation page these are every active job at
+  // the location, too many for one `.in()`.
   const [materialsRead, makeMethodsRead] = await Promise.all([
-    client
-      .from("jobMaterial")
-      .select(
-        "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
-      )
-      .eq("itemId", itemId)
-      .in("jobMakeMethodId", makeMethodIds)
-      .eq("companyId", companyId),
-    client
-      .from("jobMakeMethod")
-      .select("id, requiresSerialTracking")
-      .in("id", makeMethodIds)
-      .eq("companyId", companyId)
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMaterial")
+        .select(
+          "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
+        )
+        .eq("itemId", itemId)
+        .in("jobMakeMethodId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMakeMethod")
+        .select("id, requiresSerialTracking")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
   ]);
   if (materialsRead.error || makeMethodsRead.error) {
     log.error("Could not read the job materials for a traveler", {
@@ -1088,12 +1092,13 @@ async function getClaimOptions(
     ...new Set(candidates.map((r) => r.jobMakeMethodId))
   ];
 
-  // Live units only: a consumed or scrapped unit is never a parent.
-  const units = await fetchAllRecords(() =>
+  // Live units only: a consumed or scrapped unit is never a parent. A make
+  // method's units all come in one group, so each keeps its axis order.
+  const units = await fetchAllByIds(candidateMakeMethodIds, (batch) =>
     client
       .from("trackedEntity")
       .select("id, readableId, status, attributes")
-      .in("attributes->>Job Make Method", candidateMakeMethodIds)
+      .in("attributes->>Job Make Method", batch)
       .eq("companyId", companyId)
       .not("status", "in", "(Consumed,Scrapped)")
       .order("createdAt", { ascending: true })
@@ -1199,19 +1204,25 @@ async function getStartOption(
   if (makeMethodIds.length === 0) return { error: false, option: null };
 
   const [materialsRead, makeMethodsRead] = await Promise.all([
-    client
-      .from("jobMaterial")
-      .select(
-        "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
-      )
-      .eq("itemId", itemId)
-      .in("jobMakeMethodId", makeMethodIds)
-      .eq("companyId", companyId),
-    client
-      .from("jobMakeMethod")
-      .select("id, parentMaterialId, job(quantity)")
-      .in("id", makeMethodIds)
-      .eq("companyId", companyId)
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMaterial")
+        .select(
+          "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
+        )
+        .eq("itemId", itemId)
+        .in("jobMakeMethodId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMakeMethod")
+        .select("id, parentMaterialId, job(quantity)")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
   ]);
   if (materialsRead.error || makeMethodsRead.error) {
     log.error("Could not read the jobs for a free unit", {
@@ -1234,11 +1245,11 @@ async function getStartOption(
 
   const rootIds = [...jobQuantity.keys()];
   // Ordered by id, so each page continues where the last ended.
-  const units = await fetchAllRecords(() =>
+  const units = await fetchAllByIds(rootIds, (batch) =>
     client
       .from("trackedEntity")
       .select("quantity, attributes")
-      .in("attributes->>Job Make Method", rootIds)
+      .in("attributes->>Job Make Method", batch)
       .eq("companyId", companyId)
       .neq("status", "Scrapped")
       .order("id")
