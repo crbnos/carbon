@@ -3000,6 +3000,7 @@ msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
 
 msgid "Scan this label to start a unit for it"
+msgstr "扫码此标签，为其开始一件生产"
 msgstr "扫码此标签以开始该件的作业"
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."

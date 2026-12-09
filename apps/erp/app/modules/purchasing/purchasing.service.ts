@@ -44,6 +44,7 @@ import {
   leaseStatus,
   purchaseOrderForceDeleteRequestStatus,
   purchaseOrderStatus,
+  purchaseRequisitionStatus,
   purchaseReturnOrderStatus,
   purchasingRfqStatus,
   receiptStatus,
@@ -72,10 +73,6 @@ import {
   findStorageObjectBuckets,
   listStorageObjects
 } from "@carbon/database/storage-objects";
-import {
-  convertUnitPrice,
-  supplierPartCurrency
-} from "@carbon/database/supplier-part-price";
 import {
   groupByTaxRate,
   memoAmounts,
@@ -162,6 +159,7 @@ import {
   type SupabaseClient
 } from "@supabase/supabase-js";
 import { sql, type Transaction } from "kysely";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { z } from "zod";
@@ -301,13 +299,16 @@ import {
   purchaseOrderLineDeleteRefusal,
   purchaseOrderPartNumberRefusal,
   purchaseOrderPromisedDateRefusal,
+  purchaseOrderLineTypeForItem,
   purchaseOrderStatusAfterReversal,
+  type RequisitionSupplierPart,
   type ReceiptReceivedStock,
   type ReceiptStockRemoval,
   receivedAfterReceiptReversal,
   SUPPLIER_CONTACT_EMAIL_REQUIRED,
   shortClosePurchaseOrderLineRefusal,
   splitRfqFileAttachments,
+  supplierPartPriceInOrder,
   taxPairForQuantity,
   toPurchaseQuantity,
   withDefaultSupplierPrintFields
@@ -7715,42 +7716,12 @@ export async function createReplacementPurchaseOrder(
     supplierPart:
       | { currencyCode: string | null; supplierUnitPrice: number | null }
       | undefined
-  ) => {
-    if (supplierPart?.supplierUnitPrice == null) return null;
-    const currencyCode = supplierPartCurrency(
-      supplierPart.currencyCode,
-      baseCurrencyCode
-    );
-    // Base is always 1, whether or not the group lists it.
-    const exchangeRate =
-      currencyCode === orderCurrency.currencyCode
-        ? orderCurrency.exchangeRate
-        : currencyCode === baseCurrencyCode
-          ? 1
-          : exchangeRateByCurrency.get(currencyCode);
-    // No rate: leave it to the next fallback rather than price it at par.
-    if (!exchangeRate) return null;
-    return convertUnitPrice(
-      supplierPart.supplierUnitPrice,
-      { currencyCode, exchangeRate },
-      orderCurrency
-    );
-  };
-
-  const lineTypeFor = (
-    itemType: string | null | undefined
-  ): Database["public"]["Enums"]["purchaseOrderLineType"] => {
-    switch (itemType) {
-      case "Part":
-      case "Material":
-      case "Tool":
-      case "Consumable":
-      case "Service":
-        return itemType;
-      default:
-        return "Part";
-    }
-  };
+  ) =>
+    supplierPartPriceInOrder(supplierPart, {
+      baseCurrencyCode,
+      exchangeRateByCurrency,
+      order: orderCurrency
+    });
 
   const replacementLines = (lines.data ?? []).map((line) => {
     const poLine = line.purchaseOrderLineId
@@ -7774,7 +7745,7 @@ export async function createReplacementPurchaseOrder(
 
     return {
       purchaseOrderId,
-      purchaseOrderLineType: lineTypeFor(line.item?.type),
+      purchaseOrderLineType: purchaseOrderLineTypeForItem(line.item?.type),
       itemId: line.itemId,
       purchaseQuantity,
       supplierUnitPrice: unitPrice,
@@ -14795,4 +14766,854 @@ export async function createLeaseInvoices(
     asOf,
     leaseId
   });
+}
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+// A requisition is ordered while it points at a PO line: deleting the line
+// nulls the pointer (ON DELETE SET NULL) and the requisition is back in the queue.
+
+/** The PO statuses whose unreceived lines count as already on order. */
+const ON_ORDER_STATUSES = [
+  "Planned",
+  "Needs Approval",
+  "To Review",
+  "To Receive",
+  "To Receive and Invoice"
+] as const satisfies ReadonlyArray<
+  Database["public"]["Enums"]["purchaseOrderStatus"]
+>;
+
+/**
+ * Inserts a requisition with the item's preferred supplier, read in the same
+ * statement. Nothing is inserted unless the location, item and job (when
+ * given) are the company's. An id the caller already used returns that
+ * requisition, so a resubmit never adds a second; null when the references
+ * are not the company's or the id is someone else's.
+ */
+export async function insertPurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    requisition: {
+      id?: string;
+      itemId: string;
+      locationId: string;
+      quantity: number;
+      neededBy: string;
+      jobId?: string;
+      note?: string;
+    };
+  }
+): Promise<{ id: string } | null> {
+  const { companyId, userId, requisition } = args;
+  const jobId = requisition.jobId ?? null;
+  const inserted = await db
+    .insertInto("purchaseRequisition")
+    .columns([
+      "id",
+      "companyId",
+      "locationId",
+      "itemId",
+      "quantity",
+      "neededBy",
+      "jobId",
+      "note",
+      "supplierId",
+      "createdBy"
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom("location as l")
+        .innerJoin("item as i", (join) =>
+          join
+            .on("i.id", "=", requisition.itemId)
+            .onRef("i.companyId", "=", "l.companyId")
+        )
+        .leftJoin("itemReplenishment as ir", (join) =>
+          join
+            .onRef("ir.itemId", "=", "i.id")
+            .onRef("ir.companyId", "=", "l.companyId")
+        )
+        .select((s) => [
+          requisition.id
+            ? s.val(requisition.id).as("id")
+            : s.fn<string>("id", [s.val("preq")]).as("id"),
+          "l.companyId",
+          "l.id as locationId",
+          "i.id as itemId",
+          s.cast(s.val(requisition.quantity), "numeric").as("quantity"),
+          s.cast(s.val(requisition.neededBy), "date").as("neededBy"),
+          s.val(jobId).as("jobId"),
+          s.val(requisition.note ?? null).as("note"),
+          "ir.preferredSupplierId",
+          s.val(userId).as("createdBy")
+        ])
+        .where("l.id", "=", requisition.locationId)
+        .where("l.companyId", "=", companyId)
+        .$if(jobId !== null, (qb) =>
+          qb.where(({ exists, selectFrom }) =>
+            exists(
+              selectFrom("job")
+                .select("job.id")
+                .where("job.id", "=", jobId!)
+                .where("job.companyId", "=", companyId)
+            )
+          )
+        )
+    )
+    .onConflict((oc) => oc.columns(["id", "companyId"]).doNothing())
+    .returning("id")
+    .executeTakeFirst();
+  if (inserted) return inserted;
+  if (!requisition.id) return null;
+  // the id was taken: a resubmit of this user's requisition, or not ours to return
+  const existing = await db
+    .selectFrom("purchaseRequisition")
+    .select("id")
+    .where("id", "=", requisition.id)
+    .where("companyId", "=", companyId)
+    .where("createdBy", "=", userId)
+    .executeTakeFirst();
+  return existing ?? null;
+}
+
+/** Where a requisition is: Ordered while it points at a PO line, else its status. */
+export type PurchaseRequisitionState =
+  | Database["public"]["Enums"]["purchaseRequisitionStatus"]
+  | "Ordered";
+
+/** A purchase requisition, as every read returns it. */
+export type PurchaseRequisition = {
+  id: string;
+  itemId: string;
+  itemReadableId: string;
+  itemName: string;
+  unitOfMeasureCode: string | null;
+  quantity: number;
+  neededBy: string;
+  locationId: string;
+  locationName: string;
+  jobId: string | null;
+  jobReadableId: string | null;
+  note: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  status: PurchaseRequisitionState;
+  dismissedReason: string | null;
+  purchaseOrderId: string | null;
+  purchaseOrderReadableId: string | null;
+  requestedBy: string;
+  requestedByName: string | null;
+  createdAt: string;
+};
+
+/** The company's requisitions with every column the resource returns. */
+function selectPurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  return db
+    .selectFrom("purchaseRequisition as pr")
+    .innerJoin("item as i", "i.id", "pr.itemId")
+    .innerJoin("location as l", (join) =>
+      join
+        .onRef("l.id", "=", "pr.locationId")
+        .onRef("l.companyId", "=", "pr.companyId")
+    )
+    .innerJoin("user as u", "u.id", "pr.createdBy")
+    .leftJoin("job as jb", "jb.id", "pr.jobId")
+    .leftJoin("supplier as s", "s.id", "pr.supplierId")
+    .leftJoin("purchaseOrderLine as pol", "pol.id", "pr.purchaseOrderLineId")
+    .leftJoin("purchaseOrder as po", "po.id", "pol.purchaseOrderId")
+    .select((eb) => [
+      "pr.id",
+      "pr.itemId",
+      eb.fn
+        .coalesce("i.readableIdWithRevision", "i.readableId")
+        .as("itemReadableId"),
+      "i.name as itemName",
+      "i.unitOfMeasureCode",
+      "pr.quantity",
+      "pr.neededBy",
+      "pr.locationId",
+      "l.name as locationName",
+      "pr.jobId",
+      "jb.jobId as jobReadableId",
+      "pr.note",
+      "pr.supplierId",
+      "s.name as supplierName",
+      "pr.status",
+      "pr.purchaseOrderLineId",
+      "pr.dismissedReason",
+      "po.id as purchaseOrderId",
+      "po.purchaseOrderId as purchaseOrderReadableId",
+      "pr.createdBy as requestedBy",
+      "u.fullName as requestedByName",
+      eb.cast<string>("pr.createdAt", "text").as("createdAt")
+    ])
+    .where("pr.companyId", "=", companyId);
+}
+
+function toPurchaseRequisition<
+  T extends Omit<PurchaseRequisition, "status"> & {
+    status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
+    purchaseOrderLineId: string | null;
+  }
+>({ purchaseOrderLineId, ...row }: T) {
+  return {
+    ...row,
+    status: (purchaseOrderLineId
+      ? "Ordered"
+      : row.status) as PurchaseRequisitionState
+  };
+}
+
+/** One requisition of the company, or undefined. */
+export async function getPurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; id: string }
+): Promise<PurchaseRequisition | undefined> {
+  const row = await selectPurchaseRequisitions(db, args.companyId)
+    .where("pr.id", "=", args.id)
+    .executeTakeFirst();
+  return row && toPurchaseRequisition(row);
+}
+
+/** One user's requisitions, newest first. */
+export async function getMyPurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; limit: number }
+): Promise<PurchaseRequisition[]> {
+  const rows = await selectPurchaseRequisitions(db, args.companyId)
+    .where("pr.createdBy", "=", args.userId)
+    .orderBy("pr.createdAt", "desc")
+    .limit(args.limit)
+    .execute();
+  return rows.map(toPurchaseRequisition);
+}
+
+export type PurchaseRequisitionSupplierOption = {
+  supplierId: string;
+  name: string;
+  preferred: boolean;
+  unitPrice: number | null;
+  currencyCode: string | null;
+  supplierUnitOfMeasureCode: string | null;
+  conversionFactor: number;
+  minimumOrderQuantity: number | null;
+};
+
+export type PurchaseRequisitionQueueRow = PurchaseRequisition & {
+  quantityOnHand: number;
+  quantityOnOrder: number;
+  /** The item's active suppliers, the preferred one first. */
+  suppliers: PurchaseRequisitionSupplierOption[];
+  /** The chosen supplier's oldest Draft PO at the requisition's location. */
+  draftPurchaseOrder: { id: string; purchaseOrderId: string } | null;
+};
+
+/**
+ * The buyer queue: requisitions not yet ordered, soonest needed first, each
+ * with what the buyer decides on in one read — stock on hand and on order at
+ * its location, the item's active suppliers with their prices, and the chosen
+ * supplier's Draft PO there. Paged by (neededBy, id) after a cursor.
+ */
+export async function getPurchaseRequisitionQueue(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    locationId?: string | null;
+    after?: { neededBy: string; id: string } | null;
+    limit: number;
+  }
+): Promise<PurchaseRequisitionQueueRow[]> {
+  const { after, locationId } = args;
+  const rows = await selectPurchaseRequisitions(db, args.companyId)
+    .leftJoin("itemReplenishment as ir", (join) =>
+      join
+        .onRef("ir.itemId", "=", "pr.itemId")
+        .onRef("ir.companyId", "=", "pr.companyId")
+    )
+    .select((eb) => [
+      eb.fn
+        .coalesce(
+          eb
+            .selectFrom("itemStockQuantities as q")
+            .select((q) => q.fn.sum<number>("q.quantityOnHand").as("quantity"))
+            .whereRef("q.companyId", "=", "pr.companyId")
+            .whereRef("q.itemId", "=", "pr.itemId")
+            .whereRef("q.locationId", "=", "pr.locationId"),
+          eb.lit(0)
+        )
+        .as("quantityOnHand"),
+      eb.fn
+        .coalesce(
+          eb
+            .selectFrom("purchaseOrderLine as ool")
+            .innerJoin("purchaseOrder as oo", "oo.id", "ool.purchaseOrderId")
+            .select((o) =>
+              o.fn
+                .sum<number>(
+                  o(
+                    "ool.quantityToReceive",
+                    "*",
+                    o.fn.coalesce("ool.conversionFactor", o.lit(1))
+                  )
+                )
+                .as("quantity")
+            )
+            .whereRef("ool.companyId", "=", "pr.companyId")
+            .whereRef("ool.itemId", "=", "pr.itemId")
+            .whereRef("ool.locationId", "=", "pr.locationId")
+            .where("oo.status", "in", ON_ORDER_STATUSES),
+          eb.lit(0)
+        )
+        .as("quantityOnOrder"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("supplierPart as sp")
+          .innerJoin("supplier as sup", "sup.id", "sp.supplierId")
+          .select((o) => [
+            "sp.supplierId",
+            "sup.name",
+            o(
+              "sp.supplierId",
+              "is not distinct from",
+              o.ref("ir.preferredSupplierId")
+            ).as("preferred"),
+            "sp.supplierUnitPrice as unitPrice",
+            o.fn
+              .coalesce("sp.currencyCode", "sup.currencyCode")
+              .as("currencyCode"),
+            "sp.supplierUnitOfMeasureCode",
+            "sp.conversionFactor",
+            "sp.minimumOrderQuantity"
+          ])
+          .whereRef("sp.companyId", "=", "pr.companyId")
+          .whereRef("sp.itemId", "=", "pr.itemId")
+          .where("sp.active", "=", true)
+          .where((o) =>
+            o(
+              o.fn.coalesce("sup.supplierStatus", o.val("Active")),
+              "=",
+              "Active"
+            )
+          )
+          .orderBy(
+            (o) =>
+              o(
+                "sp.supplierId",
+                "is not distinct from",
+                o.ref("ir.preferredSupplierId")
+              ),
+            "desc"
+          )
+          .orderBy("sup.name")
+      ).as("suppliers"),
+      jsonObjectFrom(
+        eb
+          .selectFrom("purchaseOrder as dpo")
+          .innerJoin("purchaseOrderDelivery as d", "d.id", "dpo.id")
+          .select(["dpo.id", "dpo.purchaseOrderId"])
+          .whereRef("dpo.companyId", "=", "pr.companyId")
+          .whereRef("dpo.supplierId", "=", "pr.supplierId")
+          .whereRef("d.locationId", "=", "pr.locationId")
+          .where("dpo.status", "=", "Draft")
+          .where("dpo.purchaseOrderType", "=", "Purchase")
+          .orderBy("dpo.createdAt")
+          .limit(1)
+      ).as("draftPurchaseOrder")
+    ])
+    .where("pr.status", "=", "Open")
+    .where("pr.purchaseOrderLineId", "is", null)
+    .$if(!!locationId, (qb) => qb.where("pr.locationId", "=", locationId!))
+    .$if(!!after, (qb) =>
+      qb.where((eb) =>
+        eb(
+          eb.refTuple("pr.neededBy", "pr.id"),
+          ">",
+          eb.tuple(after!.neededBy, after!.id)
+        )
+      )
+    )
+    .orderBy("pr.neededBy")
+    .orderBy("pr.id")
+    .limit(args.limit)
+    .execute();
+  return rows.map(
+    (row) => toPurchaseRequisition(row) as PurchaseRequisitionQueueRow
+  );
+}
+
+/** Points open, unordered requisitions at a supplier of the company; the ids changed. */
+export async function setPurchaseRequisitionSupplier(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; ids: string[]; supplierId: string }
+): Promise<string[]> {
+  const rows = await db
+    .updateTable("purchaseRequisition")
+    .set({
+      supplierId: args.supplierId,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .where(({ exists, selectFrom }) =>
+      exists(
+        selectFrom("supplier")
+          .select("supplier.id")
+          .where("supplier.id", "=", args.supplierId)
+          .where("supplier.companyId", "=", args.companyId)
+      )
+    )
+    .returning("id")
+    .execute();
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Changes the quantity, date or note of a requester's own requisition while it
+ * is open and not yet ordered; false when there is no such requisition.
+ */
+export async function updatePurchaseRequisition(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    id: string;
+    quantity?: number;
+    neededBy?: string;
+    note?: string | null;
+  }
+): Promise<boolean> {
+  const row = await db
+    .updateTable("purchaseRequisition")
+    .set({
+      ...(args.quantity !== undefined && { quantity: args.quantity }),
+      ...(args.neededBy !== undefined && { neededBy: args.neededBy }),
+      ...(args.note !== undefined && { note: args.note }),
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", args.id)
+    .where("companyId", "=", args.companyId)
+    .where("createdBy", "=", args.userId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * Moves open, unordered requisitions to Dismissed or Cancelled; the ids changed.
+ * `createdBy` limits it to one requester's own (a cancel).
+ */
+export async function closePurchaseRequisitions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    ids: string[];
+    status: "Dismissed" | "Cancelled";
+    dismissedReason?: string;
+    createdBy?: string;
+  }
+): Promise<string[]> {
+  let query = db
+    .updateTable("purchaseRequisition")
+    .set({
+      status: args.status,
+      dismissedReason:
+        args.status === "Dismissed" ? (args.dismissedReason ?? null) : null,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", purchaseRequisitionStatus.from(args.status))
+    .where("purchaseOrderLineId", "is", null);
+  if (args.createdBy) query = query.where("createdBy", "=", args.createdBy);
+  const rows = await query.returning("id").execute();
+  return rows.map((row) => row.id);
+}
+
+/** Which of the requisitions asked for changed, and which someone had already handled. */
+export function purchaseRequisitionChange(ids: string[], changed: string[]) {
+  const done = new Set(changed);
+  return {
+    changed,
+    alreadyHandled: ids.filter((id) => !done.has(id))
+  };
+}
+
+export type PurchaseRequisitionToOrder = {
+  id: string;
+  itemId: string;
+  itemReadableId: string;
+  itemName: string;
+  itemType: string | null;
+  unitOfMeasureCode: string | null;
+  purchasingBlocked: boolean;
+  quantity: number;
+  neededBy: string;
+  locationId: string;
+  jobId: string | null;
+  supplierId: string | null;
+  supplierCurrencyCode: string | null;
+  /** Per inventory unit, in the base currency: the price when the supplier part has none. */
+  itemUnitCost: number | null;
+  supplierPart:
+    | (RequisitionSupplierPart & {
+        supplierPartId: string | null;
+        supplierUnitOfMeasureCode: string | null;
+      })
+    | null;
+};
+
+/** The open, unordered requisitions among `ids`, with what their PO lines are priced from. */
+export async function getPurchaseRequisitionsToOrder(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; ids: string[] }
+): Promise<PurchaseRequisitionToOrder[]> {
+  const rows = await db
+    .selectFrom("purchaseRequisition as pr")
+    .innerJoin("item as i", "i.id", "pr.itemId")
+    .leftJoin("itemReplenishment as ir", (join) =>
+      join
+        .onRef("ir.itemId", "=", "pr.itemId")
+        .onRef("ir.companyId", "=", "pr.companyId")
+    )
+    .leftJoin("supplier as s", "s.id", "pr.supplierId")
+    .leftJoin("itemCost as ic", (join) =>
+      join
+        .onRef("ic.itemId", "=", "pr.itemId")
+        .onRef("ic.companyId", "=", "pr.companyId")
+    )
+    // the supplier's oldest active part for the item
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom("supplierPart as sp")
+          .select((o) => [
+            "sp.id",
+            "sp.supplierPartId",
+            "sp.supplierUnitPrice",
+            "sp.currencyCode",
+            "sp.conversionFactor",
+            "sp.minimumOrderQuantity",
+            "sp.orderMultiple",
+            "sp.supplierUnitOfMeasureCode",
+            jsonArrayFrom(
+              o
+                .selectFrom("supplierPartPrice as spp")
+                .select(["spp.quantity", "spp.supplierUnitPrice"])
+                .whereRef("spp.supplierPartId", "=", "sp.id")
+                .orderBy("spp.quantity")
+            ).as("priceBreaks")
+          ])
+          .whereRef("sp.companyId", "=", "pr.companyId")
+          .whereRef("sp.itemId", "=", "pr.itemId")
+          .whereRef("sp.supplierId", "=", "pr.supplierId")
+          .where("sp.active", "=", true)
+          .orderBy("sp.createdAt")
+          .limit(1)
+          .as("sp"),
+      (join) => join.onTrue()
+    )
+    .select((eb) => [
+      "pr.id",
+      "pr.itemId",
+      eb.fn
+        .coalesce("i.readableIdWithRevision", "i.readableId")
+        .as("itemReadableId"),
+      "i.name as itemName",
+      "i.type as itemType",
+      "i.unitOfMeasureCode",
+      eb.fn
+        .coalesce("ir.purchasingBlocked", eb.lit(false))
+        .as("purchasingBlocked"),
+      "pr.quantity",
+      "pr.neededBy",
+      "pr.locationId",
+      "pr.jobId",
+      "pr.supplierId",
+      "s.currencyCode as supplierCurrencyCode",
+      "ic.unitCost as itemUnitCost",
+      "sp.id as supplierPartRowId",
+      "sp.supplierPartId",
+      "sp.supplierUnitPrice",
+      "sp.currencyCode",
+      "sp.conversionFactor",
+      "sp.minimumOrderQuantity",
+      "sp.orderMultiple",
+      "sp.supplierUnitOfMeasureCode",
+      "sp.priceBreaks"
+    ])
+    .where("pr.companyId", "=", args.companyId)
+    .where("pr.id", "in", args.ids)
+    .where("pr.status", "=", "Open")
+    .where("pr.purchaseOrderLineId", "is", null)
+    .orderBy("pr.neededBy")
+    .orderBy("pr.id")
+    .execute();
+  return rows.map(
+    ({
+      supplierPartRowId,
+      supplierPartId,
+      supplierUnitPrice,
+      currencyCode,
+      conversionFactor,
+      minimumOrderQuantity,
+      orderMultiple,
+      supplierUnitOfMeasureCode,
+      priceBreaks,
+      ...row
+    }) => ({
+      ...row,
+      supplierPart: supplierPartRowId
+        ? {
+            supplierPartId,
+            supplierUnitPrice,
+            currencyCode,
+            conversionFactor,
+            minimumOrderQuantity,
+            orderMultiple,
+            supplierUnitOfMeasureCode,
+            priceBreaks: priceBreaks ?? []
+          }
+        : null
+    })
+  );
+}
+
+/** Each (supplier, location)'s oldest Draft purchase order, keyed `supplierId:locationId`. */
+export async function getDraftPurchaseOrdersFor(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    pairs: ReadonlyArray<{ supplierId: string; locationId: string }>;
+  }
+): Promise<
+  Map<
+    string,
+    {
+      id: string;
+      purchaseOrderId: string;
+      currencyCode: string | null;
+      exchangeRate: number;
+    }
+  >
+> {
+  if (args.pairs.length === 0) return new Map();
+  const rows = await db
+    .selectFrom("purchaseOrder as po")
+    .innerJoin("purchaseOrderDelivery as d", "d.id", "po.id")
+    .distinctOn(["po.supplierId", "d.locationId"])
+    .select([
+      "po.id",
+      "po.purchaseOrderId",
+      "po.supplierId",
+      "d.locationId",
+      "po.currencyCode",
+      "po.exchangeRate"
+    ])
+    .where("po.companyId", "=", args.companyId)
+    .where("po.status", "=", "Draft")
+    .where("po.purchaseOrderType", "=", "Purchase")
+    .where((eb) =>
+      eb(
+        eb.refTuple("po.supplierId", "d.locationId"),
+        "in",
+        args.pairs.map((p) => eb.tuple(p.supplierId, p.locationId))
+      )
+    )
+    .orderBy("po.supplierId")
+    .orderBy("d.locationId")
+    .orderBy("po.createdAt")
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      `${row.supplierId}:${row.locationId}`,
+      {
+        id: row.id,
+        purchaseOrderId: row.purchaseOrderId,
+        currencyCode: row.currencyCode,
+        exchangeRate: row.exchangeRate ?? 1
+      }
+    ])
+  );
+}
+
+export type PurchaseRequisitionLine = {
+  requisitionId: string;
+  supplierId: string;
+  purchaseOrderId: string;
+  purchaseOrderLineType: Database["public"]["Enums"]["purchaseOrderLineType"];
+  itemId: string;
+  description: string;
+  purchaseQuantity: number;
+  purchaseUnitOfMeasureCode: string | null;
+  inventoryUnitOfMeasureCode: string | null;
+  conversionFactor: number;
+  supplierUnitPrice: number;
+  exchangeRate: number;
+  supplierPartId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number;
+  supplierTaxAmount: number;
+  requiredDate: string;
+  locationId: string;
+  jobId: string | null;
+};
+
+/**
+ * Orders requisitions onto Draft POs; call it in a transaction. The target POs
+ * are locked in id order (two buyers adding to one PO wait, never deadlock)
+ * and must still be Draft. Then the requisitions are locked, also in id order,
+ * and each one still open, unordered and for the supplier it was priced for
+ * gets its PO line. One someone else ordered, dismissed or re-pointed
+ * meanwhile is skipped. Returns the requisitions ordered, with their PO.
+ */
+export async function orderPurchaseRequisitionLines(
+  tx: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; lines: PurchaseRequisitionLine[] }
+): Promise<{ requisitionId: string; purchaseOrderId: string }[]> {
+  const { companyId, userId } = args;
+  if (args.lines.length === 0) return [];
+  const drafts = await tx
+    .selectFrom("purchaseOrder")
+    .select("id")
+    .where("id", "in", [...new Set(args.lines.map((l) => l.purchaseOrderId))])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Draft")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const lockedOrders = new Set(drafts.map((po) => po.id));
+
+  const claimed = await tx
+    .selectFrom("purchaseRequisition")
+    .select(["id", "supplierId"])
+    .where(
+      "id",
+      "in",
+      args.lines.map((l) => l.requisitionId)
+    )
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Open")
+    .where("purchaseOrderLineId", "is", null)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const supplierOf = new Map(claimed.map((r) => [r.id, r.supplierId]));
+  const lines = args.lines.filter(
+    (l) =>
+      lockedOrders.has(l.purchaseOrderId) &&
+      supplierOf.get(l.requisitionId) === l.supplierId
+  );
+  if (lines.length === 0) return [];
+  const orderIds = [...new Set(lines.map((l) => l.purchaseOrderId))];
+
+  // A line added by hand forfeits a planning PO's approval bypass; so does this one.
+  await tx
+    .updateTable("purchaseOrder")
+    .set({ createdFromPlanning: false })
+    .where("id", "in", orderIds)
+    .where("companyId", "=", companyId)
+    .where("createdFromPlanning", "=", true)
+    .execute();
+
+  const lastSortOrders = await tx
+    .selectFrom("purchaseOrderLine")
+    .select((eb) => ["purchaseOrderId", eb.fn.max("sortOrder").as("sortOrder")])
+    .where("purchaseOrderId", "in", orderIds)
+    .where("companyId", "=", companyId)
+    .groupBy("purchaseOrderId")
+    .execute();
+  const nextSortOrder = new Map(
+    lastSortOrders.map((row) => [
+      row.purchaseOrderId,
+      Number(row.sortOrder ?? 0)
+    ])
+  );
+  // Each line's sort order is unique on its PO, so it pairs the inserted row
+  // back with its requisition.
+  const placed = new Map<string, PurchaseRequisitionLine>();
+  const values = lines
+    .toSorted(
+      (a, b) =>
+        a.requiredDate.localeCompare(b.requiredDate) ||
+        a.requisitionId.localeCompare(b.requisitionId)
+    )
+    .map((line) => {
+      const sortOrder = (nextSortOrder.get(line.purchaseOrderId) ?? 0) + 1;
+      nextSortOrder.set(line.purchaseOrderId, sortOrder);
+      placed.set(`${line.purchaseOrderId}:${sortOrder}`, line);
+      return {
+        purchaseOrderId: line.purchaseOrderId,
+        companyId,
+        purchaseOrderLineType: line.purchaseOrderLineType,
+        itemId: line.itemId,
+        description: line.description,
+        purchaseQuantity: line.purchaseQuantity,
+        purchaseUnitOfMeasureCode: line.purchaseUnitOfMeasureCode,
+        inventoryUnitOfMeasureCode: line.inventoryUnitOfMeasureCode,
+        conversionFactor: line.conversionFactor,
+        supplierUnitPrice: line.supplierUnitPrice,
+        exchangeRate: line.exchangeRate,
+        supplierShippingCost: 0,
+        supplierPartId: line.supplierPartId,
+        taxCodeId: line.taxCodeId,
+        taxPercent: line.taxPercent,
+        supplierTaxAmount: line.supplierTaxAmount,
+        requiredDate: line.requiredDate,
+        locationId: line.locationId,
+        jobId: line.jobId,
+        sortOrder,
+        createdBy: userId
+      };
+    });
+  const inserted = await tx
+    .insertInto("purchaseOrderLine")
+    .values(values)
+    .returning(["id", "purchaseOrderId", "sortOrder"])
+    .execute();
+  const ordered = inserted.map((row) => {
+    const line = placed.get(`${row.purchaseOrderId}:${row.sortOrder}`)!;
+    return { requisitionId: line.requisitionId, lineId: row.id, line };
+  });
+
+  const [first, ...rest] = ordered;
+  await tx
+    .updateTable("purchaseRequisition")
+    .set((eb) => {
+      let lineOf = eb
+        .case()
+        .when("id", "=", first!.requisitionId)
+        .then(first!.lineId);
+      for (const row of rest) {
+        lineOf = lineOf.when("id", "=", row.requisitionId).then(row.lineId);
+      }
+      return {
+        purchaseOrderLineId: lineOf.end(),
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      };
+    })
+    .where(
+      "id",
+      "in",
+      ordered.map((row) => row.requisitionId)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+  return ordered.map((row) => ({
+    requisitionId: row.requisitionId,
+    purchaseOrderId: row.line.purchaseOrderId
+  }));
 }

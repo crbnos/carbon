@@ -3000,6 +3000,7 @@ msgid "Scan the replacement serials and batches in."
 msgstr "Scannen Sie die Ersatz-Seriennummern und Lose ein."
 
 msgid "Scan this label to start a unit for it"
+msgstr "Scannen Sie dieses Etikett, um eine Einheit dafür zu starten"
 msgstr "Dieses Etikett scannen, um eine Einheit dafür zu starten"
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
