@@ -413,4 +413,14 @@ describe("planSyncOperationRetry", () => {
       })
     ).toEqual({ retry: ["op_new", "op_other"], alreadyQueued: ["op_old"] });
   });
+
+  it("leaves a selected row that is itself live to the status update", () => {
+    const inFlight = supplier("op_in_flight", "2026-12-08T20:00:00Z");
+    expect(
+      planSyncOperationRetry({
+        selected: [inFlight, supplier("op_failed", "2026-12-08T19:00:00Z")],
+        live: [inFlight]
+      })
+    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
+  });
 });

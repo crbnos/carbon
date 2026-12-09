@@ -880,18 +880,22 @@ const syncRecordKey = (operation: SyncRecordKey) =>
  * most one live row (`accountingSyncOperation_live_uq`), so one already
  * queued is not queued again, and of several selected rows for one record
  * only the newest is. The rest are `alreadyQueued`: the record syncs anyway.
+ * A selected row that is itself live is in neither list: the status update
+ * refuses it with its own reason.
  */
 export function planSyncOperationRetry(args: {
   selected: Array<SyncRecordKey & { id: string; createdAt: string }>;
-  live: SyncRecordKey[];
+  live: Array<SyncRecordKey & { id: string }>;
 }): { retry: string[]; alreadyQueued: string[] } {
   const queued = new Set(args.live.map(syncRecordKey));
+  const liveIds = new Set(args.live.map((operation) => operation.id));
   const newestFirst = [...args.selected].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
   );
   const retry: string[] = [];
   const alreadyQueued: string[] = [];
   for (const operation of newestFirst) {
+    if (liveIds.has(operation.id)) continue;
     const key = syncRecordKey(operation);
     if (queued.has(key)) {
       alreadyQueued.push(operation.id);
