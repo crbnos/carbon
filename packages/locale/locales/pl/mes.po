@@ -924,6 +924,9 @@ msgstr "Nie udało się wydać tej sztuki"
 msgid "Could not load the line feed"
 msgstr "Nie udało się wczytać zasilania linii"
 
+msgid "Could not load the part's details."
+msgstr ""
+
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
 
@@ -1947,6 +1950,10 @@ msgstr "Potrzeba {quantity}"
 msgid "Need material"
 msgstr "Potrzebny materiał"
 
+#. placeholder {0}: quantity(station.short)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "Nowy"
 
@@ -2000,6 +2007,9 @@ msgstr "Nie znaleziono dostępnych numerów seryjnych"
 
 msgid "No available tracked entities found"
 msgstr "Nie znaleziono dostępnych śledzonych jednostek"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Nie znaleziono kamery. Zamiast tego wybierz plik."
@@ -2215,6 +2225,9 @@ msgstr "Brak w zapasie · nic nie zamówiono"
 msgid "None in stock · On order"
 msgstr "Brak w zapasie · zamówione"
 
+msgid "None on hand"
+msgstr ""
+
 msgid "None on the shelf"
 msgstr "Brak na półce"
 
@@ -2337,6 +2350,9 @@ msgstr "Otwórz kalendarz"
 
 msgid "Open ERP"
 msgstr "Otwórz ERP"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "Otwórz zdjęcie artykułu"
@@ -3426,6 +3442,9 @@ msgstr "Użytkownik stacji"
 msgid "Station: {stationName}"
 msgstr "Stacja: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "stanowiska z brakami"
 
@@ -3450,6 +3469,9 @@ msgstr "Kroki"
 
 msgid "Steps are missing"
 msgstr "Brakuje kroków"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "Stan magazynowy w:"

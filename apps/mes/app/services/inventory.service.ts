@@ -692,6 +692,69 @@ export async function insertManualInventoryAdjustment(
   return { data: result.data?.itemLedger ?? null, error: null };
 }
 
+export type LineFeedItemStock = {
+  storageUnitId: string | null;
+  storageUnitName: string | null;
+  quantity: number;
+};
+
+/**
+ * What the line feed's part card shows: the item master's fields and where
+ * the location holds it, one row per bin with stock, most first. The board
+ * already has the part's name and stations; this is read only when a part is
+ * opened, so the board's own read stays as small as it is.
+ */
+export async function getLineFeedItem(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string; itemId: string }
+) {
+  const { companyId, locationId, itemId } = args;
+  const [item, ledger] = await Promise.all([
+    client
+      .from("item")
+      .select(
+        "id, readableIdWithRevision, name, description, type, unitOfMeasureCode, replenishmentSystem, itemTrackingType, thumbnailPath, active"
+      )
+      .eq("id", itemId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client.rpc("get_item_quantities_by_tracking_id", {
+      item_id: itemId,
+      company_id: companyId,
+      location_id: locationId
+    })
+  ]);
+  const error = item.error ?? ledger.error;
+  if (error) return { data: null, error };
+  if (!item.data) return { data: null, error: null };
+
+  // The read is per bin, serial and project: the card shows bins.
+  const byUnit = new Map<string, LineFeedItemStock>();
+  for (const row of ledger.data ?? []) {
+    const key = row.storageUnitId ?? "";
+    const unit = byUnit.get(key);
+    if (unit) unit.quantity += row.quantity ?? 0;
+    else
+      byUnit.set(key, {
+        storageUnitId: row.storageUnitId,
+        storageUnitName: row.storageUnitName,
+        quantity: row.quantity ?? 0
+      });
+  }
+  const stock = [...byUnit.values()]
+    .filter((unit) => unit.quantity > 0)
+    .sort((a, b) => b.quantity - a.quantity);
+
+  return {
+    data: {
+      item: item.data,
+      stock,
+      onHand: stock.reduce((sum, unit) => sum + unit.quantity, 0)
+    },
+    error: null
+  };
+}
+
 /**
  * The line feed for one location: a lane per work center (`buildLaneBoard`)
  * with its raw shelf, kit rack and station card (open material requests,
