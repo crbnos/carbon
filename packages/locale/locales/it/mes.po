@@ -81,11 +81,6 @@ msgstr "{0} h"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} non ha alcun numero di Lotto. Impostalo sul Lotto di produzione o sull'Ordine di produzione in Carbon, quindi completa."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "{0} nel kit {1}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -127,6 +122,10 @@ msgstr "{0} di {1} completati"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} di {1} completati"
+
+#. placeholder {0}: counted.length
+msgid "{0} parts · {total} to scrap"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -215,11 +214,11 @@ msgstr "{issued} di {required}"
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} pronti"
 
-msgid "{label} to scrap"
-msgstr "{label} da scartare"
-
 msgid "{label}, overdue"
 msgstr "{label}, in ritardo"
+
+msgid "{label}: {value}. Type a count"
+msgstr ""
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} pezzi scansionati non sono stati scaricati. Scansionali di nuovo."
@@ -249,11 +248,8 @@ msgstr "{onHand} in giacenza · copre {covers} di {demand}"
 msgid "{open} open"
 msgstr "{open} aperti"
 
-msgid "{quantity} in this operation"
-msgstr "{quantity} in questa operazione"
-
-msgid "{quantity} used in this operation"
-msgstr "{quantity} usati in questa operazione"
+msgid "{quantity} on this operation"
+msgstr ""
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -302,6 +298,9 @@ msgstr "Mancava un campo obbligatorio."
 
 msgid "A value is not valid."
 msgstr "Un valore non è valido."
+
+msgid "A-Z"
+msgstr ""
 
 msgid "About"
 msgstr "Informazioni"
@@ -425,6 +424,17 @@ msgstr "Tipo di rettifica"
 msgid "All"
 msgstr "Tutti"
 
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr ""
+
+#. placeholder {0}: reasons.length
+msgid "All {0} reasons"
+msgstr ""
+
+msgid "All {max}"
+msgstr ""
+
 msgid "All clear"
 msgstr "Tutto libero"
 
@@ -501,9 +511,6 @@ msgstr "Sei sicuro di voler segnare questa operazione come completata? Questo te
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Chiedi a un supervisore di aggiungere la competenza {processName} al tuo profilo."
 
-msgid "Ask the water spider"
-msgstr "Chiedi al rifornitore di linea"
-
 msgid "Asked"
 msgstr "Richiesto"
 
@@ -574,11 +581,9 @@ msgstr "Lotto"
 msgid "Batch {0}"
 msgstr "Lotto di produzione {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Lotto di produzione {readableId} · {used} usati"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Lotto di produzione {readableId} · {used} usati · nel kit {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr ""
 
 msgid "Batch Details"
 msgstr "Dettagli del lotto di produzione"
@@ -933,8 +938,8 @@ msgstr "Impossibile scattare la foto"
 msgid "Couldn't load the details"
 msgstr "Impossibile caricare i dettagli"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Conta ciò che è andato a scarto. Le sostituzioni arrivano dallo scaffale."
+msgid "Counted {countedCount}"
+msgstr ""
 
 msgid "Country code"
 msgstr "Prefisso internazionale"
@@ -996,6 +1001,9 @@ msgstr "Elimina"
 
 msgid "Delete {stepLabel}"
 msgstr "Elimina {stepLabel}"
+
+msgid "Delete a digit"
+msgstr ""
 
 msgid "Delete passkey"
 msgstr "Elimina Passkey"
@@ -1451,8 +1459,8 @@ msgstr "Certifico questa dichiarazione"
 msgid "I understand and want to complete without issuing"
 msgstr "Comprendo e desidero completare senza prelevare"
 
-msgid "I'll grab it from the shelf"
-msgstr "Lo prendo dallo scaffale"
+msgid "I'll grab it"
+msgstr ""
 
 msgid "I'm Still Working"
 msgstr "Sto Ancora Lavorando"
@@ -1625,6 +1633,9 @@ msgstr "Scorciatoie da tastiera"
 
 msgid "Kit"
 msgstr "Kit"
+
+msgid "Kit {kit}"
+msgstr ""
 
 msgid "Kit rack"
 msgstr "Scaffale per kit"
@@ -1854,6 +1865,9 @@ msgstr "Corrispondenza trovata: {matchedId}"
 
 msgid "matches"
 msgstr "corrisponde a"
+
+msgid "Matching"
+msgstr ""
 
 msgid "Material requested"
 msgstr "Materiale richiesto"
@@ -2107,9 +2121,6 @@ msgstr "Nessuna opzione trovata."
 msgid "No parts added yet"
 msgstr "Nessun componente aggiunto ancora"
 
-msgid "No parts match \"{partQuery}\""
-msgstr ""
-
 msgid "No passkeys registered yet."
 msgstr "Nessun Passkey registrato ancora."
 
@@ -2122,7 +2133,7 @@ msgstr "Nessuna lista di prelievo"
 msgid "No printer configured"
 msgstr "Nessuna stampante configurata"
 
-msgid "No reasons match \"{reasonQuery}\""
+msgid "No reasons match."
 msgstr ""
 
 msgid "No recent operations"
@@ -2254,6 +2265,9 @@ msgstr "Nulla è ancora fallito, quindi spiega perché le unità sono rifiutate.
 
 msgid "Nothing matches your search."
 msgstr "Niente corrisponde alla tua ricerca."
+
+msgid "Nothing matches."
+msgstr ""
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Nulla in questa operazione può ancora essere scartato. I numeri di serie e i lotti di produzione compaiono una volta scaricati."
@@ -2779,6 +2793,9 @@ msgstr "Entrata merci stornata"
 msgid "Recent"
 msgstr "Recenti"
 
+msgid "Recent here"
+msgstr ""
+
 msgid "Recently used"
 msgstr "Usato di recente"
 
@@ -2972,6 +2989,12 @@ msgstr "Firma salvata"
 msgid "Saving {0}/{1}"
 msgstr "Salvataggio {0}/{1}"
 
+msgid "Say who brings the replacement"
+msgstr ""
+
+msgid "Say why"
+msgstr ""
+
 msgid "Scan"
 msgstr "Scansiona"
 
@@ -3065,6 +3088,9 @@ msgstr "Scartato. Prendi le sostituzioni dallo scaffale."
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Scartato. Il rifornitore di linea sta portando le sostituzioni."
 
+msgid "Scrapping"
+msgstr ""
+
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Scarto numero seriale {trackedEntityReadableId}"
 
@@ -3110,11 +3136,11 @@ msgstr "Cerca operatori"
 msgid "Search operators..."
 msgstr "Cerca operatori..."
 
+msgid "Search or scan a part, serial or batch"
+msgstr ""
+
 msgid "Search parts, consumables and tools"
 msgstr "Cerca componenti, materiali di consumo e utensili"
-
-msgid "Search parts, serials and batches"
-msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Cerca progetti e attività"
@@ -3214,6 +3240,10 @@ msgstr "Lotti separati"
 msgid "Serial"
 msgstr "Seriale"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr ""
+
 msgid "Serial number"
 msgstr "Numero di serie"
 
@@ -3251,6 +3281,9 @@ msgstr "Dettagli dell'ordine di servizio"
 
 msgid "Session locked"
 msgstr "Sessione bloccata"
+
+msgid "Set {typed}"
+msgstr ""
 
 msgid "Set Clock Out"
 msgstr "Registra timbra fine"
@@ -3303,7 +3336,8 @@ msgstr "Mostra i tasti di scelta rapida"
 msgid "Show legend"
 msgstr "Mostra legenda"
 
-msgid "Show more ({hidden} hidden)"
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
 msgstr ""
 
 msgid "Shuffle"
@@ -3529,6 +3563,9 @@ msgstr "Sistema"
 msgid "Tag"
 msgstr "Etichetta"
 
+msgid "Take {label} off"
+msgstr ""
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Scatta una foto per: {missingPhotoLabels}"
 
@@ -3546,6 +3583,15 @@ msgstr "Porta il centro di lavoro offline"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Tocca un giorno per aggiungere tempo a {selectedLabel}. Trascina il bordo inferiore di una barra per cambiare le sue ore."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr ""
+
+msgid "Tap the ruined parts"
+msgstr ""
+
+msgid "Tap what is ruined, say why, and who brings the replacement."
+msgstr ""
 
 msgid "Text color"
 msgstr "Colore testo"
@@ -3919,6 +3965,9 @@ msgstr "Senza titolo"
 msgid "Up next"
 msgstr "Prossimo"
 
+msgid "Up to {max}"
+msgstr ""
+
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Fino a {maxAllocatable} unità possono essere allocate; il resto viene registrato senza una registrazione."
 
@@ -4024,6 +4073,9 @@ msgstr "Quando"
 
 msgid "Whole batch"
 msgstr "Intero Lotto di produzione"
+
+msgid "Why"
+msgstr ""
 
 msgid "Winding"
 msgstr "Serpeggiante"

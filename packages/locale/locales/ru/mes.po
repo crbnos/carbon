@@ -81,11 +81,6 @@ msgstr "{0} ч"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} не имеет номера партии. Установите его в серии или производственном заказе в Carbon, затем завершите."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "{0} в комплекте {1}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -127,6 +122,10 @@ msgstr "{0} из {1} завершено"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} из {1} завершено"
+
+#. placeholder {0}: counted.length
+msgid "{0} parts · {total} to scrap"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -215,11 +214,11 @@ msgstr "{issued} из {required}"
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} готово"
 
-msgid "{label} to scrap"
-msgstr "{label} в брак"
-
 msgid "{label}, overdue"
 msgstr "{label}, просрочено"
+
+msgid "{label}: {value}. Type a count"
+msgstr ""
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} отсканированных единиц не были списаны. Отсканируйте их снова."
@@ -249,11 +248,8 @@ msgstr "{onHand} в наличии · покрывает {covers} из {demand}"
 msgid "{open} open"
 msgstr "{open} открыто"
 
-msgid "{quantity} in this operation"
-msgstr "{quantity} в этой операции"
-
-msgid "{quantity} used in this operation"
-msgstr "{quantity} использовано в этой операции"
+msgid "{quantity} on this operation"
+msgstr ""
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -302,6 +298,9 @@ msgstr "Отсутствовало обязательное поле."
 
 msgid "A value is not valid."
 msgstr "Значение недопустимо."
+
+msgid "A-Z"
+msgstr ""
 
 msgid "About"
 msgstr "О системе"
@@ -425,6 +424,17 @@ msgstr "Тип корректировки"
 msgid "All"
 msgstr "Все"
 
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr ""
+
+#. placeholder {0}: reasons.length
+msgid "All {0} reasons"
+msgstr ""
+
+msgid "All {max}"
+msgstr ""
+
 msgid "All clear"
 msgstr "Все в порядке"
 
@@ -501,9 +511,6 @@ msgstr "Вы уверены, что хотите отметить эту опе�
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Попросите руководителя добавить навык «{processName}» в ваш профиль."
 
-msgid "Ask the water spider"
-msgstr "Спросите раздатчика"
-
 msgid "Asked"
 msgstr "Запрошено"
 
@@ -574,11 +581,9 @@ msgstr "Партия"
 msgid "Batch {0}"
 msgstr "Серия {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Серия {readableId} · использовано {used}"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Серия {readableId} · использовано {used} · в комплекте {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr ""
 
 msgid "Batch Details"
 msgstr "Детали серии"
@@ -933,8 +938,8 @@ msgstr "Не удалось сделать фото"
 msgid "Couldn't load the details"
 msgstr "Не удалось загрузить сведения"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Посчитайте брак. Замены берутся с полки."
+msgid "Counted {countedCount}"
+msgstr ""
 
 msgid "Country code"
 msgstr "Код страны"
@@ -996,6 +1001,9 @@ msgstr "Удалить"
 
 msgid "Delete {stepLabel}"
 msgstr "Удалить {stepLabel}"
+
+msgid "Delete a digit"
+msgstr ""
 
 msgid "Delete passkey"
 msgstr "Удалить ключ доступа"
@@ -1451,8 +1459,8 @@ msgstr "Я удостоверяю это заявление"
 msgid "I understand and want to complete without issuing"
 msgstr "Я понимаю и хочу завершить без выдачи"
 
-msgid "I'll grab it from the shelf"
-msgstr "Возьму с полки"
+msgid "I'll grab it"
+msgstr ""
 
 msgid "I'm Still Working"
 msgstr "Я ещё работаю"
@@ -1625,6 +1633,9 @@ msgstr "Клавиатурные сокращения"
 
 msgid "Kit"
 msgstr "Комплект"
+
+msgid "Kit {kit}"
+msgstr ""
 
 msgid "Kit rack"
 msgstr "Стойка для комплектов"
@@ -1854,6 +1865,9 @@ msgstr "Найдено совпадение: {matchedId}"
 
 msgid "matches"
 msgstr "соответствует"
+
+msgid "Matching"
+msgstr ""
 
 msgid "Material requested"
 msgstr "Материал запрошен"
@@ -2107,9 +2121,6 @@ msgstr "Варианты не найдены."
 msgid "No parts added yet"
 msgstr "Детали ещё не добавлены"
 
-msgid "No parts match \"{partQuery}\""
-msgstr ""
-
 msgid "No passkeys registered yet."
 msgstr "Пока нет зарегистрированных ключей доступа."
 
@@ -2122,7 +2133,7 @@ msgstr "Нет листов отбора"
 msgid "No printer configured"
 msgstr "Принтер не настроен"
 
-msgid "No reasons match \"{reasonQuery}\""
+msgid "No reasons match."
 msgstr ""
 
 msgid "No recent operations"
@@ -2254,6 +2265,9 @@ msgstr "Отказов пока нет, поэтому укажите причи
 
 msgid "Nothing matches your search."
 msgstr "Ничего не совпадает с вашим поиском."
+
+msgid "Nothing matches."
+msgstr ""
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "По этой операции пока нечего списать в брак. Серийные номера и серии появятся после списания в производство."
@@ -2779,6 +2793,9 @@ msgstr "Поступление аннулировано"
 msgid "Recent"
 msgstr "Недавние"
 
+msgid "Recent here"
+msgstr ""
+
 msgid "Recently used"
 msgstr "Недавно использованные"
 
@@ -2972,6 +2989,12 @@ msgstr "Подпись сохранена"
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
 
+msgid "Say who brings the replacement"
+msgstr ""
+
+msgid "Say why"
+msgstr ""
+
 msgid "Scan"
 msgstr "Сканировать"
 
@@ -3065,6 +3088,9 @@ msgstr "Списано в брак. Возьмите замены с полки.
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Списано в брак. Раздатчик подает замены."
 
+msgid "Scrapping"
+msgstr ""
+
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Списание серийного номера {trackedEntityReadableId}"
 
@@ -3110,11 +3136,11 @@ msgstr "Поиск операторов"
 msgid "Search operators..."
 msgstr "Поиск операторов..."
 
+msgid "Search or scan a part, serial or batch"
+msgstr ""
+
 msgid "Search parts, consumables and tools"
 msgstr "Поиск деталей, расходных материалов и инструментов"
-
-msgid "Search parts, serials and batches"
-msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Поиск проектов и задач"
@@ -3214,6 +3240,10 @@ msgstr "Отдельные партии"
 msgid "Serial"
 msgstr "Серийный"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr ""
+
 msgid "Serial number"
 msgstr "Серийный номер"
 
@@ -3251,6 +3281,9 @@ msgstr "Подробности работы по услуге"
 
 msgid "Session locked"
 msgstr "Сеанс заблокирован"
+
+msgid "Set {typed}"
+msgstr ""
 
 msgid "Set Clock Out"
 msgstr "Установить окончание работы"
@@ -3303,7 +3336,8 @@ msgstr "Показать горячие клавиши"
 msgid "Show legend"
 msgstr "Показать легенду"
 
-msgid "Show more ({hidden} hidden)"
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
 msgstr ""
 
 msgid "Shuffle"
@@ -3529,6 +3563,9 @@ msgstr "Система"
 msgid "Tag"
 msgstr "Тег"
 
+msgid "Take {label} off"
+msgstr ""
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Сделайте фото для: {missingPhotoLabels}"
 
@@ -3546,6 +3583,15 @@ msgstr "Переводит рабочий центр в режим offline"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Коснитесь дня, чтобы добавить время к {selectedLabel}. Перетащите нижний край столбца, чтобы изменить его часы."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr ""
+
+msgid "Tap the ruined parts"
+msgstr ""
+
+msgid "Tap what is ruined, say why, and who brings the replacement."
+msgstr ""
 
 msgid "Text color"
 msgstr "Цвет текста"
@@ -3919,6 +3965,9 @@ msgstr "Без названия"
 msgid "Up next"
 msgstr "Следующее"
 
+msgid "Up to {max}"
+msgstr ""
+
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Можно распределить до {maxAllocatable} единиц(ы); остальное записывается без проведения."
 
@@ -4024,6 +4073,9 @@ msgstr "Когда"
 
 msgid "Whole batch"
 msgstr "Вся серия"
+
+msgid "Why"
+msgstr ""
 
 msgid "Winding"
 msgstr "Змейкой"

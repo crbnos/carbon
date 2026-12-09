@@ -81,11 +81,6 @@ msgstr "{0} h"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} nie ma numeru partii. Ustaw go w partii produkcyjnej lub zleceniu w Carbon, a następnie zakończ."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "{0} w zestawie {1}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -127,6 +122,10 @@ msgstr "{0} z {1} ukończono"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} z {1} ukończonych"
+
+#. placeholder {0}: counted.length
+msgid "{0} parts · {total} to scrap"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -215,11 +214,11 @@ msgstr "{issued} z {required}"
 msgid "{kitsReady} ready"
 msgstr "Gotowe: {kitsReady}"
 
-msgid "{label} to scrap"
-msgstr "{label} na braki"
-
 msgid "{label}, overdue"
 msgstr "{label}, po terminie"
+
+msgid "{label}: {value}. Type a count"
+msgstr ""
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} zeskanowanych sztuk nie zostało wydanych. Skanuj je ponownie."
@@ -249,11 +248,8 @@ msgstr "{onHand} w zapasie · pokrywa {covers} z {demand}"
 msgid "{open} open"
 msgstr "{open} otwarte"
 
-msgid "{quantity} in this operation"
-msgstr "{quantity} w tej operacji"
-
-msgid "{quantity} used in this operation"
-msgstr "{quantity} zużyte w tej operacji"
+msgid "{quantity} on this operation"
+msgstr ""
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -302,6 +298,9 @@ msgstr "Brakuje wymaganego pola."
 
 msgid "A value is not valid."
 msgstr "Wartość nie jest ważna."
+
+msgid "A-Z"
+msgstr ""
 
 msgid "About"
 msgstr "O programie"
@@ -425,6 +424,17 @@ msgstr "Typ korekty"
 msgid "All"
 msgstr "Wszystkie"
 
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr ""
+
+#. placeholder {0}: reasons.length
+msgid "All {0} reasons"
+msgstr ""
+
+msgid "All {max}"
+msgstr ""
+
 msgid "All clear"
 msgstr "Wszystko jasne"
 
@@ -501,9 +511,6 @@ msgstr "Czy na pewno chcesz oznaczyć tę operację jako gotową? Spowoduje to z
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Poproś przełożonego o dodanie umiejętności {processName} do Twojego profilu."
 
-msgid "Ask the water spider"
-msgstr "Zapytaj osobę zaopatrującą linię"
-
 msgid "Asked"
 msgstr "Zapytano"
 
@@ -574,11 +581,9 @@ msgstr "Partia"
 msgid "Batch {0}"
 msgstr "Partia produkcyjna {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Partia produkcyjna {readableId} · zużyto {used}"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Partia produkcyjna {readableId} · zużyto {used} · w zestawie {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr ""
 
 msgid "Batch Details"
 msgstr "Szczegóły partii produkcyjnej"
@@ -933,8 +938,8 @@ msgstr "Nie udało się zrobić zdjęcia"
 msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Policz to, co jest zepsute. Zamienniki pochodzą z półki."
+msgid "Counted {countedCount}"
+msgstr ""
 
 msgid "Country code"
 msgstr "Kod kraju"
@@ -996,6 +1001,9 @@ msgstr "Usuń"
 
 msgid "Delete {stepLabel}"
 msgstr "Usuń {stepLabel}"
+
+msgid "Delete a digit"
+msgstr ""
 
 msgid "Delete passkey"
 msgstr "Usuń klucz dostępu"
@@ -1451,8 +1459,8 @@ msgstr "Poświadczam to oświadczenie"
 msgid "I understand and want to complete without issuing"
 msgstr "Rozumiem i chcę ukończyć bez wydania"
 
-msgid "I'll grab it from the shelf"
-msgstr "Wezmę to z półki"
+msgid "I'll grab it"
+msgstr ""
 
 msgid "I'm Still Working"
 msgstr "Nadal pracuję"
@@ -1625,6 +1633,9 @@ msgstr "Skróty klawiaturowe"
 
 msgid "Kit"
 msgstr "Zestaw"
+
+msgid "Kit {kit}"
+msgstr ""
 
 msgid "Kit rack"
 msgstr "Stojak na zestawy"
@@ -1854,6 +1865,9 @@ msgstr "Znaleziono dopasowanie: {matchedId}"
 
 msgid "matches"
 msgstr "pasuje do"
+
+msgid "Matching"
+msgstr ""
 
 msgid "Material requested"
 msgstr "Zażądano materiału"
@@ -2107,9 +2121,6 @@ msgstr "Nie znaleziono opcji."
 msgid "No parts added yet"
 msgstr "Jeszcze nie dodano części"
 
-msgid "No parts match \"{partQuery}\""
-msgstr ""
-
 msgid "No passkeys registered yet."
 msgstr "Nie zarejestrowano żadnych kluczy dostępu jeszcze."
 
@@ -2122,7 +2133,7 @@ msgstr "Brak list kompletacyjnych"
 msgid "No printer configured"
 msgstr "Brak skonfigurowanej drukarki"
 
-msgid "No reasons match \"{reasonQuery}\""
+msgid "No reasons match."
 msgstr ""
 
 msgid "No recent operations"
@@ -2254,6 +2265,9 @@ msgstr "Żadna próbka nie jest jeszcze niezaliczona, więc podaj powód odrzuce
 
 msgid "Nothing matches your search."
 msgstr "Nic nie pasuje do wyszukiwania."
+
+msgid "Nothing matches."
+msgstr ""
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Nic na tej operacji nie może jeszcze trafić na braki. Numery seryjne i partie produkcyjne pojawią się po wydaniu."
@@ -2779,6 +2793,9 @@ msgstr "Przyjęcie unieważnione"
 msgid "Recent"
 msgstr "Ostatnie"
 
+msgid "Recent here"
+msgstr ""
+
 msgid "Recently used"
 msgstr "Ostatnio używane"
 
@@ -2972,6 +2989,12 @@ msgstr "Zapisany podpis"
 msgid "Saving {0}/{1}"
 msgstr "Zapisywanie {0}/{1}"
 
+msgid "Say who brings the replacement"
+msgstr ""
+
+msgid "Say why"
+msgstr ""
+
 msgid "Scan"
 msgstr "Skanuj"
 
@@ -3065,6 +3088,9 @@ msgstr "Oddano na braki. Weź zamienniki z półki."
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Oddano na braki. Osoba zaopatrująca linię przynosi zamienniki."
 
+msgid "Scrapping"
+msgstr ""
+
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Złomowanie numeru seryjnego {trackedEntityReadableId}"
 
@@ -3110,11 +3136,11 @@ msgstr "Szukaj operatorów"
 msgid "Search operators..."
 msgstr "Szukaj operatorów..."
 
+msgid "Search or scan a part, serial or batch"
+msgstr ""
+
 msgid "Search parts, consumables and tools"
 msgstr "Szukaj części, materiałów eksploatacyjnych i narzędzi"
-
-msgid "Search parts, serials and batches"
-msgstr ""
 
 msgid "Search projects and tasks"
 msgstr "Szukaj projektów i zadań"
@@ -3214,6 +3240,10 @@ msgstr "Odrębne partie"
 msgid "Serial"
 msgstr "Seryjny"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr ""
+
 msgid "Serial number"
 msgstr "Numer seryjny"
 
@@ -3251,6 +3281,9 @@ msgstr "Szczegóły zlecenia serwisowego"
 
 msgid "Session locked"
 msgstr "Sesja zablokowana"
+
+msgid "Set {typed}"
+msgstr ""
 
 msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
@@ -3303,7 +3336,8 @@ msgstr "Pokaż skróty klawiaturowe"
 msgid "Show legend"
 msgstr "Pokaż legendę"
 
-msgid "Show more ({hidden} hidden)"
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
 msgstr ""
 
 msgid "Shuffle"
@@ -3529,6 +3563,9 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take {label} off"
+msgstr ""
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Zrób zdjęcie dla: {missingPhotoLabels}"
 
@@ -3546,6 +3583,15 @@ msgstr "Wyłącza stanowisko robocze"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Kliknij dzień, aby dodać czas do {selectedLabel}. Przeciągnij dolną krawędź paska, aby zmienić liczbę godzin."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr ""
+
+msgid "Tap the ruined parts"
+msgstr ""
+
+msgid "Tap what is ruined, say why, and who brings the replacement."
+msgstr ""
 
 msgid "Text color"
 msgstr "Kolor tekstu"
@@ -3919,6 +3965,9 @@ msgstr "Bez tytułu"
 msgid "Up next"
 msgstr "Następnie"
 
+msgid "Up to {max}"
+msgstr ""
+
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Do {maxAllocatable} jednostek(i) można przydzielić; reszta jest rejestrowana bez księgowania."
 
@@ -4024,6 +4073,9 @@ msgstr "Kiedy"
 
 msgid "Whole batch"
 msgstr "Całą partię produkcyjną"
+
+msgid "Why"
+msgstr ""
 
 msgid "Winding"
 msgstr "Zygzak"
