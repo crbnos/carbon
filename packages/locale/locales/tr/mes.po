@@ -276,7 +276,7 @@ msgid "+{0} h"
 msgstr "+{0} s"
 
 msgid "+{hidden} more"
-msgstr ""
+msgstr "+{hidden} daha"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} daha fazla"
@@ -411,10 +411,10 @@ msgid "Add Spare Part"
 msgstr "Yedek Parça Ekle"
 
 msgid "Add stock to a bin"
-msgstr ""
+msgstr "Stoku göze ekle"
 
 msgid "Add to bin"
-msgstr ""
+msgstr "Göze ekle"
 
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Bu hafta üzerinde çalıştığınız işleri ekleyin, ardından saat kaydı yapmak için bir gün seçin."
@@ -472,7 +472,7 @@ msgid "Any part"
 msgstr "Herhangi bir parça"
 
 msgid "Anything the feeder should know"
-msgstr ""
+msgstr "Besleyicinin bilmesi gereken her şey"
 
 msgid "Appearance"
 msgstr "Görünüm"
@@ -490,7 +490,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Seviye {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Hâlâ çalışıyor musunuz?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Bu geçiş anahtarını silmek istediğinizden emin misiniz? Artık bununla oturum açamayacaksınız."
@@ -632,13 +632,13 @@ msgid "Billable"
 msgstr "Faturalanabilir"
 
 msgid "Bin"
-msgstr ""
+msgstr "Göz"
 
 msgid "Bin to deliver from"
-msgstr ""
+msgstr "Teslim edilecek göz"
 
 msgid "Bins"
-msgstr ""
+msgstr "Gözler"
 
 msgid "Blend the background into the selected items color."
 msgstr "Arka planı seçili öğelerin rengine karıştırır."
@@ -695,8 +695,17 @@ msgstr "Tarafından?"
 msgid "Cancel"
 msgstr "İptal"
 
+msgid "Cancel request"
+msgstr "Talebi iptal et"
+
+msgid "Cancel the request for {what}"
+msgstr "{what} talebini iptal et"
+
 msgid "Cancelled"
 msgstr "İptal edildi"
+
+msgid "Cancelled by the requester"
+msgstr "Talep eden tarafından iptal edildi"
 
 msgid "Carbon Logo"
 msgstr "Carbon Logosu"
@@ -817,7 +826,10 @@ msgid "Close"
 msgstr "Kapat"
 
 msgid "Close without delivering"
-msgstr ""
+msgstr "Teslim etmeden kapat"
+
+msgid "Closed without delivering"
+msgstr "Teslim edilmeden kapatıldı"
 
 msgid "Code"
 msgstr "Kod"
@@ -1038,10 +1050,16 @@ msgstr "Teslim et"
 
 #. placeholder {0}: item.readableIdWithRevision ?? item.name
 msgid "Deliver {0}"
-msgstr ""
+msgstr "{0} teslim et"
 
 msgid "Delivered"
-msgstr ""
+msgstr "Teslim edildi"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "{delivered} {unit} teslim edildi"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "{delivered} {unit} {bin} gözünden teslim edildi"
 
 msgid "Density"
 msgstr "Yoğunluk"
@@ -1071,7 +1089,10 @@ msgid "Dismiss"
 msgstr "Kapat"
 
 msgid "Dismiss request"
-msgstr ""
+msgstr "Talebi yoksay"
+
+msgid "Dismissed"
+msgstr "Yoksayıldı"
 
 msgid "Dispatch not found"
 msgstr "Bakım emri bulunamadı"
@@ -1273,10 +1294,13 @@ msgid "Failed characteristics"
 msgstr "Başarısız özellikler"
 
 msgid "Failed to add the stock"
-msgstr ""
+msgstr "Stok eklenemedi"
+
+msgid "Failed to cancel the request"
+msgstr "Talep iptal edilemedi"
 
 msgid "Failed to close the request"
-msgstr ""
+msgstr "Talep kapatılamadı"
 
 msgid "Failed to complete inventory adjustment"
 msgstr "Stok düzeltme tamamlanamadı"
@@ -1285,10 +1309,10 @@ msgid "Failed to convert image"
 msgstr "Resim dönüştürülemedi"
 
 msgid "Failed to deliver"
-msgstr ""
+msgstr "Teslim edilemedi"
 
 msgid "Failed to dismiss the request"
-msgstr ""
+msgstr "Talep yoksayılamadı"
 
 msgid "Failed to end operations"
 msgstr "Operasyonlar sonlandırılamadı"
@@ -1306,7 +1330,7 @@ msgid "Failed to load material requests"
 msgstr "Malzeme talepleri yüklenemedi"
 
 msgid "Failed to load the bins. Close this and try again."
-msgstr ""
+msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
 
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
@@ -1920,7 +1944,7 @@ msgid "Message"
 msgstr "Mesaj"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Yöntem sürümü:"
 
 msgid "Metric"
 msgstr "Metrik"
@@ -2048,10 +2072,13 @@ msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
 
 msgid "No bin at this location holds this part."
-msgstr ""
+msgstr "Bu lokasyondaki hiçbir göz bu parçayı tutmuyor."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
+
+msgid "No cancelled material requests"
+msgstr "İptal edilmiş malzeme talebi yok"
 
 msgid "No cell could take the pasted values"
 msgstr "Yapıştırılan değerleri hiçbir hücre alamadı"
@@ -2074,6 +2101,9 @@ msgstr "Hiçbir müşteri varlığı {0} seri numarasına sahip değil. Müşter
 
 msgid "No default bin"
 msgstr "Varsayılan göz yok"
+
+msgid "No dismissed material requests"
+msgstr "Yoksayılmış malzeme talebi yok"
 
 msgid "No dispatches assigned to you"
 msgstr "Size atanmış bakım emri yok"
@@ -2180,6 +2210,9 @@ msgstr "İncelenecek kalan varlık yok."
 msgid "No resolution"
 msgstr "Çözüm yok"
 
+msgid "No resolved material requests"
+msgstr "Çözülmüş malzeme talebi yok"
+
 msgid "No results"
 msgstr "Sonuç bulunamadı"
 
@@ -2226,7 +2259,7 @@ msgid "No stock"
 msgstr "Stok yok"
 
 msgid "No stock at this location"
-msgstr ""
+msgstr "Bu lokasyonda stok yok"
 
 msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
@@ -2253,7 +2286,7 @@ msgid "No work centers exist"
 msgstr "Çalışma merkezi bulunmamaktadır"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Hayır, zamanlayıcımı durdur"
 
 msgid "Non-nettable"
 msgstr "MRP dışı"
@@ -2299,7 +2332,7 @@ msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s
 msgstr "Henüz hiçbir numune kalmadı, bu yüzden birimlerin neden reddedildiğini belirtin. Tüm {0} adet Reddedildi durumuna geçecek."
 
 msgid "Nothing is delivered. The request leaves the board."
-msgstr ""
+msgstr "Hiçbir şey teslim edilmez. Talep panodan kaldırılır."
 
 msgid "Nothing matches your search."
 msgstr "Aramanızla eşleşen hiçbir şey yok."
@@ -2934,11 +2967,14 @@ msgstr "Onarılabilir"
 msgid "Replacement"
 msgstr "Yedek"
 
+msgid "Request cancelled"
+msgstr "Talep iptal edildi"
+
 msgid "Request closed"
-msgstr ""
+msgstr "Talep kapatıldı"
 
 msgid "Request dismissed"
-msgstr ""
+msgstr "Talep yoksayıldı"
 
 msgid "Request material"
 msgstr "Malzeme talep et"
@@ -2963,6 +2999,9 @@ msgstr "Çözüm"
 
 msgid "Resolve"
 msgstr "Çöz"
+
+msgid "Resolved"
+msgstr "Çözüldü"
 
 msgid "Result"
 msgstr "Sonuç"
@@ -3037,7 +3076,7 @@ msgid "Scan {partName}"
 msgstr "{partName} tara"
 
 msgid "Scan a bin label to choose it"
-msgstr ""
+msgstr "Seçmek için bir göz etiketini tara"
 
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
@@ -3067,7 +3106,7 @@ msgid "Scan received"
 msgstr "Tarama alındı"
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr ""
+msgstr "Aldığınız gözü tarayın ya da aşağıdan seçin. Talep eden operasyona verilir."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Yedek seri numaralarını ve partileri tarayarak girin."
@@ -3273,7 +3312,7 @@ msgid "Serial"
 msgstr "Seri"
 
 msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr ""
+msgstr "Seri ve partili parçalar istasyonda taranır. Bunu bu gözlerden birinden getirin, ardından talebi çözün."
 
 msgid "Serial number"
 msgstr "Seri numarası"
@@ -3522,13 +3561,13 @@ msgid "Steps are missing"
 msgstr "Adımlar eksik"
 
 msgid "Stock added"
-msgstr ""
+msgstr "Stok eklendi"
 
 msgid "Stock at:"
 msgstr "Stok konumu:"
 
 msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
-msgstr ""
+msgstr "Transferle gelen ya da sayımda eksik çıkan stok. Göze eklenir, ardından oradan teslim edilir."
 
 msgid "Storage Unit"
 msgstr "Depolama Birimi"
@@ -3618,7 +3657,7 @@ msgid "Text size"
 msgstr "Metin boyutu"
 
 msgid "That bin does not hold this part"
-msgstr ""
+msgstr "Bu göz bu parçayı tutmuyor"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
@@ -3717,7 +3756,7 @@ msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Yanıt vermezseniz bu kapanır ve zamanlayıcınız {seconds} saniye içinde durur."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Bu bilgiler tüm kullanıcılara görünür olacak, bu nedenle paylaştığınız şeylere dikkat edin."
@@ -3765,7 +3804,7 @@ msgid "This posts the job's time. The job can no longer change."
 msgstr "Bu, iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
 
 msgid "This request is already resolved."
-msgstr ""
+msgstr "Bu talep zaten çözüldü."
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
@@ -3952,7 +3991,7 @@ msgid "Unknown part"
 msgstr "Bilinmeyen parça"
 
 msgid "Unknown requester"
-msgstr ""
+msgstr "Bilinmeyen talep eden"
 
 msgid "Unlock"
 msgstr "Kilit aç"
@@ -4077,6 +4116,9 @@ msgstr "Fotoğrafın yüklenmesini bekleyin"
 msgid "Waiting"
 msgstr "Bekliyor"
 
+msgid "Waiting on"
+msgstr "Beklenen"
+
 msgid "Warranty"
 msgstr "Garanti"
 
@@ -4099,7 +4141,7 @@ msgid "Whole batch"
 msgstr "Tüm Parti"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
-msgstr ""
+msgstr "Bu neden gerekli değil? Artık gerekmiyor, yinelenen…"
 
 msgid "Winding"
 msgstr "Kıvrımlı"
@@ -4132,7 +4174,7 @@ msgid "Yes"
 msgstr "Evet"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Evet, hâlâ çalışıyorum"
 
 msgid "You can still start this operation."
 msgstr "Bu operasyonu yine de başlatabilirsiniz."
@@ -4178,4 +4220,4 @@ msgid "Your station: {0}"
 msgstr "İstasyonunuz: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Zamanlayıcınız çalışıyor, ancak bu ekran {timeoutMinutes} dakikadır kullanılmadı."

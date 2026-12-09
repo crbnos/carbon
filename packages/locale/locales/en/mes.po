@@ -695,8 +695,17 @@ msgstr "By?"
 msgid "Cancel"
 msgstr "Cancel"
 
+msgid "Cancel request"
+msgstr "Cancel request"
+
+msgid "Cancel the request for {what}"
+msgstr "Cancel the request for {what}"
+
 msgid "Cancelled"
 msgstr "Cancelled"
+
+msgid "Cancelled by the requester"
+msgstr "Cancelled by the requester"
 
 msgid "Carbon Logo"
 msgstr "Carbon Logo"
@@ -818,6 +827,9 @@ msgstr "Close"
 
 msgid "Close without delivering"
 msgstr "Close without delivering"
+
+msgid "Closed without delivering"
+msgstr "Closed without delivering"
 
 msgid "Code"
 msgstr "Code"
@@ -1043,6 +1055,12 @@ msgstr "Deliver {0}"
 msgid "Delivered"
 msgstr "Delivered"
 
+msgid "Delivered {delivered} {unit}"
+msgstr "Delivered {delivered} {unit}"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "Delivered {delivered} {unit} from {bin}"
+
 msgid "Density"
 msgstr "Density"
 
@@ -1072,6 +1090,9 @@ msgstr "Dismiss"
 
 msgid "Dismiss request"
 msgstr "Dismiss request"
+
+msgid "Dismissed"
+msgstr "Dismissed"
 
 msgid "Dispatch not found"
 msgstr "Dispatch not found"
@@ -1274,6 +1295,9 @@ msgstr "Failed characteristics"
 
 msgid "Failed to add the stock"
 msgstr "Failed to add the stock"
+
+msgid "Failed to cancel the request"
+msgstr "Failed to cancel the request"
 
 msgid "Failed to close the request"
 msgstr "Failed to close the request"
@@ -2053,6 +2077,9 @@ msgstr "No bin at this location holds this part."
 msgid "No camera was found. Choose a file instead."
 msgstr "No camera was found. Choose a file instead."
 
+msgid "No cancelled material requests"
+msgstr "No cancelled material requests"
+
 msgid "No cell could take the pasted values"
 msgstr "No cell could take the pasted values"
 
@@ -2074,6 +2101,9 @@ msgstr "No customer asset has the serial {0}. Choose the customer."
 
 msgid "No default bin"
 msgstr "No default bin"
+
+msgid "No dismissed material requests"
+msgstr "No dismissed material requests"
 
 msgid "No dispatches assigned to you"
 msgstr "No dispatches assigned to you"
@@ -2179,6 +2209,9 @@ msgstr "No remaining entities to inspect."
 
 msgid "No resolution"
 msgstr "No resolution"
+
+msgid "No resolved material requests"
+msgstr "No resolved material requests"
 
 msgid "No results"
 msgstr "No results"
@@ -2934,6 +2967,9 @@ msgstr "Repairable"
 msgid "Replacement"
 msgstr "Replacement"
 
+msgid "Request cancelled"
+msgstr "Request cancelled"
+
 msgid "Request closed"
 msgstr "Request closed"
 
@@ -2963,6 +2999,9 @@ msgstr "Resolution"
 
 msgid "Resolve"
 msgstr "Resolve"
+
+msgid "Resolved"
+msgstr "Resolved"
 
 msgid "Result"
 msgstr "Result"
@@ -4076,6 +4115,9 @@ msgstr "Wait for the photo to upload"
 
 msgid "Waiting"
 msgstr "Waiting"
+
+msgid "Waiting on"
+msgstr "Waiting on"
 
 msgid "Warranty"
 msgstr "Warranty"

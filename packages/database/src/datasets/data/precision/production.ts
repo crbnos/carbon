@@ -515,7 +515,8 @@ export const PICKING_LISTS: PickingListSpec[] = [
 
 /**
  * Calls from the floor on the in-progress job: one still waiting at the
- * running operation, one answered yesterday, and a duplicate of it dismissed.
+ * running operation, one answered yesterday, a duplicate of it dismissed, and
+ * one its operator cancelled.
  */
 export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
   {
@@ -543,6 +544,14 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     status: "Dismissed",
     dismissedReason:
       "Duplicate of the earlier request; those seals were delivered."
+  },
+  {
+    job: "in-progress",
+    operationOrder: 1,
+    item: "SEAL-ORING-224",
+    quantity: 1,
+    note: "Asked for the wrong size; the operator cancelled it.",
+    status: "Cancelled"
   }
 ];
 

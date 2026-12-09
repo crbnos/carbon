@@ -133,6 +133,67 @@ export type OpenMaterialRequest = NonNullable<
   Awaited<ReturnType<typeof getOpenMaterialRequests>>["data"]
 >[number];
 
+/** The most closed requests the history shows: the latest are what is asked about. */
+const HISTORY_LIMIT = 100;
+
+/**
+ * A location's requests of one closed status, most recently closed first, with
+ * what was delivered from where, why one was dismissed, and who closed it.
+ */
+export function getClosedMaterialRequests(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    locationId: string;
+    status: Exclude<
+      Database["public"]["Enums"]["materialRequestStatus"],
+      "Open"
+    >;
+  }
+) {
+  return client
+    .from("materialRequest")
+    .select(
+      `id, status, note, quantity, createdAt, updatedAt, deliveredQuantity, dismissedReason, item(${ITEM_COLUMNS}, unitOfMeasureCode), workCenter(name), jobOperation(description, job(jobId)), storageUnit(name), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl), closedBy:user!materialRequest_updatedBy_fkey(fullName)`
+    )
+    .eq("companyId", args.companyId)
+    .eq("locationId", args.locationId)
+    .eq("status", args.status)
+    .order("updatedAt", { ascending: false })
+    .order("id")
+    .limit(HISTORY_LIMIT);
+}
+
+export type ClosedMaterialRequest = NonNullable<
+  Awaited<ReturnType<typeof getClosedMaterialRequests>>["data"]
+>[number];
+
+/** The most of their own open requests an operator sees at one operation. */
+const MINE_LIMIT = 20;
+
+/** The caller's open requests at an operation, newest first: theirs to cancel. */
+export function getMyOpenMaterialRequests(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; userId: string; jobOperationId: string }
+) {
+  return client
+    .from("materialRequest")
+    .select(
+      "id, note, quantity, createdAt, item(readableIdWithRevision, name, unitOfMeasureCode)"
+    )
+    .eq("companyId", args.companyId)
+    .eq("jobOperationId", args.jobOperationId)
+    .eq("createdBy", args.userId)
+    .eq("status", "Open")
+    .order("createdAt", { ascending: false })
+    .order("id")
+    .limit(MINE_LIMIT);
+}
+
+export type MyOpenMaterialRequest = NonNullable<
+  Awaited<ReturnType<typeof getMyOpenMaterialRequests>>["data"]
+>[number];
+
 export function getOpenMaterialRequestCount(
   client: SupabaseClient<Database>,
   args: { companyId: string; locationId: string }

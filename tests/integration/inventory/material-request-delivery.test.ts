@@ -8,7 +8,10 @@
 // two brackets from the shelf, which issues them to the operation and closes
 // the request. The brackets are consumed once: at the delivery.
 
-import { dismissMaterialRequest } from "@carbon/database/material-request";
+import {
+  cancelMaterialRequest,
+  dismissMaterialRequest
+} from "@carbon/database/material-request";
 import {
   type Company,
   createCompany,
@@ -280,6 +283,44 @@ describe("material request delivery", () => {
     expect(request).toEqual({
       status: "Dismissed",
       dismissedReason: "Duplicate"
+    });
+
+    expect((await deliver(requestId)).data).toMatchObject({
+      alreadyResolved: true
+    });
+  });
+  test("only its requester cancels a request, once, and it is not delivered after", async ({
+    client
+  }) => {
+    const cancel = (materialRequestId: string, userId: string) =>
+      cancelMaterialRequest(client, {
+        companyId: f.companyId,
+        userId,
+        materialRequestId
+      });
+    const job = await issuedJob("cancel");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    // Someone else's request reads as missing: it is not theirs to see moved.
+    expect((await cancel(requestId, `${f.prefix}-someone-else`)).error).toBe(
+      "Material request not found"
+    );
+    expect((await cancel(requestId, USER)).error).toBeNull();
+    expect((await cancel(requestId, USER)).error).toBe(
+      "A Cancelled material request is final: it cannot move to Cancelled."
+    );
+
+    expect(await onShelf()).toBe(before);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["status", "resolvedAt", "updatedBy"])
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect(request).toEqual({
+      status: "Cancelled",
+      resolvedAt: null,
+      updatedBy: USER
     });
 
     expect((await deliver(requestId)).data).toMatchObject({

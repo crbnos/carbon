@@ -128,19 +128,59 @@ export async function dismissMaterialRequest(
     .maybeSingle();
   if (dismissed.error) return { data: null, error: dismissed.error.message };
   if (dismissed.data) return { data: dismissed.data, error: null };
+  return explainRefusal(client, args, "Dismissed");
+}
 
-  // Nothing changed: say where the request went, or that it is not there.
-  const current = await client
+/**
+ * Cancels one of the caller's own open material requests, as a requester
+ * cancels a purchase requisition. Nothing is delivered. Another person's
+ * request is refused as if it were not there.
+ */
+export async function cancelMaterialRequest(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; userId: string; materialRequestId: string }
+): Promise<{ data: { id: string } | null; error: string | null }> {
+  const cancelled = await client
+    .from("materialRequest")
+    .update({
+      status: "Cancelled",
+      updatedBy: args.userId,
+      // An instant, not a calendar date; this package cannot import @carbon/utils.
+      updatedAt: new Date().toISOString()
+    })
+    .eq("id", args.materialRequestId)
+    .eq("companyId", args.companyId)
+    .eq("createdBy", args.userId)
+    .in("status", materialRequestStatus.from("Cancelled", ["Open"]))
+    .select("id")
+    .maybeSingle();
+  if (cancelled.error) return { data: null, error: cancelled.error.message };
+  if (cancelled.data) return { data: cancelled.data, error: null };
+  return explainRefusal(
+    client,
+    { ...args, createdBy: args.userId },
+    "Cancelled"
+  );
+}
+
+/** Nothing changed: says where the request went, or that it is not there. */
+async function explainRefusal(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; materialRequestId: string; createdBy?: string },
+  to: Database["public"]["Enums"]["materialRequestStatus"]
+): Promise<{ data: null; error: string }> {
+  let query = client
     .from("materialRequest")
     .select("status")
     .eq("id", args.materialRequestId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
+    .eq("companyId", args.companyId);
+  if (args.createdBy) query = query.eq("createdBy", args.createdBy);
+  const current = await query.maybeSingle();
   if (current.error) return { data: null, error: current.error.message };
   return {
     data: null,
     error: current.data
-      ? materialRequestStatus.refusal(current.data.status, "Dismissed")
+      ? materialRequestStatus.refusal(current.data.status, to)
       : "Material request not found"
   };
 }

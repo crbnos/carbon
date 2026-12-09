@@ -1683,7 +1683,7 @@ export type MaterialRequestSpec = {
   /** How much of `item` is asked for. */
   quantity?: number;
   note?: string;
-  status: "Open" | "Resolved" | "Dismissed";
+  status: "Open" | "Resolved" | "Dismissed" | "Cancelled";
   /** Why a Dismissed request was dismissed. */
   dismissedReason?: string;
 };

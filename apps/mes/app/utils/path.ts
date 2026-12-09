@@ -44,6 +44,8 @@ export const path = {
         generatePath(`${api}/material-request/${materialRequestId}/delivery`),
       materialRequestShelves: (materialRequestId: string) =>
         generatePath(`${api}/material-request/${materialRequestId}/shelves`),
+      materialRequestMine: (jobOperationId: string) =>
+        `${api}/material-request/mine?${new URLSearchParams({ jobOperationId })}`,
       materialRequestJobItems: (jobOperationId: string) =>
         `${api}/material-request/job-items?${new URLSearchParams({ jobOperationId })}`,
       modelArtifacts: (modelUploadId: string) =>
@@ -251,6 +253,8 @@ export const path = {
     manualInspection: (id: string) =>
       generatePath(`${x}/manual-inspection/${id}`),
     manualPrint: `${x}/print`,
+    materialRequestCancel: (materialRequestId: string) =>
+      generatePath(`${x}/material-request/${materialRequestId}/cancel`),
     materialRequestNew: `${x}/material-request/new`,
     materialRequests: `${x}/material-requests`,
     messagingNotify: `${x}/proxy/api/messaging/notify`,

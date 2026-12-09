@@ -8,17 +8,21 @@ import { defineMachine } from "./machine";
 type MaterialRequestStatus =
   Database["public"]["Enums"]["materialRequestStatus"];
 
-/** A material request: resolved (delivered or closed) or dismissed. */
+/**
+ * A material request: resolved (delivered or closed) or dismissed by a line
+ * feeder, or cancelled by its requester.
+ */
 export const materialRequestStatus =
   /* @__PURE__ */ defineMachine<MaterialRequestStatus>({
     table: "materialRequest",
     column: "status",
     noun: "material request",
-    states: ["Open", "Resolved", "Dismissed"],
+    states: ["Open", "Resolved", "Dismissed", "Cancelled"],
     initial: ["Open"],
     moves: {
-      Open: ["Resolved", "Dismissed"],
+      Open: ["Resolved", "Dismissed", "Cancelled"],
       Resolved: [],
-      Dismissed: []
+      Dismissed: [],
+      Cancelled: []
     }
   });

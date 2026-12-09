@@ -276,7 +276,7 @@ msgid "+{0} h"
 msgstr "+{0} ч"
 
 msgid "+{hidden} more"
-msgstr ""
+msgstr "ещё +{hidden}"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} ещё"
@@ -411,10 +411,10 @@ msgid "Add Spare Part"
 msgstr "Добавить запасную часть"
 
 msgid "Add stock to a bin"
-msgstr ""
+msgstr "Добавить запас в ячейку"
 
 msgid "Add to bin"
-msgstr ""
+msgstr "Добавить в ячейку"
 
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Добавьте то, над чем вы работали на этой неделе, затем коснитесь дня, чтобы зарегистрировать время."
@@ -472,7 +472,7 @@ msgid "Any part"
 msgstr "Любая деталь"
 
 msgid "Anything the feeder should know"
-msgstr ""
+msgstr "Всё, что важно знать оператору подачи"
 
 msgid "Appearance"
 msgstr "Внешний вид"
@@ -490,7 +490,7 @@ msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Ур. {level} · {severity}"
 
 msgid "Are you still working?"
-msgstr ""
+msgstr "Вы всё ещё работаете?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Вы уверены, что хотите удалить этот ключ доступа? Вы больше не сможете использовать его для входа."
@@ -632,13 +632,13 @@ msgid "Billable"
 msgstr "Подлежит оплате"
 
 msgid "Bin"
-msgstr ""
+msgstr "Ячейка"
 
 msgid "Bin to deliver from"
-msgstr ""
+msgstr "Ячейка, из которой поставить"
 
 msgid "Bins"
-msgstr ""
+msgstr "Ячейки"
 
 msgid "Blend the background into the selected items color."
 msgstr "Плавно переводить фон в цвет выбранных элементов."
@@ -695,8 +695,17 @@ msgstr "Кем?"
 msgid "Cancel"
 msgstr "Отмена"
 
+msgid "Cancel request"
+msgstr "Отмена запроса"
+
+msgid "Cancel the request for {what}"
+msgstr "Отмена запроса на {what}"
+
 msgid "Cancelled"
 msgstr "Отменено"
+
+msgid "Cancelled by the requester"
+msgstr "Отменено заявителем"
 
 msgid "Carbon Logo"
 msgstr "Логотип Carbon"
@@ -817,7 +826,10 @@ msgid "Close"
 msgstr "Закрыть"
 
 msgid "Close without delivering"
-msgstr ""
+msgstr "Закрыть без поставки"
+
+msgid "Closed without delivering"
+msgstr "Закрыто без поставки"
 
 msgid "Code"
 msgstr "Код"
@@ -1038,10 +1050,16 @@ msgstr "Доставить"
 
 #. placeholder {0}: item.readableIdWithRevision ?? item.name
 msgid "Deliver {0}"
-msgstr ""
+msgstr "Поставить {0}"
 
 msgid "Delivered"
-msgstr ""
+msgstr "Поставлено"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "Поставлено: {delivered} {unit}"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "Поставлено: {delivered} {unit} из {bin}"
 
 msgid "Density"
 msgstr "Плотность"
@@ -1071,7 +1089,10 @@ msgid "Dismiss"
 msgstr "Отклонить"
 
 msgid "Dismiss request"
-msgstr ""
+msgstr "Отклонить запрос"
+
+msgid "Dismissed"
+msgstr "Отклонено"
 
 msgid "Dispatch not found"
 msgstr "Заявка на техобслуживание не найдена"
@@ -1273,10 +1294,13 @@ msgid "Failed characteristics"
 msgstr "Не прошедшие проверку характеристики"
 
 msgid "Failed to add the stock"
-msgstr ""
+msgstr "Не удалось добавить запас"
+
+msgid "Failed to cancel the request"
+msgstr "Не удалось отменить запрос"
 
 msgid "Failed to close the request"
-msgstr ""
+msgstr "Не удалось закрыть запрос"
 
 msgid "Failed to complete inventory adjustment"
 msgstr "Не удалось выполнить корректировку запасов"
@@ -1285,10 +1309,10 @@ msgid "Failed to convert image"
 msgstr "Не удалось преобразовать изображение"
 
 msgid "Failed to deliver"
-msgstr ""
+msgstr "Не удалось поставить"
 
 msgid "Failed to dismiss the request"
-msgstr ""
+msgstr "Не удалось отклонить запрос"
 
 msgid "Failed to end operations"
 msgstr "Не удалось завершить операции"
@@ -1306,7 +1330,7 @@ msgid "Failed to load material requests"
 msgstr "Не удалось загрузить заявки на материалы"
 
 msgid "Failed to load the bins. Close this and try again."
-msgstr ""
+msgstr "Не удалось загрузить ячейки. Закройте это окно и попробуйте снова."
 
 msgid "Failed to process image"
 msgstr "Не удалось обработать изображение"
@@ -1920,7 +1944,7 @@ msgid "Message"
 msgstr "Сообщение"
 
 msgid "Method version:"
-msgstr ""
+msgstr "Версия метода:"
 
 msgid "Metric"
 msgstr "Метрическая"
@@ -2048,10 +2072,13 @@ msgid "No available tracked entities found"
 msgstr "Не найдено доступных отслеживаемых объектов"
 
 msgid "No bin at this location holds this part."
-msgstr ""
+msgstr "На этой площадке ни одна ячейка не содержит эту деталь."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Камера не найдена. Выберите файл."
+
+msgid "No cancelled material requests"
+msgstr "Нет отменённых запросов на материалы"
 
 msgid "No cell could take the pasted values"
 msgstr "Ни одна ячейка не может принять вставленные значения"
@@ -2074,6 +2101,9 @@ msgstr "Ни один актив покупателя не имеет серий
 
 msgid "No default bin"
 msgstr "Нет ячейки по умолчанию"
+
+msgid "No dismissed material requests"
+msgstr "Нет отклонённых запросов на материалы"
 
 msgid "No dispatches assigned to you"
 msgstr "Вам не назначены никакие заявки на техобслуживание"
@@ -2180,6 +2210,9 @@ msgstr "Нет оставшихся объектов для проверки."
 msgid "No resolution"
 msgstr "Нет решения"
 
+msgid "No resolved material requests"
+msgstr "Нет решённых запросов на материалы"
+
 msgid "No results"
 msgstr "Нет результатов"
 
@@ -2226,7 +2259,7 @@ msgid "No stock"
 msgstr "Нет запасов"
 
 msgid "No stock at this location"
-msgstr ""
+msgstr "На этой площадке нет запаса"
 
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
@@ -2253,7 +2286,7 @@ msgid "No work centers exist"
 msgstr "Рабочие центры отсутствуют"
 
 msgid "No, stop my timer"
-msgstr ""
+msgstr "Нет, остановить таймер"
 
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
@@ -2299,7 +2332,7 @@ msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s
 msgstr "Отказов пока нет, поэтому укажите причину, по которой единицы отклонены. Все единицы ({0}) будут отклонены."
 
 msgid "Nothing is delivered. The request leaves the board."
-msgstr ""
+msgstr "Ничего не поставлено. Запрос исчезает с доски."
 
 msgid "Nothing matches your search."
 msgstr "Ничего не совпадает с вашим поиском."
@@ -2934,11 +2967,14 @@ msgstr "Подлежит ремонту"
 msgid "Replacement"
 msgstr "Замена"
 
+msgid "Request cancelled"
+msgstr "Запрос отменён"
+
 msgid "Request closed"
-msgstr ""
+msgstr "Запрос закрыт"
 
 msgid "Request dismissed"
-msgstr ""
+msgstr "Запрос отклонён"
 
 msgid "Request material"
 msgstr "Запросить материал"
@@ -2963,6 +2999,9 @@ msgstr "Решение"
 
 msgid "Resolve"
 msgstr "Разрешить"
+
+msgid "Resolved"
+msgstr "Решено"
 
 msgid "Result"
 msgstr "Результат"
@@ -3037,7 +3076,7 @@ msgid "Scan {partName}"
 msgstr "Сканировать {partName}"
 
 msgid "Scan a bin label to choose it"
-msgstr ""
+msgstr "Сканируйте этикетку ячейки, чтобы выбрать её"
 
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Сканировать отслеживаемый объект, чтобы добавить первый столбец образца."
@@ -3067,7 +3106,7 @@ msgid "Scan received"
 msgstr "Скан получен"
 
 msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr ""
+msgstr "Сканируйте ячейку, из которой его берёте, или выберите её ниже. Запас выдаётся операции, которая его запросила."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Отсканируйте серийные номера и серии замен."
@@ -3273,7 +3312,7 @@ msgid "Serial"
 msgstr "Серийный"
 
 msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr ""
+msgstr "Детали с серийными номерами и детали по сериям сканируются на рабочем месте. Возьмите запас из одной из этих ячеек, затем решите запрос."
 
 msgid "Serial number"
 msgstr "Серийный номер"
@@ -3522,13 +3561,13 @@ msgid "Steps are missing"
 msgstr "Шаги не заполнены"
 
 msgid "Stock added"
-msgstr ""
+msgstr "Запас добавлен"
 
 msgid "Stock at:"
 msgstr "Запасы в:"
 
 msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
-msgstr ""
+msgstr "Запас, поступивший перемещением или не учтённый при пересчёте. Он добавляется в ячейку, затем поставляется из неё."
 
 msgid "Storage Unit"
 msgstr "Единица хранения"
@@ -3618,7 +3657,7 @@ msgid "Text size"
 msgstr "Размер текста"
 
 msgid "That bin does not hold this part"
-msgstr ""
+msgstr "Эта ячейка не содержит эту деталь"
 
 msgid "The accent color used across Carbon."
 msgstr "Цвет акцента, используемый во всём Carbon."
@@ -3717,7 +3756,7 @@ msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
-msgstr ""
+msgstr "Запрос закроется, и таймер остановится через {seconds} с, если вы не ответите."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."
@@ -3765,7 +3804,7 @@ msgid "This posts the job's time. The job can no longer change."
 msgstr "Это проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
 
 msgid "This request is already resolved."
-msgstr ""
+msgstr "Этот запрос уже решён."
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
@@ -3952,7 +3991,7 @@ msgid "Unknown part"
 msgstr "Неизвестная деталь"
 
 msgid "Unknown requester"
-msgstr ""
+msgstr "Неизвестный заявитель"
 
 msgid "Unlock"
 msgstr "Разблокировать"
@@ -4077,6 +4116,9 @@ msgstr "Дождитесь загрузки фото"
 msgid "Waiting"
 msgstr "Ожидание"
 
+msgid "Waiting on"
+msgstr "Ожидание от"
+
 msgid "Warranty"
 msgstr "Гарантия"
 
@@ -4099,7 +4141,7 @@ msgid "Whole batch"
 msgstr "Вся серия"
 
 msgid "Why isn't this needed? Not needed any more, a duplicate…"
-msgstr ""
+msgstr "Почему это не нужно? Больше не нужно, дубликат…"
 
 msgid "Winding"
 msgstr "Змейкой"
@@ -4132,7 +4174,7 @@ msgid "Yes"
 msgstr "Да"
 
 msgid "Yes, I'm still working"
-msgstr ""
+msgstr "Да, я ещё работаю"
 
 msgid "You can still start this operation."
 msgstr "Вы все еще можете начать эту операцию."
@@ -4178,4 +4220,4 @@ msgid "Your station: {0}"
 msgstr "Ваша станция: {0}"
 
 msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
-msgstr ""
+msgstr "Таймер работает, но этот экран не использовался {timeoutMinutes} мин."

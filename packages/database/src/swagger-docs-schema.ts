@@ -205900,7 +205900,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Resolved", "Dismissed"],
+          enum: ["Open", "Resolved", "Dismissed", "Cancelled"],
           format: 'public."materialRequestStatus"',
           type: "string"
         },

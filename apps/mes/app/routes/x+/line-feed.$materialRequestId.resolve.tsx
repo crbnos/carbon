@@ -18,14 +18,11 @@ const refuse = (message: string) => ({ success: false as const, message });
 /**
  * Delivers a material request: the ERP posting issues the part from the bin
  * the feeder chose and resolves the request in one transaction. Without a
- * bin it only closes the request, which its requester may also do.
+ * bin it only closes the request.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, permissions } = await authorize(
-    request,
-    {}
-  );
+  const { companyId, userId, permissions } = await authorize(request, {});
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
 
@@ -35,36 +32,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (validation.error) return refuse("Choose a bin and a quantity");
   const { storageUnitId, quantity } = validation.data;
 
-  // The posting runs as the system, so the gate is here.
-  const isFeeder = holdsGate(
-    permissions,
-    { "inventory.pickingLists": "Edit" },
-    companyId
-  );
-  if (storageUnitId && !isFeeder) {
-    return refuse("Only an inventory editor can deliver material");
-  }
-  if (!isFeeder) {
-    const own = await client
-      .from("materialRequest")
-      .select("id")
-      .eq("id", materialRequestId)
-      .eq("companyId", companyId)
-      .eq("createdBy", userId)
-      .maybeSingle();
-    if (own.error) {
-      logger.error("Failed to read the material request", {
-        companyId,
-        materialRequestId,
-        error: own.error
-      });
-      return refuse("Failed to resolve the material request");
-    }
-    if (!own.data) {
-      return refuse(
-        "Only the requester or an inventory editor can resolve this request"
-      );
-    }
+  // The posting runs as the system, so the gate is here. A requester who no
+  // longer needs the material cancels it instead (`…cancel.tsx`).
+  if (
+    !holdsGate(permissions, { "inventory.pickingLists": "Edit" }, companyId)
+  ) {
+    return refuse("Only an inventory editor can resolve a material request");
   }
 
   const resolved = await erpPosting(
