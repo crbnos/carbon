@@ -360,6 +360,10 @@ type Operation = {
   jobDueDate?: string | null;
   operationDueDate?: string | null;
   projectedCompletionAt?: string | null;
+  itemModelId?: string | null;
+  itemModelName?: string | null;
+  itemModelPath?: string | null;
+  itemModelSize?: number | null;
 };
 
 type Props = {
@@ -2016,6 +2020,15 @@ export function AssemblyView({
       )}
     </>
   ) : null;
+  // The item's 3D model, listed first in the Files tab as on the operation view.
+  const modelUpload =
+    job && operation && (job.modelPath || operation.itemModelPath)
+      ? {
+          modelId: operation.itemModelId ?? job.modelId ?? null,
+          modelName: operation.itemModelName ?? job.modelName ?? null,
+          modelSize: operation.itemModelSize ?? job.modelSize ?? null
+        }
+      : null;
   const printAllLabels =
     requiresSerialTracking && trackedEntities.length > 0 ? (
       <PrintButton
@@ -2531,6 +2544,7 @@ export function AssemblyView({
                 files={files}
                 job={job}
                 operationId={operationId}
+                modelUpload={modelUpload}
               />
             </div>
           ) : tab === "chat" && operation ? (
