@@ -3630,6 +3630,9 @@ msgstr "Carbon'da kullanılan vurgu rengi."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "Tarayıcı kamerayı engelledi. Adres çubuğundan kamera erişimine izin verip tekrar deneyin veya bunun yerine bir dosya seçin."
 
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "Kamera görüntü göndermiyor. Çıkarıp yeniden takın ve tekrar deneyin ya da bunun yerine bir dosya seçin."
+
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
 
