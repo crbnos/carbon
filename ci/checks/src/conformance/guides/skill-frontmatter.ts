@@ -34,7 +34,6 @@ export const skillFrontmatter = defineCheck({
     replacedBy: "frontmatter on line 1 with name: equal to the folder name",
     since: "2026-12-02",
     guards: {
-      rule: ".claude/skills/writing-skills/SKILL.md",
       reason:
         "A harness reads the description from the frontmatter and lists the skill by its folder, so either mistake hides the skill or names it twice"
     }

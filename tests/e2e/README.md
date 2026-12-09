@@ -47,4 +47,4 @@ test("a new part keeps its name", async ({ carbon }) => {
 });
 ```
 
-How to write one: `packages/testing/AGENTS.md`. A fork adds its tests and records beside these.
+A fork adds its tests and records beside these.

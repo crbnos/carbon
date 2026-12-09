@@ -98,7 +98,7 @@ Compose projects are prefixed `carbon-<slug>` (e.g. `carbon-feature-foo`). The s
 
 ## Shared containers
 
-By default every worktree uses one set of shared containers, compose project `crbn-shared`. Each worktree gets its own database, `wt_<slug>`, and its own Storage tenant. `crbn prune --all` removes them. See `packages/dev/docs/dev-shared-services.md`.
+By default every worktree uses one set of shared containers, compose project `crbn-shared`. Each worktree gets its own database, `wt_<slug>`, and its own Storage tenant. `crbn prune --all` removes them.
 
 | Container | Host port |
 |---|---|

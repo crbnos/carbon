@@ -68,6 +68,7 @@ import { loaderReadsThroughApi } from "./conformance/routes/loader-reads-through
 import { noBareOutlet } from "./conformance/routes/no-bare-outlet";
 import { noStateCopyOfLoaderData } from "./conformance/routes/no-state-copy-of-loader-data";
 import { routeActionShape } from "./conformance/routes/route-action-shape";
+import { noDateUtc } from "./conformance/server/no-date-utc";
 import { noIntegrationIdBranching } from "./conformance/server/no-integration-id-branching";
 import { noInterpolatedErrorLog } from "./conformance/server/no-interpolated-error-log";
 import { noLocalTimezone } from "./conformance/server/no-local-timezone";
@@ -164,6 +165,7 @@ export const CHECKS: Check[] = [
   noInterpolatedErrorLog,
   noZeroConcurrency,
   noLocalTimezone,
+  noDateUtc,
   noIntegrationIdBranching,
   testMocksOwnModule,
   databaseTestsHome,

@@ -29,7 +29,6 @@ export const fileLoadBudget = defineCheck({
     replacedBy: "a glob for the files the rule is about",
     since: "2026-12-02",
     guards: {
-      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "Every rule that loads for a file is read before the file is edited, and each one that is not about that file takes attention from the ones that are"
     }

@@ -31,7 +31,9 @@ export type { App, Ui };
 function setting(name: string): string {
   const value = process.env[name];
   if (!value)
-    throw new Error(`${name} is not set; see packages/testing/AGENTS.md`);
+    throw new Error(
+      `${name} is not set: run the suite through tests/e2e/playwright.config.ts, which sets it`
+    );
   return value;
 }
 

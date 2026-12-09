@@ -31,7 +31,6 @@ export const guideSizeBudget = defineCheck({
     replacedBy: "a short map, with detail in doc comments and tests",
     since: "2026-12-01",
     guards: {
-      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "Each byte of a guide is spent in every session that loads it, and a long guide drifts from the code faster"
     }

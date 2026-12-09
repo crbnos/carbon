@@ -20,7 +20,6 @@ export const ruleCoversOneFeature = defineCheck({
     replacedBy: "the feature's AGENTS.md, or a feature doc beside its code",
     since: "2026-12-01",
     guards: {
-      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "Knowledge about one feature in a rule is loaded as a convention for all code and drifts away from the code it describes"
     }

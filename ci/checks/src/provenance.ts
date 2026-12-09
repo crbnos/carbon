@@ -101,7 +101,7 @@ export function provenanceProblems(input: ProvenanceInput): string[] {
     return guardsProblems(
       id,
       guards.rule,
-      input.guardsRuleExists === true,
+      guards.rule === undefined || input.guardsRuleExists === true,
       testSource,
       testFile
     );
@@ -157,7 +157,7 @@ export function provenanceProblems(input: ProvenanceInput): string[] {
  */
 function guardsProblems(
   id: string,
-  rule: string,
+  rule: string | undefined,
   ruleExists: boolean,
   testSource: string | null,
   testFile: string
@@ -170,13 +170,13 @@ function guardsProblems(
   }
   if (testSource === null) {
     problems.push(
-      `${id} has no ${testFile} to show that it flags what ${rule} forbids`
+      `${id} has no ${testFile} to show that it flags what ${rule ?? "it"} forbids`
     );
   } else if (
     !testCases(testSource).some((c) => namesCheck(c, id) && expectsFinding(c))
   ) {
     problems.push(
-      `${id}: no case in ${testFile} names ${id} and expects a finding — show that it flags code shaped as the app would write what ${rule} forbids`
+      `${id}: no case in ${testFile} names ${id} and expects a finding — show that it flags code shaped as the app would write what ${rule ?? "it"} forbids`
     );
   }
   return problems;

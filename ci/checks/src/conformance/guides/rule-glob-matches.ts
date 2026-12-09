@@ -18,7 +18,6 @@ export const ruleGlobMatches = defineCheck({
     replacedBy: "updating the glob in the change that moves the folder",
     since: "2026-12-01",
     guards: {
-      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "A rule whose globs match nothing never loads, so the agent works without it and nothing says so"
     }

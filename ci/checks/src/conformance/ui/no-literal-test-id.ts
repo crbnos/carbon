@@ -21,7 +21,6 @@ export const noLiteralTestId = defineCheck({
       'data-testid={getTestId("action", "<record>.<verb>")}, or data-testid={getTestId("field", name)} on a form field\'s group (@carbon/testing)',
     since: "2026-11-24",
     guards: {
-      rule: ".claude/rules/conventions-ui.md",
       reason:
         "The test id list is what the app and the end-to-end suite share; an id typed as a string compiles, then breaks the suite at run time in another repository"
     }

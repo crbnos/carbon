@@ -20,7 +20,6 @@ export const moduleShape = defineCheck({
     replacedBy:
       "one <module>.service.ts + one <module>.models.ts; <module>.server.ts for the service functions; imports from the defining file",
     guards: {
-      rule: ".claude/rules/module-files.md",
       reason:
         "A loose top-level file in a module is a second place to look for its code, and grows into a parallel module nobody owns."
     }

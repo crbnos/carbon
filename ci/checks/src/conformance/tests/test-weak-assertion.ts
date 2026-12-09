@@ -44,7 +44,6 @@ export const testWeakAssertion = defineCheck({
       "expect(x).toEqual(<the value the code must produce>) (.claude/rules/testing.md → Do)",
     since: "2026-12-03",
     guards: {
-      rule: ".claude/rules/testing.md",
       reason:
         "An existence check passes for every wrong value, so the test stays green while the behaviour it names is broken."
     }

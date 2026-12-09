@@ -45,7 +45,6 @@ export const statusWriteThroughMachine = defineCheck({
     replacedBy:
       "one `defineMachine` per lifecycle column in `@carbon/database/lifecycle`, asked at every write",
     guards: {
-      rule: ".claude/rules/lifecycle.md",
       reason:
         "A hand-written from-list at each write drifts from the others, so one path moves a row out of a state every other path treats as final"
     }

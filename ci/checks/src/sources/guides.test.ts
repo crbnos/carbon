@@ -77,7 +77,7 @@ describe("isSkill", () => {
 
   it("is not the skills index, a script or a file outside .claude/skills", () => {
     expect(isSkill(".claude/skills/README.md")).toBe(false);
-    expect(isSkill(".claude/skills/translate/scripts/lib-po.mjs")).toBe(false);
+    expect(isSkill(".claude/skills/fix/scripts/run.mjs")).toBe(false);
     expect(isSkill(".claude/rules/testing.md")).toBe(false);
   });
 });

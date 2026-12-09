@@ -33,7 +33,6 @@ export const unusedTestId = defineCheck({
     replacedBy: "removing the name with the last element or test that uses it",
     since: "2026-12-01",
     guards: {
-      rule: ".claude/rules/conventions-ui.md",
       reason:
         "An id no element carries makes the test that uses it time out, and one no test uses makes an element look tested"
     }
