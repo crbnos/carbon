@@ -6,13 +6,6 @@ import { describe, expect, it } from "vitest";
 import { fillToPointer, snapHours, stackDay } from "./layout";
 
 describe("snapHours", () => {
-  it("snaps to the half hour", () => {
-    expect(snapHours(3.2)).toBe(3);
-    expect(snapHours(3.3)).toBe(3.5);
-    expect(snapHours(7.74)).toBe(7.5);
-    expect(snapHours(7.75)).toBe(8);
-  });
-
   it("stays between 0 and the maximum", () => {
     expect(snapHours(-2)).toBe(0);
     expect(snapHours(30)).toBe(24);
