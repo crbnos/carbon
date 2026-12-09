@@ -5,10 +5,14 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { getDatabaseClient } from "#/services/database.server";
+import {
+  addInspectionSteps,
+  type NewInspectionStep
+} from "#/services/inspection-steps.service";
 
 const logger = getLogger("mes", "steps-inspection");
 
@@ -17,19 +21,15 @@ export async function action({ request }: ActionFunctionArgs) {
   const { companyId, userId } = await authorize(request, {});
 
   const payload = await request.json();
-  let insertedSteps: Database["public"]["Tables"]["jobOperationStep"]["Insert"][] =
-    [];
+  let insertedSteps: NewInspectionStep[] = [];
   if (Array.isArray(payload)) {
     // Rows are rebuilt from the fields the client is allowed to set (tenant and
-    // audit columns come from the session), since the insert is service-role.
+    // audit columns come from the session), since the insert bypasses RLS.
     insertedSteps = payload
       .filter((step) => step?.companyId === companyId)
       .map((step) => ({
-        companyId,
-        createdBy: userId,
         operationId: String(step.operationId ?? ""),
         name: String(step.name ?? ""),
-        type: "Inspection" as const,
         ...(typeof step.sortOrder === "number"
           ? { sortOrder: step.sortOrder }
           : {}),
@@ -87,12 +87,26 @@ export async function action({ request }: ActionFunctionArgs) {
         );
       }
 
-      const result = await serviceRole
-        .from("jobOperationStep")
-        .insert(insertedSteps);
-      if (result.error) {
+      try {
+        await addInspectionSteps(getDatabaseClient(), {
+          steps: insertedSteps,
+          companyId,
+          userId
+        });
+      } catch (error) {
+        logger.error("Failed to add inspection steps", {
+          companyId,
+          operationIds,
+          error
+        });
         return data(
-          { success: false, message: result.error.message },
+          {
+            success: false,
+            message:
+              error instanceof Error
+                ? error.message
+                : "Failed to add inspection steps"
+          },
           { status: 400 }
         );
       }

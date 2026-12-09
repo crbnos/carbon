@@ -65,6 +65,7 @@ import {
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { stampMethodRevision } from "@carbon/database/method-revision";
 import {
   calculateQuoteLinePrices,
   getJobMethodTree,
@@ -225,7 +226,6 @@ import {
   commitMethodRows,
   getUnreleasedChangeOrderItems,
   type MethodRowChange,
-  stampMethodRevision,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import {

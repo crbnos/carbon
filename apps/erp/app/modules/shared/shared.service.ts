@@ -99,6 +99,10 @@ import {
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
 import {
+  stampMakeMethods,
+  stampMethodRevision
+} from "@carbon/database/method-revision";
+import {
   type BinStock,
   chooseHeldStockBin,
   chooseSourceBin,
@@ -274,9 +278,7 @@ import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   type LockCheck,
-  type ReleaseControl,
-  stampMakeMethods,
-  stampMethodRevision
+  type ReleaseControl
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {

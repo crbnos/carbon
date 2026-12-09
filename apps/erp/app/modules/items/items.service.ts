@@ -39,6 +39,13 @@ import {
   jobStatus,
   makeMethodStatus
 } from "@carbon/database/lifecycle";
+import {
+  getRevisionRootId,
+  insertMethodRevision,
+  METHOD_REVISION_COLUMN as ROOT_COLUMN,
+  stampMakeMethods,
+  stampMethodRevision
+} from "@carbon/database/method-revision";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
 import {
   insertRows,
@@ -14025,13 +14032,6 @@ export function planMethodChange(
 export type MethodRevisionSource =
   Database["public"]["Enums"]["methodRevisionSource"];
 
-/** The root column of `methodRevision` and `methodDraft` for each root type. */
-const ROOT_COLUMN = {
-  make: "makeMethodId",
-  quote: "quoteMakeMethodId",
-  job: "jobMakeMethodId"
-} as const;
-
 /** A later commit's change that a changeset also makes. */
 export type MethodConflict = {
   entity: MethodEntity;
@@ -14096,23 +14096,6 @@ async function inSavepoint<T>(
     await sql`ROLLBACK TO SAVEPOINT method_commit`.execute(db);
     throw error;
   }
-}
-
-/** The tree root that holds a level's revision counter, or null. */
-export async function getRevisionRootId(
-  db: Kysely<KyselyDatabase>,
-  root: MethodRoot,
-  companyId: string
-): Promise<string | null> {
-  if (root.type === "make") return root.id;
-  const t = METHOD_ROOT_TABLES[root.type];
-  const tree = root.type === "job" ? "jobId" : "quoteLineId";
-  const { rows } = await sql<{ id: string }>`
-    SELECT r.id FROM ${sql.table(t.root)} m
-    JOIN ${sql.table(t.root)} r ON r.${sql.ref(tree)} = m.${sql.ref(tree)}
-      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
-    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(db);
-  return rows[0]?.id ?? null;
 }
 
 /**
@@ -14628,151 +14611,6 @@ export async function commitMethodChange(
     }
     return error.result;
   }
-}
-
-async function insertMethodRevision(
-  tx: Kysely<KyselyDatabase>,
-  row: {
-    type: MethodRootType;
-    revisionRootId: string;
-    revision: number;
-    baseRevision: number;
-    source: MethodRevisionSource;
-    message: string;
-    changes: unknown[];
-    idempotencyKey: string;
-    userId: string;
-    companyId: string;
-    upgrade?: {
-      fromSnapshotId: string;
-      toSnapshotId: string;
-      exceptions: string[];
-    };
-  }
-) {
-  await tx
-    .insertInto("methodRevision")
-    .values({
-      companyId: row.companyId,
-      [ROOT_COLUMN[row.type]]: row.revisionRootId,
-      revision: row.revision,
-      baseRevision: row.baseRevision,
-      source: row.source,
-      message: row.message,
-      changes: JSON.stringify(row.changes),
-      idempotencyKey: row.idempotencyKey,
-      createdBy: row.userId,
-      fromSnapshotId: row.upgrade?.fromSnapshotId ?? null,
-      toSnapshotId: row.upgrade?.toSnapshotId ?? null,
-      exceptions: row.upgrade ? JSON.stringify(row.upgrade.exceptions) : null
-    })
-    .execute();
-}
-
-/**
- * Record a bulk write (a copy, a sync, an import) as one commit, in the
- * writer's transaction. It moves `revision` with no base check, so an editor
- * holding the old revision gets a conflict; it takes the root lock first,
- * as every writer of method rows does. Returns the new revision.
- */
-export async function stampMethodRevision(
-  db: Kysely<KyselyDatabase>,
-  input: {
-    root: MethodRoot;
-    source: MethodRevisionSource;
-    message: string;
-    summary: Record<string, unknown>;
-    userId: string;
-    companyId: string;
-    idempotencyKey?: string;
-  }
-): Promise<number | null> {
-  return withTransaction(db, async (tx) => {
-    const revisionRootId = await getRevisionRootId(
-      tx,
-      input.root,
-      input.companyId
-    );
-    if (!revisionRootId) return null;
-    const { rows } = await sql<{ revision: number }>`
-      UPDATE ${sql.table(METHOD_ROOT_TABLES[input.root.type].root)} SET revision = revision + 1
-      WHERE id = ${revisionRootId} AND "companyId" = ${input.companyId}
-      RETURNING revision`.execute(tx);
-    const revision = rows[0]!.revision;
-    await insertMethodRevision(tx, {
-      type: input.root.type,
-      revisionRootId,
-      revision,
-      baseRevision: revision - 1,
-      source: input.source,
-      message: input.message,
-      changes: [
-        {
-          ...input.summary,
-          ...(input.root.id !== revisionRootId && { methodId: input.root.id })
-        }
-      ],
-      idempotencyKey:
-        input.idempotencyKey ?? `${input.source}:${revisionRootId}:${revision}`,
-      userId: input.userId,
-      companyId: input.companyId
-    });
-    return revision;
-  });
-}
-
-/**
- * Record one bulk write that changed many item methods (a sourcing cascade, a
- * repointed reference) as one commit on each. Locks the methods in id order,
- * so two such writes never deadlock, then stamps them in one statement each.
- */
-export async function stampMakeMethods(
-  db: Kysely<KyselyDatabase>,
-  makeMethodIds: string[],
-  input: {
-    source: MethodRevisionSource;
-    message: string;
-    summary: Record<string, unknown>;
-    userId: string;
-    companyId: string;
-  }
-): Promise<void> {
-  const ids = [...new Set(makeMethodIds)].sort();
-  if (ids.length === 0) return;
-  await withTransaction(db, async (tx) => {
-    await tx
-      .selectFrom("makeMethod")
-      .select("id")
-      .where("id", "in", ids)
-      .where("companyId", "=", input.companyId)
-      .orderBy("id")
-      .forUpdate()
-      .execute();
-    const stamped = await tx
-      .updateTable("makeMethod")
-      .set({ revision: sql`revision + 1` })
-      .where("id", "in", ids)
-      .where("companyId", "=", input.companyId)
-      .returning(["id", "revision"])
-      .execute();
-    if (stamped.length === 0) return;
-    await tx
-      .insertInto("methodRevision")
-      .values(
-        stamped.map(({ id, revision }) => ({
-          companyId: input.companyId,
-          [ROOT_COLUMN.make]: id,
-          revision,
-          baseRevision: revision - 1,
-          source: input.source,
-          message: input.message,
-          changes: JSON.stringify([input.summary]),
-          idempotencyKey: `${input.source}:${id}:${revision}`,
-          createdBy: input.userId
-        }))
-      )
-      .execute();
-  });
 }
 
 /** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */

@@ -24,6 +24,7 @@
     "./rows": "./src/rows.ts",
     "./scrappable-parts": "./src/scrappable-parts.ts",
     "./methods": "./src/methods.ts",
+    "./method-revision": "./src/method-revision.ts",
     "./mrp-engine": "./src/mrp-engine.ts",
     "./mrp-netting-sequence": "./src/mrp-netting-sequence.ts",
     "./supersession-pick": "./src/supersession-pick.ts",

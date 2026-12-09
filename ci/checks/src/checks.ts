@@ -17,6 +17,7 @@ import { routeMapsToPage } from "./conformance/authz/route-maps-to-page";
 import { exportCommentTsdoc } from "./conformance/comments/export-comment-tsdoc";
 import { counterWriteRelative } from "./conformance/data-access/counter-write-relative";
 import { mesUnitWriteResolvesUnit } from "./conformance/data-access/mes-unit-write-resolves-unit";
+import { methodWritesThroughCommit } from "./conformance/data-access/method-writes-through-commit";
 import { noDbClientInService } from "./conformance/data-access/no-db-client-in-service";
 import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-query-error";
 import { noInlineUniqueViolation } from "./conformance/data-access/no-inline-unique-violation";
@@ -108,6 +109,7 @@ export const CHECKS: Check[] = [
   noInlineUniqueViolation,
   noRawOrSearch,
   noPostgresChanges,
+  methodWritesThroughCommit,
   noDbClientInService,
   noUnscopedKyselyWrite,
   noMissingAuditColumn,

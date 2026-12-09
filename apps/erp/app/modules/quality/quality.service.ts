@@ -57,6 +57,7 @@ import {
   qualityDocumentStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { stampMakeMethods } from "@carbon/database/method-revision";
 import {
   keepInspectionHeldStock,
   planHeldStockDraw
@@ -78,7 +79,6 @@ import { generateText, Output } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
-import { stampMakeMethods } from "~/modules/items/items.service";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
 import {

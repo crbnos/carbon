@@ -18,6 +18,7 @@ import {
 } from "@carbon/ee/paperless-parts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 
 const payloadSchema = z.discriminatedUnion("type", [
@@ -422,7 +423,7 @@ export const paperlessPartsFunction = inngest.createFunction(
 
         // Insert quote lines from Paperless Parts quote items
         try {
-          await insertQuoteLines(carbon, {
+          await insertQuoteLines(carbon, getJobDatabaseClient(), {
             quoteId,
             opportunityId: quoteOpportunity.data?.id,
             locationId: quoteLocationId,
@@ -726,7 +727,7 @@ export const paperlessPartsFunction = inngest.createFunction(
 
         // Insert order lines after successful sales order creation
         try {
-          await insertOrderLines(carbon, {
+          await insertOrderLines(carbon, getJobDatabaseClient(), {
             salesOrderId: salesOrderId,
             opportunityId: orderOpportunity.data?.id,
             locationId: orderLocationId!,

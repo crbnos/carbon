@@ -53,7 +53,14 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 15: Job operations through the commit engine
 - [x] Task 16: Copy paths carry lineage, uses and stamps
 - [x] Task 17: Sync, import and change notice paths stamp
-- [ ] Task 18: Check `method-writes-through-commit`
+- [x] Task 18: Check `method-writes-through-commit`. Deviations:
+  1. The check also allows a call to an in-file stamping wrapper, and a helper whose every caller is allowed.
+  2. A second marker, `// deleted with its method`, allows rows the same transaction deletes with their method.
+  3. The stamp moved to `@carbon/database/method-revision`, so `packages/ee` can call it.
+  4. The MES stamps each job's root once, not each method of the job.
+  5. Onshape `claimManualMethodLine` became the set-based `claimManualMethodLines`.
+  6. If a line disappears mid-push, the Onshape push of that method now fails whole. Before, it skipped the line.
+  7. A failed Paperless method write rolls back that method whole. The import still keeps the item or quote line.
 - [ ] Task 19: Snapshot builder and hash
 - [ ] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job
 - [ ] Task 21: History reads and lineage diff
@@ -566,6 +573,37 @@ cd tests && pnpm exec vitest run integration/items integration/production
 pnpm --filter @carbon/checks test -- method-writes-through-commit
 pnpm --filter @carbon/checks conformance
 # Expected: tests pass; conformance reports 0 new violations
+```
+
+## Task 18 (continued): the 11 writes with no transaction
+
+**Decision (user):** convert each site to one Kysely transaction. The transaction writes the rows and stamps the method together. An Onshape push becomes all-or-nothing per assembly.
+
+**Why a package move:** `packages/ee` (Paperless) cannot import `apps/erp`. The stamp must live in a package.
+
+**Steps:**
+
+1. Move `stampMethodRevision`, `stampMakeMethods`, `insertMethodRevision` and `getRevisionRootId` to `packages/database/src/method-revision.ts`. Export them as `@carbon/database/method-revision`. `items.service.ts` re-imports them. It keeps no copy.
+2. Onshape (`settings.service.ts`):
+   1. In `pushOnshapeAssembly`, put the line updates (~7694) and the line removals (~7812) in the transaction that already runs `insertOwnedMethodLines` and `stampOnshapePush`.
+   2. In `pushOnshapeRelease`, put the two `methodMaterial` deletes (~9330, ~9347) in one transaction per release with `stampOnshapePush`.
+   3. On a failed transaction, add one line to `summary.errors` for the assembly. Do not record partial lines.
+3. Paperless (`packages/ee/src/paperless-parts/lib/lib.ts`):
+   1. Add a `db: Kysely<KyselyDatabase>` argument to `createPartFromComponent` and `insertQuoteLines`.
+   2. Write the `methodOperation`/`methodMaterial` and `quoteOperation`/`quoteMaterial` inserts with Kysely in one transaction.
+   3. Stamp each make method or quote line root in that transaction, with source `Sync`.
+   4. Pass `getJobDatabaseClient()` (or the caller's `db`) from each caller.
+4. MES (`apps/mes/app/routes/x+/steps.inspection.tsx`): move the `jobOperationStep` insert into an MES service with the MES Kysely client. Stamp the job root in the same transaction.
+5. Add one integration test per path: a failed write leaves no rows and no `methodRevision`. A good write makes exactly 1 `Sync` revision.
+6. Register the check and commit Task 18 with the gate at 0 new violations.
+
+**Verify:**
+
+```bash
+cd ci/checks && pnpm run gate
+cd tests && pnpm exec vitest run integration/integrations integration/mes integration/items
+pnpm exec turbo run typecheck --filter=erp --filter=mes --filter=@carbon/ee
+# Expected: 0 new violations; tests and typechecks pass
 ```
 
 ## Task 19: Snapshot builder and hash
