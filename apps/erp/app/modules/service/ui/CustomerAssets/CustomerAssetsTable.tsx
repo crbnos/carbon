@@ -187,6 +187,8 @@ const CustomerAssetsTable = memo(
         {
           accessorKey: "openServiceJobs",
           header: t`Open Jobs`,
+          // Counted per page by `getCustomerAssets`, not a view column.
+          enableSorting: false,
           cell: ({ row }) => row.original.openServiceJobs || "—",
           meta: {
             icon: <LuWrench />
@@ -252,7 +254,7 @@ const CustomerAssetsTable = memo(
         columns={columns}
         data={data}
         defaultColumnPinning={{
-          left: ["serial"]
+          left: ["serialNumber"]
         }}
         primaryAction={
           permissions.has({ "service.customerAssets": "Create" }) && (

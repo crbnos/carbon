@@ -94332,7 +94332,6 @@ export type Database = {
           itemName: string | null;
           itemReadableIdWithRevision: string | null;
           laborWarrantyEndDate: string | null;
-          openServiceJobs: number | null;
           partsWarrantyEndDate: string | null;
           rentalAgreementId: string | null;
           rentalAgreementReadableId: string | null;

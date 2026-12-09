@@ -38,6 +38,7 @@ import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import {
   coverageAccountRole,
@@ -84,6 +85,7 @@ import type {
   customerAssetValidator,
   CustomerAssetRow,
   CustomerAssetType,
+  CustomerAssetViewRow,
   ServiceBillingMethod,
   ServiceCoverage,
   ServiceEstimateStatus,
@@ -137,7 +139,8 @@ const CLOSED_SERVICE_JOB_STATUSES = `(${serviceJobStatus.states
  * Lists the units at customers from the `customerAssets` view: sold or
  * registered units (`assetType` Sale) and units out on rent on a rental
  * agreement (Rental). Filters: customer, item, asset type, the warranty status
- * on `today` (the company's day, `YYYY-MM-DD`) and a serial search.
+ * on `today` (the company's day, `YYYY-MM-DD`) and a serial search. Each row
+ * carries its open service jobs, counted for the returned rows only.
  */
 export async function getCustomerAssets(
   client: Client,
@@ -185,7 +188,54 @@ export async function getCustomerAssets(
   query = setGenericQueryFilters(query, args, [
     { column: "createdAt", ascending: false }
   ]);
-  return query.overrideTypes<CustomerAssetRow[], { merge: false }>();
+  const page = await query.overrideTypes<
+    CustomerAssetViewRow[],
+    { merge: false }
+  >();
+  if (page.error) return { ...page, data: null };
+
+  const openJobs = await getOpenServiceJobCounts(
+    client,
+    companyId,
+    page.data.flatMap((row) => (row.assetType === "Sale" ? [row.id] : []))
+  );
+  if (openJobs.error) return { ...page, data: null, error: openJobs.error };
+  return {
+    ...page,
+    data: page.data.map((row): CustomerAssetRow => ({
+      ...row,
+      openServiceJobs: openJobs.data.get(row.id) ?? 0
+    }))
+  };
+}
+
+/** Open (not `locked`) service jobs per customer asset, for the given assets. */
+async function getOpenServiceJobCounts(
+  client: Client,
+  companyId: string,
+  customerAssetIds: string[]
+): Promise<
+  | { data: Map<string, number>; error: null }
+  | { data: null; error: PostgrestError }
+> {
+  const counts = new Map<string, number>();
+  for (const ids of chunkArray(customerAssetIds, 100)) {
+    const jobs = await client
+      .from("serviceJob")
+      .select("customerAssetId")
+      .eq("companyId", companyId)
+      .in("customerAssetId", ids)
+      .not("status", "in", CLOSED_SERVICE_JOB_STATUSES);
+    if (jobs.error) return { data: null, error: jobs.error };
+    for (const job of jobs.data) {
+      if (!job.customerAssetId) continue;
+      counts.set(
+        job.customerAssetId,
+        (counts.get(job.customerAssetId) ?? 0) + 1
+      );
+    }
+  }
+  return { data: counts, error: null };
 }
 
 /** One customer asset with its serial, item, customer, site and shipment. */

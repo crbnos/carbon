@@ -57,8 +57,8 @@ async function rentalWithThreeUnits(db: Rental["db"]) {
   return f;
 }
 
-async function sellThirdUnit(f: Rental) {
-  await f.db
+async function sellThirdUnit(f: Rental): Promise<string> {
+  const asset = await f.db
     .insertInto("customerAsset")
     .values({
       trackedEntityId: f.trackedEntityIds[2]!,
@@ -69,7 +69,9 @@ async function sellThirdUnit(f: Rental) {
       companyId: f.companyId,
       createdBy: USER
     })
-    .execute();
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return asset.id;
 }
 
 test("a unit on rent lists as a Rental of the agreement's customer, a returned or Pending one does not", async ({
@@ -127,4 +129,45 @@ test("the Sale filter and a warranty filter leave rented units out", async ({
       { assetType: "Sale", serialNumber: "SN-3", status: "In Service" }
     ]);
   }
+});
+
+test("a sold unit counts only its open service jobs", async ({ db }) => {
+  const f = await rentalWithThreeUnits(db);
+  const assetId = await sellThirdUnit(f);
+  // Open, Awaiting Approval, In Progress and On Hold are open: 4 of 7.
+  const statuses = [
+    "Open",
+    "Awaiting Approval",
+    "In Progress",
+    "On Hold",
+    "Completed",
+    "Invoiced",
+    "Cancelled"
+  ] as const;
+  await f.db
+    .insertInto("serviceJob")
+    .values(
+      statuses.map((status, i) => ({
+        serviceJobId: `SJ-${f.companyId}-${i}`,
+        status,
+        coverage: "Billable" as const,
+        billingMethod: "Time and Materials" as const,
+        customerId: f.customerId,
+        customerAssetId: assetId,
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      }))
+    )
+    .execute();
+
+  const result = await getCustomerAssets(await service(f), {
+    customerId: f.customerId,
+    assetType: "Sale"
+  });
+
+  expect(result.error).toBeNull();
+  expect(
+    result.data?.rows.map((row) => [row.serialNumber, row.openServiceJobs])
+  ).toEqual([["SN-3", 4]]);
 });

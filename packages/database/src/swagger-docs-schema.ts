@@ -100740,9 +100740,6 @@ export default {
             $ref: "#/parameters/rowFilter.customerAssets.partsWarrantyEndDate"
           },
           {
-            $ref: "#/parameters/rowFilter.customerAssets.openServiceJobs"
-          },
-          {
             $ref: "#/parameters/rowFilter.customerAssets.rentalAgreementId"
           },
           {
@@ -193380,10 +193377,6 @@ export default {
           format: "date",
           type: "string"
         },
-        openServiceJobs: {
-          format: "integer",
-          type: "integer"
-        },
         rentalAgreementId: {
           format: "text",
           type: "string"
@@ -258847,12 +258840,6 @@ export default {
     },
     "rowFilter.customerAssets.partsWarrantyEndDate": {
       name: "partsWarrantyEndDate",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.customerAssets.openServiceJobs": {
-      name: "openServiceJobs",
       required: false,
       in: "query",
       type: "string"

@@ -43,22 +43,18 @@ export const customerAssetListStatuses = [
 export type CustomerAssetListStatus =
   (typeof customerAssetListStatuses)[number];
 
-type CustomerAssetsViewRow =
-  Database["public"]["Views"]["customerAssets"]["Row"];
-
 /**
  * A row of the `customerAssets` view. A view types every column nullable;
  * these come from NOT NULL columns of `customerAsset` and `rentalAgreementLine`.
  */
-export type CustomerAssetRow = Omit<
-  CustomerAssetsViewRow,
+export type CustomerAssetViewRow = Omit<
+  Database["public"]["Views"]["customerAssets"]["Row"],
   | "id"
   | "companyId"
   | "assetType"
   | "status"
   | "itemId"
   | "customerId"
-  | "openServiceJobs"
   | "createdAt"
 > & {
   id: string;
@@ -67,8 +63,12 @@ export type CustomerAssetRow = Omit<
   status: CustomerAssetListStatus;
   itemId: string;
   customerId: string;
-  openServiceJobs: number;
   createdAt: string;
+};
+
+/** A customer assets list row: the view row and its open service jobs. */
+export type CustomerAssetRow = CustomerAssetViewRow & {
+  openServiceJobs: number;
 };
 
 // The warranty rule is shared with the MES.

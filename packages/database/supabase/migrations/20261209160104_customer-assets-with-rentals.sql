@@ -19,14 +19,6 @@ SELECT
   ca."shippedDate",
   ca."laborWarrantyEndDate",
   ca."partsWarrantyEndDate",
-  -- The closed statuses are the `locked` set of the serviceJob machine.
-  (
-    SELECT COUNT(*)::INTEGER
-    FROM "serviceJob" sj
-    WHERE sj."customerAssetId" = ca."id"
-      AND sj."companyId" = ca."companyId"
-      AND sj."status"::TEXT NOT IN ('Completed', 'Invoiced', 'Cancelled')
-  ) AS "openServiceJobs",
   NULL::TEXT AS "rentalAgreementId",
   NULL::TEXT AS "rentalAgreementReadableId",
   ca."createdAt"
@@ -59,7 +51,6 @@ SELECT
   ral."deliveredAt" AS "shippedDate",
   NULL::DATE AS "laborWarrantyEndDate",
   NULL::DATE AS "partsWarrantyEndDate",
-  0 AS "openServiceJobs",
   ra."id" AS "rentalAgreementId",
   ra."rentalAgreementId" AS "rentalAgreementReadableId",
   ral."createdAt"
