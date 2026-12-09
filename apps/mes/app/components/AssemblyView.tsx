@@ -1141,10 +1141,13 @@ export function AssemblyView({
   // Mark done / Record action is disabled until they're issued. Non-tracked/loose
   // parts never gate — they're backflushed when the step is recorded. Unplanned
   // extras (required 0) never gate either — there's no requirement to satisfy.
+  // A Process operation's steps are checks, so they never wait on a scan, as on
+  // the operation view; a company that requires tracked materials issued still
+  // has a completion refused on the server while they are short.
   const pendingScanMaterials = visibleMaterialsWithState.filter(
     (v) => v.isTrackedMat && v.state.required > 0 && !v.state.fullyIssued
   );
-  const hasPendingScans = pendingScanMaterials.length > 0;
+  const hasPendingScans = isAssembly && pendingScanMaterials.length > 0;
 
   // The current step's primary action (Mark done / open RecordModal), lifted via
   // ref so the keyboard-shortcut effect can trigger it from the parent. Null when
@@ -3006,8 +3009,8 @@ export function AssemblyView({
             ) : null}
           </div>
 
-          {/* ── ACTIONS: Complete Step + Skip ── Tracked parts assigned to this
-              step must be scanned before the step can be completed; Skip is always
+          {/* ── ACTIONS: Complete Step + Skip ── On an Assembly, tracked parts on
+              this step must be scanned before the step can be completed; Skip is always
               available as the escape hatch when the operator can't finish it. */}
           <div className="flex w-full shrink-0 flex-col gap-2 border-t border-border p-3">
             {hasPendingScans && step && !isStepDone(step) && (
