@@ -145,7 +145,7 @@ async function seatingStep(company: Company, spec: InspectionSpec = SEATING) {
 const fire = (
   serial: string,
   position: string,
-  rest: Partial<Parameters<typeof recordInspectionResult.run>[1]> = {}
+  rest: Partial<Parameters<typeof recordInspectionResult>[1]> = {}
 ) => ({
   idempotencyKey: `${serial}_pos_${position}_num_1_20261201143005`,
   target: { serialNumber: serial, stepKey: "seating" },
