@@ -1062,7 +1062,7 @@ msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# день} other {# дней}} до {due}"
 
 msgid "{daysOff}d off"
-msgstr "{daysOff} д. вых."
+msgstr "{daysOff} д. выходных"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "${delegatedTo} отправляет это в вашу бухгалтерскую книгу, поэтому Carbon не отправляет это. Ваш сохраненный выбор сохраняется на случай, если это изменится."
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {# заявка на закупку уже обработана} few {# заявки на закупку уже обработаны} many {# заявок на закупку уже обработаны} other {# заявок на закупку уже обработаны}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr "{headcount, plural, one {# сотрудник} few {# сотрудника} other {# сотрудников}}"
+msgstr "{headcount, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудника}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Еще # запись.} other {Еще # записей.}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} траектория"
 
 msgid "{name} removed for the week"
-msgstr "{name} убран на неделю"
+msgstr "{name} снят на неделю"
 
 msgid "{name} replaced"
 msgstr "{name} заменено"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} вернулся!"
 
 msgid "{name} unassigned"
-msgstr "{name}: назначение снято"
+msgstr "{name} снят с назначения"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1368,7 +1368,7 @@ msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} other {# человеко-дней}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён, выделен} few {# подходящих сотрудника размещены, выделены} other {# подходящих сотрудников размещены, выделены}}"
+msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён и выделен} few {# подходящих сотрудника размещены и выделены} many {# подходящих сотрудников размещены и выделены} other {# подходящих сотрудников размещены и выделены}}"
 
 msgid "{position} of {total}"
 msgstr "{position} из {total}"
@@ -1450,7 +1450,7 @@ msgid "{staffed}h staffed"
 msgstr "{staffed} ч назначено"
 
 msgid "{staffedHours}h staffed"
-msgstr "{staffedHours} ч назначено"
+msgstr "{staffedHours} ч укомплектовано"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} изменилось с момента загрузки страницы"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Попросите администратора с правом доступа {0} добавить первую {1}."
 
 msgid "Ask whether the operator is still working after"
-msgstr "Спрашивать, всё ли ещё работает оператор, через"
+msgstr "Спрашивать, продолжает ли оператор работу, после"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Запрашивает амортизацию, что новый расчет для этого периода должен амортизировать сейчас, и проверяет наличие черновых расчетов, завершающихся в периоде. Создайте расчет и проведите его, чтобы период имел расход амортизации и накопленную амортизацию. Пропустите с причиной, если амортизация не применяется в этом периоде."
@@ -12412,7 +12412,7 @@ msgid "Edit Holiday"
 msgstr "Изменить праздник"
 
 msgid "Edit hours or split the day…"
-msgstr "Изменить часы или разделить день…"
+msgstr "Изменить часы или разбить день…"
 
 msgid "Edit hours…"
 msgstr "Изменить часы…"
@@ -21580,7 +21580,7 @@ msgid "Nobody this week"
 msgstr "Никого на этой неделе"
 
 msgid "Nobody yet"
-msgstr "Пока никого"
+msgstr "Пока никто не назначен"
 
 msgid "Nobody yet."
 msgstr "Пока никого нет."
@@ -23309,7 +23309,7 @@ msgid "Partly assigned"
 msgstr "Частично назначено"
 
 msgid "Partly booked in other departments"
-msgstr "Частично занят в других отделах"
+msgstr "Частично занято в других отделах"
 
 msgid "Partly Recognized"
 msgstr "Частично признано"
@@ -24328,6 +24328,9 @@ msgstr "Нажмите ? на любой странице, чтобы откры
 
 msgid "Press '/' for commands"
 msgstr "Нажмите '/' для команд"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Нажмите «/» для команд или {mentionChar}, чтобы упомянуть деталь"
 
 msgid "Prev"
 msgstr "Пред"
@@ -29727,7 +29730,7 @@ msgid "short {0}"
 msgstr "нехватка {0}"
 
 msgid "Short {shortBy}h"
-msgstr "Нехватка {shortBy} ч"
+msgstr "Недостаток {shortBy} ч"
 
 msgid "Short Description"
 msgstr "Краткое описание"
@@ -30131,7 +30134,7 @@ msgid "Some balances have no Carbon account"
 msgstr "Некоторые остатки не имеют счета Carbon"
 
 msgid "Some days off"
-msgstr "Несколько выходных"
+msgstr "Несколько выходных дней"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Некоторые входные данные имеют другую единицу и исключены"
@@ -34328,7 +34331,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "Для {sentTo} на {sentDate}"
 
 msgid "To assign"
-msgstr "К назначению"
+msgstr "Требует назначения"
 
 msgid "To date"
 msgstr "Конечная дата"
@@ -35190,8 +35193,8 @@ msgstr "Единицы, объявленные неремонтируемыми 
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Единицы, не прошедшие выборку, остаются отклонёнными. Все остальные, включая не попавшие в выборку, готовы к размещению."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Единицы, которыми владеет этот покупатель, отображаются здесь после регистрации."
+msgid "Units this customer bought or rents show here."
+msgstr "Здесь показаны единицы, которые этот покупатель купил или арендует."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Единицы с открытой проблемой теперь приостанавливаются"
@@ -36133,6 +36136,9 @@ msgstr "Просмотр квитанции"
 msgid "View Receivables"
 msgstr "Просмотр дебиторской задолженности"
 
+msgid "View Rental Agreement"
+msgstr "Просмотр договора аренды"
+
 msgid "View replacement purchase order"
 msgstr "Просмотр замещающего заказа поставщику"
 
@@ -36755,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Когда начинается аренда и есть ли у нее конец."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Если приложение цеха не используется, пока работает таймер оператора, оно спрашивает, продолжает ли оператор работу. Если в течение минуты ответа нет, наладка и трудозатраты останавливаются на последнем введённом значении. Если приложение было закрыто, время останавливается через несколько минут."
+msgstr "Если приложение цеха не используется, пока работает таймер оператора, оно спрашивает, продолжает ли он работать. Если ответа нет в течение минуты, время наладки и трудозатрат останавливается на последнем введённом значении. Если приложение было закрыто, время останавливается через несколько минут."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Когда поставщик обязался доставить; планирование использует эту дату для прогноза прибытия входящего запаса."

@@ -26,6 +26,7 @@ import {
   LuMapPin,
   LuPackageCheck,
   LuPackageX,
+  LuPersonStanding,
   LuQrCode,
   LuTriangleAlert
 } from "react-icons/lu";
@@ -35,14 +36,18 @@ import type { JobMaterialPickedItem } from "#/services/inventory.service";
 import type { BatchMaterialTotal } from "#/services/operations.service";
 import type { JobMaterial, LiveStorageUnit } from "#/services/types";
 import { useItems } from "#/stores";
+import {
+  canScrapParts,
+  issueOf,
+  type MaterialIssue
+} from "#/utils/jobMaterial";
 
 type MaterialRow = {
   material: JobMaterial;
   isKitChild: boolean;
   /** Kit children take their parent's. */
   isRelatedToOperation: boolean;
-  /** Untracked stock issues directly, tracked stock by scan; Make to Order has neither. */
-  issue: "direct" | "scan" | null;
+  issue: MaterialIssue;
   /** The tracked issue still owed by this operation. */
   isPrimaryIssue: boolean;
   /** Batched operations, parent rows only. */
@@ -120,17 +125,6 @@ function toMaterialGroups({
     ]);
   }
 
-  const issueOf = (material: JobMaterial): MaterialRow["issue"] => {
-    if (material.requiresBatchTracking || material.requiresSerialTracking) {
-      return "scan";
-    }
-    return material.methodType !== "Make to Order" &&
-      material.requiresBatchTracking === false &&
-      material.requiresSerialTracking === false
-      ? "direct"
-      : null;
-  };
-
   return baseMaterials.map((material) => {
     const isRelatedToOperation = material.jobOperationId === operationId;
     const someRelatedMaterialIsIssued = baseMaterials.some(
@@ -170,12 +164,6 @@ function toMaterialGroups({
 
 function isTracked(material: JobMaterial) {
   return material.requiresBatchTracking || material.requiresSerialTracking;
-}
-
-// A hint only: the server lists what can actually be scrapped (the part
-// itself when untracked, or the parts inside a kit).
-function canScrapParts(material: JobMaterial) {
-  return material.methodType === "Pull from Inventory";
 }
 
 function ScrapPartsButton({
@@ -330,6 +318,26 @@ export function ShortStockBadge({
       ) : (
         <Trans>Out of stock</Trans>
       )}
+    </Badge>
+  );
+}
+
+/**
+ * Parts scrapped here that the water spider is still bringing a replacement
+ * for. It clears when the request is resolved.
+ */
+function ReplacementRequestedBadge({ material }: { material: JobMaterial }) {
+  const { t } = useLingui();
+  const requested = material.replacementRequested ?? 0;
+  if (requested <= 0) return null;
+  return (
+    <Badge
+      variant="blue"
+      className="w-fit shrink-0 gap-1 tabular-nums"
+      title={t`The water spider is bringing ${requested} to replace scrap.`}
+    >
+      <LuPersonStanding className="size-3" aria-hidden />
+      <Trans>Replacement requested: {requested}</Trans>
     </Badge>
   );
 }
@@ -553,6 +561,7 @@ function MaterialsTable({
                             {material.description}
                           </span>
                           <ShortStockBadge material={material} />
+                          <ReplacementRequestedBadge material={material} />
                           <PickedBreakdown
                             materialItemId={material.itemId}
                             pickedByItem={material.pickedByItem}
@@ -623,6 +632,9 @@ function MaterialsTable({
                               {child.material.description}
                             </span>
                             <ShortStockBadge material={child.material} />
+                            <ReplacementRequestedBadge
+                              material={child.material}
+                            />
                             <PickedBreakdown
                               materialItemId={child.material.itemId}
                               pickedByItem={child.material.pickedByItem}
@@ -734,6 +746,7 @@ function MaterialsList({
         </div>
         <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
           <ShortStockBadge material={material} />
+          <ReplacementRequestedBadge material={material} />
           <TrackingBadge material={material} />
           <ExpiredConsumedBadge material={material} />
           <PickedBadge

@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} trayectoria"
 
 msgid "{name} removed for the week"
-msgstr "{name} quitado para la semana"
+msgstr "{name} quitado de la semana"
 
 msgid "{name} replaced"
 msgstr "{name} reemplazado"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} ¡regresa!"
 
 msgid "{name} unassigned"
-msgstr "{name} sin asignar"
+msgstr "{name} desasignado"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {período} other {períodos}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# día-persona} other {# días-persona}}"
+msgstr "{personDays, plural, one {# persona-día} other {# personas-día}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# persona coincidente colocada, resaltada} other {# personas coincidentes colocadas, resaltadas}}"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "Una ejecución comienza cuando se bloquea un período, o con ejecutar período. Cada ejecución calcula las tasas reales, carga los proyectos y factura la carga en líneas de costo más."
 
 msgid "A running timer runs until the operator stops it."
-msgstr "Un cronómetro en marcha sigue activo hasta que el operario lo detenga."
+msgstr "Un temporizador en marcha sigue activo hasta que el operario lo detenga."
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Un documento de ventas que factura a un cliente por artículos de Servicio bajo un acuerdo: tarifas únicas y cargos recurrentes, facturados en un programa planificado desde su confirmación hasta que termine o se cancele."
@@ -3836,7 +3836,7 @@ msgid "After (calculation method)"
 msgstr "Después (método de cálculo)"
 
 msgid "After 1 hour"
-msgstr "Tras 1 hora"
+msgstr "Después de 1 hora"
 
 msgid "After 10 minutes"
 msgstr "Tras 10 minutos"
@@ -15870,7 +15870,7 @@ msgid "Idle timers are stopped"
 msgstr "Los cronómetros de inactividad están detenidos"
 
 msgid "Idle timers keep running"
-msgstr "Los cronómetros de inactividad siguen en marcha"
+msgstr "Los temporizadores de inactividad siguen en marcha"
 
 msgid "IdP Metadata URL"
 msgstr "URL de metadatos de IdP"
@@ -19574,7 +19574,7 @@ msgid "Moved {0} to {1} bucket"
 msgstr "Movido {0} al bucket {1}"
 
 msgid "Moved {employee} to {station}"
-msgstr "{employee} movido a {station}"
+msgstr "Se movió a {employee} a {station}"
 
 msgid "Moved {employee}'s week to {station}"
 msgstr "Semana de {employee} movida a {station}"
@@ -24329,6 +24329,9 @@ msgstr "Presiona ? en cualquier página para abrir esta lista. Los atajos se ign
 msgid "Press '/' for commands"
 msgstr "Presione «/» para comandos"
 
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Pulse '/' para comandos o {mentionChar} para mencionar una pieza"
+
 msgid "Prev"
 msgstr "Anterior"
 
@@ -26423,7 +26426,7 @@ msgid "Remove Filters"
 msgstr "Quitar filtros"
 
 msgid "Remove for the week"
-msgstr "Quitar para la semana"
+msgstr "Quitar de la semana"
 
 msgid "Remove from batch"
 msgstr "Eliminar del lote"
@@ -35068,7 +35071,7 @@ msgid "Undo"
 msgstr "Deshacer"
 
 msgid "Undone"
-msgstr "Deshecho"
+msgstr "Sin hacer"
 
 msgid "Unfirm"
 msgstr "Quitar firmeza"
@@ -35190,8 +35193,8 @@ msgstr "Unidades reportadas como irrecuperables en una operación, con una razó
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "Las unidades que fallaron una muestra siguen rechazadas. Todas las demás, incluidas las nunca muestreadas, están listas para ubicar."
 
-msgid "Units this customer owns show here once registered."
-msgstr "Las unidades que este cliente posee se muestran aquí una vez registradas."
+msgid "Units this customer bought or rents show here."
+msgstr "Aquí se muestran las unidades que este cliente compró o alquila."
 
 msgid "Units with an open issue are now on hold"
 msgstr "Las unidades con un problema abierto ahora quedan suspendidas"
@@ -36133,6 +36136,9 @@ msgstr "Ver Recepción"
 msgid "View Receivables"
 msgstr "Ver Cuentas por Cobrar"
 
+msgid "View Rental Agreement"
+msgstr "Ver contrato de alquiler"
+
 msgid "View replacement purchase order"
 msgstr "Ver orden de compra de reemplazo"
 
@@ -36755,7 +36761,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "Cuándo comienza la renta, y si tiene fin."
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "Cuando la aplicación de Planta no se usa mientras corre el cronómetro del operario, pregunta si sigue trabajando. Si no hay respuesta en un minuto, su tiempo de preparación y su tiempo de mano de obra se detienen en su última entrada. Si la aplicación se cerró, el tiempo se detiene unos minutos después."
+msgstr "Cuando la app de planta no se usa mientras corre el temporizador del operario, pregunta si sigue trabajando. Si no hay respuesta en un minuto, su preparación y tiempo de mano de obra se detienen en su última entrada. Si la app se cerró, el tiempo se detiene unos minutos después."
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Cuándo el proveedor se comprometió a entregar; la planificación utiliza esta fecha para la proyección del stock de entrada."
