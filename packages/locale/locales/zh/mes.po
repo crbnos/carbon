@@ -4052,6 +4052,12 @@ msgstr "验证失败"
 msgid "Verify"
 msgstr "验证"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "查看"
 

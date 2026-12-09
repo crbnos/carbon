@@ -33,7 +33,10 @@ import {
 import { MethodIcon, TrackingTypeIcon } from "#/components/Icons";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type { JobMaterialPickedItem } from "#/services/inventory.service";
-import type { BatchMaterialTotal } from "#/services/operations.service";
+import type {
+  BatchMaterialTotal,
+  KitPartUsedHere
+} from "#/services/operations.service";
 import type { JobMaterial, LiveStorageUnit } from "#/services/types";
 import { useItems } from "#/stores";
 
@@ -85,7 +88,11 @@ function pickLocation(material: JobMaterial): string | null {
 }
 
 /** The part's photo, from the items list the app already holds. */
-function MaterialThumbnail({ material }: { material: JobMaterial }) {
+function MaterialThumbnail({
+  material
+}: {
+  material: Pick<JobMaterial, "itemId">;
+}) {
   const [items] = useItems();
   const item = items.find((i) => i.id === material.itemId);
   return (
@@ -447,8 +454,27 @@ export function MaterialSource({
   );
 }
 
+/** Where a kit part used here was issued: with its kit, at another operation. */
+function KitPartVia({ via }: { via: KitPartUsedHere["via"] }) {
+  const kit = via.kitReadableId;
+  const op = via.kitOperationOrder;
+  return (
+    <span className="text-muted-foreground text-xs truncate max-w-full">
+      {op === undefined ? (
+        <Trans>via Kit {kit}</Trans>
+      ) : (
+        <Trans>
+          via Kit {kit} (issued at op {op})
+        </Trans>
+      )}
+    </span>
+  );
+}
+
 type OperationMaterialsProps = {
   materials: JobMaterial[];
+  /** Kit parts used at this operation's steps; issued with their kit. */
+  kitPartsUsedHere?: KitPartUsedHere[];
   operationId: string;
   parentIsSerial: boolean;
   /** Only for batched operations. */
@@ -475,6 +501,7 @@ type LayoutProps = OperationMaterialsProps & { groups: MaterialGroup[] };
 
 function MaterialsTable({
   groups,
+  kitPartsUsedHere = [],
   parentIsSerial,
   onIssue,
   onScrap,
@@ -548,7 +575,7 @@ function MaterialsTable({
           </Tr>
         </Thead>
         <Tbody className="[&>tr]:border-b [&>tr:last-child]:border-0">
-          {groups.length === 0 ? (
+          {groups.length === 0 && kitPartsUsedHere.length === 0 ? (
             <Tr>
               <Td
                 colSpan={24}
@@ -683,6 +710,31 @@ function MaterialsTable({
               );
             })
           )}
+          {kitPartsUsedHere.map((part) => (
+            <Tr
+              key={`kitPartUsedHere-${part.via.kitMaterialId}-${part.itemId}`}
+              className="[&>td]:py-3"
+            >
+              <Td className="max-w-[20vw]">
+                <HStack spacing={2} className="justify-between min-w-0">
+                  <MaterialThumbnail material={{ itemId: part.itemId }} />
+                  <VStack spacing={0} className="min-w-0 flex-1">
+                    <span className="font-semibold text-base truncate max-w-full">
+                      {getItemReadableId(items, part.itemId)}
+                    </span>
+                    <span className="text-muted-foreground text-sm truncate max-w-full">
+                      {items.find((i) => i.id === part.itemId)?.name}
+                    </span>
+                    <KitPartVia via={part.via} />
+                  </VStack>
+                </HStack>
+              </Td>
+              <Td className="hidden lg:table-cell" />
+              <Td>{part.quantity}</Td>
+              <Td />
+              <Td />
+            </Tr>
+          ))}
         </Tbody>
       </Table>
     </div>
@@ -691,6 +743,7 @@ function MaterialsTable({
 
 function MaterialsList({
   groups,
+  kitPartsUsedHere = [],
   parentIsSerial,
   onIssue,
   onScrap,
@@ -802,7 +855,7 @@ function MaterialsList({
 
   return (
     <ul className="-mx-4 w-[calc(100%+2rem)] divide-y divide-border border-y bg-card">
-      {groups.length === 0 ? (
+      {groups.length === 0 && kitPartsUsedHere.length === 0 ? (
         <li className="py-8 text-center text-muted-foreground">
           <Trans>No materials</Trans>
         </li>
@@ -812,6 +865,26 @@ function MaterialsList({
           ...kitChildren.map(renderRow)
         ])
       )}
+      {kitPartsUsedHere.map((part) => (
+        <li
+          key={`kitPartUsedHere-${part.via.kitMaterialId}-${part.itemId}`}
+          className="flex items-start gap-3 px-4 py-4"
+        >
+          <MaterialThumbnail material={{ itemId: part.itemId }} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="break-words text-base font-semibold leading-tight">
+              {getItemReadableId(items, part.itemId)}
+            </span>
+            <span className="line-clamp-2 text-sm text-muted-foreground">
+              {items.find((i) => i.id === part.itemId)?.name}
+            </span>
+            <KitPartVia via={part.via} />
+          </div>
+          <span className="shrink-0 text-xl font-semibold leading-tight tabular-nums">
+            {part.quantity}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

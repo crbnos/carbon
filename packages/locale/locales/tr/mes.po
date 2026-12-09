@@ -4052,6 +4052,12 @@ msgstr "Doğrulama başarısız"
 msgid "Verify"
 msgstr "Doğrula"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "Görüntüle"
 

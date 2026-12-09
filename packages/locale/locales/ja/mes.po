@@ -4052,6 +4052,12 @@ msgstr "検証に失敗しました"
 msgid "Verify"
 msgstr "確認"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "表示"
 

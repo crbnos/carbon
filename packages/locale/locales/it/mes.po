@@ -4052,6 +4052,12 @@ msgstr "Verifica fallita"
 msgid "Verify"
 msgstr "Verifica"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "Visualizza"
 

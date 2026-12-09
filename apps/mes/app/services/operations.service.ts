@@ -1769,6 +1769,65 @@ export async function getBatchWorkInstructions(
   };
 }
 
+/**
+ * A kit part used at the operation's steps, though the kit is issued on its
+ * own line: shown where it is used, never issued or counted again here.
+ */
+export type KitPartUsedHere = {
+  itemId: string;
+  /** Per kit at this operation's steps, times the kit line's planned kits. */
+  quantity: number;
+  jobOperationStepIds: string[];
+  via: {
+    kitMaterialId: string;
+    kitReadableId: string;
+    kitOperationId: string | null;
+    kitOperationOrder?: number;
+  };
+};
+
+/** One row per kit line and part, its uses on the operation's steps summed. */
+function kitPartsUsedAt(
+  uses: {
+    itemId: string;
+    quantity: number;
+    jobOperationStepId: string;
+    kit: {
+      id: string;
+      estimatedQuantity: number | null;
+      jobOperationId: string | null;
+      item: { readableIdWithRevision: string | null } | null;
+      jobOperation: { order: number } | null;
+    } | null;
+  }[]
+): KitPartUsedHere[] {
+  const byKitPart = new Map<string, KitPartUsedHere>();
+  for (const use of uses) {
+    const kit = use.kit;
+    if (!kit) continue;
+    const key = `${kit.id}:${use.itemId}`;
+    const kits = Number(kit.estimatedQuantity ?? 0);
+    const row = byKitPart.get(key);
+    if (row) {
+      row.quantity += Number(use.quantity) * kits;
+      row.jobOperationStepIds.push(use.jobOperationStepId);
+      continue;
+    }
+    byKitPart.set(key, {
+      itemId: use.itemId,
+      quantity: Number(use.quantity) * kits,
+      jobOperationStepIds: [use.jobOperationStepId],
+      via: {
+        kitMaterialId: kit.id,
+        kitReadableId: kit.item?.readableIdWithRevision ?? "",
+        kitOperationId: kit.jobOperationId,
+        kitOperationOrder: kit.jobOperation?.order
+      }
+    });
+  }
+  return [...byKitPart.values()];
+}
+
 export async function getJobMaterialsByOperationId(
   client: SupabaseClient<Database>,
   args: {
@@ -1792,15 +1851,30 @@ export async function getJobMaterialsByOperationId(
     unitIndex = 0
   } = args;
 
-  const [materials, trackedInputs] = await Promise.all([
+  const [materials, trackedInputs, uses] = await Promise.all([
     client
       .from("jobMaterialWithMakeMethodId")
       .select("*, storageUnit(effectiveNettable)")
       .eq("jobMakeMethodId", operation.jobMakeMethodId)
       .order("itemReadableId", { ascending: true })
       .order("id", { ascending: true }),
-    getTrackedInputs(client, trackedEntityId)
+    getTrackedInputs(client, trackedEntityId),
+    // Kit parts used at this operation's steps, wherever the kit is issued.
+    client
+      .from("jobMaterialUse")
+      .select(
+        "id, itemId, quantity, jobOperationStepId, jobOperationStep!inner(operationId), kit:jobMaterial!jobMaterialUse_kitMaterialId_fkey(id, estimatedQuantity, jobOperationId, item(readableIdWithRevision), jobOperation(order))"
+      )
+      .eq("jobOperationStep.operationId", operation.id)
   ]);
+  if (uses.error) {
+    // A display aid: the kit line still issues its parts.
+    log.error("Failed to read the kit parts used at an operation", {
+      operationId: operation.id,
+      error: uses.error
+    });
+  }
+  const kitPartsUsedHere = kitPartsUsedAt(uses.data ?? []);
 
   const kittedMakeMethodIds = new Set(
     materials.data?.flatMap((m) =>
@@ -2057,7 +2131,8 @@ export async function getJobMaterialsByOperationId(
             ...picked
           };
         }) ?? [],
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   } else if (requiresBatchTracking) {
     // Batch parent: every unit shares one lot entity, so trackedInputs are ALL the
@@ -2109,7 +2184,8 @@ export async function getJobMaterialsByOperationId(
             ...picked
           };
         }) ?? [],
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   } else {
     return {
@@ -2118,7 +2194,8 @@ export async function getJobMaterialsByOperationId(
         hasExpiredConsumed: consumedExpiredFor(material.id),
         ...pickedFor(material.id)
       })),
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   }
 }

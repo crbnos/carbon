@@ -5,7 +5,9 @@
 // What an operator can scrap at an operation and replace from the shelf: for
 // each material of the operation's make method (and the parts of a kit made
 // on the job), the material's own part, or, for a kit pulled from stock (an
-// item flagged `looseKit`, whatever its shelf), the parts inside it. An
+// item flagged `looseKit`, whatever its shelf), the parts inside it. A kit
+// part with points of use (`jobMaterialUse`) is listed only at the operations
+// whose steps use it, for the kits that use there; without, at every one. An
 // untracked part is scrapped by count; a tracked one by the serial or batch
 // that was used: those consumed into the material, or into a kit serial
 // consumed into it. Every MES view lists these and the scrapJobPart posting
@@ -93,40 +95,84 @@ export async function getScrappableParts(
   const jobMakeMethodId = operation.jobMakeMethodId;
   const locationId = operation.locationId;
 
-  const materials = await db
-    .selectFrom("jobMaterial as jm")
-    .innerJoin("item as i", "i.id", "jm.itemId")
-    .where("jm.companyId", "=", companyId)
-    .where((eb) =>
-      eb.or([
-        eb("jm.jobMakeMethodId", "=", operation.jobMakeMethodId),
-        // A kit made on the job lists its parts under its own make method.
-        eb(
-          "jm.jobMakeMethodId",
-          "in",
-          eb
-            .selectFrom("jobMakeMethod as jmm")
-            .innerJoin("jobMaterial as kit", "kit.id", "jmm.parentMaterialId")
-            .where("kit.jobMakeMethodId", "=", operation.jobMakeMethodId)
-            .where("kit.kit", "=", true)
-            .select("jmm.id")
-        )
+  const [materials, uses] = await Promise.all([
+    db
+      .selectFrom("jobMaterial as jm")
+      .innerJoin("item as i", "i.id", "jm.itemId")
+      .leftJoin("jobMakeMethod as own", "own.id", "jm.jobMakeMethodId")
+      .where("jm.companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("jm.jobMakeMethodId", "=", operation.jobMakeMethodId),
+          // A kit made on the job lists its parts under its own make method.
+          eb(
+            "jm.jobMakeMethodId",
+            "in",
+            eb
+              .selectFrom("jobMakeMethod as jmm")
+              .innerJoin("jobMaterial as kit", "kit.id", "jmm.parentMaterialId")
+              .where("kit.jobMakeMethodId", "=", operation.jobMakeMethodId)
+              .where("kit.kit", "=", true)
+              .select("jmm.id")
+          )
+        ])
+      )
+      .where("jm.methodType", "<>", "Make to Order")
+      .select([
+        "jm.id",
+        "jm.itemId",
+        "jm.methodType",
+        "jm.estimatedQuantity",
+        "jm.jobMakeMethodId",
+        "own.parentMaterialId",
+        "i.readableIdWithRevision",
+        "i.name",
+        "i.thumbnailPath",
+        "i.itemTrackingType",
+        "i.looseKit as isKit"
       ])
-    )
-    .where("jm.methodType", "<>", "Make to Order")
-    .select([
-      "jm.id",
-      "jm.itemId",
-      "jm.methodType",
-      "jm.estimatedQuantity",
-      "i.readableIdWithRevision",
-      "i.name",
-      "i.thumbnailPath",
-      "i.itemTrackingType",
-      "i.looseKit as isKit"
-    ])
-    .orderBy("i.readableIdWithRevision")
-    .execute();
+      .orderBy("i.readableIdWithRevision")
+      .execute(),
+    // Where the kits of this level use their parts: every kit line, one read.
+    db
+      .selectFrom("jobMaterialUse as u")
+      .innerJoin("jobMaterial as kit", "kit.id", "u.kitMaterialId")
+      .innerJoin("jobOperationStep as s", "s.id", "u.jobOperationStepId")
+      .where("u.companyId", "=", companyId)
+      .where("kit.jobMakeMethodId", "=", jobMakeMethodId)
+      .select([
+        "u.kitMaterialId",
+        "u.itemId",
+        "u.quantity",
+        "s.operationId",
+        "kit.estimatedQuantity as kits"
+      ])
+      .execute()
+  ]);
+  // Per kit part with points of use: how many its uses on this operation's
+  // steps take for the kit line's planned kits, or null when none is here.
+  // A part with no points of use is not in the map.
+  const usedHere = new Map<string, number | null>();
+  for (const use of uses) {
+    const key = `${use.kitMaterialId}:${use.itemId}`;
+    const sofar = usedHere.get(key) ?? null;
+    usedHere.set(
+      key,
+      use.operationId === args.jobOperationId
+        ? (sofar ?? 0) + Number(use.quantity) * Number(use.kits ?? 0)
+        : sofar
+    );
+  }
+  const hereOf = (kitMaterialId: string | null, itemId: string) =>
+    kitMaterialId === null
+      ? undefined
+      : usedHere.get(`${kitMaterialId}:${itemId}`);
+  // The kit line a part of a kit made on the job belongs to.
+  const kitLine = (m: (typeof materials)[number]) =>
+    m.jobMakeMethodId !== jobMakeMethodId ? (m.parentMaterialId ?? null) : null;
+  // Used elsewhere and not here: it is listed where it is used.
+  const usedElsewhere = (kitMaterialId: string | null, itemId: string) =>
+    hereOf(kitMaterialId, itemId) === null;
 
   const kitMaterials = materials.filter(
     (m) => m.isKit && m.methodType === "Pull from Inventory"
@@ -204,12 +250,20 @@ export async function getScrappableParts(
     if (list) list.push(entity);
     else trackedByMaterial.set(materialId, [entity]);
   };
+  const kitLineOf = new Map(materials.map((m) => [m.id!, kitLine(m)]));
   for (const e of tracked) {
-    if (!kitMaterialIds.has(e.materialId)) add(e.materialId, e);
+    if (
+      !kitMaterialIds.has(e.materialId) &&
+      !usedElsewhere(kitLineOf.get(e.materialId) ?? null, e.itemId)
+    ) {
+      add(e.materialId, e);
+    }
   }
   for (const e of inKits) {
     const kit = kitByEntity.get(e.parentEntityId!);
-    if (kit) add(kit.materialId, { ...e, kitReadableId: kit.readableId });
+    if (kit && !usedElsewhere(kit.materialId, e.itemId)) {
+      add(kit.materialId, { ...e, kitReadableId: kit.readableId });
+    }
   }
 
   return {
@@ -226,21 +280,31 @@ export async function getScrappableParts(
         const planned = Number(m.estimatedQuantity ?? 0);
         // A kit itself is not a part to scrap and replace: its parts are.
         const parts: ScrappablePart[] = isKit
-          ? (partsByKit.get(m.itemId!) ?? []).map((part) => ({
-              ...part,
-              quantity: (part.perKit ?? 1) * planned
-            }))
-          : m.itemTrackingType === "Inventory"
-            ? [
+          ? (partsByKit.get(m.itemId!) ?? []).flatMap((part) => {
+              const here = hereOf(m.id!, part.itemId);
+              if (here === null) return [];
+              return [
                 {
-                  itemId: m.itemId!,
-                  readableId: m.readableIdWithRevision ?? "",
-                  name: m.name ?? "",
-                  thumbnailPath: m.thumbnailPath ?? null,
-                  perKit: null,
-                  quantity: planned
+                  ...part,
+                  quantity: here ?? (part.perKit ?? 1) * planned
                 }
-              ]
+              ];
+            })
+          : m.itemTrackingType === "Inventory"
+            ? (() => {
+                const here = hereOf(kitLine(m), m.itemId!);
+                if (here === null) return [];
+                return [
+                  {
+                    itemId: m.itemId!,
+                    readableId: m.readableIdWithRevision ?? "",
+                    name: m.name ?? "",
+                    thumbnailPath: m.thumbnailPath ?? null,
+                    perKit: null,
+                    quantity: here ?? planned
+                  }
+                ];
+              })()
             : [];
         return {
           id: m.id!,

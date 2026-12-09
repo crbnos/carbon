@@ -62,7 +62,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [ ] Task 24: `mergeMethodUpgrade`
 - [ ] Task 25: Rollout read
 - [ ] Task 26: Upgrade operation and Inngest function
-- [ ] Task 27: Points of use in scrap and MES
+- [x] Task 27: Points of use in scrap and MES
 - [x] Task 28: Issue fixes
 - [ ] Task 29: Editor store
 - [ ] Task 30: Outline, detail panel and commands

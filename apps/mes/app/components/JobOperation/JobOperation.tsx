@@ -140,7 +140,8 @@ import type {
   AbilityShortfall,
   BatchMaterialTotal,
   BatchWorkInstructions,
-  JobOperationBatch
+  JobOperationBatch,
+  KitPartUsedHere
 } from "#/services/operations.service";
 import type {
   Job,
@@ -232,6 +233,7 @@ type JobOperationProps = {
   materials: Promise<{
     materials: JobMaterial[];
     trackedInputs: TrackedInput[];
+    kitPartsUsedHere?: KitPartUsedHere[];
   }>;
   method: JobMakeMethod | null;
   methodVersion?: MethodVersion | null;
@@ -2137,6 +2139,9 @@ export const JobOperation = ({
                           <>
                             <OperationMaterials
                               materials={resolvedMaterials?.materials ?? []}
+                              kitPartsUsedHere={
+                                resolvedMaterials?.kitPartsUsedHere ?? []
+                              }
                               operationId={operation.id}
                               parentIsSerial={parentIsSerial ?? false}
                               batchMaterialTotals={

@@ -4052,6 +4052,12 @@ msgstr "검증 실패"
 msgid "Verify"
 msgstr "확인"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "보기"
 

@@ -4052,6 +4052,12 @@ msgstr "सत्यापन विफल"
 msgid "Verify"
 msgstr "सत्यापित करें"
 
+msgid "via Kit {kit}"
+msgstr ""
+
+msgid "via Kit {kit} (issued at op {op})"
+msgstr ""
+
 msgid "View"
 msgstr "देखें"
 
