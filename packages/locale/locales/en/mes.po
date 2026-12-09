@@ -231,6 +231,9 @@ msgstr "{lost} scanned pieces were not issued. Scan them again."
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limit"
 
+msgid "{name} is already taken"
+msgstr "{name} is already taken"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% complete"
@@ -654,6 +657,9 @@ msgstr "Bin"
 
 msgid "Bin to deliver from"
 msgstr "Bin to deliver from"
+
+msgid "Bin you took it from"
+msgstr "Bin you took it from"
 
 msgid "Bins"
 msgstr "Bins"
@@ -1752,6 +1758,9 @@ msgstr "Kitter"
 msgid "Kitting and preparation"
 msgstr "Kitting and preparation"
 
+msgid "Label will not scan? Choose it"
+msgstr "Label will not scan? Choose it"
+
 msgid "Labor"
 msgstr "Labor"
 
@@ -2287,6 +2296,9 @@ msgstr "No serial numbers"
 
 msgid "No serial numbers found"
 msgstr "No serial numbers found"
+
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "No serial or batch of this part is in a warehouse bin here."
 
 msgid "No service jobs assigned to you today"
 msgstr "No service jobs assigned to you today"
@@ -3003,6 +3015,9 @@ msgstr "Remove {0}"
 msgid "Remove {itemLabel} {0}"
 msgstr "Remove {itemLabel} {0}"
 
+msgid "Remove {name}"
+msgstr "Remove {name}"
+
 msgid "Remove authenticator app"
 msgstr "Remove authenticator app"
 
@@ -3153,6 +3168,12 @@ msgstr "Scan a bin label to choose it"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scan a tracked entity to add the first sample column."
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Scan each one you take. It goes into {job}: the station has nothing to scan."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+
 msgid "Scan in these parts first"
 msgstr "Scan in these parts first"
 
@@ -3177,6 +3198,9 @@ msgstr "Scan or select a tracked entity from this lot to add it as a sample colu
 msgid "Scan received"
 msgstr "Scan received"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Scan the batch label of each lot you take"
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scan the bin you take it from, or choose it below."
 
@@ -3185,6 +3209,9 @@ msgstr "Scan the bin you take it from, or choose it below. It is issued to {job}
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scan the replacement serials and batches in."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Scan the serial label of each one you take"
 
 msgid "Scan this label to start a unit for it"
 msgstr "Scan this label to start a unit for it"
@@ -3393,9 +3420,6 @@ msgstr "Serial"
 msgid "Serial {0}"
 msgstr "Serial {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-
 msgid "Serial number"
 msgstr "Serial number"
 
@@ -3421,6 +3445,9 @@ msgstr "Serial Numbers"
 
 msgid "Serialized"
 msgstr "Serialized"
+
+msgid "Serials and batches in this bin"
+msgstr "Serials and batches in this bin"
 
 msgid "Service"
 msgstr "Service"
@@ -3748,6 +3775,12 @@ msgstr "Taken"
 msgid "Takes the work center offline"
 msgstr "Takes the work center offline"
 
+msgid "Taking {total} {unit}"
+msgstr "Taking {total} {unit}"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "Taking {total} of {requested} {unit}"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 
@@ -3768,6 +3801,15 @@ msgstr "Text size"
 
 msgid "That bin does not hold this part"
 msgstr "That bin does not hold this part"
+
+msgid "That is all that was asked for"
+msgstr "That is all that was asked for"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "That label is not a serial or batch of this part in a warehouse bin here"
+
+msgid "That lot"
+msgstr "That lot"
 
 msgid "The accent color used across Carbon."
 msgstr "The accent color used across Carbon."
@@ -3791,8 +3833,11 @@ msgstr "The date is before the entry window. The reason is kept with the entry."
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "The feeder brings it, and nothing is issued from a bin."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3933,6 +3978,9 @@ msgstr "This posts the job's time. The job can no longer change."
 
 msgid "This request is no longer on the board."
 msgstr "This request is no longer on the board."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
 
 msgid "This request was closed while you had it open."
 msgstr "This request was closed while you had it open."

@@ -52,10 +52,16 @@ import { path } from "#/utils/path";
 
 export function NeedMaterialModal({
   operationId,
+  unitId,
   isOpen,
   onClose
 }: {
   operationId: string;
+  /**
+   * The unit on the operator's screen: a serial or batch part asked for goes
+   * into it when delivered. The server checks it (`material-request.new`).
+   */
+  unitId: string | undefined;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -67,7 +73,11 @@ export function NeedMaterialModal({
       }}
     >
       <ModalContent>
-        <NeedMaterialBody operationId={operationId} onClose={onClose} />
+        <NeedMaterialBody
+          operationId={operationId}
+          unitId={unitId}
+          onClose={onClose}
+        />
       </ModalContent>
     </Modal>
   );
@@ -75,9 +85,11 @@ export function NeedMaterialModal({
 
 function NeedMaterialBody({
   operationId,
+  unitId,
   onClose
 }: {
   operationId: string;
+  unitId: string | undefined;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -103,6 +115,7 @@ function NeedMaterialBody({
       }}
       fetcher={fetcher}
     >
+      <Hidden name="parentTrackedEntityId" value={unitId ?? ""} />
       <ModalHeader>
         <ModalTitle>
           <Trans>Need material</Trans>
@@ -370,11 +383,14 @@ function DeliveryHint({ item }: { item: RequestableItem }) {
           Tools and fixtures are lent: the feeder brings it, and nothing is
           issued to the job.
         </Trans>
-      ) : (
+      ) : item.itemTrackingType !== "Inventory" &&
+        item.itemTrackingType !== "Non-Inventory" ? (
         <Trans>
-          The feeder brings it, and nothing is issued from a bin. Scan serial
-          and batch parts in when they arrive.
+          The feeder brings it, and nothing is issued from a bin. Scan it in
+          when it arrives.
         </Trans>
+      ) : (
+        <Trans>The feeder brings it, and nothing is issued from a bin.</Trans>
       )}
     </p>
   );

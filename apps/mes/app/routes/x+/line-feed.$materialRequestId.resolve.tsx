@@ -17,8 +17,9 @@ const refuse = (message: string) => ({ success: false as const, message });
 
 /**
  * Delivers a material request: the ERP posting issues the part from the bin
- * the feeder chose and resolves the request in one transaction. Without a
- * bin it only closes the request.
+ * the feeder chose, or the serials or batches they scanned into the request's
+ * unit, and resolves the request in one transaction. With neither it only
+ * closes the request.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
@@ -29,8 +30,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const validation = await validator(materialRequestDeliveryValidator).validate(
     await request.formData()
   );
-  if (validation.error) return refuse("Choose a bin and a quantity");
-  const { storageUnitId, quantity } = validation.data;
+  if (validation.error) {
+    return refuse("Choose a bin and a quantity, or scan the lots");
+  }
+  const { storageUnitId, quantity, lots } = validation.data;
 
   // The posting runs as the system, so the gate is here. A requester who no
   // longer needs the material cancels it instead (`…cancel.tsx`).
@@ -47,7 +50,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       type: "resolveMaterialRequest",
       materialRequestId,
       storageUnitId,
-      quantity
+      quantity,
+      ...(lots.length > 0 ? { trackedEntities: lots } : {})
     }
   );
   if (resolved.error) {

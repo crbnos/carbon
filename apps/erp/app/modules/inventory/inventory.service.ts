@@ -32891,16 +32891,189 @@ export function materialRequestRefusal(
   return ctx.error("rule", result.error ?? failed);
 }
 
+/**
+ * Consumes the serials or batches a line feeder scanned into the unit a
+ * material request names: the station scan's posting
+ * (`consumeTrackedEntitiesIntoOperation`), after the checks only a delivery
+ * needs. Each lot is the request's part, Available, and drawn from the
+ * warehouse bin it is in at the request's location, never a lineside one.
+ * Returns the bin when every lot came from one, for the request to keep.
+ */
+async function deliverMaterialRequestLots(
+  trx: Transaction<KyselyDatabase>,
+  {
+    db,
+    request,
+    lots,
+    companyId,
+    userId,
+    companyToday,
+    accountDefaults,
+    dimensionMap
+  }: {
+    db: Kysely<KyselyDatabase>;
+    request: {
+      itemId: string;
+      itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+      locationId: string;
+      jobOperationId: string | null;
+      parentTrackedEntityId: string;
+      requestedQuantity: number | string | null;
+      /** The job's line it is issued to; null adds it as an extra part. */
+      lineId: string | null;
+    };
+    lots: { trackedEntityId: string; quantity: number }[];
+    companyId: string;
+    userId: string;
+    companyToday: CalendarDate;
+    accountDefaults: ConsumeAccountDefaults;
+    dimensionMap: Map<string, string>;
+  }
+): Promise<{ storageUnitId: string | null; warning: string | undefined }> {
+  if (!request.jobOperationId) {
+    throw new InvalidInputError("The request has no operation to issue to");
+  }
+  const ids = lots.map((lot) => lot.trackedEntityId);
+  if (new Set(ids).size !== ids.length) {
+    throw new InvalidInputError("Scan each serial or batch number once");
+  }
+  const total = round(lots.reduce((sum, lot) => sum + lot.quantity, 0));
+  if (
+    request.requestedQuantity !== null &&
+    total > round(Number(request.requestedQuantity))
+  ) {
+    throw new InvalidInputError(
+      `Deliver no more than the ${Number(request.requestedQuantity)} asked for`
+    );
+  }
+
+  // The order the consumption below takes them, so it waits on nothing new.
+  const entities = await trx
+    .selectFrom("trackedEntity")
+    .where("id", "in", ids)
+    .where("companyId", "=", companyId)
+    .select([
+      "id",
+      "readableId",
+      "status",
+      "quantity",
+      "itemId",
+      "sourceDocumentId"
+    ])
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const [ledgers, unit] = await Promise.all([
+    trx
+      .selectFrom("itemLedger")
+      .where("trackedEntityId", "in", ids)
+      .where("companyId", "=", companyId)
+      .where("locationId", "=", request.locationId)
+      .select(["trackedEntityId", "storageUnitId", "quantity"])
+      .execute(),
+    trx
+      .selectFrom("trackedEntity")
+      .where("id", "=", request.parentTrackedEntityId)
+      .where("companyId", "=", companyId)
+      .select("status")
+      .executeTakeFirst()
+  ]);
+  if (!unit || unit.status === "Consumed" || unit.status === "Scrapped") {
+    throw new InvalidInputError(
+      "The unit this request was for is finished or scrapped: close the request"
+    );
+  }
+
+  const byId = new Map(entities.map((entity) => [entity.id, entity]));
+  const heldIn = resolveTrackedEntityBins(ledgers);
+  for (const lot of lots) {
+    const entity = byId.get(lot.trackedEntityId);
+    const name = entity?.readableId ?? "That serial or batch";
+    // Older lots name their item only as their source document.
+    if (
+      !entity ||
+      (entity.itemId ?? entity.sourceDocumentId) !== request.itemId
+    ) {
+      throw new InvalidInputError(
+        `${name} is not the part this request asks for`
+      );
+    }
+    if (entity.status !== "Available") {
+      throw new InvalidInputError(`${name} is not available`);
+    }
+    const held = heldIn.get(entity.id);
+    if (!held?.storageUnitId) {
+      throw new InvalidInputError(`${name} is not in a bin at this location`);
+    }
+    const onHand = Math.min(Number(entity.quantity), held.quantity);
+    if (
+      request.itemTrackingType === "Serial"
+        ? !isFullDraw(onHand, lot.quantity)
+        : round(lot.quantity) > round(onHand)
+    ) {
+      throw new InvalidInputError(`${name} holds ${onHand}`);
+    }
+  }
+
+  const binIds = [
+    ...new Set(
+      lots.map((lot) => heldIn.get(lot.trackedEntityId)!.storageUnitId!)
+    )
+  ];
+  const bins = await trx
+    .selectFrom("storageUnit")
+    .where("id", "in", binIds)
+    .where("companyId", "=", companyId)
+    .select([
+      "id",
+      "locationId",
+      "active",
+      "effectiveNettable",
+      sql<string | null>`get_effective_work_center_id(${sql.ref("id")})`.as(
+        "workCenterId"
+      )
+    ])
+    .execute();
+  const binById = new Map(bins.map((bin) => [bin.id, bin]));
+  for (const binId of binIds) {
+    const refusal = deliveryBinRefusal(binById.get(binId), request.locationId);
+    if (refusal) throw new InvalidInputError(refusal);
+  }
+
+  const consumed = await consumeTrackedEntitiesIntoOperation(trx, {
+    db,
+    ...(request.lineId
+      ? { materialId: request.lineId }
+      : { jobOperationId: request.jobOperationId, itemId: request.itemId }),
+    parentTrackedEntityId: request.parentTrackedEntityId,
+    children: lots,
+    // A line the station already filled is refused, not issued past.
+    refuseOverIssue: true,
+    companyId,
+    userId,
+    companyToday,
+    postingStatus: await journalPostingStatus(trx, companyId),
+    accountDefaults,
+    dimensionMap
+  });
+  return {
+    storageUnitId: binIds.length === 1 ? binIds[0]! : null,
+    warning: consumed.warning
+  };
+}
+
 /** Whether a retried resolve asks for what the request already recorded. */
 function isSameDelivery(
   recorded: {
     storageUnitId: string | null;
     deliveredQuantity: number | string | null;
   },
-  asked: { storageUnitId: string | null; quantity: number | null }
+  asked: { storageUnitId: string | null; quantity: number | null },
+  /** Lots name their own bins: the request kept one only if all shared it. */
+  { anyBin = false }: { anyBin?: boolean } = {}
 ) {
   return (
-    recorded.storageUnitId === asked.storageUnitId &&
+    (anyBin || recorded.storageUnitId === asked.storageUnitId) &&
     (recorded.deliveredQuantity === null
       ? asked.quantity === null
       : asked.quantity !== null &&
@@ -32941,13 +33114,14 @@ function bringRefusal(request: {
   if (request.itemTrackingType === "Non-Inventory") {
     return "This part is not kept in stock, so it is not delivered from a bin";
   }
-  // A serial or batch goes into a unit the operator is building, so the
-  // operator scans it in.
-  if (request.itemTrackingType !== "Inventory") {
-    return "Scan serial and batch parts in at the station";
-  }
+  // In the order `materialRequestDelivery` decides.
   if (request.itemType === "Tool" || request.itemType === "Fixture") {
     return "Tools and fixtures are lent, not used up: bring it and resolve the request";
+  }
+  // A serial or batch goes into a unit; with none named, the operator scans
+  // it into the unit they are building.
+  if (request.itemTrackingType !== "Inventory") {
+    return "This request names no unit: scan serial and batch parts in at the station";
   }
   return "The job makes this part: bring it from where it is made and resolve the request";
 }
@@ -34806,21 +34980,44 @@ export async function issueMaterial(
       break;
     }
     case "resolveMaterialRequest": {
-      const { materialRequestId, storageUnitId, quantity, companyId, userId } =
-        validatedPayload;
-      // No bin means "close without delivering": nothing posts, so nothing
-      // to load for posting.
+      const {
+        materialRequestId,
+        storageUnitId,
+        quantity,
+        trackedEntities: lots,
+        companyId,
+        userId
+      } = validatedPayload;
+      // No bin and no lots means "close without delivering": nothing posts,
+      // so nothing to load for posting.
       if (!storageUnitId && quantity) {
         throw new InvalidInputError("Choose the bin to deliver from");
       }
-      const posting = storageUnitId
+      if (lots && (storageUnitId || quantity)) {
+        throw new InvalidInputError(
+          "Deliver from a bin or from scanned lots, not both"
+        );
+      }
+      const companyToday =
+        storageUnitId || lots
+          ? datetime.today(await getCompanyTimeZone(db, companyId))
+          : null;
+      const posting = companyToday
         ? {
             ...(await loadConsumeAccountingContext(db, companyId)),
-            postingDate: datetime
-              .today(await getCompanyTimeZone(db, companyId))
-              .toString()
+            postingDate: companyToday.toString()
           }
         : null;
+      // What the request records as delivered, and what a retry must match.
+      const asked = lots
+        ? {
+            storageUnitId: null,
+            quantity: round(lots.reduce((sum, lot) => sum + lot.quantity, 0))
+          }
+        : {
+            storageUnitId: posting ? storageUnitId! : null,
+            quantity: posting ? quantity! : null
+          };
 
       return db.transaction().execute(async (trx) => {
         // Locked, so two feeders delivering one request serialize: the
@@ -34848,6 +35045,8 @@ export async function issueMaterial(
             "materialRequest.itemId",
             "materialRequest.locationId",
             "materialRequest.jobOperationId",
+            "materialRequest.parentTrackedEntityId",
+            "materialRequest.quantity as requestedQuantity",
             "jobMaterial.id as lineId",
             "jobMaterial.itemId as lineItemId",
             "jobMaterial.methodType as lineMethodType",
@@ -34861,12 +35060,7 @@ export async function issueMaterial(
         // first did. Any other answer to a resolved request, or one the floor
         // dismissed or cancelled, is refused: it was not what happened.
         if (request.status === "Resolved") {
-          if (
-            isSameDelivery(request, {
-              storageUnitId: posting ? storageUnitId! : null,
-              quantity: posting ? quantity! : null
-            })
-          ) {
+          if (isSameDelivery(request, asked, { anyBin: !!lots })) {
             return {
               success: true,
               alreadyResolved: true,
@@ -34901,10 +35095,13 @@ export async function issueMaterial(
                   itemId: request.lineItemId,
                   methodType: request.lineMethodType
                 }
-              : null
+              : null,
+          hasUnit: !!request.parentTrackedEntityId
         });
 
-        if (posting) {
+        let recorded = asked;
+        let warning: string | undefined;
+        if (posting && lots) {
           if (delivery === "close") {
             throw new InvalidInputError(
               "This request names no part to deliver"
@@ -34912,6 +35109,45 @@ export async function issueMaterial(
           }
           if (delivery === "bring") {
             throw new InvalidInputError(bringRefusal(request));
+          }
+          if (request.itemTrackingType === "Inventory") {
+            throw new InvalidInputError(
+              "Choose a bin and a quantity for this part"
+            );
+          }
+          const delivered = await deliverMaterialRequestLots(trx, {
+            db,
+            request: {
+              itemId: request.itemId!,
+              itemTrackingType: request.itemTrackingType!,
+              locationId: request.locationId,
+              jobOperationId: request.jobOperationId,
+              parentTrackedEntityId: request.parentTrackedEntityId!,
+              requestedQuantity: request.requestedQuantity,
+              lineId: delivery === "issue" ? request.lineId : null
+            },
+            lots,
+            companyId,
+            userId,
+            companyToday: companyToday!,
+            accountDefaults: posting.accountDefaults,
+            dimensionMap: posting.dimensionMap
+          });
+          recorded = { ...asked, storageUnitId: delivered.storageUnitId };
+          warning = delivered.warning;
+        } else if (posting) {
+          if (delivery === "close") {
+            throw new InvalidInputError(
+              "This request names no part to deliver"
+            );
+          }
+          if (delivery === "bring") {
+            throw new InvalidInputError(bringRefusal(request));
+          }
+          if (request.itemTrackingType !== "Inventory") {
+            throw new InvalidInputError(
+              "Scan the serial or batch numbers you deliver"
+            );
           }
           if (!quantity) {
             throw new InvalidInputError("Choose the quantity to deliver");
@@ -34965,8 +35201,8 @@ export async function issueMaterial(
             status: "Resolved",
             resolvedBy: userId,
             resolvedAt: now,
-            storageUnitId: posting ? storageUnitId : null,
-            deliveredQuantity: posting ? quantity : null,
+            storageUnitId: recorded.storageUnitId,
+            deliveredQuantity: recorded.quantity,
             updatedBy: userId,
             updatedAt: now
           })
@@ -34980,13 +35216,14 @@ export async function issueMaterial(
             materialRequestStatus.refusal(request.status, "Resolved")
           );
         }
+        const message = !posting
+          ? "Request closed"
+          : delivery === "extra"
+            ? "Delivered, and added to the job as an extra part"
+            : "Delivered";
         return {
           success: true,
-          message: !posting
-            ? "Request closed"
-            : delivery === "extra"
-              ? "Delivered, and added to the job as an extra part"
-              : "Delivered"
+          message: warning ? `${message}. ${warning}` : message
         };
       });
     }

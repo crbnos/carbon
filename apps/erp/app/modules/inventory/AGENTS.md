@@ -35,7 +35,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
 - Picking lists: `generatePickingList` (`inventory.server.ts`).
-- Delivering a material request from a bin, closing, dismissing or cancelling it: `resolveMaterialRequest`, `dismissMaterialRequest`, `cancelMaterialRequest` (`inventory.server.ts`). The delivery is the `resolveMaterialRequest` posting in `issueMaterial` (`inventory.service.ts`).
+- Delivering a material request from a bin, closing, dismissing or cancelling it: `resolveMaterialRequest`, `dismissMaterialRequest`, `cancelMaterialRequest` (`inventory.server.ts`). The delivery is the `resolveMaterialRequest` posting in `issueMaterial` (`inventory.service.ts`). A serial or batch part is delivered as scanned lots (`trackedEntities`), consumed into the request's unit by `deliverMaterialRequestLots`.
 
 ## Domain terms
 

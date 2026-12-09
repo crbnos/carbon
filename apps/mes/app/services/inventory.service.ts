@@ -868,7 +868,8 @@ export async function getLineFeed(
     ...request,
     delivery: materialRequestDelivery({
       item: request.item,
-      line: request.jobMaterial
+      line: request.jobMaterial,
+      hasUnit: !!request.parentTrackedEntityId
     })
   }));
   const shortageRows = shortages.data ?? [];

@@ -4,9 +4,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  addScannedLot,
+  canDeliverLots,
   deliveryDefaults,
   listedBins,
-  matchScannedBin
+  matchScannedBin,
+  matchScannedLot
 } from "./materialRequestDelivery";
 
 const shelf = { storageUnitId: "su-1", storageUnitName: "A-03", quantity: 12 };
@@ -89,5 +92,97 @@ describe("listedBins", () => {
       bins: ["A", "B", "C", "D", "E", "F", "G"],
       hidden: 0
     });
+  });
+});
+
+const lotA = { trackedEntityId: "te-1", readableId: "LOT-7", quantity: 5 };
+const lotB = { trackedEntityId: "te-2", readableId: "LOT-8", quantity: 10 };
+
+describe("matchScannedLot", () => {
+  it.each([
+    ["te-2", lotB],
+    ["LOT-7", lotA],
+    ["  lot-8\n", lotB]
+  ])("finds the lot a scan of %j names", (input, lot) => {
+    expect(matchScannedLot([lotA, lotB], input)).toEqual(lot);
+  });
+
+  it("matches no lot of another part or bin", () => {
+    expect(matchScannedLot([lotA, lotB], "LOT-9")).toBeNull();
+    expect(matchScannedLot([lotA, lotB], " ")).toBeNull();
+  });
+});
+
+describe("addScannedLot", () => {
+  it("takes a serial as one piece", () => {
+    expect(
+      addScannedLot({ scanned: [], lot: lotA, serial: true, requested: 3 })
+    ).toEqual({
+      scanned: [{ trackedEntityId: "te-1", quantity: 1 }],
+      refusal: null
+    });
+  });
+
+  it("takes from a batch what is still asked for", () => {
+    expect(
+      addScannedLot({
+        scanned: [{ trackedEntityId: "te-1", quantity: 5 }],
+        lot: lotB,
+        serial: false,
+        requested: 8
+      })
+    ).toEqual({
+      scanned: [
+        { trackedEntityId: "te-1", quantity: 5 },
+        { trackedEntityId: "te-2", quantity: 3 }
+      ],
+      refusal: null
+    });
+  });
+
+  it("takes all a batch holds when it is short", () => {
+    expect(
+      addScannedLot({ scanned: [], lot: lotA, serial: false, requested: 8 })
+        .scanned
+    ).toEqual([{ trackedEntityId: "te-1", quantity: 5 }]);
+  });
+
+  it("takes all a batch holds when no quantity was asked for", () => {
+    expect(
+      addScannedLot({ scanned: [], lot: lotB, serial: false, requested: null })
+        .scanned
+    ).toEqual([{ trackedEntityId: "te-2", quantity: 10 }]);
+  });
+
+  it("ignores a lot scanned twice", () => {
+    const scanned = [{ trackedEntityId: "te-1", quantity: 1 }];
+    expect(
+      addScannedLot({ scanned, lot: lotA, serial: true, requested: 3 })
+    ).toEqual({ scanned, refusal: "taken" });
+  });
+
+  it("takes no more once what was asked for is scanned", () => {
+    const scanned = [{ trackedEntityId: "te-1", quantity: 1 }];
+    expect(
+      addScannedLot({ scanned, lot: lotB, serial: true, requested: 1 })
+    ).toEqual({ scanned, refusal: "enough" });
+  });
+});
+
+describe("canDeliverLots", () => {
+  it("delivers what was scanned, up to what was asked for", () => {
+    expect(canDeliverLots([{ trackedEntityId: "te-1", quantity: 2 }], 2)).toBe(
+      true
+    );
+    expect(canDeliverLots([{ trackedEntityId: "te-1", quantity: 3 }], 2)).toBe(
+      false
+    );
+  });
+
+  it("delivers nothing before a lot is scanned or with an empty quantity", () => {
+    expect(canDeliverLots([], 2)).toBe(false);
+    expect(canDeliverLots([{ trackedEntityId: "te-1", quantity: 0 }], 2)).toBe(
+      false
+    );
   });
 });
