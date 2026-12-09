@@ -413,6 +413,9 @@ msgstr "Yedek Parça Ekle"
 msgid "Add stock to a bin"
 msgstr "Stoku göze ekle"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Elinizdeki stoku bir göze ekleyin, ardından oradan teslim edin. Talep eden operasyona çıkış yapılır."
+
 msgid "Add to bin"
 msgstr "Göze ekle"
 
@@ -1105,6 +1108,9 @@ msgstr "Ekranlar"
 
 msgid "Displays (opens in new tab)"
 msgstr "Ekranlar (yeni sekmede açılır)"
+
+msgid "Don't add"
+msgstr "Ekleme"
 
 msgid "Done"
 msgstr "Bitti"

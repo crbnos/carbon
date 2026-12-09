@@ -413,6 +413,9 @@ msgstr "Agregar repuesto"
 msgid "Add stock to a bin"
 msgstr "Agregar existencias a un contenedor"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Agregue las existencias que tiene a un contenedor y entréguelas desde allí. Se consumen en la operación que las solicitó."
+
 msgid "Add to bin"
 msgstr "Agregar al contenedor"
 
@@ -1105,6 +1108,9 @@ msgstr "Pantallas"
 
 msgid "Displays (opens in new tab)"
 msgstr "Se muestra (se abre en una pestaña nueva)"
+
+msgid "Don't add"
+msgstr "No agregar"
 
 msgid "Done"
 msgstr "Hecho"

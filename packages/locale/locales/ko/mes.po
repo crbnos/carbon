@@ -413,6 +413,9 @@ msgstr "예비 부품 추가"
 msgid "Add stock to a bin"
 msgstr "빈에 재고 추가"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "보유한 재고를 빈에 추가한 다음 그 빈에서 전달하세요. 요청한 공정에 출고됩니다."
+
 msgid "Add to bin"
 msgstr "빈에 추가"
 
@@ -1105,6 +1108,9 @@ msgstr "디스플레이"
 
 msgid "Displays (opens in new tab)"
 msgstr "디스플레이 (새 탭에서 열림)"
+
+msgid "Don't add"
+msgstr "추가 안 함"
 
 msgid "Done"
 msgstr "완료"

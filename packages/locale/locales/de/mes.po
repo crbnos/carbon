@@ -413,6 +413,9 @@ msgstr "Ersatzteil hinzufügen"
 msgid "Add stock to a bin"
 msgstr "Bestand zu einem Lagerplatz hinzufügen"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Den vorhandenen Bestand einem Lagerplatz hinzufügen und von dort ausliefern. Er wird dem Arbeitsgang zugebucht, der ihn angefordert hat."
+
 msgid "Add to bin"
 msgstr "Zu Lagerplatz hinzufügen"
 
@@ -1105,6 +1108,9 @@ msgstr "Anzeigetafeln"
 
 msgid "Displays (opens in new tab)"
 msgstr "Anzeigen (öffnet neuen Tab)"
+
+msgid "Don't add"
+msgstr "Nicht hinzufügen"
 
 msgid "Done"
 msgstr "Erledigt"

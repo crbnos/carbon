@@ -338,6 +338,11 @@ function DeliverBody({
               Serial and batch parts are scanned in at the station. Bring it
               from one of these bins, then resolve the request.
             </Trans>
+          ) : request && bins.length === 0 ? (
+            <Trans>
+              Add the stock you have to a bin, then deliver it from there. It is
+              issued to the operation that asked for it.
+            </Trans>
           ) : (
             <Trans>
               Scan the bin you take it from, or choose it below. It is issued to
@@ -429,6 +434,9 @@ function DeliverBody({
                 onChange={setTypedQuantity}
                 minValue={0}
                 maxValue={bin.quantity}
+                // Optional in the validator only because closing without a
+                // bin sends none; a delivery needs it.
+                isOptional={false}
                 size="lg"
               />
             )}
@@ -458,7 +466,9 @@ function DeliverBody({
             ))}
         </VStack>
       </ModalBody>
-      <ModalFooter>
+      {/* Three actions do not fit one phone row: the sheet wraps, and closing
+          without delivering takes a row of its own above Cancel and Deliver. */}
+      <ModalFooter className="max-md:flex-wrap">
         {canStock && (
           <CloseWithoutDelivering
             materialRequestId={materialRequestId}
@@ -510,7 +520,7 @@ function CloseWithoutDelivering({
     <Button
       variant="ghost"
       size="lg"
-      className="mr-auto"
+      className="mr-auto max-md:order-first max-md:min-w-full"
       isLoading={fetcher.isPending}
       isDisabled={isDisabled || fetcher.isPending}
       onClick={() =>
@@ -610,6 +620,8 @@ function AddStock({
             value={shelfId ?? ""}
             onChange={(value) => setChosenShelfId(value?.value ?? null)}
             isLoading={query.isLoading}
+            // The adjustment takes no bin elsewhere; stock to deliver needs one.
+            isOptional={false}
           />
         )}
         <Number
@@ -618,8 +630,9 @@ function AddStock({
           minValue={1}
         />
         <div className="flex w-full justify-end gap-2">
+          {/* The dialog's own Cancel sits just below; this one only folds the form. */}
           <Button variant="secondary" onClick={onCancel}>
-            <Trans>Cancel</Trans>
+            <Trans>Don't add</Trans>
           </Button>
           <Button
             type="submit"

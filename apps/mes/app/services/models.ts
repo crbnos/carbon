@@ -518,7 +518,9 @@ export const materialRequestDismissValidator = z.object({
 export const materialRequestDeliveryValidator = z
   .object({
     storageUnitId: zfd.text(z.string().optional()),
-    quantity: zfd.numeric(z.number().positive().optional())
+    quantity: zfd.numeric(
+      z.number().positive({ message: "Deliver more than zero" }).optional()
+    )
   })
   // A bin and a quantity deliver together; neither only closes the request.
   .refine((delivery) => !delivery.storageUnitId === !delivery.quantity, {

@@ -413,6 +413,9 @@ msgstr "添加备件"
 msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "将手头的库存添加到料箱，然后从该料箱配送。它会发料给提出请求的工序。"
+
 msgid "Add to bin"
 msgstr "添加到料箱"
 
@@ -1105,6 +1108,9 @@ msgstr "显示屏"
 
 msgid "Displays (opens in new tab)"
 msgstr "显示（在新标签页中打开）"
+
+msgid "Don't add"
+msgstr "不添加"
 
 msgid "Done"
 msgstr "完成"

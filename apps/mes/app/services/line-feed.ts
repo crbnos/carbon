@@ -16,7 +16,7 @@ type StockTransferLineRow =
 
 export type LineFeedRequestInput = Pick<
   MaterialRequestRow,
-  "id" | "workCenterId" | "itemId" | "createdAt" | "note"
+  "id" | "workCenterId" | "itemId" | "createdAt" | "note" | "quantity"
 >;
 
 export type LineFeedTransferInput = Pick<
@@ -44,6 +44,11 @@ export type LineFeedRow = {
   stockStatus?: "out" | "low";
   createdAt: string | null;
   materialRequestId?: string;
+  /**
+   * How much a request asks for. Not `quantity`, which the board sums as
+   * stock to bring: a request is fed by delivering it, not by those counts.
+   */
+  asked?: number | null;
   stockTransferId?: string;
   note?: string | null;
   /** Where to grab a part the station is short of. Set by `buildLaneBoard`. */
@@ -113,6 +118,7 @@ export function buildLineFeedRows({
       quantity: null,
       createdAt: request.createdAt,
       materialRequestId: request.id,
+      asked: request.quantity,
       note: request.note
     }));
 

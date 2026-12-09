@@ -413,6 +413,9 @@ msgstr "Add Spare Part"
 msgid "Add stock to a bin"
 msgstr "Add stock to a bin"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+
 msgid "Add to bin"
 msgstr "Add to bin"
 
@@ -1105,6 +1108,9 @@ msgstr "Displays"
 
 msgid "Displays (opens in new tab)"
 msgstr "Displays (opens in new tab)"
+
+msgid "Don't add"
+msgstr "Don't add"
 
 msgid "Done"
 msgstr "Done"

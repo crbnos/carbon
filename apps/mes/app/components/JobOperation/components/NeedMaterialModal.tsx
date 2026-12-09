@@ -312,7 +312,7 @@ function RequestFields({ operationId }: { operationId: string }) {
           )}
         </div>
         {selected && (
-          <Number name="quantity" label={t`How many?`} minValue={0} />
+          <Number name="quantity" label={t`How many?`} minValue={0} size="lg" />
         )}
         <TextArea
           name="note"

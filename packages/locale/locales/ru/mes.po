@@ -413,6 +413,9 @@ msgstr "Добавить запасную часть"
 msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Добавьте имеющийся запас в ячейку, затем доставьте его оттуда. Он будет списан на операцию, которая его запросила."
+
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
 
@@ -1105,6 +1108,9 @@ msgstr "Дисплеи"
 
 msgid "Displays (opens in new tab)"
 msgstr "Экраны (открывается в новой вкладке)"
+
+msgid "Don't add"
+msgstr "Не добавлять"
 
 msgid "Done"
 msgstr "Готово"

@@ -413,6 +413,9 @@ msgstr "Aggiungi Ricambio"
 msgid "Add stock to a bin"
 msgstr "Aggiungi giacenza a un contenitore"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "Aggiungi la giacenza che hai a un contenitore, poi consegnala da lì. Viene prelevata per l'operazione che l'ha richiesta."
+
 msgid "Add to bin"
 msgstr "Aggiungi al contenitore"
 
@@ -1105,6 +1108,9 @@ msgstr "Display"
 
 msgid "Displays (opens in new tab)"
 msgstr "Visualizza (si apre in una nuova scheda)"
+
+msgid "Don't add"
+msgstr "Non aggiungere"
 
 msgid "Done"
 msgstr "Fatto"

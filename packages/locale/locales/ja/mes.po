@@ -413,6 +413,9 @@ msgstr "予備品を追加"
 msgid "Add stock to a bin"
 msgstr "ビンに在庫を追加"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "手元の在庫をビンに追加してから、そこから届けてください。依頼した工程に払い出されます。"
+
 msgid "Add to bin"
 msgstr "ビンに追加"
 
@@ -1105,6 +1108,9 @@ msgstr "表示"
 
 msgid "Displays (opens in new tab)"
 msgstr "ディスプレイ（新しいタブで開きます）"
+
+msgid "Don't add"
+msgstr "追加しない"
 
 msgid "Done"
 msgstr "完了"

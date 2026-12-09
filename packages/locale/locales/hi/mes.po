@@ -413,6 +413,9 @@ msgstr "स्पेयर पार्ट जोड़ें"
 msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
+msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
+msgstr "आपके पास जो स्टॉक है उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। यह उस ऑपरेशन को जारी किया जाता है जिसने इसे माँगा था।"
+
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
 
@@ -1105,6 +1108,9 @@ msgstr "डिस्प्ले"
 
 msgid "Displays (opens in new tab)"
 msgstr "डिस्प्ले (नए टैब में खुलता है)"
+
+msgid "Don't add"
+msgstr "न जोड़ें"
 
 msgid "Done"
 msgstr "हो गया"
