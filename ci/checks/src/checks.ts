@@ -90,6 +90,7 @@ import { noInlineSensorOptions } from "./conformance/ui/no-inline-sensor-options
 import { noLiteralTestId } from "./conformance/ui/no-literal-test-id";
 import { noNoopOpenChange } from "./conformance/ui/no-noop-open-change";
 import { noRawRevalidator } from "./conformance/ui/no-raw-revalidator";
+import { noSiblingSubtreeHas } from "./conformance/ui/no-sibling-subtree-has";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
 import { noUnmountingDialog } from "./conformance/ui/no-unmounting-dialog";
 import { unusedTestId } from "./conformance/ui/unused-test-id";
@@ -176,6 +177,7 @@ export const CHECKS: Check[] = [
   exportCommentTsdoc,
   noNoopOpenChange,
   noUnmountingDialog,
+  noSiblingSubtreeHas,
   noUnguardedSubmit,
   formFieldBudget,
   noDefaultOnEffects,
