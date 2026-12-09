@@ -619,6 +619,9 @@ msgstr "बड़ा या छोटा पाठ। लेआउट जगह 
 msgid "Billable"
 msgstr "बिलयोग्य"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Blend the background into the selected items color."
 msgstr "पृष्ठभूमि को चयनित आइटम के रंग में मिलाएँ।"
 
@@ -773,6 +776,9 @@ msgstr "स्टेशन डिफ़ॉल्ट को साफ़ कर�
 
 msgid "Click or drop to replace"
 msgstr "प्रतिस्थापित करने के लिए क्लिक करें या ड्रॉप करें"
+
+msgid "Click to issue or scrap"
+msgstr ""
 
 msgid "Clock In"
 msgstr "कार्य प्रारंभ"
@@ -2220,6 +2226,9 @@ msgstr "शेल्फ पर कुछ नहीं"
 
 msgid "Normal"
 msgstr "सामान्य"
+
+msgid "Not a material on this job."
+msgstr ""
 
 msgid "Not in this operation"
 msgstr "इस ऑपरेशन में नहीं"
@@ -3678,9 +3687,6 @@ msgstr "यह रखरखाव कार्य को पूर्ण के 
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए। इसके बजाय फ़ाइल चुनें।"
-
-msgid "This part is not a material on this job."
-msgstr ""
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "यह पार्ट ऑर्डर के अनुसार बनाया गया था। इसे स्क्रैप करने से इसकी रूटिंग को फिर से खोला जा सकता है ताकि एक रिप्लेसमेंट बनाया जा सके।"

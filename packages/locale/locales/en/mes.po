@@ -619,6 +619,9 @@ msgstr "Bigger or smaller text. The layout stays put."
 msgid "Billable"
 msgstr "Billable"
 
+msgid "Bin"
+msgstr "Bin"
+
 msgid "Blend the background into the selected items color."
 msgstr "Blend the background into the selected items color."
 
@@ -773,6 +776,9 @@ msgstr "Clear station default"
 
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
+
+msgid "Click to issue or scrap"
+msgstr "Click to issue or scrap"
 
 msgid "Clock In"
 msgstr "Clock In"
@@ -2220,6 +2226,9 @@ msgstr "None on the shelf"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not a material on this job."
+msgstr "Not a material on this job."
 
 msgid "Not in this operation"
 msgstr "Not in this operation"
@@ -3678,9 +3687,6 @@ msgstr "This marks the dispatch as completed."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
-
-msgid "This part is not a material on this job."
-msgstr "This part is not a material on this job."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "This part was made to order. Scrapping it can reopen its routing to make a replacement."

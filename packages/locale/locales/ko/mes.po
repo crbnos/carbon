@@ -619,6 +619,9 @@ msgstr "더 크거나 작은 텍스트. 레이아웃은 고정됩니다."
 msgid "Billable"
 msgstr "청구 가능"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
 
@@ -773,6 +776,9 @@ msgstr "스테이션 기본값 초기화"
 
 msgid "Click or drop to replace"
 msgstr "클릭하거나 드롭하여 바꾸기"
+
+msgid "Click to issue or scrap"
+msgstr ""
 
 msgid "Clock In"
 msgstr "작업 시작"
@@ -2220,6 +2226,9 @@ msgstr "선반에 없음"
 
 msgid "Normal"
 msgstr "보통 검사"
+
+msgid "Not a material on this job."
+msgstr ""
 
 msgid "Not in this operation"
 msgstr "이 공정에 없음"
@@ -3678,9 +3687,6 @@ msgstr "이것은 유지보수 지시를 완료로 표시합니다."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "이 페이지에서는 카메라를 사용할 수 없습니다. HTTPS로 제공되어야 합니다. 대신 파일을 선택하세요."
-
-msgid "This part is not a material on this job."
-msgstr ""
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "이 부품은 주문 제작되었습니다. 이를 스크랩하면 라우팅을 다시 열어서 대체 부품을 만들 수 있습니다."

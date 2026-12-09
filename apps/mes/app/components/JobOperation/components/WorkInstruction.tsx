@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import type { JSONContent } from "@carbon/react";
 import {
   Button,
@@ -13,20 +14,24 @@ import {
   Skeleton,
   useViewport
 } from "@carbon/react";
+import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
+import { useLocale } from "@react-aria/i18n";
 import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
   Suspense,
   useRef,
   useState
 } from "react";
 import { LuGitBranchPlus, LuPackageX, LuQrCode } from "react-icons/lu";
 import { Await } from "react-router";
-import ItemThumbnail from "#/components/ItemThumbnail";
+import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
+import { getPrivateUrl } from "#/utils/path";
 import { canScrapParts, issueOf } from "./Materials";
 
 // Long enough that sweeping the pointer across a paragraph opens nothing.
@@ -168,7 +173,10 @@ export function WorkInstruction({
         {target && (
           <PopoverContent
             side="top"
-            className={cn("w-72 p-3", peek && "pointer-events-none")}
+            className={cn(
+              "w-80 overflow-hidden rounded-xl p-0 shadow-2xl",
+              peek && "pointer-events-none"
+            )}
             // A peek follows the pointer; only the menu takes focus.
             onOpenAutoFocus={(event) => peek && event.preventDefault()}
             onCloseAutoFocus={(event) => {
@@ -176,28 +184,50 @@ export function WorkInstruction({
               if (!peek) target.anchor.focus();
             }}
           >
-            <MentionedPart
-              itemId={target.itemId}
-              fallbackLabel={target.anchor.dataset.label}
-            />
-            {!peek && (
-              <Suspense fallback={<Skeleton className="mt-3 h-10 w-full" />}>
-                <Await resolve={materials}>
-                  {(resolved) => (
-                    <PartActions
-                      material={materialForItem(
-                        resolved.materials,
-                        target.itemId,
-                        operationId
-                      )}
-                      disabled={disabled}
-                      onIssue={run(onIssue)}
-                      onScrap={run(onScrap)}
+            {/* The card shows at once; the job's figures fill in when the
+                materials arrive (they usually already have). */}
+            <Suspense
+              fallback={
+                <PartCard
+                  itemId={target.itemId}
+                  fallbackLabel={target.anchor.dataset.label}
+                  material={undefined}
+                />
+              }
+            >
+              <Await resolve={materials}>
+                {(resolved) => {
+                  const material = materialForItem(
+                    resolved.materials,
+                    target.itemId,
+                    operationId
+                  );
+                  return (
+                    <PartCard
+                      itemId={target.itemId}
+                      fallbackLabel={target.anchor.dataset.label}
+                      material={material}
+                      footer={
+                        peek ? (
+                          material && (
+                            <p className="border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                              <Trans>Click to issue or scrap</Trans>
+                            </p>
+                          )
+                        ) : (
+                          <PartActions
+                            material={material}
+                            disabled={disabled}
+                            onIssue={run(onIssue)}
+                            onScrap={run(onScrap)}
+                          />
+                        )
+                      }
                     />
-                  )}
-                </Await>
-              </Suspense>
-            )}
+                  );
+                }}
+              </Await>
+            </Suspense>
           </PopoverContent>
         )}
       </Popover>
@@ -205,34 +235,173 @@ export function WorkInstruction({
   );
 }
 
-/** The part's picture and name, from the items list the app already holds. */
-function MentionedPart({
+/** A floating label over the picture. */
+function Pill({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-full border bg-background/80 px-2 py-0.5 text-[11px] font-medium shadow-sm backdrop-blur">
+      {children}
+    </span>
+  );
+}
+
+/** The part's picture, large; its type's icon when it has none. */
+function PartImage({
+  thumbnailPath,
+  type,
+  alt
+}: {
+  thumbnailPath: string | null | undefined;
+  type: string;
+  alt: string;
+}) {
+  // Keyed by path, so another part's card does not stay on the fallback.
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  return thumbnailPath && failedPath !== thumbnailPath ? (
+    <img
+      key={thumbnailPath}
+      src={getPrivateUrl(thumbnailPath)}
+      alt={alt}
+      onError={() => setFailedPath(thumbnailPath)}
+      className="size-full object-contain p-6 drop-shadow-xl"
+    />
+  ) : (
+    <MethodItemTypeIcon
+      type={type}
+      className="size-16 text-muted-foreground/40"
+    />
+  );
+}
+
+/**
+ * The mentioned part: its picture, name and number from the items list the
+ * app already holds, and, when it is a material of this job, how much the
+ * job needs, how much is issued and where it is picked from.
+ */
+function PartCard({
   itemId,
-  fallbackLabel
+  fallbackLabel,
+  material,
+  footer
 }: {
   itemId: string;
   fallbackLabel?: string;
+  /** Undefined while the job's materials load; null when not one of them. */
+  material: JobMaterial | null | undefined;
+  footer?: ReactNode;
 }) {
   const [items] = useItems();
+  const { locale } = useLocale();
+  const quantity = (value: number) => formatQuantity(value, locale);
   const item = items.find((i) => i.id === itemId);
+  const name = item?.name || fallbackLabel || "";
+  const tracking = material?.requiresSerialTracking
+    ? "Serial"
+    : material?.requiresBatchTracking
+      ? "Batch"
+      : null;
+  const required = material?.estimatedQuantity ?? material?.quantity ?? 0;
+  const issued = material?.quantityIssued ?? 0;
+  const progress = required > 0 ? Math.min(issued / required, 1) : 0;
+  const unit = material?.unitOfMeasureCode ?? "";
+
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <ItemThumbnail
-        size="preview"
-        thumbnailPath={item?.thumbnailPath}
-        type={(item?.type as "Part") ?? "Part"}
-        alt={item?.name ?? fallbackLabel ?? ""}
-      />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">
-          {item?.name ?? fallbackLabel}
+    <div className="flex flex-col">
+      <div className="relative flex aspect-[16/10] items-center justify-center bg-gradient-to-b from-muted/20 to-muted dark:from-muted/40 dark:to-muted/80">
+        <PartImage
+          thumbnailPath={item?.thumbnailPath}
+          type={item?.type ?? "Part"}
+          alt={name}
+        />
+        <div className="absolute inset-x-3 top-3 flex justify-between gap-2">
+          {item?.type ? <Pill>{item.type}</Pill> : <span />}
+          {tracking === "Serial" && (
+            <Pill>
+              <Trans>Serial</Trans>
+            </Pill>
+          )}
+          {tracking === "Batch" && (
+            <Pill>
+              <Trans>Batch</Trans>
+            </Pill>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-0.5 px-4 pt-3">
+        <p className="line-clamp-2 text-[15px] font-semibold leading-snug">
+          {name}
         </p>
         {item?.readableIdWithRevision && (
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="font-mono text-xs text-muted-foreground">
             {item.readableIdWithRevision}
           </p>
         )}
       </div>
+
+      {material === undefined ? (
+        <Skeleton className="mx-4 mt-3 h-14" />
+      ) : material === null ? (
+        <p className="mx-4 mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <Trans>Not a material on this job.</Trans>
+        </p>
+      ) : (
+        <div className="mx-4 mt-3 flex flex-col gap-2">
+          <dl
+            className={cn(
+              "grid divide-x rounded-lg border text-center",
+              material.storageUnitName ? "grid-cols-3" : "grid-cols-2"
+            )}
+          >
+            <div className="px-2 py-1.5">
+              <dt className="text-[11px] text-muted-foreground">
+                <Trans>Required</Trans>
+              </dt>
+              <dd className="text-sm font-semibold tabular-nums">
+                {quantity(required)}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {unit}
+                </span>
+              </dd>
+            </div>
+            <div className="px-2 py-1.5">
+              <dt className="text-[11px] text-muted-foreground">
+                <Trans>Issued</Trans>
+              </dt>
+              <dd className="text-sm font-semibold tabular-nums">
+                {quantity(issued)}
+              </dd>
+            </div>
+            {material.storageUnitName && (
+              <div className="min-w-0 px-2 py-1.5">
+                <dt className="text-[11px] text-muted-foreground">
+                  <Trans>Bin</Trans>
+                </dt>
+                <dd className="truncate text-sm font-semibold">
+                  {material.storageUnitName}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div
+            role="progressbar"
+            aria-label={`${quantity(issued)} / ${quantity(required)}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={round(progress * 100, 0)}
+            className="h-1 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width]",
+                progress >= 1 ? "bg-emerald-500" : "bg-primary"
+              )}
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4">{footer}</div>
     </div>
   );
 }
@@ -248,18 +417,12 @@ function PartActions({
   onIssue: (material: JobMaterial) => void;
   onScrap: (material: JobMaterial) => void;
 }) {
-  if (!material) {
-    return (
-      <p className="mt-3 text-center text-xs text-muted-foreground">
-        <Trans>This part is not a material on this job.</Trans>
-      </p>
-    );
-  }
+  if (!material) return null;
   const issue = issueOf(material);
   const scrap = canScrapParts(material);
   if (!issue && !scrap) return null;
   return (
-    <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+    <div className="grid auto-cols-fr grid-flow-col gap-2 border-t bg-muted/40 p-3">
       {issue && (
         <Button
           variant="secondary"

@@ -619,6 +619,9 @@ msgstr "Texte plus grand ou plus petit. La mise en page reste inchangée."
 msgid "Billable"
 msgstr "Facturable"
 
+msgid "Bin"
+msgstr ""
+
 msgid "Blend the background into the selected items color."
 msgstr "Fondre l'arrière-plan dans la couleur des éléments sélectionnés."
 
@@ -773,6 +776,9 @@ msgstr "Effacer la station par défaut"
 
 msgid "Click or drop to replace"
 msgstr "Cliquer ou déposer pour remplacer"
+
+msgid "Click to issue or scrap"
+msgstr ""
 
 msgid "Clock In"
 msgstr "Pointage début"
@@ -2220,6 +2226,9 @@ msgstr "Aucun sur l'étagère"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not a material on this job."
+msgstr ""
 
 msgid "Not in this operation"
 msgstr "Absent de cette opération"
@@ -3678,9 +3687,6 @@ msgstr "Ceci marque l'intervention de maintenance comme terminée."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Cette page ne peut pas utiliser la caméra. Elle doit être servie en HTTPS. Choisissez plutôt un fichier."
-
-msgid "This part is not a material on this job."
-msgstr ""
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Cette pièce a été fabriquée sur commande. La mettre au rebut peut rouvrir sa gamme pour en fabriquer un remplacement."
