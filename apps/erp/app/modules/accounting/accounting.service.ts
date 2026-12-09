@@ -4038,25 +4038,6 @@ export type PeriodCloseUnpostedDocument = {
 
 const UNPOSTED_DOCUMENT_LIMIT = 25;
 
-/**
- * companyIntegration ids that can carry accounting posting sync.
- *
- * This duplicates `getIntegrationIdsByRole("accounting")` from `@carbon/ee`, and
- * deliberately so: `*.service.ts` files are re-exported through the module
- * barrel that client components import, so they are BROWSER-BUNDLED. The
- * `@carbon/ee` barrel reaches `@carbon/auth`, which validates the full server
- * env at import time — importing it here fails the build with "server-only
- * module referenced by client". (This module also already avoids
- * `@carbon/ee/accounting` for the TS2589 reason noted further down.)
- *
- * The clean fix is to have the caller pass the ids in, the way this module
- * already takes `syncFromDate` from its caller — but the only caller is
- * `getPeriodReadiness` in this same file, so that change cascades and is left
- * for the topology work. Until then, a provider added to the registry must be
- * added here too.
- */
-const ACCOUNTING_SYNC_INTEGRATION_IDS = ["xero", "quickbooks", "rillet"];
-
 /** Terminal sync dispositions — the journal is accounted for externally. */
 const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
   "Completed",
@@ -4082,12 +4063,19 @@ export async function getPeriodExternalGlSyncReadiness(
   startDate: string,
   endDate: string
 ): Promise<{ failing: boolean; count: number; postingSyncEnabled: boolean }> {
+  // Filter by `integration.providerRole = 'accounting'` in SQL rather than
+  // importing `@carbon/ee` (which is server-only and fails client bundling of
+  // `*.service.ts`) or hardcoding provider ids.
   const integrations = await client
     .from("companyIntegration")
-    .select("id, metadata")
+    .select("id, metadata, integration!inner(providerRole)")
     .eq("companyId", companyId)
     .eq("active", true)
-    .in("id", ACCOUNTING_SYNC_INTEGRATION_IDS);
+    .eq("integration.providerRole", "accounting");
+
+  if (integrations.error) {
+    return { failing: true, count: 0, postingSyncEnabled: true };
+  }
 
   // An integration with sync turned off (still being set up) delivers nothing,
   // so it is treated like a disconnected one. Mirrors `isAccountingSyncEnabled`

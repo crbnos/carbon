@@ -111,6 +111,11 @@ export const REQUIRED_SYNC_SUBSCRIPTIONS: Record<
     // payments still ride the CDC pull sweep + webhook.
     { table: "payment", operations: ["INSERT", "UPDATE"] }
   ],
+  [ProviderID.SAGE]: [
+    ...COMMON_PUSH_TABLES,
+    JOURNAL_SUBSCRIPTION,
+    { table: "payment", operations: ["INSERT", "UPDATE"] }
+  ],
   /**
    * Ramp is a SPEND provider: it mirrors Carbon's purchase orders and its open
    * payables, and nothing else. No `customer`/`item`/`journal` — Ramp is not a

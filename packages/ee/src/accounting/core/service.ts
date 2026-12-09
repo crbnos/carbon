@@ -13,6 +13,7 @@ import {
 import type { AccountingProvider } from "../providers";
 import { QboProvider } from "../providers/quickbooks-online";
 import { RilletProvider } from "../providers/rillet";
+import { SageAccountingProvider } from "../providers/sage";
 import { XeroProvider } from "../providers/xero";
 import type { ProviderID } from "./models";
 import {
@@ -243,6 +244,12 @@ export function getProviderIntegration(
 export function getProviderIntegration(
   client: SupabaseClient<Database>,
   companyId: string,
+  provider: ProviderID.SAGE,
+  config?: ProviderIntegrationMetadata
+): SageAccountingProvider;
+export function getProviderIntegration(
+  client: SupabaseClient<Database>,
+  companyId: string,
   provider: ProviderID,
   config?: ProviderIntegrationMetadata
 ): AccountingProvider;
@@ -404,9 +411,20 @@ export function getProviderIntegration(
         beforeRefresh
       });
     }
-    // Add other providers as needed
-    // case "sage":
-    //   return new SageProvider(config);
+    case "sage": {
+      return new SageAccountingProvider({
+        companyId,
+        tenantId,
+        accessToken,
+        refreshToken,
+        clientId: process.env.SAGE_CLIENT_ID!,
+        clientSecret: process.env.SAGE_CLIENT_SECRET!,
+        redirectUri: process.env.SAGE_REDIRECT_URI,
+        syncConfig,
+        onTokenRefresh,
+        beforeRefresh
+      });
+    }
     default:
       throw new Error(`Unsupported provider: ${provider}`);
   }

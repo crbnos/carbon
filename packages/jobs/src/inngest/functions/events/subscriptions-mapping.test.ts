@@ -7,6 +7,7 @@ import {
   qboSyncerRegistry,
   REQUIRED_SYNC_SUBSCRIPTIONS,
   rilletSyncerRegistry,
+  sageSyncerRegistry,
   SpendProviderID,
   type SyncerRegistry,
   type SyncProviderID,
@@ -32,6 +33,7 @@ const SYNCER_REGISTRIES: Record<SyncProviderID, SyncerRegistry> = {
   [ProviderID.XERO]: xeroSyncerRegistry,
   [ProviderID.QUICKBOOKS]: qboSyncerRegistry,
   [ProviderID.RILLET]: rilletSyncerRegistry,
+  [ProviderID.SAGE]: sageSyncerRegistry,
   // A spend provider is held to the same invariant — its subscriptions run on
   // the same handler, registry and drain.
   [SpendProviderID.RAMP]: rampSyncerRegistry

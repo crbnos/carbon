@@ -60,7 +60,8 @@ const SYNC_STATUS_COLORS: Record<
 const INTEGRATION_LABELS: Record<string, string> = {
   xero: "Xero",
   quickbooks: "QuickBooks",
-  rillet: "Rillet"
+  rillet: "Rillet",
+  sage: "Sage Accounting"
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {

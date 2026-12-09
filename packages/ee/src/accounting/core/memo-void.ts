@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { ProviderID } from "./models";
+
 /**
  * Which providers can VOID a synced credit memo / supplier credit.
  *
@@ -34,7 +36,8 @@
  * mapping to void"; a provider MISSING here that gained one never gets asked.
  */
 export const MEMO_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
-  "rillet"
+  ProviderID.RILLET,
+  ProviderID.SAGE
 ]);
 
 /** Can this provider void a synced memo at all? */

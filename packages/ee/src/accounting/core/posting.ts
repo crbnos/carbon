@@ -14,7 +14,8 @@ import {
   POSTING_POLICY,
   type PostingDecisionReasonCode,
   type PostingGranularity,
-  PostingSyncSettingsSchema
+  PostingSyncSettingsSchema,
+  ProviderID
 } from "./models";
 import type { Accounting } from "./types";
 
@@ -157,22 +158,25 @@ export type ChargePolicyInput = {
  * `shouldSync`, so the policy and the syncer can never disagree.
  */
 export const CHARGE_CREDIT_PROVIDERS: ReadonlySet<string> = new Set([
-  "xero",
-  "quickbooks",
-  "rillet"
+  ProviderID.XERO,
+  ProviderID.QUICKBOOKS,
+  ProviderID.RILLET,
+  ProviderID.SAGE
 ]);
 
 /** Native card-document deletion is implemented and checked by each adapter. */
 export const CHARGE_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
-  "xero",
-  "quickbooks",
-  "rillet"
+  ProviderID.XERO,
+  ProviderID.QUICKBOOKS,
+  ProviderID.RILLET,
+  ProviderID.SAGE
 ]);
 
 /**
- * Native reimbursement-document deletion, implemented by all three adapters:
- * Rillet `DELETE /reimbursements/{id}`, QBO `POST /bill?operation=delete`, and
- * Xero `Status: "VOIDED"` on the ACCPAY invoice.
+ * Native reimbursement-document deletion, implemented by all four adapters:
+ * Rillet `DELETE /reimbursements/{id}`, QBO `POST /bill?operation=delete`,
+ * Xero `Status: "VOIDED"` on the ACCPAY invoice, and Sage
+ * `DELETE /purchase_invoices/{id}`.
  *
  * This set is the capability declaration the reconciler reads. It must stay in
  * step with the syncers' `deleteRemote` — a provider missing here has its void
@@ -180,7 +184,7 @@ export const CHARGE_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
  * remote document left live and nothing failing.
  */
 export const REIMBURSEMENT_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set(
-  ["xero", "quickbooks", "rillet"]
+  [ProviderID.XERO, ProviderID.QUICKBOOKS, ProviderID.RILLET, ProviderID.SAGE]
 );
 
 /** Whether this charge's journal is replaced by a synced charge. */

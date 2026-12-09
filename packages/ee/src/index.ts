@@ -357,6 +357,7 @@ export { PaperlessPartsClient } from "./paperless-parts/lib/client";
 export { QuickBooks } from "./quickbooks/config";
 export { Ramp } from "./ramp/config";
 export { Rillet } from "./rillet/config";
+export { Sage } from "./sage/config";
 export { Sense } from "./sense/config";
 export { Slack } from "./slack/config";
 export * from "./slack/lib/messages";

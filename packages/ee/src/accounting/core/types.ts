@@ -68,6 +68,13 @@ export interface OAuthClientOptions {
   clientId: string;
   clientSecret: string;
   tokenUrl: string;
+  /**
+   * How `client_id`/`client_secret` are sent to the token endpoint.
+   * Defaults to `"basic"` (`Authorization: Basic …`, used by Xero and QBO);
+   * `"body"` sends them in the `application/x-www-form-urlencoded` body
+   * (required by Sage Accounting OAuth 2.0).
+   */
+  clientAuth?: "basic" | "body";
   accessToken?: string;
   refreshToken?: string;
   redirectUri?: string;

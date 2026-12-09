@@ -35,7 +35,8 @@ type SyncTieOutTableProps = {
 const INTEGRATION_LABELS: Record<string, string> = {
   xero: "Xero",
   quickbooks: "QuickBooks",
-  rillet: "Rillet"
+  rillet: "Rillet",
+  sage: "Sage Accounting"
 };
 
 function periodLabel(

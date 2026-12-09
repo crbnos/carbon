@@ -101,6 +101,8 @@ export default $config({
         QUICKBOOKS_WEBHOOK_SECRET: process.env.QUICKBOOKS_WEBHOOK_SECRET,
         RAMP_CLIENT_ID: process.env.RAMP_CLIENT_ID,
         RAMP_CLIENT_SECRET: process.env.RAMP_CLIENT_SECRET,
+        SAGE_CLIENT_ID: process.env.SAGE_CLIENT_ID,
+        SAGE_CLIENT_SECRET: process.env.SAGE_CLIENT_SECRET,
         RESEND_API_KEY: process.env.RESEND_API_KEY,
         REDIS_URL: process.env.REDIS_URL,
         SMTP_FROM: process.env.SMTP_FROM,

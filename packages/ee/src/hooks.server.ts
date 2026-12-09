@@ -45,6 +45,11 @@ import {
   rilletOnUninstall
 } from "./rillet/hooks.server";
 import {
+  sageHealthcheck,
+  sageOnInstall,
+  sageOnUninstall
+} from "./sage/hooks.server";
+import {
   senseHealthcheck,
   senseOnSave,
   senseOnUninstall
@@ -160,6 +165,12 @@ const serverHooks: Record<string, IntegrationServerHooks> = {
     onInstall: rilletOnInstall,
     onUpdate: rilletOnInstall,
     onUninstall: rilletOnUninstall
+  },
+  sage: {
+    onHealthcheck: sageHealthcheck,
+    onInstall: sageOnInstall,
+    onUpdate: sageOnInstall,
+    onUninstall: sageOnUninstall
   },
   sense: {
     onHealthcheck: senseHealthcheck,

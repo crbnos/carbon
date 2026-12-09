@@ -116,7 +116,7 @@ describe("resolveIntegrationSecrets", () => {
   it("returns metadata as-is for an integration with no secret keys", async () => {
     const metadata = { active: true, someConfig: "x" };
     expect(
-      await resolveIntegrationSecrets(noClient, "co", "sage", metadata, null)
+      await resolveIntegrationSecrets(noClient, "co", "slack", metadata, null)
     ).toEqual(metadata);
   });
 

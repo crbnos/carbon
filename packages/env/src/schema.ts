@@ -13,6 +13,7 @@ export type Group =
   | "google"
   | "xero"
   | "quickbooks"
+  | "sage"
   | "jira"
   | "onshape"
   | "onshapeV2"
@@ -33,6 +34,7 @@ export const FEATURES = {
   google: "Google",
   xero: "Xero",
   quickbooks: "QuickBooks",
+  sage: "Sage Accounting",
   jira: "Jira",
   onshape: "Onshape",
   onshapeV2: "Onshape V2",
@@ -455,6 +457,20 @@ export const schema = define({
     group: "quickbooks",
     description: "Unused; the webhook reads QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN",
     secret: true
+  },
+
+  // ── sage ──────────────────────────────────────────────────────────────────
+  SAGE_CLIENT_ID: {
+    group: "sage",
+    description: "Sage Accounting app client id",
+    browser: true,
+    needed: true
+  },
+  SAGE_CLIENT_SECRET: {
+    group: "sage",
+    description: "Sage Accounting app client secret",
+    secret: true,
+    needed: true
   },
 
   // ── jira ──────────────────────────────────────────────────────────────────

@@ -137,6 +137,7 @@ import {
   QBO_DIMENSION_TARGET_DEPARTMENT,
   type QboProvider,
   type RilletProvider,
+  type SageAccountingProvider,
   TAX_DIRECTIONS,
   type TaxDirection,
   type TaxRateOption,
@@ -9936,7 +9937,8 @@ export function panelResponse(
 /** The providers that map Carbon tax codes to their own tax rates. */
 export const TAX_RATE_MAPPING_PROVIDERS: ReadonlySet<string> = new Set([
   ProviderID.XERO,
-  ProviderID.QUICKBOOKS
+  ProviderID.QUICKBOOKS,
+  ProviderID.SAGE
 ]);
 
 /**
@@ -9995,7 +9997,7 @@ export async function getProviderTaxDirections(
   | { data: readonly TaxDirection[]; error: null }
   | { data: null; error: unknown }
 > {
-  if (integrationId === ProviderID.XERO) {
+  if (integrationId === ProviderID.XERO || integrationId === ProviderID.SAGE) {
     return { data: TAX_DIRECTIONS, error: null };
   }
   try {
@@ -10020,9 +10022,14 @@ async function getTaxMappingProvider(
 ): Promise<
   | { id: typeof ProviderID.XERO; client: XeroProvider }
   | { id: typeof ProviderID.QUICKBOOKS; client: QboProvider }
+  | { id: typeof ProviderID.SAGE; client: SageAccountingProvider }
 > {
   const providerId =
-    integrationId === ProviderID.XERO ? ProviderID.XERO : ProviderID.QUICKBOOKS;
+    integrationId === ProviderID.XERO
+      ? ProviderID.XERO
+      : integrationId === ProviderID.SAGE
+        ? ProviderID.SAGE
+        : ProviderID.QUICKBOOKS;
   const accountingIntegration = await getAccountingIntegration(
     client,
     companyId,
@@ -10034,9 +10041,13 @@ async function getTaxMappingProvider(
     providerId,
     accountingIntegration.metadata
   );
-  return providerId === ProviderID.XERO
-    ? { id: ProviderID.XERO, client: provider as XeroProvider }
-    : { id: ProviderID.QUICKBOOKS, client: provider as QboProvider };
+  if (providerId === ProviderID.XERO) {
+    return { id: ProviderID.XERO, client: provider as XeroProvider };
+  }
+  if (providerId === ProviderID.SAGE) {
+    return { id: ProviderID.SAGE, client: provider as SageAccountingProvider };
+  }
+  return { id: ProviderID.QUICKBOOKS, client: provider as QboProvider };
 }
 
 // Strict backflush gaps. Each count and its drawer list share one query, the

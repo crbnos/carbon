@@ -4,10 +4,16 @@
 
 import type { QboProvider } from "./quickbooks-online";
 import type { RilletProvider } from "./rillet";
+import type { SageAccountingProvider } from "./sage";
 import type { XeroProvider } from "./xero";
 
-export type AccountingProvider = XeroProvider | QboProvider | RilletProvider;
+export type AccountingProvider =
+  | XeroProvider
+  | QboProvider
+  | RilletProvider
+  | SageAccountingProvider;
 
 export * from "./quickbooks-online";
 export * from "./rillet";
+export * from "./sage";
 export * from "./xero";

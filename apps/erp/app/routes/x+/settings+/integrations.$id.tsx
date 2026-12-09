@@ -53,6 +53,7 @@ import {
   type RilletProvider,
   resolveDimensionValueLabels,
   resolvePostingSyncSettings,
+  type SageAccountingProvider,
   type SyncOperation,
   type SyncOperationStatus,
   SyncOperationStatusSchema,
@@ -1076,6 +1077,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       chartAccounts = await provider.listChartOfAccounts();
     } catch (error) {
       logger.error("Failed to fetch Rillet accounts for settings", { error });
+      // Continue without chart accounts — the Account Mapping tab renders
+      // with Carbon accounts only
+    }
+  }
+
+  if (integrationId === ProviderID.SAGE && integrationData.data.active) {
+    try {
+      const sageIntegration = await getAccountingIntegration(
+        client,
+        companyId,
+        ProviderID.SAGE
+      );
+
+      const provider = getProviderIntegration(
+        client,
+        companyId,
+        sageIntegration.id,
+        sageIntegration.metadata
+      ) as SageAccountingProvider;
+
+      chartAccounts = await provider.listChartOfAccounts();
+    } catch (error) {
+      logger.error("Failed to fetch Sage Accounting accounts for settings", {
+        error
+      });
       // Continue without chart accounts — the Account Mapping tab renders
       // with Carbon accounts only
     }

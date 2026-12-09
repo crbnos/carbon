@@ -21,7 +21,7 @@ import {
   type GlobalSyncConfig,
   MEMO_NATIVE_VOID_PROVIDERS,
   PAYMENT_PUSH_PROVIDERS,
-  type ProviderID,
+  ProviderID,
   REIMBURSEMENT_NATIVE_VOID_PROVIDERS,
   type resolveSyncConfig,
   SpendProviderID,
@@ -104,10 +104,11 @@ const NATIVE_VOID_PROVIDERS_BY_ENTITY: Partial<
   supplierCredit: MEMO_NATIVE_VOID_PROVIDERS
 };
 
-/** Invoices and bills: Rillet deletes, Xero voids (`xero/entities/void.ts`). */
+/** Invoices and bills: Rillet deletes, Xero (`xero/entities/void.ts`) and Sage void. */
 const DEFAULT_NATIVE_VOID_PROVIDERS: ReadonlySet<string> = new Set([
-  "rillet",
-  "xero"
+  ProviderID.RILLET,
+  ProviderID.XERO,
+  ProviderID.SAGE
 ]);
 
 /** Whether the provider can void this document type natively. */

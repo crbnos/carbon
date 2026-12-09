@@ -64,7 +64,8 @@ export const PAYMENT_PULL_ONLY_MESSAGE =
 export const PAYMENT_PUSH_PROVIDERS: ReadonlySet<ProviderID> = new Set([
   ProviderID.RILLET,
   ProviderID.XERO,
-  ProviderID.QUICKBOOKS
+  ProviderID.QUICKBOOKS,
+  ProviderID.SAGE
 ]);
 
 type PendingPost = {

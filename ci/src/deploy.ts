@@ -74,6 +74,8 @@ export type Workspace = {
   quickbooks_webhook_secret: string | null;
   ramp_client_id: string | null;
   ramp_client_secret: string | null;
+  sage_client_id: string | null;
+  sage_client_secret: string | null;
   redis_url: string | null;
   resend_api_key: string | null;
   resend_domain: string | null;
@@ -172,6 +174,8 @@ async function deploy(): Promise<void> {
         quickbooks_webhook_secret,
         ramp_client_id,
         ramp_client_secret,
+        sage_client_id,
+        sage_client_secret,
         redis_url,
         resend_api_key,
         resend_domain,
@@ -349,6 +353,8 @@ async function deploy(): Promise<void> {
           QUICKBOOKS_WEBHOOK_SECRET: quickbooks_webhook_secret ?? undefined,
           RAMP_CLIENT_ID: ramp_client_id ?? undefined,
           RAMP_CLIENT_SECRET: ramp_client_secret ?? undefined,
+          SAGE_CLIENT_ID: sage_client_id ?? undefined,
+          SAGE_CLIENT_SECRET: sage_client_secret ?? undefined,
           REDIS_URL: redis_url ?? undefined,
           RESEND_API_KEY: resend_api_key,
           RESEND_DOMAIN: resend_domain ?? "carbon.ms",

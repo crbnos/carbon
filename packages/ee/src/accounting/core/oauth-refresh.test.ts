@@ -113,4 +113,28 @@ describe("createOAuthClient.refresh", () => {
       expect.objectContaining({ refreshToken: "rt-fresh" })
     );
   });
+
+  it("sends client_id and client_secret in the form body when clientAuth is 'body'", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse(200, {
+        access_token: "at-body",
+        refresh_token: "rt-body",
+        expires_in: 300
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = makeClient({ clientAuth: "body" });
+    await client.exchangeCode("auth-code", "https://app.example.com/cb");
+    await client.refresh();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      expect(headers.Authorization).toBeUndefined();
+      const body = init?.body as URLSearchParams;
+      expect(body.get("client_id")).toBe("id");
+      expect(body.get("client_secret")).toBe("secret");
+    }
+  });
 });

@@ -2,23 +2,52 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { SAGE_CLIENT_ID } from "@carbon/auth";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { defineIntegration } from "../fns";
 
 export const Sage = defineIntegration({
-  name: "Sage Intacct",
+  name: "Sage Accounting",
   id: "sage",
-  active: false,
+  // Without SAGE_CLIENT_ID the authorize URL would carry an empty client_id
+  // and Sage rejects it. Gate the card on configuration, matching Ramp.
+  active: !!SAGE_CLIENT_ID,
   category: "Accounting",
+  providerRole: "accounting" as const,
   logo: Logo,
   description:
-    "Integrating Carbon with Sage Intacct enables you to post transactions into your existing accounting software, neatly organizing everything in your accounting software.",
+    "Integrating Carbon with Sage Accounting keeps your books in sync: customers, vendors, items, invoices, bills, and payments flow between both systems, and Carbon's automated inventory and production postings mirror as journal entries into your Sage Accounting ledger.",
   shortDescription:
-    "Automatically post transactions from sales and purchase invoices.",
+    "Sync customers, vendors, items, invoices and bills, and post journal entries.",
   images: [],
   settings: [],
-  schema: z.object({})
+  schema: z.object({}),
+  oauth: {
+    authUrl: "https://www.sageone.com/oauth2/auth/central?filter=apiv3.1",
+    clientId: SAGE_CLIENT_ID ?? "",
+    redirectUri: "/api/integrations/sage/oauth",
+    scopes: ["full_access"],
+    tokenUrl: "https://oauth.accounting.sage.com/token"
+  },
+  actions: [
+    {
+      id: "import-master-data",
+      label: "Import customers & vendors",
+      description:
+        "Pull the customers and vendors already in Sage Accounting into Carbon and link them, so documents Carbon posts later reuse the original Sage records instead of creating duplicates",
+      endpoint:
+        "/api/integrations/master-sync?provider=sage&direction=pull-from-accounting&entities=customers,vendors"
+    },
+    {
+      id: "push-master-data",
+      label: "Push customers, vendors & items",
+      description:
+        "Send every Carbon customer, vendor and item that has no Sage Accounting counterpart yet",
+      endpoint:
+        "/api/integrations/master-sync?provider=sage&direction=push-to-accounting"
+    }
+  ]
 });
 
 function Logo(props: ComponentProps<"svg">) {

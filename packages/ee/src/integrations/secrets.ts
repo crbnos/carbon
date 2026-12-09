@@ -50,6 +50,7 @@ export const SECRET_KEYS: Record<string, string[]> = {
   ],
   xero: ["credentials.accessToken", "credentials.refreshToken"],
   quickbooks: ["credentials.accessToken", "credentials.refreshToken"],
+  sage: ["credentials.accessToken", "credentials.refreshToken"],
   ramp: [
     "credentials.clientSecret",
     "credentials.accessToken",

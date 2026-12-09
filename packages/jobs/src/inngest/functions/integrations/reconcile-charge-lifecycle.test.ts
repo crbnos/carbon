@@ -19,11 +19,17 @@ describe("providerSupportsNativeVoid", () => {
     ["charge", "xero", true],
     ["charge", "quickbooks", true],
     ["charge", "rillet", true],
-    // Invoices and bills fall back to the default set: Rillet deletes, Xero voids.
+    ["charge", "sage", true],
+    // Invoices and bills fall back to the default set: Rillet deletes, Xero and Sage void.
     ["invoice", "xero", true],
     ["bill", "xero", true],
     ["invoice", "quickbooks", false],
-    ["invoice", "rillet", true]
+    ["invoice", "rillet", true],
+    ["invoice", "sage", true],
+    ["bill", "sage", true],
+    ["creditMemo", "sage", true],
+    ["supplierCredit", "sage", true],
+    ["reimbursement", "sage", true]
   ] as const)("%s on %s: %s", (entityType, providerId, expected) => {
     expect(providerSupportsNativeVoid(entityType, providerId)).toBe(expected);
   });

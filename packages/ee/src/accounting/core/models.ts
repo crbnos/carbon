@@ -18,8 +18,8 @@ function withNullable<T extends z.ZodTypeAny>(schema: T) {
 export enum ProviderID {
   XERO = "xero",
   QUICKBOOKS = "quickbooks",
-  RILLET = "rillet"
-  // SAGE = "sage",
+  RILLET = "rillet",
+  SAGE = "sage"
 }
 
 /**

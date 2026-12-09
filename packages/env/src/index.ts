@@ -296,6 +296,9 @@ export const XERO_CLIENT_ID = getEnv("XERO_CLIENT_ID");
 export const XERO_CLIENT_SECRET = getEnv("XERO_CLIENT_SECRET");
 export const XERO_WEBHOOK_SECRET = getEnv("XERO_WEBHOOK_SECRET");
 
+export const SAGE_CLIENT_ID = getEnv("SAGE_CLIENT_ID");
+export const SAGE_CLIENT_SECRET = getEnv("SAGE_CLIENT_SECRET");
+
 export const JIRA_CLIENT_ID = getEnv("JIRA_CLIENT_ID");
 export const JIRA_CLIENT_SECRET = getEnv("JIRA_CLIENT_SECRET");
 export const JIRA_OAUTH_REDIRECT_URL = getEnv("JIRA_OAUTH_REDIRECT_URL");
@@ -493,6 +496,7 @@ export function getBrowserEnv() {
     POSTHOG_PROJECT_PUBLIC_KEY,
     QUICKBOOKS_CLIENT_ID,
     RAMP_CLIENT_ID,
+    SAGE_CLIENT_ID,
     SUPABASE_ANON_KEY,
     SUPABASE_URL,
     TENANT_TYPE,

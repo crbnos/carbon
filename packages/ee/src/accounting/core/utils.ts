@@ -428,6 +428,7 @@ export function createOAuthClient({
   ...options
 }: OAuthClientOptions): AuthProvider {
   const basicAuth = btoa(`${clientId}:${clientSecret}`);
+  const useBodyAuth = options.clientAuth === "body";
   const http = new HTTPClient();
 
   let creds: Extract<ProviderCredentials, { type: "oauth2" }> = {
@@ -446,12 +447,15 @@ export function createOAuthClient({
       }>("POST", options.tokenUrl, {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          Authorization: `Basic ${basicAuth}`
+          ...(useBodyAuth ? {} : { Authorization: `Basic ${basicAuth}` })
         },
         body: new URLSearchParams({
           grant_type: "authorization_code",
           code,
-          redirect_uri: redirectUri ?? options.redirectUri ?? ""
+          redirect_uri: redirectUri ?? options.redirectUri ?? "",
+          ...(useBodyAuth
+            ? { client_id: clientId, client_secret: clientSecret }
+            : {})
         })
       });
 
@@ -507,11 +511,14 @@ export function createOAuthClient({
       }>("POST", options.tokenUrl, {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          Authorization: `Basic ${basicAuth}`
+          ...(useBodyAuth ? {} : { Authorization: `Basic ${basicAuth}` })
         },
         body: new URLSearchParams({
           grant_type: "refresh_token",
-          refresh_token: creds.refreshToken
+          refresh_token: creds.refreshToken,
+          ...(useBodyAuth
+            ? { client_id: clientId, client_secret: clientSecret }
+            : {})
         })
       });
 

@@ -2,11 +2,14 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { round } from "@carbon/database/precision";
 import type { AccountingProvider } from "../providers";
 import type { Qbo } from "../providers/quickbooks-online";
 import { QboProvider } from "../providers/quickbooks-online";
 import type { Rillet } from "../providers/rillet";
 import { RilletProvider } from "../providers/rillet";
+import type { Sage } from "../providers/sage";
+import { SageAccountingProvider } from "../providers/sage";
 import type { Xero } from "../providers/xero";
 import { XeroProvider } from "../providers/xero";
 
@@ -112,6 +115,22 @@ export function sumQboJournalEntryDebitTotals(
 }
 
 /**
+ * Sage journal lines carry unsigned debit and credit amounts; ref =
+ * ledger_account.id (UUID, matching `externalAddressing.account = "id"`).
+ */
+export function sumSageJournalDebitTotals(
+  journal: Pick<Sage.Journal, "journal_lines">
+): Map<string, number> {
+  const cents = new Map<string, number>();
+  for (const line of journal.journal_lines ?? []) {
+    const debit = round((Number(line.debit) || 0) * 100, 0);
+    const credit = round((Number(line.credit) || 0) * 100, 0);
+    addCents(cents, line.ledger_account?.id, debit - credit);
+  }
+  return toAmounts(cents);
+}
+
+/**
  * Fetch one pushed provider journal by external id and reduce it to net
  * debit-signed totals per remote account ref. Dispatches on the concrete
  * provider class (the same discrimination core/service.ts uses to build
@@ -155,6 +174,16 @@ export async function fetchRemoteJournalTotals(
     return {
       found: true,
       debitTotalsByAccountRef: sumQboJournalEntryDebitTotals(entry)
+    };
+  }
+
+  if (provider instanceof SageAccountingProvider) {
+    if (typeof provider.getJournal !== "function") return notFound();
+    const journal = await provider.getJournal(externalId);
+    if (!journal) return notFound();
+    return {
+      found: true,
+      debitTotalsByAccountRef: sumSageJournalDebitTotals(journal)
     };
   }
 

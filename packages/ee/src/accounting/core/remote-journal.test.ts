@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   sumQboJournalEntryDebitTotals,
   sumRilletJournalEntryDebitTotals,
+  sumSageJournalDebitTotals,
   sumXeroManualJournalDebitTotals
 } from "./remote-journal";
 
@@ -132,5 +133,26 @@ describe("sumQboJournalEntryDebitTotals", () => {
 
   it("handles an entry with no lines", () => {
     expect(sumQboJournalEntryDebitTotals({ Line: [] }).size).toBe(0);
+  });
+});
+
+describe("sumSageJournalDebitTotals", () => {
+  it("nets debit minus credit per ledger_account.id", () => {
+    const totals = sumSageJournalDebitTotals({
+      journal_lines: [
+        { ledger_account: { id: "acc-1" }, debit: 150.25, credit: 0 },
+        { ledger_account: { id: "acc-1" }, debit: 0, credit: 50.25 },
+        { ledger_account: { id: "acc-2" }, debit: 0, credit: 100 }
+      ]
+    });
+
+    expect(totals.get("acc-1")).toBe(100);
+    expect(totals.get("acc-2")).toBe(-100);
+    expect(totals.size).toBe(2);
+  });
+
+  it("handles a journal with no lines", () => {
+    expect(sumSageJournalDebitTotals({}).size).toBe(0);
+    expect(sumSageJournalDebitTotals({ journal_lines: [] }).size).toBe(0);
   });
 });

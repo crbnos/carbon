@@ -105,7 +105,12 @@ describe("REQUIRED_SYNC_SUBSCRIPTIONS", () => {
       Object.values(ProviderID).filter((providerId) =>
         tablesOf(providerId).includes("payment")
       )
-    ).toEqual([ProviderID.XERO, ProviderID.QUICKBOOKS, ProviderID.RILLET]);
+    ).toEqual([
+      ProviderID.XERO,
+      ProviderID.QUICKBOOKS,
+      ProviderID.RILLET,
+      ProviderID.SAGE
+    ]);
   });
 });
 
