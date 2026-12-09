@@ -114,18 +114,22 @@ beforeEach(() => {
 const OLD_SKIP_REASON = (paymentId: string) =>
   `Payment ${paymentId} has unsupported FX or non-cash principal — outbound FX payment push is not supported`;
 
-/** Realized FX gain and loss accounts of their own: the payment posting books
- *  a residual there, and `createCompany` points both defaults at an asset. */
+/** Realized FX gain, loss and Rounding accounts of their own: the payment
+ *  posting books a residual there. `createCompany` points every default at one
+ *  asset, which is also its bank and control account, and a Rounding Account
+ *  that is one of those is refused. */
 async function withFxAccounts(f: Company) {
   const gain = `${f.prefix}-fx-gain`;
   const loss = `${f.prefix}-fx-loss`;
+  const rounding = `${f.prefix}-rounding`;
   await seed(f, async (trx) => {
     await trx
       .insertInto("account")
       .values(
         [
           { id: gain, name: "FX gain", class: "Revenue" as const },
-          { id: loss, name: "FX loss", class: "Expense" as const }
+          { id: loss, name: "FX loss", class: "Expense" as const },
+          { id: rounding, name: "Rounding", class: "Expense" as const }
         ].map((account) => ({
           ...account,
           incomeBalance: "Income Statement" as const,
@@ -138,7 +142,8 @@ async function withFxAccounts(f: Company) {
       .updateTable("accountDefault")
       .set({
         realizedExchangeGainAccount: gain,
-        realizedExchangeLossAccount: loss
+        realizedExchangeLossAccount: loss,
+        roundingAccount: rounding
       })
       .where("companyId", "=", f.companyId)
       .execute();
