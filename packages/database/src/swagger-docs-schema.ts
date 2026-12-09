@@ -10435,6 +10435,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
           },
           {
@@ -10457,9 +10460,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
           },
           {
             $ref: "#/parameters/select"
@@ -10560,6 +10560,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
           },
           {
@@ -10582,9 +10585,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -10639,6 +10639,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.data"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
+          },
+          {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.source"
           },
           {
@@ -10661,9 +10664,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperationStepResult.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.jobOperationStepResult.failureReason"
           },
           {
             $ref: "#/parameters/body.jobOperationStepResult"
@@ -151010,6 +151010,10 @@ export default {
         data: {
           format: "jsonb"
         },
+        failureReason: {
+          format: "text",
+          type: "string"
+        },
         source: {
           format: "text",
           type: "string"
@@ -151045,10 +151049,6 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
-          type: "string"
-        },
-        failureReason: {
-          format: "text",
           type: "string"
         }
       },
@@ -211724,6 +211724,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.jobOperationStepResult.failureReason": {
+      name: "failureReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.jobOperationStepResult.source": {
       name: "source",
       required: false,
@@ -211768,12 +211774,6 @@ export default {
     },
     "rowFilter.jobOperationStepResult.updatedAt": {
       name: "updatedAt",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.jobOperationStepResult.failureReason": {
-      name: "failureReason",
       required: false,
       in: "query",
       type: "string"
