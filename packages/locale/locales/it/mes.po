@@ -2122,6 +2122,9 @@ msgstr "Nessuna lista di prelievo"
 msgid "No printer configured"
 msgstr "Nessuna stampante configurata"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Nessuna operazione recente"
 
@@ -3299,6 +3302,9 @@ msgstr "Mostra i tasti di scelta rapida"
 
 msgid "Show legend"
 msgstr "Mostra legenda"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Mescola"

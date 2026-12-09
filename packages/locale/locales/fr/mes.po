@@ -2122,6 +2122,9 @@ msgstr "Aucune liste de prélèvement"
 msgid "No printer configured"
 msgstr "Aucune imprimante configurée"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Aucune opération récente"
 
@@ -3299,6 +3302,9 @@ msgstr "Afficher les raccourcis clavier"
 
 msgid "Show legend"
 msgstr "Afficher la légende"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Mélanger"

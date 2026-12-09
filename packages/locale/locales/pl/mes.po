@@ -2122,6 +2122,9 @@ msgstr "Brak list kompletacyjnych"
 msgid "No printer configured"
 msgstr "Brak skonfigurowanej drukarki"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Brak ostatnich operacji"
 
@@ -3299,6 +3302,9 @@ msgstr "Pokaż skróty klawiaturowe"
 
 msgid "Show legend"
 msgstr "Pokaż legendę"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Tasuj"

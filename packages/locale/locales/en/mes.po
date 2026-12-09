@@ -2122,6 +2122,9 @@ msgstr "No picking lists"
 msgid "No printer configured"
 msgstr "No printer configured"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr "No reasons match \"{reasonQuery}\""
+
 msgid "No recent operations"
 msgstr "No recent operations"
 
@@ -3299,6 +3302,9 @@ msgstr "Show keyboard shortcuts"
 
 msgid "Show legend"
 msgstr "Show legend"
+
+msgid "Show more ({hidden} hidden)"
+msgstr "Show more ({hidden} hidden)"
 
 msgid "Shuffle"
 msgstr "Shuffle"

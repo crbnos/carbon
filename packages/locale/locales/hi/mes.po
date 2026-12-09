@@ -2122,6 +2122,9 @@ msgstr "कोई पिकिंग सूची नहीं"
 msgid "No printer configured"
 msgstr "कोई प्रिंटर कॉन्फ़िगर नहीं किया गया"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "कोई हाल की ऑपरेशन नहीं"
 
@@ -3299,6 +3302,9 @@ msgstr "कीबोर्ड शॉर्टकट दिखाएं"
 
 msgid "Show legend"
 msgstr "संकेत दिखाएँ"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "शफल करें"

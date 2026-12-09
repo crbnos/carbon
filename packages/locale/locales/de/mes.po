@@ -2122,6 +2122,9 @@ msgstr "Keine Kommissionierlisten"
 msgid "No printer configured"
 msgstr "Kein Drucker konfiguriert"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Keine kürzlichen Arbeitsgänge"
 
@@ -3299,6 +3302,9 @@ msgstr "Tastaturkürzel anzeigen"
 
 msgid "Show legend"
 msgstr "Legende anzeigen"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Mischen"

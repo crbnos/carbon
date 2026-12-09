@@ -2122,6 +2122,9 @@ msgstr "피킹 리스트 없음"
 msgid "No printer configured"
 msgstr "설정된 프린터가 없습니다"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "최근 공정작업이 없습니다"
 
@@ -3299,6 +3302,9 @@ msgstr "키보드 바로가기 표시"
 
 msgid "Show legend"
 msgstr "범례 표시"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "섞기"

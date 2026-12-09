@@ -2122,6 +2122,9 @@ msgstr "Sem listas de separação"
 msgid "No printer configured"
 msgstr "Nenhuma impressora configurada"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Nenhuma operação recente"
 
@@ -3299,6 +3302,9 @@ msgstr "Mostrar atalhos de teclado"
 
 msgid "Show legend"
 msgstr "Mostrar legenda"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Embaralhar"

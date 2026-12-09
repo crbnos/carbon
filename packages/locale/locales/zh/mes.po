@@ -2122,6 +2122,9 @@ msgstr "没有拣货单"
 msgid "No printer configured"
 msgstr "未配置打印机"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "无近期工序"
 
@@ -3299,6 +3302,9 @@ msgstr "显示键盘快捷键"
 
 msgid "Show legend"
 msgstr "显示图例"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "随机生成"

@@ -2122,6 +2122,9 @@ msgstr "ピッキングリストがありません"
 msgid "No printer configured"
 msgstr "プリンターが設定されていません"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "最近の工程はありません"
 
@@ -3299,6 +3302,9 @@ msgstr "キーボードショートカットを表示"
 
 msgid "Show legend"
 msgstr "凡例を表示"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "シャッフル"

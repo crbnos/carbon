@@ -2122,6 +2122,9 @@ msgstr "Нет листов отбора"
 msgid "No printer configured"
 msgstr "Принтер не настроен"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Нет недавних операций"
 
@@ -3299,6 +3302,9 @@ msgstr "Показать горячие клавиши"
 
 msgid "Show legend"
 msgstr "Показать легенду"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Перемешать"

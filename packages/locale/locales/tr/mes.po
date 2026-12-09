@@ -2122,6 +2122,9 @@ msgstr "Toplama listesi yok"
 msgid "No printer configured"
 msgstr "Yazıcı yapılandırılmadı"
 
+msgid "No reasons match \"{reasonQuery}\""
+msgstr ""
+
 msgid "No recent operations"
 msgstr "Son operasyon yok"
 
@@ -3299,6 +3302,9 @@ msgstr "Klavye kısayollarını göster"
 
 msgid "Show legend"
 msgstr "Açıklamayı göster"
+
+msgid "Show more ({hidden} hidden)"
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Karıştır"
