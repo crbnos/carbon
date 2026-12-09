@@ -1950,7 +1950,7 @@ msgstr "Necessari {quantity}"
 msgid "Need material"
 msgstr "Serve materiale"
 
-#. placeholder {0}: quantity(station.short)
+#. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
 msgstr ""
 
@@ -3282,6 +3282,9 @@ msgstr "Attrezzaggio"
 
 msgid "Setup, timer running"
 msgstr "Attrezzaggio, timer in corso"
+
+msgid "Shelf short"
+msgstr ""
 
 msgid "short"
 msgstr "breve"

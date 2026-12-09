@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { holdsGate } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator, useTopic } from "@carbon/query";
 import {
@@ -308,7 +309,7 @@ export default function LineFeedRoute() {
                 : undefined
             }}
             stations={
-              part?.open ? stationsUsing(lanes, part.itemId, t`No station`) : []
+              part ? stationsUsing(lanes, part.itemId, t`No station`) : []
             }
             onOpenStation={(key) => {
               setPart((current) => current && { ...current, open: false });
@@ -333,43 +334,60 @@ export default function LineFeedRoute() {
 }
 
 /**
- * The stations on the board that use a part: short of it, holding it on the
- * raw shelf or kit rack, or waiting on it for a kit. Short stations first.
+ * The stations on the board that use a part, and what each needs of it: loose
+ * shortages, kits short at the station, a raw shelf that cannot cover the
+ * kits, an open request. The stations that need it come first.
  */
 function stationsUsing(
   lanes: Lane[],
   itemId: string,
   noStation: string
 ): PartStation[] {
-  const stations: PartStation[] = [];
+  const stations: (PartStation & { rank: number })[] = [];
   for (const lane of lanes) {
-    let short: number | null = null;
+    let need = 0;
+    let asked = false;
     let uses = false;
+    // Kit shortages are not loose rows: the kit below counts them.
     for (const row of lane.looseRows) {
       if (row.itemId !== itemId) continue;
       uses = true;
-      if (row.kind === "shortage") short = (short ?? 0) + (row.quantity ?? 0);
+      if (row.kind === "shortage") need += row.quantity ?? 0;
+      else if (row.kind === "request") asked = true;
     }
-    uses ||=
-      lane.raw.some((bin) => bin.itemId === itemId) ||
-      lane.kits.some(
-        (kit) =>
-          kit.itemId === itemId ||
-          kit.incomplete.some((job) =>
-            job.missing.some((missing) => missing.itemId === itemId)
-          )
-      );
-    if (uses) {
-      stations.push({
-        key: laneKey(lane),
-        name: lane.name ?? noStation,
-        short
-      });
+    for (const kit of lane.kits) {
+      if (kit.itemId === itemId) {
+        uses = true;
+        if (kit.stationStatus === "bring" || kit.stationStatus === "out") {
+          need += Math.max(0, kit.demand - kit.covers);
+        }
+      } else if (
+        kit.incomplete.some((job) =>
+          job.missing.some((missing) => missing.itemId === itemId)
+        )
+      ) {
+        uses = true;
+      }
     }
+    let shelfShort = lane.shortItemIds.includes(itemId);
+    for (const bin of lane.raw) {
+      if (bin.itemId !== itemId) continue;
+      uses = true;
+      shelfShort ||= bin.status === "empty" || bin.status === "short";
+    }
+    if (!uses && !shelfShort) continue;
+    stations.push({
+      key: laneKey(lane),
+      name: lane.name ?? noStation,
+      need: round(need),
+      shelfShort,
+      asked,
+      rank: need > 0 ? 0 : shelfShort ? 1 : asked ? 2 : 3
+    });
   }
-  return stations.sort(
-    (a, b) => Number(b.short !== null) - Number(a.short !== null)
-  );
+  return stations
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ rank: _, ...station }) => station);
 }
 
 /**
@@ -430,7 +448,7 @@ function FlowMap({
             {row.type === "line" && row.itemId ? (
               <PartButton
                 itemId={row.itemId}
-                className="mx-0 min-h-0 flex-none px-0 uppercase hover:underline hover:bg-transparent"
+                className="mx-0 min-h-0 flex-initial px-0 uppercase hover:underline hover:bg-transparent"
               >
                 <span className="truncate">{title(row)}</span>
               </PartButton>
@@ -971,7 +989,7 @@ function RawBinLine({ bin, names }: { bin: RawBin; names: Names }) {
             href={path.to.erpKanban(bin.kanbanId)}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 text-sm tabular-nums no-underline"
+            className="flex min-h-11 items-center gap-1 text-sm tabular-nums no-underline"
           >
             {quantityText}
             <LuExternalLink

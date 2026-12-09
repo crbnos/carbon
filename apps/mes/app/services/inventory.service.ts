@@ -9,6 +9,7 @@ import {
   fetchAllRecords,
   getLocationTimeZone
 } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import type {
   DocumentTemplate,
   DocumentTemplateType
@@ -700,9 +701,10 @@ export type LineFeedItemStock = {
 
 /**
  * What the line feed's part card shows: the item master's fields and where
- * the location holds it, one row per bin with stock, most first. The board
- * already has the part's name and stations; this is read only when a part is
- * opened, so the board's own read stays as small as it is.
+ * the location holds it, one row per bin that is not empty, most first. A bin
+ * below zero is listed too, so the bins add up to the location's on-hand. The
+ * board already has the part's name and stations; this is read only when a
+ * part is opened, so the board's own read stays as small as it is.
  */
 export async function getLineFeedItem(
   client: SupabaseClient<Database>,
@@ -713,22 +715,31 @@ export async function getLineFeedItem(
     client
       .from("item")
       .select(
-        "id, readableIdWithRevision, name, description, type, unitOfMeasureCode, replenishmentSystem, itemTrackingType, thumbnailPath, active"
+        "id, readableId, readableIdWithRevision, name, description, type, unitOfMeasureCode, replenishmentSystem, itemTrackingType, thumbnailPath, active"
       )
       .eq("id", itemId)
       .eq("companyId", companyId)
       .maybeSingle(),
-    client.rpc("get_item_quantities_by_tracking_id", {
-      item_id: itemId,
-      company_id: companyId,
-      location_id: locationId
-    })
+    // One row per bin, serial and project, a used-up serial included: the
+    // zero rows stay in the database, and the rest is paged past the row cap
+    // in the order of the group key, which is unique.
+    fetchAllRecords(() =>
+      client
+        .rpc("get_item_quantities_by_tracking_id", {
+          item_id: itemId,
+          company_id: companyId,
+          location_id: locationId
+        })
+        .neq("quantity", 0)
+        .order("storageUnitId")
+        .order("trackedEntityId")
+        .order("projectId")
+    )
   ]);
   const error = item.error ?? ledger.error;
   if (error) return { data: null, error };
   if (!item.data) return { data: null, error: null };
 
-  // The read is per bin, serial and project: the card shows bins.
   const byUnit = new Map<string, LineFeedItemStock>();
   for (const row of ledger.data ?? []) {
     const key = row.storageUnitId ?? "";
@@ -741,16 +752,18 @@ export async function getLineFeedItem(
         quantity: row.quantity ?? 0
       });
   }
-  const stock = [...byUnit.values()]
-    .filter((unit) => unit.quantity > 0)
-    .sort((a, b) => b.quantity - a.quantity);
+  const stock: LineFeedItemStock[] = [];
+  let onHand = 0;
+  for (const unit of byUnit.values()) {
+    unit.quantity = round(unit.quantity);
+    if (unit.quantity === 0) continue;
+    stock.push(unit);
+    onHand += unit.quantity;
+  }
+  stock.sort((a, b) => b.quantity - a.quantity);
 
   return {
-    data: {
-      item: item.data,
-      stock,
-      onHand: stock.reduce((sum, unit) => sum + unit.quantity, 0)
-    },
+    data: { item: item.data, stock, onHand: round(onHand) },
     error: null
   };
 }

@@ -54,7 +54,12 @@ export function PartButton({
   return (
     <button
       type="button"
-      onPointerDown={() => prefetchLoaderQuery(path.to.lineFeedItem(itemId))}
+      onPointerDown={(event) => {
+        // A touch may start a scroll: the click that follows reads instead.
+        if (event.pointerType !== "touch") {
+          prefetchLoaderQuery(path.to.lineFeedItem(itemId));
+        }
+      }}
       onClick={() => openPart(itemId)}
       className={cn(
         "-mx-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -70,8 +75,12 @@ export function PartButton({
 export type PartStation = {
   key: string;
   name: string;
-  /** What the station still needs of the part; null when it needs none. */
-  short: number | null;
+  /** What the station is short of the part, loose or as kits. */
+  need: number;
+  /** The raw shelf cannot cover what the station's kits need of it. */
+  shelfShort: boolean;
+  /** An open material request asks for it. */
+  asked: boolean;
 };
 
 /** Items with no page in the ERP. */
@@ -94,10 +103,14 @@ export function LineFeedPartModal({
   onOpenStation: (key: string) => void;
 }) {
   const { locale } = useLocale();
+  // Read only while open: a closed card would refetch on every change on the
+  // board. The last answer stays while the card closes; it is shown only for
+  // its own part, so the next part never opens with another's details.
   const query = useLoaderQuery<typeof lineFeedItemLoader>(
-    itemId ? path.to.lineFeedItem(itemId) : null
+    open && itemId ? path.to.lineFeedItem(itemId) : null,
+    { keepPreviousData: true }
   );
-  const details = query.data;
+  const details = query.data?.item.id === itemId ? query.data : undefined;
   const item = details?.item;
   const uom = item?.unitOfMeasureCode ?? "";
   const quantity = (value: number) =>
@@ -120,9 +133,9 @@ export function LineFeedPartModal({
             />
             <div className="min-w-0">
               <ModalTitle className="truncate">
-                {item?.readableIdWithRevision ?? board.readableId ?? (
-                  <Trans>Part</Trans>
-                )}
+                {item
+                  ? (item.readableIdWithRevision ?? item.readableId)
+                  : (board.readableId ?? <Trans>Part</Trans>)}
               </ModalTitle>
               <ModalDescription className="line-clamp-2">
                 {item?.name ?? board.name}
@@ -132,7 +145,7 @@ export function LineFeedPartModal({
         </ModalHeader>
 
         <ModalBody className="flex flex-col gap-4">
-          {query.isError ? (
+          {query.isError && !details ? (
             <p className="text-sm text-muted-foreground">
               <Trans>Could not load the part's details.</Trans>
             </p>
@@ -198,9 +211,17 @@ export function LineFeedPartModal({
                     className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent/60"
                   >
                     <span className="truncate">{station.name}</span>
-                    {station.short !== null ? (
+                    {station.need > 0 ? (
                       <Badge variant="yellow" className="shrink-0">
-                        <Trans>Needs {quantity(station.short)}</Trans>
+                        <Trans>Needs {quantity(station.need)}</Trans>
+                      </Badge>
+                    ) : station.shelfShort ? (
+                      <Badge variant="red" className="shrink-0">
+                        <Trans>Shelf short</Trans>
+                      </Badge>
+                    ) : station.asked ? (
+                      <Badge variant="yellow" className="shrink-0">
+                        <Trans>Asked</Trans>
                       </Badge>
                     ) : (
                       <Badge variant="green" className="shrink-0">
