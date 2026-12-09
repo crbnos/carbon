@@ -174,3 +174,43 @@ Accepted:
 - The relay is never stopped on shutdown. No effect on correctness.
 - In outbox mode, events go where the ERP's Inngest SDK settings point, not
   to the URL `set_inngest_event_url` stored.
+
+## Step 4 results
+
+Full-stack runs against the dev stack (ERP dev server, Inngest dev server,
+local Supabase). `production/job.e2e.ts` and `inventory/kanban.e2e.ts` ran in
+the browser once per transport, and the Inngest dev API was read for each run's
+window.
+
+| | pg_net | outbox |
+|---|---|---|
+| e2e | 6 passed, 2 failed | 6 passed, the same 2 failed |
+| `carbon/event-queue.process` from the database | 29 | 29 |
+| `carbon/kanban.level-check` from the database | 2, data `{companyId, kanbanIds}` | 2, the same keys |
+| App-sent events (`workflow-moment.raised`, `schedule.inputs.changed`, `print-job`) | 3, 2, 2, all runs completed | 3, 2, 2, all runs completed |
+| Event ids | Inngest's | the outbox row UUID, all 31 |
+| Outbox rows left | | 0 |
+
+Both failures are unrelated to events, and happen on either transport:
+- A sign-in redirect to `/login` in the first kanban test.
+- A supplier "request approval" button with no accessible name.
+
+One `event-queue` run failed on each transport with "permission denied for
+table q_event_system". That is a pgmq grant on the dev database, after the
+event arrived.
+
+`carbon-event-outbox` (the cron backstop) ran every minute and finished with
+a 200. In dev it is served by the same ERP process as the relay, so its sends
+could not be isolated. It calls the same `drainEventOutbox` as the relay,
+which the contract tests cover.
+
+The contract suite runs 21 of 21 on the isolated `crbn test --integration`
+stack. The 51 SQL tests pass, including `model-pipeline` and
+`pmi-inspection-plans`, which read `net.http_request_queue` while the
+transport defaults to pg_net.
+
+Dev-environment notes (not part of this change):
+- The Inngest dev container's `--sdk-url` is `localhost:3000`, which is
+  itself. For these runs a TCP proxy was added in its network namespace.
+- `crbn test --e2e` always starts its own stack. To target a running
+  instance, run `playwright test` from `tests/e2e`.
