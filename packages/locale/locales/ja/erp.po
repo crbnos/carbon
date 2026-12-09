@@ -839,12 +839,10 @@ msgid "{0}d late"
 msgstr "{0}日遅い"
 
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 余裕あり"
 
 #. placeholder {0}: formatHours(staffed)
-#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}時間配置"
@@ -1436,6 +1434,9 @@ msgstr "{serialLabel} にはCarbonに記録されたコンポーネントがあ�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {スキップ済みの行 # 件} other {スキップ済みの行 # 件}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
 
 msgid "{staffedHours}h staffed"
 msgstr ""
@@ -5465,9 +5466,6 @@ msgstr "割り当て済み"
 
 msgid "Assigned {changed} planning actions"
 msgstr "計画アクション{changed}件を割当済としました"
-
-msgid "Assigned {employee} to {station}"
-msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "1 計画処理を割当済"

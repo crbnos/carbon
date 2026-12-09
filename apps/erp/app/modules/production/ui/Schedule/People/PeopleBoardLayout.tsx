@@ -105,7 +105,7 @@ export function RosterPanel({
         </div>
         <p
           aria-live="polite"
-          className="px-1 text-xs text-muted-foreground empty:hidden"
+          className="px-1 text-xs text-muted-foreground empty:sr-only"
         >
           {placedMatches > 0 &&
             t`${plural(placedMatches, {
@@ -237,7 +237,7 @@ export function StationTile({
             {row.node}
           </div>
         ))}
-        {(hidden > 0 || expanded) && (
+        {rows.length > FOLD_AT && (hidden > 0 || expanded) && (
           <Button
             variant="ghost"
             size="sm"
@@ -280,6 +280,8 @@ export function PersonRow({
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a tap anywhere on the row opens it; the name button is the keyboard/AT control
     <div
       onClick={(e) => {
+        // React bubbles clicks out of portals (the ⋯ menu) into this row
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest("a, button, [role=menuitem]"))
           return;
         onOpen?.();

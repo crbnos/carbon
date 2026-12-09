@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { PersonRow } from "./PeopleBoardLayout";
@@ -102,6 +102,7 @@ export function PeopleCard({
     ? item.dayRows.map((row) => stationName(row.workCenterId)).join(", ")
     : "";
 
+  const freeHours = item.freeHours;
   const canOpen = !isDisabled;
   const isPool = variant === "pool";
   // one muted line of context under the name — pool cards help you choose
@@ -139,7 +140,7 @@ export function PeopleCard({
           )}
           {item.freeHours != null && !item.isAbsent && (
             <PeoplePill tone="emerald" tooltip={t`Hours not yet assigned`}>
-              <Trans>{item.freeHours}h free</Trans>
+              {t`${freeHours}h free`}
             </PeoplePill>
           )}
           {/* a full shift is the norm — only a partial station gets a pill */}

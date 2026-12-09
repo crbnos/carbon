@@ -839,12 +839,10 @@ msgid "{0}d late"
 msgstr "{0}天延迟"
 
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 空闲"
 
 #. placeholder {0}: formatHours(staffed)
-#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}小时配置人员"
@@ -1436,6 +1434,9 @@ msgstr "{serialLabel} 在 Carbon 中无记录的零件。请改用该物料的�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
 
 msgid "{staffedHours}h staffed"
 msgstr ""
@@ -5465,9 +5466,6 @@ msgstr "已分配"
 
 msgid "Assigned {changed} planning actions"
 msgstr "已分配 {changed} 个计划操作"
-
-msgid "Assigned {employee} to {station}"
-msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "分配了1个计划操作"

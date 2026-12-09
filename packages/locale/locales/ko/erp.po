@@ -839,12 +839,10 @@ msgid "{0}d late"
 msgstr "{0}일 늦음"
 
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}시간 여유"
 
 #. placeholder {0}: formatHours(staffed)
-#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}시간 인원배치"
@@ -1436,6 +1434,9 @@ msgstr "{serialLabel}에 기록된 구성 요소가 없습니다. 대신 품목�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 행이 건너뜀} other {# 행이 건너뜀}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
 
 msgid "{staffedHours}h staffed"
 msgstr ""
@@ -5465,9 +5466,6 @@ msgstr "배정됨"
 
 msgid "Assigned {changed} planning actions"
 msgstr "{changed}개 계획 작업 할당됨"
-
-msgid "Assigned {employee} to {station}"
-msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "1개 계획 조치가 할당됨"

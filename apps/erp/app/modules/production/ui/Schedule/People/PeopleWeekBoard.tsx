@@ -23,7 +23,7 @@ import {
   LuPlus,
   LuUserMinus
 } from "react-icons/lu";
-import { useSubmit } from "react-router";
+import { useFetchers, useSubmit } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
@@ -104,6 +104,20 @@ function cardId(item: WeekCardItem) {
     : `pool:${item.employee.id}`;
 }
 
+/** People with a week assignment posted and not yet on the reloaded board. */
+function usePendingWeekAssigns() {
+  const employeeIds = new Set<string>();
+  for (const fetcher of useFetchers()) {
+    if (
+      fetcher.formAction === path.to.priorityPeopleUpdate &&
+      fetcher.formData?.get("intent") === "assign-week"
+    ) {
+      employeeIds.add(String(fetcher.formData.get("employeeId")));
+    }
+  }
+  return employeeIds;
+}
+
 /**
  * Week-basis manning: assign a person to a station once and they're there for
  * the whole week (the shift's working days; absences and booked days are
@@ -131,12 +145,13 @@ const PeopleWeekBoard = ({
     "production.resourcePlanning": "Edit"
   });
   const weekStart = weekDates[0];
-  // qualified for the whole week = not expiring before it starts
+  // qualified for the whole week = not expiring by its last day
   const { fitFor } = useAbilityFit({
     requiredAbilities,
     employeeAbilities,
-    onDate: weekStart
+    onDate: weekDates[weekDates.length - 1]
   });
+  const pendingWeekAssigns = usePendingWeekAssigns();
   // one picker at a time: a station's people, a person's stations, or where
   // to move a placed person's week
   const [picker, setPicker] = useState<
@@ -203,7 +218,11 @@ const PeopleWeekBoard = ({
     employeeShiftId,
     employeeAbilityNames
   ]);
-  const poolItems = itemsByColumn.get(null) ?? [];
+  // someone being assigned is out of the pool until the board reloads, so a
+  // second pick can't send their week twice
+  const poolItems = (itemsByColumn.get(null) ?? []).filter(
+    (item) => !pendingWeekAssigns.has(item.employee.id)
+  );
   const placed = useMemo(
     () => placedPeople(itemsByColumn, null),
     [itemsByColumn]
@@ -212,12 +231,15 @@ const PeopleWeekBoard = ({
   const stationName = (workCenterId: string) =>
     workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
 
-  const submitIntent = (payload: Record<string, string>) => {
+  const submitIntent = (
+    payload: Record<string, string>,
+    fetcherKey = `people-week:${payload.employeeId ?? "board"}`
+  ) => {
     submit(payload, {
       method: "post",
       action: path.to.priorityPeopleUpdate,
       navigate: false,
-      fetcherKey: `people-week:${payload.employeeId ?? "board"}`
+      fetcherKey
     });
   };
 
@@ -258,14 +280,19 @@ const PeopleWeekBoard = ({
   // the confirmation, with Undo, comes from the answer
   const removeWeek = (item: WeekCardItem) => {
     if (!item.workCenterId) return;
-    submitIntent({
-      intent: "unassign-week",
-      employeeId: item.employee.id,
-      employeeName: item.employee.name ?? "",
-      workCenterId: item.workCenterId,
-      weekStart,
-      ...weekShiftFor(item.employee.id)
-    });
+    // keyed by the station: removing the same person elsewhere must not
+    // interrupt this one, whose answer carries its Undo
+    submitIntent(
+      {
+        intent: "unassign-week",
+        employeeId: item.employee.id,
+        employeeName: item.employee.name ?? "",
+        workCenterId: item.workCenterId,
+        weekStart,
+        ...weekShiftFor(item.employee.id)
+      },
+      `people-week-remove:${item.employee.id}:${item.workCenterId}`
+    );
   };
 
   const fitLabels = {

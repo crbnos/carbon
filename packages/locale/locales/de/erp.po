@@ -839,12 +839,10 @@ msgid "{0}d late"
 msgstr "{0}d spät"
 
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h frei"
 
 #. placeholder {0}: formatHours(staffed)
-#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}h besetzt"
@@ -1436,6 +1434,9 @@ msgstr "{serialLabel} hat keine in Carbon aufgezeichneten Komponenten. Bauen Sie
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# Zeile übersprungen} other {# Zeilen übersprungen}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
 
 msgid "{staffedHours}h staffed"
 msgstr ""
@@ -5465,9 +5466,6 @@ msgstr "Zugewiesen"
 
 msgid "Assigned {changed} planning actions"
 msgstr "{changed} Planungsmaßnahmen zugewiesen"
-
-msgid "Assigned {employee} to {station}"
-msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "1 Planungsaktion zugewiesen"

@@ -80,10 +80,11 @@ function Coverage({
   requiredHours: number;
 }) {
   if (requiredHours <= 0) {
+    const staffed = formatHours(staffedHours);
     return (
       <p className="text-xs tabular-nums text-muted-foreground">
         {staffedHours > 0 ? (
-          <Trans>{formatHours(staffedHours)}h staffed</Trans>
+          <Trans>{staffed}h staffed</Trans>
         ) : (
           <Trans>Nobody staffed</Trans>
         )}

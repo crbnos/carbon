@@ -359,3 +359,27 @@ test("a whole-shift row is not restored beside part-day bookings", async ({
   ).toEqual({ conflict: DAY });
   expect(await dayRows(f, DAY)).toEqual([{ workCenterId: mill, hours: 2 }]);
 });
+
+test("undo is refused when a newer row holds the same station and day", async ({
+  db
+}) => {
+  const { f, lathe } = await peopleFixture(db);
+  // after the unassign, the person was put back at the same station for 2h
+  await upsertPeopleAssignment(f.db, {
+    companyId: f.companyId,
+    locationId: f.locationId,
+    workCenterId: lathe,
+    employeeId: USER,
+    date: DAY,
+    shiftId: null,
+    hours: 2,
+    createdBy: USER
+  });
+
+  expect(
+    await restorePeopleAssignments(f.db, f.companyId, USER, [
+      removedRow(f, lathe, DAY, 4)
+    ])
+  ).toEqual({ conflict: DAY });
+  expect(await dayRows(f, DAY)).toEqual([{ workCenterId: lathe, hours: 2 }]);
+});

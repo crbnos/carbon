@@ -839,12 +839,10 @@ msgid "{0}d late"
 msgstr "{0}g in ritardo"
 
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h libere"
 
 #. placeholder {0}: formatHours(staffed)
-#. placeholder {0}: formatHours(staffedHours)
 #. placeholder {0}: formatHours(staffedWeek)
 msgid "{0}h staffed"
 msgstr "{0}h personale"
@@ -1436,6 +1434,9 @@ msgstr "{serialLabel} non ha componenti registrati in Carbon. Costruisci dalla d
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# riga saltata} other {# righe saltate}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
 
 msgid "{staffedHours}h staffed"
 msgstr ""
@@ -5465,9 +5466,6 @@ msgstr "Assegnato"
 
 msgid "Assigned {changed} planning actions"
 msgstr "Assegnate {changed} azioni di pianificazione"
-
-msgid "Assigned {employee} to {station}"
-msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "Assegnata 1 azione di pianificazione"

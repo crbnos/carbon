@@ -208,6 +208,34 @@ const PeopleBoard = ({
             hours: null
           }
         ]);
+      } else if (move.intent === "assign") {
+        // a remainder adds its hours where the server will: onto the
+        // person's row at that station, else a new row
+        const added = Number(move.hours);
+        const rows = map.get(move.employeeId) ?? [];
+        const same = rows.find((row) => row.workCenterId === move.workCenterId);
+        map.set(
+          move.employeeId,
+          same
+            ? rows.map((row) =>
+                row === same && row.hours !== null
+                  ? { ...row, hours: Number(row.hours) + added }
+                  : row
+              )
+            : [
+                ...rows,
+                {
+                  id: `pending:${move.employeeId}:${move.workCenterId}`,
+                  workCenterId: move.workCenterId,
+                  employeeId: move.employeeId,
+                  shiftId: employeeShiftId[move.employeeId] ?? null,
+                  note: null,
+                  date,
+                  overtimeHours: 0,
+                  hours: added
+                }
+              ]
+        );
       } else if (move.intent === "move") {
         const rows = map.get(move.employeeId);
         if (rows) {
@@ -408,12 +436,15 @@ const PeopleBoard = ({
     employeeAbilityNames
   ]);
 
-  const submitIntent = (payload: Record<string, string>) => {
+  const submitIntent = (
+    payload: Record<string, string>,
+    fetcherKey = `people:${payload.employeeId ?? payload.id ?? "board"}`
+  ) => {
     submit(payload, {
       method: "post",
       action: path.to.priorityPeopleUpdate,
       navigate: false,
-      fetcherKey: `people:${payload.employeeId ?? payload.id ?? "board"}`
+      fetcherKey
     });
   };
 
@@ -458,12 +489,17 @@ const PeopleBoard = ({
     if (!item.assignment) return;
     // the confirmation, with Undo, comes from the answer
     // (usePeopleBoardFeedback): it restores what the server removed
-    submitIntent({
-      intent: "unassign",
-      id: item.assignment.id,
-      employeeId: item.employee.id,
-      employeeName: item.employee.name ?? ""
-    });
+    // keyed by the row: a second removal of the same person must not
+    // interrupt this one, whose answer carries its Undo
+    submitIntent(
+      {
+        intent: "unassign",
+        id: item.assignment.id,
+        employeeId: item.employee.id,
+        employeeName: item.employee.name ?? ""
+      },
+      `people-unassign:${item.assignment.id}`
+    );
   }
 
   // a person still to place opens "Assign to…"; anyone already placed (or
@@ -590,11 +626,7 @@ const PeopleBoard = ({
         side="right"
         placeholder={t`Assign ${employee} to…`}
         groups={stationGroupsFor(item)}
-        onSelect={(workCenterId) => {
-          assignFromPool(item, workCenterId);
-          const station = stationNameOf(workCenterId);
-          toast.success(t`Assigned ${employee} to ${station}`);
-        }}
+        onSelect={(workCenterId) => assignFromPool(item, workCenterId)}
         footer={{
           label: t`Edit hours or split the day…`,
           onSelect: () => hoursEditor.open(item)

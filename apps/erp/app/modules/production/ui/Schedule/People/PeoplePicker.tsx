@@ -10,7 +10,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
   Popover,
   PopoverAnchor,
   PopoverContent
@@ -163,23 +162,22 @@ export function PeoplePicker({
                     ))}
                   </CommandGroup>
                 ))}
-              {footer && (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup>
-                    <CommandItem
-                      value="__footer"
-                      onSelect={() => {
-                        onOpenChange(false);
-                        footer.onSelect();
-                      }}
-                    >
-                      {footer.label}
-                    </CommandItem>
-                  </CommandGroup>
-                </>
-              )}
             </CommandList>
+            {/* outside the list, so a search never filters it away */}
+            {footer && (
+              <div className="border-t p-1">
+                <button
+                  type="button"
+                  className="w-full rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+                  onClick={() => {
+                    onOpenChange(false);
+                    footer.onSelect();
+                  }}
+                >
+                  {footer.label}
+                </button>
+              </div>
+            )}
           </Command>
         )}
       </PopoverContent>

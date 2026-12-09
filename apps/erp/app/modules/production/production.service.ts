@@ -7214,11 +7214,6 @@ async function requirePeopleBoardRefs(
   }
 }
 
-/**
- * Move-semantics upsert: one magnet per person per date/shift — any existing
- * assignment for the person on that date/shift is replaced.
- * Not published: `production.people.*` also checks the board's ids and reschedules.
- */
 /** What an unassign answers with, so the same rows can be restored. */
 export const PEOPLE_ASSIGNMENT_SNAPSHOT = [
   "id",
@@ -7282,8 +7277,25 @@ export async function restorePeopleAssignments(
         await lockPersonDay(trx, companyId, employeeId, date);
       }
 
+      // a shift-less row counts as the person's own shift, as the week
+      // assign and the boards read it
+      const ownShift = new Map(
+        (
+          await trx
+            .selectFrom("employeeShift")
+            .select(["employeeId", "shiftId"])
+            .where("companyId", "=", companyId)
+            .where("employeeId", "in", [
+              ...new Set(rows.map((row) => row.employeeId))
+            ])
+            .execute()
+        ).map((own) => [own.employeeId, own.shiftId])
+      );
+
       let restored = 0;
       for (const row of rows) {
+        const effectiveShiftId =
+          row.shiftId ?? ownShift.get(row.employeeId) ?? null;
         let sameShift = trx
           .selectFrom("peopleAssignment")
           .select(["id", "hours"])
@@ -7292,8 +7304,8 @@ export async function restorePeopleAssignments(
           .where("employeeId", "=", row.employeeId)
           .where("date", "=", row.date)
           .where("id", "!=", row.id);
-        sameShift = row.shiftId
-          ? sameShift.where(whereEffectiveShift(row.shiftId, companyId))
+        sameShift = effectiveShiftId
+          ? sameShift.where(whereEffectiveShift(effectiveShiftId, companyId))
           : sameShift.where("shiftId", "is", null);
         const taken = await sameShift.execute();
         if (
@@ -7337,6 +7349,11 @@ class RestoreConflict extends Error {
   }
 }
 
+/**
+ * Move-semantics upsert: one magnet per person per date/shift — any existing
+ * assignment for the person on that date/shift is replaced.
+ * Not published: `production.people.*` also checks the board's ids and reschedules.
+ */
 export async function upsertPeopleAssignment(
   db: Kysely<KyselyDatabase>,
   assignment: {
@@ -7753,6 +7770,7 @@ export async function setPeopleDay(
     workCenterIds: args.rows.map((row) => row.workCenterId)
   });
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(trx, args.companyId, args.employeeId, args.date);
     // location-scoped: the rows this reconciliation may DELETE must be limited
     // to the board the edit was made on
     let existingQuery = trx
@@ -8029,6 +8047,15 @@ export async function assignPeopleWeek(
     workCenterIds: [args.workCenterId]
   });
   return db.transaction().execute(async (trx) => {
+    // the week's person-days, in date order (the order restore locks them)
+    for (let offset = 0; offset < 7; offset++) {
+      await lockPersonDay(
+        trx,
+        args.companyId,
+        args.employeeId,
+        addIsoDays(args.weekStart, offset)
+      );
+    }
     // working days: the chosen shift's weekdays → the person's own shift's
     // weekdays → Mon–Fri
     let activeWeekdays: readonly string[] = WEEKDAYS_MONDAY_FIRST.slice(0, 5);
