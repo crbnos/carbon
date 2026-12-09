@@ -62,6 +62,12 @@ export type ComboboxProps = Omit<
   /** Inline mode: what the empty field reads, "Add owner". */
   inlinePlaceholder?: ReactNode;
   itemHeight?: number;
+  /**
+   * Hears the search as it is typed, so a server can find options past the
+   * ones loaded. The list still filters what it is given. Left unset, the
+   * search stays inside the list.
+   */
+  onSearchChange?: (search: string) => void;
 };
 
 const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
@@ -82,6 +88,7 @@ const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
       inline,
       inlinePlaceholder,
       itemHeight = 40,
+      onSearchChange,
       ...props
     },
     ref
@@ -101,6 +108,17 @@ const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
     // it — honor it instead of silently overwriting it below.
     const isReadOnly = isReadOnlyProp || disabled;
     const [open, setOpen] = useState(false);
+    // Held here only for a caller that hears it; it starts empty each open.
+    const [search, setSearch] = useState("");
+    const searchProps = onSearchChange
+      ? {
+          search,
+          onSearchChange: (next: string) => {
+            setSearch(next);
+            onSearchChange(next);
+          }
+        }
+      : {};
     const openAutoFocus = usePhoneOpenAutoFocus();
     const isInlinePreview = !!inline;
     const selectedOption = useMemo(
@@ -141,7 +159,13 @@ const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
         className={cn(isInlinePreview ? "w-full" : "min-w-0 flex-grow")}
         spacing={isInlinePreview ? 2 : 1}
       >
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) searchProps.onSearchChange?.("");
+          }}
+        >
           <PopoverTrigger disabled={isReadOnly} asChild>
             {inline ? (
               <InlineTrigger
@@ -213,6 +237,7 @@ const Combobox = forwardRef<HTMLButtonElement, ComboboxProps>(
               emptyMessage
             ) : (
               <PickerList
+                {...searchProps}
                 label={pickerLabel}
                 options={options}
                 filter={filter ?? filterComboboxOptions}

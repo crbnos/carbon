@@ -4,72 +4,81 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  createMaterialRequest,
-  dismissMaterialRequest
+  type MaterialRequestDeliveryInput,
+  materialRequestDelivery
 } from "./material-request.ts";
 
-describe("createMaterialRequest", () => {
-  it("refuses a request with neither an item nor a note, before any read", async () => {
-    const client = {
-      from() {
-        throw new Error("no query expected");
-      }
-    };
-
-    for (const note of [null, "", "   "]) {
-      const result = await createMaterialRequest(client as never, {
-        companyId: "company-1",
-        userId: "user-1",
-        jobOperationId: "op-1",
-        itemId: null,
-        note
-      });
-      expect(result).toEqual({ data: null, error: "Describe what you need" });
-    }
-  });
-
-  it("refuses a quantity of zero or less, before any read", async () => {
-    const client = {
-      from() {
-        throw new Error("no query expected");
-      }
-    };
-
-    for (const quantity of [0, -2, Number.NaN]) {
-      const result = await createMaterialRequest(client as never, {
-        companyId: "company-1",
-        userId: "user-1",
-        jobOperationId: "op-1",
-        itemId: "item-1",
-        quantity
-      });
-      expect(result).toEqual({
-        data: null,
-        error: "Ask for a quantity above zero"
-      });
-    }
-  });
+const request = (
+  over: Partial<MaterialRequestDeliveryInput> = {}
+): MaterialRequestDeliveryInput => ({
+  item: { id: "bolt", type: "Part", itemTrackingType: "Inventory" },
+  line: { itemId: "bolt", methodType: "Pull from Inventory" },
+  ...over
 });
 
-describe("dismissMaterialRequest", () => {
-  it("refuses a dismissal with no reason, before any write", async () => {
-    const client = {
-      from() {
-        throw new Error("no query expected");
-      }
-    };
+// The feeder, the operator and the posting must agree on what a delivery
+// does to the job: one rule decides it for all of them.
+describe("materialRequestDelivery", () => {
+  it("issues a stocked part to the job's own line for it", () => {
+    expect(materialRequestDelivery(request())).toBe("issue");
+  });
 
-    for (const reason of ["", "   "]) {
-      const result = await dismissMaterialRequest(client as never, {
-        companyId: "company-1",
-        userId: "user-1",
-        materialRequestId: "mreq-1",
-        reason
-      });
-      expect(result).toEqual({
-        data: null,
-        error: "Say why the request is dismissed"
-      });
+  it("issues a part bought for the job to its line", () => {
+    expect(
+      materialRequestDelivery(
+        request({ line: { itemId: "bolt", methodType: "Purchase to Order" } })
+      )
+    ).toBe("issue");
+  });
+
+  it("adds a stocked part the job does not list as an extra", () => {
+    expect(materialRequestDelivery(request({ line: null }))).toBe("extra");
+  });
+
+  it("adds a part as an extra when its line now takes another part", () => {
+    expect(
+      materialRequestDelivery(
+        request({ line: { itemId: "nut", methodType: "Pull from Inventory" } })
+      )
+    ).toBe("extra");
+  });
+
+  it("only brings a part the job makes itself", () => {
+    expect(
+      materialRequestDelivery(
+        request({ line: { itemId: "bolt", methodType: "Make to Order" } })
+      )
+    ).toBe("bring");
+  });
+
+  it.each(["Serial", "Batch", "Non-Inventory"] as const)(
+    "only brings a %s part: it is not drawn from a bin here",
+    (itemTrackingType) => {
+      expect(
+        materialRequestDelivery(
+          request({ item: { id: "bolt", type: "Part", itemTrackingType } })
+        )
+      ).toBe("bring");
     }
+  );
+
+  it.each(["Tool", "Fixture"] as const)(
+    "only brings a %s: it is lent to the station, not used up",
+    (type) => {
+      expect(
+        materialRequestDelivery(
+          request({
+            item: { id: "bolt", type, itemTrackingType: "Inventory" },
+            line: null
+          })
+        )
+      ).toBe("bring");
+    }
+  );
+
+  it("closes a request that names no part", () => {
+    expect(materialRequestDelivery(request({ item: null, line: null }))).toBe(
+      "close"
+    );
   });
 });

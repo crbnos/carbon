@@ -7,16 +7,20 @@ import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
-  binsByItem,
   getMaterialRequestBins,
-  getOpenMaterialRequest
+  getMaterialRequestForDelivery,
+  type MaterialRequestBin
 } from "#/services/material-request.service";
 
 const logger = getLogger("mes", "material-request-delivery");
 
+const NO_BINS: MaterialRequestBin[] = [];
+
 /**
- * What a line feeder needs to deliver one request: the request and the bins
- * holding its item now. Read when the delivery opens, so the stock is fresh.
+ * What a line feeder needs to deliver one request: the request, whatever
+ * became of it, and while it is open every bin holding its item now. Read
+ * when the delivery opens and again when the request changes, so a second
+ * feeder sees it was delivered.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
@@ -24,27 +28,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   const { materialRequestId } = params;
   if (!materialRequestId) {
-    return data({ request: null, bins: [] }, 400);
+    return data({ request: null, bins: NO_BINS }, 400);
   }
 
-  const open = await getOpenMaterialRequest(client, {
+  const found = await getMaterialRequestForDelivery(client, {
     companyId,
     materialRequestId
   });
-  if (open.error) {
+  if (found.error) {
     logger.error("Failed to load the material request", {
       companyId,
       materialRequestId,
-      error: open.error
+      error: found.error
     });
-    return data({ request: null, bins: [] }, 500);
+    return data({ request: null, bins: NO_BINS }, 500);
   }
-  const itemId = open.data?.item?.id;
-  if (!open.data || !itemId) return { request: open.data, bins: [] };
+  const itemId = found.data?.item?.id;
+  if (!found.data || !itemId || found.data.status !== "Open") {
+    return { request: found.data, bins: NO_BINS };
+  }
 
   const bins = await getMaterialRequestBins(client, {
     companyId,
-    locationId: open.data.locationId,
+    locationId: found.data.locationId,
     itemId
   });
   if (bins.error) {
@@ -53,10 +59,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       materialRequestId,
       error: bins.error
     });
-    return data({ request: open.data, bins: [] }, 500);
+    return data({ request: found.data, bins: NO_BINS }, 500);
   }
   return {
-    request: open.data,
-    bins: binsByItem(bins.data ?? [])[itemId] ?? []
+    request: found.data,
+    bins: (bins.data ?? []).map(
+      ({ storageUnitId, storageUnitName, quantity }) => ({
+        storageUnitId,
+        storageUnitName,
+        quantity: Number(quantity)
+      })
+    )
   };
 }

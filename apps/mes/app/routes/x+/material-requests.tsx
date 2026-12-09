@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { materialRequestStatus } from "@carbon/database/lifecycle";
+import { materialRequestDelivery } from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
 import { useRevalidator } from "@carbon/query";
 import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@carbon/react";
@@ -11,9 +12,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import {
   LuBox,
-  LuCircleCheck,
-  LuCircleSlash,
-  LuCircleX,
   LuMapPin,
   LuMessageSquarePlus,
   LuRefreshCw
@@ -26,13 +24,15 @@ import ItemThumbnail from "#/components/ItemThumbnail";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import {
-  ResolveMaterialRequestButton,
-  useMaterialRequestToasts
+  DeliveryBadge,
+  MaterialRequestActions,
+  RequestOutcome,
+  ResolveMaterialRequestButton
 } from "#/components/ResolveMaterialRequestButton";
 import { userContext } from "#/context";
 import type {
   ClosedMaterialRequest,
-  MaterialRequestBin,
+  MaterialRequestBins,
   OpenMaterialRequest
 } from "#/services/material-request.service";
 import {
@@ -52,7 +52,7 @@ export const handle: Handle = {
 
 export const meta: MetaFunction = () => pageMeta("Material requests");
 
-const NO_BINS: MaterialRequestBin[] = [];
+const NO_BINS: MaterialRequestBins = { bins: [], count: 0 };
 
 type Status = (typeof materialRequestStatus.states)[number];
 
@@ -66,7 +66,7 @@ function statusOf(request: Request): Status {
 // says which.
 const noRequests = {
   requests: [] as OpenMaterialRequest[],
-  bins: {} as Record<string, MaterialRequestBin[]>,
+  bins: {} as Record<string, MaterialRequestBins>,
   history: [] as ClosedMaterialRequest[],
   loadFailed: false,
   noLocation: false
@@ -100,7 +100,12 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 
   const [requests, bins] = await Promise.all([
     getOpenMaterialRequests(client, { companyId, locationId }),
-    getMaterialRequestBins(client, { companyId, locationId })
+    // A card names a few bins and counts the rest.
+    getMaterialRequestBins(client, {
+      companyId,
+      locationId,
+      binsPerItem: BINS_SHOWN
+    })
   ]);
   if (requests.error || bins.error) {
     logger.error("Failed to load material requests", {
@@ -119,8 +124,14 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 }
 
 export default function MaterialRequestsRoute() {
-  // The page outlives the cards of requests that close.
-  useMaterialRequestToasts();
+  return (
+    <MaterialRequestActions>
+      <MaterialRequestsBoard />
+    </MaterialRequestActions>
+  );
+}
+
+function MaterialRequestsBoard() {
   const { status, requests, bins, history, loadFailed, noLocation } =
     useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();
@@ -192,6 +203,7 @@ export default function MaterialRequestsRoute() {
         ) : (
           <MesEmptyState
             className="flex-1 w-full h-[calc(100%-var(--header-height)-3.5rem)]"
+            icon={loadFailed || noLocation ? "alert" : "inbox"}
             title={
               loadFailed ? (
                 <Trans>Failed to load material requests</Trans>
@@ -245,46 +257,59 @@ type RequestSummaryFields = Pick<
 
 function RequestCard({
   request,
-  bins
+  bins: { bins, count }
 }: {
   request: OpenMaterialRequest;
-  bins: MaterialRequestBin[];
+  bins: MaterialRequestBins;
 }) {
   const { item } = request;
-  const hidden = bins.length - BINS_SHOWN;
+  const hidden = count - bins.length;
   const { t } = useLingui();
+  const delivery = materialRequestDelivery({
+    item,
+    line: request.jobMaterial
+  });
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <RequestSummary request={request} />
-      {item &&
-        (bins.length > 0 ? (
-          <ul aria-label={t`Bins`} className="flex flex-wrap gap-2">
-            {bins.slice(0, BINS_SHOWN).map((bin) => (
-              <li key={bin.storageUnitId}>
-                <Badge variant="secondary" className="gap-1 tabular-nums">
-                  <LuBox aria-hidden className="size-3" />
-                  {bin.storageUnitName} · {bin.quantity}
-                </Badge>
-              </li>
-            ))}
-            {hidden > 0 && (
-              <li>
-                <Badge variant="outline" className="tabular-nums">
-                  <Trans>+{hidden} more</Trans>
-                </Badge>
-              </li>
-            )}
-          </ul>
-        ) : (
-          <Badge variant="red" className="self-start">
-            <Trans>No stock at this location</Trans>
-          </Badge>
-        ))}
+      {item && (
+        <div className="flex flex-wrap items-center gap-2">
+          <DeliveryBadge delivery={delivery} />
+          {bins.length > 0 ? (
+            <ul aria-label={t`Bins`} className="flex flex-wrap gap-2">
+              {bins.map((bin) => (
+                <li key={bin.storageUnitId}>
+                  <Badge variant="secondary" className="gap-1 tabular-nums">
+                    <LuBox aria-hidden className="size-3" />
+                    {bin.storageUnitName} · {bin.quantity}
+                  </Badge>
+                </li>
+              ))}
+              {hidden > 0 && (
+                <li>
+                  <Badge variant="outline" className="tabular-nums">
+                    <Trans>+{hidden} more</Trans>
+                  </Badge>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <Badge variant="red">
+              <Trans>No stock at this location</Trans>
+            </Badge>
+          )}
+        </div>
+      )}
       <RequestFooter request={request} />
       <ResolveMaterialRequestButton
-        materialRequestId={request.id}
-        hasItem={!!item}
+        request={{
+          id: request.id,
+          what:
+            item?.readableIdWithRevision ?? item?.name ?? request.note ?? "",
+          station: request.workCenter?.name ?? null,
+          delivery
+        }}
       />
     </li>
   );
@@ -292,62 +317,11 @@ function RequestCard({
 
 /** A request no longer open: what became of it, who closed it and when. */
 function ClosedRequestCard({ request }: { request: ClosedMaterialRequest }) {
-  const unit = request.item?.unitOfMeasureCode;
-  const delivered = request.deliveredQuantity;
-  const bin = request.storageUnit?.name;
-  const closedBy = request.closedBy?.fullName;
-
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <RequestSummary request={request} />
       <RequestFooter request={request} />
-      <div className="flex flex-col gap-1 rounded-md border px-3 py-2 text-sm">
-        <span className="flex items-start gap-2 font-medium">
-          {request.status === "Resolved" ? (
-            <LuCircleCheck
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-emerald-600"
-            />
-          ) : request.status === "Dismissed" ? (
-            <LuCircleX
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-red-600"
-            />
-          ) : (
-            <LuCircleSlash
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            />
-          )}
-          <span className="min-w-0 whitespace-pre-wrap">
-            {request.status === "Resolved" ? (
-              delivered != null ? (
-                bin ? (
-                  <Trans>
-                    Delivered {delivered} {unit} from {bin}
-                  </Trans>
-                ) : (
-                  <Trans>
-                    Delivered {delivered} {unit}
-                  </Trans>
-                )
-              ) : (
-                <Trans>Closed without delivering</Trans>
-              )
-            ) : request.status === "Dismissed" ? (
-              request.dismissedReason
-            ) : (
-              <Trans>Cancelled by the requester</Trans>
-            )}
-          </span>
-        </span>
-        <span className="pl-6 text-muted-foreground">
-          {closedBy && <>{closedBy} · </>}
-          {request.updatedAt && (
-            <DateTime value={request.updatedAt} variant="relative" />
-          )}
-        </span>
-      </div>
+      <RequestOutcome request={request} />
     </li>
   );
 }

@@ -46,6 +46,10 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -212,6 +216,12 @@ msgstr "{hours} 시간"
 msgid "{issued} of {required}"
 msgstr "{required} 중 {issued}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job}에 {what}이(가) 없습니다. 배송하면 계획에 없던 자재로 작업 지시에 추가됩니다."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job}에서 이 부품을 생산합니다. 생산 위치에서 가져온 뒤 요청을 처리하세요."
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 준비됨"
 
@@ -264,6 +274,9 @@ msgstr "{scrapped}개 폐기됨"
 
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} 보류 중"
+
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station}에서 요청했습니다. 배송되는 것은 없으며, 요청은 보드에서 사라집니다."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
@@ -413,8 +426,8 @@ msgstr "예비 부품 추가"
 msgid "Add stock to a bin"
 msgstr "빈에 재고 추가"
 
-msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
-msgstr "보유한 재고를 빈에 추가한 다음 그 빈에서 전달하세요. 요청한 공정에 출고됩니다."
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "보유한 재고를 빈에 추가한 다음, 그 빈에서 배송하세요."
 
 msgid "Add to bin"
 msgstr "빈에 추가"
@@ -643,6 +656,9 @@ msgstr "출고할 빈"
 msgid "Bins"
 msgstr "빈"
 
+msgid "Bins holding it"
+msgstr "이 자재를 보관한 빈"
+
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
 
@@ -669,8 +685,14 @@ msgstr "{0} 가져오기"
 msgid "Bring {quantity}"
 msgstr "{quantity} 가져오기"
 
+msgid "Bring {what}"
+msgstr "{what} 가져오기"
+
 msgid "Bring kit"
 msgstr "키트 가져오기"
+
+msgid "Bring only"
+msgstr "가져오기만"
 
 msgid "Build kit"
 msgstr "키트 조립"
@@ -708,7 +730,7 @@ msgid "Cancelled"
 msgstr "취소됨"
 
 msgid "Cancelled by the requester"
-msgstr "요청자가 취소함"
+msgstr "요청자에 의해 취소됨"
 
 msgid "Carbon Logo"
 msgstr "Carbon 로고"
@@ -972,8 +994,8 @@ msgstr "사진을 찍을 수 없습니다"
 msgid "Couldn't load the details"
 msgstr "세부 정보를 불러올 수 없습니다"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "스크랩 수량을 입력하세요. 대체품은 선반에서 가져옵니다."
+msgid "Count what is ruined, and say who brings the replacements."
+msgstr "폐기된 수량을 세고, 대체품을 누가 가져올지 적어 두세요."
 
 msgid "Country code"
 msgstr "국가 코드"
@@ -1051,9 +1073,8 @@ msgstr "타임카드 삭제 (<0/>)"
 msgid "Deliver"
 msgstr "전달"
 
-#. placeholder {0}: item.readableIdWithRevision ?? item.name
-msgid "Deliver {0}"
-msgstr "{0} 출고"
+msgid "Deliver {what}"
+msgstr "{what} 배송"
 
 msgid "Delivered"
 msgstr "출고됨"
@@ -1091,8 +1112,8 @@ msgstr "폐기"
 msgid "Dismiss"
 msgstr "닫기"
 
-msgid "Dismiss request"
-msgstr "요청 무시"
+msgid "Dismiss the request for {what}"
+msgstr "{what} 요청 닫기"
 
 msgid "Dismissed"
 msgstr "무시됨"
@@ -1279,6 +1300,9 @@ msgstr "만료 <0/>"
 
 msgid "Expiring first"
 msgstr "먼저 만료되는 순"
+
+msgid "Extra part"
+msgstr "추가 부품"
 
 msgid "Face"
 msgstr "면"
@@ -2334,8 +2358,8 @@ msgstr "메모"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "아직 실패한 항목이 없으므로 단위를 거부하는 사유를 입력하세요. 모든 {0}개 단위가 거부됨 상태로 처리됩니다."
 
-msgid "Nothing is delivered. The request leaves the board."
-msgstr "출고되지 않습니다. 요청이 보드에서 사라집니다."
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "배송되는 것은 없으며, 요청은 보드에서 사라집니다."
 
 msgid "Nothing matches your search."
 msgstr "검색과 일치하는 항목이 없습니다."
@@ -3108,8 +3132,11 @@ msgstr "이 로트에서 추적 대상을 스캔하거나 선택하여 샘플 �
 msgid "Scan received"
 msgstr "스캔을 받았습니다"
 
-msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr "꺼내 올 빈을 스캔하거나 아래에서 선택하세요. 요청한 공정으로 출고됩니다."
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요. {job}에 출고됩니다."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "대체품의 시리얼과 배치를 스캔하세요."
@@ -3681,6 +3708,9 @@ msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 �
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "{0}개의 전체 로트는 부적합으로 거부됨될 예정입니다 — {passes}개 샘플링된 합격 및 {fails}개 실패(현재까지). 아래 개를 스크랩 또는 재작업으로 라우팅하거나 판정만 기록하세요."
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "피더가 가져오며, 빈에서는 출고하지 않습니다. 시리얼 및 배치 부품은 도착하면 스캔해 입고하세요."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "검사 실패: {passes}개 샘플 통과, {fails}개 샘플 실패. 모든 {0}개 단위가 거부됨 상태로 처리됩니다."
@@ -3690,6 +3720,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
+
+msgid "the job"
+msgstr "작업 지시"
 
 msgid "The job is closed"
 msgstr "작업 지시가 마감됨"
@@ -3776,6 +3809,9 @@ msgstr "합격 / 불합격 검사입니다. P 또는 F를 누르세요."
 msgid "This job"
 msgstr "이 작업 지시"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "이 작업 지시에는 이 항목이 없습니다. 배송되면 추가 부품으로 작업 지시에 추가됩니다."
+
 msgid "This job does not use that part"
 msgstr "이 작업 지시에서는 해당 부품을 사용하지 않습니다"
 
@@ -3797,6 +3833,9 @@ msgstr "이것은 유지보수 지시를 완료로 표시합니다."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "이 페이지에서는 카메라를 사용할 수 없습니다. HTTPS로 제공되어야 합니다. 대신 파일을 선택하세요."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "이 부품은 재고로 보관하지 않습니다. 가져온 뒤 요청을 처리하세요."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "이 부품은 주문 제작되었습니다. 이를 스크랩하면 라우팅을 다시 열어서 대체 부품을 만들 수 있습니다."
 
@@ -3806,8 +3845,11 @@ msgstr "이 부품은 재고에서 폐기됩니다. 요구사항은 열려있으
 msgid "This posts the job's time. The job can no longer change."
 msgstr "이는 작업 지시의 시간을 전기합니다. 작업 지시는 더 이상 변경할 수 없습니다."
 
-msgid "This request is no longer open."
-msgstr "이 요청은 더 이상 미결 상태가 아닙니다."
+msgid "This request is no longer on the board."
+msgstr "이 요청은 더 이상 보드에 없습니다."
+
+msgid "This request was closed while you had it open."
+msgstr "이 요청은 열어 두신 동안 마감되었습니다."
 
 msgid "This sample was removed"
 msgstr "이 샘플은 삭제되었습니다"
@@ -3887,6 +3929,12 @@ msgstr "사이드바 전환"
 
 msgid "Tools"
 msgstr "공구"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "공구와 지그는 소모되지 않고 대여됩니다. 이 빈 중 하나에서 가져온 뒤 요청을 처리하세요. 작업 지시에는 출고되지 않습니다."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "공구와 지그는 대여됩니다. 피더가 가져오며, 작업 지시에 출고되지 않습니다."
 
 msgid "Top to Bottom"
 msgstr "위에서 아래로"

@@ -46,6 +46,10 @@ msgstr "«{column}» требуется."
 msgid "(Inactive)"
 msgstr "(Неактивный)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {Показать ещё # ячейку} few {Показать ещё # ячейки} many {Показать ещё # ячеек} other {Показать ещё # ячейки}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -212,6 +216,12 @@ msgstr "{hours} ч"
 msgid "{issued} of {required}"
 msgstr "{issued} из {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job} не содержит {what}. Доставка добавит это в производственный заказ как незапланированный материал."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job} изготавливает эту деталь. Принесите её с места изготовления, затем закройте запрос."
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} готово"
 
@@ -264,6 +274,9 @@ msgstr "{scrapped} в брак"
 
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} приостановлена"
+
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} запросил это. Ничего не доставляется, и запрос снимается с доски."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
@@ -413,8 +426,8 @@ msgstr "Добавить запасную часть"
 msgid "Add stock to a bin"
 msgstr "Добавить запас в ячейку"
 
-msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
-msgstr "Добавьте имеющийся запас в ячейку, затем доставьте его оттуда. Он будет списан на операцию, которая его запросила."
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "Добавьте имеющийся запас в ячейку, затем доставьте его оттуда."
 
 msgid "Add to bin"
 msgstr "Добавить в ячейку"
@@ -643,6 +656,9 @@ msgstr "Ячейка, из которой поставить"
 msgid "Bins"
 msgstr "Ячейки"
 
+msgid "Bins holding it"
+msgstr "Ячейки с ним"
+
 msgid "Blend the background into the selected items color."
 msgstr "Плавно переводить фон в цвет выбранных элементов."
 
@@ -669,8 +685,14 @@ msgstr "Подать {0}"
 msgid "Bring {quantity}"
 msgstr "Принести {quantity}"
 
+msgid "Bring {what}"
+msgstr "Принесите {what}"
+
 msgid "Bring kit"
 msgstr "Подать комплект"
+
+msgid "Bring only"
+msgstr "Только принести"
 
 msgid "Build kit"
 msgstr "Собрать комплект"
@@ -972,8 +994,8 @@ msgstr "Не удалось сделать фото"
 msgid "Couldn't load the details"
 msgstr "Не удалось загрузить сведения"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Посчитайте брак. Замены берутся с полки."
+msgid "Count what is ruined, and say who brings the replacements."
+msgstr "Подсчитайте испорченное и укажите, кто принесёт замену."
 
 msgid "Country code"
 msgstr "Код страны"
@@ -1051,9 +1073,8 @@ msgstr "Удалить табель учета рабочего времени (
 msgid "Deliver"
 msgstr "Доставить"
 
-#. placeholder {0}: item.readableIdWithRevision ?? item.name
-msgid "Deliver {0}"
-msgstr "Поставить {0}"
+msgid "Deliver {what}"
+msgstr "Доставить {what}"
 
 msgid "Delivered"
 msgstr "Поставлено"
@@ -1091,8 +1112,8 @@ msgstr "Отклонить"
 msgid "Dismiss"
 msgstr "Отклонить"
 
-msgid "Dismiss request"
-msgstr "Отклонить запрос"
+msgid "Dismiss the request for {what}"
+msgstr "Отклонить запрос на {what}"
 
 msgid "Dismissed"
 msgstr "Отклонено"
@@ -1279,6 +1300,9 @@ msgstr "Истекает <0/>"
 
 msgid "Expiring first"
 msgstr "Истекает первым"
+
+msgid "Extra part"
+msgstr "Дополнительная деталь"
 
 msgid "Face"
 msgstr "Сторона"
@@ -2334,8 +2358,8 @@ msgstr "Примечания"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Отказов пока нет, поэтому укажите причину, по которой единицы отклонены. Все единицы ({0}) будут отклонены."
 
-msgid "Nothing is delivered. The request leaves the board."
-msgstr "Ничего не поставлено. Запрос исчезает с доски."
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "Ничего не доставляется, и запрос снимается с доски."
 
 msgid "Nothing matches your search."
 msgstr "Ничего не совпадает с вашим поиском."
@@ -3108,8 +3132,11 @@ msgstr "Сканировать или выбрать отслеживаемый 
 msgid "Scan received"
 msgstr "Скан получен"
 
-msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr "Сканируйте ячейку, из которой его берёте, или выберите её ниже. Запас выдаётся операции, которая его запросила."
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "Сканировать ячейку, из которой вы берёте деталь, или выбрать её ниже."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "Сканировать ячейку, из которой вы берёте деталь, или выбрать её ниже. Деталь выдаётся в {job}."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Отсканируйте серийные номера и серии замен."
@@ -3315,7 +3342,7 @@ msgid "Serial"
 msgstr "Серийный"
 
 msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "Детали с серийными номерами и детали по сериям сканируются на рабочем месте. Возьмите запас из одной из этих ячеек, затем решите запрос."
+msgstr "Детали с серийными номерами и партиями сканируются на рабочем месте. Принесите деталь из любой ячейки ниже, затем закройте запрос."
 
 msgid "Serial number"
 msgstr "Серийный номер"
@@ -3681,6 +3708,9 @@ msgstr "Дата находится перед окном ввода. Причи
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "Вся партия {0} будет отклонена как несоответствующая — {passes} успешных прохождений и {fails} отказов до сих пор. Отправьте единицы ниже в брак или на доработку, или только запишите результат."
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "Податчик приносит деталь, из ячейки ничего не выдаётся. Детали с серийными номерами и партиями нужно сканировать при поступлении."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "Контроль не пройден: прошли образцы — {passes}, не прошли — {fails}. Все единицы ({0}) будут отклонены."
@@ -3690,6 +3720,9 @@ msgstr "Контроль будет помечен как Пройдено, а �
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Контроль будет помечен как Пройдено. Его единицы переводятся в Доступно, за исключением не прошедших образец ({fails}) — они останутся отклонёнными."
+
+msgid "the job"
+msgstr "производственный заказ"
 
 msgid "The job is closed"
 msgstr "Производственный заказ закрыт"
@@ -3776,6 +3809,9 @@ msgstr "Это проверка «годен / не годен». Нажмите
 msgid "This job"
 msgstr "Этот производственный заказ"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "Этот производственный заказ его не содержит. При доставке он будет добавлен в производственный заказ как дополнительная деталь."
+
 msgid "This job does not use that part"
 msgstr "Этот производственный заказ не использует эту деталь"
 
@@ -3797,6 +3833,9 @@ msgstr "Это отмечает заявку на техобслуживание
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Эта страница не может использовать камеру. Она должна открываться по HTTPS. Выберите файл."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "Эта деталь не хранится на складе. Принесите её, затем закройте запрос."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Эта деталь была произведена на заказ. Списание может открыть заново ее маршрут для создания замены."
 
@@ -3806,8 +3845,11 @@ msgstr "Эта часть будет списана со склада. Её тр
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Это проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
 
-msgid "This request is no longer open."
-msgstr "Эта заявка больше не открыта."
+msgid "This request is no longer on the board."
+msgstr "Этого запроса больше нет на доске."
+
+msgid "This request was closed while you had it open."
+msgstr "Этот запрос закрыли, пока вы его просматривали."
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
@@ -3887,6 +3929,12 @@ msgstr "Открыть/закрыть боковую панель"
 
 msgid "Tools"
 msgstr "Инструменты"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "Инструменты и приспособления выдаются во временное пользование, а не расходуются. Принесите их из любой ячейки ниже, затем закройте запрос. В производственный заказ ничего не выдаётся."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "Инструменты и приспособления выдаются во временное пользование: податчик приносит их, и в производственный заказ ничего не выдаётся."
 
 msgid "Top to Bottom"
 msgstr "Сверху вниз"

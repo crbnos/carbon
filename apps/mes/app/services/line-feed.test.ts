@@ -23,7 +23,8 @@ const request = (id: string, createdAt: string): LineFeedRequestInput => ({
   itemId: "item_1",
   createdAt,
   note: null,
-  quantity: null
+  quantity: null,
+  delivery: "issue"
 });
 
 const shortage = (itemId: string, short: number) => ({

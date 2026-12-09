@@ -46,6 +46,10 @@ msgstr "\"{column}\" 是必需的。"
 msgid "(Inactive)"
 msgstr "（已停用）"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {再显示 # 个料箱} other {再显示 # 个料箱}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -212,6 +216,12 @@ msgstr "{hours} 小时"
 msgid "{issued} of {required}"
 msgstr "{issued} / {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "工单 {job} 中未列出 {what}。送达后，它将作为计划外物料添加到该工单。"
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "工单 {job} 生产此零件。请从生产地点取回，然后处理该请求。"
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 已就绪"
 
@@ -264,6 +274,9 @@ msgstr "{scrapped} 已报废"
 
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} 已搁置"
+
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} 提出了此需求。不会送料，该请求将从看板中移除。"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
@@ -413,8 +426,8 @@ msgstr "添加备件"
 msgid "Add stock to a bin"
 msgstr "向料箱添加库存"
 
-msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
-msgstr "将手头的库存添加到料箱，然后从该料箱配送。它会发料给提出请求的工序。"
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "请将现有库存添加到料箱中，然后从该料箱送料。"
 
 msgid "Add to bin"
 msgstr "添加到料箱"
@@ -643,6 +656,9 @@ msgstr "发料来源料箱"
 msgid "Bins"
 msgstr "料箱"
 
+msgid "Bins holding it"
+msgstr "存放该物料的料箱"
+
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
 
@@ -669,8 +685,14 @@ msgstr "配送 {0}"
 msgid "Bring {quantity}"
 msgstr "携带 {quantity}"
 
+msgid "Bring {what}"
+msgstr "取回 {what}"
+
 msgid "Bring kit"
 msgstr "配送套件"
+
+msgid "Bring only"
+msgstr "仅取回"
 
 msgid "Build kit"
 msgstr "组装套件"
@@ -972,8 +994,8 @@ msgstr "无法拍照"
 msgid "Couldn't load the details"
 msgstr "无法加载详细信息"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "清点报废数量。补料来自货架。"
+msgid "Count what is ruined, and say who brings the replacements."
+msgstr "清点报废数量，并说明由谁补充替换件。"
 
 msgid "Country code"
 msgstr "国家代码"
@@ -1051,9 +1073,8 @@ msgstr "删除工时表 (<0/>)"
 msgid "Deliver"
 msgstr "送达"
 
-#. placeholder {0}: item.readableIdWithRevision ?? item.name
-msgid "Deliver {0}"
-msgstr "发料 {0}"
+msgid "Deliver {what}"
+msgstr "送料 {what}"
 
 msgid "Delivered"
 msgstr "已发料"
@@ -1091,8 +1112,8 @@ msgstr "丢弃"
 msgid "Dismiss"
 msgstr "关闭"
 
-msgid "Dismiss request"
-msgstr "忽略申请"
+msgid "Dismiss the request for {what}"
+msgstr "忽略 {what} 的需求"
 
 msgid "Dismissed"
 msgstr "已忽略"
@@ -1279,6 +1300,9 @@ msgstr "过期于 <0/>"
 
 msgid "Expiring first"
 msgstr "即将过期优先"
+
+msgid "Extra part"
+msgstr "额外零件"
 
 msgid "Face"
 msgstr "面"
@@ -2334,8 +2358,8 @@ msgstr "备注"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "尚无失败项，因此请说明这些件被拒绝的原因。全部 {0} 件将被标记为已拒绝。"
 
-msgid "Nothing is delivered. The request leaves the board."
-msgstr "未发料。该申请将从看板移除。"
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "不会送料，该请求将从看板中移除。"
 
 msgid "Nothing matches your search."
 msgstr "没有匹配您搜索的内容。"
@@ -3108,8 +3132,11 @@ msgstr "从此批次中扫码或选择追踪实体并将其添加为样本列，
 msgid "Scan received"
 msgstr "已收到扫码"
 
-msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr "请扫码您取料的料箱，或在下方选择。物料将发给提出申请的工序。"
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "扫码选择您取料的料箱，或在下方选择。"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "扫码选择您取料的料箱，或在下方选择。该物料将发料至 {job}。"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
@@ -3681,6 +3708,9 @@ msgstr "日期在输入窗口之前。原因与条目一起保存。"
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "整个{0}批次将作为不符合规范进行拒绝——目前有{passes}个样品合格和{fails}个故障。将下面的件路由到报废或返工，或仅记录判定结果。"
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "由上料员送料，不从料箱发料。序列号零件和生产批次零件到达时请扫码入库。"
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "检验未通过：{passes} 个样本已通过，{fails} 个样本未通过。全部 {0} 件将被标记为已拒绝。"
@@ -3690,6 +3720,9 @@ msgstr "检验将标记为已通过，其件将释放为可用。"
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "检验将标记为已通过。其件将释放为可用，但未通过样本检验的 {fails} 件仍保持已拒绝状态。"
+
+msgid "the job"
+msgstr "该工单"
 
 msgid "The job is closed"
 msgstr "工单已关闭"
@@ -3776,6 +3809,9 @@ msgstr "这是合格 / 不合格检查。请按 P 或 F。"
 msgid "This job"
 msgstr "本工单"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "该工单未列出此物料。送达后，它将作为额外零件添加到该工单。"
+
 msgid "This job does not use that part"
 msgstr "此工单不使用该零件"
 
@@ -3797,6 +3833,9 @@ msgstr "这将标记维护工单为已完成。"
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "此零件不在库存中保存。请取回，然后处理该请求。"
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "此零件是按订单制造的。将其报废可重新打开其工艺路线以制造替换件。"
 
@@ -3806,8 +3845,11 @@ msgstr "此零件将从库存报废。其要求保持未结，以便您可以领
 msgid "This posts the job's time. The job can no longer change."
 msgstr "这将过账工单的时间。工单不再能更改。"
 
-msgid "This request is no longer open."
-msgstr "该请求已不再是未结状态。"
+msgid "This request is no longer on the board."
+msgstr "该请求已不在看板上。"
+
+msgid "This request was closed while you had it open."
+msgstr "您打开该请求时，它已被关闭。"
 
 msgid "This sample was removed"
 msgstr "此样本已被删除"
@@ -3887,6 +3929,12 @@ msgstr "切换侧栏"
 
 msgid "Tools"
 msgstr "工具"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "刀具和工装夹具是借用的，不会被消耗。请从以下料箱之一取回，然后处理该请求。不会向工单发料。"
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "刀具和工装夹具是借用的：由上料员送料，不会向工单发料。"
 
 msgid "Top to Bottom"
 msgstr "从上到下"

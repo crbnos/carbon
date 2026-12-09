@@ -46,6 +46,10 @@ msgstr "„{column}\" jest wymagane."
 msgid "(Inactive)"
 msgstr "(Nieaktywny)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {Pokaż # kolejny pojemnik} few {Pokaż # kolejne pojemniki} many {Pokaż # kolejnych pojemników} other {Pokaż # kolejnych pojemników}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -212,6 +216,12 @@ msgstr "{hours} godz."
 msgid "{issued} of {required}"
 msgstr "{issued} z {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "Zlecenie {job} nie zawiera pozycji {what}. Jej dostarczenie doda ją do zlecenia jako niezaplanowany materiał."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job} produkuje tę część. Przynieś ją z miejsca produkcji, a następnie rozwiąż żądanie."
+
 msgid "{kitsReady} ready"
 msgstr "Gotowe: {kitsReady}"
 
@@ -264,6 +274,9 @@ msgstr "{scrapped} zezłomowano"
 
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} jest wstrzymana"
+
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} zgłosiło zapotrzebowanie na to. Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} w zapasie, bez pojemnika"
@@ -413,8 +426,8 @@ msgstr "Dodaj część zamienną"
 msgid "Add stock to a bin"
 msgstr "Dodaj zapas do pojemnika"
 
-msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
-msgstr "Dodaj posiadany zapas do pojemnika, a następnie dostarcz go stamtąd. Zostanie wydany na operację, która o niego poprosiła."
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "Dodaj posiadany zapas do pojemnika, a następnie dostarcz go stamtąd."
 
 msgid "Add to bin"
 msgstr "Dodaj do pojemnika"
@@ -643,6 +656,9 @@ msgstr "Pojemnik, z którego dostarczyć"
 msgid "Bins"
 msgstr "Pojemniki"
 
+msgid "Bins holding it"
+msgstr "Pojemniki z tą pozycją"
+
 msgid "Blend the background into the selected items color."
 msgstr "Przenikaj tło w kolor zaznaczonych elementów."
 
@@ -669,8 +685,14 @@ msgstr "Przynieś {0}"
 msgid "Bring {quantity}"
 msgstr "Przynieś {quantity}"
 
+msgid "Bring {what}"
+msgstr "Przynieś {what}"
+
 msgid "Bring kit"
 msgstr "Przynieś zestaw"
+
+msgid "Bring only"
+msgstr "Tylko przynieś"
 
 msgid "Build kit"
 msgstr "Zmontuj zestaw"
@@ -972,8 +994,8 @@ msgstr "Nie udało się zrobić zdjęcia"
 msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Policz to, co jest zepsute. Zamienniki pochodzą z półki."
+msgid "Count what is ruined, and say who brings the replacements."
+msgstr "Policz zniszczone sztuki i wskaż, kto przywiezie zamienniki."
 
 msgid "Country code"
 msgstr "Kod kraju"
@@ -1051,9 +1073,8 @@ msgstr "Usuń kartę czasu (<0/>)"
 msgid "Deliver"
 msgstr "Dostarcz"
 
-#. placeholder {0}: item.readableIdWithRevision ?? item.name
-msgid "Deliver {0}"
-msgstr "Dostarcz {0}"
+msgid "Deliver {what}"
+msgstr "Dostarcz {what}"
 
 msgid "Delivered"
 msgstr "Dostarczono"
@@ -1091,8 +1112,8 @@ msgstr "Odrzuć"
 msgid "Dismiss"
 msgstr "Odrzuć"
 
-msgid "Dismiss request"
-msgstr "Odrzuć żądanie"
+msgid "Dismiss the request for {what}"
+msgstr "Odrzuć żądanie dotyczące: {what}"
 
 msgid "Dismissed"
 msgstr "Odrzucono"
@@ -1279,6 +1300,9 @@ msgstr "Wygasa <0/>"
 
 msgid "Expiring first"
 msgstr "Wygasające pierwsze"
+
+msgid "Extra part"
+msgstr "Dodatkowa część"
 
 msgid "Face"
 msgstr "Twarz"
@@ -2334,8 +2358,8 @@ msgstr "Notatki"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Żadna próbka nie jest jeszcze niezaliczona, więc podaj powód odrzucenia sztuk. Wszystkie {0} szt. zostaną oznaczone jako Odrzucone."
 
-msgid "Nothing is delivered. The request leaves the board."
-msgstr "Nic nie zostanie dostarczone. Żądanie znika z tablicy."
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
 
 msgid "Nothing matches your search."
 msgstr "Nic nie pasuje do wyszukiwania."
@@ -3108,8 +3132,11 @@ msgstr "Skanuj lub wybierz jednostkę śledzoną z tej partii, aby dodać ją ja
 msgid "Scan received"
 msgstr "Skan odebrany"
 
-msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr "Zeskanuj pojemnik, z którego to bierzesz, lub wybierz go poniżej. Zostanie wydany operacji, która o to poprosiła."
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "Zeskanuj pojemnik, z którego go bierzesz, lub wybierz go poniżej."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "Zeskanuj pojemnik, z którego go bierzesz, lub wybierz go poniżej. Zostanie wydane na zlecenie {job}."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Zeskanuj numery seryjne i partie produkcyjne zamienników."
@@ -3681,6 +3708,9 @@ msgstr "Data jest przed oknem wpisu. Przyczyna jest przechowywana razem z wpisem
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "Cała partia {0} będzie odrzucona jako niezgodna — {passes} próbka(e) zgodna(ych) i {fails} niepowodzenie(e) do tej pory. Kieruj sztuki poniżej do braków lub poprawki, lub zapisz wyrok tylko."
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "Podajnik go przywiezie, a z pojemnika nic nie jest wydawane. Zeskanuj części seryjne i z partii produkcyjnej, gdy dotrą."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "Kontrola niezaliczona. Zaliczone próbki: {passes}, niezaliczone: {fails}. Wszystkie {0} szt. zostaną oznaczone jako Odrzucone."
@@ -3690,6 +3720,9 @@ msgstr "Kontrola zostanie oznaczona jako Zaliczona, a jej sztuki zostaną oznacz
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Kontrola zostanie oznaczona jako Zaliczona. Jej sztuki zostaną oznaczone jako Dostępne, z wyjątkiem tych, które nie zaliczyły próbki ({fails}) — te pozostaną Odrzucone."
+
+msgid "the job"
+msgstr "zlecenie"
 
 msgid "The job is closed"
 msgstr "Zlecenie jest zamknięte"
@@ -3776,6 +3809,9 @@ msgstr "To jest kontrola zgodny / niezgodny. Naciśnij P lub F."
 msgid "This job"
 msgstr "To zlecenie"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "To zlecenie nie zawiera tej pozycji. Po dostarczeniu zostanie dodana do zlecenia jako dodatkowa część."
+
 msgid "This job does not use that part"
 msgstr "To zlecenie produkcyjne nie używa tej części"
 
@@ -3797,6 +3833,9 @@ msgstr "To oznacza Zlecenie utrzymania ruchu jako zakończone."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Ta strona nie może używać kamery. Musi być udostępniana przez HTTPS. Zamiast tego wybierz plik."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "Tej części nie utrzymuje się w zapasie. Przynieś ją, a następnie rozwiąż żądanie."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Ta część została wyprodukowana na zamówienie. Jej skierowanie do braku może ponownie otworzyć jej marszrutę, aby stworzyć zamiennik."
 
@@ -3806,8 +3845,11 @@ msgstr "Ta część będzie skierowana do braku ze zapasów. Jej wymaganie pozos
 msgid "This posts the job's time. The job can no longer change."
 msgstr "To zaksięguje czas zlecenia. Zlecenie nie może się już zmienić."
 
-msgid "This request is no longer open."
-msgstr "To zapotrzebowanie nie jest już otwarte."
+msgid "This request is no longer on the board."
+msgstr "To żądanie nie jest już na tablicy."
+
+msgid "This request was closed while you had it open."
+msgstr "To żądanie zostało zamknięte, gdy było otwarte."
 
 msgid "This sample was removed"
 msgstr "Ta próbka została usunięta"
@@ -3887,6 +3929,12 @@ msgstr "Przełącz pasek boczny"
 
 msgid "Tools"
 msgstr "Narzędzia"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "Narzędzia i przyrządy obróbkowe są wypożyczane, a nie zużywane. Przynieś je z jednego z tych pojemników, a następnie rozwiąż żądanie. Nic nie zostanie wydane na zlecenie."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "Narzędzia i przyrządy obróbkowe są wypożyczane: podajnik je przywiezie, a na zlecenie nic nie zostanie wydane."
 
 msgid "Top to Bottom"
 msgstr "Od góry do dołu"

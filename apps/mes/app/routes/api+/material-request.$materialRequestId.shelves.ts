@@ -7,7 +7,7 @@ import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
-  getOpenMaterialRequest,
+  getMaterialRequestForDelivery,
   getStockShelves
 } from "#/services/material-request.service";
 
@@ -26,11 +26,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { materialRequestId } = params;
   if (!materialRequestId) return data(NONE, 400);
 
-  const open = await getOpenMaterialRequest(client, {
+  const open = await getMaterialRequestForDelivery(client, {
     companyId,
     materialRequestId
   });
-  const itemId = open.data?.item?.id;
+  const itemId = open.data?.status === "Open" ? open.data.item?.id : null;
   if (open.error || !open.data || !itemId) {
     if (open.error) {
       logger.error("Failed to load the material request", {
@@ -45,7 +45,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const shelves = await getStockShelves(client, {
     companyId,
     locationId: open.data.locationId,
-    itemId
+    itemId,
+    search: new URL(request.url).searchParams.get("search") ?? undefined
   });
   if (shelves.error) {
     logger.error("Failed to load the bins to stock", {

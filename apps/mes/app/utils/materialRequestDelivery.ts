@@ -45,3 +45,23 @@ export function deliveryDefaults<B extends Bin>(args: {
     quantity: bin ? round(Math.min(asked, bin.quantity)) : asked
   };
 }
+
+/**
+ * The bins a delivery lists: the fullest `limit` of them, and the chosen one
+ * wherever it falls, so a bin picked by a scan is in sight. `hidden` counts
+ * the rest; a `limit` of null lists every bin.
+ */
+export function listedBins<B extends Bin>(args: {
+  bins: readonly B[];
+  chosenBinId: string | null;
+  limit: number | null;
+}): { bins: B[]; hidden: number } {
+  if (args.limit === null || args.bins.length <= args.limit) {
+    return { bins: [...args.bins], hidden: 0 };
+  }
+  const listed = args.bins.filter(
+    (bin, index) =>
+      index < args.limit! || bin.storageUnitId === args.chosenBinId
+  );
+  return { bins: listed, hidden: args.bins.length - listed.length };
+}

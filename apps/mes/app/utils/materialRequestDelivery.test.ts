@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { deliveryDefaults, matchScannedBin } from "./materialRequestDelivery";
+import {
+  deliveryDefaults,
+  listedBins,
+  matchScannedBin
+} from "./materialRequestDelivery";
 
 const shelf = { storageUnitId: "su-1", storageUnitName: "A-03", quantity: 12 };
 const rack = { storageUnitId: "su-2", storageUnitName: "Rack B", quantity: 3 };
@@ -50,5 +54,40 @@ describe("deliveryDefaults", () => {
     expect(
       deliveryDefaults({ bins: [shelf], chosenBinId: null, requested: null })
     ).toEqual({ bin: shelf, quantity: 1 });
+  });
+});
+
+describe("listedBins", () => {
+  const many = ["A", "B", "C", "D", "E", "F", "G"].map((name, i) => ({
+    storageUnitId: `su_${name}`,
+    storageUnitName: name,
+    quantity: 10 - i
+  }));
+  const names = (bins: { storageUnitName: string }[]) =>
+    bins.map((bin) => bin.storageUnitName);
+
+  it("lists the fullest bins and counts the rest", () => {
+    const listed = listedBins({ bins: many, chosenBinId: null, limit: 4 });
+    expect({ ...listed, bins: names(listed.bins) }).toEqual({
+      bins: ["A", "B", "C", "D"],
+      hidden: 3
+    });
+  });
+
+  // A scan can choose any bin that holds the part; the feeder sees it chosen.
+  it("keeps a chosen bin from past the limit in sight", () => {
+    const listed = listedBins({ bins: many, chosenBinId: "su_G", limit: 4 });
+    expect({ ...listed, bins: names(listed.bins) }).toEqual({
+      bins: ["A", "B", "C", "D", "G"],
+      hidden: 2
+    });
+  });
+
+  it("lists every bin when asked to", () => {
+    const listed = listedBins({ bins: many, chosenBinId: null, limit: null });
+    expect({ ...listed, bins: names(listed.bins) }).toEqual({
+      bins: ["A", "B", "C", "D", "E", "F", "G"],
+      hidden: 0
+    });
   });
 });

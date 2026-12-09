@@ -35,8 +35,9 @@ import ItemThumbnail from "#/components/ItemThumbnail";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import {
-  ResolveMaterialRequestButton,
-  useMaterialRequestToasts
+  DeliveryBadge,
+  MaterialRequestActions,
+  ResolveMaterialRequestButton
 } from "#/components/ResolveMaterialRequestButton";
 import SearchFilter from "#/components/SearchFilter";
 import { userContext } from "#/context";
@@ -165,8 +166,14 @@ function useNeedLabels(): Record<LaneNeed, string> {
 }
 
 export default function LineFeedRoute() {
-  // The page outlives the cards of requests that close.
-  useMaterialRequestToasts();
+  return (
+    <MaterialRequestActions>
+      <LineFeedBoard />
+    </MaterialRequestActions>
+  );
+}
+
+function LineFeedBoard() {
   const {
     lanes,
     flow,
@@ -1242,10 +1249,19 @@ function StationLine({
       {row.note && (
         <p className="text-sm text-muted-foreground line-clamp-2">{row.note}</p>
       )}
-      {row.materialRequestId && (
+      {(row.delivery === "extra" || row.delivery === "bring") && (
+        <div>
+          <DeliveryBadge delivery={row.delivery} />
+        </div>
+      )}
+      {row.materialRequestId && row.delivery && (
         <ResolveMaterialRequestButton
-          materialRequestId={row.materialRequestId}
-          hasItem={!!row.itemId}
+          request={{
+            id: row.materialRequestId,
+            what: part ?? row.note ?? "",
+            station: laneName,
+            delivery: row.delivery
+          }}
         />
       )}
     </li>

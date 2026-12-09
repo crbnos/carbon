@@ -3,6 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  type MaterialRequestDelivery,
+  materialRequestDelivery
+} from "@carbon/database/material-request";
+import {
   Combobox,
   Hidden,
   Number,
@@ -11,7 +15,12 @@ import {
 } from "@carbon/form";
 import { actionOutcome, useAction, useLoaderQuery } from "@carbon/query";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
   Button,
+  ChoiceCardGroup,
   cn,
   Modal,
   ModalBody,
@@ -23,25 +32,44 @@ import {
   Spinner,
   Textarea,
   toast,
+  useDebounce,
   useKeyboardWedge,
   VStack
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import {
   LuCheck,
+  LuCircleCheck,
+  LuCircleSlash,
+  LuCircleX,
+  LuInfo,
   LuPackageCheck,
   LuPlus,
   LuScanLine,
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
+import { DateTime } from "#/components";
 import type { loader as deliveryLoader } from "#/routes/api+/material-request.$materialRequestId.delivery";
 import type { loader as shelvesLoader } from "#/routes/api+/material-request.$materialRequestId.shelves";
 import { inventoryAdjustmentValidator } from "#/services/inventory.service";
+import type {
+  MaterialRequestBin,
+  MaterialRequestForDelivery
+} from "#/services/material-request.service";
 import { materialRequestDeliveryValidator } from "#/services/models";
 import {
   deliveryDefaults,
+  listedBins,
   matchScannedBin
 } from "#/utils/materialRequestDelivery";
 import { path } from "#/utils/path";
@@ -50,8 +78,8 @@ type Result = { success: boolean; message?: string };
 
 /**
  * The fetchers a request's actions submit through. A request that closes
- * leaves the board and unmounts its card, dialog and all, before its answer
- * arrives, so the page reads the answer by key (`useMaterialRequestToasts`).
+ * leaves the board and unmounts its card before its answer arrives, so the
+ * page reads the answer by key (`useMaterialRequestToasts`).
  */
 const ACTION_KEYS = {
   deliver: "material-request-deliver",
@@ -59,12 +87,90 @@ const ACTION_KEYS = {
   dismiss: "material-request-dismiss"
 } as const;
 
+/** The bins a delivery lists before it offers the rest: two rows of the grid. */
+const BINS_LISTED = 6;
+
+const NO_BINS: MaterialRequestBin[] = [];
+
+/** The request a dialog acts on, and how the dialog names it. */
+export type MaterialRequestTarget = {
+  id: string;
+  /** What was asked for: the part number, or the note of a note-only request. */
+  what: string;
+  /** The station that asked. */
+  station: string | null;
+};
+
+type Dialog = "deliver" | "dismiss";
+
+const ActionsContext = createContext<{
+  actions: { open: (dialog: Dialog, target: MaterialRequestTarget) => void };
+} | null>(null);
+
 /**
- * Toasts the answers to a page's material request actions. Call it once in
- * each page that shows `ResolveMaterialRequestButton`: the page outlives the
- * cards whose requests close.
+ * Hosts a page's material request dialogs and toasts their answers. The
+ * dialogs live here rather than in a card: when realtime takes a request off
+ * the board while a second feeder has it open, the dialog stays and says what
+ * became of it.
  */
-export function useMaterialRequestToasts() {
+export function MaterialRequestActions({ children }: { children: ReactNode }) {
+  useMaterialRequestToasts();
+  // The target stays after a dialog closes, so it closes with its content.
+  const [target, setTarget] = useState<MaterialRequestTarget | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const value = useMemo(
+    () => ({
+      actions: {
+        open: (next: Dialog, request: MaterialRequestTarget) => {
+          setTarget(request);
+          setDialog(next);
+        }
+      }
+    }),
+    []
+  );
+  const close = () => setDialog(null);
+
+  return (
+    <ActionsContext.Provider value={value}>
+      {children}
+      {target && (
+        <>
+          <Modal
+            open={dialog === "deliver"}
+            onOpenChange={(open) => !open && close()}
+          >
+            {/* Wide on a desk, so the bins sit in a grid, not a tall column. */}
+            <ModalContent size="xlarge">
+              <DeliverBody target={target} onClose={close} />
+            </ModalContent>
+          </Modal>
+          <Modal
+            open={dialog === "dismiss"}
+            onOpenChange={(open) => !open && close()}
+          >
+            <ModalContent>
+              <DismissBody target={target} onClose={close} />
+            </ModalContent>
+          </Modal>
+        </>
+      )}
+    </ActionsContext.Provider>
+  );
+}
+
+function useMaterialRequestActions() {
+  const context = useContext(ActionsContext);
+  if (!context) {
+    throw new Error(
+      "Render material request buttons inside MaterialRequestActions"
+    );
+  }
+  return context.actions;
+}
+
+/** Toasts the answers to a page's material request actions. */
+function useMaterialRequestToasts() {
   const { t } = useLingui();
   useAnswers(ACTION_KEYS.deliver, (data, ok) =>
     ok
@@ -106,135 +212,71 @@ function useAnswers(
 }
 
 /**
- * A request's actions on the boards. A request for a part opens the delivery:
- * pick or scan the bin, confirm how many, deliver. A note-only request only
- * closes. Either can be dismissed with a reason.
+ * Says what delivering a request does to its job, where it is not simply
+ * issued: an extra part, or one the feeder only brings.
  */
-export function ResolveMaterialRequestButton({
-  materialRequestId,
-  hasItem
+export function DeliveryBadge({
+  delivery
 }: {
-  materialRequestId: string;
-  hasItem: boolean;
+  delivery: MaterialRequestDelivery;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  return (
-    <div className="flex w-full gap-2">
-      {hasItem ? (
-        <>
-          <Button
-            variant="primary"
-            size="lg"
-            leftIcon={<LuPackageCheck />}
-            className="flex-1"
-            onClick={() => setIsOpen(true)}
-          >
-            <Trans>Deliver</Trans>
-          </Button>
-          <Modal
-            open={isOpen}
-            onOpenChange={(open) => !open && setIsOpen(false)}
-          >
-            <ModalContent>
-              <DeliverBody
-                materialRequestId={materialRequestId}
-                isOpen={isOpen}
-                onClose={() => setIsOpen(false)}
-              />
-            </ModalContent>
-          </Modal>
-        </>
-      ) : (
-        <CloseRequestButton materialRequestId={materialRequestId} />
-      )}
-      <DismissRequestButton materialRequestId={materialRequestId} />
-    </div>
-  );
+  if (delivery === "extra") {
+    return (
+      <Badge variant="yellow">
+        <Trans>Extra part</Trans>
+      </Badge>
+    );
+  }
+  if (delivery === "bring") {
+    return (
+      <Badge variant="secondary">
+        <Trans>Bring only</Trans>
+      </Badge>
+    );
+  }
+  return null;
 }
 
 /**
- * Takes a request off the board without delivering anything, with the reason
- * why, as a buyer dismisses a purchase requisition.
+ * A request's actions on the boards. A request for a part opens the delivery:
+ * pick or scan the bin, confirm how many, deliver. One the feeder only brings
+ * opens the same dialog to resolve it. A note-only request only closes. Any
+ * can be dismissed with a reason. Needs `MaterialRequestActions` around it.
  */
-function DismissRequestButton({
-  materialRequestId
+export function ResolveMaterialRequestButton({
+  request
 }: {
-  materialRequestId: string;
+  request: MaterialRequestTarget & { delivery: MaterialRequestDelivery };
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const { open } = useMaterialRequestActions();
   return (
-    <>
+    <div className="flex w-full gap-2">
+      {request.delivery === "close" ? (
+        <CloseRequestButton materialRequestId={request.id} />
+      ) : (
+        <Button
+          variant="primary"
+          size="lg"
+          leftIcon={<LuPackageCheck />}
+          className="flex-1"
+          onClick={() => open("deliver", request)}
+        >
+          {request.delivery === "bring" ? (
+            <Trans>Bring</Trans>
+          ) : (
+            <Trans>Deliver</Trans>
+          )}
+        </Button>
+      )}
       <Button
         variant="secondary"
         size="lg"
         leftIcon={<LuX />}
-        onClick={() => setIsOpen(true)}
+        onClick={() => open("dismiss", request)}
       >
         <Trans>Dismiss</Trans>
       </Button>
-      <Modal open={isOpen} onOpenChange={(open) => !open && setIsOpen(false)}>
-        <ModalContent>
-          <DismissBody
-            materialRequestId={materialRequestId}
-            onClose={() => setIsOpen(false)}
-          />
-        </ModalContent>
-      </Modal>
-    </>
-  );
-}
-
-function DismissBody({
-  materialRequestId,
-  onClose
-}: {
-  materialRequestId: string;
-  onClose: () => void;
-}) {
-  const { t } = useLingui();
-  const [reason, setReason] = useState("");
-  // The page toasts the answer (`useMaterialRequestToasts`).
-  const fetcher = useAction<Result>({
-    key: ACTION_KEYS.dismiss,
-    onSuccess: (data) => data.success && onClose()
-  });
-  return (
-    <fetcher.Form
-      method="post"
-      action={path.to.lineFeedDismiss(materialRequestId)}
-    >
-      <ModalHeader>
-        <ModalTitle>
-          <Trans>Dismiss request</Trans>
-        </ModalTitle>
-        <ModalDescription>
-          <Trans>Nothing is delivered. The request leaves the board.</Trans>
-        </ModalDescription>
-      </ModalHeader>
-      <ModalBody>
-        <Textarea
-          name="reason"
-          aria-label={t`Reason`}
-          value={reason}
-          placeholder={t`Why isn't this needed? Not needed any more, a duplicate…`}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          <Trans>Cancel</Trans>
-        </Button>
-        <Button
-          type="submit"
-          variant="destructive"
-          size="lg"
-          isLoading={fetcher.isPending}
-          isDisabled={fetcher.isPending || reason.trim() === ""}
-        >
-          <Trans>Dismiss</Trans>
-        </Button>
-      </ModalFooter>
-    </fetcher.Form>
+    </div>
   );
 }
 
@@ -254,7 +296,7 @@ function CloseRequestButton({
     <fetcher.Form method="post" action={action} className="flex-1">
       <Button
         type="submit"
-        variant="secondary"
+        variant="primary"
         size="lg"
         leftIcon={<LuCheck />}
         isLoading={isPending}
@@ -267,35 +309,149 @@ function CloseRequestButton({
   );
 }
 
-function DeliverBody({
-  materialRequestId,
-  isOpen,
+/**
+ * The request a dialog shows, read when it opens and again whenever the
+ * request changes, and whether someone else closed it meanwhile. A request
+ * this dialog is settling reads closed before its own answer lands, so
+ * `settling` holds that off.
+ */
+function useDialogRequest(materialRequestId: string, settling: boolean) {
+  const query = useLoaderQuery<typeof deliveryLoader>(
+    path.to.api.materialRequestDelivery(materialRequestId)
+  );
+  const request = query.data?.request ?? null;
+  return {
+    query,
+    request,
+    bins: query.data?.bins ?? NO_BINS,
+    closedElsewhere: !!request && request.status !== "Open" && !settling
+  };
+}
+
+/** Is a keyed fetcher submitting to this action now? */
+function useSubmittingTo(key: string, action: string) {
+  const fetcher = useFetcher<Result>({ key });
+  return fetcher.state !== "idle" && fetcher.formAction === action;
+}
+
+function DismissBody({
+  target,
   onClose
 }: {
-  materialRequestId: string;
-  isOpen: boolean;
+  target: MaterialRequestTarget;
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  // Read when the delivery opens, so the bins show their stock now.
-  const query = useLoaderQuery<typeof deliveryLoader>(
-    isOpen ? path.to.api.materialRequestDelivery(materialRequestId) : null
+  const [reason, setReason] = useState("");
+  const action = path.to.lineFeedDismiss(target.id);
+  // The page toasts the answer (`useMaterialRequestToasts`).
+  const fetcher = useAction<Result>({
+    key: ACTION_KEYS.dismiss,
+    onSuccess: (data) => data.success && onClose()
+  });
+  const { request, closedElsewhere } = useDialogRequest(
+    target.id,
+    fetcher.isPending && fetcher.formAction === action
   );
-  const request = query.data?.request ?? null;
-  const bins = query.data?.bins ?? [];
-  const isTracked =
-    !!request?.item && request.item.itemTrackingType !== "Inventory";
+  const { what, station } = target;
+
+  return (
+    <fetcher.Form method="post" action={action}>
+      <ModalHeader>
+        <ModalTitle>{t`Dismiss the request for ${what}`}</ModalTitle>
+        <ModalDescription>
+          {station ? (
+            <Trans>
+              {station} asked for it. Nothing is delivered, and the request
+              leaves the board.
+            </Trans>
+          ) : (
+            <Trans>
+              Nothing is delivered, and the request leaves the board.
+            </Trans>
+          )}
+        </ModalDescription>
+      </ModalHeader>
+      <ModalBody>
+        {closedElsewhere && request ? (
+          <ClosedMeanwhile request={request} />
+        ) : (
+          <Textarea
+            name="reason"
+            aria-label={t`Reason`}
+            value={reason}
+            placeholder={t`Why isn't this needed? Not needed any more, a duplicate…`}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        )}
+      </ModalBody>
+      <ModalFooter>
+        {closedElsewhere ? (
+          <Button size="lg" onClick={onClose}>
+            <Trans>Close</Trans>
+          </Button>
+        ) : (
+          <>
+            <Button variant="secondary" size="lg" onClick={onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              size="lg"
+              isLoading={fetcher.isPending}
+              isDisabled={fetcher.isPending || reason.trim() === ""}
+            >
+              <Trans>Dismiss</Trans>
+            </Button>
+          </>
+        )}
+      </ModalFooter>
+    </fetcher.Form>
+  );
+}
+
+function DeliverBody({
+  target,
+  onClose
+}: {
+  target: MaterialRequestTarget;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const resolveAction = path.to.lineFeedResolve(target.id);
+  // The page toasts the answer (`useMaterialRequestToasts`).
+  const fetcher = useAction<Result>({
+    key: ACTION_KEYS.deliver,
+    onSuccess: (data) => data.success && onClose()
+  });
+  const isClosingHere = useSubmittingTo(ACTION_KEYS.close, resolveAction);
+  const { query, request, bins, closedElsewhere } = useDialogRequest(
+    target.id,
+    (fetcher.isPending && fetcher.formAction === resolveAction) || isClosingHere
+  );
+  const delivery = request
+    ? materialRequestDelivery({ item: request.item, line: request.jobMaterial })
+    : null;
+  // Issued or added as an extra, the part is drawn from a bin.
+  const draws = delivery === "issue" || delivery === "extra";
 
   // Only what the feeder did is state; the rest is derived from the read.
   const [chosenBinId, setChosenBinId] = useState<string | null>(null);
   const [typedQuantity, setTypedQuantity] = useState<number | null>(null);
   const [isAddingStock, setIsAddingStock] = useState(false);
+  const [showAllBins, setShowAllBins] = useState(false);
   const { bin, quantity: suggested } = deliveryDefaults({
     bins,
     chosenBinId,
     requested: request?.quantity ?? null
   });
   const quantity = typedQuantity ?? suggested;
+  const listed = listedBins({
+    bins,
+    chosenBinId: bin?.storageUnitId ?? null,
+    limit: showAllBins ? null : BINS_LISTED
+  });
   // A quantity typed for one bin may be more than the next one holds.
   const chooseBin = (storageUnitId: string) => {
     setChosenBinId(storageUnitId);
@@ -303,7 +459,7 @@ function DeliverBody({
   };
 
   useKeyboardWedge({
-    active: isOpen && !isTracked && !isAddingStock && bins.length > 0,
+    active: draws && !closedElsewhere && !isAddingStock && bins.length > 0,
     inTextFields: true,
     test: (input) => matchScannedBin(bins, input) !== null,
     callback: (input) => {
@@ -313,43 +469,29 @@ function DeliverBody({
     onUnrecognized: () => toast.error(t`That bin does not hold this part`)
   });
 
-  // The page toasts the answer (`useMaterialRequestToasts`).
-  const fetcher = useAction<Result>({
-    key: ACTION_KEYS.deliver,
-    onSuccess: (data) => data.success && onClose()
-  });
-
   const item = request?.item;
-  const unit = item?.unitOfMeasureCode;
-  const formId = `deliver-${materialRequestId}`;
-  const canStock = !!request && !!item && !isTracked;
+  const unit = item?.unitOfMeasureCode ?? "";
+  const job = request?.jobOperation?.job?.jobId ?? t`the job`;
+  const what = item?.readableIdWithRevision ?? target.what;
+  const formId = `deliver-${target.id}`;
+  const isOpen = !!request && !closedElsewhere;
 
   return (
     <>
       <ModalHeader>
         <ModalTitle>
-          {item
-            ? t`Deliver ${item.readableIdWithRevision ?? item.name}`
-            : t`Deliver`}
+          {delivery === "bring" ? t`Bring ${what}` : t`Deliver ${what}`}
         </ModalTitle>
-        <ModalDescription>
-          {isTracked ? (
-            <Trans>
-              Serial and batch parts are scanned in at the station. Bring it
-              from one of these bins, then resolve the request.
-            </Trans>
-          ) : request && bins.length === 0 ? (
-            <Trans>
-              Add the stock you have to a bin, then deliver it from there. It is
-              issued to the operation that asked for it.
-            </Trans>
-          ) : (
-            <Trans>
-              Scan the bin you take it from, or choose it below. It is issued to
-              the operation that asked for it.
-            </Trans>
-          )}
-        </ModalDescription>
+        {isOpen && delivery && (
+          <ModalDescription>
+            <DeliveryInstructions
+              delivery={delivery}
+              request={request}
+              hasBins={bins.length > 0}
+              job={job}
+            />
+          </ModalDescription>
+        )}
       </ModalHeader>
       <ModalBody>
         <VStack spacing={4}>
@@ -363,138 +505,323 @@ function DeliverBody({
             </p>
           ) : !request ? (
             <p className="text-sm text-muted-foreground">
-              <Trans>This request is no longer open.</Trans>
+              <Trans>This request is no longer on the board.</Trans>
             </p>
-          ) : bins.length === 0 ? (
-            <p className="text-sm text-destructive">
-              <Trans>No bin at this location holds this part.</Trans>
-            </p>
+          ) : closedElsewhere ? (
+            <ClosedMeanwhile request={request} />
           ) : (
-            <div
-              role="radiogroup"
-              aria-label={t`Bin to deliver from`}
-              className="flex w-full flex-col gap-2"
-            >
-              {bins.map((option) => {
-                const isSelected =
-                  !isTracked && bin?.storageUnitId === option.storageUnitId;
-                return (
-                  <button
-                    key={option.storageUnitId}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    disabled={isTracked}
-                    onClick={() => chooseBin(option.storageUnitId)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-lg border p-3 text-left",
-                      isSelected ? "border-primary bg-accent" : "border-border"
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate text-base/6 font-medium">
-                      {option.storageUnitName}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-sm text-muted-foreground">
-                      {option.quantity} {unit}
-                    </span>
-                    <LuCheck
-                      aria-hidden
-                      className={cn(
-                        "size-5 shrink-0",
-                        !isSelected && "invisible"
-                      )}
+            <>
+              {delivery === "extra" && (
+                <Alert>
+                  <LuInfo />
+                  <AlertTitle>
+                    <Trans>Extra part</Trans>
+                  </AlertTitle>
+                  <AlertDescription>
+                    <Trans>
+                      {job} does not list {what}. Delivering it adds it to the
+                      job as an unplanned material.
+                    </Trans>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {draws && bins.length === 0 && (
+                <p className="text-sm text-destructive">
+                  <Trans>No bin at this location holds this part.</Trans>
+                </p>
+              )}
+              {draws && bins.length > 0 && (
+                <ChoiceCardGroup
+                  label={t`Bin to deliver from`}
+                  value={bin?.storageUnitId ?? ""}
+                  onChange={chooseBin}
+                  // The fullest bin, or the one chosen, is focused when the
+                  // bins arrive; arrows move between them.
+                  autoFocus
+                  direction="grid"
+                  options={listed.bins.map((option) => ({
+                    value: option.storageUnitId,
+                    title: option.storageUnitName,
+                    description: `${option.quantity} ${unit}`
+                  }))}
+                />
+              )}
+              {delivery === "bring" && bins.length > 0 && (
+                <ul
+                  aria-label={t`Bins holding it`}
+                  className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3"
+                >
+                  {listed.bins.map((option) => (
+                    <li
+                      key={option.storageUnitId}
+                      className="flex items-center gap-3 rounded-lg border p-3"
+                    >
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {option.storageUnitName}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-sm text-muted-foreground">
+                        {option.quantity} {unit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {listed.hidden > 0 && (
+                <Button variant="ghost" onClick={() => setShowAllBins(true)}>
+                  <Plural
+                    value={listed.hidden}
+                    one="Show # more bin"
+                    other="Show # more bins"
+                  />
+                </Button>
+              )}
+              {draws && bins.length > 1 && !bin && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <LuScanLine aria-hidden className="size-4" />
+                  <Trans>Scan a bin label to choose it</Trans>
+                </p>
+              )}
+              <div className="flex w-full flex-col gap-4 md:flex-row md:items-end">
+                <ValidatedForm
+                  id={formId}
+                  method="post"
+                  action={resolveAction}
+                  validator={materialRequestDeliveryValidator}
+                  fetcher={fetcher}
+                  // Hidden, it still submits its bin through the footer's
+                  // button; it shows once there is a quantity to confirm.
+                  className={cn(
+                    "w-full md:flex-1",
+                    !(draws && bin) && "hidden"
+                  )}
+                >
+                  {draws && (
+                    <Hidden
+                      name="storageUnitId"
+                      value={bin?.storageUnitId ?? ""}
                     />
-                  </button>
-                );
-              })}
-            </div>
+                  )}
+                  {draws && bin && (
+                    <NumberControlled
+                      name="quantity"
+                      label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
+                      value={quantity}
+                      onChange={setTypedQuantity}
+                      minValue={0}
+                      maxValue={bin.quantity}
+                      // Optional in the validator only because closing without
+                      // a bin sends none; a delivery needs it.
+                      isOptional={false}
+                      size="lg"
+                    />
+                  )}
+                </ValidatedForm>
+                {draws && item && !isAddingStock && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    leftIcon={<LuPlus />}
+                    className="md:shrink-0"
+                    onClick={() => setIsAddingStock(true)}
+                  >
+                    <Trans>Add stock to a bin</Trans>
+                  </Button>
+                )}
+              </div>
+              {draws && item && isAddingStock && (
+                <AddStock
+                  materialRequestId={target.id}
+                  itemId={item.id}
+                  locationId={request.locationId}
+                  unit={unit || null}
+                  requested={request.quantity ?? null}
+                  onAdded={(storageUnitId) => {
+                    setIsAddingStock(false);
+                    chooseBin(storageUnitId);
+                  }}
+                  onCancel={() => setIsAddingStock(false)}
+                />
+              )}
+            </>
           )}
-          {!isTracked && bins.length > 1 && !bin && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <LuScanLine aria-hidden className="size-4" />
-              <Trans>Scan a bin label to choose it</Trans>
-            </p>
-          )}
-          <ValidatedForm
-            id={formId}
-            method="post"
-            action={path.to.lineFeedResolve(materialRequestId)}
-            validator={materialRequestDeliveryValidator}
-            fetcher={fetcher}
-            className="w-full"
-          >
-            {!isTracked && (
-              <Hidden name="storageUnitId" value={bin?.storageUnitId ?? ""} />
-            )}
-            {!isTracked && bin && (
-              <NumberControlled
-                name="quantity"
-                label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
-                value={quantity}
-                onChange={setTypedQuantity}
-                minValue={0}
-                maxValue={bin.quantity}
-                // Optional in the validator only because closing without a
-                // bin sends none; a delivery needs it.
-                isOptional={false}
-                size="lg"
-              />
-            )}
-          </ValidatedForm>
-          {canStock &&
-            (isAddingStock ? (
-              <AddStock
-                materialRequestId={materialRequestId}
-                itemId={item.id}
-                locationId={request.locationId}
-                unit={unit ?? null}
-                requested={request.quantity ?? null}
-                onAdded={(storageUnitId) => {
-                  setIsAddingStock(false);
-                  chooseBin(storageUnitId);
-                }}
-                onCancel={() => setIsAddingStock(false)}
-              />
-            ) : (
-              <Button
-                variant="ghost"
-                leftIcon={<LuPlus />}
-                onClick={() => setIsAddingStock(true)}
-              >
-                <Trans>Add stock to a bin</Trans>
-              </Button>
-            ))}
         </VStack>
       </ModalBody>
-      {/* Three actions do not fit one phone row: the sheet wraps, and closing
-          without delivering takes a row of its own above Cancel and Deliver. */}
-      <ModalFooter className="max-md:flex-wrap">
-        {canStock && (
-          <CloseWithoutDelivering
-            materialRequestId={materialRequestId}
-            isDisabled={fetcher.isPending}
-            onClosed={onClose}
+      {isOpen ? (
+        // Three actions do not fit one phone row: the sheet wraps, and closing
+        // without delivering takes a row of its own above Cancel and Deliver.
+        <ModalFooter className="max-md:flex-wrap">
+          {draws && (
+            <CloseWithoutDelivering
+              materialRequestId={target.id}
+              isDisabled={fetcher.isPending}
+              onClosed={onClose}
+            />
+          )}
+          <Button variant="secondary" size="lg" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            size="lg"
+            isLoading={fetcher.isPending}
+            isDisabled={
+              fetcher.isPending ||
+              isAddingStock ||
+              (draws && (!bin || !(quantity > 0)))
+            }
+          >
+            {draws ? <Trans>Deliver</Trans> : <Trans>Resolve</Trans>}
+          </Button>
+        </ModalFooter>
+      ) : (
+        <ModalFooter>
+          <Button size="lg" onClick={onClose}>
+            <Trans>Close</Trans>
+          </Button>
+        </ModalFooter>
+      )}
+    </>
+  );
+}
+
+/** What the feeder does, and what it does to the job. */
+function DeliveryInstructions({
+  delivery,
+  request,
+  hasBins,
+  job
+}: {
+  delivery: MaterialRequestDelivery;
+  request: MaterialRequestForDelivery;
+  hasBins: boolean;
+  job: string;
+}) {
+  if (delivery === "bring") {
+    const item = request.item;
+    if (item?.itemTrackingType === "Non-Inventory") {
+      return (
+        <Trans>
+          This part is not kept in stock. Bring it, then resolve the request.
+        </Trans>
+      );
+    }
+    if (item && item.itemTrackingType !== "Inventory") {
+      return (
+        <Trans>
+          Serial and batch parts are scanned in at the station. Bring it from
+          one of these bins, then resolve the request.
+        </Trans>
+      );
+    }
+    if (item?.type === "Tool" || item?.type === "Fixture") {
+      return (
+        <Trans>
+          Tools and fixtures are lent, not used up. Bring it from one of these
+          bins, then resolve the request. Nothing is issued to the job.
+        </Trans>
+      );
+    }
+    return (
+      <Trans>
+        {job} makes this part. Bring it from where it is made, then resolve the
+        request.
+      </Trans>
+    );
+  }
+  if (!hasBins) {
+    return (
+      <Trans>
+        Add the stock you have to a bin, then deliver it from there.
+      </Trans>
+    );
+  }
+  return delivery === "issue" ? (
+    <Trans>
+      Scan the bin you take it from, or choose it below. It is issued to {job}.
+    </Trans>
+  ) : (
+    <Trans>Scan the bin you take it from, or choose it below.</Trans>
+  );
+}
+
+/** What another feeder or the requester did while this dialog was open. */
+function ClosedMeanwhile({ request }: { request: MaterialRequestForDelivery }) {
+  return (
+    <VStack spacing={3} className="w-full">
+      <p className="text-sm text-muted-foreground">
+        <Trans>This request was closed while you had it open.</Trans>
+      </p>
+      <RequestOutcome request={request} />
+    </VStack>
+  );
+}
+
+/** A closed request's outcome, as a history card and a dialog show it. */
+export type ClosedRequestFields = Pick<
+  MaterialRequestForDelivery,
+  "status" | "deliveredQuantity" | "dismissedReason" | "updatedAt"
+> & {
+  item: { unitOfMeasureCode: string | null } | null;
+  storageUnit: { name: string } | null;
+  closedBy: { fullName: string | null } | null;
+};
+
+/** What became of a closed request, who closed it and when. */
+export function RequestOutcome({ request }: { request: ClosedRequestFields }) {
+  const unit = request.item?.unitOfMeasureCode;
+  const delivered = request.deliveredQuantity;
+  const bin = request.storageUnit?.name;
+  const closedBy = request.closedBy?.fullName;
+
+  return (
+    <div className="flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-sm">
+      <span className="flex items-start gap-2 font-medium">
+        {request.status === "Resolved" ? (
+          <LuCircleCheck
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-emerald-600"
+          />
+        ) : request.status === "Dismissed" ? (
+          <LuCircleX
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-red-600"
+          />
+        ) : (
+          <LuCircleSlash
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           />
         )}
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          <Trans>Cancel</Trans>
-        </Button>
-        <Button
-          type="submit"
-          form={formId}
-          size="lg"
-          isLoading={fetcher.isPending}
-          isDisabled={
-            fetcher.isPending ||
-            isAddingStock ||
-            !request ||
-            (!isTracked && (!bin || !(quantity > 0)))
-          }
-        >
-          {isTracked ? <Trans>Resolve</Trans> : <Trans>Deliver</Trans>}
-        </Button>
-      </ModalFooter>
-    </>
+        <span className="min-w-0 whitespace-pre-wrap">
+          {request.status === "Resolved" ? (
+            delivered != null ? (
+              bin ? (
+                <Trans>
+                  Delivered {delivered} {unit} from {bin}
+                </Trans>
+              ) : (
+                <Trans>
+                  Delivered {delivered} {unit}
+                </Trans>
+              )
+            ) : (
+              <Trans>Closed without delivering</Trans>
+            )
+          ) : request.status === "Dismissed" ? (
+            request.dismissedReason
+          ) : (
+            <Trans>Cancelled by the requester</Trans>
+          )}
+        </span>
+      </span>
+      <span className="pl-6 text-muted-foreground">
+        {closedBy && <>{closedBy} · </>}
+        {request.updatedAt && (
+          <DateTime value={request.updatedAt} variant="relative" />
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -539,6 +866,7 @@ function CloseWithoutDelivering({
  * Books stock of the request's part into a bin at its location (a transfer
  * that arrived, a count that was wrong), so it can be delivered from there.
  * Posts the MES inventory adjustment; the delivery's bins read again after it.
+ * The bins are searched on the server, so a site with many finds any of them.
  */
 function AddStock({
   materialRequestId,
@@ -558,19 +886,26 @@ function AddStock({
   onCancel: () => void;
 }) {
   const { t } = useLingui();
+  const [search, setSearch] = useState("");
+  const onSearch = useDebounce(setSearch, 300);
   const query = useLoaderQuery<typeof shelvesLoader>(
-    path.to.api.materialRequestShelves(materialRequestId)
+    path.to.api.materialRequestShelves(materialRequestId, search),
+    { keepPreviousData: true }
   );
-  const options = useMemo(
-    () =>
-      (query.data?.shelves ?? []).map((shelf) => ({
-        value: shelf.id,
-        label: shelf.name
-      })),
-    [query.data?.shelves]
+  // The bin the feeder picked, kept by name: a later search may not list it.
+  const [chosen, setChosen] = useState<{ value: string; label: string } | null>(
+    null
   );
-  const [chosenShelfId, setChosenShelfId] = useState<string | null>(null);
-  const shelfId = chosenShelfId ?? query.data?.defaultStorageUnitId ?? null;
+  const options = useMemo(() => {
+    const found = (query.data?.shelves ?? []).map((shelf) => ({
+      value: shelf.id,
+      label: shelf.name
+    }));
+    return chosen && !found.some((option) => option.value === chosen.value)
+      ? [chosen, ...found]
+      : found;
+  }, [query.data?.shelves, chosen]);
+  const shelfId = chosen?.value ?? query.data?.defaultStorageUnitId ?? null;
 
   const fetcher = useAction<Result>({
     onSuccess: (data) => {
@@ -618,8 +953,20 @@ function AddStock({
             label={t`Bin`}
             options={options}
             value={shelfId ?? ""}
-            onChange={(value) => setChosenShelfId(value?.value ?? null)}
-            isLoading={query.isLoading}
+            onChange={(value) =>
+              setChosen(
+                value
+                  ? {
+                      value: value.value,
+                      label:
+                        options.find((option) => option.value === value.value)
+                          ?.label ?? value.value
+                    }
+                  : null
+              )
+            }
+            onSearchChange={onSearch}
+            isLoading={query.isFetching}
             // The adjustment takes no bin elsewhere; stock to deliver needs one.
             isOptional={false}
           />

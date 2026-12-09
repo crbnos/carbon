@@ -346,26 +346,132 @@ describe("material request delivery", () => {
   });
 
   // The bin is checked for the part asked for, so the draw must be that part.
-  test.for([
-    ["is made to order", () => ({ methodType: "Make to Order" as const })],
-    ["now names another part", () => ({ itemId: boltId })]
-  ] as const)(
-    "a request whose job line %s is delivered as an unplanned part from the bin",
-    async ([line, change]) => {
-      const job = await issuedJob(line.replaceAll(" ", "-"));
-      const requestId = await scrapTwo(job);
-      await f.db
-        .updateTable("jobMaterial")
-        .set(change())
-        .where("id", "=", job.materialId)
-        .where("companyId", "=", f.companyId)
-        .execute();
-      const before = await onShelf();
+  test("a request whose job line now names another part is delivered as an extra part from the bin", async () => {
+    const job = await issuedJob("another-part");
+    const requestId = await scrapTwo(job);
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ itemId: boltId })
+      .where("id", "=", job.materialId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const before = await onShelf();
 
-      expect((await deliver(requestId, shelfId, 2)).error).toBeNull();
+    expect((await deliver(requestId, shelfId, 2)).error).toBeNull();
 
-      expect(await onShelf()).toBe(before - 2);
-      expect(await issued(job.materialId)).toBe(3);
-    }
-  );
+    expect(await onShelf()).toBe(before - 2);
+    expect(await issued(job.materialId)).toBe(3);
+  });
+
+  // The job makes the part, so it comes from where it is made, not a bin.
+  test("a request whose job line is made to order is brought and resolved, never drawn from a bin", async () => {
+    const job = await issuedJob("made-to-order");
+    const requestId = await scrapTwo(job);
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ methodType: "Make to Order" })
+      .where("id", "=", job.materialId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const before = await onShelf();
+
+    expect((await deliver(requestId, shelfId, 2)).error?.message).toBe(
+      "The job makes this part: bring it from where it is made and resolve the request"
+    );
+    expect((await deliver(requestId)).error).toBeNull();
+
+    expect(await onShelf()).toBe(before);
+    expect(await issued(job.materialId)).toBe(3);
+  });
+
+  /** An open request on a fresh job, for `itemId` and on `jobMaterialId`. */
+  async function openRequest(
+    key: string,
+    itemId: string,
+    jobMaterialId: string | null = null
+  ) {
+    const job = await createJob(f, key);
+    const request = await f.db
+      .insertInto("materialRequest")
+      .values({
+        companyId: f.companyId,
+        locationId: f.locationId,
+        jobOperationId: job.operationId,
+        itemId,
+        jobMaterialId,
+        quantity: 1,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { job, requestId: request.id };
+  }
+
+  test("a part the job does not list is added to it as an extra line, and the answer says so", async () => {
+    const { job, requestId } = await openRequest("extra", f.partId);
+
+    const result = await deliver(requestId, shelfId, 1);
+
+    expect(result.error).toBeNull();
+    expect(result.data?.message).toBe(
+      "Delivered, and added to the job as an extra part"
+    );
+    const lines = await f.db
+      .selectFrom("jobMaterial")
+      .select(["id", "quantityIssued"])
+      .where("jobId", "=", job.jobId)
+      .where("itemId", "=", f.partId)
+      .orderBy("id")
+      .execute();
+    // The planned line keeps what it had; the extra line holds the delivery.
+    expect(
+      lines
+        .map((line) => ({
+          planned: line.id === job.materialId,
+          issued: Number(line.quantityIssued)
+        }))
+        .sort((a, b) => Number(b.planned) - Number(a.planned))
+    ).toEqual([
+      { planned: true, issued: 0 },
+      { planned: false, issued: 1 }
+    ]);
+  });
+
+  test("a tool is lent, not used up: delivering it from a bin is refused", async () => {
+    const toolId = `${f.prefix}-driver`;
+    await f.db
+      .insertInto("item")
+      .values({
+        id: toolId,
+        readableId: `${f.prefix}-DRIVER`,
+        name: "Torque driver",
+        type: "Tool",
+        itemTrackingType: "Inventory",
+        replenishmentSystem: "Buy",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    const { requestId } = await openRequest("tool", toolId);
+
+    const result = await deliver(requestId, shelfId, 1);
+
+    expect(result.error?.message).toBe(
+      "Tools and fixtures are lent, not used up: bring it and resolve the request"
+    );
+    // Brought and resolved, it moves no stock.
+    expect((await deliver(requestId)).error).toBeNull();
+  });
+
+  test("a bin that is not at the request's location is refused by where it is", async () => {
+    const { requestId } = await openRequest("elsewhere", f.partId);
+    const before = await onShelf();
+
+    const result = await deliver(requestId, `${f.prefix}-nowhere`, 1);
+
+    expect(result.error?.message).toBe(
+      "That bin is not at this request's location"
+    );
+    expect(await onShelf()).toBe(before);
+  });
 });

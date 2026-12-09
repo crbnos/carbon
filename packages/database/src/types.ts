@@ -113719,8 +113719,14 @@ export type Database = {
         }[];
       };
       get_material_request_bins: {
-        Args: { p_company_id: string; p_location_id: string };
+        Args: {
+          p_bins_per_item?: number;
+          p_company_id: string;
+          p_item_id?: string;
+          p_location_id: string;
+        };
         Returns: {
+          binCount: number;
           itemId: string;
           quantity: number;
           storageUnitId: string;

@@ -134476,6 +134476,20 @@ export default {
             name: "p_location_id",
             required: true,
             type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_item_id",
+            required: false,
+            type: "string"
+          },
+          {
+            format: "integer",
+            in: "query",
+            name: "p_bins_per_item",
+            required: false,
+            type: "integer"
           }
         ],
         produces: [
@@ -134498,7 +134512,15 @@ export default {
             required: true,
             schema: {
               properties: {
+                p_bins_per_item: {
+                  format: "integer",
+                  type: "integer"
+                },
                 p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_item_id: {
                   format: "text",
                   type: "string"
                 },

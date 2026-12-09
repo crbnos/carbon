@@ -11,6 +11,54 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { materialRequestStatus } from "./lifecycle/materialRequest.ts";
 import type { Database } from "./types.ts";
 
+/**
+ * What delivering a request does to its job:
+ * - `issue`: the part is drawn from a bin and issued to the job's own line.
+ * - `extra`: the job does not list the part; it is drawn from a bin and added
+ *   to the job as an unplanned material.
+ * - `bring`: the feeder brings it and resolves the request; no stock moves.
+ *   A serial or batch part is scanned in at the station, a tool or fixture is
+ *   lent rather than used up, and a part the job makes comes from its maker.
+ * - `close`: the request names no part, so it only closes.
+ */
+export type MaterialRequestDelivery = "issue" | "extra" | "bring" | "close";
+
+type Enums = Database["public"]["Enums"];
+
+export type MaterialRequestDeliveryInput = {
+  item: {
+    id: string;
+    type: Enums["itemType"];
+    itemTrackingType: Enums["itemTrackingType"];
+  } | null;
+  /** The job material line the request names, as it is now. */
+  line: { itemId: string; methodType: Enums["methodType"] } | null;
+};
+
+/** Item types lent to a station and handed back: never issued to a job. */
+const LENT_ITEM_TYPES: ReadonlySet<Enums["itemType"]> = new Set([
+  "Tool",
+  "Fixture"
+]);
+
+/**
+ * How a request is delivered. The ERP posting refuses what it rules out, and
+ * every MES screen says what it will do, so the two cannot disagree.
+ */
+export function materialRequestDelivery({
+  item,
+  line
+}: MaterialRequestDeliveryInput): MaterialRequestDelivery {
+  if (!item) return "close";
+  if (item.itemTrackingType !== "Inventory") return "bring";
+  if (LENT_ITEM_TYPES.has(item.type)) return "bring";
+  // A line since changed to another part no longer plans this one.
+  const planned = line?.itemId === item.id ? line : null;
+  if (!planned) return "extra";
+  if (planned.methodType === "Make to Order") return "bring";
+  return "issue";
+}
+
 export async function createMaterialRequest(
   client: SupabaseClient<Database>,
   args: {

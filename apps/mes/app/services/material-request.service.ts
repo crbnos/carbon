@@ -3,18 +3,28 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { fetchAllRecords } from "@carbon/database";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const ITEM_COLUMNS = "id, readableIdWithRevision, name, thumbnailPath, type";
+const ITEM_COLUMNS =
+  "id, readableIdWithRevision, name, thumbnailPath, type, itemTrackingType, unitOfMeasureCode";
 
 /** Something an operator can ask for. */
 export type RequestableItem = Pick<
   Database["public"]["Tables"]["item"]["Row"],
-  "id" | "readableIdWithRevision" | "name" | "thumbnailPath" | "type"
+  | "id"
+  | "readableIdWithRevision"
+  | "name"
+  | "thumbnailPath"
+  | "type"
+  | "itemTrackingType"
+  | "unitOfMeasureCode"
 > & {
   /** The job's own material line for the item: a resolve issues to it. */
   jobMaterialId?: string;
+  /** How that line gets the part: a part the job makes is only brought. */
+  methodType?: Database["public"]["Enums"]["methodType"];
 };
 
 /**
@@ -28,7 +38,7 @@ export async function getJobRequestItems(
   const operation = await client
     .from("jobOperation")
     .select(
-      `jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(id, kit, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
+      `jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(id, kit, methodType, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
     )
     .eq("id", args.jobOperationId)
     .eq("companyId", args.companyId)
@@ -41,6 +51,7 @@ export async function getJobRequestItems(
       jobMaterial: {
         id: string;
         kit: boolean;
+        methodType: Database["public"]["Enums"]["methodType"];
         item: RequestableItem | null;
         kitMethods: { id: string }[];
       }[];
@@ -55,29 +66,36 @@ export async function getJobRequestItems(
   const components = kitMethodIds.length
     ? await client
         .from("jobMaterial")
-        .select(`item(${ITEM_COLUMNS})`)
+        .select(`id, methodType, item(${ITEM_COLUMNS})`)
         .in("jobMakeMethodId", kitMethodIds)
         .eq("companyId", args.companyId)
         .neq("methodType", "Make to Order")
     : { data: [], error: null };
   if (components.error) return { data: null, error: components.error.message };
 
-  // Keyed by item: a part can sit on several material lines. The first of
-  // the job's own lines is the one a resolve issues to.
+  // Keyed by item: a part can sit on several material lines. A delivery
+  // issues to the first line that lists it, the job's own before a kit's; a
+  // tool has no line, and is only brought.
   const items = new Map<string, RequestableItem>();
-  for (const { item } of [
-    ...(components.data as { item: RequestableItem | null }[]),
-    ...(own?.jobOperationTool ?? [])
-  ]) {
-    if (item) items.set(item.id, item);
-  }
-  for (const material of materials) {
-    if (material.item && !items.get(material.item.id)?.jobMaterialId) {
-      items.set(material.item.id, {
-        ...material.item,
-        jobMaterialId: material.id
+  const lines = [
+    ...materials,
+    ...(components.data as {
+      id: string;
+      methodType: Database["public"]["Enums"]["methodType"];
+      item: RequestableItem | null;
+    }[])
+  ];
+  for (const line of lines) {
+    if (line.item && !items.has(line.item.id)) {
+      items.set(line.item.id, {
+        ...line.item,
+        jobMaterialId: line.id,
+        methodType: line.methodType
       });
     }
+  }
+  for (const { item } of own?.jobOperationTool ?? []) {
+    if (item && !items.has(item.id)) items.set(item.id, item);
   }
   return { data: [...items.values()], error: null };
 }
@@ -119,7 +137,7 @@ export function getOpenMaterialRequests(
   return client
     .from("materialRequest")
     .select(
-      `id, note, quantity, createdAt, item(${ITEM_COLUMNS}, itemTrackingType, unitOfMeasureCode), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl)`
+      `id, note, quantity, createdAt, item(${ITEM_COLUMNS}), jobMaterial(itemId, methodType), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl)`
     )
     .eq("status", "Open")
     .eq("companyId", args.companyId)
@@ -151,17 +169,20 @@ export function getClosedMaterialRequests(
     >;
   }
 ) {
-  return client
-    .from("materialRequest")
-    .select(
-      `id, status, note, quantity, createdAt, updatedAt, deliveredQuantity, dismissedReason, item(${ITEM_COLUMNS}, unitOfMeasureCode), workCenter(name), jobOperation(description, job(jobId)), storageUnit(name), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl), closedBy:user!materialRequest_updatedBy_fkey(fullName)`
-    )
-    .eq("companyId", args.companyId)
-    .eq("locationId", args.locationId)
-    .eq("status", args.status)
-    .order("updatedAt", { ascending: false })
-    .order("id")
-    .limit(HISTORY_LIMIT);
+  return (
+    client
+      .from("materialRequest")
+      .select(
+        `id, status, note, quantity, createdAt, updatedAt, deliveredQuantity, dismissedReason, item(${ITEM_COLUMNS}), workCenter(name), jobOperation(description, job(jobId)), storageUnit(name), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl), closedBy:user!materialRequest_updatedBy_fkey(fullName)`
+      )
+      .eq("companyId", args.companyId)
+      .eq("locationId", args.locationId)
+      .eq("status", args.status)
+      // A row closed before updatedAt was stamped has none; it is the oldest.
+      .order("updatedAt", { ascending: false, nullsFirst: false })
+      .order("id")
+      .limit(HISTORY_LIMIT)
+  );
 }
 
 export type ClosedMaterialRequest = NonNullable<
@@ -213,68 +234,95 @@ export type MaterialRequestBin = {
   quantity: number;
 };
 
+/** An item's bins, fullest first, and how many bins hold it in all. */
+export type MaterialRequestBins = { bins: MaterialRequestBin[]; count: number };
+
+type BinRow = { itemId: string; binCount: number } & MaterialRequestBin;
+
 /**
  * The warehouse bins holding the items of a location's open requests, fullest
- * first: one read for the whole board. `itemId` narrows it to one item.
+ * first. The board passes `binsPerItem`, so a part in many bins costs it a
+ * few rows; a delivery passes `itemId` and reads every bin of that part.
+ * Paged, so neither stops at PostgREST's row cap.
  */
 export function getMaterialRequestBins(
   client: SupabaseClient<Database>,
-  args: { companyId: string; locationId: string; itemId?: string }
+  args: {
+    companyId: string;
+    locationId: string;
+    itemId?: string;
+    binsPerItem?: number;
+  }
 ) {
-  const bins = client.rpc("get_material_request_bins", {
-    p_company_id: args.companyId,
-    p_location_id: args.locationId
-  });
-  return args.itemId ? bins.eq("itemId", args.itemId) : bins;
+  return fetchAllRecords<BinRow>(() =>
+    client.rpc("get_material_request_bins", {
+      p_company_id: args.companyId,
+      p_location_id: args.locationId,
+      p_item_id: args.itemId,
+      p_bins_per_item: args.binsPerItem
+    })
+  );
 }
 
 /** Groups the bin rows by item, keeping their order. */
 export function binsByItem(
-  rows: ({ itemId: string } & MaterialRequestBin)[]
-): Record<string, MaterialRequestBin[]> {
-  const byItem: Record<string, MaterialRequestBin[]> = {};
-  for (const { itemId, storageUnitId, storageUnitName, quantity } of rows) {
-    (byItem[itemId] ??= []).push({
-      storageUnitId,
-      storageUnitName,
-      quantity: Number(quantity)
+  rows: BinRow[]
+): Record<string, MaterialRequestBins> {
+  const byItem: Record<string, MaterialRequestBins> = {};
+  for (const { itemId, binCount, ...bin } of rows) {
+    const entry = (byItem[itemId] ??= { bins: [], count: Number(binCount) });
+    entry.bins.push({
+      storageUnitId: bin.storageUnitId,
+      storageUnitName: bin.storageUnitName,
+      quantity: Number(bin.quantity)
     });
   }
   return byItem;
 }
 
 /**
- * The open request a line feeder delivers, with its item's tracking and how
- * much was asked for.
+ * The request a line feeder is delivering, whatever became of it: a second
+ * feeder's open dialog says who delivered, dismissed or cancelled it.
  */
-export function getOpenMaterialRequest(
+export function getMaterialRequestForDelivery(
   client: SupabaseClient<Database>,
   args: { companyId: string; materialRequestId: string }
 ) {
   return client
     .from("materialRequest")
     .select(
-      "id, quantity, locationId, item(id, readableIdWithRevision, name, itemTrackingType, unitOfMeasureCode)"
+      "id, status, quantity, note, locationId, deliveredQuantity, dismissedReason, updatedAt, item(id, readableIdWithRevision, name, type, itemTrackingType, unitOfMeasureCode), jobMaterial(itemId, methodType), workCenter(name), jobOperation(job(jobId)), storageUnit(name), closedBy:user!materialRequest_updatedBy_fkey(fullName)"
     )
     .eq("id", args.materialRequestId)
     .eq("companyId", args.companyId)
-    .eq("status", "Open")
     .maybeSingle();
 }
 
-/** The most bins the stock form offers; a location past it is searched by name. */
-const SHELF_LIMIT = 500;
+export type MaterialRequestForDelivery = NonNullable<
+  Awaited<ReturnType<typeof getMaterialRequestForDelivery>>["data"]
+>;
+
+/**
+ * The most bins the stock form lists at once. Past it, the feeder types and
+ * the server searches (`search`).
+ */
+const SHELF_LIMIT = 100;
 
 /**
  * Where a feeder may put stock of an item at a location before delivering it:
- * the active, nettable warehouse bins (not lineside), and the item's default
- * bin there. Read only when the feeder opens the stock form.
+ * the active, nettable warehouse bins (not lineside) whose name matches
+ * `search`, and the item's default bin there, which is always offered.
  */
 export async function getStockShelves(
   client: SupabaseClient<Database>,
-  args: { companyId: string; locationId: string; itemId: string }
+  args: {
+    companyId: string;
+    locationId: string;
+    itemId: string;
+    search?: string;
+  }
 ) {
-  const [shelves, pickMethod] = await Promise.all([
+  const warehouseBins = () =>
     client
       .from("storageUnit")
       .select("id, name")
@@ -282,10 +330,11 @@ export async function getStockShelves(
       .eq("locationId", args.locationId)
       .eq("active", true)
       .eq("effectiveNettable", true)
-      .is("workCenterId", null)
-      .order("name")
-      .order("id")
-      .limit(SHELF_LIMIT),
+      .is("workCenterId", null);
+  const term = args.search?.trim();
+  const page = warehouseBins().order("name").order("id").limit(SHELF_LIMIT);
+  const [shelves, pickMethod] = await Promise.all([
+    term ? page.or(searchFilter(["name"], term)) : page,
     client
       .from("pickMethod")
       .select("defaultStorageUnitId")
@@ -296,16 +345,24 @@ export async function getStockShelves(
   ]);
   if (shelves.error) return { data: null, error: shelves.error };
   if (pickMethod.error) return { data: null, error: pickMethod.error };
-  const defaultStorageUnitId = pickMethod.data?.defaultStorageUnitId ?? null;
+
+  const defaultId = pickMethod.data?.defaultStorageUnitId ?? null;
+  const shown = shelves.data;
+  if (!defaultId || shown.some((shelf) => shelf.id === defaultId)) {
+    return {
+      data: { shelves: shown, defaultStorageUnitId: defaultId },
+      error: null
+    };
+  }
+  // The page of names, or the search, left the default bin out. It is read on
+  // its own with the same filters, so a lineside or inactive one is not
+  // offered, and kept in the list so the preselected value has its name.
+  const defaultShelf = await warehouseBins().eq("id", defaultId).maybeSingle();
+  if (defaultShelf.error) return { data: null, error: defaultShelf.error };
   return {
     data: {
-      shelves: shelves.data,
-      // A default bin that is lineside or inactive is not offered.
-      defaultStorageUnitId: shelves.data.some(
-        (s) => s.id === defaultStorageUnitId
-      )
-        ? defaultStorageUnitId
-        : null
+      shelves: defaultShelf.data ? [defaultShelf.data, ...shown] : shown,
+      defaultStorageUnitId: defaultShelf.data?.id ?? null
     },
     error: null
   };

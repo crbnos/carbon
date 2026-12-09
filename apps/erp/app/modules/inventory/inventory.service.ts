@@ -80,6 +80,7 @@ import {
   trackedEntityStatus,
   warehouseTransferStatus
 } from "@carbon/database/lifecycle";
+import { materialRequestDelivery } from "@carbon/database/material-request";
 import {
   allocateAcrossBudgets,
   type BinStock,
@@ -32878,6 +32879,25 @@ export async function assertSerialsOffQualityHold(
  * that bin, and a bin short of it is refused: a line feeder delivering a
  * material request chose it.
  */
+/** Why a request the feeder only brings is not delivered from a bin. */
+function bringRefusal(request: {
+  itemType: Database["public"]["Enums"]["itemType"] | null;
+  itemTrackingType: Database["public"]["Enums"]["itemTrackingType"] | null;
+}): string {
+  if (request.itemTrackingType === "Non-Inventory") {
+    return "This part is not kept in stock, so it is not delivered from a bin";
+  }
+  // A serial or batch goes into a unit the operator is building, so the
+  // operator scans it in.
+  if (request.itemTrackingType !== "Inventory") {
+    return "Scan serial and batch parts in at the station";
+  }
+  if (request.itemType === "Tool" || request.itemType === "Fixture") {
+    return "Tools and fixtures are lent, not used up: bring it and resolve the request";
+  }
+  return "The job makes this part: bring it from where it is made and resolve the request";
+}
+
 async function issuePartToOperation(
   trx: Transaction<KyselyDatabase>,
   {
@@ -34741,24 +34761,24 @@ export async function issueMaterial(
               .onRef("item.id", "=", "materialRequest.itemId")
               .onRef("item.companyId", "=", "materialRequest.companyId")
           )
-          // The line a delivery issues to: only while it still takes this
-          // part from stock. A line since changed to another part, or made
-          // to order, gets it as an unplanned part, so the draw is the part
-          // the bin was checked for.
+          // The line as it is now: `materialRequestDelivery` decides whether
+          // it still plans this part.
           .leftJoin("jobMaterial", (join) =>
             join
               .onRef("jobMaterial.id", "=", "materialRequest.jobMaterialId")
               .onRef("jobMaterial.companyId", "=", "materialRequest.companyId")
-              .onRef("jobMaterial.itemId", "=", "materialRequest.itemId")
-              .on("jobMaterial.methodType", "<>", "Make to Order")
           )
           .where("materialRequest.id", "=", materialRequestId)
           .where("materialRequest.companyId", "=", companyId)
           .select([
             "materialRequest.status",
             "materialRequest.itemId",
+            "materialRequest.locationId",
             "materialRequest.jobOperationId",
-            "jobMaterial.id as issueToMaterialId",
+            "jobMaterial.id as lineId",
+            "jobMaterial.itemId as lineItemId",
+            "jobMaterial.methodType as lineMethodType",
+            "item.type as itemType",
             "item.itemTrackingType"
           ])
           .forUpdate("materialRequest")
@@ -34781,23 +34801,32 @@ export async function issueMaterial(
           );
         }
 
+        const delivery = materialRequestDelivery({
+          item:
+            request.itemId && request.itemType && request.itemTrackingType
+              ? {
+                  id: request.itemId,
+                  type: request.itemType,
+                  itemTrackingType: request.itemTrackingType
+                }
+              : null,
+          line:
+            request.lineItemId && request.lineMethodType
+              ? {
+                  itemId: request.lineItemId,
+                  methodType: request.lineMethodType
+                }
+              : null
+        });
+
         if (posting) {
-          if (!request.itemId) {
+          if (delivery === "close") {
             throw new InvalidInputError(
               "This request names no part to deliver"
             );
           }
-          // A serial or batch goes into a unit the operator is building, so
-          // the operator scans it in. A non-inventory part has no bin stock.
-          if (request.itemTrackingType === "Non-Inventory") {
-            throw new InvalidInputError(
-              "This part is not kept in stock, so it is not delivered from a bin"
-            );
-          }
-          if (request.itemTrackingType !== "Inventory") {
-            throw new InvalidInputError(
-              "Scan serial and batch parts in at the station"
-            );
+          if (delivery === "bring") {
+            throw new InvalidInputError(bringRefusal(request));
           }
           if (!quantity) {
             throw new InvalidInputError("Choose the quantity to deliver");
@@ -34807,6 +34836,20 @@ export async function issueMaterial(
               "The request has no operation to issue to"
             );
           }
+          // Checked before the draw, so a bin from elsewhere is refused by
+          // where it is rather than by an empty stock count.
+          const bin = await trx
+            .selectFrom("storageUnit")
+            .where("id", "=", storageUnitId!)
+            .where("companyId", "=", companyId)
+            .where("locationId", "=", request.locationId)
+            .select("id")
+            .executeTakeFirst();
+          if (!bin) {
+            throw new InvalidInputError(
+              "That bin is not at this request's location"
+            );
+          }
           await issuePartToOperation(trx, {
             db,
             id: request.jobOperationId,
@@ -34814,7 +34857,7 @@ export async function issueMaterial(
             userId,
             itemId: request.itemId!,
             quantity,
-            materialId: request.issueToMaterialId,
+            materialId: delivery === "issue" ? request.lineId : null,
             adjustmentType: "Negative Adjmt.",
             fromStorageUnitId: storageUnitId,
             ...posting
@@ -34845,7 +34888,11 @@ export async function issueMaterial(
         }
         return {
           success: true,
-          message: posting ? "Delivered" : "Request closed"
+          message: !posting
+            ? "Request closed"
+            : delivery === "extra"
+              ? "Delivered, and added to the job as an extra part"
+              : "Delivered"
         };
       });
     }

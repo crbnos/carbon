@@ -203,7 +203,9 @@ function ScrapPartsForm({
           <Trans>Scrap parts</Trans>
         </ModalTitle>
         <ModalDescription>
-          <Trans>Count what is ruined. Replacements come from the shelf.</Trans>
+          <Trans>
+            Count what is ruined, and say who brings the replacements.
+          </Trans>
         </ModalDescription>
       </ModalHeader>
       <ModalBody>

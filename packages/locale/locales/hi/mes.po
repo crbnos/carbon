@@ -46,6 +46,10 @@ msgstr "«{column}» आवश्यक है।"
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {# और बिन दिखाएँ} other {# और बिन दिखाएँ}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -212,6 +216,12 @@ msgstr "{hours} घंटा"
 msgid "{issued} of {required}"
 msgstr "{required} में से {issued}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job} की सूची में {what} नहीं है। इसे पहुँचाने पर यह जॉब में बिना योजना वाले आइटम के रूप में जोड़ा जाता है।"
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job} इस पार्ट का निर्माण करता है। इसे जहाँ बनता है वहाँ से लाएँ, फिर अनुरोध का निपटारा करें।"
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} तैयार"
 
@@ -264,6 +274,9 @@ msgstr "{scrapped} स्क्रैप किए गए"
 
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} होल्ड पर है"
+
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} ने इसका अनुरोध किया था। कुछ भी पहुँचाया नहीं जाता, और अनुरोध बोर्ड से हट जाता है।"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
@@ -413,8 +426,8 @@ msgstr "स्पेयर पार्ट जोड़ें"
 msgid "Add stock to a bin"
 msgstr "बिन में स्टॉक जोड़ें"
 
-msgid "Add the stock you have to a bin, then deliver it from there. It is issued to the operation that asked for it."
-msgstr "आपके पास जो स्टॉक है उसे किसी बिन में जोड़ें, फिर वहीं से डिलीवर करें। यह उस ऑपरेशन को जारी किया जाता है जिसने इसे माँगा था।"
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "जो स्टॉक आपके पास है उसे किसी बिन में जोड़ें, फिर वहीं से पहुँचाएँ।"
 
 msgid "Add to bin"
 msgstr "बिन में जोड़ें"
@@ -643,6 +656,9 @@ msgstr "वह बिन जहाँ से डिलीवर करना ह
 msgid "Bins"
 msgstr "बिन"
 
+msgid "Bins holding it"
+msgstr "इसे रखने वाले बिन"
+
 msgid "Blend the background into the selected items color."
 msgstr "पृष्ठभूमि को चयनित आइटम के रंग में मिलाएँ।"
 
@@ -669,8 +685,14 @@ msgstr "{0} लाएँ"
 msgid "Bring {quantity}"
 msgstr "{quantity} लाएँ"
 
+msgid "Bring {what}"
+msgstr "{what} लाएँ"
+
 msgid "Bring kit"
 msgstr "किट लाएँ"
+
+msgid "Bring only"
+msgstr "केवल लाएँ"
 
 msgid "Build kit"
 msgstr "किट बनाएँ"
@@ -972,8 +994,8 @@ msgstr "फ़ोटो नहीं ली जा सकी"
 msgid "Couldn't load the details"
 msgstr "विवरण लोड नहीं हो सका"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "जो खराब हो गया उसकी गिनती करें। बदली जाने वाली इकाइयाँ शेल्फ से आएँगी।"
+msgid "Count what is ruined, and say who brings the replacements."
+msgstr "जो खराब हुआ उसकी गिनती करें, और बताएँ कि बदली के पार्ट्स कौन लाएगा।"
 
 msgid "Country code"
 msgstr "देश कोड"
@@ -1051,9 +1073,8 @@ msgstr "टाइमकार्ड हटाएं (<0/>)"
 msgid "Deliver"
 msgstr "पहुँचाना"
 
-#. placeholder {0}: item.readableIdWithRevision ?? item.name
-msgid "Deliver {0}"
-msgstr "{0} डिलीवर करें"
+msgid "Deliver {what}"
+msgstr "{what} पहुँचाएँ"
 
 msgid "Delivered"
 msgstr "डिलीवर किया गया"
@@ -1091,8 +1112,8 @@ msgstr "त्यागें"
 msgid "Dismiss"
 msgstr "खारिज करें"
 
-msgid "Dismiss request"
-msgstr "अनुरोध खारिज करें"
+msgid "Dismiss the request for {what}"
+msgstr "{what} के लिए अनुरोध खारिज करें"
 
 msgid "Dismissed"
 msgstr "खारिज किया गया"
@@ -1279,6 +1300,9 @@ msgstr "समाप्त होता है <0/>"
 
 msgid "Expiring first"
 msgstr "पहले समाप्त होने वाले"
+
+msgid "Extra part"
+msgstr "अतिरिक्त पार्ट"
 
 msgid "Face"
 msgstr "फेस"
@@ -2334,8 +2358,8 @@ msgstr "नोट्स"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "अभी तक कुछ भी विफल नहीं हुआ है, इसलिए बताएँ कि इकाइयाँ अस्वीकृत क्यों हैं। सभी {0} इकाई(याँ) अस्वीकृत कर दी जाएँगी।"
 
-msgid "Nothing is delivered. The request leaves the board."
-msgstr "कुछ भी डिलीवर नहीं हुआ है। अनुरोध बोर्ड से हट जाएगा।"
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "कुछ भी पहुँचाया नहीं जाता, और अनुरोध बोर्ड से हट जाता है।"
 
 msgid "Nothing matches your search."
 msgstr "आपकी खोज से कुछ नहीं मिला।"
@@ -3108,8 +3132,11 @@ msgstr "इस लॉट से एक ट्रैक की गई इका�
 msgid "Scan received"
 msgstr "स्कैन प्राप्त हुआ"
 
-msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
-msgstr "जिस बिन से उठा रहे हैं उसे स्कैन करें, या नीचे से चुनें। यह उसी ऑपरेशन को जारी होता है जिसने इसका अनुरोध किया था।"
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें।"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें। यह {job} के लिए निकाला जाता है।"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "प्रतिस्थापन के सीरियल और बैच स्कैन करें।"
@@ -3681,6 +3708,9 @@ msgstr "तारीख प्रविष्टि विंडो से प�
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "पूरे {0} लॉट को गैर-अनुरूप के रूप में अस्वीकार कर दिया जाएगा — अब तक {passes} सैंपल किए गए उत्तीर्ण और {fails} विफलता(एं)। नीचे की इकाइयों को स्क्रैप या पुनः कार्य के लिए निर्देशित करें, या केवल निर्णय रिकॉर्ड करें।"
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "फीडर इसे लाता है, और किसी बिन से कुछ नहीं निकाला जाता। सीरियल और बैच वाले पार्ट्स आने पर उन्हें स्कैन करके दर्ज करें।"
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "निरीक्षण विफल रहा: {passes} नमूने उत्तीर्ण हुए और {fails} विफल रहे। सभी {0} इकाई(याँ) अस्वीकृत कर दी जाएँगी।"
@@ -3690,6 +3720,9 @@ msgstr "निरीक्षण को उत्तीर्ण चिह्न
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "निरीक्षण को उत्तीर्ण चिह्नित किया जाएगा। इसकी इकाइयाँ उपलब्ध कर दी जाएँगी, सिवाय उन {fails} इकाइयों के जो एक नमूने में विफल रहीं; वे अस्वीकृत रहेंगी।"
+
+msgid "the job"
+msgstr "जॉब"
 
 msgid "The job is closed"
 msgstr "जॉब बंद है"
@@ -3776,6 +3809,9 @@ msgstr "यह पास / फ़ेल जाँच है। P या F दब
 msgid "This job"
 msgstr "यह जॉब"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "इस जॉब की सूची में यह नहीं है। पहुँचाए जाने पर यह जॉब में अतिरिक्त पार्ट के रूप में जुड़ जाता है।"
+
 msgid "This job does not use that part"
 msgstr "यह जॉब उस पार्ट का उपयोग नहीं करता"
 
@@ -3797,6 +3833,9 @@ msgstr "यह रखरखाव कार्य को पूर्ण के 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए। इसके बजाय फ़ाइल चुनें।"
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "यह पार्ट स्टॉक में नहीं रखा जाता। इसे लाएँ, फिर अनुरोध का निपटारा करें।"
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "यह पार्ट ऑर्डर के अनुसार बनाया गया था। इसे स्क्रैप करने से इसकी रूटिंग को फिर से खोला जा सकता है ताकि एक रिप्लेसमेंट बनाया जा सके।"
 
@@ -3806,8 +3845,11 @@ msgstr "यह हिस्सा स्टॉक से स्क्रैप �
 msgid "This posts the job's time. The job can no longer change."
 msgstr "यह जॉब के समय को पोस्ट करता है। जॉब अब बदल नहीं सकता।"
 
-msgid "This request is no longer open."
-msgstr "यह अनुरोध अब खुला नहीं है।"
+msgid "This request is no longer on the board."
+msgstr "यह अनुरोध अब बोर्ड पर नहीं है।"
+
+msgid "This request was closed while you had it open."
+msgstr "आपके इसे खोले रखने के दौरान यह अनुरोध बंद कर दिया गया।"
 
 msgid "This sample was removed"
 msgstr "यह नमूना हटा दिया गया था"
@@ -3887,6 +3929,12 @@ msgstr "साइडबार को टॉगल करें"
 
 msgid "Tools"
 msgstr "उपकरण"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "टूल और फिक्स्चर उधार दिए जाते हैं, खत्म नहीं होते। इनमें से किसी बिन से इसे लाएँ, फिर अनुरोध का निपटारा करें। जॉब को कुछ भी नहीं निकाला जाता।"
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "टूल और फिक्स्चर उधार दिए जाते हैं: फीडर इसे लाता है, और जॉब को कुछ भी नहीं निकाला जाता।"
 
 msgid "Top to Bottom"
 msgstr "ऊपर से नीचे"

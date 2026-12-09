@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Result } from "@carbon/auth";
+import { materialRequestDelivery } from "@carbon/database/material-request";
 import {
   Hidden,
   Number,
@@ -34,7 +35,13 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { LuCheck, LuMessageSquarePlus, LuSearch, LuX } from "react-icons/lu";
+import {
+  LuCheck,
+  LuInfo,
+  LuMessageSquarePlus,
+  LuSearch,
+  LuX
+} from "react-icons/lu";
 import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type { loader as catalogLoader } from "#/routes/api+/material-request.catalog";
@@ -312,7 +319,19 @@ function RequestFields({ operationId }: { operationId: string }) {
           )}
         </div>
         {selected && (
-          <Number name="quantity" label={t`How many?`} minValue={0} size="lg" />
+          <>
+            <DeliveryHint item={selected} />
+            <Number
+              name="quantity"
+              label={
+                selected.unitOfMeasureCode
+                  ? `${t`How many?`} (${selected.unitOfMeasureCode})`
+                  : t`How many?`
+              }
+              minValue={0}
+              size="lg"
+            />
+          </>
         )}
         <TextArea
           name="note"
@@ -328,6 +347,43 @@ function RequestFields({ operationId }: { operationId: string }) {
         />
       </VStack>
     </>
+  );
+}
+
+/**
+ * What delivering the chosen item will do, where it is not simply issued to
+ * the job's line for it: the same rule the feeder's delivery follows.
+ */
+function DeliveryHint({ item }: { item: RequestableItem }) {
+  const delivery = materialRequestDelivery({
+    item,
+    line:
+      item.jobMaterialId && item.methodType
+        ? { itemId: item.id, methodType: item.methodType }
+        : null
+  });
+  if (delivery !== "extra" && delivery !== "bring") return null;
+  const lent = item.type === "Tool" || item.type === "Fixture";
+  return (
+    <p className="flex w-full items-start gap-2 text-sm text-muted-foreground">
+      <LuInfo aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {delivery === "extra" ? (
+        <Trans>
+          This job does not list it. When it is delivered, it is added to the
+          job as an extra part.
+        </Trans>
+      ) : lent ? (
+        <Trans>
+          Tools and fixtures are lent: the feeder brings it, and nothing is
+          issued to the job.
+        </Trans>
+      ) : (
+        <Trans>
+          The feeder brings it, and nothing is issued from a bin. Scan serial
+          and batch parts in when they arrive.
+        </Trans>
+      )}
+    </p>
   );
 }
 

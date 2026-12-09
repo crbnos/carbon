@@ -9,6 +9,7 @@ import {
   fetchAllRecords,
   getLocationTimeZone
 } from "@carbon/database";
+import { materialRequestDelivery } from "@carbon/database/material-request";
 import type {
   DocumentTemplate,
   DocumentTemplateType
@@ -711,7 +712,7 @@ export async function getLineFeed(
         client
           .from("materialRequest")
           .select(
-            "*, item(readableIdWithRevision), workCenter(name), jobOperation(job(jobId))"
+            "*, item(id, readableIdWithRevision, type, itemTrackingType), jobMaterial(itemId, methodType), workCenter(name), jobOperation(job(jobId))"
           )
           .eq("status", "Open")
           .eq("locationId", locationId)
@@ -787,7 +788,13 @@ export async function getLineFeed(
     lanes.error;
   if (error) return { data: null, error };
 
-  const requestRows = requests.data ?? [];
+  const requestRows = (requests.data ?? []).map((request) => ({
+    ...request,
+    delivery: materialRequestDelivery({
+      item: request.item,
+      line: request.jobMaterial
+    })
+  }));
   const shortageRows = shortages.data ?? [];
   const transferRows = transfers.data ?? [];
   const laneRows = lanes.data ?? [];

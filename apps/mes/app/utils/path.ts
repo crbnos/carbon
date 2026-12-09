@@ -42,8 +42,12 @@ export const path = {
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
       materialRequestDelivery: (materialRequestId: string) =>
         generatePath(`${api}/material-request/${materialRequestId}/delivery`),
-      materialRequestShelves: (materialRequestId: string) =>
-        generatePath(`${api}/material-request/${materialRequestId}/shelves`),
+      materialRequestShelves: (materialRequestId: string, search = "") =>
+        `${generatePath(`${api}/material-request/${materialRequestId}/shelves`)}${
+          search.trim()
+            ? `?${new URLSearchParams({ search: search.trim() })}`
+            : ""
+        }`,
       materialRequestMine: (jobOperationId: string) =>
         `${api}/material-request/mine?${new URLSearchParams({ jobOperationId })}`,
       materialRequestJobItems: (jobOperationId: string) =>
