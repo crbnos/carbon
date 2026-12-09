@@ -5,6 +5,7 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { round } from "@carbon/database/precision";
 import { createMappingService } from "@carbon/ee/accounting";
+import { rampBillMatchesInvoice } from "@carbon/ee/ramp.server";
 import { type Insertable, type Kysely, sql } from "kysely";
 import { buildRampBillPurchaseOrderLines } from "./ramp-sync-bill-po";
 
@@ -115,7 +116,13 @@ export async function stageOrResumeRampBill(
       if (
         existing.supplierId !== args.supplierId ||
         existing.currencyCode !== args.currencyCode ||
-        existing.supplierReference !== args.supplierReference
+        !rampBillMatchesInvoice(
+          {
+            supplierReference: existing.supplierReference,
+            invoiceNumber: existing.invoiceId
+          },
+          args.supplierReference
+        )
       ) {
         throw new Error(
           "Existing Ramp bill invoice identity or currency does not match"
