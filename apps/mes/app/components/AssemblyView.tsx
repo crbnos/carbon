@@ -125,6 +125,7 @@ import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
 import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
 import { SerialSelectorModal } from "#/components/JobOperation/components/SerialSelectorModal";
 import { RecordModal } from "#/components/JobOperation/components/Step";
+import { useItemScan } from "#/components/JobOperation/hooks/useItemScan";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
@@ -2103,8 +2104,9 @@ export function AssemblyView({
     onUnitRequired: askForUnit
   });
 
-  // An item sticker names a part, not a unit to fit: the operator stays here
-  // and the Issue dialog opens on the part. Each unit takes its own scan.
+  // An item sticker names a part, not a unit to fit. On an Assembly the
+  // operator stays here and the Issue dialog opens on the part: each unit
+  // takes its own scan.
   useKeyboardWedge({
     test: (input) => !!parseItemCode(input),
     callback: (input) => {
@@ -2119,7 +2121,27 @@ export function AssemblyView({
       issueModal.onOpen();
     },
     inTextFields: true,
-    active: !abilityBlocked
+    active: isAssembly && !abilityBlocked
+  });
+  // A Process operation issues a scanned part as the operation view does:
+  // straight to the job, repeated scans sent as a count, and the Issue
+  // dialog only when the server needs the operator to choose.
+  useItemScan({
+    operationId,
+    parentTrackedEntityId:
+      workEntity?.id ??
+      (navigatesByEntity ? undefined : trackedEntities[0]?.id),
+    active: !isAssembly && !abilityBlocked,
+    isDialogOpen: issueModal.isOpen,
+    onIssued: issueModal.onClose,
+    unitRequired: writesBlocked,
+    onUnitRequired: askForUnit,
+    onChoose: (materialId) => {
+      setSelectedMaterial(
+        allMaterials.find((material) => material.id === materialId) ?? null
+      );
+      issueModal.onOpen();
+    }
   });
 
   // The header's actions; the md+ header and the phone app bar share them.
