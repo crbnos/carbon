@@ -12826,31 +12826,35 @@ export async function snapshotMakeMethod(
 
 const ROOT_QUERIES: Record<
   MethodRootType,
-  (root: MethodRoot, companyId: string) => ReturnType<typeof sql>
+  (
+    ids: string[],
+    correctionId: string | undefined,
+    companyId: string
+  ) => ReturnType<typeof sql>
 > = {
   // A correction must be one of this method's.
-  make: ({ id, correctionId }, companyId) => sql`
+  make: (ids, correctionId, companyId) => sql`
     SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
       ${correctionId ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
     FROM "makeMethod" m
     ${correctionId ? sql`JOIN "methodCorrection" c ON c.id = ${correctionId} AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
-    WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
-  quote: ({ id }, companyId) => sql`
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
+  quote: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
       jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
     FROM "quoteMakeMethod" m
     JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
-    WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
-  job: ({ id }, companyId) => sql`
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
+  job: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
       jsonb_build_object('jobId', m."jobId") AS scope
     FROM "jobMakeMethod" m
     JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN job j ON j.id = m."jobId" AND j."companyId" = m."companyId"
-    WHERE m.id = ${id} AND m."companyId" = ${companyId}`
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`
 };
 
 /** A make level's rows: its correction's, or only the method's own. */
@@ -12891,17 +12895,48 @@ export async function readMethodDocument(
   root: MethodRoot,
   companyId: string
 ): Promise<MethodDocument | null> {
-  const t = METHOD_ROOT_TABLES[root.type];
-  const head = await ROOT_QUERIES[root.type](root, companyId).execute(db);
-  const rootRow = head.rows[0] as MethodDocument["root"] | undefined;
-  if (!rootRow) return null;
+  const docs = await readMethodDocuments(
+    db,
+    root.type,
+    [root.id],
+    companyId,
+    root.correctionId
+  );
+  return docs.get(root.id) ?? null;
+}
 
-  const correction = correctionFilter(root, "");
+/**
+ * Many levels of one root type, in the queries one level takes: each table is
+ * read once for every level and its rows grouped by level in memory. A
+ * level of another company is absent from the result. `recorded` and
+ * `kitContents` hold the whole batch's, keyed by row id, so a document reads
+ * only its own.
+ */
+export async function readMethodDocuments(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  ids: readonly string[],
+  companyId: string,
+  correctionId?: string
+): Promise<Map<string, MethodDocument>> {
+  const documents = new Map<string, MethodDocument>();
+  if (ids.length === 0) return documents;
+  const t = METHOD_ROOT_TABLES[type];
+  const head = await ROOT_QUERIES[type](
+    [...ids],
+    correctionId,
+    companyId
+  ).execute(db);
+  const roots = head.rows as MethodDocument["root"][];
+  if (roots.length === 0) return documents;
+  const levelIds = roots.map((row) => row.id);
+
+  const correction = correctionFilter({ type, id: "", correctionId }, "");
   const [operations, materials] = await Promise.all(
     (["operation", "material"] as const).map(async (entity) => {
       const { rows } = await sql<MethodRow>`
         SELECT * FROM ${sql.table(t.rows[entity])}
-        WHERE ${sql.ref(t.level)} = ${root.id} AND "companyId" = ${companyId} ${correction}
+        WHERE ${sql.ref(t.level)} = ANY(${levelIds}::text[]) AND "companyId" = ${companyId} ${correction}
         ORDER BY "order", id
       `.execute(db);
       return rows;
@@ -12969,41 +13004,81 @@ export async function readMethodDocument(
       toolIds,
       null
     ),
-    readKitContents(db, root.type, materials, companyId),
-    root.type === "job"
+    readKitContents(db, type, materials, companyId),
+    type === "job"
       ? readJobRecorded(db, operationIds, stepIds, materials, companyId)
       : Promise.resolve(undefined)
   ]);
 
-  return {
-    root: { ...rootRow, type: root.type, revision: Number(rootRow.revision) },
-    rows: {
-      operation: operations,
-      step: steps,
-      slide: slides,
-      parameter: parameters,
-      tool: tools,
-      material: materials
-    },
-    toolSteps: toolSteps.map((link) => ({
-      toolId: link[t.toolStep.tool] as string,
+  for (const root of roots) {
+    documents.set(root.id, {
+      root: { ...root, type, revision: Number(root.revision) },
+      rows: {
+        operation: [],
+        step: [],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: []
+      },
+      toolSteps: [],
+      materialSteps: [],
+      materialUses: [],
+      recorded,
+      kitContents
+    });
+  }
+  // Each row's level, through its parent: rows arrive in read order, so each
+  // level's arrays keep the order one level's read gives.
+  const levelOf = new Map<string, MethodDocument>();
+  const place = (
+    entity: MethodRowEntity,
+    rows: MethodRow[],
+    parentOf: (row: MethodRow) => MethodDocument | undefined
+  ) => {
+    for (const row of rows) {
+      const doc = parentOf(row);
+      if (!doc) continue;
+      doc.rows[entity].push(row);
+      levelOf.set(row.id, doc);
+    }
+  };
+  const byLevel = (row: MethodRow) => documents.get(row[t.level] as string);
+  const byParent = (column: string) => (row: MethodRow) =>
+    levelOf.get(row[column] as string);
+  place("operation", operations, byLevel);
+  place("material", materials, byLevel);
+  place("step", steps, byParent("operationId"));
+  place("parameter", parameters, byParent("operationId"));
+  place("tool", tools, byParent("operationId"));
+  place("slide", slides, byParent("stepId"));
+
+  for (const link of toolSteps) {
+    const toolId = link[t.toolStep.tool] as string;
+    levelOf.get(toolId)?.toolSteps.push({
+      toolId,
       stepId: link[t.toolStep.step] as string
-    })),
-    materialSteps: materialSteps.map((link) => ({
-      materialId: link[t.materialStep.material] as string,
+    });
+  }
+  for (const link of materialSteps) {
+    const materialId = link[t.materialStep.material] as string;
+    levelOf.get(materialId)?.materialSteps.push({
+      materialId,
       stepId: link[t.materialStep.step] as string,
       quantity: Number(link.quantity)
-    })),
-    materialUses: materialUses.map((use) => ({
+    });
+  }
+  for (const use of materialUses) {
+    const kitMaterialId = use.kitMaterialId as string;
+    levelOf.get(kitMaterialId)?.materialUses.push({
       id: use.id as string,
-      kitMaterialId: use.kitMaterialId as string,
+      kitMaterialId,
       itemId: use.itemId as string,
       stepId: use[t.materialUse.step] as string,
       quantity: Number(use.quantity)
-    })),
-    recorded,
-    kitContents
-  };
+    });
+  }
+  return documents;
 }
 
 /**
@@ -14641,6 +14716,159 @@ function mergeLinks(args: {
       changes.push({ op: "delete", entity: kind.entity, lineageId });
     }
   }
+}
+
+/**
+ * Where an open job stands against a released version:
+ * - `ready_unstarted`: the floor has recorded nothing on its method;
+ * - `ready`: the upgrade touches no recorded work;
+ * - `needs_review`: the job changed what the release changed, or the release
+ *   removes or moves recorded work;
+ * - `no_base`: the job names no released version, so there is nothing to merge from.
+ */
+export type MethodRolloutState =
+  | "ready_unstarted"
+  | "ready"
+  | "needs_review"
+  | "no_base";
+
+export type MethodRolloutJob = {
+  jobId: string;
+  readableId: string;
+  status: string;
+  jobMakeMethodId: string;
+  /** The revision an upgrade is based on. */
+  revision: number;
+  /** The released version the job was copied from; null with `no_base`. */
+  fromVersion: number | null;
+  state: MethodRolloutState;
+  changeCount: number;
+  conflicts: UpgradeConflict[];
+};
+
+/** PURE. A job's rollout state from its document and its merge. */
+export function methodRolloutState(
+  doc: MethodDocument,
+  merge: { conflicts: UpgradeConflict[] } | null
+): MethodRolloutState {
+  if (!merge) return "no_base";
+  if (merge.conflicts.length > 0) return "needs_review";
+  const recorded = doc.recorded;
+  const touched =
+    recorded !== undefined &&
+    (doc.rows.operation.some((row) =>
+      recorded.operationIdsWithEvents.has(row.id)
+    ) ||
+      doc.rows.step.some((row) => recorded.stepIdsWithRecords.has(row.id)) ||
+      doc.rows.material.some((row) => recorded.materialIssued.has(row.id)));
+  return touched ? "ready" : "ready_unstarted";
+}
+
+/**
+ * The open jobs of a released version's item that run an older version, or
+ * name none, one page at a time by job method id, each with the merge an
+ * upgrade would apply. Reads the page's methods in one batch and the
+ * snapshots once. Null when the version has no snapshot.
+ */
+export async function getMethodRollout(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  {
+    makeMethodId,
+    after,
+    limit
+  }: { makeMethodId: string; after?: string; limit: number }
+): Promise<{
+  target: { makeMethodId: string; itemId: string; version: number };
+  jobs: MethodRolloutJob[];
+  nextAfter: string | null;
+} | null> {
+  const target = await db
+    .selectFrom("methodVersionSnapshot")
+    .select(["id", "itemId", "version", "snapshot"])
+    .where("makeMethodId", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!target) return null;
+
+  const { rows } = await sql<{
+    jobMakeMethodId: string;
+    jobId: string;
+    readableId: string;
+    status: string;
+    revision: number;
+    baseSnapshotId: string | null;
+    fromVersion: number | null;
+  }>`
+    SELECT jm.id AS "jobMakeMethodId", jm."jobId", j."jobId" AS "readableId",
+      j.status::text AS status, jm.revision,
+      s.id AS "baseSnapshotId", s.version AS "fromVersion"
+    FROM "jobMakeMethod" jm
+    JOIN job j ON j.id = jm."jobId" AND j."companyId" = jm."companyId"
+    LEFT JOIN "methodVersionSnapshot" s ON s.id = jm."sourceSnapshotId"
+      AND s."companyId" = jm."companyId" AND s."itemId" = jm."itemId"
+    WHERE jm."companyId" = ${companyId} AND jm."itemId" = ${target.itemId}
+      AND jm."parentMaterialId" IS NULL
+      AND j.status::text <> ALL(${[...jobStatus.sets.locked]}::text[])
+      AND (s.id IS NULL OR s.version < ${target.version})
+      ${after ? sql`AND jm.id > ${after}` : sql``}
+    ORDER BY jm.id
+    LIMIT ${limit + 1}
+  `.execute(db);
+  const page = rows.slice(0, limit);
+  const baseIds = [...new Set(page.flatMap((row) => row.baseSnapshotId ?? []))];
+  const [bases, documents] = await Promise.all([
+    baseIds.length === 0
+      ? []
+      : db
+          .selectFrom("methodVersionSnapshot")
+          .select(["id", "snapshot"])
+          .where("id", "in", baseIds)
+          .where("companyId", "=", companyId)
+          .execute(),
+    readMethodDocuments(
+      db,
+      "job",
+      page.map((row) => row.jobMakeMethodId),
+      companyId
+    )
+  ]);
+  const baseOf = new Map(
+    bases.map((row) => [row.id, row.snapshot as MethodSnapshot])
+  );
+  const theirs = target.snapshot as MethodSnapshot;
+
+  const jobs = page.flatMap((row): MethodRolloutJob[] => {
+    const doc = documents.get(row.jobMakeMethodId);
+    if (!doc) return [];
+    const base = row.baseSnapshotId
+      ? baseOf.get(row.baseSnapshotId)
+      : undefined;
+    const merge = base ? mergeMethodUpgrade(base, theirs, doc) : null;
+    return [
+      {
+        jobId: row.jobId,
+        readableId: row.readableId,
+        status: row.status,
+        jobMakeMethodId: row.jobMakeMethodId,
+        revision: Number(row.revision),
+        fromVersion: base ? Number(row.fromVersion) : null,
+        state: methodRolloutState(doc, merge),
+        changeCount: merge?.changes.length ?? 0,
+        conflicts: merge?.conflicts ?? []
+      }
+    ];
+  });
+  return {
+    target: {
+      makeMethodId,
+      itemId: target.itemId,
+      version: Number(target.version)
+    },
+    jobs,
+    nextAfter:
+      rows.length > limit ? page[page.length - 1]!.jobMakeMethodId : null
+  };
 }
 
 export type MethodCommitResult =

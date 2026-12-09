@@ -42,6 +42,7 @@ import {
   commitMethodRows,
   getMethodCommit,
   getMethodCommits,
+  getMethodRollout as readMethodRollout,
   runMethodCommit,
   getUnreleasedChangeOrderItems,
   itemRule,
@@ -11214,6 +11215,32 @@ export const getJobMethodCommits = defineServiceFn({
       ctx.company.id,
       page
     )) ?? ctx.error("notFound", "Method not found")
+});
+
+/**
+ * List the open jobs a released method version can upgrade
+ *
+ * @remarks
+ * The open jobs of the version's item that were copied from an older version,
+ * or from none, by job method id. Each carries its state (`ready_unstarted`,
+ * `ready`, `needs_review`, `no_base`), the number of changes an upgrade
+ * applies and the conflicts it cannot apply. `nextAfter` reads the next page.
+ *
+ * @param makeMethodId - The released (Active) version
+ * @param after - Return jobs after this job method id
+ *
+ * @mcp read
+ */
+export const getMethodRollout = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    after: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: { "production.jobs": "View" },
+  run: async (ctx, input) =>
+    (await readMethodRollout(ctx.asSystem.pg, ctx.company.id, input)) ??
+    ctx.error("notFound", "That version has no released snapshot")
 });
 
 /**
