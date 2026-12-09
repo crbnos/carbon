@@ -3676,6 +3676,9 @@ msgstr "Isso marca a ordem de manutenção como concluída."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Esta página não pode usar a câmera. Ela precisa ser servida por HTTPS. Escolha um arquivo."
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Esta peça foi fabricada sob encomenda. Refugá-la pode reabrir seu roteiro de produção para fazer uma substituição."
 

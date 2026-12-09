@@ -3676,6 +3676,9 @@ msgstr "この操作により保全指示が完了とマークされます。"
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "このページではカメラを使用できません。HTTPS で提供する必要があります。代わりにファイルを選択してください。"
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "この部品は受注生産で製造されました。スクラップすると、その工順を再オープンして交換部品を製造できます。"
 

@@ -3676,6 +3676,9 @@ msgstr "To oznacza Zlecenie utrzymania ruchu jako zakończone."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Ta strona nie może używać kamery. Musi być udostępniana przez HTTPS. Zamiast tego wybierz plik."
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Ta część została wyprodukowana na zamówienie. Jej skierowanie do braku może ponownie otworzyć jej marszrutę, aby stworzyć zamiennik."
 

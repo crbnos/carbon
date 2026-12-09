@@ -3676,6 +3676,9 @@ msgstr "यह रखरखाव कार्य को पूर्ण के 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए। इसके बजाय फ़ाइल चुनें।"
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "यह पार्ट ऑर्डर के अनुसार बनाया गया था। इसे स्क्रैप करने से इसकी रूटिंग को फिर से खोला जा सकता है ताकि एक रिप्लेसमेंट बनाया जा सके।"
 

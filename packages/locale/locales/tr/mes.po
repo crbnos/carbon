@@ -3676,6 +3676,9 @@ msgstr "Bu bakım emrini Tamamlandı olarak işaretler."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Bu sayfa kamerayı kullanamaz. HTTPS üzerinden sunulmalıdır. Bunun yerine bir dosya seçin."
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Bu parça siparişe göre yapılmıştır. Hurdalaması, bir yedek yapmak için rotasını yeniden açabilir."
 

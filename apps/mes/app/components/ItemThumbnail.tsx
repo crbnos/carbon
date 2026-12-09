@@ -12,7 +12,7 @@ import { MethodItemTypeIcon } from "./Icons";
 
 interface ItemThumbnailProps {
   thumbnailPath?: string | null;
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl" | "preview";
   type?: "Part" | "Material" | "Tool" | "Service" | "Consumable" | "Fixture";
   onClick?: () => void;
   /** Accessible text. Defaults to empty (decorative — the item's name sits
@@ -28,7 +28,8 @@ const itemVariants = cva(
         sm: "w-7 h-7",
         md: "w-9 h-9",
         lg: "w-11 h-11",
-        xl: "w-16 h-16"
+        xl: "w-16 h-16",
+        preview: "w-48 h-48 object-contain"
       },
       withPadding: {
         true: "",
@@ -55,6 +56,11 @@ const itemVariants = cva(
         withPadding: true,
         size: "xl",
         class: "p-2.5"
+      },
+      {
+        withPadding: true,
+        size: "preview",
+        class: "p-12"
       }
     ],
     defaultVariants: {
@@ -70,7 +76,8 @@ const iconVariants = cva("text-[#AAAAAA] dark:text-[#444]", {
       sm: "w-5 h-5",
       md: "w-6 h-6",
       lg: "w-7 h-7",
-      xl: "w-11 h-11"
+      xl: "w-11 h-11",
+      preview: "w-24 h-24"
     }
   },
   defaultVariants: {

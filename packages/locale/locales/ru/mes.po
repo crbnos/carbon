@@ -3676,6 +3676,9 @@ msgstr "Это отмечает заявку на техобслуживание
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Эта страница не может использовать камеру. Она должна открываться по HTTPS. Выберите файл."
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Эта деталь была произведена на заказ. Списание может открыть заново ее маршрут для создания замены."
 

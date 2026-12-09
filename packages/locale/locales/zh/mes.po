@@ -3676,6 +3676,9 @@ msgstr "这将标记维护工单为已完成。"
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"
 
+msgid "This part is not a material on this job."
+msgstr ""
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "此零件是按订单制造的。将其报废可重新打开其工艺路线以制造替换件。"
 
