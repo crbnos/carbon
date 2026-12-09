@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# link} other {# links}}"
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# needs attention} other {# need attention}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# open requisition} other {# open requisitions}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {Creates # element} other {Creates # elements}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -1132,6 +1140,9 @@ msgstr "{group} {number}"
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# group} other {# groups}}"
 
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {And # more record.} other {And # more records.}}"
 
@@ -1557,6 +1568,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} more"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} on order"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
@@ -3239,6 +3253,9 @@ msgstr "Add a step"
 msgid "Add a step or question"
 msgstr "Add a step or question"
 
+msgid "Add a supplier part"
+msgstr "Add a supplier part"
+
 msgid "Add Ability"
 msgstr "Add Ability"
 
@@ -3664,6 +3681,9 @@ msgstr "Add to"
 msgid "Add to batch"
 msgstr "Add to batch"
 
+msgid "Add to PO"
+msgstr "Add to PO"
+
 msgid "Add to stock for future use"
 msgstr "Add to stock for future use"
 
@@ -3744,6 +3764,9 @@ msgstr "Address line2"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
+
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "Adds to {draftPurchaseOrderReadableId}"
 
 msgid "Adds to an existing batch"
 msgstr "Adds to an existing batch"
@@ -3919,6 +3942,9 @@ msgstr "All items"
 
 msgid "All Items"
 msgstr "All Items"
+
+msgid "All locations"
+msgstr "All locations"
 
 msgid "All Locations"
 msgstr "All Locations"
@@ -7153,6 +7179,9 @@ msgstr "Change status"
 msgid "Change status of {taskName}"
 msgstr "Change status of {taskName}"
 
+msgid "Change supplier"
+msgstr "Change supplier"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Change the item type (e.g. Part, Material, Tool, etc.)"
 
@@ -8582,8 +8611,8 @@ msgstr "Control whether item IDs (parts, materials, consumables, tools, and serv
 msgid "Controller, Accountant"
 msgstr "Controller, Accountant"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
@@ -9425,11 +9454,17 @@ msgstr "Create Operator"
 msgid "Create picking lists on release"
 msgstr "Create picking lists on release"
 
+msgid "Create PO"
+msgstr "Create PO"
+
 msgid "Create PO Line"
 msgstr "Create PO Line"
 
 msgid "Create PO Revision"
 msgstr "Create PO Revision"
+
+msgid "Create POs"
+msgstr "Create POs"
 
 msgid "Create Production Event"
 msgstr "Create Production Event"
@@ -14537,6 +14572,9 @@ msgstr "For example Site or Ordered by"
 msgid "For Form 6765 Section E"
 msgstr "For Form 6765 Section E"
 
+msgid "For job {jobReadableId}"
+msgstr "For job {jobReadableId}"
+
 msgid "Force delete"
 msgstr "Force delete"
 
@@ -19139,6 +19177,9 @@ msgstr "min {minimumBatchQuantity} — short"
 msgid "Min Qty"
 msgstr "Min Qty"
 
+msgid "Min. order {minimum}"
+msgstr "Min. order {minimum}"
+
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -19358,6 +19399,9 @@ msgstr "More options"
 msgid "More options for {0}"
 msgstr "More options for {0}"
 
+msgid "More options for {part}"
+msgstr "More options for {part}"
+
 msgid "More options for {readableId}"
 msgstr "More options for {readableId}"
 
@@ -19505,6 +19549,9 @@ msgstr "Movements"
 msgid "Moving {0} was cancelled"
 msgstr "Moving {0} was cancelled"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "Moving step {0} was cancelled"
@@ -19559,6 +19606,9 @@ msgstr "Mutually Agreed Unallowable"
 
 msgid "My Documents"
 msgstr "My Documents"
+
+msgid "My Requisitions"
+msgstr "My Requisitions"
 
 msgid "My Saved View"
 msgstr "My Saved View"
@@ -19629,6 +19679,9 @@ msgstr "Need-by target"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "Needed {0}"
+
+msgid "Needed By"
+msgstr "Needed By"
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
@@ -19987,6 +20040,9 @@ msgstr "New Picking List"
 msgid "New Planning Group"
 msgstr "New Planning Group"
 
+msgid "New PO"
+msgstr "New PO"
+
 msgid "New Pool"
 msgstr "New Pool"
 
@@ -20043,6 +20099,9 @@ msgstr "New Rental Agreement"
 
 msgid "New Request"
 msgstr "New Request"
+
+msgid "New Requisition"
+msgstr "New Requisition"
 
 msgid "New Revision"
 msgstr "New Revision"
@@ -20941,6 +21000,9 @@ msgstr "No open operations"
 msgid "No open orders for this item are available to link."
 msgstr "No open orders for this item are available to link."
 
+msgid "No open purchase requisitions"
+msgstr "No open purchase requisitions"
+
 msgid "No open reimbursements"
 msgstr "No open reimbursements"
 
@@ -21302,6 +21364,9 @@ msgstr "No storage units or tracking numbers match."
 msgid "No Supplier"
 msgstr "No Supplier"
 
+msgid "No supplier found."
+msgstr "No supplier found."
+
 msgid "No supplier parts have been added yet."
 msgstr "No supplier parts have been added yet."
 
@@ -21650,6 +21715,9 @@ msgstr "Not yet"
 
 msgid "Note"
 msgstr "Note"
+
+msgid "Note: {note}"
+msgstr "Note: {note}"
 
 msgid "Notes"
 msgstr "Notes"
@@ -22270,6 +22338,9 @@ msgstr "Open {0} details"
 msgid "Open {appName} accounts"
 msgstr "Open {appName} accounts"
 
+msgid "Open {poNumber}"
+msgstr "Open {poNumber}"
+
 msgid "Open a change notice"
 msgstr "Open a change notice"
 
@@ -22393,6 +22464,9 @@ msgstr "Open NCR"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Open one to change the plan in a draft that reviewers approve before it applies."
+
+msgid "Open orders"
+msgstr "Open orders"
 
 msgid "Open Orders"
 msgstr "Open Orders"
@@ -22737,6 +22811,9 @@ msgstr "Order Total"
 
 msgid "Ordered"
 msgstr "Ordered"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
 
 msgid "Ordered Quantity"
 msgstr "Ordered Quantity"
@@ -24124,6 +24201,9 @@ msgstr "Predict lead time from the shop schedule"
 
 msgid "Predicting lead time…"
 msgstr "Predicting lead time…"
+
+msgid "Preferred"
+msgstr "Preferred"
 
 msgid "Preferred Supplier"
 msgstr "Preferred Supplier"
@@ -26676,6 +26756,12 @@ msgstr "Request Force Delete"
 msgid "Request marked paid"
 msgstr "Request marked paid"
 
+msgid "Request purchase"
+msgstr "Request purchase"
+
+msgid "Request Purchase"
+msgstr "Request Purchase"
+
 msgid "Request Quote"
 msgstr "Request Quote"
 
@@ -26826,6 +26912,9 @@ msgstr "Requires Repair"
 
 msgid "Requires staffing"
 msgstr "Requires staffing"
+
+msgid "Requisitions"
+msgstr "Requisitions"
 
 msgid "Reschedule from today"
 msgstr "Reschedule from today"
@@ -28837,6 +28926,9 @@ msgstr "Send order confirmation"
 msgid "Send Reminder"
 msgstr "Send Reminder"
 
+msgid "Send Requisition"
+msgstr "Send Requisition"
+
 msgid "Send RFQ to Suppliers"
 msgstr "Send RFQ to Suppliers"
 
@@ -29711,6 +29803,9 @@ msgstr "Showing {shown} of {total}, through {last}"
 
 msgid "Showing in {parentCurrency}"
 msgstr "Showing in {parentCurrency}"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Showing the first {limit} rows. Search or filter to see the rest."
@@ -36253,8 +36348,8 @@ msgstr "Weeks start on Sunday. Week 1 is the week of 1 January, so the weeks aro
 msgid "Weighted Average"
 msgstr "Weighted Average"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Weighted average cost over last year calculated when the invoice is posted"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
 
 msgid "Weighted-average discount rate"
 msgstr "Weighted-average discount rate"
@@ -36850,6 +36945,9 @@ msgstr "Why this line is being declined; surfaced on the printable quote and rec
 msgid "Why this restore failed"
 msgstr "Why this restore failed"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "Why won't this be ordered? The requester sees this."
+
 msgid "Will remain as a comment line"
 msgstr "Will remain as a comment line"
 
@@ -37149,6 +37247,9 @@ msgstr "You have {0} lines extracted from a PDF that are not mapped to any inven
 
 msgid "You haven't created any contacts yet."
 msgstr "You haven't created any contacts yet."
+
+msgid "You haven't requested anything yet"
+msgstr "You haven't requested anything yet"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."

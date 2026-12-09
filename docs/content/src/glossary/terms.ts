@@ -1465,7 +1465,7 @@ export const terms = {
   },
   "supersession-mode": {
     term: msg`Supersession Mode`,
-    definition: msg`Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely.`,
+    definition: msg`Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely.`,
     aliases: ["phase-out", "spares-only", "obsolete"]
   },
   "change-order-change-type": {
