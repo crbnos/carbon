@@ -82,7 +82,7 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 26: Upgrade operation and Inngest function — deviations: the function lives in the ERP (`apps/erp/app/utils/method-upgrade.server.ts`), like the backfill, since it needs items.service; `resolutions` is one flag, `keepJobOnConflict` (a conflict keeps the job's side and is recorded as an exception); the commit engine moves `sourceSnapshotId` in the upgrade's transaction; no "Needs review" is stored: the rollout reads the state live; the operation answers `{ queued: true }` (a service function sets no 202)
 - [x] Task 27: Points of use in scrap and MES
 - [x] Task 28: Issue fixes
-- [ ] Task 29: Editor store
+- [x] Task 29: Editor store — deviations: `applyChanges` runs the server's `planMethodChange` (moved with the pure engine to `items.utils.ts` in its own commit), so the working copy and its refusal hints are what the commit would write; `baseValuesFor` and `draftConflicts` find what changed under a resumed draft; `setHead` is `committed`, and `resolveConflict` clears one conflict
 - [ ] Task 30: Outline, detail panel and commands
 - [ ] Task 31: Review, conflicts and history panel
 - [ ] Task 32: Where-used matrix

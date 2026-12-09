@@ -426,7 +426,10 @@ export type MethodDocument = {
 };
 
 /** A method document as JSON carries it: its sets and maps as arrays and objects. */
-type MethodDocumentJson = Omit<MethodDocument, "recorded" | "kitContents"> & {
+export type MethodDocumentJson = Omit<
+  MethodDocument,
+  "recorded" | "kitContents"
+> & {
   recorded?: {
     operationIdsWithEvents: string[];
     stepIdsWithRecords: string[];
@@ -434,6 +437,29 @@ type MethodDocumentJson = Omit<MethodDocument, "recorded" | "kitContents"> & {
   };
   kitContents: Record<string, Record<string, number>>;
 };
+
+/** A document read back from its JSON: its sets and maps restored. */
+export function methodDocumentFromJson(
+  json: MethodDocumentJson
+): MethodDocument {
+  const { recorded, kitContents, ...rest } = json;
+  return {
+    ...rest,
+    ...(recorded && {
+      recorded: {
+        operationIdsWithEvents: new Set(recorded.operationIdsWithEvents),
+        stepIdsWithRecords: new Set(recorded.stepIdsWithRecords),
+        materialIssued: new Map(Object.entries(recorded.materialIssued))
+      }
+    }),
+    kitContents: new Map(
+      Object.entries(kitContents).map(([kit, items]) => [
+        kit,
+        new Map(Object.entries(items))
+      ])
+    )
+  };
+}
 
 /** The document in a shape a response body can hold. */
 export function methodDocumentJson(doc: MethodDocument): MethodDocumentJson {
@@ -2047,7 +2073,7 @@ function mergeLinks(args: {
  *   removes or moves recorded work;
  * - `no_base`: the job names no released version, so there is nothing to merge from.
  */
-type MethodRolloutState =
+export type MethodRolloutState =
   | "ready_unstarted"
   | "ready"
   | "needs_review"
