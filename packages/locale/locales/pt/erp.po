@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# linha ignorada} other {# linhas ignoradas}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed}h alocadas"
+msgstr "{staffed} h com pessoal"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours}h alocadas"

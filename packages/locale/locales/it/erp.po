@@ -15867,7 +15867,7 @@ msgid "Idle check enabled"
 msgstr "Controllo inattività attivato"
 
 msgid "Idle timers are stopped"
-msgstr "I timer di inattività sono fermi"
+msgstr "I cronometri di inattività sono fermati"
 
 msgid "Idle timers keep running"
 msgstr "I timer di inattività continuano a funzionare"

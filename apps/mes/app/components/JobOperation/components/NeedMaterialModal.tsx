@@ -5,6 +5,7 @@
 import type { Result } from "@carbon/auth";
 import {
   Hidden,
+  Number,
   Submit,
   TextArea,
   useField,
@@ -33,10 +34,18 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { LuCheck, LuMessageSquarePlus, LuSearch } from "react-icons/lu";
+import {
+  LuCheck,
+  LuInfo,
+  LuMessageSquarePlus,
+  LuSearch,
+  LuX
+} from "react-icons/lu";
+import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type { loader as catalogLoader } from "#/routes/api+/material-request.catalog";
 import type { loader as jobItemsLoader } from "#/routes/api+/material-request.job-items";
+import type { loader as mineLoader } from "#/routes/api+/material-request.mine";
 import type { RequestableItem } from "#/services/material-request.service";
 import { materialRequestValidator } from "#/services/models";
 import { path } from "#/utils/path";
@@ -86,7 +95,12 @@ function NeedMaterialBody({
       method="post"
       action={path.to.materialRequestNew}
       validator={materialRequestValidator}
-      defaultValues={{ jobOperationId: operationId, itemId: "", note: "" }}
+      defaultValues={{
+        jobOperationId: operationId,
+        itemId: "",
+        jobMaterialId: "",
+        note: ""
+      }}
       fetcher={fetcher}
     >
       <ModalHeader>
@@ -95,6 +109,7 @@ function NeedMaterialBody({
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
+        <MyOpenRequests operationId={operationId} />
         <RequestFields operationId={operationId} />
       </ModalBody>
       <ModalFooter>
@@ -108,6 +123,85 @@ function NeedMaterialBody({
         </HStack>
       </ModalFooter>
     </ValidatedForm>
+  );
+}
+
+/**
+ * What the operator already asked for here and is still waiting on, so they do
+ * not ask twice, and can cancel what they no longer need. Renders nothing
+ * when there is none.
+ */
+function MyOpenRequests({ operationId }: { operationId: string }) {
+  const { t } = useLingui();
+  const mine = useLoaderQuery<typeof mineLoader>(
+    path.to.api.materialRequestMine(operationId)
+  );
+  const cancel = useAction<Result>({
+    onSuccess: (data) => {
+      if (data.success) toast.success(t`Request cancelled`);
+      else toast.error(data.message ?? t`Failed to cancel the request`);
+    },
+    onError: (data) =>
+      toast.error(data.message ?? t`Failed to cancel the request`)
+  });
+  const requests = mine.data?.requests ?? [];
+  if (requests.length === 0) return null;
+
+  return (
+    <section className="mb-4 flex w-full flex-col gap-2">
+      <h3 className="text-sm font-medium text-muted-foreground">
+        <Trans>Waiting on</Trans>
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {requests.map((request) => {
+          const what =
+            request.item?.readableIdWithRevision ??
+            request.item?.name ??
+            request.note ??
+            t`Something else`;
+          return (
+            <li
+              key={request.id}
+              className="flex items-center gap-3 rounded-lg border p-2 pl-3"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-base/6 font-medium">
+                  {what}
+                  {request.quantity != null && (
+                    <span className="ml-2 tabular-nums text-muted-foreground">
+                      × {request.quantity} {request.item?.unitOfMeasureCode}
+                    </span>
+                  )}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  <DateTime value={request.createdAt} variant="relative" />
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                leftIcon={<LuX />}
+                aria-label={t`Cancel the request for ${what}`}
+                isDisabled={cancel.isPending}
+                isLoading={
+                  cancel.isPending &&
+                  cancel.formAction ===
+                    path.to.materialRequestCancel(request.id)
+                }
+                onClick={() =>
+                  cancel.submit(null, {
+                    method: "post",
+                    action: path.to.materialRequestCancel(request.id)
+                  })
+                }
+              >
+                <Trans>Cancel request</Trans>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -151,6 +245,7 @@ function RequestFields({ operationId }: { operationId: string }) {
     <>
       <Hidden name="jobOperationId" value={operationId} />
       <Hidden name="itemId" value={selected?.id ?? ""} />
+      <Hidden name="jobMaterialId" value={selected?.jobMaterialId ?? ""} />
       <VStack spacing={4}>
         <InputGroup size="lg">
           <InputLeftElement>
@@ -222,12 +317,27 @@ function RequestFields({ operationId }: { operationId: string }) {
             </p>
           )}
         </div>
+        {selected && (
+          <>
+            <DeliveryHint item={selected} />
+            <Number
+              name="quantity"
+              label={
+                selected.unitOfMeasureCode
+                  ? `${t`How many?`} (${selected.unitOfMeasureCode})`
+                  : t`How many?`
+              }
+              minValue={0}
+              size="lg"
+            />
+          </>
+        )}
         <TextArea
           name="note"
           label={selected ? t`Note` : t`What do you need?`}
           placeholder={
             selected
-              ? t`How many, where, anything the feeder should know`
+              ? t`Anything the feeder should know`
               : t`Describe it: what, how many, where`
           }
           size="lg"
@@ -236,6 +346,37 @@ function RequestFields({ operationId }: { operationId: string }) {
         />
       </VStack>
     </>
+  );
+}
+
+/**
+ * What delivering the chosen item will do, where it is not simply issued to
+ * the job's line for it: the same rule the feeder's delivery follows.
+ */
+function DeliveryHint({ item }: { item: RequestableItem }) {
+  const { delivery } = item;
+  if (delivery !== "extra" && delivery !== "bring") return null;
+  const lent = item.type === "Tool" || item.type === "Fixture";
+  return (
+    <p className="flex w-full items-start gap-2 text-sm text-muted-foreground">
+      <LuInfo aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {delivery === "extra" ? (
+        <Trans>
+          This job does not list it. When it is delivered, it is added to the
+          job as an extra part.
+        </Trans>
+      ) : lent ? (
+        <Trans>
+          Tools and fixtures are lent: the feeder brings it, and nothing is
+          issued to the job.
+        </Trans>
+      ) : (
+        <Trans>
+          The feeder brings it, and nothing is issued from a bin. Scan serial
+          and batch parts in when they arrive.
+        </Trans>
+      )}
+    </p>
   );
 }
 

@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {период} few {периода} many {периодов} other {периода}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} many {# человеко-дней} other {# человеко-дня}}"
+msgstr "{personDays, plural, one {# человеко-день} few {# человеко-дня} other {# человеко-дней}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {# подходящий сотрудник размещён и выделен} few {# подходящих сотрудника размещены и выделены} many {# подходящих сотрудников размещены и выделены} other {# подходящих сотрудников размещены и выделены}}"
@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# строка пропущена} other {# строк пропущено}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed} ч укомплектовано"
+msgstr "{staffed} ч назначено"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours} ч укомплектовано"

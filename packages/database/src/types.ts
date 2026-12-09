@@ -41060,14 +41060,19 @@ export type Database = {
           companyId: string;
           createdAt: string;
           createdBy: string;
+          deliveredQuantity: number | null;
+          dismissedReason: string | null;
           id: string;
           itemId: string | null;
+          jobMaterialId: string | null;
           jobOperationId: string | null;
           locationId: string;
           note: string | null;
+          quantity: number | null;
           resolvedAt: string | null;
           resolvedBy: string | null;
           status: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
           workCenterId: string | null;
@@ -41077,14 +41082,19 @@ export type Database = {
           companyId: string;
           createdAt?: string;
           createdBy: string;
+          deliveredQuantity?: number | null;
+          dismissedReason?: string | null;
           id?: string;
           itemId?: string | null;
+          jobMaterialId?: string | null;
           jobOperationId?: string | null;
           locationId: string;
           note?: string | null;
+          quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
           status?: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           workCenterId?: string | null;
@@ -41093,14 +41103,19 @@ export type Database = {
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
+          deliveredQuantity?: number | null;
+          dismissedReason?: string | null;
           id?: string;
           itemId?: string | null;
+          jobMaterialId?: string | null;
           jobOperationId?: string | null;
           locationId?: string;
           note?: string | null;
+          quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
           status?: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           workCenterId?: string | null;
@@ -41212,6 +41227,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterial";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterialWithMakeMethodId";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "openJobMaterialLines";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "materialRequest_jobOperationId_fkey";
             columns: ["jobOperationId"];
             isOneToOne: false;
@@ -41280,6 +41316,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "materialRequest_storageUnitId_fkey";
+            columns: ["storageUnitId"];
+            isOneToOne: false;
+            referencedRelation: "storageUnit";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "materialRequest_updatedBy_fkey";
@@ -113700,6 +113743,21 @@ export type Database = {
           substanceCode: string;
         }[];
       };
+      get_material_request_bins: {
+        Args: {
+          p_bins_per_item?: number;
+          p_company_id: string;
+          p_item_id?: string;
+          p_location_id: string;
+        };
+        Returns: {
+          binCount: number;
+          itemId: string;
+          quantity: number;
+          storageUnitId: string;
+          storageUnitName: string;
+        }[];
+      };
       get_method_tree: {
         Args: { uid: string };
         Returns: {
@@ -117318,7 +117376,7 @@ export type Database = {
         | "OEM Required";
       maintenanceSource: "Scheduled" | "Reactive" | "Non-Conformance";
       makeMethodStatus: "Draft" | "Active" | "Archived";
-      materialRequestStatus: "Open" | "Resolved";
+      materialRequestStatus: "Open" | "Resolved" | "Dismissed" | "Cancelled";
       memoDirection: "Credit" | "Debit";
       memoStatus: "Draft" | "Posted" | "Voided";
       methodOperationOrder: "After Previous" | "With Previous";

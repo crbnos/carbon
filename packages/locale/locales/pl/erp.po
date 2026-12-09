@@ -1365,7 +1365,7 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {okres} few {okresy} many {okresów} other {okresu}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr "{personDays, plural, one {# osobodzień} few {# osobodnie} many {# osobodni} other {# osobodnia}}"
+msgstr "{personDays, plural, one {# osobodzień} few {# osobodni} many {# osobodni} other {# osobodnia}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
 msgstr "{placedMatches, plural, one {Umieszczono # pasującą osobę, podświetlono} few {Umieszczono # pasujące osoby, podświetlono} many {Umieszczono # pasujących osób, podświetlono} other {Umieszczono # pasujących osób, podświetlono}}"
@@ -15864,7 +15864,7 @@ msgid "Idle check disabled"
 msgstr "Kontrola bezczynności wyłączona"
 
 msgid "Idle check enabled"
-msgstr "Sprawdzanie bezczynności włączone"
+msgstr "Kontrola bezczynności włączona"
 
 msgid "Idle timers are stopped"
 msgstr "Liczniki bezczynności są zatrzymane"
@@ -21574,7 +21574,7 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nikt nie jest wykwalifikowany. Dodaj kogoś do umiejętności procesu."
 
 msgid "Nobody staffed"
-msgstr "Brak obsady"
+msgstr "Nikt nie jest obsadzony"
 
 msgid "Nobody this week"
 msgstr "Nikt w tym tygodniu"
@@ -23306,7 +23306,7 @@ msgid "Partially Returned"
 msgstr "Częściowo zwrócone"
 
 msgid "Partly assigned"
-msgstr "Częściowo przypisano"
+msgstr "Częściowo przypisani"
 
 msgid "Partly booked in other departments"
 msgstr "Częściowo zaplanowano w innych działach"

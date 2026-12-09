@@ -15861,7 +15861,7 @@ msgid "Idle"
 msgstr "空闲"
 
 msgid "Idle check disabled"
-msgstr "已禁用空闲检查"
+msgstr "空闲检查已禁用"
 
 msgid "Idle check enabled"
 msgstr "已启用空闲检查"

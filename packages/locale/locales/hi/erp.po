@@ -1447,7 +1447,7 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# पंक्ति छोड़ी गई} other {# पंक्तियाँ छोड़ी गईं}}"
 
 msgid "{staffed}h staffed"
-msgstr "{staffed}घं स्टाफ़ किया गया"
+msgstr "{staffed} घंटे तैनात"
 
 msgid "{staffedHours}h staffed"
 msgstr "{staffedHours} घंटे स्टाफ़ किए गए"
@@ -3839,7 +3839,7 @@ msgid "After 1 hour"
 msgstr "1 घंटे बाद"
 
 msgid "After 10 minutes"
-msgstr "10 मिनट के बाद"
+msgstr "10 मिनट बाद"
 
 msgid "After 15 minutes"
 msgstr "15 मिनट के बाद"

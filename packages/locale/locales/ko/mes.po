@@ -46,6 +46,10 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -206,6 +210,12 @@ msgstr "{hours} 시간"
 msgid "{issued} of {required}"
 msgstr "{required} 중 {issued}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job}에 {what}이(가) 없습니다. 배송하면 계획에 없던 자재로 작업 지시에 추가됩니다."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job}에서 이 부품을 생산합니다. 생산 위치에서 가져온 뒤 요청을 처리하세요."
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 준비됨"
 
@@ -259,6 +269,9 @@ msgstr "{scrapped}개 폐기됨"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} 보류 중"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station}에서 요청했습니다. 배송되는 것은 없으며, 요청은 보드에서 사라집니다."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
 
@@ -268,6 +281,9 @@ msgstr "{workTypeLabel} 타이머 시작됨"
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0}시간"
+
+msgid "+{hidden} more"
+msgstr "+{hidden}개 더보기"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} 더 보기"
@@ -404,6 +420,15 @@ msgstr "샘플 추가"
 msgid "Add Spare Part"
 msgstr "예비 부품 추가"
 
+msgid "Add stock to a bin"
+msgstr "빈에 재고 추가"
+
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "보유한 재고를 빈에 추가한 다음, 그 빈에서 배송하세요."
+
+msgid "Add to bin"
+msgstr "빈에 추가"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "이번 주에 한 작업을 추가한 다음 날짜를 탭하여 시간을 기록하세요."
 
@@ -468,6 +493,9 @@ msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다
 
 msgid "Any part"
 msgstr "모든 부품"
+
+msgid "Anything the feeder should know"
+msgstr "피더가 알아야 할 내용"
 
 msgid "Appearance"
 msgstr "모양"
@@ -624,6 +652,15 @@ msgstr "청구 가능"
 msgid "Bin"
 msgstr "빈"
 
+msgid "Bin to deliver from"
+msgstr "출고할 빈"
+
+msgid "Bins"
+msgstr "빈"
+
+msgid "Bins holding it"
+msgstr "이 자재를 보관한 빈"
+
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
 
@@ -650,8 +687,14 @@ msgstr "{0} 가져오기"
 msgid "Bring {quantity}"
 msgstr "{quantity} 가져오기"
 
+msgid "Bring {what}"
+msgstr "{what} 가져오기"
+
 msgid "Bring kit"
 msgstr "키트 가져오기"
+
+msgid "Bring only"
+msgstr "가져오기만"
 
 msgid "Build kit"
 msgstr "키트 조립"
@@ -679,8 +722,17 @@ msgstr "누가?"
 msgid "Cancel"
 msgstr "취소"
 
+msgid "Cancel request"
+msgstr "요청 취소"
+
+msgid "Cancel the request for {what}"
+msgstr "{what} 요청을 취소"
+
 msgid "Cancelled"
 msgstr "취소됨"
+
+msgid "Cancelled by the requester"
+msgstr "요청자에 의해 취소됨"
 
 msgid "Carbon Logo"
 msgstr "Carbon 로고"
@@ -802,6 +854,12 @@ msgstr "타임카드에 기록된 시간"
 
 msgid "Close"
 msgstr "닫기"
+
+msgid "Close without delivering"
+msgstr "출고 없이 마감"
+
+msgid "Closed without delivering"
+msgstr "출고 없이 마감됨"
 
 msgid "Code"
 msgstr "코드"
@@ -1026,6 +1084,18 @@ msgstr "타임카드 삭제 (<0/>)"
 msgid "Deliver"
 msgstr "전달"
 
+msgid "Deliver {what}"
+msgstr "{what} 배송"
+
+msgid "Delivered"
+msgstr "출고됨"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "{delivered} {unit} 출고됨"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "{bin}에서 {delivered} {unit} 출고됨"
+
 msgid "Density"
 msgstr "밀도"
 
@@ -1053,6 +1123,12 @@ msgstr "폐기"
 msgid "Dismiss"
 msgstr "닫기"
 
+msgid "Dismiss the request for {what}"
+msgstr "{what} 요청 닫기"
+
+msgid "Dismissed"
+msgstr "무시됨"
+
 msgid "Dispatch not found"
 msgstr "유지보수 지시를 찾을 수 없습니다"
 
@@ -1064,6 +1140,9 @@ msgstr "디스플레이"
 
 msgid "Displays (opens in new tab)"
 msgstr "디스플레이 (새 탭에서 열림)"
+
+msgid "Don't add"
+msgstr "추가 안 함"
 
 msgid "Done"
 msgstr "완료"
@@ -1233,6 +1312,9 @@ msgstr "만료 <0/>"
 msgid "Expiring first"
 msgstr "먼저 만료되는 순"
 
+msgid "Extra part"
+msgstr "추가 부품"
+
 msgid "Face"
 msgstr "면"
 
@@ -1252,11 +1334,26 @@ msgstr "실패"
 msgid "Failed characteristics"
 msgstr "부적합 특성"
 
+msgid "Failed to add the stock"
+msgstr "재고를 추가하지 못했습니다"
+
+msgid "Failed to cancel the request"
+msgstr "요청을 취소하지 못했습니다"
+
+msgid "Failed to close the request"
+msgstr "요청을 마감하지 못했습니다"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "재고 조정을 완료하지 못했습니다"
 
 msgid "Failed to convert image"
 msgstr "이미지 전환 실패"
+
+msgid "Failed to deliver"
+msgstr "출고하지 못했습니다"
+
+msgid "Failed to dismiss the request"
+msgstr "요청을 무시하지 못했습니다"
 
 msgid "Failed to end operations"
 msgstr "공정작업을 종료하지 못했습니다"
@@ -1273,6 +1370,9 @@ msgstr "옵션을 불러올 수 없습니다."
 msgid "Failed to load material requests"
 msgstr "자재 요청을 불러오지 못했습니다"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "빈을 불러오지 못했습니다. 닫고 다시 시도하세요."
+
 msgid "Failed to process image"
 msgstr "이미지 처리 실패"
 
@@ -1281,9 +1381,6 @@ msgstr "계측기 기록 실패"
 
 msgid "Failed to register passkey"
 msgstr "패스키 등록에 실패했습니다."
-
-msgid "Failed to resolve request"
-msgstr "요청을 처리하지 못했습니다"
 
 msgid "Failed to save measurement"
 msgstr "측정값 저장 실패"
@@ -1452,9 +1549,6 @@ msgstr "이 브라우저에서 Carbon이 표시되는 방식입니다."
 
 msgid "How many were actually picked?"
 msgstr "실제로 몇 개를 피킹했습니까?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "수량, 위치, 공급 담당자가 알아야 할 사항"
 
 msgid "How many?"
 msgstr "몇 개?"
@@ -2025,8 +2119,14 @@ msgstr "가용 추적 항목을 찾을 수 없습니다"
 msgid "No bin"
 msgstr ""
 
+msgid "No bin at this location holds this part."
+msgstr "이 사업장의 빈 중 이 부품을 보관하는 빈이 없습니다."
+
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
+
+msgid "No cancelled material requests"
+msgstr "취소된 자재 요청이 없습니다"
 
 msgid "No cell could take the pasted values"
 msgstr "붙여넣은 값을 받을 수 있는 셀이 없습니다"
@@ -2049,6 +2149,9 @@ msgstr "일련번호 {0}을 가진 고객 자산이 없습니다. 고객을 선�
 
 msgid "No default bin"
 msgstr "기본 빈 없음"
+
+msgid "No dismissed material requests"
+msgstr "무시된 자재 요청이 없습니다"
 
 msgid "No dispatches assigned to you"
 msgstr "당신에게 할당된 유지보수 지시가 없습니다"
@@ -2158,6 +2261,9 @@ msgstr "검사할 나머지 엔터티가 없습니다."
 msgid "No resolution"
 msgstr "해결 결과 없음"
 
+msgid "No resolved material requests"
+msgstr "처리된 자재 요청이 없습니다"
+
 msgid "No results"
 msgstr "결과 없음"
 
@@ -2202,6 +2308,9 @@ msgstr "일치하는 스테이션 없음"
 
 msgid "No stock"
 msgstr "재고 없음"
+
+msgid "No stock at this location"
+msgstr "이 사업장에 재고가 없습니다"
 
 msgid "No time entries for this week"
 msgstr "이번 주 시간 기록이 없습니다"
@@ -2278,6 +2387,9 @@ msgstr "메모"
 #. placeholder {0}: inspection.lotSize
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "아직 실패한 항목이 없으므로 단위를 거부하는 사유를 입력하세요. 모든 {0}개 단위가 거부됨 상태로 처리됩니다."
+
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "배송되는 것은 없으며, 요청은 보드에서 사라집니다."
 
 msgid "Nothing matches your search."
 msgstr "검색과 일치하는 항목이 없습니다."
@@ -2924,6 +3036,15 @@ msgstr "수리 가능"
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
 
+msgid "Request cancelled"
+msgstr "요청 취소됨"
+
+msgid "Request closed"
+msgstr "요청 마감됨"
+
+msgid "Request dismissed"
+msgstr "요청 무시됨"
+
 msgid "Request material"
 msgstr "자재 요청"
 
@@ -2947,6 +3068,9 @@ msgstr "해결"
 
 msgid "Resolve"
 msgstr "해결"
+
+msgid "Resolved"
+msgstr "처리됨"
 
 msgid "Result"
 msgstr "결과"
@@ -3023,6 +3147,9 @@ msgstr "{itemName} 스캔"
 msgid "Scan {partName}"
 msgstr "{partName} 스캔"
 
+msgid "Scan a bin label to choose it"
+msgstr "빈 라벨을 스캔해 선택하세요"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "첫 번째 샘플 열을 추가하려면 추적 대상을 스캔하세요."
 
@@ -3049,6 +3176,12 @@ msgstr "이 로트에서 추적 대상을 스캔하거나 선택하여 샘플 �
 
 msgid "Scan received"
 msgstr "스캔을 받았습니다"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요. {job}에 출고됩니다."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "대체품의 시리얼과 배치를 스캔하세요."
@@ -3259,6 +3392,9 @@ msgstr "일련번호"
 #. placeholder {0}: entity.readableId
 msgid "Serial {0}"
 msgstr "시리얼 {0}"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "시리얼 및 배치 부품은 작업대에서 스캔해 투입합니다. 이 빈 중 한 곳에서 가져온 뒤 요청을 처리하세요."
 
 msgid "Serial number"
 msgstr "시리얼 번호"
@@ -3519,11 +3655,17 @@ msgstr "단계"
 msgid "Steps are missing"
 msgstr "단계가 누락되었습니다"
 
+msgid "Stock added"
+msgstr "재고 추가됨"
+
 msgid "Stock at this location"
 msgstr ""
 
 msgid "Stock at:"
 msgstr "재고 위치:"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "이송으로 들어왔거나 실사에서 누락된 재고입니다. 빈에 추가한 뒤 그 빈에서 출고합니다."
 
 msgid "Storage Unit"
 msgstr "보관 단위"
@@ -3624,6 +3766,9 @@ msgstr "텍스트 색상"
 msgid "Text size"
 msgstr "텍스트 크기"
 
+msgid "That bin does not hold this part"
+msgstr "해당 빈은 이 부품을 보관하지 않습니다"
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon 전체에서 사용되는 강조 색상입니다."
 
@@ -3646,6 +3791,9 @@ msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 �
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "{0}개의 전체 로트는 부적합으로 거부됨될 예정입니다 — {passes}개 샘플링된 합격 및 {fails}개 실패(현재까지). 아래 개를 스크랩 또는 재작업으로 라우팅하거나 판정만 기록하세요."
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "피더가 가져오며, 빈에서는 출고하지 않습니다. 시리얼 및 배치 부품은 도착하면 스캔해 입고하세요."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "검사 실패: {passes}개 샘플 통과, {fails}개 샘플 실패. 모든 {0}개 단위가 거부됨 상태로 처리됩니다."
@@ -3655,6 +3803,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
+
+msgid "the job"
+msgstr "작업 지시"
 
 msgid "The job is closed"
 msgstr "작업 지시가 마감됨"
@@ -3744,6 +3895,9 @@ msgstr "합격 / 불합격 검사입니다. P 또는 F를 누르세요."
 msgid "This job"
 msgstr "이 작업 지시"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "이 작업 지시에는 이 항목이 없습니다. 배송되면 추가 부품으로 작업 지시에 추가됩니다."
+
 msgid "This job does not use that part"
 msgstr "이 작업 지시에서는 해당 부품을 사용하지 않습니다"
 
@@ -3765,6 +3919,9 @@ msgstr "이것은 유지보수 지시를 완료로 표시합니다."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "이 페이지에서는 카메라를 사용할 수 없습니다. HTTPS로 제공되어야 합니다. 대신 파일을 선택하세요."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "이 부품은 재고로 보관하지 않습니다. 가져온 뒤 요청을 처리하세요."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "이 부품은 주문 제작되었습니다. 이를 스크랩하면 라우팅을 다시 열어서 대체 부품을 만들 수 있습니다."
 
@@ -3773,6 +3930,12 @@ msgstr "이 부품은 재고에서 폐기됩니다. 요구사항은 열려있으
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "이는 작업 지시의 시간을 전기합니다. 작업 지시는 더 이상 변경할 수 없습니다."
+
+msgid "This request is no longer on the board."
+msgstr "이 요청은 더 이상 보드에 없습니다."
+
+msgid "This request was closed while you had it open."
+msgstr "이 요청은 열어 두신 동안 마감되었습니다."
 
 msgid "This sample was removed"
 msgstr "이 샘플은 삭제되었습니다"
@@ -3852,6 +4015,12 @@ msgstr "사이드바 전환"
 
 msgid "Tools"
 msgstr "공구"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "공구와 지그는 소모되지 않고 대여됩니다. 이 빈 중 하나에서 가져온 뒤 요청을 처리하세요. 작업 지시에는 출고되지 않습니다."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "공구와 지그는 대여됩니다. 피더가 가져오며, 작업 지시에 출고되지 않습니다."
 
 msgid "Top to Bottom"
 msgstr "위에서 아래로"
@@ -3957,6 +4126,9 @@ msgstr "알 수 없는 계측기"
 
 msgid "Unknown part"
 msgstr "알 수 없는 부품"
+
+msgid "Unknown requester"
+msgstr "알 수 없는 요청자"
 
 msgid "Unlock"
 msgstr "잠금 해제"
@@ -4084,6 +4256,9 @@ msgstr "사진 업로드가 끝날 때까지 기다리세요"
 msgid "Waiting"
 msgstr "대기 중"
 
+msgid "Waiting on"
+msgstr "대기 중"
+
 msgid "Warranty"
 msgstr "보증"
 
@@ -4107,6 +4282,9 @@ msgstr "전체 배치"
 
 msgid "Why"
 msgstr "사유"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "왜 필요하지 않나요? 더 이상 필요하지 않음, 중복…"
 
 msgid "Winding"
 msgstr "지그재그"

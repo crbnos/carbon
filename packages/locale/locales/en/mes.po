@@ -46,6 +46,10 @@ msgstr "\"{column}\" is required."
 msgid "(Inactive)"
 msgstr "(Inactive)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {Show # more bin} other {Show # more bins}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -206,6 +210,12 @@ msgstr "{hours} h"
 msgid "{issued} of {required}"
 msgstr "{issued} of {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job} makes this part. Bring it from where it is made, then resolve the request."
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} ready"
 
@@ -259,6 +269,9 @@ msgstr "{scrapped} scrapped"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} is on hold"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} asked for it. Nothing is delivered, and the request leaves the board."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
 
@@ -268,6 +281,9 @@ msgstr "{workTypeLabel} timer started"
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
+
+msgid "+{hidden} more"
+msgstr "+{hidden} more"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} more"
@@ -404,6 +420,15 @@ msgstr "Add Sample"
 msgid "Add Spare Part"
 msgstr "Add Spare Part"
 
+msgid "Add stock to a bin"
+msgstr "Add stock to a bin"
+
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "Add the stock you have to a bin, then deliver it from there."
+
+msgid "Add to bin"
+msgstr "Add to bin"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Add what you worked on this week, then tap a day to log time."
 
@@ -468,6 +493,9 @@ msgstr "Another app is using the camera. Close it and try again, or choose a fil
 
 msgid "Any part"
 msgstr "Any part"
+
+msgid "Anything the feeder should know"
+msgstr "Anything the feeder should know"
 
 msgid "Appearance"
 msgstr "Appearance"
@@ -624,6 +652,15 @@ msgstr "Billable"
 msgid "Bin"
 msgstr "Bin"
 
+msgid "Bin to deliver from"
+msgstr "Bin to deliver from"
+
+msgid "Bins"
+msgstr "Bins"
+
+msgid "Bins holding it"
+msgstr "Bins holding it"
+
 msgid "Blend the background into the selected items color."
 msgstr "Blend the background into the selected items color."
 
@@ -650,8 +687,14 @@ msgstr "Bring {0}"
 msgid "Bring {quantity}"
 msgstr "Bring {quantity}"
 
+msgid "Bring {what}"
+msgstr "Bring {what}"
+
 msgid "Bring kit"
 msgstr "Bring kit"
+
+msgid "Bring only"
+msgstr "Bring only"
 
 msgid "Build kit"
 msgstr "Build kit"
@@ -679,8 +722,17 @@ msgstr "By?"
 msgid "Cancel"
 msgstr "Cancel"
 
+msgid "Cancel request"
+msgstr "Cancel request"
+
+msgid "Cancel the request for {what}"
+msgstr "Cancel the request for {what}"
+
 msgid "Cancelled"
 msgstr "Cancelled"
+
+msgid "Cancelled by the requester"
+msgstr "Cancelled by the requester"
 
 msgid "Carbon Logo"
 msgstr "Carbon Logo"
@@ -802,6 +854,12 @@ msgstr "Clocked on your timecard"
 
 msgid "Close"
 msgstr "Close"
+
+msgid "Close without delivering"
+msgstr "Close without delivering"
+
+msgid "Closed without delivering"
+msgstr "Closed without delivering"
 
 msgid "Code"
 msgstr "Code"
@@ -1026,6 +1084,18 @@ msgstr "Delete Timecard (<0/>)"
 msgid "Deliver"
 msgstr "Deliver"
 
+msgid "Deliver {what}"
+msgstr "Deliver {what}"
+
+msgid "Delivered"
+msgstr "Delivered"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "Delivered {delivered} {unit}"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "Delivered {delivered} {unit} from {bin}"
+
 msgid "Density"
 msgstr "Density"
 
@@ -1053,6 +1123,12 @@ msgstr "Discard"
 msgid "Dismiss"
 msgstr "Dismiss"
 
+msgid "Dismiss the request for {what}"
+msgstr "Dismiss the request for {what}"
+
+msgid "Dismissed"
+msgstr "Dismissed"
+
 msgid "Dispatch not found"
 msgstr "Dispatch not found"
 
@@ -1064,6 +1140,9 @@ msgstr "Displays"
 
 msgid "Displays (opens in new tab)"
 msgstr "Displays (opens in new tab)"
+
+msgid "Don't add"
+msgstr "Don't add"
 
 msgid "Done"
 msgstr "Done"
@@ -1233,6 +1312,9 @@ msgstr "Expires <0/>"
 msgid "Expiring first"
 msgstr "Expiring first"
 
+msgid "Extra part"
+msgstr "Extra part"
+
 msgid "Face"
 msgstr "Face"
 
@@ -1252,11 +1334,26 @@ msgstr "Failed"
 msgid "Failed characteristics"
 msgstr "Failed characteristics"
 
+msgid "Failed to add the stock"
+msgstr "Failed to add the stock"
+
+msgid "Failed to cancel the request"
+msgstr "Failed to cancel the request"
+
+msgid "Failed to close the request"
+msgstr "Failed to close the request"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "Failed to complete inventory adjustment"
 
 msgid "Failed to convert image"
 msgstr "Failed to convert image"
+
+msgid "Failed to deliver"
+msgstr "Failed to deliver"
+
+msgid "Failed to dismiss the request"
+msgstr "Failed to dismiss the request"
 
 msgid "Failed to end operations"
 msgstr "Failed to end operations"
@@ -1273,6 +1370,9 @@ msgstr "Failed to get options"
 msgid "Failed to load material requests"
 msgstr "Failed to load material requests"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "Failed to load the bins. Close this and try again."
+
 msgid "Failed to process image"
 msgstr "Failed to process image"
 
@@ -1281,9 +1381,6 @@ msgstr "Failed to record gauge"
 
 msgid "Failed to register passkey"
 msgstr "Failed to register passkey"
-
-msgid "Failed to resolve request"
-msgstr "Failed to resolve request"
 
 msgid "Failed to save measurement"
 msgstr "Failed to save measurement"
@@ -1452,9 +1549,6 @@ msgstr "How Carbon looks in this browser."
 
 msgid "How many were actually picked?"
 msgstr "How many were actually picked?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "How many, where, anything the feeder should know"
 
 msgid "How many?"
 msgstr "How many?"
@@ -2025,8 +2119,14 @@ msgstr "No available tracked entities found"
 msgid "No bin"
 msgstr "No bin"
 
+msgid "No bin at this location holds this part."
+msgstr "No bin at this location holds this part."
+
 msgid "No camera was found. Choose a file instead."
 msgstr "No camera was found. Choose a file instead."
+
+msgid "No cancelled material requests"
+msgstr "No cancelled material requests"
 
 msgid "No cell could take the pasted values"
 msgstr "No cell could take the pasted values"
@@ -2049,6 +2149,9 @@ msgstr "No customer asset has the serial {0}. Choose the customer."
 
 msgid "No default bin"
 msgstr "No default bin"
+
+msgid "No dismissed material requests"
+msgstr "No dismissed material requests"
 
 msgid "No dispatches assigned to you"
 msgstr "No dispatches assigned to you"
@@ -2158,6 +2261,9 @@ msgstr "No remaining entities to inspect."
 msgid "No resolution"
 msgstr "No resolution"
 
+msgid "No resolved material requests"
+msgstr "No resolved material requests"
+
 msgid "No results"
 msgstr "No results"
 
@@ -2202,6 +2308,9 @@ msgstr "No stations match"
 
 msgid "No stock"
 msgstr "No stock"
+
+msgid "No stock at this location"
+msgstr "No stock at this location"
 
 msgid "No time entries for this week"
 msgstr "No time entries for this week"
@@ -2278,6 +2387,9 @@ msgstr "Notes"
 #. placeholder {0}: inspection.lotSize
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
+
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "Nothing is delivered, and the request leaves the board."
 
 msgid "Nothing matches your search."
 msgstr "Nothing matches your search."
@@ -2924,6 +3036,15 @@ msgstr "Repairable"
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
 
+msgid "Request cancelled"
+msgstr "Request cancelled"
+
+msgid "Request closed"
+msgstr "Request closed"
+
+msgid "Request dismissed"
+msgstr "Request dismissed"
+
 msgid "Request material"
 msgstr "Request material"
 
@@ -2947,6 +3068,9 @@ msgstr "Resolution"
 
 msgid "Resolve"
 msgstr "Resolve"
+
+msgid "Resolved"
+msgstr "Resolved"
 
 msgid "Result"
 msgstr "Result"
@@ -3023,6 +3147,9 @@ msgstr "Scan {itemName}"
 msgid "Scan {partName}"
 msgstr "Scan {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr "Scan a bin label to choose it"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Scan a tracked entity to add the first sample column."
 
@@ -3049,6 +3176,12 @@ msgstr "Scan or select a tracked entity from this lot to add it as a sample colu
 
 msgid "Scan received"
 msgstr "Scan received"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "Scan the bin you take it from, or choose it below."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "Scan the bin you take it from, or choose it below. It is issued to {job}."
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Scan the replacement serials and batches in."
@@ -3259,6 +3392,9 @@ msgstr "Serial"
 #. placeholder {0}: entity.readableId
 msgid "Serial {0}"
 msgstr "Serial {0}"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
 
 msgid "Serial number"
 msgstr "Serial number"
@@ -3519,11 +3655,17 @@ msgstr "Steps"
 msgid "Steps are missing"
 msgstr "Steps are missing"
 
+msgid "Stock added"
+msgstr "Stock added"
+
 msgid "Stock at this location"
 msgstr "Stock at this location"
 
 msgid "Stock at:"
 msgstr "Stock at:"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
 
 msgid "Storage Unit"
 msgstr "Storage Unit"
@@ -3624,6 +3766,9 @@ msgstr "Text color"
 msgid "Text size"
 msgstr "Text size"
 
+msgid "That bin does not hold this part"
+msgstr "That bin does not hold this part"
+
 msgid "The accent color used across Carbon."
 msgstr "The accent color used across Carbon."
 
@@ -3646,6 +3791,9 @@ msgstr "The date is before the entry window. The reason is kept with the entry."
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3655,6 +3803,9 @@ msgstr "The inspection will be marked Passed and its units released to Available
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
+
+msgid "the job"
+msgstr "the job"
 
 msgid "The job is closed"
 msgstr "The job is closed"
@@ -3744,6 +3895,9 @@ msgstr "This is a pass / fail check. Press P or F."
 msgid "This job"
 msgstr "This job"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "This job does not list it. When it is delivered, it is added to the job as an extra part."
+
 msgid "This job does not use that part"
 msgstr "This job does not use that part"
 
@@ -3765,6 +3919,9 @@ msgstr "This marks the dispatch as completed."
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "This part is not kept in stock. Bring it, then resolve the request."
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 
@@ -3773,6 +3930,12 @@ msgstr "This part will be scrapped from stock. Its requirement stays open so you
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "This posts the job's time. The job can no longer change."
+
+msgid "This request is no longer on the board."
+msgstr "This request is no longer on the board."
+
+msgid "This request was closed while you had it open."
+msgstr "This request was closed while you had it open."
 
 msgid "This sample was removed"
 msgstr "This sample was removed"
@@ -3852,6 +4015,12 @@ msgstr "Toggle the sidebar"
 
 msgid "Tools"
 msgstr "Tools"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
 
 msgid "Top to Bottom"
 msgstr "Top to Bottom"
@@ -3957,6 +4126,9 @@ msgstr "Unknown gauge"
 
 msgid "Unknown part"
 msgstr "Unknown part"
+
+msgid "Unknown requester"
+msgstr "Unknown requester"
 
 msgid "Unlock"
 msgstr "Unlock"
@@ -4084,6 +4256,9 @@ msgstr "Wait for the photo to upload"
 msgid "Waiting"
 msgstr "Waiting"
 
+msgid "Waiting on"
+msgstr "Waiting on"
+
 msgid "Warranty"
 msgstr "Warranty"
 
@@ -4107,6 +4282,9 @@ msgstr "Whole batch"
 
 msgid "Why"
 msgstr "Why"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "Why isn't this needed? Not needed any more, a duplicate…"
 
 msgid "Winding"
 msgstr "Winding"

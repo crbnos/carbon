@@ -46,6 +46,10 @@ msgstr "\"{column}\" 是必需的。"
 msgid "(Inactive)"
 msgstr "（已停用）"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {再显示 # 个料箱} other {再显示 # 个料箱}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
@@ -206,6 +210,12 @@ msgstr "{hours} 小时"
 msgid "{issued} of {required}"
 msgstr "{issued} / {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "工单 {job} 中未列出 {what}。送达后，它将作为计划外物料添加到该工单。"
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "工单 {job} 生产此零件。请从生产地点取回，然后处理该请求。"
+
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} 已就绪"
 
@@ -259,6 +269,9 @@ msgstr "{scrapped} 已报废"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} 已搁置"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} 提出了此需求。不会送料，该请求将从看板中移除。"
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
 
@@ -268,6 +281,9 @@ msgstr "{workTypeLabel}计时已开始"
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} 小时"
+
+msgid "+{hidden} more"
+msgstr "另有 {hidden} 项"
 
 msgid "+{overflow} more"
 msgstr "还有 +{overflow} 个"
@@ -404,6 +420,15 @@ msgstr "添加样本"
 msgid "Add Spare Part"
 msgstr "添加备件"
 
+msgid "Add stock to a bin"
+msgstr "向料箱添加库存"
+
+msgid "Add the stock you have to a bin, then deliver it from there."
+msgstr "请将现有库存添加到料箱中，然后从该料箱送料。"
+
+msgid "Add to bin"
+msgstr "添加到料箱"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "添加本周完成的工作，然后点击某一天记录时间。"
 
@@ -468,6 +493,9 @@ msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改
 
 msgid "Any part"
 msgstr "任意零件"
+
+msgid "Anything the feeder should know"
+msgstr "上料员应知晓的事项"
 
 msgid "Appearance"
 msgstr "外观"
@@ -624,6 +652,15 @@ msgstr "可计费"
 msgid "Bin"
 msgstr "料箱"
 
+msgid "Bin to deliver from"
+msgstr "发料来源料箱"
+
+msgid "Bins"
+msgstr "料箱"
+
+msgid "Bins holding it"
+msgstr "存放该物料的料箱"
+
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
 
@@ -650,8 +687,14 @@ msgstr "配送 {0}"
 msgid "Bring {quantity}"
 msgstr "携带 {quantity}"
 
+msgid "Bring {what}"
+msgstr "取回 {what}"
+
 msgid "Bring kit"
 msgstr "配送套件"
+
+msgid "Bring only"
+msgstr "仅取回"
 
 msgid "Build kit"
 msgstr "组装套件"
@@ -679,8 +722,17 @@ msgstr "谁？"
 msgid "Cancel"
 msgstr "取消"
 
+msgid "Cancel request"
+msgstr "取消申请"
+
+msgid "Cancel the request for {what}"
+msgstr "取消 {what} 的申请"
+
 msgid "Cancelled"
 msgstr "已取消"
+
+msgid "Cancelled by the requester"
+msgstr "申请人已取消"
 
 msgid "Carbon Logo"
 msgstr "Carbon 标志"
@@ -802,6 +854,12 @@ msgstr "在您的时间卡上打卡"
 
 msgid "Close"
 msgstr "关闭"
+
+msgid "Close without delivering"
+msgstr "不发料并关闭"
+
+msgid "Closed without delivering"
+msgstr "已关闭，未发料"
 
 msgid "Code"
 msgstr "代码"
@@ -1026,6 +1084,18 @@ msgstr "删除工时表 (<0/>)"
 msgid "Deliver"
 msgstr "送达"
 
+msgid "Deliver {what}"
+msgstr "送料 {what}"
+
+msgid "Delivered"
+msgstr "已发料"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "已发料 {delivered} {unit}"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "已从 {bin} 发料 {delivered} {unit}"
+
 msgid "Density"
 msgstr "密度"
 
@@ -1053,6 +1123,12 @@ msgstr "丢弃"
 msgid "Dismiss"
 msgstr "关闭"
 
+msgid "Dismiss the request for {what}"
+msgstr "忽略 {what} 的需求"
+
+msgid "Dismissed"
+msgstr "已忽略"
+
 msgid "Dispatch not found"
 msgstr "找不到维护工单"
 
@@ -1064,6 +1140,9 @@ msgstr "显示屏"
 
 msgid "Displays (opens in new tab)"
 msgstr "显示（在新标签页中打开）"
+
+msgid "Don't add"
+msgstr "不添加"
 
 msgid "Done"
 msgstr "完成"
@@ -1233,6 +1312,9 @@ msgstr "过期于 <0/>"
 msgid "Expiring first"
 msgstr "即将过期优先"
 
+msgid "Extra part"
+msgstr "额外零件"
+
 msgid "Face"
 msgstr "面"
 
@@ -1252,11 +1334,26 @@ msgstr "失败"
 msgid "Failed characteristics"
 msgstr "失效特性"
 
+msgid "Failed to add the stock"
+msgstr "添加库存失败"
+
+msgid "Failed to cancel the request"
+msgstr "取消申请失败"
+
+msgid "Failed to close the request"
+msgstr "关闭申请失败"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "库存调整失败"
 
 msgid "Failed to convert image"
 msgstr "转换图像失败"
+
+msgid "Failed to deliver"
+msgstr "发料失败"
+
+msgid "Failed to dismiss the request"
+msgstr "忽略申请失败"
 
 msgid "Failed to end operations"
 msgstr "结束工序失败"
@@ -1273,6 +1370,9 @@ msgstr "获取选项失败"
 msgid "Failed to load material requests"
 msgstr "无法加载物料申请"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "加载料箱失败。请关闭后重试。"
+
 msgid "Failed to process image"
 msgstr "处理图像失败"
 
@@ -1281,9 +1381,6 @@ msgstr "无法记录量具"
 
 msgid "Failed to register passkey"
 msgstr "注册通行密钥失败"
-
-msgid "Failed to resolve request"
-msgstr "无法处理请求"
 
 msgid "Failed to save measurement"
 msgstr "无法保存测量"
@@ -1452,9 +1549,6 @@ msgstr "Carbon 在此浏览器中的外观。"
 
 msgid "How many were actually picked?"
 msgstr "实际拣了多少？"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "数量、位置，以及上料员需要知道的其他信息"
 
 msgid "How many?"
 msgstr "多少个？"
@@ -2025,8 +2119,14 @@ msgstr "未找到可用的追踪实体"
 msgid "No bin"
 msgstr ""
 
+msgid "No bin at this location holds this part."
+msgstr "此地点的料箱中没有该零件。"
+
 msgid "No camera was found. Choose a file instead."
 msgstr "未找到摄像头。请改为选择文件。"
+
+msgid "No cancelled material requests"
+msgstr "没有已取消的物料申请"
 
 msgid "No cell could take the pasted values"
 msgstr "没有单元格可以接收粘贴的值"
@@ -2049,6 +2149,9 @@ msgstr "没有客户资产具有序列号{0}。选择客户。"
 
 msgid "No default bin"
 msgstr "无默认料箱"
+
+msgid "No dismissed material requests"
+msgstr "没有已忽略的物料申请"
 
 msgid "No dispatches assigned to you"
 msgstr "没有分配给您的维护工单"
@@ -2158,6 +2261,9 @@ msgstr "没有剩余实体要检验。"
 msgid "No resolution"
 msgstr "无解决方案"
 
+msgid "No resolved material requests"
+msgstr "没有已处理的物料申请"
+
 msgid "No results"
 msgstr "无结果"
 
@@ -2202,6 +2308,9 @@ msgstr "没有匹配的工位"
 
 msgid "No stock"
 msgstr "无库存"
+
+msgid "No stock at this location"
+msgstr "此地点没有库存"
 
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
@@ -2278,6 +2387,9 @@ msgstr "备注"
 #. placeholder {0}: inspection.lotSize
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "尚无失败项，因此请说明这些件被拒绝的原因。全部 {0} 件将被标记为已拒绝。"
+
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "不会送料，该请求将从看板中移除。"
 
 msgid "Nothing matches your search."
 msgstr "没有匹配您搜索的内容。"
@@ -2924,6 +3036,15 @@ msgstr "可修复"
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
+msgid "Request cancelled"
+msgstr "申请已取消"
+
+msgid "Request closed"
+msgstr "申请已关闭"
+
+msgid "Request dismissed"
+msgstr "申请已忽略"
+
 msgid "Request material"
 msgstr "申请物料"
 
@@ -2947,6 +3068,9 @@ msgstr "解决方案"
 
 msgid "Resolve"
 msgstr "解决"
+
+msgid "Resolved"
+msgstr "已处理"
 
 msgid "Result"
 msgstr "结果"
@@ -3023,6 +3147,9 @@ msgstr "扫码 {itemName}"
 msgid "Scan {partName}"
 msgstr "扫描 {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr "扫码料箱标签以选择"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
@@ -3049,6 +3176,12 @@ msgstr "从此批次中扫码或选择追踪实体并将其添加为样本列，
 
 msgid "Scan received"
 msgstr "已收到扫码"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "扫码选择您取料的料箱，或在下方选择。"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "扫码选择您取料的料箱，或在下方选择。该物料将发料至 {job}。"
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
@@ -3259,6 +3392,9 @@ msgstr "序列号"
 #. placeholder {0}: entity.readableId
 msgid "Serial {0}"
 msgstr "序列号 {0}"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "序列号和批次零件须在工位扫码录入。请从以下料箱之一取料，然后处理申请。"
 
 msgid "Serial number"
 msgstr "序列号"
@@ -3519,11 +3655,17 @@ msgstr "步骤"
 msgid "Steps are missing"
 msgstr "缺少步骤"
 
+msgid "Stock added"
+msgstr "已添加库存"
+
 msgid "Stock at this location"
 msgstr ""
 
 msgid "Stock at:"
 msgstr "库存位置："
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "通过调拨到达，或盘点时漏记的库存。该库存先添加到料箱，再从料箱发料。"
 
 msgid "Storage Unit"
 msgstr "存储单元"
@@ -3624,6 +3766,9 @@ msgstr "文本颜色"
 msgid "Text size"
 msgstr "文本大小"
 
+msgid "That bin does not hold this part"
+msgstr "该料箱中没有此零件"
+
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
 
@@ -3646,6 +3791,9 @@ msgstr "日期在输入窗口之前。原因与条目一起保存。"
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "整个{0}批次将作为不符合规范进行拒绝——目前有{passes}个样品合格和{fails}个故障。将下面的件路由到报废或返工，或仅记录判定结果。"
 
+msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
+msgstr "由上料员送料，不从料箱发料。序列号零件和生产批次零件到达时请扫码入库。"
+
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
 msgstr "检验未通过：{passes} 个样本已通过，{fails} 个样本未通过。全部 {0} 件将被标记为已拒绝。"
@@ -3655,6 +3803,9 @@ msgstr "检验将标记为已通过，其件将释放为可用。"
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "检验将标记为已通过。其件将释放为可用，但未通过样本检验的 {fails} 件仍保持已拒绝状态。"
+
+msgid "the job"
+msgstr "该工单"
 
 msgid "The job is closed"
 msgstr "工单已关闭"
@@ -3744,6 +3895,9 @@ msgstr "这是合格 / 不合格检查。请按 P 或 F。"
 msgid "This job"
 msgstr "本工单"
 
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "该工单未列出此物料。送达后，它将作为额外零件添加到该工单。"
+
 msgid "This job does not use that part"
 msgstr "此工单不使用该零件"
 
@@ -3765,6 +3919,9 @@ msgstr "这将标记维护工单为已完成。"
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "此页面无法使用摄像头。页面必须通过 HTTPS 提供。请改为选择文件。"
 
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "此零件不在库存中保存。请取回，然后处理该请求。"
+
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "此零件是按订单制造的。将其报废可重新打开其工艺路线以制造替换件。"
 
@@ -3773,6 +3930,12 @@ msgstr "此零件将从库存报废。其要求保持未结，以便您可以领
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "这将过账工单的时间。工单不再能更改。"
+
+msgid "This request is no longer on the board."
+msgstr "该请求已不在看板上。"
+
+msgid "This request was closed while you had it open."
+msgstr "您打开该请求时，它已被关闭。"
 
 msgid "This sample was removed"
 msgstr "此样本已被删除"
@@ -3852,6 +4015,12 @@ msgstr "切换侧栏"
 
 msgid "Tools"
 msgstr "工具"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "刀具和工装夹具是借用的，不会被消耗。请从以下料箱之一取回，然后处理该请求。不会向工单发料。"
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "刀具和工装夹具是借用的：由上料员送料，不会向工单发料。"
 
 msgid "Top to Bottom"
 msgstr "从上到下"
@@ -3957,6 +4126,9 @@ msgstr "未知量具"
 
 msgid "Unknown part"
 msgstr "未知零件"
+
+msgid "Unknown requester"
+msgstr "未知申请人"
 
 msgid "Unlock"
 msgstr "解锁"
@@ -4084,6 +4256,9 @@ msgstr "请等待照片上传完成"
 msgid "Waiting"
 msgstr "等待中"
 
+msgid "Waiting on"
+msgstr "等待"
+
 msgid "Warranty"
 msgstr "保修"
 
@@ -4107,6 +4282,9 @@ msgstr "整个生产批次"
 
 msgid "Why"
 msgstr "原因"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "为何不需要？不再需要，或为重复申请…"
 
 msgid "Winding"
 msgstr "蛇形"

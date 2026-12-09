@@ -40,6 +40,16 @@ export const path = {
       loginVerifyCode: `${api}/login/verify-code`,
       materialRequestCatalog: (search: string) =>
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
+      materialRequestDelivery: (materialRequestId: string) =>
+        generatePath(`${api}/material-request/${materialRequestId}/delivery`),
+      materialRequestShelves: (materialRequestId: string, search = "") =>
+        `${generatePath(`${api}/material-request/${materialRequestId}/shelves`)}${
+          search.trim()
+            ? `?${new URLSearchParams({ search: search.trim() })}`
+            : ""
+        }`,
+      materialRequestMine: (jobOperationId: string) =>
+        `${api}/material-request/mine?${new URLSearchParams({ jobOperationId })}`,
       materialRequestJobItems: (jobOperationId: string) =>
         `${api}/material-request/job-items?${new URLSearchParams({ jobOperationId })}`,
       modelArtifacts: (modelUploadId: string) =>
@@ -231,6 +241,8 @@ export const path = {
     lineFeed: `${x}/line-feed`,
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
+    lineFeedDismiss: (id: string) =>
+      generatePath(`${x}/line-feed/${id}/dismiss`),
     lineFeedItem: (itemId: string) =>
       generatePath(`${x}/line-feed/item/:itemId`, { itemId }),
     lineFeedTransfer: `${x}/line-feed/transfer`,
@@ -247,6 +259,8 @@ export const path = {
     manualInspection: (id: string) =>
       generatePath(`${x}/manual-inspection/${id}`),
     manualPrint: `${x}/print`,
+    materialRequestCancel: (materialRequestId: string) =>
+      generatePath(`${x}/material-request/${materialRequestId}/cancel`),
     materialRequestNew: `${x}/material-request/new`,
     materialRequests: `${x}/material-requests`,
     messagingNotify: `${x}/proxy/api/messaging/notify`,

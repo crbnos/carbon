@@ -35,6 +35,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 - Every pick of a stock transfer: `postStockTransfer` (`inventory.service.ts`).
 - Posting a count: `planInventoryCountPost` (`inventory.service.ts`), then `postInventoryCount` (`inventory.server.ts`).
 - Picking lists: `generatePickingList` (`inventory.server.ts`).
+- Delivering a material request from a bin, closing, dismissing or cancelling it: `resolveMaterialRequest`, `dismissMaterialRequest`, `cancelMaterialRequest` (`inventory.server.ts`). The delivery is the `resolveMaterialRequest` posting in `issueMaterial` (`inventory.service.ts`).
 
 ## Domain terms
 
@@ -52,7 +53,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory
 ## Never
 
 - Insert into `itemLedger` or write `itemStockQuantities` from app code. Use the operation for the movement.
-- Sum ledger rows for a current quantity. Use `getInventoryItems`.
+- Sum ledger rows for a current quantity. Use `getInventoryItems`. Stock per bin is the exception: `itemStockQuantities` keys by location only, so `get_material_request_bins` sums the ledger by bin.
 - Read or write `enforcementRule` without its `family`: sales rules share the table.
 - Build a second violation dialog. Use `useRuleViolations` and `RuleViolationModal`.
 - Change `apps/erp/app/modules/inventory/ui/StorageRules/` in a way that breaks sales rules: the sales module imports those components.
