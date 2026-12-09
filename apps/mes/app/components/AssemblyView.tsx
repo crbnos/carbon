@@ -1968,6 +1968,71 @@ export function AssemblyView({
 
   // Phones: the item ID and the steps bar scroll with the Details content,
   // and sit over the tab content on Model and Chat. md+ keeps the bar above.
+  // The job's customer and dates, and every serial's label at once, as on the
+  // operation view. Large screens show them in the left panel; smaller screens
+  // hide it, so a Job section in the sidebar shows the same pieces there.
+  const customerRow = job?.customer?.name ? (
+    <StatusRow label={t`Customer`} value={job.customer.name} />
+  ) : null;
+  const dateRows = operation ? (
+    <>
+      {operation.jobDueDate &&
+        !["ASAP", "No Deadline"].includes(operation.jobDeadlineType ?? "") && (
+          <StatusRow
+            label={t`Due Date`}
+            value={formatDate(operation.jobDueDate)}
+          />
+        )}
+      {operation.operationDueDate &&
+        operation.operationDueDate.slice(0, 10) !==
+          operation.jobDueDate?.slice(0, 10) && (
+          <StatusRow
+            label={t`Needed by`}
+            value={formatDate(operation.operationDueDate)}
+          />
+        )}
+      {projectedCompletionDate && (
+        <StatusRow
+          label={t`Projected`}
+          value={
+            isBehindTarget ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="red">
+                    {formatDate(projectedCompletionDate)}
+                    <span className="sr-only">
+                      {", "}
+                      {behindTargetLabel}
+                    </span>
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>{behindTargetLabel}</TooltipContent>
+              </Tooltip>
+            ) : (
+              formatDate(projectedCompletionDate)
+            )
+          }
+        />
+      )}
+    </>
+  ) : null;
+  const printAllLabels =
+    requiresSerialTracking && trackedEntities.length > 0 ? (
+      <PrintButton
+        variant="secondary"
+        sourceDocument="Operation"
+        sourceDocumentId={operationId}
+        locationId={locationId}
+        context="workCenter"
+        workCenterId={operation?.workCenterId ?? undefined}
+        label={<Trans>Print all</Trans>}
+        fileRoutes={{
+          pdf: path.to.file.operationLabelsPdf,
+          zpl: path.to.file.operationLabelsZpl
+        }}
+      />
+    ) : null;
+
   const detailsShown = !(
     (tab === "model" && modelPath) ||
     (tab === "files" && files && job) ||
@@ -2317,24 +2382,7 @@ export function AssemblyView({
                   />
                 ) : null
               }
-              // Every serial's label at once, as on the operation view.
-              footerAction={
-                requiresSerialTracking && trackedEntities.length > 0 ? (
-                  <PrintButton
-                    variant="secondary"
-                    sourceDocument="Operation"
-                    sourceDocumentId={operationId}
-                    locationId={locationId}
-                    context="workCenter"
-                    workCenterId={operation?.workCenterId ?? undefined}
-                    label={<Trans>Print all</Trans>}
-                    fileRoutes={{
-                      pdf: path.to.file.operationLabelsPdf,
-                      zpl: path.to.file.operationLabelsZpl
-                    }}
-                  />
-                ) : null
-              }
+              footerAction={printAllLabels}
               unitHasBadResult={unitHasBadResult}
               unitIsRecorded={unitIsRecorded}
               onSelectUnit={goToUnit}
@@ -2399,9 +2447,7 @@ export function AssemblyView({
               {operation.jobReadableId && (
                 <StatusRow label="Job" value={operation.jobReadableId} mono />
               )}
-              {job?.customer?.name && (
-                <StatusRow label={t`Customer`} value={job.customer.name} />
-              )}
+              {customerRow}
               {operation.description && (
                 <StatusRow label="Operation" value={operation.description} />
               )}
@@ -2423,46 +2469,7 @@ export function AssemblyView({
                 label="Deadline"
                 value={operation.jobDeadlineType ?? "—"}
               />
-              {operation.jobDueDate &&
-                !["ASAP", "No Deadline"].includes(
-                  operation.jobDeadlineType ?? ""
-                ) && (
-                  <StatusRow
-                    label={t`Due Date`}
-                    value={formatDate(operation.jobDueDate)}
-                  />
-                )}
-              {operation.operationDueDate &&
-                operation.operationDueDate.slice(0, 10) !==
-                  operation.jobDueDate?.slice(0, 10) && (
-                  <StatusRow
-                    label={t`Needed by`}
-                    value={formatDate(operation.operationDueDate)}
-                  />
-                )}
-              {projectedCompletionDate && (
-                <StatusRow
-                  label={t`Projected`}
-                  value={
-                    isBehindTarget ? (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Badge variant="red">
-                            {formatDate(projectedCompletionDate)}
-                            <span className="sr-only">
-                              {", "}
-                              {behindTargetLabel}
-                            </span>
-                          </Badge>
-                        </TooltipTrigger>
-                        <TooltipContent>{behindTargetLabel}</TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      formatDate(projectedCompletionDate)
-                    )
-                  }
-                />
-              )}
+              {dateRows}
             </div>
           )}
         </aside>
@@ -2783,6 +2790,25 @@ export function AssemblyView({
         {/* ── SIDEBAR: materials, tools, NCRs, parameters ── */}
         <aside className="flex w-full shrink-0 flex-col border-t border-border bg-card lg:w-[280px] lg:overflow-hidden lg:border-l lg:border-t-0 xl:w-[320px]">
           <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
+            {/* Below lg the left panel is hidden: its job rows and Print all
+                show here instead. */}
+            {operation ? (
+              <div className="lg:hidden">
+                <SidebarSection title={t`Job`}>
+                  <div className="flex flex-col gap-1.5">
+                    {customerRow}
+                    <StatusRow
+                      label={t`Deadline`}
+                      value={operation.jobDeadlineType ?? "—"}
+                    />
+                    {dateRows}
+                  </div>
+                  {printAllLabels ? (
+                    <div className="mt-2.5 flex flex-col">{printAllLabels}</div>
+                  ) : null}
+                </SidebarSection>
+              </div>
+            ) : null}
             {/* Parts assigned to this step (+ unassigned "General" parts). Each part appears
                 once with its part-level quantity/issue status and chips for the step(s) it's
                 assigned to; the current step's chip is highlighted. Rendering once keeps the
