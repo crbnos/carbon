@@ -364,6 +364,83 @@ export function isInDrawScope(
   }
 }
 
+export type UtilizationEvent = {
+  startTime: string;
+  endTime: string | null;
+  workCenterId: string | null;
+};
+
+/**
+ * The time logged at each work center, longest first, for the Work Center
+ * Utilization KPI. Overlapping events at one work center count once, and an
+ * event still running ends at `now`.
+ *
+ * A work center is labelled by its name whether or not it is active. One
+ * missing from `workCenters` keeps its id as the label, so its time still
+ * counts in the KPI's total.
+ */
+export function getWorkCenterUtilization(
+  events: UtilizationEvent[],
+  workCenters: { id: string; name: string }[],
+  now: string
+): { key: string; value: number }[] {
+  const grouped = events.reduce<
+    Record<string, { startTime: string; endTime: string }[]>
+  >((acc, event) => {
+    if (!event.workCenterId) return acc;
+
+    if (!acc[event.workCenterId]) {
+      acc[event.workCenterId] = [];
+    }
+
+    acc[event.workCenterId].push({
+      startTime: event.startTime,
+      endTime: event.endTime === null ? now : event.endTime
+    });
+    return acc;
+  }, {});
+
+  return Object.entries(grouped)
+    .map(([workCenterId, events]) => {
+      const workCenter = workCenters.find((wc) => wc.id === workCenterId);
+
+      const sortedEvents = [...events].sort((a, b) => {
+        const aStart = new Date(a.startTime).getTime();
+        const bStart = new Date(b.startTime).getTime();
+        if (aStart !== bStart) return aStart - bStart;
+        return new Date(a.endTime).getTime() - new Date(b.endTime).getTime();
+      });
+
+      let totalTime = 0;
+      let lastEndTime: number | null = null;
+
+      for (const event of sortedEvents) {
+        const startTime = new Date(event.startTime).getTime();
+        const endTime = new Date(event.endTime).getTime();
+
+        if (lastEndTime === null) {
+          totalTime += endTime - startTime;
+        } else {
+          if (startTime > lastEndTime) {
+            totalTime += endTime - startTime;
+          } else if (endTime > lastEndTime) {
+            totalTime += endTime - lastEndTime;
+          }
+        }
+
+        if (lastEndTime === null || endTime > lastEndTime) {
+          lastEndTime = endTime;
+        }
+      }
+
+      return {
+        key: workCenter?.name ?? workCenterId,
+        value: totalTime
+      };
+    })
+    .sort((a, b) => b.value - a.value);
+}
+
 /** `production.syncAssemblyToOperation`: the sync rewrites the job operation's steps as the system. */
 export const syncAssemblyToOperationPermission = {
   "production.assemblies": "Edit",

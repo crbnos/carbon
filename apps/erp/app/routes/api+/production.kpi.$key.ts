@@ -11,13 +11,8 @@ import {
 } from "@internationalized/date";
 import type { LoaderFunctionArgs } from "react-router";
 import { KPIs } from "~/modules/production/production.models";
+import { getWorkCenterUtilization } from "~/modules/production/production.utils";
 import { makeDurations } from "~/utils/duration";
-
-type ProductionEvent = {
-  startTime: string;
-  endTime: string;
-  workCenterId: string;
-};
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, permissions } = await authorize(
@@ -68,11 +63,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     case "utilization": {
       const [workCenters, productionEvents, previousProductionEvents] =
         await Promise.all([
+          // Active or not: time logged before a deactivation stays in range.
           client
             .from("workCenter")
             .select("id, name")
-            .eq("companyId", companyId)
-            .eq("active", true),
+            .eq("companyId", companyId),
           client
             .from("productionEvent")
             .select("startTime, endTime, workCenterId")
@@ -91,82 +86,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .order("endTime", { ascending: false })
         ]);
 
-      const [groupedEvents, previousGroupedEvents] = [
+      const [data, previousPeriodData] = [
         productionEvents.data ?? [],
         previousProductionEvents.data ?? []
       ].map((events) =>
-        events.reduce<Record<string, ProductionEvent[]>>((acc, event) => {
-          if (!event.workCenterId) return acc;
-
-          if (!acc[event.workCenterId]) {
-            acc[event.workCenterId] = [];
-          }
-
-          acc[event.workCenterId].push({
-            ...event,
-            workCenterId: event.workCenterId!,
-            endTime:
-              event.endTime === null ? currentDate.toString() : event.endTime
-          });
-          return acc;
-        }, {})
-      );
-
-      const [data, previousPeriodData] = [
-        groupedEvents,
-        previousGroupedEvents
-      ].map((events) =>
-        Object.entries(events)
-          .map(([workCenterId, events]) => {
-            const workCenter = workCenters.data?.find(
-              (wc) => wc.id === workCenterId
-            );
-            if (!workCenter) return { key: workCenterId, value: 0 };
-
-            // Sort events by start time, then end time if start times are equal
-            const sortedEvents = [...events].sort((a, b) => {
-              const aStart = new Date(a.startTime).getTime();
-              const bStart = new Date(b.startTime).getTime();
-              if (aStart !== bStart) return aStart - bStart;
-              return (
-                new Date(a.endTime).getTime() - new Date(b.endTime).getTime()
-              );
-            });
-
-            let totalTime = 0;
-            let lastEndTime: number | null = null;
-
-            // Calculate non-overlapping time
-            for (const event of sortedEvents) {
-              const startTime = new Date(event.startTime).getTime();
-              const endTime = new Date(event.endTime).getTime();
-
-              if (lastEndTime === null) {
-                totalTime += endTime - startTime;
-              } else {
-                // If this event starts after the last end time, add the full duration
-                if (startTime > lastEndTime) {
-                  totalTime += endTime - startTime;
-                }
-                // If this event overlaps but ends later, add the non-overlapping portion
-                else if (endTime > lastEndTime) {
-                  totalTime += endTime - lastEndTime;
-                }
-                // If this event is completely contained within the last event, skip it
-              }
-
-              // Update lastEndTime if this event ends later
-              if (lastEndTime === null || endTime > lastEndTime) {
-                lastEndTime = endTime;
-              }
-            }
-
-            return {
-              key: workCenter.name,
-              value: totalTime
-            };
-          })
-          .sort((a, b) => b.value - a.value)
+        getWorkCenterUtilization(
+          events,
+          workCenters.data ?? [],
+          currentDate.toString()
+        )
       );
 
       return {
