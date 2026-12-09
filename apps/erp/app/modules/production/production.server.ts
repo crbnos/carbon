@@ -40,6 +40,8 @@ import { methodCommitFieldsValidator } from "~/modules/items/items.models";
 import {
   commitItemMethodRows,
   commitMethodRows,
+  getMethodCommit,
+  getMethodCommits,
   runMethodCommit,
   getUnreleasedChangeOrderItems,
   itemRule,
@@ -11185,4 +11187,54 @@ export const commitJobMethod = defineServiceFn({
   permission: { "production.jobs": "Edit" },
   run: (ctx, { jobMakeMethodId, ...input }) =>
     runMethodCommit(ctx, { type: "job", id: jobMakeMethodId }, input)
+});
+
+/**
+ * List the commits of a job's method
+ *
+ * @remarks
+ * Newest first, without their changes, as `items_getItemMethodCommits`.
+ *
+ * @param jobMakeMethodId - Any level of the job's method
+ * @param before - Return commits older than this revision
+ *
+ * @mcp read
+ */
+export const getJobMethodCommits = defineServiceFn({
+  input: z.object({
+    jobMakeMethodId: z.string().min(1),
+    before: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: { "production.jobs": "View" },
+  run: async (ctx, { jobMakeMethodId, ...page }) =>
+    (await getMethodCommits(
+      ctx.asSystem.pg,
+      { type: "job", id: jobMakeMethodId },
+      ctx.company.id,
+      page
+    )) ?? ctx.error("notFound", "Method not found")
+});
+
+/**
+ * Get one commit of a job's method, with its changes
+ *
+ * @param jobMakeMethodId - Any level of the job's method
+ * @param revision - The commit's revision
+ *
+ * @mcp read
+ */
+export const getJobMethodCommit = defineServiceFn({
+  input: z.object({
+    jobMakeMethodId: z.string().min(1),
+    revision: z.number().int().min(1)
+  }),
+  permission: { "production.jobs": "View" },
+  run: async (ctx, { jobMakeMethodId, revision }) =>
+    (await getMethodCommit(
+      ctx.asSystem.pg,
+      { type: "job", id: jobMakeMethodId },
+      ctx.company.id,
+      revision
+    )) ?? ctx.error("notFound", "Commit not found")
 });

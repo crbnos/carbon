@@ -8879,6 +8879,12 @@ export type DiffMethodInput = {
   // so every target supplier part is an addition.
   baseSupplierParts?: Row[] | null;
   targetSupplierParts?: Row[];
+  /**
+   * Pair each target row with the base row of the same `lineageId`, in place
+   * of the source pointers: a method and its copies, or two of its versions,
+   * share lineage. A renamed step is then modified, not removed and added.
+   */
+  pairBy?: "lineageId";
 };
 
 export type DiffMethodResult = {
@@ -8897,7 +8903,8 @@ export type DiffMethodResult = {
  * the per-operation child buckets to also diff steps/parameters/tools, and the
  * two items' supplier parts.
  */
-export function diffMethod(input: DiffMethodInput): DiffMethodResult {
+export function diffMethod(raw: DiffMethodInput): DiffMethodResult {
+  const input = raw.pairBy === "lineageId" ? pairByLineage(raw) : raw;
   return {
     materials: diffItemRows(
       input.baseMaterials,
@@ -8918,6 +8925,47 @@ export function diffMethod(input: DiffMethodInput): DiffMethodResult {
       input.baseSupplierParts ?? null,
       input.targetSupplierParts ?? []
     )
+  };
+}
+
+/** The input with every target row's source pointer set from its lineage. */
+function pairByLineage(input: DiffMethodInput): DiffMethodInput {
+  const idByLineage = (rows: Row[]) =>
+    new Map(rows.map((row) => [row.lineageId, row.id]));
+  const pair = (rows: Row[], base: Map<unknown, unknown>, key: string) =>
+    rows.map((row) => ({ ...row, [key]: base.get(row.lineageId) ?? null }));
+  // A child pairs across operations too: a step moved to another operation
+  // keeps its lineage.
+  const baseChildren = Object.values(input.baseOperationChildren ?? {});
+  const childIds = (kind: keyof OperationChildren) =>
+    idByLineage(baseChildren.flatMap((children) => children[kind]));
+  const steps = childIds("steps");
+  const parameters = childIds("parameters");
+  const tools = childIds("tools");
+  return {
+    ...input,
+    targetMaterials: pair(
+      input.targetMaterials,
+      idByLineage(input.baseMaterials),
+      MATERIAL_SOURCE_KEY
+    ),
+    targetOperations: pair(
+      input.targetOperations,
+      idByLineage(input.baseOperations),
+      OPERATION_SOURCE_KEY
+    ),
+    targetOperationChildren:
+      input.targetOperationChildren &&
+      Object.fromEntries(
+        Object.entries(input.targetOperationChildren).map(([op, children]) => [
+          op,
+          {
+            steps: pair(children.steps, steps, CHILD_SOURCE_KEY),
+            parameters: pair(children.parameters, parameters, CHILD_SOURCE_KEY),
+            tools: pair(children.tools, tools, CHILD_SOURCE_KEY)
+          }
+        ])
+      )
   };
 }
 
@@ -14784,6 +14832,176 @@ export async function runMethodCommit(
     companyId: ctx.company.id
   });
   return methodCommitOutcome(ctx, result);
+}
+
+/** One commit of a method's history, without its changes. */
+export type MethodCommitEntry = {
+  revision: number;
+  baseRevision: number;
+  source: MethodRevisionSource;
+  message: string;
+  createdBy: string;
+  createdByName: string | null;
+  createdAt: string;
+  fromSnapshotId: string | null;
+  toSnapshotId: string | null;
+};
+
+/** The method's revision root, when the method is in the company. */
+async function historyRootOf(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<string | null> {
+  // getRevisionRootId trusts a make method id; a read must not.
+  if (root.type !== "make") return getRevisionRootId(db, root, companyId);
+  const method = await db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", root.id)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  return method?.id ?? null;
+}
+
+function methodCommitsQuery(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRoot["type"],
+  revisionRootId: string,
+  companyId: string
+) {
+  return db
+    .selectFrom("methodRevision as r")
+    .leftJoin("user as u", "u.id", "r.createdBy")
+    .select([
+      "r.revision",
+      "r.baseRevision",
+      "r.source",
+      "r.message",
+      "r.createdBy",
+      "u.fullName as createdByName",
+      "r.createdAt",
+      "r.fromSnapshotId",
+      "r.toSnapshotId"
+    ])
+    .where(`r.${ROOT_COLUMN[type]}`, "=", revisionRootId)
+    .where("r.companyId", "=", companyId);
+}
+
+/**
+ * A method's commits, newest first, one page at a time. `before` is the last
+ * revision of the previous page. Null when the method is not in the company.
+ */
+export async function getMethodCommits(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string,
+  page: { before?: number; limit: number }
+): Promise<{ commits: MethodCommitEntry[]; nextBefore: number | null } | null> {
+  const revisionRootId = await historyRootOf(db, root, companyId);
+  if (!revisionRootId) return null;
+  const rows = (await methodCommitsQuery(
+    db,
+    root.type,
+    revisionRootId,
+    companyId
+  )
+    .$if(page.before !== undefined, (query) =>
+      query.where("r.revision", "<", page.before!)
+    )
+    .orderBy("r.revision", "desc")
+    .limit(page.limit + 1)
+    .execute()) as unknown as MethodCommitEntry[];
+  const commits = rows.slice(0, page.limit);
+  return {
+    commits,
+    nextBefore: rows.length > page.limit ? commits.at(-1)!.revision : null
+  };
+}
+
+/** One commit with its changes and upgrade exceptions; null when there is none. */
+export async function getMethodCommit(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string,
+  revision: number
+): Promise<
+  (MethodCommitEntry & { changes: unknown[]; exceptions: unknown }) | null
+> {
+  const revisionRootId = await historyRootOf(db, root, companyId);
+  if (!revisionRootId) return null;
+  const row = await methodCommitsQuery(db, root.type, revisionRootId, companyId)
+    .select(["r.changes", "r.exceptions"])
+    .where("r.revision", "=", revision)
+    .executeTakeFirst();
+  return (row ?? null) as
+    | (MethodCommitEntry & { changes: unknown[]; exceptions: unknown })
+    | null;
+}
+
+/**
+ * The diff between two released versions of one item, paired by lineage.
+ * Null when either version has no snapshot or they are of different items.
+ */
+export async function diffMethodVersions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  versions: { fromMakeMethodId: string; toMakeMethodId: string }
+): Promise<DiffMethodResult | null> {
+  const rows = await db
+    .selectFrom("methodVersionSnapshot")
+    .select(["makeMethodId", "itemId", "snapshot"])
+    .where("makeMethodId", "in", [
+      versions.fromMakeMethodId,
+      versions.toMakeMethodId
+    ])
+    .where("companyId", "=", companyId)
+    .execute();
+  const of = (id: string) => rows.find((row) => row.makeMethodId === id);
+  const from = of(versions.fromMakeMethodId);
+  const to = of(versions.toMakeMethodId);
+  if (!from || !to || from.itemId !== to.itemId) return null;
+  const base = snapshotDiffRows(from.snapshot as MethodSnapshot);
+  const target = snapshotDiffRows(to.snapshot as MethodSnapshot);
+  return diffMethod({
+    pairBy: "lineageId",
+    baseMaterials: base.materials,
+    targetMaterials: target.materials,
+    baseOperations: base.operations,
+    targetOperations: target.operations,
+    baseOperationChildren: base.children,
+    targetOperationChildren: target.children
+  });
+}
+
+/** A snapshot as the diff's rows: a lineage stands in for each row's id. */
+function snapshotDiffRows(snapshot: MethodSnapshot) {
+  const asRow = (row: Record<string, unknown>) => ({
+    ...row,
+    id: row.lineage,
+    lineageId: row.lineage
+  });
+  const operations = snapshot.rows.operation.map(asRow);
+  const children: ChildrenByOperationId = Object.fromEntries(
+    operations.map((op) => [
+      op.id as string,
+      { steps: [], parameters: [], tools: [] } as OperationChildren
+    ])
+  );
+  for (const [entity, kind] of [
+    ["step", "steps"],
+    ["parameter", "parameters"],
+    ["tool", "tools"]
+  ] as const) {
+    for (const row of snapshot.rows[entity]) {
+      children[row.operation as string]?.[kind].push(asRow(row));
+    }
+  }
+  return {
+    materials: snapshot.rows.material.map(asRow),
+    operations,
+    children
+  };
 }
 
 /** A commit's result as a service function returns it: the revision, or a refusal whose cause holds the details. */

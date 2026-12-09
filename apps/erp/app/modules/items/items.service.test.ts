@@ -297,6 +297,50 @@ describe("diffMethod — operation children", () => {
   });
 });
 
+describe("diffMethod — paired by lineage", () => {
+  it("pairs a renamed step as modified, not as removed and added", () => {
+    const { operations } = diffMethod({
+      ...EMPTY,
+      pairBy: "lineageId",
+      baseOperations: [{ id: "op_a", lineageId: "L-op", order: 1 }],
+      targetOperations: [{ id: "op_b", lineageId: "L-op", order: 1 }],
+      baseOperationChildren: {
+        op_a: {
+          steps: [{ id: "s_a", lineageId: "L-s", name: "Inspect" }],
+          parameters: [],
+          tools: []
+        }
+      },
+      targetOperationChildren: {
+        op_b: {
+          steps: [
+            { id: "s_b", lineageId: "L-s", name: "Inspect the bore" },
+            { id: "s_new", lineageId: "L-new", name: "Deburr" }
+          ],
+          parameters: [],
+          tools: []
+        }
+      }
+    });
+
+    expect(operations.map((entry) => entry.status)).toEqual(["unchanged"]);
+    expect(
+      operations[0].children!.steps.map((entry) => ({
+        status: entry.status,
+        changedFields: entry.changedFields
+      }))
+    ).toEqual([
+      {
+        status: "modified",
+        changedFields: {
+          name: { before: "Inspect", after: "Inspect the bore" }
+        }
+      },
+      { status: "added", changedFields: undefined }
+    ]);
+  });
+});
+
 // A supplierPart row as the diff reads it (every column, as `select("*")`).
 function supplierPart(over: Record<string, unknown> = {}) {
   return {

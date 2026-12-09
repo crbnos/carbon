@@ -65,7 +65,10 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 20: Snapshot on activation, `sourceSnapshotId` on copy, backfill job. Deviations:
   1. The backfill function lives in the ERP (`apps/erp/app/utils/method-snapshot-backfill.server.ts`), as `mrpAutoCreateJobsFunction` does. `packages/jobs` cannot import `readMethodDocument`.
   2. `stampCopy` sets `sourceSnapshotId` for every copy into a job or quote. A job or quote copy also keeps its source's snapshot.
-- [ ] Task 21: History reads and lineage diff
+- [x] Task 21: History reads and lineage diff. Deviations:
+  1. The version diff takes 2 make method ids (`diffMethodVersions`), not 2 snapshot ids: a caller knows the versions.
+  2. History is read through 6 operations: a list and one commit for each root type.
+  3. Pages go by `before` (a revision), returned as `nextBefore`.
 - [ ] Task 22: Draft service
 - [ ] Task 23: API resource routes
 - [ ] Task 24: `mergeMethodUpgrade`

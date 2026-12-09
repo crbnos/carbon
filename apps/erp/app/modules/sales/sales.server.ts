@@ -68,6 +68,8 @@ import { linkStripeCustomerForBilling } from "~/modules/invoicing/invoicing.serv
 import { methodCommitFieldsValidator } from "~/modules/items/items.models";
 import {
   commitMethodRows,
+  getMethodCommit,
+  getMethodCommits,
   runMethodCommit,
   getUnreleasedChangeOrderIssue,
   resolveItemIdFromExtractedText,
@@ -12937,4 +12939,54 @@ export const commitQuoteMethod = defineServiceFn({
   permission: { "sales.quotes": "Edit" },
   run: (ctx, { quoteMakeMethodId, ...input }) =>
     runMethodCommit(ctx, { type: "quote", id: quoteMakeMethodId }, input)
+});
+
+/**
+ * List the commits of a quote line's method
+ *
+ * @remarks
+ * Newest first, without their changes, as `items_getItemMethodCommits`.
+ *
+ * @param quoteMakeMethodId - Any level of the quote line's method
+ * @param before - Return commits older than this revision
+ *
+ * @mcp read
+ */
+export const getQuoteMethodCommits = defineServiceFn({
+  input: z.object({
+    quoteMakeMethodId: z.string().min(1),
+    before: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: { "sales.quotes": "View" },
+  run: async (ctx, { quoteMakeMethodId, ...page }) =>
+    (await getMethodCommits(
+      ctx.asSystem.pg,
+      { type: "quote", id: quoteMakeMethodId },
+      ctx.company.id,
+      page
+    )) ?? ctx.error("notFound", "Method not found")
+});
+
+/**
+ * Get one commit of a quote line's method, with its changes
+ *
+ * @param quoteMakeMethodId - Any level of the quote line's method
+ * @param revision - The commit's revision
+ *
+ * @mcp read
+ */
+export const getQuoteMethodCommit = defineServiceFn({
+  input: z.object({
+    quoteMakeMethodId: z.string().min(1),
+    revision: z.number().int().min(1)
+  }),
+  permission: { "sales.quotes": "View" },
+  run: async (ctx, { quoteMakeMethodId, revision }) =>
+    (await getMethodCommit(
+      ctx.asSystem.pg,
+      { type: "quote", id: quoteMakeMethodId },
+      ctx.company.id,
+      revision
+    )) ?? ctx.error("notFound", "Commit not found")
 });

@@ -7718,3 +7718,92 @@ export const commitItemMethod = defineServiceFn({
   run: (ctx, { makeMethodId, ...input }) =>
     service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
 });
+
+/**
+ * List the commits of an item's make method
+ *
+ * @remarks
+ * Newest first, without their changes. Pass the returned `nextBefore` as
+ * `before` for the next page; it is null on the last page.
+ *
+ * @param makeMethodId - The make method version
+ * @param before - Return commits older than this revision
+ *
+ * @mcp read
+ */
+export const getItemMethodCommits = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    before: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, { makeMethodId, ...page }) =>
+    (await service.getMethodCommits(
+      ctx.asSystem.pg,
+      { type: "make", id: makeMethodId },
+      ctx.company.id,
+      page
+    )) ?? ctx.error("notFound", "Make method not found")
+});
+
+/**
+ * Get one commit of an item's make method, with its changes
+ *
+ * @param makeMethodId - The make method version
+ * @param revision - The commit's revision
+ *
+ * @mcp read
+ */
+export const getItemMethodCommit = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    revision: z.number().int().min(1)
+  }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, { makeMethodId, revision }) =>
+    (await service.getMethodCommit(
+      ctx.asSystem.pg,
+      { type: "make", id: makeMethodId },
+      ctx.company.id,
+      revision
+    )) ?? ctx.error("notFound", "Commit not found")
+});
+
+/**
+ * Compare two released versions of an item's make method
+ *
+ * @remarks
+ * Rows pair by lineage, so a renamed step shows as changed, not as removed and
+ * added. Both versions must have been activated.
+ *
+ * @param fromMakeMethodId - The older version
+ * @param toMakeMethodId - The newer version
+ *
+ * @mcp read
+ */
+export const diffMethodVersions = defineServiceFn({
+  input: z.object({
+    fromMakeMethodId: z.string().min(1),
+    toMakeMethodId: z.string().min(1)
+  }),
+  permission: service.itemRule("View", {
+    id: "toMakeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, input) =>
+    (await service.diffMethodVersions(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input
+    )) ?? ctx.error("notFound", "Both versions of one item must be released")
+});

@@ -11,10 +11,16 @@ import {
   createMethodImport,
   type MethodImport
 } from "@tests/helpers/method-import";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import {
   commitMethodRows,
-  readMethodDocument
+  createMakeMethodVersion,
+  diffMethodVersions,
+  getMethodCommit,
+  getMethodCommits,
+  readMethodDocument,
+  snapshotMakeMethod
 } from "~/modules/items/items.service";
 
 /**
@@ -321,4 +327,122 @@ test("a correction is a level of its own, and a create that names an existing ro
       (r) => (r.changes as { correctionId?: string }[])[0]?.correctionId
     )
   ).toEqual([id("corr"), id("corr")]);
+});
+
+test("the history lists commits newest first a page at a time, and one commit holds its changes", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const ctx = systemServiceOf(
+    { db, companyId: m.companyId, userId: USER },
+    m.companyId
+  );
+  for (const name of ["Grind", "Polish", "Lap"]) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    await commitMethodRows(ctx, {
+      type: "make",
+      on: { method: makeMethodId },
+      changes: [
+        { op: "update", entity: "step", id: id("a2"), fields: { name } }
+      ],
+      message: name
+    });
+  }
+  const root = { type: "make", id: makeMethodId } as const;
+  const page = (before?: number) =>
+    getMethodCommits(db, root, m.companyId, { before, limit: 2 });
+
+  const first = await page();
+  expect(first?.commits.map((c) => [c.revision, c.message])).toEqual([
+    [3, "Lap"],
+    [2, "Polish"]
+  ]);
+  expect(first?.nextBefore).toBe(2);
+  const last = await page(2);
+  expect(last?.commits.map((c) => [c.revision, c.message])).toEqual([
+    [1, "Grind"]
+  ]);
+  expect(last?.nextBefore).toBeNull();
+
+  const commit = await getMethodCommit(db, root, m.companyId, 1);
+  expect(commit).toMatchObject({
+    revision: 1,
+    baseRevision: 0,
+    source: "API",
+    message: "Grind",
+    changes: [
+      {
+        op: "update",
+        entity: "step",
+        fields: { name: { before: "Deburr", after: "Grind" } }
+      }
+    ]
+  });
+  // A method of another company has no history to read.
+  expect(
+    await getMethodCommits(db, root, "another-company", { limit: 2 })
+  ).toBeNull();
+});
+
+test("two released versions diff by lineage: a renamed step is changed", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  await snapshotMakeMethod(db, {
+    makeMethodId,
+    companyId: m.companyId,
+    userId: USER
+  });
+  const next = await createMakeMethodVersion(getTestServiceRoleClient(), db, {
+    copyFromId: makeMethodId,
+    version: 2,
+    companyId: m.companyId,
+    createdBy: USER
+  });
+  const nextId = next.data!.id;
+  const ctx = systemServiceOf(
+    { db, companyId: m.companyId, userId: USER },
+    m.companyId
+  );
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: nextId },
+    m.companyId
+  );
+  const saw = doc!.rows.step.find((row) => row.name === "Saw")!;
+  await commitMethodRows(ctx, {
+    type: "make",
+    on: { method: nextId },
+    changes: [
+      {
+        op: "update",
+        entity: "step",
+        id: saw.id,
+        fields: { name: "Cut to length" }
+      }
+    ],
+    message: "Rename"
+  });
+  await snapshotMakeMethod(db, {
+    makeMethodId: nextId,
+    companyId: m.companyId,
+    userId: USER
+  });
+
+  const diff = await diffMethodVersions(db, m.companyId, {
+    fromMakeMethodId: makeMethodId,
+    toMakeMethodId: nextId
+  });
+  const steps = diff!.operations.flatMap((op) => op.children?.steps ?? []);
+  expect(
+    steps
+      .filter((entry) => entry.status !== "unchanged")
+      .map((entry) => [entry.status, entry.changedFields])
+  ).toEqual([
+    ["modified", { name: { before: "Saw", after: "Cut to length" } }]
+  ]);
+  // The versions share no row id: the pairing came from lineage alone.
+  expect(saw.id).not.toBe(id("a1"));
 });
