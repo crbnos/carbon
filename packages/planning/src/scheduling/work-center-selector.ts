@@ -946,8 +946,12 @@ export class WorkCenterSelector {
             slot.start <= nextWorkingInstant(capacity.windows, earliestMs)
         });
 
-        // Commit in-run so subsequent operations see this placement
-        capacity.reservations.push({ startAt: slot.start, endAt: slot.end });
+        // Commit in-run so subsequent operations see this placement. An op
+        // with nothing left to run holds no time, and a zero-length point
+        // would still read as busy to any later span that crosses it.
+        if (slot.end > slot.start) {
+          capacity.reservations.push({ startAt: slot.start, endAt: slot.end });
+        }
         this.plannedReservations.push({
           resourceKind: "WorkCenter",
           resourceId: wcId,
