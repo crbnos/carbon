@@ -74,11 +74,12 @@ function subjects(
     if (!spec.startsWith(".")) continue;
     const target = resolveModule(root, dirname(testFile), spec);
     if (!target) continue;
-    const names = imp.entries.some(
-      (e) => e.importName.kind !== "Name" || e.isType
-    )
+    // Types are not code: a type import adds no declaration to mutate.
+    const values = imp.entries.filter((e) => !e.isType);
+    if (values.length === 0) continue;
+    const names = values.some((e) => e.importName.kind !== "Name")
       ? null
-      : new Set(imp.entries.map((e) => e.importName.name ?? ""));
+      : new Set(values.map((e) => e.importName.name ?? ""));
     const seen = out.get(target);
     if (seen === null || names === null) out.set(target, null);
     else out.set(target, new Set([...(seen ?? []), ...names]));
