@@ -88,6 +88,8 @@ export const path = {
     displays: display,
     endOperation: (id: string) => generatePath(`${x}/end/${id}`),
     endShift: `${x}/end-shift`,
+    endIdleTimers: `${x}/idle-stop`,
+    idleHeartbeat: `${x}/idle-heartbeat`,
     erpAccountSecurity: `${ERP_URL}/x/account/security`,
     // The ERP's API routes, through the proxy (`x+/proxy.$.tsx`).
     erpApi: `${x}/proxy/api`,
@@ -229,6 +231,8 @@ export const path = {
     lineFeed: `${x}/line-feed`,
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
+    lineFeedItem: (itemId: string) =>
+      generatePath(`${x}/line-feed/item/:itemId`, { itemId }),
     lineFeedTransfer: `${x}/line-feed/transfer`,
     location: `${x}/location`,
     login: "/login",

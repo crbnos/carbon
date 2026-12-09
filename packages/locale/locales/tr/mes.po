@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Seviye {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Bu geçiş anahtarını silmek istediğinizden emin misiniz? Artık bununla oturum açamayacaksınız."
 
@@ -920,6 +923,9 @@ msgstr "Bu birim için malzeme çıkışı yapılamadı"
 
 msgid "Could not load the line feed"
 msgstr "Hat beslemesi yüklenemedi"
+
+msgid "Could not load the part's details."
+msgstr ""
 
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
@@ -1944,6 +1950,10 @@ msgstr "Gereken {quantity}"
 msgid "Need material"
 msgstr "Malzeme gerekli"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "Yeni"
 
@@ -1997,6 +2007,9 @@ msgstr "Kullanılabilir seri numarası bulunamadı"
 
 msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
@@ -2197,6 +2210,9 @@ msgstr "Bloke edilmiş iş merkezi yok"
 msgid "No work centers exist"
 msgstr "Çalışma merkezi bulunmamaktadır"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "MRP dışı"
 
@@ -2208,6 +2224,9 @@ msgstr "Stokta yok · Sipariş edilmedi"
 
 msgid "None in stock · On order"
 msgstr "Stokta yok · Siparişte"
+
+msgid "None on hand"
+msgstr ""
 
 msgid "None on the shelf"
 msgstr "Rafta hiç yok"
@@ -2331,6 +2350,9 @@ msgstr "Takvimi aç"
 
 msgid "Open ERP"
 msgstr "ERP'yi aç"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "Stok kartı görselini aç"
@@ -3261,6 +3283,9 @@ msgstr "Kurulum"
 msgid "Setup, timer running"
 msgstr "Hazırlık, zamanlayıcı çalışıyor"
 
+msgid "Shelf short"
+msgstr ""
+
 msgid "short"
 msgstr "kısa"
 
@@ -3420,6 +3445,9 @@ msgstr "İstasyon Kullanıcısı"
 msgid "Station: {stationName}"
 msgstr "İstasyon: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "eksik istasyonlar"
 
@@ -3444,6 +3472,9 @@ msgstr "Adımlar"
 
 msgid "Steps are missing"
 msgstr "Adımlar eksik"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "Stok konumu:"
@@ -3630,6 +3661,9 @@ msgstr "Bu öğelerin hala seçilecek malzemesi var. Şimdi bitirmek listeyi Kı
 
 msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
+
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Bu bilgiler tüm kullanıcılara görünür olacak, bu nedenle paylaştığınız şeylere dikkat edin."
@@ -4034,6 +4068,9 @@ msgstr "Bir not yazın…"
 msgid "Yes"
 msgstr "Evet"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "Bu operasyonu yine de başlatabilirsiniz."
 
@@ -4076,3 +4113,6 @@ msgstr "İmzanız"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "İstasyonunuz: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""

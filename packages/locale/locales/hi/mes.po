@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · स्तर {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "क्या आप निश्चित हैं कि आप इस पासकी को हटाना चाहते हैं? आप इसे साइन इन करने के लिए उपयोग नहीं कर पाएंगे।"
 
@@ -920,6 +923,9 @@ msgstr "यह इकाई निर्गत नहीं हो सकी"
 
 msgid "Could not load the line feed"
 msgstr "लाइन फ़ीड लोड नहीं हो सका"
+
+msgid "Could not load the part's details."
+msgstr ""
 
 msgid "Could not look up this label. Try again."
 msgstr "यह लेबल खोजा नहीं जा सका। फिर से प्रयास करें।"
@@ -1944,6 +1950,10 @@ msgstr "{quantity} चाहिए"
 msgid "Need material"
 msgstr "सामग्री की ज़रूरत"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "नया"
 
@@ -1997,6 +2007,9 @@ msgstr "कोई उपलब्ध सीरियल नंबर नही�
 
 msgid "No available tracked entities found"
 msgstr "कोई उपलब्ध ट्रैक किए गए इकाइयां नहीं मिलीं"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "कोई कैमरा नहीं मिला। इसके बजाय फ़ाइल चुनें।"
@@ -2197,6 +2210,9 @@ msgstr "कोई वर्क सेंटर अवरुद्ध नही�
 msgid "No work centers exist"
 msgstr "कोई वर्क सेंटर मौजूद नहीं है"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "MRP से बाहर"
 
@@ -2208,6 +2224,9 @@ msgstr "स्टॉक में कुछ नहीं · कुछ ऑर्�
 
 msgid "None in stock · On order"
 msgstr "स्टॉक में कुछ नहीं · ऑर्डर पर"
+
+msgid "None on hand"
+msgstr ""
 
 msgid "None on the shelf"
 msgstr "शेल्फ पर कुछ नहीं"
@@ -2331,6 +2350,9 @@ msgstr "कैलेंडर खोलें"
 
 msgid "Open ERP"
 msgstr "ERP खोलें"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "आइटम की छवि खोलें"
@@ -3261,6 +3283,9 @@ msgstr "सेटअप"
 msgid "Setup, timer running"
 msgstr "सेटअप, टाइमर चल रहा है"
 
+msgid "Shelf short"
+msgstr ""
+
 msgid "short"
 msgstr "छोटा"
 
@@ -3420,6 +3445,9 @@ msgstr "स्टेशन उपयोगकर्ता"
 msgid "Station: {stationName}"
 msgstr "स्टेशन: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "कम स्टेशन"
 
@@ -3444,6 +3472,9 @@ msgstr "चरण"
 
 msgid "Steps are missing"
 msgstr "चरण गायब हैं"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "स्टॉक का स्थान:"
@@ -3630,6 +3661,9 @@ msgstr "इन आइटम के पास अभी भी चुनने �
 
 msgid "This batch has no work instructions."
 msgstr "इस बैच के पास कोई कार्य निर्देश नहीं है।"
+
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "यह जानकारी सभी उपयोगकर्ताओं के लिए दृश्यमान होगी, इसलिए सावधान रहें कि आप क्या साझा करते हैं।"
@@ -4034,6 +4068,9 @@ msgstr "एक नोट लिखें…"
 msgid "Yes"
 msgstr "हां"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "आप अभी भी इस ऑपरेशन को शुरू कर सकते हैं।"
 
@@ -4076,3 +4113,6 @@ msgstr "आपका हस्ताक्षर"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "आपका स्टेशन: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""

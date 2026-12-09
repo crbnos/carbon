@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Stufe {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Sind Sie sicher, dass Sie diesen Passkey löschen möchten? Sie können sich damit nicht mehr anmelden."
 
@@ -920,6 +923,9 @@ msgstr "Diese Einheit konnte nicht entnommen werden"
 
 msgid "Could not load the line feed"
 msgstr "Die Linienversorgung konnte nicht geladen werden"
+
+msgid "Could not load the part's details."
+msgstr ""
 
 msgid "Could not look up this label. Try again."
 msgstr "Dieses Etikett konnte nicht abgerufen werden. Bitte versuchen Sie es erneut."
@@ -1944,6 +1950,10 @@ msgstr "Benötigt {quantity}"
 msgid "Need material"
 msgstr "Material benötigt"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "Neu"
 
@@ -1997,6 +2007,9 @@ msgstr "Keine verfügbaren Seriennummern gefunden"
 
 msgid "No available tracked entities found"
 msgstr "Keine verfügbaren verfolgten Entitäten gefunden"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Keine Kamera gefunden. Wählen Sie stattdessen eine Datei."
@@ -2197,6 +2210,9 @@ msgstr "Keine Arbeitsplätze sind blockiert"
 msgid "No work centers exist"
 msgstr "Keine Arbeitsplätze vorhanden"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "Nicht disponierbar"
 
@@ -2208,6 +2224,9 @@ msgstr "Nicht auf Lager · Nichts bestellt"
 
 msgid "None in stock · On order"
 msgstr "Nicht auf Lager · In Bestellung"
+
+msgid "None on hand"
+msgstr ""
 
 msgid "None on the shelf"
 msgstr "Nichts im Regal"
@@ -2331,6 +2350,9 @@ msgstr "Kalender öffnen"
 
 msgid "Open ERP"
 msgstr "ERP öffnen"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "Artikelbild öffnen"
@@ -3261,6 +3283,9 @@ msgstr "Rüsten"
 msgid "Setup, timer running"
 msgstr "Rüsten, Timer läuft"
 
+msgid "Shelf short"
+msgstr ""
+
 msgid "short"
 msgstr "kurz"
 
@@ -3420,6 +3445,9 @@ msgstr "Stationsbenutzer"
 msgid "Station: {stationName}"
 msgstr "Station: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "Arbeitsplätze fehlen"
 
@@ -3444,6 +3472,9 @@ msgstr "Schritte"
 
 msgid "Steps are missing"
 msgstr "Schritte fehlen"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "Bestand in:"
@@ -3630,6 +3661,9 @@ msgstr "Diese Artikel haben noch Material zum Picken. Ein Abschluss jetzt markie
 
 msgid "This batch has no work instructions."
 msgstr "Dieses Los hat keine Arbeitsanweisung."
+
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Diese Informationen sind für alle Benutzer sichtbar, seien Sie also vorsichtig, was Sie teilen."
@@ -4034,6 +4068,9 @@ msgstr "Notiz schreiben…"
 msgid "Yes"
 msgstr "Ja"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "Sie können diesen Arbeitsgang noch starten."
 
@@ -4076,3 +4113,6 @@ msgstr "Ihre Signatur"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "Ihre Station: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""

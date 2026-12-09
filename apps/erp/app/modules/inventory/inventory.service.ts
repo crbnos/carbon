@@ -181,7 +181,7 @@ import {
   type TrackedEntityBin
 } from "@carbon/utils/resolve-tracked-entity-bin";
 import type { Violation } from "@carbon/utils/rules";
-import { searchFilter } from "@carbon/utils/supabase";
+import { escapeLike, searchFilter } from "@carbon/utils/supabase";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import type { CalendarDate } from "@internationalized/date";
 import { parseDate } from "@internationalized/date";
@@ -351,6 +351,7 @@ import {
   serialLineShortfalls,
   serialShortfallMessage,
   spreadBatchCount,
+  trackedEntityItemFilter,
   writeOffRestoreQuantity
 } from "./inventory.utils";
 import { renderPackingSlip } from "./packing-slip.pdf";
@@ -2347,21 +2348,39 @@ export async function getTrackedEntities(
     search: string | null;
   }
 ) {
+  // `itemMatch` is an empty embed: no field on a row, null unless the item
+  // matches. A unit started on a job holds the job number, not the item's, in
+  // `sourceDocumentReadableId`.
   let query = client
     .from("trackedEntity")
-    .select("*", {
+    .select((args.search ? "*, itemMatch:itemId()" : "*") as "*", {
       count: listCount(args)
     })
     .eq("companyId", companyId)
     .neq("status", "Reserved");
 
   if (args.search) {
-    query = query.or(
-      searchFilter(
-        ["id", "sourceDocumentReadableId", "readableId"],
-        args.search
-      )
-    );
+    query = query
+      .ilike("itemMatch.readableIdWithRevision", `%${escapeLike(args.search)}%`)
+      .or(
+        `${searchFilter(
+          ["id", "sourceDocumentReadableId", "readableId"],
+          args.search
+        )},itemMatch.not.is.null`
+      );
+  }
+
+  const itemFilters = new Map(
+    (args.filters ?? []).flatMap((filter) => {
+      const itemFilter =
+        filter.column === "itemId" && filter.value
+          ? trackedEntityItemFilter(filter.operator, filter.value)
+          : null;
+      return itemFilter ? [[filter, itemFilter] as const] : [];
+    })
+  );
+  for (const itemFilter of itemFilters.values()) {
+    query = query.or(itemFilter);
   }
 
   // A batch property column (`property.<label>`) is no column of the table:
@@ -2396,7 +2415,9 @@ export async function getTrackedEntities(
     {
       ...args,
       filters: args.filters?.filter(
-        (filter) => !filter.column.startsWith(BATCH_PROPERTY_COLUMN_PREFIX)
+        (filter) =>
+          !filter.column.startsWith(BATCH_PROPERTY_COLUMN_PREFIX) &&
+          !itemFilters.has(filter)
       )
     },
     TRACKED_ENTITIES_PAGING

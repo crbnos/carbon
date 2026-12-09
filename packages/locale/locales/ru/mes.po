@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Ур. {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Вы уверены, что хотите удалить этот ключ доступа? Вы больше не сможете использовать его для входа."
 
@@ -920,6 +923,9 @@ msgstr "Не удалось списать эту единицу в произв
 
 msgid "Could not load the line feed"
 msgstr "Не удалось загрузить линию подачи"
+
+msgid "Could not load the part's details."
+msgstr ""
 
 msgid "Could not look up this label. Try again."
 msgstr "Не удалось найти эту метку. Попробуйте ещё раз."
@@ -1944,6 +1950,10 @@ msgstr "Нужно {quantity}"
 msgid "Need material"
 msgstr "Нужен материал"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr ""
+
 msgid "New"
 msgstr "Новое"
 
@@ -1997,6 +2007,9 @@ msgstr "Доступные серийные номера не найдены"
 
 msgid "No available tracked entities found"
 msgstr "Не найдено доступных отслеживаемых объектов"
+
+msgid "No bin"
+msgstr ""
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Камера не найдена. Выберите файл."
@@ -2197,6 +2210,9 @@ msgstr "Нет заблокированных рабочих центров"
 msgid "No work centers exist"
 msgstr "Рабочие центры отсутствуют"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "Не учитывается в MRP"
 
@@ -2208,6 +2224,9 @@ msgstr "Нет в наличии · Ничего не заказано"
 
 msgid "None in stock · On order"
 msgstr "Нет в наличии · Заказано"
+
+msgid "None on hand"
+msgstr ""
 
 msgid "None on the shelf"
 msgstr "Нет на полке"
@@ -2331,6 +2350,9 @@ msgstr "Открыть календарь"
 
 msgid "Open ERP"
 msgstr "Открыть ERP"
+
+msgid "Open item"
+msgstr ""
 
 msgid "Open item image"
 msgstr "Открыть изображение номенклатуры"
@@ -3261,6 +3283,9 @@ msgstr "Наладка"
 msgid "Setup, timer running"
 msgstr "Наладка, таймер запущен"
 
+msgid "Shelf short"
+msgstr ""
+
 msgid "short"
 msgstr "короткий"
 
@@ -3420,6 +3445,9 @@ msgstr "Пользователь станции"
 msgid "Station: {stationName}"
 msgstr "Станция: {stationName}"
 
+msgid "Stations on the line"
+msgstr ""
+
 msgid "stations short"
 msgstr "постов не хватает"
 
@@ -3444,6 +3472,9 @@ msgstr "Шаги"
 
 msgid "Steps are missing"
 msgstr "Шаги не заполнены"
+
+msgid "Stock at this location"
+msgstr ""
 
 msgid "Stock at:"
 msgstr "Запасы в:"
@@ -3630,6 +3661,9 @@ msgstr "Эти позиции еще содержат материал для о
 
 msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
+
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Эта информация будет видна всем пользователям, поэтому будьте осторожны с тем, что вы делитесь."
@@ -4034,6 +4068,9 @@ msgstr "Напишите примечание…"
 msgid "Yes"
 msgstr "Да"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "Вы все еще можете начать эту операцию."
 
@@ -4076,3 +4113,6 @@ msgstr "Ваша подпись"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "Ваша станция: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""
