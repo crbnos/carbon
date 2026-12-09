@@ -2622,6 +2622,9 @@ msgstr "Herhangi bir sayfada bu listeyi açmak için ? tuşuna basın. Bir alan 
 msgid "Press '/' for commands"
 msgstr "Komutlar için '/' tuşuna basın"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "Önceki"
 

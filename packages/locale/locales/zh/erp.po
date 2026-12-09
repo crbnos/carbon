@@ -24329,6 +24329,9 @@ msgstr "在任意页面上按 ? 打开此列表。在字段中输入时快捷键
 msgid "Press '/' for commands"
 msgstr "按 '/' 查看命令"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "上一页"
 

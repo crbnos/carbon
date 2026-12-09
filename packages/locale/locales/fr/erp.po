@@ -24329,6 +24329,9 @@ msgstr "Appuyez sur ? sur n'importe quelle page pour ouvrir cette liste. Les rac
 msgid "Press '/' for commands"
 msgstr "Appuyez sur « / » pour les commandes"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "Précédent"
 

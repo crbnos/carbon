@@ -2622,6 +2622,9 @@ msgstr "Premi ? su qualsiasi pagina per aprire questo elenco. Le scorciatoie ven
 msgid "Press '/' for commands"
 msgstr "Premere '/' per i comandi"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "Precedente"
 

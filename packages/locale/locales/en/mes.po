@@ -2622,6 +2622,9 @@ msgstr "Press ? on any page to open this list. Shortcuts are ignored while you t
 msgid "Press '/' for commands"
 msgstr "Press '/' for commands"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr "Press '/' for commands or '{mentionChar}' to mention a part"
+
 msgid "Prev"
 msgstr "Prev"
 

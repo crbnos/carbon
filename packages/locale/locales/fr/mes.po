@@ -2622,6 +2622,9 @@ msgstr "Appuyez sur ? n'importe où pour ouvrir cette liste. Les raccourcis sont
 msgid "Press '/' for commands"
 msgstr "Appuyez sur « / » pour les commandes"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "Précédent"
 

@@ -51,6 +51,7 @@ export {
   MergeTokenHighlight,
   type MergeTokenHighlightOptions,
   Placeholder,
+  rankMentionSuggestions,
   removeAIHighlight,
   renderItems,
   StarterKit,

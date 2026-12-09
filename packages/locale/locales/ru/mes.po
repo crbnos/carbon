@@ -2622,6 +2622,9 @@ msgstr "Нажмите ? на любой странице, чтобы откры
 msgid "Press '/' for commands"
 msgstr "Нажмите «/» для команд"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "Назад"
 

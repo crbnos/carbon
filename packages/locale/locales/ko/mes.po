@@ -2622,6 +2622,9 @@ msgstr "어느 페이지에서나 ?를 누르세요. 필드에 입력하는 동�
 msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령을 실행하세요"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "이전"
 

@@ -24329,6 +24329,9 @@ msgstr "모든 페이지에서 ? 를 누르면 이 목록이 열립니다. 입�
 msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령어 표시"
 
+msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgstr ""
+
 msgid "Prev"
 msgstr "이전"
 
