@@ -545,23 +545,95 @@ function OpenDelivery({
   fetcher: ReturnType<typeof useAction<Result>>;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
   // Issued or added as an extra, the part is drawn from a bin.
   const draws = delivery === "issue" || delivery === "extra";
+  const [isAddingStock, setIsAddingStock] = useState(false);
+  const choice = useBinChoice({
+    bins,
+    requested: request.quantity ?? null,
+    isScanning: draws && !isAddingStock
+  });
+  const item = request.item;
+  const unit = item?.unitOfMeasureCode ?? "";
+  const formId = `deliver-${target.id}`;
+  const stockItem = draws ? item : null;
+  const isReady = !draws || (!!choice.bin && choice.quantity > 0);
+
+  return (
+    <>
+      <ModalBody>
+        <VStack spacing={4}>
+          {delivery === "extra" && <ExtraPartNotice job={job} what={what} />}
+          <BinChoice
+            draws={draws}
+            bins={bins}
+            listed={choice.listed}
+            chosenBinId={choice.bin?.storageUnitId ?? null}
+            unit={unit}
+            onChoose={choice.chooseBin}
+            onShowAll={choice.showAll}
+          />
+          <DeliveryQuantity
+            formId={formId}
+            materialRequestId={target.id}
+            fetcher={fetcher}
+            bin={draws ? choice.bin : null}
+            quantity={choice.quantity}
+            unit={unit}
+            onQuantity={choice.setTypedQuantity}
+            onAddStock={
+              stockItem && !isAddingStock ? () => setIsAddingStock(true) : null
+            }
+          />
+          {stockItem && isAddingStock && (
+            <AddStock
+              materialRequestId={target.id}
+              itemId={stockItem.id}
+              locationId={request.locationId}
+              unit={unit || null}
+              requested={request.quantity ?? null}
+              onAdded={(storageUnitId) => {
+                setIsAddingStock(false);
+                choice.chooseBin(storageUnitId);
+              }}
+              onCancel={() => setIsAddingStock(false)}
+            />
+          )}
+        </VStack>
+      </ModalBody>
+      <DeliveryFooter
+        formId={formId}
+        materialRequestId={target.id}
+        draws={draws}
+        isPending={fetcher.isPending}
+        isReady={isReady && !isAddingStock}
+        onClose={onClose}
+      />
+    </>
+  );
+}
+
+/**
+ * The bin a delivery draws from and how many: the fullest bin and the asked
+ * quantity until the feeder picks, types or scans otherwise.
+ */
+function useBinChoice({
+  bins,
+  requested,
+  isScanning
+}: {
+  bins: MaterialRequestBin[];
+  requested: number | null;
+  isScanning: boolean;
+}) {
+  const { t } = useLingui();
   const [chosenBinId, setChosenBinId] = useState<string | null>(null);
   const [typedQuantity, setTypedQuantity] = useState<number | null>(null);
-  const [isAddingStock, setIsAddingStock] = useState(false);
-  const [showAllBins, setShowAllBins] = useState(false);
+  const [isShowingAll, setIsShowingAll] = useState(false);
   const { bin, quantity: suggested } = deliveryDefaults({
     bins,
     chosenBinId,
-    requested: request.quantity ?? null
-  });
-  const quantity = typedQuantity ?? suggested;
-  const listed = listedBins({
-    bins,
-    chosenBinId: bin?.storageUnitId ?? null,
-    limit: showAllBins ? null : BINS_LISTED
+    requested
   });
   // A quantity typed for one bin may be more than the next one holds.
   const chooseBin = (storageUnitId: string) => {
@@ -570,7 +642,7 @@ function OpenDelivery({
   };
 
   useKeyboardWedge({
-    active: draws && !isAddingStock && bins.length > 0,
+    active: isScanning && bins.length > 0,
     inTextFields: true,
     test: (input) => matchScannedBin(bins, input) !== null,
     callback: (input) => {
@@ -580,123 +652,148 @@ function OpenDelivery({
     onUnrecognized: () => toast.error(t`That bin does not hold this part`)
   });
 
-  const item = request.item;
-  const unit = item?.unitOfMeasureCode ?? "";
-  const formId = `deliver-${target.id}`;
-  const canAddStock = draws && !!item;
+  return {
+    bin,
+    quantity: typedQuantity ?? suggested,
+    listed: listedBins({
+      bins,
+      chosenBinId: bin?.storageUnitId ?? null,
+      limit: isShowingAll ? null : BINS_LISTED
+    }),
+    chooseBin,
+    setTypedQuantity,
+    showAll: () => setIsShowingAll(true)
+  };
+}
 
+/** Says that delivering adds the part to a job that does not list it. */
+function ExtraPartNotice({ job, what }: { job: string; what: string }) {
   return (
-    <>
-      <ModalBody>
-        <VStack spacing={4}>
-          {delivery === "extra" && (
-            <Alert>
-              <LuInfo />
-              <AlertTitle>
-                <Trans>Extra part</Trans>
-              </AlertTitle>
-              <AlertDescription>
-                <Trans>
-                  {job} does not list {what}. Delivering it adds it to the job
-                  as an unplanned material.
-                </Trans>
-              </AlertDescription>
-            </Alert>
-          )}
-          <BinChoice
-            draws={draws}
-            bins={bins}
-            listed={listed}
-            chosenBinId={bin?.storageUnitId ?? null}
-            unit={unit}
-            onChoose={chooseBin}
-            onShowAll={() => setShowAllBins(true)}
-          />
-          <div className="flex w-full flex-col gap-4 md:flex-row md:items-end">
-            <ValidatedForm
-              id={formId}
-              method="post"
-              action={path.to.lineFeedResolve(target.id)}
-              validator={materialRequestDeliveryValidator}
-              fetcher={fetcher}
-              // Hidden, it still submits its bin through the footer's button;
-              // it shows once there is a quantity to confirm.
-              className={cn("w-full md:flex-1", !(draws && bin) && "hidden")}
-            >
-              {draws && (
-                <Hidden name="storageUnitId" value={bin?.storageUnitId ?? ""} />
-              )}
-              {draws && bin && (
-                <NumberControlled
-                  name="quantity"
-                  label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
-                  value={quantity}
-                  onChange={setTypedQuantity}
-                  minValue={0}
-                  maxValue={bin.quantity}
-                  // Optional in the validator only because closing without a
-                  // bin sends none; a delivery needs it.
-                  isOptional={false}
-                  size="lg"
-                />
-              )}
-            </ValidatedForm>
-            {canAddStock && !isAddingStock && (
-              <Button
-                variant="secondary"
-                size="lg"
-                leftIcon={<LuPlus />}
-                className="md:shrink-0"
-                onClick={() => setIsAddingStock(true)}
-              >
-                <Trans>Add stock to a bin</Trans>
-              </Button>
-            )}
-          </div>
-          {canAddStock && item && isAddingStock && (
-            <AddStock
-              materialRequestId={target.id}
-              itemId={item.id}
-              locationId={request.locationId}
-              unit={unit || null}
-              requested={request.quantity ?? null}
-              onAdded={(storageUnitId) => {
-                setIsAddingStock(false);
-                chooseBin(storageUnitId);
-              }}
-              onCancel={() => setIsAddingStock(false)}
+    <Alert>
+      <LuInfo />
+      <AlertTitle>
+        <Trans>Extra part</Trans>
+      </AlertTitle>
+      <AlertDescription>
+        <Trans>
+          {job} does not list {what}. Delivering it adds it to the job as an
+          unplanned material.
+        </Trans>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/**
+ * The delivery's form: the chosen bin and how many, beside the way to add
+ * stock. A request only brought sends neither, so its form stays hidden.
+ */
+function DeliveryQuantity({
+  formId,
+  materialRequestId,
+  fetcher,
+  bin,
+  quantity,
+  unit,
+  onQuantity,
+  onAddStock
+}: {
+  formId: string;
+  materialRequestId: string;
+  fetcher: ReturnType<typeof useAction<Result>>;
+  /** The bin drawn from; null when nothing is drawn or none is chosen. */
+  bin: MaterialRequestBin | null;
+  quantity: number;
+  unit: string;
+  onQuantity: (quantity: number | null) => void;
+  onAddStock: (() => void) | null;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex w-full flex-col gap-4 md:flex-row md:items-end">
+      <ValidatedForm
+        id={formId}
+        method="post"
+        action={path.to.lineFeedResolve(materialRequestId)}
+        validator={materialRequestDeliveryValidator}
+        fetcher={fetcher}
+        // Hidden, it still submits through the footer's button; it shows once
+        // there is a quantity to confirm.
+        className={cn("w-full md:flex-1", !bin && "hidden")}
+      >
+        {bin && (
+          <>
+            <Hidden name="storageUnitId" value={bin.storageUnitId} />
+            <NumberControlled
+              name="quantity"
+              label={unit ? `${t`Quantity`} (${unit})` : t`Quantity`}
+              value={quantity}
+              onChange={onQuantity}
+              minValue={0}
+              maxValue={bin.quantity}
+              // Optional in the validator only because closing without a bin
+              // sends none; a delivery needs it.
+              isOptional={false}
+              size="lg"
             />
-          )}
-        </VStack>
-      </ModalBody>
-      {/* Three actions do not fit one phone row: the sheet wraps, and closing
-          without delivering takes a row of its own above Cancel and Deliver. */}
-      <ModalFooter className="max-md:flex-wrap">
-        {draws && (
-          <CloseWithoutDelivering
-            materialRequestId={target.id}
-            isDisabled={fetcher.isPending}
-            onClosed={onClose}
-          />
+          </>
         )}
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          <Trans>Cancel</Trans>
-        </Button>
+      </ValidatedForm>
+      {onAddStock && (
         <Button
-          type="submit"
-          form={formId}
+          variant="secondary"
           size="lg"
-          isLoading={fetcher.isPending}
-          isDisabled={
-            fetcher.isPending ||
-            isAddingStock ||
-            (draws && (!bin || !(quantity > 0)))
-          }
+          leftIcon={<LuPlus />}
+          className="md:shrink-0"
+          onClick={onAddStock}
         >
-          {draws ? <Trans>Deliver</Trans> : <Trans>Resolve</Trans>}
+          <Trans>Add stock to a bin</Trans>
         </Button>
-      </ModalFooter>
-    </>
+      )}
+    </div>
+  );
+}
+
+/** Close without delivering, Cancel, and Deliver or Resolve. */
+function DeliveryFooter({
+  formId,
+  materialRequestId,
+  draws,
+  isPending,
+  isReady,
+  onClose
+}: {
+  formId: string;
+  materialRequestId: string;
+  draws: boolean;
+  isPending: boolean;
+  isReady: boolean;
+  onClose: () => void;
+}) {
+  return (
+    // Three actions do not fit one phone row: the sheet wraps, and closing
+    // without delivering takes a row of its own above Cancel and Deliver.
+    <ModalFooter className="max-md:flex-wrap">
+      {draws && (
+        <CloseWithoutDelivering
+          materialRequestId={materialRequestId}
+          isDisabled={isPending}
+          onClosed={onClose}
+        />
+      )}
+      <Button variant="secondary" size="lg" onClick={onClose}>
+        <Trans>Cancel</Trans>
+      </Button>
+      <Button
+        type="submit"
+        form={formId}
+        size="lg"
+        isLoading={isPending}
+        isDisabled={isPending || !isReady}
+      >
+        {draws ? <Trans>Deliver</Trans> : <Trans>Resolve</Trans>}
+      </Button>
+    </ModalFooter>
   );
 }
 
