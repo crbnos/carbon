@@ -51,10 +51,6 @@ msgstr "(Inattivo)"
 msgid "{0} · Set {1}"
 msgstr "{0} · Serie {1}"
 
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} Attivi"
-
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
 msgstr "{0} fa"
@@ -157,6 +153,9 @@ msgstr "{0} scartati"
 #. placeholder {0}: item.quantityScrapped
 msgid "{0} Scrapped"
 msgstr "{0} Scartati"
+
+msgid "{activeCount} Active"
+msgstr "{activeCount} Attivi"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, campione {sample}"

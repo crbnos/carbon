@@ -51,10 +51,6 @@ msgstr "(निष्क्रिय)"
 msgid "{0} · Set {1}"
 msgstr "{0} · सेट {1}"
 
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} सक्रिय"
-
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
 msgstr "{0} पहले"
@@ -157,6 +153,9 @@ msgstr "{0} स्क्रैप किया गया"
 #. placeholder {0}: item.quantityScrapped
 msgid "{0} Scrapped"
 msgstr "{0} स्क्रैप किया गया"
+
+msgid "{activeCount} Active"
+msgstr "{activeCount} सक्रिय"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, नमूना {sample}"

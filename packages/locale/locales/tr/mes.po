@@ -51,10 +51,6 @@ msgstr "(Pasif)"
 msgid "{0} · Set {1}"
 msgstr "{0} · Set {1}"
 
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} Aktif"
-
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
 msgstr "{0} önce"
@@ -157,6 +153,9 @@ msgstr "{0} hurda edildi"
 #. placeholder {0}: item.quantityScrapped
 msgid "{0} Scrapped"
 msgstr "{0} Hurdaya Çıkarılmış"
+
+msgid "{activeCount} Active"
+msgstr "{activeCount} Aktif"
 
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, örnek {sample}"
