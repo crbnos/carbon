@@ -41068,6 +41068,7 @@ export type Database = {
           jobOperationId: string | null;
           locationId: string;
           note: string | null;
+          parentTrackedEntityId: string | null;
           quantity: number | null;
           resolvedAt: string | null;
           resolvedBy: string | null;
@@ -41090,6 +41091,7 @@ export type Database = {
           jobOperationId?: string | null;
           locationId: string;
           note?: string | null;
+          parentTrackedEntityId?: string | null;
           quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
@@ -41111,6 +41113,7 @@ export type Database = {
           jobOperationId?: string | null;
           locationId?: string;
           note?: string | null;
+          parentTrackedEntityId?: string | null;
           quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
@@ -41281,6 +41284,20 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "location";
             referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "materialRequest_parentTrackedEntityId_fkey";
+            columns: ["parentTrackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "materialRequest_parentTrackedEntityId_fkey";
+            columns: ["parentTrackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "materialRequest_resolvedBy_fkey";
@@ -113756,6 +113773,21 @@ export type Database = {
           quantity: number;
           storageUnitId: string;
           storageUnitName: string;
+        }[];
+      };
+      get_material_request_lots: {
+        Args: {
+          p_company_id: string;
+          p_item_id: string;
+          p_location_id: string;
+        };
+        Returns: {
+          expirationDate: string;
+          quantity: number;
+          readableId: string;
+          storageUnitId: string;
+          storageUnitName: string;
+          trackedEntityId: string;
         }[];
       };
       get_method_tree: {
