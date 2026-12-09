@@ -5632,7 +5632,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "Créer automatiquement {dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "Créer automatiquement les ordres de fabrication"
 
 msgid "Auto-generated QR Code"
 msgstr "Code QR généré automatiquement"
@@ -9348,7 +9348,7 @@ msgid "Create and approve purchase orders"
 msgstr "Créer et approuver les bons de commande"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Créer et lancer"
 
 msgid "Create audit trail entries"
 msgstr "Créer des entrées de piste d'audit"
@@ -9503,7 +9503,7 @@ msgid "Created By"
 msgstr "Créé par"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "Créé par MRP"
 
 msgid "Created change notice action"
 msgstr "Action d'avis de modification créée"
@@ -13769,37 +13769,18 @@ msgstr "Impossible de vérifier les ordres de fabrication du lot de production"
 msgid "Failed to convert image"
 msgstr "Échec de la conversion d'image"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Échec de la création de la catégorie d'immobilisation : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Impossible de créer le consommable : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Impossible de créer le centre de coûts : {0}"
+msgid "Failed to create asset class"
+msgstr "Impossible de créer la catégorie d'immobilisation"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Impossible de créer le portail client : {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Échec de la création du statut client : {0}"
+msgid "Failed to create customer status"
+msgstr "Impossible de créer le statut client"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Échec de la création du type de client : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Impossible de créer le client : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Impossible de créer le département : {0}"
+msgid "Failed to create customer type"
+msgstr "Impossible de créer le type de client"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13810,73 +13791,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Échec de la création du type d'instrument : {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Échec de la création du groupe d'articles : {0}"
-
-msgid "Failed to create location"
-msgstr "Impossible de créer le site"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Échec de création de la dimension de matière : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Échec de la création de la finition : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Échec de la création de la forme de matière : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Échec de la création de la nuance : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Échec de la création du matériau : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Échec de la création du type de matière : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Échec de la création de la matière : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Échec de la création de la raison du refus de devis : {0}"
-
-msgid "Failed to create part"
-msgstr "Impossible de créer la pièce"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Échec de la création des conditions de paiement : {0}"
-
-msgid "Failed to create process"
-msgstr "Impossible de créer le procédé"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "Échec de la création de la raison de retour : {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Échec de la création de la prestation : {0}"
+msgid "Failed to create supplier contact"
+msgstr "Impossible de créer le contact fournisseur"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Échec de la création de l'étape fournisseur : {0}"
+msgid "Failed to create supplier location"
+msgstr "Impossible de créer le site fournisseur"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Échec de la création du fournisseur : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Impossible de créer l'autorité fiscale : {0}"
+msgid "Failed to create supplier type"
+msgstr "Impossible de créer le type de fournisseur"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,15 +13818,8 @@ msgid "Failed to create the label"
 msgstr "Impossible de créer le libellé"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Échec de la création de l'outil : {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Échec de la création du webhook : {0}"
-
-msgid "Failed to create work center"
-msgstr "Impossible de créer le poste de travail"
 
 msgid "Failed to delete file from old location"
 msgstr "Impossible de supprimer le fichier de l'ancien emplacement"
@@ -15683,6 +15605,9 @@ msgstr "Combien ont été réellement prélevés ?"
 msgid "How many, and the rate each one bills."
 msgstr "Combien, et le tarif que chacun facture."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "Comment MRP planifie les articles dont la politique de réapprovisionnement est « Quantité de réapprovisionnement fixe » ou « Quantité maximale »."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "À quelle fréquence le client est facturé, et à partir de quand. Les factures ci-dessous suivent."
 
@@ -17182,7 +17107,7 @@ msgid "Jobs in Production"
 msgstr "Ordres de fabrication en production"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "Ordres de fabrication que MRP génère pour cet article à partir de ses suggestions. « Créer et lancer » les lance également en atelier."
 
 msgid "Jobs Required"
 msgstr "Ordres de fabrication requis"
@@ -18446,7 +18371,7 @@ msgid "Made"
 msgstr "Fabriqué"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "Fabriqué par MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Les pièces fabriquées sont exclues des listes de prélèvement"
@@ -22230,6 +22155,9 @@ msgstr "Seules les unités en série capitalisées comme immobilisations peuvent
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Seules les {RUN_LIMIT} dernières exécutions sont tracées."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Seuls le point de commande et le maximum déclenchent de nouveaux approvisionnements. Les commandes client, les composants d'OF et les besoins des articles parents sont affichés mais non planifiés. Les besoins d'un projet disposant de son propre stock de projet restent planifiés."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Seuls ces employés peuvent facturer du temps au projet dans la tenue de temps DCAA."
 
@@ -23826,6 +23754,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Planifiez à l'avance en projetant les besoins par article et par site, puis alimentez-les directement dans MRP et le planning."
 
+msgid "Plan from stock levels and demand"
+msgstr "Planifier à partir des niveaux de stock et des besoins"
+
+msgid "Plan from stock levels only"
+msgstr "Planifier uniquement à partir des niveaux de stock"
+
 msgid "Plan lock"
 msgstr "Verrouillage du plan"
 
@@ -23834,6 +23768,9 @@ msgstr "Noms des plans de contrôle"
 
 msgid "Plan order"
 msgstr "Commande planifiée"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Planifier les articles à point de commande uniquement à partir des niveaux de stock"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Planifiez plusieurs projets comme un seul, achetez une fois pour tous, et voyez pour quel projet chaque commande est destinée."
@@ -25185,6 +25122,9 @@ msgstr "Quantité"
 msgid "Quantity ({0})"
 msgstr "Quantité ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "Quantité ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "Quantité {0}"
@@ -25234,6 +25174,9 @@ msgstr "Quantité sur la commande client"
 
 msgid "Quantity Per Job"
 msgstr "Quantité Par Travail"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "Quantité Par Travail ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "Quantité par Parent"
@@ -26569,6 +26512,15 @@ msgstr "Quantité de réapprovisionnement"
 msgid "Reorder Quantity:"
 msgstr "Quantité de réapprovisionnement :"
 
+msgid "Reorder-Point Items"
+msgstr "Articles à point de commande"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Les articles à point de commande sont planifiés uniquement à partir des niveaux de stock"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Les articles à point de commande sont planifiés à partir de leurs besoins"
+
 msgid "Reordering"
 msgstr "Réapprovisionnement"
 
@@ -27112,6 +27064,9 @@ msgstr "Numéro de retour"
 
 msgid "Return Quantity"
 msgstr "Quantité retournée"
+
+msgid "Return Quantity ({unit})"
+msgstr "Quantité retournée ({unit})"
 
 msgid "Return Reason"
 msgstr "Motif de retour"
@@ -27839,6 +27794,9 @@ msgstr "Commandes client"
 
 msgid "Sales Orders"
 msgstr "Commandes client"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Les commandes client, les composants d'OF et les besoins des articles parents font baisser le stock, et le point de commande déclenche une commande supplémentaire."
 
 msgid "Sales Person"
 msgstr "Vendeur"

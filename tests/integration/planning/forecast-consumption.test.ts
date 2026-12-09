@@ -5,10 +5,14 @@
 // Sales orders use up the forecast that foresaw them, so a run plans for each
 // customer once. How far an order reaches for forecast is the company's window.
 
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import { type Company, seed, USER } from "@tests/helpers/company";
+import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import { updatePlanningSettings } from "~/modules/settings/settings.server";
 
 type Client = Parameters<typeof runMrp>[0];
 
@@ -214,4 +218,151 @@ test("a forecast stays as its planner last changed it when orders use it up", as
       .where("updatedAt", "=", FORECAST_ENTERED)
       .execute()
   ).toEqual([{ forecastQuantity: 20, updatedBy: USER }]);
+});
+
+/** The part's planning at its location, as Maximum Quantity. */
+const maximumQuantity = (
+  company: Company,
+  levels: { reorderPoint: number; maximumInventoryQuantity?: number } = {
+    reorderPoint: 0
+  }
+) =>
+  seed(company, (trx) =>
+    trx
+      .updateTable("itemPlanning")
+      .set({ reorderingPolicy: "Maximum Quantity", ...levels })
+      .where("companyId", "=", company.companyId)
+      .where("locationId", "=", company.locationId)
+      .where("itemId", "=", company.partId)
+      .execute()
+  );
+
+/** The part's row on the purchasing worklist, over its first ten weeks. */
+async function purchasingRow(company: Company) {
+  const weeks = await company.db
+    .selectFrom("period")
+    .select("id")
+    .where("periodType", "=", "Week")
+    .where("startDate", ">=", weekStart(company, 0))
+    .orderBy("startDate")
+    .limit(10)
+    .execute();
+  const { rows } = await sql<Record<string, unknown>>`
+    SELECT "quantityToOrder", week1, week2, week3, week4, week5,
+           week6, week7, week8, week9, week10
+    FROM get_purchasing_planning(
+      ${company.companyId}, ${company.locationId},
+      ${weeks.map((week) => week.id)}::text[]
+    )
+    WHERE id = ${company.partId}
+  `.execute(company.db);
+  return rows;
+}
+
+test("a Maximum Quantity item plans from its orders, not its forecast, and still uses the forecast up", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  // The same order at both; only one of them forecasts the part.
+  await forecast(company, client, { 1: 20, 3: 30 });
+  await maximumQuantity(company);
+  await order(company, { 3: 10 });
+  await run(otherCompany, client);
+  await maximumQuantity(otherCompany);
+  await order(otherCompany, { 3: 10 });
+
+  await run(company, client);
+  await run(otherCompany, client);
+
+  // The order still uses up its week's forecast, which stays saved.
+  expect(await consumed(company)).toEqual([0, 10]);
+  // Only the order is bought: none of the 40 left of the forecast.
+  expect(await planned(company)).toBe(10);
+  expect(await planned(company)).toBe(await planned(otherCompany));
+  // The worklist shows the numbers the run planned with.
+  expect(await purchasingRow(company)).toEqual(
+    await purchasingRow(otherCompany)
+  );
+});
+
+/** Turns planning from stock levels on or off, as Settings → Planning does:
+ *  returns the MRP runs the save queued for the company so far. */
+const planFromStock = async (
+  ctx: ServiceContext,
+  company: Company,
+  enabled: boolean
+) => {
+  const result = await updatePlanningSettings(ctx, {
+    planReorderPointItemsFromStock: enabled
+  });
+  expect(result.error).toBeNull();
+  return receivedEvents({ companyId: company.companyId }).filter(
+    ({ name }) => name === "carbon/mrp.requested"
+  ).length;
+};
+
+/** The part's Order actions on the worklist: how many, the first week's first. */
+const orderActions = async (company: Company) =>
+  (
+    await company.db
+      .selectFrom("planningAction as action")
+      .innerJoin("period", "period.id", "action.periodId")
+      .select("action.suggestedQuantity")
+      .where("action.companyId", "=", company.companyId)
+      .where("action.itemId", "=", company.partId)
+      .where("action.type", "=", "Order")
+      .orderBy("period.startDate")
+      .execute()
+  ).map((row) => row.suggestedQuantity);
+
+test("a company planning from stock levels buys a Maximum Quantity item to its maximum, whatever it has sold", async ({
+  as,
+  client,
+  company,
+  otherCompany
+}) => {
+  // Reorder point 2, maximum 8, none on hand. Only the company has sold 10
+  // in week 3, and only it plans from stock levels.
+  await maximumQuantity(company, {
+    reorderPoint: 2,
+    maximumInventoryQuantity: 8
+  });
+  await order(company, { 3: 10 });
+  await maximumQuantity(otherCompany, {
+    reorderPoint: 2,
+    maximumInventoryQuantity: 8
+  });
+  // Saving it queues a re-plan, run here as the job would run it.
+  const admin = as.employee({ "settings.planning": "all" });
+  expect(await planFromStock(admin, company, true)).toBe(1);
+  await run(company, client);
+  await run(otherCompany, client);
+
+  // Stock 0 is under the reorder point: buy 8 to the maximum, and nothing
+  // for the sale, as if it were not there.
+  expect(await planned(company)).toBe(8);
+  expect(await orderActions(company)).toEqual([8]);
+  expect(await planned(company)).toBe(await planned(otherCompany));
+  expect(await purchasingRow(company)).toEqual(
+    await purchasingRow(otherCompany)
+  );
+  // The sale is still on record as the part's demand.
+  expect(
+    await company.db
+      .selectFrom("demandActual")
+      .select("actualQuantity")
+      .where("companyId", "=", company.companyId)
+      .where("itemId", "=", company.partId)
+      .execute()
+  ).toEqual([{ actualQuantity: 10 }]);
+
+  // Switched back, the next run buys for the sale again: 8 now, and in week
+  // 3 the sale takes stock to 8 - 10 = -2, so 10 more fill it to the maximum.
+  expect(await planFromStock(admin, company, false)).toBe(2);
+  await run(company, client);
+  expect(await planned(company)).toBe(18);
+  expect(await purchasingRow(company)).not.toEqual(
+    await purchasingRow(otherCompany)
+  );
 });

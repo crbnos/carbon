@@ -240,3 +240,34 @@ export function batchRequiredScanMessage(
     )
     .join("; ")}`;
 }
+
+export type BatchRow = { index: number; id: string; quantity: number };
+
+/**
+ * The batch rows a lot suggestion fills in when it arrives. A quantity the
+ * operator typed before then stands: the suggestion names the first lot for
+ * it, up to what that lot holds, and leaves the rest on a row of its own to
+ * choose a lot for. It never changes how much is issued.
+ */
+export function seededBatchRows(args: {
+  rows: BatchRow[];
+  lots: Array<{ trackedEntityId: string; quantity: number }>;
+  typed: boolean;
+}): BatchRow[] {
+  const [first] = args.lots;
+  const [row] = args.rows;
+  if (args.typed && first && row && args.rows.length === 1) {
+    if (row.quantity <= first.quantity) {
+      return [{ index: 0, id: first.trackedEntityId, quantity: row.quantity }];
+    }
+    return [
+      { index: 0, id: first.trackedEntityId, quantity: first.quantity },
+      { index: 1, id: "", quantity: row.quantity - first.quantity }
+    ];
+  }
+  return args.lots.map((lot, index) => ({
+    index,
+    id: lot.trackedEntityId,
+    quantity: lot.quantity
+  }));
+}

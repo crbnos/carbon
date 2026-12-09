@@ -5632,7 +5632,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName}を自動作成"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "製造指図を自動作成"
 
 msgid "Auto-generated QR Code"
 msgstr "自動生成されたQRコード"
@@ -9348,7 +9348,7 @@ msgid "Create and approve purchase orders"
 msgstr "発注書を作成して承認"
 
 msgid "Create and release"
-msgstr ""
+msgstr "作成してリリース"
 
 msgid "Create audit trail entries"
 msgstr "監査証跡エントリを作成"
@@ -9503,7 +9503,7 @@ msgid "Created By"
 msgstr "作成者"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "MRPにより作成"
 
 msgid "Created change notice action"
 msgstr "変更通知アクションを作成しました"
@@ -13769,37 +13769,18 @@ msgstr "バッチの製造指図を確認できませんでした"
 msgid "Failed to convert image"
 msgstr "画像の変換に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "資産クラスの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "消耗品の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "原価センターの作成に失敗しました: {0}"
+msgid "Failed to create asset class"
+msgstr "資産クラスの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "顧客ポータルの作成に失敗しました: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "得意先ステータスの作成に失敗しました: {0}"
+msgid "Failed to create customer status"
+msgstr "得意先ステータスの作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "得意先タイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "得意先の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "部門の作成に失敗しました: {0}"
+msgid "Failed to create customer type"
+msgstr "得意先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13810,73 +13791,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "測定器タイプの作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "アイテムグループの作成に失敗しました: {0}"
-
-msgid "Failed to create location"
-msgstr "拠点の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "マテリアルディメンションの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "表面処理の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "マテリアルフォームの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "材料グレードの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "素材の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "マテリアルタイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "材料の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "見積辞退理由を作成できませんでした: {0}"
-
-msgid "Failed to create part"
-msgstr "部品の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "支払条件を作成できませんでした: {0}"
-
-msgid "Failed to create process"
-msgstr "工法の作成に失敗"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "返品理由 {0} を作成できませんでした"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "サービスの作成に失敗しました: {0}"
+msgid "Failed to create supplier contact"
+msgstr "仕入先の担当者の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "仕入先段階の作成に失敗しました: {0}"
+msgid "Failed to create supplier location"
+msgstr "仕入先拠点の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "仕入先を作成できませんでした: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "税当局の作成に失敗しました：{0}"
+msgid "Failed to create supplier type"
+msgstr "仕入先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,15 +13818,8 @@ msgid "Failed to create the label"
 msgstr "ラベルの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "ツール作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhookを作成できませんでした: {0}"
-
-msgid "Failed to create work center"
-msgstr "作業区の作成に失敗"
 
 msgid "Failed to delete file from old location"
 msgstr "古い場所からファイルを削除できませんでした"
@@ -15683,6 +15605,9 @@ msgstr "実際にはいくつ選ばれましたか？"
 msgid "How many, and the rate each one bills."
 msgstr "数量と請求料率"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "発注方針が「固定発注量」または「最大数量」の品目を、MRPがどのように計画するか。"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "得意先がどのくらいの頻度で請求されるか、いつから。以下の請求書が続きます。"
 
@@ -17182,7 +17107,7 @@ msgid "Jobs in Production"
 msgstr "生産中の製造指図"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "この品目についてMRPが提案から作成する製造指図をここに表示します。「作成してリリース」を選ぶと、それらを現場にもリリースします。"
 
 msgid "Jobs Required"
 msgstr "必要な製造指図"
@@ -18446,7 +18371,7 @@ msgid "Made"
 msgstr "製造数"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "MRPにより製造"
 
 msgid "Made parts are left off picking lists"
 msgstr "製造部品はピッキングリストから除外されます"
@@ -22230,6 +22155,9 @@ msgstr "シリアル化された個のうち、固定資産として資本化さ
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "グラフには直近の{RUN_LIMIT}件の実行のみを表示しています。"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "発注点と最大量だけが新たな供給を発注します。受注、指図材料、親品目の所要量は表示されますが、計画はされません。独自のプロジェクト在庫を持つプロジェクトの所要量は、引き続き計画されます。"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "これらの従業員のみDCAA給時で当プロジェクトに時間を請求できます。"
 
@@ -23826,6 +23754,12 @@ msgstr "計画"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "品目と拠点ごとの所要量を予測して先行計画を立て、MRP とスケジューリングに直接フィードします。"
 
+msgid "Plan from stock levels and demand"
+msgstr "在庫数と所要量から計画"
+
+msgid "Plan from stock levels only"
+msgstr "在庫数のみから計画"
+
 msgid "Plan lock"
 msgstr "計画ロック"
 
@@ -23834,6 +23768,9 @@ msgstr "検査計画名"
 
 msgid "Plan order"
 msgstr "計画発注"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "発注点品目を在庫数のみから計画"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "複数のプロジェクトを1つとして計画し、すべて一度に購入し、各注文がどのプロジェクト用かを確認します。"
@@ -25185,6 +25122,9 @@ msgstr "数量"
 msgid "Quantity ({0})"
 msgstr "数量（{0}）"
 
+msgid "Quantity ({unit})"
+msgstr "数量 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "数量 {0}"
@@ -25234,6 +25174,9 @@ msgstr "受注上の数量"
 
 msgid "Quantity Per Job"
 msgstr "ジョブあたりの数量"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "ジョブあたりの数量 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "員数"
@@ -26569,6 +26512,15 @@ msgstr "再注文数量"
 msgid "Reorder Quantity:"
 msgstr "リオーダー数量:"
 
+msgid "Reorder-Point Items"
+msgstr "発注点品目"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "発注点品目は在庫数のみから計画"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "発注点品目は所要量から計画"
+
 msgid "Reordering"
 msgstr "再発注"
 
@@ -27112,6 +27064,9 @@ msgstr "返品番号"
 
 msgid "Return Quantity"
 msgstr "返品数量"
+
+msgid "Return Quantity ({unit})"
+msgstr "返品数量 ({unit})"
 
 msgid "Return Reason"
 msgstr "返品理由"
@@ -27839,6 +27794,9 @@ msgstr "受注"
 
 msgid "Sales Orders"
 msgstr "受注"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "受注、指図材料および親品目の所要量は在庫を減らし、発注点によってさらに発注します。"
 
 msgid "Sales Person"
 msgstr "営業担当者"

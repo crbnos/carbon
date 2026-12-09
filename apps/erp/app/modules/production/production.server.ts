@@ -6608,19 +6608,22 @@ export const deleteProductionEvent = defineServiceFn({
 /**
  * Delete production quantity
  *
+ * @remarks
+ * Undoes a recorded good, scrap or rework quantity, in one transaction. When the operation's good and reworked quantity drops below its target, a Done operation goes back to In Progress, and the operations its Done released (Ready, not started) go back to Waiting. A good quantity a serial unit completed also clears that unit's completion at the operation, so the shop floor can complete it again. Material the completion backflushed is not returned. It refuses in these cases:
+ * - The job is Completed, Closed or Cancelled: "Cannot modify a locked job. Reopen it first."
+ * - The unit it completed is already received to inventory.
+ *
  * @mcp destructive
  */
 export const deleteProductionQuantity = defineServiceFn({
   input: z.looseObject({ productionQuantityId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteProductionQuantity(
-        ctx.asCaller.supabase,
-        input.productionQuantityId as never
-      )
+    const result = await ctx.transaction((tx) =>
+      service.deleteProductionQuantity(tx, input.productionQuantityId)
     );
+    if (result.error) return result.error;
+    return result.data;
   }
 });
 

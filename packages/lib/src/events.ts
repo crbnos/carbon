@@ -685,6 +685,17 @@ export type Events = {
       companyId?: string;
     };
   };
+  // A change that needs the company re-planned without waiting for the next
+  // scheduled run (planning from stock levels switched). Runs MRP for the
+  // company in the background (`mrpRequestedFunction`).
+  "carbon/mrp.requested": {
+    data: {
+      companyId: string;
+      userId: string;
+      /** What changed, for the run log. */
+      reason?: string;
+    };
+  };
   // Sent once an MRP run has committed. Creates the jobs of the items set to
   // create their own (`itemPlanning.autoCreateJobs`), as the system.
   "carbon/mrp.completed": {

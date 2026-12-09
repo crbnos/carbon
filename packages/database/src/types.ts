@@ -8776,6 +8776,7 @@ export type Database = {
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
           pickMadePartsOnRelease: boolean;
+          planReorderPointItemsFromStock: boolean;
           plmReleaseControl: string;
           postAppliedBurden: boolean;
           preventNegativeBackflush: boolean;
@@ -8884,6 +8885,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
@@ -8991,6 +8993,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;

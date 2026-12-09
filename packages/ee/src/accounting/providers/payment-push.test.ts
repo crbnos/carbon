@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   accountMappingRows,
+  type FakeDatabase,
   fakeDatabase
 } from "../core/fake-database-test-fixture";
 import { SyncFactory } from "../core/sync";
@@ -170,6 +171,8 @@ function setup(
     entityType: "payment"
   });
   return {
+    db,
+    syncer,
     push: () => syncer.pushToAccounting("pay_1"),
     mapping: () =>
       db
@@ -181,6 +184,62 @@ function setup(
           metadata
         }))
   };
+}
+
+/** A 50.83 payment in full of a 50.8333 base balance: it applies 50.8333 and
+ *  keeps the 0.0033 rounding gap as FX. */
+const residualPayment = {
+  payment: { totalAmount: 50.83 },
+  settlement: {
+    appliedAmount: 50.8333,
+    sourceAmount: 50.83,
+    fxGainLossAmount: 0.0033
+  }
+};
+
+/** A second payment like pay_1 that settles a bill of its own. */
+function addSecondPayment(db: FakeDatabase) {
+  const [payment] = db.rows("payment");
+  const [settlement] = db.rows("invoiceSettlement");
+  db.rows("payment").push({ ...payment, id: "pay_2" });
+  db.rows("invoiceSettlement").push({
+    ...settlement,
+    paymentId: "pay_2",
+    targetPurchaseInvoiceId: "doc-2"
+  });
+  db.rows("purchaseInvoice").push({
+    id: "doc-2",
+    companyId: "company-1",
+    supplierId: "supp"
+  });
+  db.rows("externalIntegrationMapping").push({
+    integration: "xero",
+    companyId: "company-1",
+    entityType: "bill",
+    entityId: "doc-2",
+    externalId: "remote-doc-2",
+    metadata: null
+  });
+}
+
+/** Counts the `currency` reads; with `failFirst`, the first read fails as a
+ *  lost connection does. */
+function watchCurrencyReads(db: FakeDatabase, failFirst = false) {
+  const database = db.database as unknown as {
+    selectFrom: (table: string) => { executeTakeFirst: () => Promise<unknown> };
+  };
+  const selectFrom = database.selectFrom;
+  let reads = 0;
+  database.selectFrom = (table) => {
+    const query = selectFrom(table);
+    if (table !== "currency") return query;
+    reads++;
+    if (failFirst && reads === 1)
+      query.executeTakeFirst = () =>
+        Promise.reject(new Error("connection reset"));
+    return query;
+  };
+  return () => reads;
 }
 
 const providers = {
@@ -413,6 +472,53 @@ describe("pushing a Carbon payment", () => {
       });
     }
   );
+
+  // Another group's USD at 5 decimals would make the residual 330 minor
+  // units and park the payment.
+  it.each<[keyof typeof providers, Row]>([
+    ["rillet", { amount: { amount: "50.83", currency: "USD" } }],
+    ["xero", { Payments: [{ Amount: 50.83 }] }],
+    ["quickbooks", { TotalAmt: 50.83, Line: [{ Amount: 50.83 }] }]
+  ])(
+    "%s is sent the cash of a full payment that leaves a rounding residual",
+    async (provider, body) => {
+      const { push } = setup(provider, "bill", {
+        ...residualPayment,
+        currencies: [
+          { code: "USD", companyGroupId: "group-2", decimalPlaces: 5 },
+          { code: "USD", companyGroupId: "group-1", decimalPlaces: 2 }
+        ]
+      });
+      expect(await push()).toMatchObject({ status: "success" });
+      expect(writes()).toMatchObject([
+        [expect.any(String), expect.any(String), body]
+      ]);
+    }
+  );
+
+  // A drain pushes all of its claimed payments through one syncer.
+  it("reads a currency's decimals once for the payments one syncer pushes", async () => {
+    const { db, syncer } = setup("xero", "bill", residualPayment);
+    addSecondPayment(db);
+    const reads = watchCurrencyReads(db);
+    expect(
+      await syncer.pushBatchToAccounting(["pay_1", "pay_2"])
+    ).toMatchObject({ successCount: 2, errorCount: 0 });
+    expect(reads()).toBe(1);
+  });
+
+  it("reads a currency's decimals again after a read that failed", async () => {
+    const { db, syncer } = setup("xero", "bill", residualPayment);
+    const reads = watchCurrencyReads(db, true);
+    expect(await syncer.pushToAccounting("pay_1")).toMatchObject({
+      status: "error",
+      error: "connection reset"
+    });
+    expect(await syncer.pushToAccounting("pay_1")).toMatchObject({
+      status: "success"
+    });
+    expect(reads()).toBe(2);
+  });
 
   it.each(["xero", "quickbooks"] as const)(
     "%s leaves a voided payment alone",

@@ -5,7 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllFromTable } from "@carbon/database";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
-import { runMrp } from "@carbon/planning";
+import { type PlanningRunTrigger, runMrp } from "@carbon/planning";
 import { Edition } from "@carbon/utils/types";
 import { fromAbsolute, now } from "@internationalized/date";
 import { getJobDatabaseClient } from "../../../db";
@@ -16,6 +16,70 @@ import {
   mrpTick,
   selectCompaniesForMrp
 } from "./mrp-companies";
+
+type Logger = { info: LogFn; error: LogFn };
+type LogFn = (message: string, properties?: Record<string, unknown>) => void;
+
+/**
+ * Plan one company and announce the committed run. runMrp throws on failure
+ * and saves its plan in one transaction, so a retry re-plans from scratch; a
+ * skipped run (a newer run already saved) is a success.
+ */
+async function runCompanyMrp(
+  companyId: string,
+  userId: string,
+  run: { trigger: PlanningRunTrigger; triggerReason?: string },
+  logger: Logger
+) {
+  const result = await runMrp(
+    getCarbonServiceRole(),
+    getJobDatabaseClient(),
+    { type: "company", id: companyId, companyId, userId, ...run },
+    planningGroupMrpDeps
+  );
+  // Once the plan is saved, so the jobs of items set to create their own
+  // follow it. A failed send is logged: the plan itself stands.
+  await inngest
+    .send({ name: "carbon/mrp.completed", data: { companyId, userId } })
+    .catch((error) =>
+      logger.error("Failed to announce a committed MRP run", {
+        companyId,
+        error
+      })
+    );
+  logger.info("Ran MRP for the company", {
+    companyId,
+    skipped: result.skipped
+  });
+  return { skipped: result.skipped };
+}
+
+/**
+ * Re-plans one company when a change asks for it (`carbon/mrp.requested`),
+ * so the request that made the change never waits on a run. Changes in
+ * quick succession collapse into one run of the latest committed state, and
+ * a company runs one at a time.
+ */
+export const mrpRequestedFunction = inngest.createFunction(
+  {
+    id: "mrp-requested",
+    retries: 2,
+    debounce: { key: "event.data.companyId", period: "10s", timeout: "2m" },
+    concurrency: { limit: 1, key: "event.data.companyId" }
+  },
+  { event: "carbon/mrp.requested" },
+  async ({ event, step, logger }) => {
+    const { companyId, userId, reason } = event.data;
+    return step.run("mrp", () =>
+      runCompanyMrp(
+        companyId,
+        userId,
+        { trigger: "Replan", triggerReason: reason },
+        logger
+      )
+    );
+  }
+);
 
 export const mrpFunction = inngest.createFunction(
   { id: "mrp", retries: 2 },
@@ -173,39 +237,9 @@ export const mrpFunction = inngest.createFunction(
     const failed: string[] = [];
     for (const company of scheduled) {
       try {
-        await step.run(`mrp-${company.id}`, async () => {
-          // Run MRP in-process (Node); runMrp throws on failure. A skipped
-          // run (a newer run already saved) is a success.
-          const result = await runMrp(
-            serviceRole,
-            getJobDatabaseClient(),
-            {
-              type: "company",
-              id: company.id,
-              companyId: company.id,
-              userId: "system",
-              trigger: "Cron"
-            },
-            planningGroupMrpDeps
-          );
-          // Once the plan is saved, so the jobs of items set to create their
-          // own follow it. A failed send is logged: the plan itself stands.
-          await inngest
-            .send({
-              name: "carbon/mrp.completed",
-              data: { companyId: company.id, userId: "system" }
-            })
-            .catch((error) =>
-              logger.error("Failed to announce a committed MRP run", {
-                companyId: company.id,
-                error
-              })
-            );
-          logger.info("Ran MRP for the company", {
-            companyId: company.id,
-            skipped: result.skipped
-          });
-        });
+        await step.run(`mrp-${company.id}`, () =>
+          runCompanyMrp(company.id, "system", { trigger: "Cron" }, logger)
+        );
       } catch (error) {
         logger.error("Failed to run MRP for company {companyName}", {
           companyName: company.name,

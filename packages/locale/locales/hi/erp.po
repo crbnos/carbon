@@ -5632,7 +5632,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} स्वतः बनाएँ"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "जॉब स्वतः बनाएँ"
 
 msgid "Auto-generated QR Code"
 msgstr "स्वचालित रूप से उत्पन्न QR कोड"
@@ -9348,7 +9348,7 @@ msgid "Create and approve purchase orders"
 msgstr "क्रय आदेश बनाएँ और अनुमोदित करें"
 
 msgid "Create and release"
-msgstr ""
+msgstr "बनाएँ और जारी करें"
 
 msgid "Create audit trail entries"
 msgstr "ऑडिट ट्रेल प्रविष्टियां बनाएं"
@@ -9503,7 +9503,7 @@ msgid "Created By"
 msgstr "द्वारा बनाया गया"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "MRP द्वारा बनाया गया"
 
 msgid "Created change notice action"
 msgstr "परिवर्तन सूचना कार्रवाई बनाई गई"
@@ -13769,37 +13769,18 @@ msgstr "बैच की जॉब्स की जाँच नहीं हो
 msgid "Failed to convert image"
 msgstr "छवि परिवर्तित करने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "परिसंपत्ति वर्ग बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "उपभोग्य सामग्री बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "लागत केंद्र बनाने में विफल: {0}"
+msgid "Failed to create asset class"
+msgstr "परिसंपत्ति वर्ग बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "ग्राहक पोर्टल बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "ग्राहक स्थिति बनाने में विफल: {0}"
+msgid "Failed to create customer status"
+msgstr "ग्राहक स्थिति बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "ग्राहक प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "ग्राहक बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "विभाग बनाने में विफल: {0}"
+msgid "Failed to create customer type"
+msgstr "ग्राहक प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13810,73 +13791,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "गेज प्रकार बनाने में विफल: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "आइटम समूह बनाने में विफल: {0}"
-
-msgid "Failed to create location"
-msgstr "स्थान बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "सामग्री आयाम बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "सामग्री फिनिश बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "सामग्री रूप बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "सामग्री ग्रेड बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "सामग्री पदार्थ बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "सामग्री प्रकार बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "सामग्री बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "कोई कोटेशन नहीं कारण बनाने में विफल: {0}"
-
-msgid "Failed to create part"
-msgstr "पार्ट बनाने में विफल"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "भुगतान शर्तें बनाने में विफल: {0}"
-
-msgid "Failed to create process"
-msgstr "प्रक्रिया बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "रिटर्न कारण बनाने में विफल: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "सेवा बनाने में विफल: {0}"
+msgid "Failed to create supplier contact"
+msgstr "आपूर्तिकर्ता संपर्क बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "आपूर्तिकर्ता चरण बनाने में विफल: {0}"
+msgid "Failed to create supplier location"
+msgstr "आपूर्तिकर्ता स्थान बनाने में विफल"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "आपूर्तिकर्ता बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "कर प्राधिकरण बनाने में विफल: {0}"
+msgid "Failed to create supplier type"
+msgstr "आपूर्तिकर्ता प्रकार बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,15 +13818,8 @@ msgid "Failed to create the label"
 msgstr "लेबल बनाने में विफल"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "टूल बनाने में विफल: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "वेबहुक बनाने में विफल: {0}"
-
-msgid "Failed to create work center"
-msgstr "वर्क सेंटर बनाने में विफल"
 
 msgid "Failed to delete file from old location"
 msgstr "पुराने स्थान से फ़ाइल हटाने में विफल"
@@ -15683,6 +15605,9 @@ msgstr "कितने वास्तव में चुने गए?"
 msgid "How many, and the rate each one bills."
 msgstr "कितने, और वह दर जिस पर प्रत्येक बिल करता है।"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "MRP उन आइटमों की योजना कैसे बनाता है जिनकी पुनः ऑर्डर नीति निश्चित पुनः ऑर्डर मात्रा या अधिकतम मात्रा है।"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "ग्राहक को कितनी बार चालान भेजा जाता है, और कब से। नीचे दिए गए चालान अनुसरण करते हैं।"
 
@@ -17182,7 +17107,7 @@ msgid "Jobs in Production"
 msgstr "उत्पादन में जॉब्स"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "MRP इस आइटम के लिए अपने सुझावों से यहाँ जो जॉब बनाता है। “बनाएँ और जारी करें” उन्हें शॉप फ़्लोर पर भी जारी करता है।"
 
 msgid "Jobs Required"
 msgstr "आवश्यक जॉब"
@@ -18446,7 +18371,7 @@ msgid "Made"
 msgstr "बनाया गया"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "MRP द्वारा निर्मित"
 
 msgid "Made parts are left off picking lists"
 msgstr "बने हुए पार्ट्स पिकिंग सूचियों से बाहर रखे जाते हैं"
@@ -22230,6 +22155,9 @@ msgstr "केवल सीरियल नंबर वाली इकाइ�
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "केवल नवीनतम {RUN_LIMIT} रन प्लॉट किए गए हैं।"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "केवल पुनः ऑर्डर बिंदु और अधिकतम मात्रा ही नई आपूर्ति का ऑर्डर देते हैं। विक्रय आदेश, जॉब सामग्री और पैरेंट आइटमों की मांग दिखाई जाती है, लेकिन उनकी योजना नहीं बनाई जाती। जिस प्रोजेक्ट का अपना प्रोजेक्ट स्टॉक है, उसकी मांग की अब भी योजना बनाई जाती है।"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "केवल ये कर्मचारी DCAA समयपत्रण में परियोजना के लिए समय प्रभारित कर सकते हैं।"
 
@@ -23826,6 +23754,12 @@ msgstr "योजना"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "आइटम और स्थान के अनुसार मांग का अनुमान लगाकर आगे की योजना बनाएं, फिर इसे सीधे MRP और शेड्यूलिंग में डालें।"
 
+msgid "Plan from stock levels and demand"
+msgstr "स्टॉक स्तर और मांग से योजना बनाएँ"
+
+msgid "Plan from stock levels only"
+msgstr "केवल स्टॉक स्तर से योजना बनाएँ"
+
 msgid "Plan lock"
 msgstr "योजना लॉक"
 
@@ -23834,6 +23768,9 @@ msgstr "निरीक्षण योजनाओं के नाम"
 
 msgid "Plan order"
 msgstr "योजना आदेश"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "पुनः ऑर्डर बिंदु वाले आइटमों की योजना केवल स्टॉक स्तर से बनाएँ"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "कई प्रोजेक्ट को एक के रूप में योजना बनाएँ, सभी के लिए एक बार खरीद करें, और देखें कि प्रत्येक आदेश किस प्रोजेक्ट के लिए है।"
@@ -25185,6 +25122,9 @@ msgstr "मात्रा"
 msgid "Quantity ({0})"
 msgstr "मात्रा ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "मात्रा ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "मात्रा {0}"
@@ -25234,6 +25174,9 @@ msgstr "विक्रय आदेश पर मात्रा"
 
 msgid "Quantity Per Job"
 msgstr "प्रति जॉब मात्रा"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "प्रति जॉब मात्रा ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "प्रति पैरेंट मात्रा"
@@ -26569,6 +26512,15 @@ msgstr "पुनः ऑर्डर मात्रा"
 msgid "Reorder Quantity:"
 msgstr "पुनः ऑर्डर मात्रा:"
 
+msgid "Reorder-Point Items"
+msgstr "पुनः ऑर्डर बिंदु आइटम"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "पुनः ऑर्डर बिंदु वाले आइटमों की योजना केवल स्टॉक स्तर से बनती है"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "पुनः ऑर्डर बिंदु वाले आइटमों की योजना उनकी मांग से बनती है"
+
 msgid "Reordering"
 msgstr "पुनः ऑर्डर करना"
 
@@ -27112,6 +27064,9 @@ msgstr "रिटर्न संख्या"
 
 msgid "Return Quantity"
 msgstr "रिटर्न मात्रा"
+
+msgid "Return Quantity ({unit})"
+msgstr "रिटर्न मात्रा ({unit})"
 
 msgid "Return Reason"
 msgstr "रिटर्न कारण"
@@ -27839,6 +27794,9 @@ msgstr "विक्रय आदेश"
 
 msgid "Sales Orders"
 msgstr "विक्रय आदेश"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "विक्रय आदेश, जॉब सामग्री और मूल आइटमों की मांग स्टॉक घटाते हैं, और पुनः ऑर्डर बिंदु अधिक ऑर्डर देता है।"
 
 msgid "Sales Person"
 msgstr "विक्रय प्रतिनिधि"

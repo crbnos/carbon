@@ -5632,7 +5632,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} otomatik oluştur"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "İş emirlerini otomatik oluştur"
 
 msgid "Auto-generated QR Code"
 msgstr "Otomatik oluşturulan QR kodu"
@@ -9348,7 +9348,7 @@ msgid "Create and approve purchase orders"
 msgstr "Satın alma siparişleri oluşturun ve onaylayın"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Oluştur ve serbest bırak"
 
 msgid "Create audit trail entries"
 msgstr "Denetim izi girdileri oluştur"
@@ -9503,7 +9503,7 @@ msgid "Created By"
 msgstr "Oluşturan"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "MRP tarafından oluşturuldu"
 
 msgid "Created change notice action"
 msgstr "Oluşturulan değişiklik bildirisi işlemi"
@@ -13769,37 +13769,18 @@ msgstr "Partinin iş emirleri kontrol edilemedi"
 msgid "Failed to convert image"
 msgstr "Resim dönüştürme başarısız oldu"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "Varlık sınıfı oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "Sarf malzemesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "Maliyet Merkezi oluşturulamadı: {0}"
+msgid "Failed to create asset class"
+msgstr "Varlık sınıfı oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "Müşteri portalı oluşturulamadı: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "Müşteri durumunun oluşturulması başarısız oldu: {0}"
+msgid "Failed to create customer status"
+msgstr "Müşteri durumu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "Müşteri türü oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "Müşteri oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "Departmanı oluşturulamadı: {0}"
+msgid "Failed to create customer type"
+msgstr "Müşteri türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13810,73 +13791,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "Ölçüm aleti türü oluşturulamadı: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "Ürün grubu oluşturulamadı: {0}"
-
-msgid "Failed to create location"
-msgstr "Lokasyon oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "Malzeme boyutu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "Yüzey işlemi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "Malzeme formu oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "Malzeme kalitesi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "Ana malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "Malzeme tipi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "Malzeme oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "Teklif yok nedeni oluşturulamadı: {0}"
-
-msgid "Failed to create part"
-msgstr "Parça oluşturulamadı"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "Ödeme koşulu oluşturulamadı: {0}"
-
-msgid "Failed to create process"
-msgstr "Proses oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "İade sebebi oluşturma başarısız oldu: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "Hizmet oluşturma başarısız: {0}"
+msgid "Failed to create supplier contact"
+msgstr "Tedarikçi ilgili kişisi oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "Tedarikçi aşaması oluşturulamadı: {0}"
+msgid "Failed to create supplier location"
+msgstr "Tedarikçi lokasyonu oluşturulamadı"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "Tedarikçi oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "Vergi otoritesi oluşturulamadı: {0}"
+msgid "Failed to create supplier type"
+msgstr "Tedarikçi türü oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13889,15 +13818,8 @@ msgid "Failed to create the label"
 msgstr "Etiket oluşturulamadı"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "Araç oluşturulamadı: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhook oluşturulamadı: {0}"
-
-msgid "Failed to create work center"
-msgstr "İş merkezi oluşturulamadı"
 
 msgid "Failed to delete file from old location"
 msgstr "Eski konumdan dosya silinemedi"
@@ -15683,6 +15605,9 @@ msgstr "Gerçekte kaç tane toplandı?"
 msgid "How many, and the rate each one bills."
 msgstr "Kaç tane ve her birinin faturalama oranı."
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "MRP, sipariş politikası Sabit Sipariş Miktarı veya Maksimum Miktar olan stok kartlarını nasıl planlar."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Müşteriye ne sıklıkla fatura gönderilir ve ne zaman başlayıp gönderilir. Aşağıdaki faturalar bunu takip eder."
 
@@ -17182,7 +17107,7 @@ msgid "Jobs in Production"
 msgstr "Üretimdeki İş Emirleri"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "MRP'nin bu stok kartı için önerilerinden oluşturduğu iş emirleri burada listelenir. Oluştur ve serbest bırak, ayrıca bunları üretim alanına serbest bırakır."
 
 msgid "Jobs Required"
 msgstr "Gereken İş emirleri"
@@ -18446,7 +18371,7 @@ msgid "Made"
 msgstr "Üretilen"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "MRP tarafından üretildi"
 
 msgid "Made parts are left off picking lists"
 msgstr "Üretilen parçalar toplama listelerine dahil edilmez"
@@ -22230,6 +22155,9 @@ msgstr "Yalnızca seri numaralı ve sabit kıymet olarak aktifleştirilen adetle
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "Yalnızca en son {RUN_LIMIT} çalıştırma grafiğe eklenir."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "Yalnızca yeniden sipariş noktası ve maksimum sipariş yeni arzı tetikler. Satış siparişleri, iş emri malzemeleri ve üst ürünlerin talebi gösterilir ancak planlanmaz. Kendi proje stoğu olan bir projenin talebi yine de planlanır."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlendirebilir."
 
@@ -23826,6 +23754,12 @@ msgstr "Plan"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "Stok kartı ve lokasyon başına talep projeksiyonu yaparak önceden planlayın, sonra bunu doğrudan MRP ve planlama'ya besleyin."
 
+msgid "Plan from stock levels and demand"
+msgstr "Stok seviyeleri ve talebe göre planla"
+
+msgid "Plan from stock levels only"
+msgstr "Yalnızca stok seviyelerinden planla"
+
 msgid "Plan lock"
 msgstr "Plan Kilidi"
 
@@ -23834,6 +23768,9 @@ msgstr "Kontrol Planı Adları"
 
 msgid "Plan order"
 msgstr "Siparişi Planlayın"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "Yeniden sipariş noktası olan stok kartlarını yalnızca stok seviyelerinden planla"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "Birkaç projeyi bir olarak planlayın, hepsi için bir kez satın alın ve her siparişin hangi proje için olduğunu görün."
@@ -25185,6 +25122,9 @@ msgstr "Miktar"
 msgid "Quantity ({0})"
 msgstr "Miktar ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "Miktar ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "Miktar {0}"
@@ -25234,6 +25174,9 @@ msgstr "Satış Siparişindeki Miktar"
 
 msgid "Quantity Per Job"
 msgstr "İş Başına Miktar"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "İş Başına Miktar ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "Birim başına miktar"
@@ -26569,6 +26512,15 @@ msgstr "Yeniden Sipariş Miktarı"
 msgid "Reorder Quantity:"
 msgstr "Yeniden Sipariş Miktarı:"
 
+msgid "Reorder-Point Items"
+msgstr "Yeniden Sipariş Noktası Stok Kartları"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "Yeniden sipariş noktası stok kartları yalnızca stok seviyelerinden planlanır"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "Yeniden sipariş noktası stok kartları kendi talebine göre planlanır"
+
 msgid "Reordering"
 msgstr "Yeniden sipariş verme"
 
@@ -27112,6 +27064,9 @@ msgstr "İade Numarası"
 
 msgid "Return Quantity"
 msgstr "İade Miktarı"
+
+msgid "Return Quantity ({unit})"
+msgstr "İade Miktarı ({unit})"
 
 msgid "Return Reason"
 msgstr "İade Nedeni"
@@ -27839,6 +27794,9 @@ msgstr "Satış Siparişleri"
 
 msgid "Sales Orders"
 msgstr "Satış Siparişleri"
+
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "Satış siparişleri, iş emri malzemeleri ve üst stok kartlarının talebi stoğu azaltır; yeniden sipariş noktası ise daha fazla sipariş verir."
 
 msgid "Sales Person"
 msgstr "Satış Temsilcisi"

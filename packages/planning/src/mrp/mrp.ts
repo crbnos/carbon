@@ -14,6 +14,7 @@ import type { MethodType } from "@carbon/database/mrp-engine";
 import type { WriteGroupPegs } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import {
   type CalendarDate,
   parseDate,
@@ -588,21 +589,22 @@ async function loadMrpInputs(
 
   // Forecast-consumption window (weekly periods): how far an actual reaches
   // to consume forecast beyond its own week — backward first, then forward.
-  const consumptionSettings = await client
+  // And whether reorder-point items plan from stock alone.
+  const planningSettings = await client
     .from("companySettings")
     .select(
-      "forecastConsumptionBackwardPeriods, forecastConsumptionForwardPeriods"
+      "forecastConsumptionBackwardPeriods, forecastConsumptionForwardPeriods, planReorderPointItemsFromStock"
     )
     .eq("id", companyId)
     .maybeSingle();
   // No fallback to the defaults on a failed read: the window decides how much
   // forecast is consumed, and that result is persisted for every read path.
-  if (consumptionSettings.error) throw consumptionSettings.error;
+  if (planningSettings.error) throw planningSettings.error;
   const consumptionWindow = {
     backwardPeriods:
-      consumptionSettings.data?.forecastConsumptionBackwardPeriods ?? 4,
+      planningSettings.data?.forecastConsumptionBackwardPeriods ?? 4,
     forwardPeriods:
-      consumptionSettings.data?.forecastConsumptionForwardPeriods ?? 1
+      planningSettings.data?.forecastConsumptionForwardPeriods ?? 1
   };
 
   // Bulk-load item metadata
@@ -828,6 +830,12 @@ async function loadMrpInputs(
   // The inputs of the pure planning core (plan-company.ts)
   // ──────────────────────────────────────────────────────────────
 
+  // Fixed Reorder Quantity and Maximum Quantity: they never plan a forecast,
+  // and plan from stock alone when the company says so.
+  const reorderPointPolicies = plannedOrderInputs.planningPolicies.filter(
+    (policy) => !planDemandForecast(policy.reorderingPolicy)
+  );
+
   const planInputs: PlanCompanyInputs = {
     companyId,
     userId,
@@ -854,6 +862,10 @@ async function loadMrpInputs(
       priority: project.planningPriority
     })),
     commonSupplyBlocked,
+    forecastExcluded: reorderPointPolicies,
+    demandExcluded: planningSettings.data?.planReorderPointItemsFromStock
+      ? reorderPointPolicies
+      : [],
     items: allItems,
     replenishments: allReplenishments,
     supersessions: supersessions.data ?? [],

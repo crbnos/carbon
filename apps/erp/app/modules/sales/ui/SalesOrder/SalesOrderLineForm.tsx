@@ -539,6 +539,9 @@ const SalesOrderLineForm = ({
   const costsDisclosure = useDisclosure();
   const assetCostsDisclosure = useDisclosure();
 
+  const unit = isService ? "" : itemData.uom;
+  const quantityLabel = unit ? t`Quantity (${unit})` : t`Quantity`;
+
   return (
     <>
       <Tabs
@@ -780,7 +783,7 @@ const SalesOrderLineForm = ({
                             </FormControl>
                             <NumberControlled
                               name="saleQuantity"
-                              label={t`Quantity`}
+                              label={quantityLabel}
                               value={saleQuantity}
                               onChange={onQuantityChange}
                             />

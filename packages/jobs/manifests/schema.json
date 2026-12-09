@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261208110200",
+  "schemaVersion": "20261209090100",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-08T09:10:33.260Z",
+  "exportedAt": "2026-12-09T10:12:23.276Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -527,7 +527,8 @@
         "customerPartNumberDisplay",
         "holdUnitsWithOpenIssues",
         "lastMrpRunStartedAt",
-        "pickMadePartsOnRelease"
+        "pickMadePartsOnRelease",
+        "planReorderPointItemsFromStock"
       ]
     },
     {

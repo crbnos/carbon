@@ -74,8 +74,17 @@ export class Operation extends TestRecord<Made<typeof create>> {
       .tap({ waitForPage: true });
   }
 
-  /** Starts its timer, as the operator who is signed in. */
+  /** Starts its timer, as the operator who is signed in: the MES starts it on
+   *  the first open of an operation no one has clocked time on, Labor for the
+   *  labor time it plans. */
   async start() {
+    await this.openInMes();
+    await this.ui.sees(/^Labor running/);
+  }
+
+  /** Starts its timer with Start, for an operation its first open does not
+   *  start: one in a batch. */
+  async pressStart() {
     await this.openInMes();
     await this.ui.action("operation.start").tap({ waitForSubmission: true });
   }

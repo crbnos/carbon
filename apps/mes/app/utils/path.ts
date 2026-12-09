@@ -70,6 +70,7 @@ export const path = {
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,
     authenticatedRoot: x,
+    autoStartOperation: (id: string) => generatePath(`${x}/auto-start/${id}`),
     batch: (id: string) => generatePath(`${x}/batch/${id}`),
     batchComplete: (id: string) => generatePath(`${x}/batch/${id}/complete`),
     // Batch details live in ERP; MES links to it cross-origin.
