@@ -130,6 +130,19 @@ export function first(n: number) { return n > 0 ? CODES[0] : "none"; }`;
   });
 });
 
+describe("testsOf", () => {
+  it("finds tests in a describe that takes options, or a modifier", () => {
+    const source = `describe("notes", { timeout: 30_000 }, () => {
+  it("print as typed", async () => {});
+});
+describe.skip("later", () => { it.only("runs", () => {}); });`;
+    expect(testsOf("a.test.ts", source).map((t) => t.name)).toEqual([
+      "notes print as typed",
+      "later runs"
+    ]);
+  });
+});
+
 describe("testsOf and identifiersIn", () => {
   it("gives each test its range, and the names its body uses", () => {
     const source = `it("adds", () => { expect(add(1, 2)).toBe(3); });

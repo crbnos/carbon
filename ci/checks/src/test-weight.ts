@@ -176,6 +176,15 @@ const titleOf = (node: Node | undefined): string | null =>
       ? (node.quasis[0]?.value.cooked ?? null)
       : null;
 
+const MODIFIERS = new Set([
+  "skip",
+  "only",
+  "concurrent",
+  "sequential",
+  "todo",
+  "fails"
+]);
+
 /** A test a file declares: its full name and where its call is in the source. */
 export type TestDecl = {
   name: string;
@@ -212,17 +221,30 @@ export function testsOf(file: string, source: string): TestDecl[] {
         callee.callee.type === "MemberExpression" &&
         callee.callee.property.type === "Identifier" &&
         callee.callee.property.name === "each";
+      // `describe.skip(…)`, `it.only(…)`, `describe.concurrent(…)` name the
+      // same blocks as the bare call.
       const head = each
         ? callee.type === "CallExpression" &&
           callee.callee.type === "MemberExpression"
           ? callee.callee.object
           : null
-        : callee;
+        : callee.type === "MemberExpression" &&
+            callee.property.type === "Identifier" &&
+            MODIFIERS.has(callee.property.name)
+          ? callee.object
+          : callee;
       const name = head?.type === "Identifier" ? head.name : null;
       const title = titleOf(call.arguments[0]);
       if (!name || title === null) continue;
       if (name === "describe" && !each) {
-        const fn = call.arguments[1];
+        // `describe(title, fn)` or `describe(title, options, fn)`.
+        const fn = call.arguments
+          .slice(1)
+          .find(
+            (arg) =>
+              arg.type === "ArrowFunctionExpression" ||
+              arg.type === "FunctionExpression"
+          );
         if (
           fn &&
           (fn.type === "ArrowFunctionExpression" ||
