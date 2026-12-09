@@ -6,13 +6,14 @@ import { formatTimeOfDay } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { matchesRoster, RosterGroup, RosterPanel } from "./PeopleBoardLayout";
+import { RosterGroup, RosterPanel } from "./PeopleBoardLayout";
 import type {
   CardEditorContext,
   CardHandlers,
   PeopleCardItem
 } from "./PeopleCard";
 import { cardId, PeopleCard } from "./PeopleCard";
+import { matchesRoster } from "./peopleShared";
 
 type PoolGroup = { key: string; label: string; items: PeopleCardItem[] };
 

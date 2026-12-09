@@ -9,6 +9,8 @@
  * the same person.
  */
 
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import { useMemo } from "react";
 
 /** How a person fits a station's gated abilities. */
@@ -16,6 +18,20 @@ export type AbilityFit =
   | { kind: "open" }
   | { kind: "qualified" }
   | { kind: "missing"; missing: string[] };
+
+/** The pickers' group headings for how a person fits a station. */
+export function useFitLabels() {
+  const { t } = useLingui();
+  return {
+    qualified: t`Qualified`,
+    open: t`Available`,
+    missing: t`Not qualified`,
+    needs: (missing: string[]) => {
+      const abilities = missing.join(", ");
+      return t`Needs ${abilities}`;
+    }
+  };
+}
 
 /**
  * Qualification for the pickers' ranking — advisory, the server decides what
@@ -227,3 +243,88 @@ export type PeopleAbsence = {
   note: string | null;
   date: string;
 };
+
+/** Who a station row is, for the roster search to find. */
+export type Searchable = { name: string | null; abilities: string[] };
+
+/** Everyone at a station, once each, for the board search to count. */
+export function placedPeople<K>(
+  columns: Map<
+    K,
+    { employee: { id: string; name: string | null }; abilities: string[] }[]
+  >,
+  poolKey: K
+): Searchable[] {
+  const byEmployee = new Map<string, Searchable>();
+  for (const [key, items] of columns) {
+    if (key === poolKey) continue;
+    for (const item of items)
+      byEmployee.set(item.employee.id, {
+        name: item.employee.name,
+        abilities: item.abilities
+      });
+  }
+  return [...byEmployee.values()];
+}
+
+/** Name or skill contains the (lower-cased) query. */
+export function matchesRoster(
+  query: string,
+  name: string | null,
+  abilities: string[]
+) {
+  return (
+    !query ||
+    (name ?? "").toLowerCase().includes(query) ||
+    abilities.some((ability) => ability.toLowerCase().includes(query))
+  );
+}
+
+export type PickerOption = {
+  id: string;
+  label: string;
+  /** extra text cmdk matches on (skills, station names) */
+  keywords?: string[];
+  detail?: string;
+  /** right-aligned fact: "4.5h free", "3 / 12h" */
+  aside?: string;
+  leading?: ReactNode;
+  /** good = qualified for a gated station, warn = not qualified */
+  tone?: "good" | "warn";
+};
+
+export type PickerGroup = { heading: string; options: PickerOption[] };
+
+/**
+ * Ranked groups for a picker: qualified first, then open (no gate), then not
+ * qualified with what's missing. `compare` orders within a group.
+ */
+export function groupByFit<T extends PickerOption>(
+  entries: { option: T; fit: AbilityFit }[],
+  labels: {
+    qualified: string;
+    open: string;
+    missing: string;
+    needs: (missing: string[]) => string;
+  },
+  compare: (a: T, b: T) => number
+): PickerGroup[] {
+  const qualified: T[] = [];
+  const open: T[] = [];
+  const missing: T[] = [];
+  for (const { option, fit } of entries) {
+    if (fit.kind === "qualified") qualified.push({ ...option, tone: "good" });
+    else if (fit.kind === "open") open.push(option);
+    else
+      missing.push({
+        ...option,
+        tone: "warn",
+        detail: labels.needs(fit.missing)
+      });
+  }
+  return [
+    { heading: labels.qualified, options: qualified.sort(compare) },
+    { heading: labels.open, options: open.sort(compare) },
+    { heading: labels.missing, options: missing.sort(compare) }
+  ];
+}

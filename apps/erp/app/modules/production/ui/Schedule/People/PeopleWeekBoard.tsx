@@ -29,17 +29,22 @@ import { usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import {
   BoardSplit,
-  matchesRoster,
-  placedPeople,
   PersonRow,
   RosterGroup,
   RosterPanel,
   StationTile
 } from "./PeopleBoardLayout";
 import { PeoplePill } from "./PeopleChip";
-import type { PickerGroup } from "./PeoplePicker";
-import { groupByFit, PeoplePicker } from "./PeoplePicker";
-import { assignmentMatchesShift, useAbilityFit } from "./peopleShared";
+import { PeoplePicker } from "./PeoplePicker";
+import type { PickerGroup } from "./peopleShared";
+import {
+  assignmentMatchesShift,
+  groupByFit,
+  matchesRoster,
+  placedPeople,
+  useAbilityFit,
+  useFitLabels
+} from "./peopleShared";
 
 type WeekEmployee = {
   id: string;
@@ -106,8 +111,9 @@ function cardId(item: WeekCardItem) {
 
 /** People with a week assignment posted and not yet on the reloaded board. */
 function usePendingWeekAssigns() {
+  const fetchers = useFetchers();
   const employeeIds = new Set<string>();
-  for (const fetcher of useFetchers()) {
+  for (const fetcher of fetchers) {
     if (
       fetcher.formAction === path.to.priorityPeopleUpdate &&
       fetcher.formData?.get("intent") === "assign-week"
@@ -118,50 +124,28 @@ function usePendingWeekAssigns() {
   return employeeIds;
 }
 
-/**
- * Week-basis manning: assign a person to a station once and they're there for
- * the whole week (the shift's working days; absences and booked days are
- * skipped by the server). Day-level detail (splits, notes, overtime) lives on
- * the Day board.
- */
-const PeopleWeekBoard = ({
-  weekDates,
-  shiftId,
-  locationId,
+/** Each station's people this week, and the pool (null) of those with none. */
+function useWeekColumns({
   employees,
   workCenters,
   assignments,
   assignmentsElsewhere = [],
   absences,
+  shiftId,
   employeeShiftId,
-  employeeAbilityNames,
-  requiredAbilities,
-  employeeAbilities
-}: PeopleWeekBoardProps) => {
-  const { t } = useLingui();
-  const permissions = usePermissions();
-  const submit = useSubmit();
-  const isDisabled = !permissions.has({
-    "production.resourcePlanning": "Edit"
-  });
-  const weekStart = weekDates[0];
-  // qualified for the whole week = not expiring by its last day
-  const { fitFor } = useAbilityFit({
-    requiredAbilities,
-    employeeAbilities,
-    onDate: weekDates[weekDates.length - 1]
-  });
-  const pendingWeekAssigns = usePendingWeekAssigns();
-  // one picker at a time: a station's people, a person's stations, or where
-  // to move a placed person's week
-  const [picker, setPicker] = useState<
-    | { kind: "station"; id: string }
-    | { kind: "person"; key: string }
-    | { kind: "move"; key: string }
-    | null
-  >(null);
-
-  const itemsByColumn = useMemo(() => {
+  employeeAbilityNames
+}: Pick<
+  PeopleWeekBoardProps,
+  | "employees"
+  | "workCenters"
+  | "assignments"
+  | "assignmentsElsewhere"
+  | "absences"
+  | "shiftId"
+  | "employeeShiftId"
+  | "employeeAbilityNames"
+>) {
+  return useMemo(() => {
     const daysByEmployee = (rows: { employeeId: string; date: string }[]) => {
       const map = new Map<string, Set<string>>();
       for (const row of rows) {
@@ -218,19 +202,22 @@ const PeopleWeekBoard = ({
     employeeShiftId,
     employeeAbilityNames
   ]);
-  // someone being assigned is out of the pool until the board reloads, so a
-  // second pick can't send their week twice
-  const poolItems = (itemsByColumn.get(null) ?? []).filter(
-    (item) => !pendingWeekAssigns.has(item.employee.id)
-  );
-  const placed = useMemo(
-    () => placedPeople(itemsByColumn, null),
-    [itemsByColumn]
-  );
+}
 
-  const stationName = (workCenterId: string) =>
-    workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
-
+/** The week board's writes; their toasts come from the answers. */
+function useWeekActions({
+  locationId,
+  weekStart,
+  employeeShiftId,
+  stationName
+}: {
+  locationId: string;
+  weekStart: string;
+  employeeShiftId: Record<string, string>;
+  stationName: (workCenterId: string) => string;
+}) {
+  const { t } = useLingui();
+  const submit = useSubmit();
   const submitIntent = (
     payload: Record<string, string>,
     fetcherKey = `people-week:${payload.employeeId ?? "board"}`
@@ -295,15 +282,203 @@ const PeopleWeekBoard = ({
     );
   };
 
-  const fitLabels = {
-    qualified: t`Qualified`,
-    open: t`Available`,
-    missing: t`Not qualified`,
-    needs: (missing: string[]) => {
-      const abilities = missing.join(", ");
-      return t`Needs ${abilities}`;
-    }
-  };
+  return { assignWeek, moveWeek, removeWeek };
+}
+
+/** A placed person's ⋯ menu: move the week, or remove it. */
+function WeekCardMenu({
+  name,
+  onMove,
+  onRemove
+}: {
+  name: string;
+  onMove: () => void;
+  onRemove: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          aria-label={t`Actions for ${name}`}
+          variant="ghost"
+          size="sm"
+          icon={<LuEllipsis />}
+          // hover-revealed for mouse; always shown where there is no hover
+          className="text-muted-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 data-[state=open]:opacity-100"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <DropdownMenuItem onSelect={onMove}>
+          <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+          {t`Move week to…`}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={onRemove}>
+          <DropdownMenuIcon icon={<LuUserMinus />} />
+          {t`Remove for the week`}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Days at the station, and days off, this week. */
+function WeekPills({ item }: { item: WeekCardItem }) {
+  const { t } = useLingui();
+  const { workCenterId, days, daysOff } = item;
+  return (
+    <>
+      {workCenterId && (
+        <PeoplePill tone="blue" tooltip={t`Days at this station this week`}>
+          {t`${days}d`}
+        </PeoplePill>
+      )}
+      {daysOff > 0 && (
+        <PeoplePill tone="red" tooltip={t`Days off this week`}>
+          {t`${daysOff}d off`}
+        </PeoplePill>
+      )}
+    </>
+  );
+}
+
+/** People with nothing this week, grouped by how free they are. */
+function WeekRoster({
+  items,
+  renderRow
+}: {
+  items: WeekCardItem[];
+  renderRow: (item: WeekCardItem) => ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <RosterPanel title={t`To assign`} count={items.length}>
+      {(query) => {
+        const matching = items
+          .filter((item) =>
+            matchesRoster(query, item.employee.name, item.abilities)
+          )
+          .sort((a, b) =>
+            (a.employee.name ?? "").localeCompare(b.employee.name ?? "")
+          );
+        const groups = [
+          {
+            label: t`Available all week`,
+            items: matching.filter(
+              (item) => item.daysOff === 0 && item.daysElsewhere === 0
+            )
+          },
+          {
+            label: t`Some days off`,
+            items: matching.filter((item) => item.daysOff > 0)
+          },
+          {
+            label: t`Partly booked in other departments`,
+            items: matching.filter(
+              (item) => item.daysOff === 0 && item.daysElsewhere > 0
+            )
+          }
+        ].filter((group) => group.items.length > 0);
+        if (groups.length === 0) {
+          return (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              {query ? t`No one to assign matches` : t`Everyone is assigned`}
+            </p>
+          );
+        }
+        return groups.map((group) => (
+          <RosterGroup
+            key={group.label}
+            label={group.label}
+            count={group.items.length}
+          >
+            {group.items.map((item) => (
+              <div key={cardId(item)}>{renderRow(item)}</div>
+            ))}
+          </RosterGroup>
+        ));
+      }}
+    </RosterPanel>
+  );
+}
+
+/**
+ * Week-basis manning: assign a person to a station once and they're there for
+ * the whole week (the shift's working days; absences and booked days are
+ * skipped by the server). Day-level detail (splits, notes, overtime) lives on
+ * the Day board.
+ */
+const PeopleWeekBoard = ({
+  weekDates,
+  shiftId,
+  locationId,
+  employees,
+  workCenters,
+  assignments,
+  assignmentsElsewhere = [],
+  absences,
+  employeeShiftId,
+  employeeAbilityNames,
+  requiredAbilities,
+  employeeAbilities
+}: PeopleWeekBoardProps) => {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const isDisabled = !permissions.has({
+    "production.resourcePlanning": "Edit"
+  });
+  const weekStart = weekDates[0];
+  // qualified for the whole week = not expiring by its last day
+  const { fitFor } = useAbilityFit({
+    requiredAbilities,
+    employeeAbilities,
+    onDate: weekDates[weekDates.length - 1]
+  });
+  const pendingWeekAssigns = usePendingWeekAssigns();
+  // one picker at a time: a station's people, a person's stations, or where
+  // to move a placed person's week
+  const [picker, setPicker] = useState<
+    | { kind: "station"; id: string }
+    | { kind: "person"; key: string }
+    | { kind: "move"; key: string }
+    | null
+  >(null);
+
+  const itemsByColumn = useWeekColumns({
+    employees,
+    workCenters,
+    assignments,
+    assignmentsElsewhere,
+    absences,
+    shiftId,
+    employeeShiftId,
+    employeeAbilityNames
+  });
+  // someone being assigned is out of the pool until the board reloads, so a
+  // second pick can't send their week twice
+  const poolItems = (itemsByColumn.get(null) ?? []).filter(
+    (item) => !pendingWeekAssigns.has(item.employee.id)
+  );
+  const placed = useMemo(
+    () => placedPeople(itemsByColumn, null),
+    [itemsByColumn]
+  );
+
+  const stationName = (workCenterId: string) =>
+    workCenters.find((wc) => wc.id === workCenterId)?.name ?? "";
+
+  const { assignWeek, moveWeek, removeWeek } = useWeekActions({
+    locationId,
+    weekStart,
+    employeeShiftId,
+    stationName
+  });
+
+  const fitLabels = useFitLabels();
 
   const elsewhereLabel = ({ daysElsewhere }: WeekCardItem) =>
     daysElsewhere > 0 ? t`${daysElsewhere}d in other departments` : undefined;
@@ -406,54 +581,6 @@ const PeopleWeekBoard = ({
     );
   };
 
-  const cardMenu = (item: WeekCardItem) => {
-    const key = cardId(item);
-    const name = item.employee.name ?? "";
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            aria-label={t`Actions for ${name}`}
-            variant="ghost"
-            size="sm"
-            icon={<LuEllipsis />}
-            // hover-revealed for mouse; always shown where there is no hover
-            className="text-muted-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 data-[state=open]:opacity-100"
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onCloseAutoFocus={(e) => e.preventDefault()}
-        >
-          <DropdownMenuItem onSelect={() => setPicker({ kind: "move", key })}>
-            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
-            {t`Move week to…`}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem destructive onSelect={() => removeWeek(item)}>
-            <DropdownMenuIcon icon={<LuUserMinus />} />
-            {t`Remove for the week`}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
-  };
-
-  const weekPills = ({ workCenterId, days, daysOff }: WeekCardItem) => (
-    <>
-      {workCenterId && (
-        <PeoplePill tone="blue" tooltip={t`Days at this station this week`}>
-          {t`${days}d`}
-        </PeoplePill>
-      )}
-      {daysOff > 0 && (
-        <PeoplePill tone="red" tooltip={t`Days off this week`}>
-          {t`${daysOff}d off`}
-        </PeoplePill>
-      )}
-    </>
-  );
-
   const assignSlotFor = (workCenterId: string, isEmpty: boolean) => {
     if (isDisabled) return null;
     const isOpen = picker?.kind === "station" && picker.id === workCenterId;
@@ -492,72 +619,28 @@ const PeopleWeekBoard = ({
   };
 
   const roster = (
-    <RosterPanel title={t`To assign`} count={poolItems.length}>
-      {(query) => {
-        const matching = poolItems
-          .filter((item) =>
-            matchesRoster(query, item.employee.name, item.abilities)
-          )
-          .sort((a, b) =>
-            (a.employee.name ?? "").localeCompare(b.employee.name ?? "")
-          );
-        const groups = [
-          {
-            label: t`Available all week`,
-            items: matching.filter(
-              (item) => item.daysOff === 0 && item.daysElsewhere === 0
-            )
-          },
-          {
-            label: t`Some days off`,
-            items: matching.filter((item) => item.daysOff > 0)
-          },
-          {
-            label: t`Partly booked in other departments`,
-            items: matching.filter(
-              (item) => item.daysOff === 0 && item.daysElsewhere > 0
-            )
-          }
-        ].filter((group) => group.items.length > 0);
-        if (groups.length === 0) {
-          return (
-            <p className="py-8 text-center text-xs text-muted-foreground">
-              {query ? t`No one to assign matches` : t`Everyone is assigned`}
-            </p>
-          );
-        }
-        return groups.map((group) => (
-          <RosterGroup
-            key={group.label}
-            label={group.label}
-            count={group.items.length}
-          >
-            {group.items.map((item) => (
-              <div key={cardId(item)}>
-                {anchorPicker(
-                  item,
-                  <div>
-                    <PersonRow
-                      employeeId={item.employee.id}
-                      name={item.employee.name}
-                      detail={item.abilities.join(" · ") || undefined}
-                      trailing={weekPills(item)}
-                      onOpen={
-                        isDisabled
-                          ? undefined
-                          : () =>
-                              setPicker({ kind: "person", key: cardId(item) })
-                      }
-                    />
-                  </div>,
-                  "person"
-                )}
-              </div>
-            ))}
-          </RosterGroup>
-        ));
-      }}
-    </RosterPanel>
+    <WeekRoster
+      items={poolItems}
+      renderRow={(item) =>
+        anchorPicker(
+          item,
+          <div>
+            <PersonRow
+              employeeId={item.employee.id}
+              name={item.employee.name}
+              detail={item.abilities.join(" · ") || undefined}
+              trailing={<WeekPills item={item} />}
+              onOpen={
+                isDisabled
+                  ? undefined
+                  : () => setPicker({ kind: "person", key: cardId(item) })
+              }
+            />
+          </div>,
+          "person"
+        )
+      }
+    />
   );
 
   return (
@@ -592,8 +675,16 @@ const PeopleWeekBoard = ({
                     detail={elsewhereLabel(item)}
                     trailing={
                       <>
-                        {weekPills(item)}
-                        {!isDisabled && cardMenu(item)}
+                        <WeekPills item={item} />
+                        {!isDisabled && (
+                          <WeekCardMenu
+                            name={item.employee.name ?? ""}
+                            onMove={() =>
+                              setPicker({ kind: "move", key: cardId(item) })
+                            }
+                            onRemove={() => removeWeek(item)}
+                          />
+                        )}
                       </>
                     }
                     onOpen={

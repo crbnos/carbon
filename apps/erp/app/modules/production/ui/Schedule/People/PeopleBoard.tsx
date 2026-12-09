@@ -30,7 +30,7 @@ import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { path } from "~/utils/path";
-import { BoardSplit, placedPeople } from "./PeopleBoardLayout";
+import { BoardSplit } from "./PeopleBoardLayout";
 import type {
   CardEditorContext,
   CardHandlers,
@@ -38,13 +38,13 @@ import type {
 } from "./PeopleCard";
 import { cardId } from "./PeopleCard";
 import { PeopleHoursModal } from "./PeopleHoursModal";
-import type { PickerGroup } from "./PeoplePicker";
-import { groupByFit, PeoplePicker } from "./PeoplePicker";
+import { PeoplePicker } from "./PeoplePicker";
 import { PeoplePool } from "./PeoplePool";
 import type {
   PeopleAbsence,
   PeopleAssignment,
-  PeopleEmployee
+  PeopleEmployee,
+  PickerGroup
 } from "./peopleShared";
 import {
   assignmentHours,
@@ -53,9 +53,12 @@ import {
   editorDayRows,
   ladderShiftHours,
   formatHours,
+  groupByFit,
   ladderShiftTime,
+  placedPeople,
   UNASSIGNED,
-  useAbilityFit
+  useAbilityFit,
+  useFitLabels
 } from "./peopleShared";
 import { PeopleStation } from "./PeopleStation";
 
@@ -527,15 +530,7 @@ const PeopleBoard = ({
       0
     );
 
-  const fitLabels = {
-    qualified: t`Qualified`,
-    open: t`Available`,
-    missing: t`Not qualified`,
-    needs: (missing: string[]) => {
-      const abilities = missing.join(", ");
-      return t`Needs ${abilities}`;
-    }
-  };
+  const fitLabels = useFitLabels();
 
   // station -> people still free today, by shift start then name, so the
   // shift you're staffing reads as a block

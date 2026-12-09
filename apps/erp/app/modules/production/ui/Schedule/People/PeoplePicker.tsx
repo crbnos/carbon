@@ -17,56 +17,7 @@ import {
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuCheck, LuTriangleAlert } from "react-icons/lu";
-import type { AbilityFit } from "./peopleShared";
-
-export type PickerOption = {
-  id: string;
-  label: string;
-  /** extra text cmdk matches on (skills, station names) */
-  keywords?: string[];
-  detail?: string;
-  /** right-aligned fact: "4.5h free", "3 / 12h" */
-  aside?: string;
-  leading?: ReactNode;
-  /** good = qualified for a gated station, warn = not qualified */
-  tone?: "good" | "warn";
-};
-
-export type PickerGroup = { heading: string; options: PickerOption[] };
-
-/**
- * Ranked groups for a picker: qualified first, then open (no gate), then not
- * qualified with what's missing. `compare` orders within a group.
- */
-export function groupByFit<T extends PickerOption>(
-  entries: { option: T; fit: AbilityFit }[],
-  labels: {
-    qualified: string;
-    open: string;
-    missing: string;
-    needs: (missing: string[]) => string;
-  },
-  compare: (a: T, b: T) => number
-): PickerGroup[] {
-  const qualified: T[] = [];
-  const open: T[] = [];
-  const missing: T[] = [];
-  for (const { option, fit } of entries) {
-    if (fit.kind === "qualified") qualified.push({ ...option, tone: "good" });
-    else if (fit.kind === "open") open.push(option);
-    else
-      missing.push({
-        ...option,
-        tone: "warn",
-        detail: labels.needs(fit.missing)
-      });
-  }
-  return [
-    { heading: labels.qualified, options: qualified.sort(compare) },
-    { heading: labels.open, options: open.sort(compare) },
-    { heading: labels.missing, options: missing.sort(compare) }
-  ];
-}
+import type { PickerGroup } from "./peopleShared";
 
 /**
  * The board's one assignment control: a ranked, searchable list anchored to

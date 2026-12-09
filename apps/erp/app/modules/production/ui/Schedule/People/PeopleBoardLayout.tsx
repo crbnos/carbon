@@ -9,9 +9,8 @@ import type { ReactNode } from "react";
 import { createContext, useContext, useMemo, useState } from "react";
 import { LuSearch, LuStickyNote } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
-
-/** Who a station row is, for the roster search to find. */
-export type Searchable = { name: string | null; abilities: string[] };
+import type { Searchable } from "./peopleShared";
+import { matchesRoster } from "./peopleShared";
 
 /**
  * The roster search is the board's one search: it filters the people still
@@ -26,7 +25,7 @@ const BoardSearch = createContext<{
   query: string;
   /** distinct people at stations the query matches */
   placedMatches: number;
-}>({ input: "", setInput: () => {}, query: "", placedMatches: 0 });
+}>({ input: "", setInput: () => undefined, query: "", placedMatches: 0 });
 
 /**
  * The day and week boards share one shape: the people still to place pinned
@@ -141,39 +140,6 @@ export function RosterGroup({
   );
 }
 
-/** Everyone at a station, once each, for the board search to count. */
-export function placedPeople<K>(
-  columns: Map<
-    K,
-    { employee: { id: string; name: string | null }; abilities: string[] }[]
-  >,
-  poolKey: K
-): Searchable[] {
-  const byEmployee = new Map<string, Searchable>();
-  for (const [key, items] of columns) {
-    if (key === poolKey) continue;
-    for (const item of items)
-      byEmployee.set(item.employee.id, {
-        name: item.employee.name,
-        abilities: item.abilities
-      });
-  }
-  return [...byEmployee.values()];
-}
-
-/** Name or skill contains the (lower-cased) query. */
-export function matchesRoster(
-  query: string,
-  name: string | null,
-  abilities: string[]
-) {
-  return (
-    !query ||
-    (name ?? "").toLowerCase().includes(query) ||
-    abilities.some((ability) => ability.toLowerCase().includes(query))
-  );
-}
-
 // Past this many people a tile folds, so one crowded station neither buries
 // its own Assign nor pushes every other station below the fold.
 const FOLD_AT = 6;
@@ -277,18 +243,10 @@ export function PersonRow({
   onOpen?: () => void;
 }) {
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a tap anywhere on the row opens it; the name button is the keyboard/AT control
     <div
-      onClick={(e) => {
-        // React bubbles clicks out of portals (the ⋯ menu) into this row
-        if (!e.currentTarget.contains(e.target as Node)) return;
-        if ((e.target as HTMLElement).closest("a, button, [role=menuitem]"))
-          return;
-        onOpen?.();
-      }}
       className={cn(
-        "group flex min-h-11 items-center gap-2 rounded-lg border bg-card px-2 py-1 transition-colors",
-        onOpen && "cursor-pointer hover:bg-accent/50",
+        "group relative flex min-h-11 items-center gap-2 rounded-lg border bg-card px-2 py-1 transition-colors",
+        onOpen && "hover:bg-accent/50",
         muted && "opacity-60"
       )}
     >
@@ -297,9 +255,11 @@ export function PersonRow({
       </div>
       <div className="min-w-0 flex-1 leading-tight">
         {onOpen ? (
+          // the name is the row's one control; stretched over the row, so a
+          // tap anywhere opens it while the trailing controls sit above it
           <button
             type="button"
-            className="block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block max-w-full truncate text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
             onClick={onOpen}
           >
             {name}
@@ -320,7 +280,9 @@ export function PersonRow({
         )}
       </div>
       {trailing && (
-        <div className="flex flex-shrink-0 items-center gap-1">{trailing}</div>
+        <div className="relative z-10 flex flex-shrink-0 items-center gap-1">
+          {trailing}
+        </div>
       )}
     </div>
   );
