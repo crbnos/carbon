@@ -28,7 +28,8 @@ export function useOperation({
   events,
   pauseInterval,
   procedure,
-  batchId
+  batchId,
+  defaultTab = "details"
 }: {
   operation: OperationWithDetails;
   events: ProductionEvent[];
@@ -41,6 +42,7 @@ export function useOperation({
   // members' timers) rather than just this operation's, so the shared running
   // timer stays live regardless of which member started it.
   batchId?: string;
+  defaultTab?: string;
 }) {
   // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
   const { carbon, accessToken } = useCarbon();
@@ -67,7 +69,7 @@ export function useOperation({
     null
   );
 
-  const [activeTab, setActiveTab] = useState("details");
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const { isPhone } = useViewport();
   // Phones open on the timer that runs, so Pause shows for it. A Setup or
   // Labor timer counts only when it is this user's; Machine counts for anyone

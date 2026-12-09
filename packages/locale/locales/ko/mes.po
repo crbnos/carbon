@@ -846,6 +846,9 @@ msgstr "{stepLabel} 완료 처리"
 msgid "Complete All"
 msgstr "모두 완료"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "배치 완료 처리"
 
@@ -1340,9 +1343,6 @@ msgstr "맞추기"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "완료하기 전에 강조된 수량을 수정하세요."
-
-msgid "Flag issue"
-msgstr "문제 표시"
 
 msgid "Flow chart view"
 msgstr "흐름도 보기"
@@ -2021,6 +2021,9 @@ msgstr "검사 계획 없음"
 
 msgid "No inspections assigned to you"
 msgstr "회원님께 배정된 검사가 없습니다"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "구성된 문제 유형이 없음"
@@ -2831,6 +2834,12 @@ msgstr "수리 가능"
 
 msgid "Replacement"
 msgstr "대체품"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "자재 요청"

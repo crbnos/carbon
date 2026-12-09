@@ -846,6 +846,9 @@ msgstr "Concluir {stepLabel}"
 msgid "Complete All"
 msgstr "Completar Tudo"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "Concluir lote de produção"
 
@@ -1340,9 +1343,6 @@ msgstr "Encaixar"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "Corrija as quantidades realçadas antes de concluir."
-
-msgid "Flag issue"
-msgstr "Sinalizar problema"
 
 msgid "Flow chart view"
 msgstr "Visualização de fluxograma"
@@ -2021,6 +2021,9 @@ msgstr "Nenhum plano de inspeção"
 
 msgid "No inspections assigned to you"
 msgstr "Nenhuma inspeção atribuída a você"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "Nenhum tipo de problema configurado"
@@ -2831,6 +2834,12 @@ msgstr "Reparável"
 
 msgid "Replacement"
 msgstr "Reposição"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "Solicitar material"

@@ -846,6 +846,9 @@ msgstr "{stepLabel} tamamla"
 msgid "Complete All"
 msgstr "Tümünü Tamamla"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "Partiyi tamamla"
 
@@ -1340,9 +1343,6 @@ msgstr "Uydu"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "Tamamlamadan önce vurgulanan miktarları düzeltin."
-
-msgid "Flag issue"
-msgstr "Sorunu işaretle"
 
 msgid "Flow chart view"
 msgstr "Akış şeması görünümü"
@@ -2021,6 +2021,9 @@ msgstr "Kontrol planı yok"
 
 msgid "No inspections assigned to you"
 msgstr "Size atanmış muayene yok"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "Sorun türü yapılandırılmadı"
@@ -2831,6 +2834,12 @@ msgstr "Onarılabilir"
 
 msgid "Replacement"
 msgstr "Yedek"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "Malzeme talep et"

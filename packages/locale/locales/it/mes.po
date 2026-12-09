@@ -846,6 +846,9 @@ msgstr "Completa {stepLabel}"
 msgid "Complete All"
 msgstr "Completa tutto"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "Completa il lotto di produzione"
 
@@ -1340,9 +1343,6 @@ msgstr "Adatta"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "Correggi le quantità evidenziate prima di completare."
-
-msgid "Flag issue"
-msgstr "Segnala problema"
 
 msgid "Flow chart view"
 msgstr "Vista diagramma di flusso"
@@ -2021,6 +2021,9 @@ msgstr "Nessun piano di controllo"
 
 msgid "No inspections assigned to you"
 msgstr "Nessun controllo affidato a te"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "Nessun tipo di problema configurato"
@@ -2831,6 +2834,12 @@ msgstr "Riparabile"
 
 msgid "Replacement"
 msgstr "Sostituzione"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "Richiedi materiale"

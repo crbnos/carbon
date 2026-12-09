@@ -846,6 +846,9 @@ msgstr "{stepLabel}を完了"
 msgid "Complete All"
 msgstr "すべて完了"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "バッチを完了"
 
@@ -1340,9 +1343,6 @@ msgstr "フィット"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "完了する前に、ハイライトされた数量を修正してください。"
-
-msgid "Flag issue"
-msgstr "問題を報告"
 
 msgid "Flow chart view"
 msgstr "フローチャート表示"
@@ -2021,6 +2021,9 @@ msgstr "検査計画がありません"
 
 msgid "No inspections assigned to you"
 msgstr "割り当てられた検査はありません"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "構成されたイシュータイプがありません"
@@ -2831,6 +2834,12 @@ msgstr "修理可能"
 
 msgid "Replacement"
 msgstr "代替品"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "資材を依頼"

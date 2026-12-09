@@ -846,6 +846,9 @@ msgstr "{stepLabel} पूर्ण करें"
 msgid "Complete All"
 msgstr "सभी को पूर्ण करें"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "बैच पूर्ण करें"
 
@@ -1340,9 +1343,6 @@ msgstr "फिट करें"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "पूर्ण करने से पहले हाइलाइट की गई मात्राओं को ठीक करें।"
-
-msgid "Flag issue"
-msgstr "समस्या चिह्नित करें"
 
 msgid "Flow chart view"
 msgstr "फ़्लो चार्ट दृश्य"
@@ -2021,6 +2021,9 @@ msgstr "कोई निरीक्षण योजना नहीं"
 
 msgid "No inspections assigned to you"
 msgstr "आपको सौंपा गया कोई निरीक्षण नहीं"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "कोई समस्या प्रकार कॉन्फ़िगर नहीं किया गया"
@@ -2831,6 +2834,12 @@ msgstr "मरम्मत योग्य"
 
 msgid "Replacement"
 msgstr "प्रतिस्थापन"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "सामग्री का अनुरोध करें"

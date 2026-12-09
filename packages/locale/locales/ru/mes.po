@@ -846,6 +846,9 @@ msgstr "Завершить {stepLabel}"
 msgid "Complete All"
 msgstr "Завершить все"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "Завершить серию"
 
@@ -1340,9 +1343,6 @@ msgstr "По размеру"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "Исправьте выделенные количества перед завершением."
-
-msgid "Flag issue"
-msgstr "Отметить проблему"
 
 msgid "Flow chart view"
 msgstr "Вид блок-схемы"
@@ -2021,6 +2021,9 @@ msgstr "Нет плана контроля"
 
 msgid "No inspections assigned to you"
 msgstr "Вам не назначено ни одного контроля"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "Типы проблем не настроены"
@@ -2831,6 +2834,12 @@ msgstr "Подлежит ремонту"
 
 msgid "Replacement"
 msgstr "Замена"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "Запросить материал"

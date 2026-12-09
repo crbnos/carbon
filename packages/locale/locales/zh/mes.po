@@ -846,6 +846,9 @@ msgstr "完成{stepLabel}"
 msgid "Complete All"
 msgstr "全部完成"
 
+msgid "Complete all steps"
+msgstr ""
+
 msgid "Complete batch"
 msgstr "完成生产批次"
 
@@ -1340,9 +1343,6 @@ msgstr "自适应"
 
 msgid "Fix the highlighted quantities before completing."
 msgstr "完成前请修正突出显示的数量。"
-
-msgid "Flag issue"
-msgstr "标记问题"
 
 msgid "Flow chart view"
 msgstr "流程图视图"
@@ -2021,6 +2021,9 @@ msgstr "没有检验计划"
 
 msgid "No inspections assigned to you"
 msgstr "没有分配给您的检验"
+
+msgid "No instructions for this operation."
+msgstr ""
 
 msgid "No issue types configured"
 msgstr "未配置问题类型"
@@ -2831,6 +2834,12 @@ msgstr "可修复"
 
 msgid "Replacement"
 msgstr "替换件"
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "Report problem"
+msgstr ""
 
 msgid "Request material"
 msgstr "申请物料"

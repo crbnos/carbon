@@ -89,6 +89,7 @@ import {
   LuPlay,
   LuTimer,
   LuTrash,
+  LuTriangleAlert,
   LuUndo2,
   LuWrench,
   LuX
@@ -132,10 +133,7 @@ import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type {
-  AbilityShortfall,
-  MethodVersion
-} from "#/services/operations.service";
+import type { AbilityShortfall } from "#/services/operations.service";
 import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
@@ -150,7 +148,6 @@ import {
   kanbanCompleteTarget,
   soleUnitId
 } from "#/utils/kanban";
-import { formatMethodVersion } from "#/utils/methodVersion";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import { holdingIssues, isUnitOnHold, type UnitHolds } from "#/utils/unitHold";
@@ -382,7 +379,6 @@ type Props = {
     } | null;
   }[];
   ncrs: any[];
-  methodVersion?: MethodVersion | null;
   requiresSerialTracking: boolean;
   requiresBatchTracking: boolean;
   isFirstOperation: boolean;
@@ -561,7 +557,6 @@ export function AssemblyView({
   procedure,
   tools,
   ncrs,
-  methodVersion = null,
   requiresSerialTracking,
   requiresBatchTracking,
   isFirstOperation,
@@ -604,6 +599,16 @@ export function AssemblyView({
   const finishModal = useDisclosure();
   const maintenanceModal = useDisclosure();
   const actionsSheet = useDisclosure();
+  // One sheet, two lists: what went wrong, and everything else.
+  const [sheetView, setSheetView] = useState<"problem" | "more">("more");
+  const openSheet = (view: "problem" | "more") => () => {
+    setSheetView(view);
+    actionsSheet.onOpen();
+  };
+  const runFromSheet = (open: () => void) => () => {
+    actionsSheet.onClose();
+    open();
+  };
   const completeAllModal = useDisclosure();
   const completeAllFetcher = useFetcher<{ success?: boolean }>();
   // Silent auto-completion of a single unit once its final step is recorded
@@ -1996,7 +2001,7 @@ export function AssemblyView({
     <MesHeaderAction
       aria-label={t`More actions`}
       icon={<LuEllipsisVertical />}
-      onClick={actionsSheet.onOpen}
+      onClick={openSheet("more")}
     />
   ) : null;
 
@@ -2033,24 +2038,13 @@ export function AssemblyView({
         back={origin}
         timers={headerTimers}
       >
-        <MesHeaderAction
-          icon={<LuFlag />}
-          onClick={qualityModal.onOpen}
-          className="hidden xl:inline-flex"
-        >
-          <Trans>Flag issue</Trans>
-        </MesHeaderAction>
-        {operation ? (
-          <MesHeaderAction
-            icon={<LuPackageX />}
-            disabled={abilityBlocked}
-            onClick={() => scrapParts.open()}
-            className="hidden xl:inline-flex"
-          >
-            <Trans>Scrap parts</Trans>
-          </MesHeaderAction>
-        ) : null}
         {moreActions}
+        <MesHeaderAction
+          icon={<LuTriangleAlert />}
+          onClick={openSheet("problem")}
+        >
+          <Trans>Report problem</Trans>
+        </MesHeaderAction>
         {canPickUnit ? (
           <MesHeaderAction
             tone="primary"
@@ -2287,45 +2281,6 @@ export function AssemblyView({
               </div>
             );
           })()}
-
-          {/* Operation status — mirrors the operation view's header strip. */}
-          {operation && (
-            <div className="mt-auto flex shrink-0 flex-col gap-1.5 border-t border-border px-3 py-3">
-              <p className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                Status
-              </p>
-              {operation.jobReadableId && (
-                <StatusRow label="Job" value={operation.jobReadableId} mono />
-              )}
-              {operation.description && (
-                <StatusRow label="Operation" value={operation.description} />
-              )}
-              <StatusRow
-                label="Status"
-                value={
-                  operation.jobStatus === "Paused"
-                    ? "Paused"
-                    : (operation.operationStatus ?? "—")
-                }
-              />
-              {methodVersion && (
-                <StatusRow
-                  label="Method"
-                  value={formatMethodVersion(methodVersion)}
-                />
-              )}
-              <StatusRow
-                label="Duration"
-                value={formatDurationMilliseconds(operation.duration ?? 0, {
-                  style: "short"
-                })}
-              />
-              <StatusRow
-                label="Deadline"
-                value={operation.jobDeadlineType ?? "—"}
-              />
-            </div>
-          )}
         </aside>
 
         {/* ── MAIN: tabbed — details (image + step) · model · chat ── */}
@@ -2869,6 +2824,14 @@ export function AssemblyView({
               <Trans>Complete</Trans>
             </Button>
           )}
+          <Button
+            size="lg"
+            variant="secondary"
+            aria-label={t`Report problem`}
+            leftIcon={<LuTriangleAlert />}
+            onClick={openSheet("problem")}
+            className="ml-2 h-12 w-12 flex-none px-0"
+          />
         </div>
       ) : null}
 
@@ -3014,86 +2977,72 @@ export function AssemblyView({
       >
         <BottomSheetContent className="mx-auto max-w-md">
           <BottomSheetBody>
-            <div className="flex flex-col gap-2 pb-2">
-              <ActionSheetButton
-                icon={<LuTrash className="size-4 shrink-0" />}
-                label="Scrap"
-                disabled={abilityBlocked || writesBlocked}
-                onClick={() => {
-                  actionsSheet.onClose();
-                  scrapModal.onOpen();
-                }}
-              />
-              <ActionSheetButton
-                icon={<LuGitPullRequest className="size-4 shrink-0" />}
-                label="Rework"
-                disabled={abilityBlocked || writesBlocked}
-                onClick={() => {
-                  actionsSheet.onClose();
-                  reworkModal.onOpen();
-                }}
-              />
-              <ActionSheetButton
-                icon={<LuCheck className="size-4 shrink-0" />}
-                label="Mark as Done"
-                disabled={abilityBlocked}
-                onClick={() => {
-                  actionsSheet.onClose();
-                  finishModal.onOpen();
-                }}
-              />
-              {workCenter && !workCenter.isBlocked ? (
+            {sheetView === "problem" ? (
+              <div className="flex flex-col gap-2 pb-2">
+                {operation ? (
+                  <>
+                    <ActionSheetButton
+                      icon={<LuTrash className="size-4 shrink-0" />}
+                      label={t`Scrap`}
+                      disabled={abilityBlocked || writesBlocked}
+                      onClick={runFromSheet(scrapModal.onOpen)}
+                    />
+                    <ActionSheetButton
+                      icon={<LuGitPullRequest className="size-4 shrink-0" />}
+                      label={t`Rework`}
+                      disabled={abilityBlocked || writesBlocked}
+                      onClick={runFromSheet(reworkModal.onOpen)}
+                    />
+                    <ActionSheetButton
+                      icon={<LuPackageX className="size-4 shrink-0" />}
+                      label={t`Scrap parts`}
+                      disabled={abilityBlocked}
+                      onClick={runFromSheet(() => scrapParts.open())}
+                    />
+                  </>
+                ) : null}
                 <ActionSheetButton
-                  icon={<LuWrench className="size-4 shrink-0" />}
-                  label="Maintenance"
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    maintenanceModal.onOpen();
-                  }}
+                  icon={<LuFlag className="size-4 shrink-0" />}
+                  label={t`Quality Issue`}
+                  onClick={runFromSheet(qualityModal.onOpen)}
                 />
-              ) : null}
-              <ActionSheetButton
-                icon={<LuFlag className="size-4 shrink-0" />}
-                label="Quality Issue"
-                onClick={() => {
-                  actionsSheet.onClose();
-                  qualityModal.onOpen();
-                }}
-              />
-              <ActionSheetButton
-                icon={<LuPackageX className="size-4 shrink-0" />}
-                label={t`Scrap parts`}
-                disabled={abilityBlocked}
-                onClick={() => {
-                  actionsSheet.onClose();
-                  scrapParts.open();
-                }}
-              />
-              <ActionSheetButton
-                icon={<LuPackageSearch className="size-4 shrink-0" />}
-                label={t`Need material`}
-                onClick={() => {
-                  actionsSheet.onClose();
-                  needMaterialModal.onOpen();
-                }}
-              />
-              {/* Manager-only override: record every remaining step for this unit at once.
-                  Shown only with Jobs at Full (the pinned operator's, on a console), and only when
-                  there are unrecorded steps left. */}
-              {canOverrideComplete &&
-                steps.length > 0 &&
-                doneCount < steps.length && (
+                <ActionSheetButton
+                  icon={<LuPackageSearch className="size-4 shrink-0" />}
+                  label={t`Need material`}
+                  onClick={runFromSheet(needMaterialModal.onOpen)}
+                />
+                {workCenter && !workCenter.isBlocked ? (
                   <ActionSheetButton
-                    icon={<LuListChecks className="size-4 shrink-0" />}
-                    label="Complete all steps"
-                    disabled={abilityBlocked || writesBlocked}
-                    onClick={() => {
-                      actionsSheet.onClose();
-                      completeAllModal.onOpen();
-                    }}
+                    icon={<LuWrench className="size-4 shrink-0" />}
+                    label={t`Maintenance`}
+                    onClick={runFromSheet(maintenanceModal.onOpen)}
                   />
-                )}
-            </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 pb-2">
+                <ActionSheetButton
+                  icon={<LuCheck className="size-4 shrink-0" />}
+                  label={t`Mark as Done`}
+                  disabled={abilityBlocked}
+                  onClick={runFromSheet(finishModal.onOpen)}
+                />
+                {/* Manager-only override: record every remaining step for
+                    this unit at once. Shown only with Jobs at Full (the pinned
+                    operator's, on a console), and only when there are
+                    unrecorded steps left. */}
+                {canOverrideComplete &&
+                  steps.length > 0 &&
+                  doneCount < steps.length && (
+                    <ActionSheetButton
+                      icon={<LuListChecks className="size-4 shrink-0" />}
+                      label={t`Complete all steps`}
+                      disabled={abilityBlocked || writesBlocked}
+                      onClick={runFromSheet(completeAllModal.onOpen)}
+                    />
+                  )}
+              </div>
+            )}
           </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
@@ -3985,31 +3934,6 @@ function TabButton({
     >
       {children}
     </button>
-  );
-}
-
-// Label · value row for the left-panel Status section.
-function StatusRow({
-  label,
-  value,
-  mono
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          "min-w-0 truncate text-xs font-medium text-foreground",
-          mono && "font-mono"
-        )}
-      >
-        {value}
-      </span>
-    </div>
   );
 }
 
