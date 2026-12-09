@@ -39,6 +39,7 @@ import {
   type ChargePolicyInput,
   claimPendingOperations,
   completeOperation,
+  countedAttempts,
   enqueueSyncOperation,
   failOperation,
   getAttemptedEntityIds,
@@ -51,7 +52,7 @@ import {
   type PostingSyncSettings,
   parseJournalEntrySyncEntityId,
   RatelimitError,
-  releaseOperation,
+  releaseOperations,
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
   resolveSyncConfig,
@@ -72,7 +73,6 @@ import {
   type IntegrationTopology
 } from "@carbon/ee/sync";
 import { getLogger } from "@carbon/logger";
-import { async } from "@carbon/utils/async";
 import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -87,7 +87,7 @@ const RATE_LIMIT_MAX_WAIT_SECONDS = 300;
  * A provider's rate limit, as the error Inngest reschedules after the
  * provider's Retry-After instead of retrying on its own short backoff. The
  * drain has already put the group's unfinished rows back to Pending
- * (`releaseOperation`), so the retry claims them. Any other error passes
+ * (`releaseOperations`), so the retry claims them. Any other error passes
  * through unchanged.
  */
 export function toInngestRetry(error: unknown): unknown {
@@ -969,8 +969,8 @@ export function getSyncOperationCloseDecision(
  * through the JournalEntrySyncer.
  *
  * A rate limit propagates as Inngest's RetryAfterError (`toInngestRetry`),
- * after the group's finished rows are closed and the rest released to
- * Pending. An
+ * after the group's finished rows are closed and the rest of the claim
+ * released to Pending (`releaseOperations`). An
  * AccountingAuthError propagates the same way — a dead grant fails every
  * group identically, and the cron's per-tenant handler must see it to count
  * it toward auto-disable. Any other group-level error marks that group's
@@ -1060,7 +1060,7 @@ export async function drainSyncOperations(args: {
     // provider call every drain.
     const workable: SyncOperation[] = [];
     for (const operation of claimed.data) {
-      if (operation.attemptCount > MAX_SYNC_OPERATION_ATTEMPTS) {
+      if (countedAttempts(operation) > MAX_SYNC_OPERATION_ATTEMPTS) {
         summary.failed++;
         await failOperation(args.client, {
           id: operation.id,
@@ -1190,21 +1190,19 @@ export async function drainSyncOperations(args: {
         if (result.stoppedBy !== undefined) throw result.stoppedBy;
       } catch (error) {
         if (stopsBatch(error)) {
-          // The group's unfinished rows go back to Pending for the retry
-          // (`releaseOperation` leaves the closed ones alone).
-          await async.map(operations, async (operation) => {
-            const released = await releaseOperation(args.client, {
-              id: operation.id,
-              companyId: operation.companyId,
-              attemptCount: operation.attemptCount
-            });
-            if (released.error) {
-              logger.error("Could not release a sync operation", {
-                operationId: operation.id,
-                error: released.error
-              });
-            }
-          });
+          // Every row this claim took and the drain did not close goes back
+          // to Pending for the retry, the later groups' too: `releaseOperations`
+          // leaves the closed ones alone.
+          await releaseOperations(args.database, {
+            companyId: args.companyId,
+            operations: workable,
+            rateLimited: error instanceof RatelimitError
+          }).catch((releaseError: unknown) =>
+            logger.error("Could not release the claimed sync operations", {
+              companyId: args.companyId,
+              error: releaseError
+            })
+          );
         }
         if (error instanceof AccountingAuthError) {
           throw error;

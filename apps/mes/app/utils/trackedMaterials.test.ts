@@ -273,17 +273,32 @@ describe("seededBatchRows", () => {
       seededBatchRows({
         rows: [{ index: 0, id: "", quantity: 0.5 }],
         lots: picked,
-        defaultQuantity: 3
+        typed: true
       })
     ).toEqual([{ index: 0, id: "lot-a", quantity: 0.5 }]);
   });
 
+  it("takes from the first lot only what it holds, and leaves the rest to choose", () => {
+    expect(
+      seededBatchRows({
+        rows: [{ index: 0, id: "", quantity: 3 }],
+        lots: picked,
+        typed: true
+      })
+    ).toEqual([
+      { index: 0, id: "lot-a", quantity: 2 },
+      { index: 1, id: "", quantity: 1 }
+    ]);
+  });
+
+  // The default follows the page's data, which can reload before the lots
+  // arrive: a row that only differs from the new default was not typed.
   it("fills in every lot as brought when nothing was typed", () => {
     expect(
       seededBatchRows({
         rows: [{ index: 0, id: "", quantity: 3 }],
         lots: picked,
-        defaultQuantity: 3
+        typed: false
       })
     ).toEqual([
       { index: 0, id: "lot-a", quantity: 2 },
