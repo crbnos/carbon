@@ -33,8 +33,11 @@ function documentDate(value: string, field: string): string {
   return value;
 }
 
-/** Lead time assumed for a line whose item has none recorded. */
-const DEFAULT_LEAD_TIME_DAYS = 7;
+/**
+ * Days an item takes when it has no lead time recorded: the default of
+ * `itemReplenishment.leadTime`, the lead time on the item's page.
+ */
+export const DEFAULT_LEAD_TIME_DAYS = 7;
 
 export type PurchaseOrderLineDates = {
   /** The supplier's confirmed date (line, else the order's delivery). */

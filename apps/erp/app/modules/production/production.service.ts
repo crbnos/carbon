@@ -150,6 +150,7 @@ import {
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   type CalendarWindow,
   closeHolidays,
   downtimeOutages,
@@ -533,7 +534,9 @@ export async function convertSalesOrderLinesToJobs(
           dueDate,
           startDate: dueDate
             ? parseDate(dueDate)
-                .subtract({ days: manufacturing.data?.leadTime ?? 7 })
+                .subtract({
+                  days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS
+                })
                 .toString()
             : undefined,
           itemId: line.itemId,
@@ -4763,7 +4766,7 @@ export async function insertJob(
     .eq("companyId", input.companyId)
     .maybeSingle();
 
-  const leadTime = replenishment.data?.leadTime ?? 7;
+  const leadTime = replenishment.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS;
   const scrapPercentage = replenishment.data?.scrapPercentage ?? 0;
 
   const dueDate = input.dueDate ?? null;

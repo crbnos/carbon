@@ -48,6 +48,7 @@ import {
   type PlanSupplyResult
 } from "./planned-orders.ts";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "./supply-date.ts";
@@ -336,7 +337,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
 
   const leadTimeByItem = new Map<string, number>();
   for (const rep of input.replenishments) {
-    leadTimeByItem.set(rep.itemId, rep.leadTime ?? 7);
+    leadTimeByItem.set(rep.itemId, rep.leadTime ?? DEFAULT_LEAD_TIME_DAYS);
   }
 
   const supersessionByItem = new Map<
@@ -623,7 +624,9 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
     const segmentId = segmentOf(line.planningSegmentId, line.ownerProjectId);
 
     const dueDate = line.dueDate ? parseDate(line.dueDate) : today;
-    const requiredDate = dueDate.add({ days: -(line.leadTime ?? 7) });
+    const requiredDate = dueDate.add({
+      days: -(line.leadTime ?? DEFAULT_LEAD_TIME_DAYS)
+    });
     const period = findPeriod(requiredDate, today, periods);
     if (!period) continue;
 
