@@ -1280,7 +1280,7 @@ export const path = {
     exchangeRates: `${x}/accounting/exchange-rates`,
     executivePnl: `${x}/reports/executive-pnl`,
     external: {
-      mes: `${MES_URL}/x`,
+      mes: MES_URL,
       mesBatch: (id: string) => `${MES_URL}/x/batch/${id}`,
       mesJob: (id: string) => `${MES_URL}/x/job/${id}`,
       mesJobOperation: (id: string) => `${MES_URL}/x/operation/${id}`,
