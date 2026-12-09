@@ -24,4 +24,26 @@ describe("createMaterialRequest", () => {
       expect(result).toEqual({ data: null, error: "Describe what you need" });
     }
   });
+
+  it("refuses a quantity of zero or less, before any read", async () => {
+    const client = {
+      from() {
+        throw new Error("no query expected");
+      }
+    };
+
+    for (const quantity of [0, -2, Number.NaN]) {
+      const result = await createMaterialRequest(client as never, {
+        companyId: "company-1",
+        userId: "user-1",
+        jobOperationId: "op-1",
+        itemId: "item-1",
+        quantity
+      });
+      expect(result).toEqual({
+        data: null,
+        error: "Ask for a quantity above zero"
+      });
+    }
+  });
 });

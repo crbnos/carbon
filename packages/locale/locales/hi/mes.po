@@ -275,6 +275,9 @@ msgstr "{workTypeLabel} टाइमर शुरू हुआ"
 msgid "+{0} h"
 msgstr "+{0} घंटे"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} अधिक"
 
@@ -462,6 +465,9 @@ msgstr "कोई अन्य ऐप कैमरा उपयोग कर र
 msgid "Any part"
 msgstr "कोई भी पार्ट"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "दिखावट"
 
@@ -618,6 +624,12 @@ msgstr "बड़ा या छोटा पाठ। लेआउट जगह 
 
 msgid "Billable"
 msgstr "बिलयोग्य"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "पृष्ठभूमि को चयनित आइटम के रंग में मिलाएँ।"
@@ -1012,6 +1024,13 @@ msgstr "टाइमकार्ड हटाएं (<0/>)"
 msgid "Deliver"
 msgstr "पहुँचाना"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "घनत्व"
 
@@ -1244,6 +1263,9 @@ msgstr "इन्वेंटरी समायोजन पूरा करन
 msgid "Failed to convert image"
 msgstr "इमेज को परिवर्तित करने में विफल"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "ऑपरेशन समाप्त करने में विफल"
 
@@ -1258,6 +1280,9 @@ msgstr "विकल्प प्राप्त करने में वि�
 
 msgid "Failed to load material requests"
 msgstr "सामग्री अनुरोध लोड नहीं हो सके"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "छवि को संसाधित करने में विफल"
@@ -1438,9 +1463,6 @@ msgstr "इस ब्राउज़र में Carbon कैसा दिख�
 
 msgid "How many were actually picked?"
 msgstr "वास्तव में कितने चुने गए?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "कितना, कहाँ, फ़ीडर को जो भी जानना चाहिए"
 
 msgid "How many?"
 msgstr "कितने?"
@@ -2001,6 +2023,9 @@ msgstr "कोई उपलब्ध सीरियल नंबर नही�
 msgid "No available tracked entities found"
 msgstr "कोई उपलब्ध ट्रैक किए गए इकाइयां नहीं मिलीं"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "कोई कैमरा नहीं मिला। इसके बजाय फ़ाइल चुनें।"
 
@@ -2175,6 +2200,9 @@ msgstr "कोई स्टेशन मेल नहीं खाता"
 
 msgid "No stock"
 msgstr "कोई स्टॉक नहीं"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
@@ -2975,6 +3003,9 @@ msgstr "{itemName} स्कैन करें"
 msgid "Scan {partName}"
 msgstr "{partName} स्कैन करें"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "पहली नमूना कॉलम जोड़ने के लिए एक ट्रैक की गई इकाई को स्कैन करें।"
 
@@ -3001,6 +3032,9 @@ msgstr "इस लॉट से एक ट्रैक की गई इका�
 
 msgid "Scan received"
 msgstr "स्कैन प्राप्त हुआ"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "प्रतिस्थापन के सीरियल और बैच स्कैन करें।"
@@ -3204,6 +3238,9 @@ msgstr "अलग-अलग लॉट"
 
 msgid "Serial"
 msgstr "सीरीज़"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "सीरियल नंबर"
@@ -3541,6 +3578,9 @@ msgstr "टेक्स्ट रंग"
 msgid "Text size"
 msgstr "पाठ आकार"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon में उपयोग किया जाने वाला उच्चारण रंग।"
 
@@ -3684,6 +3724,9 @@ msgstr "यह हिस्सा स्टॉक से स्क्रैप �
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "यह जॉब के समय को पोस्ट करता है। जॉब अब बदल नहीं सकता।"
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "यह नमूना हटा दिया गया था"
@@ -3868,6 +3911,9 @@ msgstr "अज्ञात गेज"
 
 msgid "Unknown part"
 msgstr "अज्ञात पार्ट"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "अनलॉक"

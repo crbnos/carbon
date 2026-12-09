@@ -275,6 +275,9 @@ msgstr "{workTypeLabel}タイマーを開始しました"
 msgid "+{0} h"
 msgstr "+{0} h"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} その他"
 
@@ -462,6 +465,9 @@ msgstr "別のアプリがカメラを使用しています。そのアプリを
 msgid "Any part"
 msgstr "任意の部品"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "外観"
 
@@ -618,6 +624,12 @@ msgstr "大きいまたは小さいテキスト。レイアウトは変わりま
 
 msgid "Billable"
 msgstr "請求可能"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "背景を選択項目の色になじませます。"
@@ -1012,6 +1024,13 @@ msgstr "タイムカードを削除 (<0/>)"
 msgid "Deliver"
 msgstr "届ける"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "密度"
 
@@ -1244,6 +1263,9 @@ msgstr "在庫調整の完了に失敗しました"
 msgid "Failed to convert image"
 msgstr "画像の変換に失敗しました"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "工程の終了に失敗しました"
 
@@ -1258,6 +1280,9 @@ msgstr "オプションの取得に失敗しました"
 
 msgid "Failed to load material requests"
 msgstr "材料要求の読み込みに失敗しました"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "画像の処理に失敗"
@@ -1438,9 +1463,6 @@ msgstr "このブラウザでのCarbonの表示方法。"
 
 msgid "How many were actually picked?"
 msgstr "実際にはいくつ選ばれましたか？"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "数量、場所、供給担当者に伝えておくべきことを入力してください"
 
 msgid "How many?"
 msgstr "いくつ?"
@@ -2001,6 +2023,9 @@ msgstr "利用可能なシリアル番号が見つかりません"
 msgid "No available tracked entities found"
 msgstr "利用可能な追跡対象エンティティが見つかりません"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
 
@@ -2175,6 +2200,9 @@ msgstr "一致するステーションはありません"
 
 msgid "No stock"
 msgstr "在庫なし"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "今週のタイムエントリーはありません"
@@ -2975,6 +3003,9 @@ msgstr "{itemName} をスキャン"
 msgid "Scan {partName}"
 msgstr "{partName}をスキャン"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "追跡対象をスキャンして、最初のサンプル列を追加します。"
 
@@ -3001,6 +3032,9 @@ msgstr "このロットから追跡対象をスキャンまたは選択してサ
 
 msgid "Scan received"
 msgstr "スキャンを受け付けました"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "代替品のシリアルとバッチをスキャンしてください。"
@@ -3204,6 +3238,9 @@ msgstr "個別のロット"
 
 msgid "Serial"
 msgstr "シリアル"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "シリアル番号"
@@ -3541,6 +3578,9 @@ msgstr "文字色"
 msgid "Text size"
 msgstr "テキストサイズ"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon全体で使用されるアクセントカラー。"
 
@@ -3684,6 +3724,9 @@ msgstr "この部品は在庫からスクラップされます。その要求事
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "これは製造指図の時間を転記します。製造指図は変更できなくなります。"
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "このサンプルは削除されました"
@@ -3868,6 +3911,9 @@ msgstr "不明な測定器"
 
 msgid "Unknown part"
 msgstr "不明な部品"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "ロック解除"

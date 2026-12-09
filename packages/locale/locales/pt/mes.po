@@ -275,6 +275,9 @@ msgstr "Cronômetro de {workTypeLabel} iniciado"
 msgid "+{0} h"
 msgstr "+{0} h"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} mais"
 
@@ -462,6 +465,9 @@ msgstr "Outro aplicativo está usando a câmera. Feche-o e tente novamente, ou e
 msgid "Any part"
 msgstr "Qualquer peça"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "Aparência"
 
@@ -618,6 +624,12 @@ msgstr "Texto maior ou menor. O layout permanece no lugar."
 
 msgid "Billable"
 msgstr "Faturável"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "Misturar o fundo com a cor dos itens selecionados."
@@ -1012,6 +1024,13 @@ msgstr "Excluir Cartão de Ponto (<0/>)"
 msgid "Deliver"
 msgstr "Entregar"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "Densidade"
 
@@ -1244,6 +1263,9 @@ msgstr "Falha ao concluir ajuste de estoque"
 msgid "Failed to convert image"
 msgstr "Falha ao converter imagem"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "Falha ao encerrar operações"
 
@@ -1258,6 +1280,9 @@ msgstr "Falha ao obter opções"
 
 msgid "Failed to load material requests"
 msgstr "Não foi possível carregar as requisições de material"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "Falha ao processar imagem"
@@ -1438,9 +1463,6 @@ msgstr "Como o Carbon é exibido neste navegador."
 
 msgid "How many were actually picked?"
 msgstr "Quantos foram realmente apanhados?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "Quantos, onde, o que o alimentador deve saber"
 
 msgid "How many?"
 msgstr "Quantos?"
@@ -2001,6 +2023,9 @@ msgstr "Nenhum número de série disponível encontrado"
 msgid "No available tracked entities found"
 msgstr "Nenhuma entidade rastreada disponível encontrada"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "Nenhuma câmera encontrada. Escolha um arquivo."
 
@@ -2175,6 +2200,9 @@ msgstr "Nenhuma estação corresponde"
 
 msgid "No stock"
 msgstr "Sem stock"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "Nenhum registro de horas nesta semana"
@@ -2975,6 +3003,9 @@ msgstr "Escanear {itemName}"
 msgid "Scan {partName}"
 msgstr "Escanear {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Escanear uma entidade rastreada para adicionar a primeira coluna de amostra."
 
@@ -3001,6 +3032,9 @@ msgstr "Escanear ou selecionar uma entidade rastreada deste lote para adicioná-
 
 msgid "Scan received"
 msgstr "Escaneamento recebido"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Escaneie os números de série e lotes de produção das reposições."
@@ -3204,6 +3238,9 @@ msgstr "Lotes separados"
 
 msgid "Serial"
 msgstr "Série"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "Número de série"
@@ -3541,6 +3578,9 @@ msgstr "Cor do texto"
 msgid "Text size"
 msgstr "Tamanho do texto"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "A cor de destaque usada em todo o Carbon."
 
@@ -3684,6 +3724,9 @@ msgstr "Esta peça será descartada do estoque. Seu requisito permanece aberto p
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Isto contabiliza o tempo da ordem de produção. A ordem de produção não pode mais mudar."
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "Esta amostra foi removida"
@@ -3868,6 +3911,9 @@ msgstr "Instrumento de medição desconhecido"
 
 msgid "Unknown part"
 msgstr "Peça desconhecida"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "Desbloquear"

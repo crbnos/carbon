@@ -525,6 +525,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 2,
     item: "CN-BRG-GREASE",
+    quantity: 1,
     note: "Kit 2 is short CN-BRG-GREASE — need one cartridge at the bearing press before the rotor goes in.",
     status: "Open"
   },
@@ -532,6 +533,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "FST-M10-SS",
+    quantity: 4,
     note: "Need 4 more M10 stainless bolts for the end bell — two were cross-threaded.",
     status: "Resolved"
   }

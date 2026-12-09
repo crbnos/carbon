@@ -275,6 +275,9 @@ msgstr "Таймер: {workTypeLabel} запущен"
 msgid "+{0} h"
 msgstr "+{0} ч"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} ещё"
 
@@ -462,6 +465,9 @@ msgstr "Камера используется другим приложение�
 msgid "Any part"
 msgstr "Любая деталь"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "Внешний вид"
 
@@ -618,6 +624,12 @@ msgstr "Больший или меньший размер текста. Маке
 
 msgid "Billable"
 msgstr "Подлежит оплате"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "Плавно переводить фон в цвет выбранных элементов."
@@ -1012,6 +1024,13 @@ msgstr "Удалить табель учета рабочего времени (
 msgid "Deliver"
 msgstr "Доставить"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "Плотность"
 
@@ -1244,6 +1263,9 @@ msgstr "Не удалось выполнить корректировку зап
 msgid "Failed to convert image"
 msgstr "Не удалось преобразовать изображение"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "Не удалось завершить операции"
 
@@ -1258,6 +1280,9 @@ msgstr "Не удалось получить параметры"
 
 msgid "Failed to load material requests"
 msgstr "Не удалось загрузить заявки на материалы"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "Не удалось обработать изображение"
@@ -1438,9 +1463,6 @@ msgstr "Внешний вид Carbon в этом браузере."
 
 msgid "How many were actually picked?"
 msgstr "Сколько было фактически собрано?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "Сколько, где и всё, что должен знать раздатчик"
 
 msgid "How many?"
 msgstr "Сколько?"
@@ -2001,6 +2023,9 @@ msgstr "Доступные серийные номера не найдены"
 msgid "No available tracked entities found"
 msgstr "Не найдено доступных отслеживаемых объектов"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "Камера не найдена. Выберите файл."
 
@@ -2175,6 +2200,9 @@ msgstr "Нет подходящих постов"
 
 msgid "No stock"
 msgstr "Нет запасов"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
@@ -2975,6 +3003,9 @@ msgstr "Сканировать {itemName}"
 msgid "Scan {partName}"
 msgstr "Сканировать {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Сканировать отслеживаемый объект, чтобы добавить первый столбец образца."
 
@@ -3001,6 +3032,9 @@ msgstr "Сканировать или выбрать отслеживаемый 
 
 msgid "Scan received"
 msgstr "Скан получен"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Отсканируйте серийные номера и серии замен."
@@ -3204,6 +3238,9 @@ msgstr "Отдельные партии"
 
 msgid "Serial"
 msgstr "Серийный"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "Серийный номер"
@@ -3541,6 +3578,9 @@ msgstr "Цвет текста"
 msgid "Text size"
 msgstr "Размер текста"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Цвет акцента, используемый во всём Carbon."
 
@@ -3684,6 +3724,9 @@ msgstr "Эта часть будет списана со склада. Её тр
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Это проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
@@ -3868,6 +3911,9 @@ msgstr "Неизвестное средство измерения"
 
 msgid "Unknown part"
 msgstr "Неизвестная деталь"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "Разблокировать"

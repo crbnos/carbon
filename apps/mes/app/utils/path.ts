@@ -40,6 +40,8 @@ export const path = {
       loginVerifyCode: `${api}/login/verify-code`,
       materialRequestCatalog: (search: string) =>
         `${api}/material-request/catalog?${new URLSearchParams({ search })}`,
+      materialRequestDelivery: (materialRequestId: string) =>
+        generatePath(`${api}/material-request/${materialRequestId}/delivery`),
       materialRequestJobItems: (jobOperationId: string) =>
         `${api}/material-request/job-items?${new URLSearchParams({ jobOperationId })}`,
       modelArtifacts: (modelUploadId: string) =>

@@ -275,6 +275,9 @@ msgstr "{workTypeLabel}计时已开始"
 msgid "+{0} h"
 msgstr "+{0} 小时"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "还有 +{overflow} 个"
 
@@ -462,6 +465,9 @@ msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改
 msgid "Any part"
 msgstr "任意零件"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "外观"
 
@@ -618,6 +624,12 @@ msgstr "更大或更小的文本。布局保持不变。"
 
 msgid "Billable"
 msgstr "可计费"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "将背景渐变融入所选项目的颜色。"
@@ -1012,6 +1024,13 @@ msgstr "删除工时表 (<0/>)"
 msgid "Deliver"
 msgstr "送达"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "密度"
 
@@ -1244,6 +1263,9 @@ msgstr "库存调整失败"
 msgid "Failed to convert image"
 msgstr "转换图像失败"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "结束工序失败"
 
@@ -1258,6 +1280,9 @@ msgstr "获取选项失败"
 
 msgid "Failed to load material requests"
 msgstr "无法加载物料申请"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "处理图像失败"
@@ -1438,9 +1463,6 @@ msgstr "Carbon 在此浏览器中的外观。"
 
 msgid "How many were actually picked?"
 msgstr "实际拣了多少？"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "数量、位置，以及上料员需要知道的其他信息"
 
 msgid "How many?"
 msgstr "多少个？"
@@ -2001,6 +2023,9 @@ msgstr "未找到可用的序列号"
 msgid "No available tracked entities found"
 msgstr "未找到可用的追踪实体"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "未找到摄像头。请改为选择文件。"
 
@@ -2175,6 +2200,9 @@ msgstr "没有匹配的工位"
 
 msgid "No stock"
 msgstr "无库存"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
@@ -2975,6 +3003,9 @@ msgstr "扫码 {itemName}"
 msgid "Scan {partName}"
 msgstr "扫描 {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
@@ -3001,6 +3032,9 @@ msgstr "从此批次中扫码或选择追踪实体并将其添加为样本列，
 
 msgid "Scan received"
 msgstr "已收到扫码"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
@@ -3204,6 +3238,9 @@ msgstr "单独批次"
 
 msgid "Serial"
 msgstr "序列号"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "序列号"
@@ -3541,6 +3578,9 @@ msgstr "文本颜色"
 msgid "Text size"
 msgstr "文本大小"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
 
@@ -3684,6 +3724,9 @@ msgstr "此零件将从库存报废。其要求保持未结，以便您可以领
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "这将过账工单的时间。工单不再能更改。"
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "此样本已被删除"
@@ -3868,6 +3911,9 @@ msgstr "未知量具"
 
 msgid "Unknown part"
 msgstr "未知零件"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "解锁"

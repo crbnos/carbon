@@ -1680,6 +1680,8 @@ export type MaterialRequestSpec = {
   job: string;
   operationOrder: number;
   item?: string;
+  /** How much of `item` is asked for. */
+  quantity?: number;
   note?: string;
   status: "Open" | "Resolved";
 };

@@ -275,6 +275,9 @@ msgstr "{workTypeLabel} 타이머 시작됨"
 msgid "+{0} h"
 msgstr "+{0}시간"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} 더 보기"
 
@@ -462,6 +465,9 @@ msgstr "다른 앱이 카메라를 사용 중입니다. 해당 앱을 닫고 다
 msgid "Any part"
 msgstr "모든 부품"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "모양"
 
@@ -618,6 +624,12 @@ msgstr "더 크거나 작은 텍스트. 레이아웃은 고정됩니다."
 
 msgid "Billable"
 msgstr "청구 가능"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "배경을 선택한 항목의 색상으로 자연스럽게 섞습니다."
@@ -1012,6 +1024,13 @@ msgstr "타임카드 삭제 (<0/>)"
 msgid "Deliver"
 msgstr "전달"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "밀도"
 
@@ -1244,6 +1263,9 @@ msgstr "재고 조정을 완료하지 못했습니다"
 msgid "Failed to convert image"
 msgstr "이미지 전환 실패"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "공정작업을 종료하지 못했습니다"
 
@@ -1258,6 +1280,9 @@ msgstr "옵션을 불러올 수 없습니다."
 
 msgid "Failed to load material requests"
 msgstr "자재 요청을 불러오지 못했습니다"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "이미지 처리 실패"
@@ -1438,9 +1463,6 @@ msgstr "이 브라우저에서 Carbon이 표시되는 방식입니다."
 
 msgid "How many were actually picked?"
 msgstr "실제로 몇 개를 피킹했습니까?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "수량, 위치, 공급 담당자가 알아야 할 사항"
 
 msgid "How many?"
 msgstr "몇 개?"
@@ -2001,6 +2023,9 @@ msgstr "가용 시리얼 번호를 찾을 수 없습니다"
 msgid "No available tracked entities found"
 msgstr "가용 추적 항목을 찾을 수 없습니다"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
 
@@ -2175,6 +2200,9 @@ msgstr "일치하는 스테이션 없음"
 
 msgid "No stock"
 msgstr "재고 없음"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "이번 주 시간 기록이 없습니다"
@@ -2975,6 +3003,9 @@ msgstr "{itemName} 스캔"
 msgid "Scan {partName}"
 msgstr "{partName} 스캔"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "첫 번째 샘플 열을 추가하려면 추적 대상을 스캔하세요."
 
@@ -3001,6 +3032,9 @@ msgstr "이 로트에서 추적 대상을 스캔하거나 선택하여 샘플 �
 
 msgid "Scan received"
 msgstr "스캔을 받았습니다"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "대체품의 시리얼과 배치를 스캔하세요."
@@ -3204,6 +3238,9 @@ msgstr "별도 로트"
 
 msgid "Serial"
 msgstr "일련번호"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "시리얼 번호"
@@ -3541,6 +3578,9 @@ msgstr "텍스트 색상"
 msgid "Text size"
 msgstr "텍스트 크기"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon 전체에서 사용되는 강조 색상입니다."
 
@@ -3684,6 +3724,9 @@ msgstr "이 부품은 재고에서 폐기됩니다. 요구사항은 열려있으
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "이는 작업 지시의 시간을 전기합니다. 작업 지시는 더 이상 변경할 수 없습니다."
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "이 샘플은 삭제되었습니다"
@@ -3868,6 +3911,9 @@ msgstr "알 수 없는 계측기"
 
 msgid "Unknown part"
 msgstr "알 수 없는 부품"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "잠금 해제"

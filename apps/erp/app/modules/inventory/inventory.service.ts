@@ -75,6 +75,7 @@ import {
   salesOrderStatus,
   serviceJobStatus,
   shipmentStatus,
+  materialRequestStatus,
   stockTransferStatus,
   trackedEntityStatus,
   warehouseTransferStatus
@@ -32320,6 +32321,7 @@ export const issueMaterialPermission = {
     jobOperationSerialComplete: { "production.jobs": "Edit" },
     jobOperationScrap: { "production.jobs": "Edit" },
     partToOperation: { "production.jobs": "Edit" },
+    resolveMaterialRequest: { "inventory.pickingLists": "Edit" },
     scrapJobPart: { "production.jobs": "Edit" },
     scrapTrackedEntity: { "production.jobs": "Edit" },
     mergeTrackedEntities: { "inventory.trackedEntities": "Edit" },
@@ -32870,6 +32872,681 @@ export async function assertSerialsOffQualityHold(
   }
 }
 
+/**
+ * Issues an untracked part to a job operation, or returns it: the
+ * `partToOperation` posting. With `fromStorageUnitId` the stock comes from
+ * that bin, and a bin short of it is refused: a line feeder delivering a
+ * material request chose it.
+ */
+async function issuePartToOperation(
+  trx: Transaction<KyselyDatabase>,
+  {
+    db,
+    id,
+    companyId,
+    userId,
+    itemId,
+    quantity,
+    materialId,
+    jobOperationStepId,
+    adjustmentType,
+    refuseOverIssue,
+    maxQuantityIssued,
+    fromStorageUnitId,
+    accountDefaults,
+    dimensionMap,
+    postingDate
+  }: {
+    db: Kysely<KyselyDatabase>;
+    id: string;
+    companyId: string;
+    userId: string;
+    itemId: string;
+    quantity: number;
+    materialId?: string | null;
+    jobOperationStepId?: string;
+    adjustmentType: "Set Quantity" | "Positive Adjmt." | "Negative Adjmt.";
+    refuseOverIssue?: boolean;
+    maxQuantityIssued?: number;
+    fromStorageUnitId?: string;
+    accountDefaults: ConsumeAccountDefaults;
+    dimensionMap: Map<string, string>;
+    postingDate: string;
+  }
+) {
+  const itemLedgerInserts: ItemLedgerInsert[] = [];
+  // Provisional before the company's accounting cutover, Posted after it.
+  const postingStatus = await journalPostingStatus(trx, companyId);
+  // The issue modal lists every material of the job, so the material
+  // may belong to another operation.
+  const materialOwner = materialId
+    ? await trx
+        .selectFrom("jobMaterial")
+        .where("id", "=", materialId)
+        .where("companyId", "=", companyId)
+        .select(["jobId", "jobOperationId", "itemId"])
+        .executeTakeFirst()
+    : undefined;
+  if (materialId && !materialOwner) {
+    throw new NotFoundError("Job material not found");
+  }
+  // The lock each operation's completion backflush takes, in id order
+  // so two issues cannot deadlock.
+  const lockedOperations = await trx
+    .selectFrom("jobOperation")
+    .where(
+      "id",
+      "in",
+      pluckUnique(
+        [id, materialOwner?.jobOperationId].filter(
+          (operationId): operationId is string => !!operationId
+        ),
+        (operationId) => operationId
+      )
+    )
+    .where("companyId", "=", companyId)
+    .select(["id", "jobId", "jobMakeMethodId"])
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const jobOperation = lockedOperations.find(
+    (operation) => operation.id === id
+  );
+  if (!jobOperation) throw new NotFoundError("Job operation not found");
+  if (materialOwner && materialOwner.jobId !== jobOperation.jobId) {
+    throw new InvalidInputError("The material is not on this operation's job");
+  }
+
+  const [job, item] = await Promise.all([
+    trx
+      .selectFrom("job")
+      .where("id", "=", jobOperation?.jobId!)
+      .where("companyId", "=", companyId)
+      .select(["locationId", "jobId", "projectId"])
+      .executeTakeFirst(),
+    trx
+      .selectFrom("item")
+      .where("id", "=", itemId)
+      .where("companyId", "=", companyId)
+      .select([
+        "id",
+        "itemTrackingType",
+        "name",
+        "readableIdWithRevision",
+        "type"
+      ])
+      .executeTakeFirst()
+  ]);
+
+  // The stock stripes this job's demand may draw (Projects Phase 2a).
+  const stripes = await loadDemandStripes(trx, companyId, job?.projectId);
+  // A draw at one bin takes the stripes in order.
+  const untrackedRows = async (
+    rowItemId: string,
+    storageUnitId: string | null | undefined,
+    signedQuantity: number
+  ): Promise<StripeQuantity[]> =>
+    signedQuantity > 0
+      ? [{ stripe: stripes[0] ?? null, quantity: signedQuantity }]
+      : (
+          await drawUntrackedAtBin(trx, {
+            companyId,
+            itemId: rowItemId,
+            locationId: job?.locationId!,
+            storageUnitId,
+            stripes,
+            quantity: -signedQuantity
+          })
+        ).map((draw) => ({ ...draw, quantity: -draw.quantity }));
+  const binRows = async (
+    rowItemId: string,
+    storageUnitId: string | null,
+    signedQuantity: number
+  ) =>
+    (await untrackedRows(rowItemId, storageUnitId, signedQuantity)).map(
+      (row) => ({ ...row, storageUnitId })
+    );
+  const reverseUntrackedIssues = async (
+    rowItemId: string,
+    jobId: string,
+    operationIds: string[],
+    returnQuantity: number
+  ) => {
+    // Net every untracked draw of the item on this job by bin and
+    // stripe. A completion backflush writes no operation (the job's SQL
+    // backflush) or another operation's, so the operation only orders
+    // the sources: its own draws are returned first.
+    const priorDraws = (
+      await trx
+        .selectFrom("itemLedger")
+        .select([
+          "storageUnitId",
+          "projectId",
+          (eb) => eb.fn.sum<number>("quantity").as("balance"),
+          sql<
+            number | null
+          >`max("entryNumber") filter (where "quantity" < 0)`.as("latestDraw"),
+          sql<
+            number | null
+          >`max("entryNumber") filter (where "quantity" < 0 and "documentLineId" in (${sql.join(operationIds)}))`.as(
+            "latestOwnDraw"
+          )
+        ])
+        .where("companyId", "=", companyId)
+        .where("documentType", "=", "Job Consumption")
+        .where("documentId", "=", jobId)
+        .where("itemId", "=", rowItemId)
+        .where("locationId", "=", job?.locationId!)
+        .where("entryType", "=", "Consumption")
+        .where("trackedEntityId", "is", null)
+        .groupBy(["storageUnitId", "projectId"])
+        .execute()
+    ).sort(
+      (a, b) =>
+        Number(b.latestOwnDraw ?? -1) - Number(a.latestOwnDraw ?? -1) ||
+        Number(b.latestDraw ?? -1) - Number(a.latestDraw ?? -1)
+    );
+    let left = round(returnQuantity);
+    const returned: {
+      storageUnitId: string | null;
+      stripe: string | null;
+      quantity: number;
+    }[] = [];
+    for (const draw of priorDraws) {
+      const take = round(Math.min(left, Math.max(0, -Number(draw.balance))));
+      if (take <= 0) continue;
+      returned.push({
+        storageUnitId: draw.storageUnitId,
+        stripe: draw.projectId ?? null,
+        quantity: take
+      });
+      left = round(left - take);
+      if (left <= 0) break;
+    }
+    if (left > 0) {
+      throw new InvalidInputError(
+        "The issued source quantities do not balance"
+      );
+    }
+    return returned;
+  };
+  // A draw no bin rule decides, net of the rows this call planned.
+  const planBinDraws = async (
+    rowItemId: string,
+    preferredStorageUnitId: string | null,
+    drawQuantity: number
+  ) => {
+    const bins =
+      (
+        await getUntrackedBinStock(trx, {
+          companyId,
+          itemIds: [rowItemId],
+          locationId: job?.locationId!,
+          stripes
+        })
+      ).get(rowItemId) ?? [];
+    const planned = (storageUnitId: string | null, projectId: string | null) =>
+      itemLedgerInserts
+        .filter(
+          (row) =>
+            row.itemId === rowItemId &&
+            (row.storageUnitId ?? null) === storageUnitId &&
+            (row.projectId ?? null) === projectId
+        )
+        .reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+    return planStripedUntrackedDraw({
+      bins: bins.map((bin) => ({
+        ...bin,
+        quantity:
+          bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
+      })),
+      stripes,
+      preferredStorageUnitId,
+      quantity: drawQuantity
+    }).map((draw) => ({
+      storageUnitId: draw.storageUnitId,
+      stripe: draw.projectId,
+      quantity: -draw.quantity
+    }));
+  };
+
+  if (!job?.locationId) {
+    throw new InvalidInputError("The job has no location");
+  }
+  // Before the material row: the completion's lock order is operation,
+  // draw, material.
+  await lockUntrackedDraws(trx, {
+    companyId,
+    locationId: job.locationId,
+    itemIds: pluckUnique(
+      [itemId, materialOwner?.itemId].filter(
+        (drawnItemId): drawnItemId is string => !!drawnItemId
+      ),
+      (drawnItemId) => drawnItemId
+    )
+  });
+  // The bin a line feeder chose must hold what it delivers. Read under the
+  // draw lock, so two deliveries cannot both take its last parts.
+  if (fromStorageUnitId) {
+    const problem = await binCoverProblem(trx, {
+      companyId,
+      itemId,
+      locationId: job.locationId,
+      storageUnitId: fromStorageUnitId,
+      quantity,
+      plannedRows: [],
+      preventNegative: true,
+      jobReadableId: job.jobId ?? jobOperation.jobId
+    });
+    if (problem) throw new InvalidInputError(problem);
+  }
+
+  if (materialId) {
+    // Locked, so two issues of one material never both write
+    // quantityIssued from the same read.
+    const material = await trx
+      .selectFrom("jobMaterial")
+      .where("id", "=", materialId)
+      .where("companyId", "=", companyId)
+      .selectAll()
+      .forUpdate()
+      .executeTakeFirst();
+    if (!material) throw new NotFoundError("Job material not found");
+
+    let storageUnitId: string | null | undefined;
+    // Prioritize material.storageUnitId if available
+    if (material?.storageUnitId) {
+      storageUnitId = material.storageUnitId;
+    } else if (material?.defaultStorageUnit) {
+      // The item's default when it is nettable, else the fullest nettable
+      // bin, as the backflush does.
+      storageUnitId =
+        (await getNettableDefaultStorageUnitId(
+          trx,
+          itemId,
+          job?.locationId!,
+          companyId
+        )) ??
+        (
+          await getStorageUnitWithHighestQuantity(trx, {
+            companyId,
+            itemId: itemId,
+            locationId: job?.locationId!,
+            stripes
+          })
+        )?.storageUnitId ??
+        null;
+    } else {
+      storageUnitId =
+        (
+          await getStorageUnitWithHighestQuantity(trx, {
+            companyId,
+            itemId: itemId,
+            locationId: job?.locationId!,
+            stripes
+          })
+        )?.storageUnitId ?? null;
+    }
+
+    // Rounded once here: it drives the ledger rows, the budget
+    // allocation and the quantityIssued write below.
+    const previouslyIssued = Math.max(0, round(material.quantityIssued ?? 0));
+    if (
+      adjustmentType === "Positive Adjmt." &&
+      round(quantity) > previouslyIssued
+    ) {
+      throw new InvalidInputError(
+        "Cannot unissue more than the material's issued quantity"
+      );
+    }
+    // An item scan counts pieces against the requirement it read
+    // before this lock. Another device, or the completion backflush,
+    // may have filled the material since: refuse rather than over-issue.
+    if (refuseOverIssue && adjustmentType === "Negative Adjmt.") {
+      const stillNeeded = round(
+        (material.estimatedQuantity ?? material.quantity ?? 0) -
+          previouslyIssued
+      );
+      const name =
+        item?.readableIdWithRevision ?? material.description ?? "material";
+      if (stillNeeded <= EPSILON) {
+        throw new InvalidInputError(`This job already has all its ${name}`);
+      }
+      if (round(quantity) - stillNeeded > EPSILON) {
+        throw new InvalidInputError(
+          `This job needs only ${stillNeeded} more ${name}`
+        );
+      }
+    }
+    // A step backflush planned its quantity from an unlocked read: a
+    // completion or another step that issued since has covered part of
+    // it.
+    const consumingQuantity =
+      maxQuantityIssued === undefined
+        ? Number(quantity)
+        : Math.min(
+            Number(quantity),
+            Math.max(0, round(maxQuantityIssued) - previouslyIssued)
+          );
+    const quantityToIssue = round(
+      adjustmentType === "Positive Adjmt."
+        ? Number(quantity)
+        : adjustmentType === "Negative Adjmt."
+          ? consumingQuantity
+          : round(Number(quantity)) - round(Number(material?.quantityIssued)) // set quantity
+    );
+
+    if (material && material.methodType !== "Make to Order") {
+      let remaining = Number(quantityToIssue);
+      if (
+        adjustmentType !== "Positive Adjmt." &&
+        remaining > 0 &&
+        !fromStorageUnitId
+      ) {
+        const budgets = orderOldFirst(
+          await getPickedBudgets(trx, {
+            material,
+            locationId: job?.locationId!,
+            companyId,
+            opStorageUnitId: await getOperationLinesideBin(trx, {
+              jobOperationId: material.jobOperationId,
+              companyId
+            }),
+            stripes
+          }),
+          material.itemId
+        );
+        const allocation = allocateAcrossBudgets(
+          remaining,
+          budgets,
+          Number(material.quantity ?? 0)
+        );
+        remaining = allocation.remaining;
+        for (const take of allocation.takes) {
+          if (!take.budget.isInventory) continue;
+          for (const row of splitTakeByBin(take)) {
+            itemLedgerInserts.push({
+              postingDate,
+              entryType: "Consumption",
+              documentType: "Job Consumption",
+              documentId: material.jobId,
+              documentLineId: id,
+              companyId,
+              itemId: take.budget.itemId,
+              locationId: job?.locationId,
+              storageUnitId: row.storageUnitId,
+              quantity: -row.quantity,
+              // The stripe the budget's pick or lineside stock holds.
+              projectId: take.budget.projectId,
+              createdBy: userId
+            });
+          }
+        }
+      }
+      if (item?.itemTrackingType === "Inventory" && remaining !== 0) {
+        const strictSettings =
+          adjustmentType !== "Positive Adjmt." &&
+          remaining > 0 &&
+          !fromStorageUnitId
+            ? await getStrictBackflushSettings(trx, companyId, job?.locationId)
+            : null;
+        if (strictSettings?.strict) {
+          storageUnitId =
+            (await resolvePullFromStorageUnits(trx, companyId, [material])).get(
+              material.id
+            ) ?? null;
+          await assertBinCovers(trx, {
+            companyId,
+            itemId: material.itemId,
+            locationId: job?.locationId!,
+            storageUnitId,
+            quantity: remaining,
+            plannedRows: itemLedgerInserts,
+            preventNegative: strictSettings.preventNegative,
+            jobReadableId: job?.jobId ?? material.jobId
+          });
+        }
+        const rows =
+          adjustmentType === "Positive Adjmt."
+            ? await reverseUntrackedIssues(
+                material.itemId,
+                material.jobId,
+                pluckUnique(
+                  [id, material.jobOperationId],
+                  (operationId) => operationId
+                ),
+                Number(remaining)
+              )
+            : fromStorageUnitId
+              ? await binRows(
+                  material.itemId,
+                  fromStorageUnitId,
+                  -Number(remaining)
+                )
+              : !strictSettings?.strict && remaining > 0
+                ? await planBinDraws(
+                    material.itemId,
+                    material.storageUnitId ??
+                      (material.defaultStorageUnit
+                        ? await getNettableDefaultStorageUnitId(
+                            trx,
+                            material.itemId,
+                            job?.locationId!,
+                            companyId
+                          )
+                        : null),
+                    Number(remaining)
+                  )
+                : await binRows(
+                    material.itemId,
+                    storageUnitId ?? null,
+                    -Number(remaining)
+                  );
+        for (const row of rows) {
+          itemLedgerInserts.push({
+            postingDate,
+            entryType: "Consumption",
+            documentType: "Job Consumption",
+            documentId: material.jobId,
+            documentLineId: id,
+            companyId,
+            itemId: material.itemId,
+            locationId: job?.locationId,
+            storageUnitId: row.storageUnitId,
+            quantity: row.quantity,
+            projectId: row.stripe,
+            createdBy: userId
+          });
+        }
+      }
+    }
+
+    await trx
+      .updateTable("jobMaterial")
+      .set({
+        // A positive adjustment returns material to inventory, so it
+        // reduces quantityIssued — otherwise the backflush cap sees
+        // returned material as still issued.
+        quantityIssued: round(
+          round(Number(material?.quantityIssued) ?? 0) +
+            (adjustmentType === "Positive Adjmt."
+              ? -quantityToIssue
+              : quantityToIssue)
+        )
+      })
+      .where("id", "=", materialId)
+      .where("companyId", "=", companyId)
+      .execute();
+
+    if (itemLedgerInserts.length > 0) {
+      await trx.insertInto("itemLedger").values(itemLedgerInserts).execute();
+
+      // Update pickMethod defaultStorageUnitId if needed for each inserted ledger
+      await updatePickMethodDefaultStorageUnits(
+        trx,
+        itemLedgerInserts,
+        companyId,
+        userId
+      );
+    }
+  } else {
+    let storageUnitId: string | null | undefined;
+    if (item?.itemTrackingType === "Inventory") {
+      const defaultStorageUnitId = await getNettableDefaultStorageUnitId(
+        trx,
+        itemId,
+        job?.locationId!,
+        companyId
+      );
+      const rows =
+        adjustmentType === "Positive Adjmt."
+          ? await reverseUntrackedIssues(
+              itemId!,
+              jobOperation.jobId,
+              [id],
+              Number(quantity)
+            )
+          : Number(quantity) > 0
+            ? fromStorageUnitId
+              ? await binRows(itemId!, fromStorageUnitId, -Number(quantity))
+              : await planBinDraws(
+                  itemId!,
+                  defaultStorageUnitId,
+                  Number(quantity)
+                )
+            : await binRows(
+                itemId!,
+                defaultStorageUnitId ??
+                  (
+                    await getStorageUnitWithHighestQuantity(trx, {
+                      companyId,
+                      itemId: itemId,
+                      locationId: job?.locationId!,
+                      stripes
+                    })
+                  )?.storageUnitId ??
+                  null,
+                -Number(quantity)
+              );
+      storageUnitId = rows[0]?.storageUnitId ?? null;
+
+      for (const row of rows) {
+        itemLedgerInserts.push({
+          postingDate,
+          entryType: "Consumption",
+          documentType: "Job Consumption",
+          documentId: jobOperation?.jobId,
+          documentLineId: id,
+          companyId,
+          itemId: itemId!,
+          quantity: row.quantity,
+          locationId: job?.locationId,
+          storageUnitId: row.storageUnitId,
+          projectId: row.stripe,
+          createdBy: userId
+        });
+      }
+    }
+
+    const itemCost = await trx
+      .selectFrom("itemCost")
+      .where("itemId", "=", itemId!)
+      .select("unitCost")
+      .executeTakeFirst();
+
+    const newJobMaterial = await trx
+      .insertInto("jobMaterial")
+      .values({
+        companyId,
+        createdBy: userId,
+        description: item?.name ?? "",
+        estimatedQuantity: 0,
+        itemId: itemId!,
+        itemType: item?.type ?? "Part",
+        jobId: jobOperation?.jobId!,
+        jobMakeMethodId: jobOperation?.jobMakeMethodId!,
+        jobOperationId: id,
+        storageUnitId: storageUnitId ?? undefined,
+        methodType: "Pull from Inventory",
+        quantity: 0,
+        quantityIssued: round(Number(quantity ?? 0)),
+        unitCost: itemCost?.unitCost ?? 0
+      })
+      .returning("id")
+      .executeTakeFirst();
+
+    // Scope this unplanned part to the step it was issued on (assembly
+    // view), so it shows on that step rather than as a General material.
+    if (jobOperationStepId && newJobMaterial?.id) {
+      await trx
+        .insertInto("jobMaterialStep")
+        .values({
+          jobMaterialId: newJobMaterial.id,
+          jobOperationStepId
+        })
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    }
+
+    if (itemLedgerInserts.length > 0) {
+      await trx.insertInto("itemLedger").values(itemLedgerInserts).execute();
+
+      // Update pickMethod defaultStorageUnitId if needed for each inserted ledger
+      await updatePickMethodDefaultStorageUnits(
+        trx,
+        itemLedgerInserts,
+        companyId,
+        userId
+      );
+    }
+  }
+
+  if (itemLedgerInserts.length > 0) {
+    const jobOperation = await trx
+      .selectFrom("jobOperation")
+      .where("id", "=", id)
+      .select(["jobId"])
+      .executeTakeFirst();
+
+    const jobRecord = jobOperation?.jobId
+      ? await trx
+          .selectFrom("job")
+          .where("id", "=", jobOperation.jobId)
+          .select(["itemId", "locationId"])
+          .executeTakeFirst()
+      : null;
+
+    const projectCharge = await loadJobProjectCharge(
+      trx,
+      companyId,
+      jobOperation?.jobId!
+    );
+    await createMaterialWipEntries(trx, {
+      consumptionLedgers: itemLedgerInserts.map((l) => ({
+        itemId: l.itemId as string,
+        quantity: Number(l.quantity),
+        trackedEntityId: l.trackedEntityId,
+        projectId: l.projectId ?? null
+      })),
+      jobId: jobOperation?.jobId!,
+      operationId: id,
+      description: "Manual Material Issue",
+      wipAccount:
+        projectCharge?.accountId ?? accountDefaults.workInProgressAccount,
+      projectCharge,
+      rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+      finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
+      dimensionMap,
+
+      jobLocationId: jobRecord?.locationId ?? null,
+      db,
+      companyId,
+      userId,
+      postingStatus
+    });
+  }
+}
+
 export async function issueMaterial(
   ctx: ServiceContext,
   raw: z.input<typeof issueInput>
@@ -32884,8 +33561,6 @@ export async function issueMaterial(
   };
 
   logger.info("Issuing material", validatedPayload);
-
-  const itemLedgerInserts: ItemLedgerInsert[] = [];
 
   switch (validatedPayload.type) {
     case "jobOperation": {
@@ -34019,639 +34694,127 @@ export async function issueMaterial(
         .today(await getCompanyTimeZone(db, companyId))
         .toString();
 
-      await db.transaction().execute(async (trx) => {
-        // Provisional before the company's accounting cutover, Posted after it.
-        const postingStatus = await journalPostingStatus(trx, companyId);
-        // The issue modal lists every material of the job, so the material
-        // may belong to another operation.
-        const materialOwner = materialId
-          ? await trx
-              .selectFrom("jobMaterial")
-              .where("id", "=", materialId)
-              .where("companyId", "=", companyId)
-              .select(["jobId", "jobOperationId", "itemId"])
-              .executeTakeFirst()
-          : undefined;
-        if (materialId && !materialOwner) {
-          throw new NotFoundError("Job material not found");
-        }
-        // The lock each operation's completion backflush takes, in id order
-        // so two issues cannot deadlock.
-        const lockedOperations = await trx
-          .selectFrom("jobOperation")
-          .where(
-            "id",
-            "in",
-            pluckUnique(
-              [id, materialOwner?.jobOperationId].filter(
-                (operationId): operationId is string => !!operationId
-              ),
-              (operationId) => operationId
-            )
-          )
-          .where("companyId", "=", companyId)
-          .select(["id", "jobId", "jobMakeMethodId"])
-          .orderBy("id")
-          .forUpdate()
-          .execute();
-        const jobOperation = lockedOperations.find(
-          (operation) => operation.id === id
-        );
-        if (!jobOperation) throw new NotFoundError("Job operation not found");
-        if (materialOwner && materialOwner.jobId !== jobOperation.jobId) {
-          throw new InvalidInputError(
-            "The material is not on this operation's job"
-          );
-        }
-
-        const [job, item] = await Promise.all([
-          trx
-            .selectFrom("job")
-            .where("id", "=", jobOperation?.jobId!)
-            .where("companyId", "=", companyId)
-            .select(["locationId", "jobId", "projectId"])
-            .executeTakeFirst(),
-          trx
-            .selectFrom("item")
-            .where("id", "=", itemId)
-            .where("companyId", "=", companyId)
-            .select([
-              "id",
-              "itemTrackingType",
-              "name",
-              "readableIdWithRevision",
-              "type"
-            ])
-            .executeTakeFirst()
-        ]);
-
-        // The stock stripes this job's demand may draw (Projects Phase 2a).
-        const stripes = await loadDemandStripes(trx, companyId, job?.projectId);
-        // A draw at one bin takes the stripes in order.
-        const untrackedRows = async (
-          rowItemId: string,
-          storageUnitId: string | null | undefined,
-          signedQuantity: number
-        ): Promise<StripeQuantity[]> =>
-          signedQuantity > 0
-            ? [{ stripe: stripes[0] ?? null, quantity: signedQuantity }]
-            : (
-                await drawUntrackedAtBin(trx, {
-                  companyId,
-                  itemId: rowItemId,
-                  locationId: job?.locationId!,
-                  storageUnitId,
-                  stripes,
-                  quantity: -signedQuantity
-                })
-              ).map((draw) => ({ ...draw, quantity: -draw.quantity }));
-        const binRows = async (
-          rowItemId: string,
-          storageUnitId: string | null,
-          signedQuantity: number
-        ) =>
-          (await untrackedRows(rowItemId, storageUnitId, signedQuantity)).map(
-            (row) => ({ ...row, storageUnitId })
-          );
-        const reverseUntrackedIssues = async (
-          rowItemId: string,
-          jobId: string,
-          operationIds: string[],
-          returnQuantity: number
-        ) => {
-          // Net every untracked draw of the item on this job by bin and
-          // stripe. A completion backflush writes no operation (the job's SQL
-          // backflush) or another operation's, so the operation only orders
-          // the sources: its own draws are returned first.
-          const priorDraws = (
-            await trx
-              .selectFrom("itemLedger")
-              .select([
-                "storageUnitId",
-                "projectId",
-                (eb) => eb.fn.sum<number>("quantity").as("balance"),
-                sql<
-                  number | null
-                >`max("entryNumber") filter (where "quantity" < 0)`.as(
-                  "latestDraw"
-                ),
-                sql<
-                  number | null
-                >`max("entryNumber") filter (where "quantity" < 0 and "documentLineId" in (${sql.join(operationIds)}))`.as(
-                  "latestOwnDraw"
-                )
-              ])
-              .where("companyId", "=", companyId)
-              .where("documentType", "=", "Job Consumption")
-              .where("documentId", "=", jobId)
-              .where("itemId", "=", rowItemId)
-              .where("locationId", "=", job?.locationId!)
-              .where("entryType", "=", "Consumption")
-              .where("trackedEntityId", "is", null)
-              .groupBy(["storageUnitId", "projectId"])
-              .execute()
-          ).sort(
-            (a, b) =>
-              Number(b.latestOwnDraw ?? -1) - Number(a.latestOwnDraw ?? -1) ||
-              Number(b.latestDraw ?? -1) - Number(a.latestDraw ?? -1)
-          );
-          let left = round(returnQuantity);
-          const returned: {
-            storageUnitId: string | null;
-            stripe: string | null;
-            quantity: number;
-          }[] = [];
-          for (const draw of priorDraws) {
-            const take = round(
-              Math.min(left, Math.max(0, -Number(draw.balance)))
-            );
-            if (take <= 0) continue;
-            returned.push({
-              storageUnitId: draw.storageUnitId,
-              stripe: draw.projectId ?? null,
-              quantity: take
-            });
-            left = round(left - take);
-            if (left <= 0) break;
-          }
-          if (left > 0) {
-            throw new InvalidInputError(
-              "The issued source quantities do not balance"
-            );
-          }
-          return returned;
-        };
-        // A draw no bin rule decides, net of the rows this call planned.
-        const planBinDraws = async (
-          rowItemId: string,
-          preferredStorageUnitId: string | null,
-          drawQuantity: number
-        ) => {
-          const bins =
-            (
-              await getUntrackedBinStock(trx, {
-                companyId,
-                itemIds: [rowItemId],
-                locationId: job?.locationId!,
-                stripes
-              })
-            ).get(rowItemId) ?? [];
-          const planned = (
-            storageUnitId: string | null,
-            projectId: string | null
-          ) =>
-            itemLedgerInserts
-              .filter(
-                (row) =>
-                  row.itemId === rowItemId &&
-                  (row.storageUnitId ?? null) === storageUnitId &&
-                  (row.projectId ?? null) === projectId
-              )
-              .reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
-          return planStripedUntrackedDraw({
-            bins: bins.map((bin) => ({
-              ...bin,
-              quantity:
-                bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
-            })),
-            stripes,
-            preferredStorageUnitId,
-            quantity: drawQuantity
-          }).map((draw) => ({
-            storageUnitId: draw.storageUnitId,
-            stripe: draw.projectId,
-            quantity: -draw.quantity
-          }));
-        };
-
-        if (!job?.locationId) {
-          throw new InvalidInputError("The job has no location");
-        }
-        // Before the material row: the completion's lock order is operation,
-        // draw, material.
-        await lockUntrackedDraws(trx, {
+      await db.transaction().execute((trx) =>
+        issuePartToOperation(trx, {
+          db,
+          id,
           companyId,
-          locationId: job.locationId,
-          itemIds: pluckUnique(
-            [itemId, materialOwner?.itemId].filter(
-              (drawnItemId): drawnItemId is string => !!drawnItemId
-            ),
-            (drawnItemId) => drawnItemId
+          userId,
+          itemId,
+          quantity,
+          materialId,
+          jobOperationStepId,
+          adjustmentType,
+          refuseOverIssue,
+          maxQuantityIssued,
+          accountDefaults,
+          dimensionMap,
+          postingDate
+        })
+      );
+      break;
+    }
+    case "resolveMaterialRequest": {
+      const { materialRequestId, storageUnitId, quantity, companyId, userId } =
+        validatedPayload;
+      const { accountDefaults, dimensionMap } =
+        await loadConsumeAccountingContext(db, companyId);
+      const postingDate = datetime
+        .today(await getCompanyTimeZone(db, companyId))
+        .toString();
+
+      return db.transaction().execute(async (trx) => {
+        // Locked, so two feeders delivering one request serialize: the
+        // second reads it resolved and posts nothing.
+        const request = await trx
+          .selectFrom("materialRequest")
+          .leftJoin("item", (join) =>
+            join
+              .onRef("item.id", "=", "materialRequest.itemId")
+              .onRef("item.companyId", "=", "materialRequest.companyId")
           )
-        });
-
-        if (materialId) {
-          // Locked, so two issues of one material never both write
-          // quantityIssued from the same read.
-          const material = await trx
-            .selectFrom("jobMaterial")
-            .where("id", "=", materialId)
-            .where("companyId", "=", companyId)
-            .selectAll()
-            .forUpdate()
-            .executeTakeFirst();
-          if (!material) throw new NotFoundError("Job material not found");
-
-          let storageUnitId: string | null | undefined;
-          // Prioritize material.storageUnitId if available
-          if (material?.storageUnitId) {
-            storageUnitId = material.storageUnitId;
-          } else if (material?.defaultStorageUnit) {
-            // The item's default when it is nettable, else the fullest nettable
-            // bin, as the backflush does.
-            storageUnitId =
-              (await getNettableDefaultStorageUnitId(
-                trx,
-                itemId,
-                job?.locationId!,
-                companyId
-              )) ??
-              (
-                await getStorageUnitWithHighestQuantity(trx, {
-                  companyId,
-                  itemId: itemId,
-                  locationId: job?.locationId!,
-                  stripes
-                })
-              )?.storageUnitId ??
-              null;
-          } else {
-            storageUnitId =
-              (
-                await getStorageUnitWithHighestQuantity(trx, {
-                  companyId,
-                  itemId: itemId,
-                  locationId: job?.locationId!,
-                  stripes
-                })
-              )?.storageUnitId ?? null;
-          }
-
-          // Rounded once here: it drives the ledger rows, the budget
-          // allocation and the quantityIssued write below.
-          const previouslyIssued = Math.max(
-            0,
-            round(material.quantityIssued ?? 0)
-          );
-          if (
-            adjustmentType === "Positive Adjmt." &&
-            round(quantity) > previouslyIssued
-          ) {
-            throw new InvalidInputError(
-              "Cannot unissue more than the material's issued quantity"
-            );
-          }
-          // An item scan counts pieces against the requirement it read
-          // before this lock. Another device, or the completion backflush,
-          // may have filled the material since: refuse rather than over-issue.
-          if (refuseOverIssue && adjustmentType === "Negative Adjmt.") {
-            const stillNeeded = round(
-              (material.estimatedQuantity ?? material.quantity ?? 0) -
-                previouslyIssued
-            );
-            const name =
-              item?.readableIdWithRevision ??
-              material.description ??
-              "material";
-            if (stillNeeded <= EPSILON) {
-              throw new InvalidInputError(
-                `This job already has all its ${name}`
-              );
-            }
-            if (round(quantity) - stillNeeded > EPSILON) {
-              throw new InvalidInputError(
-                `This job needs only ${stillNeeded} more ${name}`
-              );
-            }
-          }
-          // A step backflush planned its quantity from an unlocked read: a
-          // completion or another step that issued since has covered part of
-          // it.
-          const consumingQuantity =
-            maxQuantityIssued === undefined
-              ? Number(quantity)
-              : Math.min(
-                  Number(quantity),
-                  Math.max(0, round(maxQuantityIssued) - previouslyIssued)
-                );
-          const quantityToIssue = round(
-            adjustmentType === "Positive Adjmt."
-              ? Number(quantity)
-              : adjustmentType === "Negative Adjmt."
-                ? consumingQuantity
-                : round(Number(quantity)) -
-                  round(Number(material?.quantityIssued)) // set quantity
-          );
-
-          if (material && material.methodType !== "Make to Order") {
-            let remaining = Number(quantityToIssue);
-            if (adjustmentType !== "Positive Adjmt." && remaining > 0) {
-              const budgets = orderOldFirst(
-                await getPickedBudgets(trx, {
-                  material,
-                  locationId: job?.locationId!,
-                  companyId,
-                  opStorageUnitId: await getOperationLinesideBin(trx, {
-                    jobOperationId: material.jobOperationId,
-                    companyId
-                  }),
-                  stripes
-                }),
-                material.itemId
-              );
-              const allocation = allocateAcrossBudgets(
-                remaining,
-                budgets,
-                Number(material.quantity ?? 0)
-              );
-              remaining = allocation.remaining;
-              for (const take of allocation.takes) {
-                if (!take.budget.isInventory) continue;
-                for (const row of splitTakeByBin(take)) {
-                  itemLedgerInserts.push({
-                    postingDate,
-                    entryType: "Consumption",
-                    documentType: "Job Consumption",
-                    documentId: material.jobId,
-                    documentLineId: id,
-                    companyId,
-                    itemId: take.budget.itemId,
-                    locationId: job?.locationId,
-                    storageUnitId: row.storageUnitId,
-                    quantity: -row.quantity,
-                    // The stripe the budget's pick or lineside stock holds.
-                    projectId: take.budget.projectId,
-                    createdBy: userId
-                  });
-                }
-              }
-            }
-            if (item?.itemTrackingType === "Inventory" && remaining !== 0) {
-              const strictSettings =
-                adjustmentType !== "Positive Adjmt." && remaining > 0
-                  ? await getStrictBackflushSettings(
-                      trx,
-                      companyId,
-                      job?.locationId
-                    )
-                  : null;
-              if (strictSettings?.strict) {
-                storageUnitId =
-                  (
-                    await resolvePullFromStorageUnits(trx, companyId, [
-                      material
-                    ])
-                  ).get(material.id) ?? null;
-                await assertBinCovers(trx, {
-                  companyId,
-                  itemId: material.itemId,
-                  locationId: job?.locationId!,
-                  storageUnitId,
-                  quantity: remaining,
-                  plannedRows: itemLedgerInserts,
-                  preventNegative: strictSettings.preventNegative,
-                  jobReadableId: job?.jobId ?? material.jobId
-                });
-              }
-              const rows =
-                adjustmentType === "Positive Adjmt."
-                  ? await reverseUntrackedIssues(
-                      material.itemId,
-                      material.jobId,
-                      pluckUnique(
-                        [id, material.jobOperationId],
-                        (operationId) => operationId
-                      ),
-                      Number(remaining)
-                    )
-                  : !strictSettings?.strict && remaining > 0
-                    ? await planBinDraws(
-                        material.itemId,
-                        material.storageUnitId ??
-                          (material.defaultStorageUnit
-                            ? await getNettableDefaultStorageUnitId(
-                                trx,
-                                material.itemId,
-                                job?.locationId!,
-                                companyId
-                              )
-                            : null),
-                        Number(remaining)
-                      )
-                    : await binRows(
-                        material.itemId,
-                        storageUnitId ?? null,
-                        -Number(remaining)
-                      );
-              for (const row of rows) {
-                itemLedgerInserts.push({
-                  postingDate,
-                  entryType: "Consumption",
-                  documentType: "Job Consumption",
-                  documentId: material.jobId,
-                  documentLineId: id,
-                  companyId,
-                  itemId: material.itemId,
-                  locationId: job?.locationId,
-                  storageUnitId: row.storageUnitId,
-                  quantity: row.quantity,
-                  projectId: row.stripe,
-                  createdBy: userId
-                });
-              }
-            }
-          }
-
-          await trx
-            .updateTable("jobMaterial")
-            .set({
-              // A positive adjustment returns material to inventory, so it
-              // reduces quantityIssued — otherwise the backflush cap sees
-              // returned material as still issued.
-              quantityIssued: round(
-                round(Number(material?.quantityIssued) ?? 0) +
-                  (adjustmentType === "Positive Adjmt."
-                    ? -quantityToIssue
-                    : quantityToIssue)
-              )
-            })
-            .where("id", "=", materialId)
-            .where("companyId", "=", companyId)
-            .execute();
-
-          if (itemLedgerInserts.length > 0) {
-            await trx
-              .insertInto("itemLedger")
-              .values(itemLedgerInserts)
-              .execute();
-
-            // Update pickMethod defaultStorageUnitId if needed for each inserted ledger
-            await updatePickMethodDefaultStorageUnits(
-              trx,
-              itemLedgerInserts,
-              companyId,
-              userId
-            );
-          }
-        } else {
-          let storageUnitId: string | null | undefined;
-          if (item?.itemTrackingType === "Inventory") {
-            const defaultStorageUnitId = await getNettableDefaultStorageUnitId(
-              trx,
-              itemId,
-              job?.locationId!,
-              companyId
-            );
-            const rows =
-              adjustmentType === "Positive Adjmt."
-                ? await reverseUntrackedIssues(
-                    itemId!,
-                    jobOperation.jobId,
-                    [id],
-                    Number(quantity)
-                  )
-                : Number(quantity) > 0
-                  ? await planBinDraws(
-                      itemId!,
-                      defaultStorageUnitId,
-                      Number(quantity)
-                    )
-                  : await binRows(
-                      itemId!,
-                      defaultStorageUnitId ??
-                        (
-                          await getStorageUnitWithHighestQuantity(trx, {
-                            companyId,
-                            itemId: itemId,
-                            locationId: job?.locationId!,
-                            stripes
-                          })
-                        )?.storageUnitId ??
-                        null,
-                      -Number(quantity)
-                    );
-            storageUnitId = rows[0]?.storageUnitId ?? null;
-
-            for (const row of rows) {
-              itemLedgerInserts.push({
-                postingDate,
-                entryType: "Consumption",
-                documentType: "Job Consumption",
-                documentId: jobOperation?.jobId,
-                documentLineId: id,
-                companyId,
-                itemId: itemId!,
-                quantity: row.quantity,
-                locationId: job?.locationId,
-                storageUnitId: row.storageUnitId,
-                projectId: row.stripe,
-                createdBy: userId
-              });
-            }
-          }
-
-          const itemCost = await trx
-            .selectFrom("itemCost")
-            .where("itemId", "=", itemId!)
-            .select("unitCost")
-            .executeTakeFirst();
-
-          const newJobMaterial = await trx
-            .insertInto("jobMaterial")
-            .values({
-              companyId,
-              createdBy: userId,
-              description: item?.name ?? "",
-              estimatedQuantity: 0,
-              itemId: itemId!,
-              itemType: item?.type ?? "Part",
-              jobId: jobOperation?.jobId!,
-              jobMakeMethodId: jobOperation?.jobMakeMethodId!,
-              jobOperationId: id,
-              storageUnitId: storageUnitId ?? undefined,
-              methodType: "Pull from Inventory",
-              quantity: 0,
-              quantityIssued: round(Number(quantity ?? 0)),
-              unitCost: itemCost?.unitCost ?? 0
-            })
-            .returning("id")
-            .executeTakeFirst();
-
-          // Scope this unplanned part to the step it was issued on (assembly
-          // view), so it shows on that step rather than as a General material.
-          if (jobOperationStepId && newJobMaterial?.id) {
-            await trx
-              .insertInto("jobMaterialStep")
-              .values({
-                jobMaterialId: newJobMaterial.id,
-                jobOperationStepId
-              })
-              .onConflict((oc) => oc.doNothing())
-              .execute();
-          }
-
-          if (itemLedgerInserts.length > 0) {
-            await trx
-              .insertInto("itemLedger")
-              .values(itemLedgerInserts)
-              .execute();
-
-            // Update pickMethod defaultStorageUnitId if needed for each inserted ledger
-            await updatePickMethodDefaultStorageUnits(
-              trx,
-              itemLedgerInserts,
-              companyId,
-              userId
-            );
-          }
+          .where("materialRequest.id", "=", materialRequestId)
+          .where("materialRequest.companyId", "=", companyId)
+          .select([
+            "materialRequest.status",
+            "materialRequest.itemId",
+            "materialRequest.jobOperationId",
+            "materialRequest.jobMaterialId",
+            "item.itemTrackingType"
+          ])
+          .forUpdate("materialRequest")
+          .executeTakeFirst();
+        if (!request) throw new NotFoundError("Material request not found");
+        if (!materialRequestStatus.can(request.status, "Resolved")) {
+          return {
+            success: true,
+            alreadyResolved: true,
+            message: "This request is already resolved"
+          };
         }
 
-        if (itemLedgerInserts.length > 0) {
-          const jobOperation = await trx
-            .selectFrom("jobOperation")
-            .where("id", "=", id)
-            .select(["jobId"])
-            .executeTakeFirst();
-
-          const jobRecord = jobOperation?.jobId
-            ? await trx
-                .selectFrom("job")
-                .where("id", "=", jobOperation.jobId)
-                .select(["itemId", "locationId"])
-                .executeTakeFirst()
-            : null;
-
-          const projectCharge = await loadJobProjectCharge(
-            trx,
-            companyId,
-            jobOperation?.jobId!
-          );
-          await createMaterialWipEntries(trx, {
-            consumptionLedgers: itemLedgerInserts.map((l) => ({
-              itemId: l.itemId as string,
-              quantity: Number(l.quantity),
-              trackedEntityId: l.trackedEntityId,
-              projectId: l.projectId ?? null
-            })),
-            jobId: jobOperation?.jobId!,
-            operationId: id,
-            description: "Manual Material Issue",
-            wipAccount:
-              projectCharge?.accountId ?? accountDefaults.workInProgressAccount,
-            projectCharge,
-            rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
-            finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
-            dimensionMap,
-
-            jobLocationId: jobRecord?.locationId ?? null,
+        // Only an untracked part moves here. A serial or batch goes into a
+        // unit the operator is building, so the operator scans it in.
+        const delivers =
+          !!request.itemId && request.itemTrackingType === "Inventory";
+        if (delivers) {
+          if (!storageUnitId || !quantity) {
+            throw new InvalidInputError(
+              "Choose the bin and quantity to deliver from"
+            );
+          }
+          if (!request.jobOperationId) {
+            throw new InvalidInputError(
+              "The request has no operation to issue to"
+            );
+          }
+          await issuePartToOperation(trx, {
             db,
+            id: request.jobOperationId,
             companyId,
             userId,
-            postingStatus
+            itemId: request.itemId!,
+            quantity,
+            materialId: request.jobMaterialId,
+            adjustmentType: "Negative Adjmt.",
+            fromStorageUnitId: storageUnitId,
+            accountDefaults,
+            dimensionMap,
+            postingDate
           });
+        } else if (storageUnitId || quantity) {
+          throw new InvalidInputError(
+            "Scan serial and batch parts in at the station"
+          );
         }
+
+        const now = datetime.timestamp();
+        const resolved = await trx
+          .updateTable("materialRequest")
+          .set({
+            status: "Resolved",
+            resolvedBy: userId,
+            resolvedAt: now,
+            storageUnitId: delivers ? storageUnitId : null,
+            deliveredQuantity: delivers ? quantity : null,
+            updatedBy: userId,
+            updatedAt: now
+          })
+          .where("id", "=", materialRequestId)
+          .where("companyId", "=", companyId)
+          .where("status", "in", materialRequestStatus.from("Resolved"))
+          .returning("id")
+          .executeTakeFirst();
+        if (!resolved) {
+          throw new MoveRefusedError(
+            materialRequestStatus.refusal(request.status, "Resolved")
+          );
+        }
+        return {
+          success: true,
+          message: delivers ? "Delivered" : "Request resolved"
+        };
       });
-      break;
     }
     case "scrapJobPart": {
       const {
@@ -34827,9 +34990,11 @@ export async function issueMaterial(
         ]);
         const itemById = new Map(items.map((item) => [item.id, item]));
         const costByItem = new Map(itemCosts.map((c) => [c.itemId, c]));
-        const projectCharge = lines.some((line) => line.entity)
-          ? await loadJobProjectCharge(trx, companyId, operation.jobId)
-          : null;
+        // Relieving WIP to scrap charges the job's project when it has one.
+        const projectCharge =
+          replacement === "Water Spider" || lines.some((line) => line.entity)
+            ? await loadJobProjectCharge(trx, companyId, operation.jobId)
+            : null;
         const wipAccounting = {
           postingStatus: scrapAccounting.postingStatus,
           accountingPeriodId: scrapAccounting.accountingPeriodId,
@@ -34840,10 +35005,16 @@ export async function issueMaterial(
           dimensionMap: scrapAccounting.dimensionMap,
           projectCharge
         };
-        // Replacements for the water spider, one request per part.
+        // Replacements for the water spider, one request per material line
+        // and part.
         const toRequest = new Map<
           string,
-          { quantity: number; scrapIds: string[] }
+          {
+            itemId: string;
+            jobMaterialId: string | null;
+            quantity: number;
+            scrapIds: string[];
+          }
         >();
 
         for (const scrap of scraps) {
@@ -34853,6 +35024,8 @@ export async function issueMaterial(
           const { itemId, quantity } = line;
           const item = itemById.get(itemId)!;
           const itemCost = costByItem.get(itemId);
+          // The untracked parts still to write off from the shelf.
+          let fromShelf = line.entity ? 0 : quantity;
 
           if (line.entity) {
             await scrapConsumedEntity(trx, {
@@ -34871,8 +35044,62 @@ export async function issueMaterial(
               accounting: wipAccounting
             });
           } else {
-            // The bad parts go to scrap and good ones come off the shelf, so
-            // the material stays whole: a scrap from the shelf bin.
+            // A water spider's replacement is issued when its request
+            // resolves, so a bad part that was already consumed is relieved
+            // from WIP to scrap and its requirement reopens. A part inside a
+            // kit was consumed with the kit: its replacement issues as its
+            // own line.
+            if (replacement === "Water Spider") {
+              let consumed = quantity;
+              if (!materialById.get(line.materialId)?.isKit) {
+                const material = await trx
+                  .selectFrom("jobMaterial")
+                  .select("quantityIssued")
+                  .where("id", "=", line.materialId)
+                  .where("companyId", "=", companyId)
+                  .forUpdate()
+                  .executeTakeFirst();
+                consumed = round(
+                  Math.min(
+                    quantity,
+                    Math.max(0, Number(material?.quantityIssued ?? 0))
+                  )
+                );
+                if (consumed > 0) {
+                  await trx
+                    .updateTable("jobMaterial")
+                    .set((eb) => ({
+                      quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - ${consumed})`
+                    }))
+                    .where("id", "=", line.materialId)
+                    .where("companyId", "=", companyId)
+                    .execute();
+                }
+              }
+              if (consumed > 0) {
+                await relieveConsumedToScrap(trx, {
+                  companyId,
+                  userId,
+                  jobId: operation.jobId,
+                  locationId: operation.locationId,
+                  itemId,
+                  itemReadableId: item.readableIdWithRevision ?? "",
+                  itemPostingGroupId: itemCost?.itemPostingGroupId ?? null,
+                  unitCost: Number(itemCost?.unitCost ?? 0),
+                  quantity: consumed,
+                  scrapReasonId,
+                  workCenterId: operation.workCenterId,
+                  lineReference: `scrapJobPart:${scrap.id}`,
+                  accounting: wipAccounting
+                });
+              }
+              fromShelf = round(quantity - consumed);
+            }
+          }
+          // The bad parts not yet issued go to scrap and good ones come off
+          // the shelf, so the material stays whole: a scrap from the shelf
+          // bin.
+          if (fromShelf > 0) {
             const storageUnitId =
               (await getNettableDefaultStorageUnitId(
                 trx,
@@ -34895,7 +35122,7 @@ export async function issueMaterial(
               locationId: operation.locationId,
               storageUnitId,
               stripes,
-              quantity
+              quantity: fromShelf
             });
 
             for (const draw of draws) {
@@ -34961,17 +35188,24 @@ export async function issueMaterial(
           }
 
           if (replacement === "Water Spider") {
-            const pending = toRequest.get(itemId) ?? {
+            const jobMaterialId =
+              line.entity || materialById.get(line.materialId)?.isKit
+                ? null
+                : line.materialId;
+            const requestKey = `${jobMaterialId ?? ""}:${itemId}`;
+            const pending = toRequest.get(requestKey) ?? {
+              itemId,
+              jobMaterialId,
               quantity: 0,
               scrapIds: []
             };
             pending.quantity = round(pending.quantity + quantity);
             pending.scrapIds.push(scrap.id);
-            toRequest.set(itemId, pending);
+            toRequest.set(requestKey, pending);
           }
         }
 
-        for (const [itemId, pending] of toRequest) {
+        for (const pending of toRequest.values()) {
           const request = await trx
             .insertInto("materialRequest")
             .values({
@@ -34980,8 +35214,10 @@ export async function issueMaterial(
               locationId: operation.requestLocationId,
               workCenterId: operation.workCenterId,
               jobOperationId,
-              itemId,
-              note: `${pending.quantity} to replace scrap`,
+              itemId: pending.itemId,
+              jobMaterialId: pending.jobMaterialId,
+              quantity: pending.quantity,
+              note: "To replace scrap",
               createdBy: userId
             })
             .returning(["id"])

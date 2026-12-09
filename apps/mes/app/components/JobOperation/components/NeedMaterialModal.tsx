@@ -5,6 +5,7 @@
 import type { Result } from "@carbon/auth";
 import {
   Hidden,
+  Number,
   Submit,
   TextArea,
   useField,
@@ -86,7 +87,12 @@ function NeedMaterialBody({
       method="post"
       action={path.to.materialRequestNew}
       validator={materialRequestValidator}
-      defaultValues={{ jobOperationId: operationId, itemId: "", note: "" }}
+      defaultValues={{
+        jobOperationId: operationId,
+        itemId: "",
+        jobMaterialId: "",
+        note: ""
+      }}
       fetcher={fetcher}
     >
       <ModalHeader>
@@ -151,6 +157,7 @@ function RequestFields({ operationId }: { operationId: string }) {
     <>
       <Hidden name="jobOperationId" value={operationId} />
       <Hidden name="itemId" value={selected?.id ?? ""} />
+      <Hidden name="jobMaterialId" value={selected?.jobMaterialId ?? ""} />
       <VStack spacing={4}>
         <InputGroup size="lg">
           <InputLeftElement>
@@ -222,12 +229,15 @@ function RequestFields({ operationId }: { operationId: string }) {
             </p>
           )}
         </div>
+        {selected && (
+          <Number name="quantity" label={t`How many?`} minValue={0} />
+        )}
         <TextArea
           name="note"
           label={selected ? t`Note` : t`What do you need?`}
           placeholder={
             selected
-              ? t`How many, where, anything the feeder should know`
+              ? t`Anything the feeder should know`
               : t`Describe it: what, how many, where`
           }
           size="lg"

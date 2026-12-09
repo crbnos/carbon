@@ -520,6 +520,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 2,
     item: "CN-GREASE-EP",
+    quantity: 1,
     note: "Kit 2 came up short on CN-GREASE-EP — need one cartridge at the arm assembly cell for the J2 bearing.",
     status: "Open"
   },
@@ -527,6 +528,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "FST-M8-SS",
+    quantity: 8,
     note: "Short 8 x M8 stainless screws for the base flange — please bring a bag to the cell.",
     status: "Resolved"
   }

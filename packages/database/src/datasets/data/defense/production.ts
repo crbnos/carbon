@@ -522,6 +522,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 2,
     item: "CN-THREADLOCK",
+    quantity: 1,
     note: "Kit 2 is short CN-THREADLOCK — need one bottle at the airframe bench before the motor mounts are torqued.",
     status: "Open"
   },
@@ -529,6 +530,7 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
     job: "in-progress",
     operationOrder: 1,
     item: "FST-M3-TI",
+    quantity: 10,
     note: "Short 10 x M3 titanium screws for the avionics tray — please bring a bag to the bench.",
     status: "Resolved"
   }

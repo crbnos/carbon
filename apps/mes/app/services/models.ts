@@ -497,12 +497,27 @@ export const materialRequestValidator = z
   .object({
     jobOperationId: z.string().min(1),
     itemId: zfd.text(z.string().optional()),
+    jobMaterialId: zfd.text(z.string().optional()),
+    quantity: zfd.numeric(
+      z.number().positive({ message: "Ask for more than zero" }).optional()
+    ),
     note: zfd.text(z.string().trim().optional())
   })
   // A UI hint: createMaterialRequest enforces it.
   .refine((request) => request.itemId || request.note, {
     path: ["note"],
     message: "Describe what you need"
+  });
+
+export const materialRequestDeliveryValidator = z
+  .object({
+    storageUnitId: zfd.text(z.string().optional()),
+    quantity: zfd.numeric(z.number().positive().optional())
+  })
+  // A bin and a quantity deliver together; neither only closes the request.
+  .refine((delivery) => !delivery.storageUnitId === !delivery.quantity, {
+    path: ["quantity"],
+    message: "Choose a bin and a quantity"
   });
 
 export const maintenanceDispatchIssueValidator = z.object({

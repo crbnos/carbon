@@ -798,6 +798,7 @@ async function seedMaterialRequests(
       jobOperationId: operation.id,
       itemId:
         spec.item === undefined ? null : need(ctx.refs.items, spec.item).id,
+      quantity: spec.quantity ?? null,
       note: spec.note ?? null,
       status: spec.status,
       ...(resolved

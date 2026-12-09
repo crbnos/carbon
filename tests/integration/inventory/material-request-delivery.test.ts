@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+//
+// An operator ruins two of five issued brackets and asks the water spider for
+// replacements. The scrap reopens the requirement; the water spider delivers
+// two brackets from the shelf, which issues them to the operation and closes
+// the request. The brackets are consumed once: at the delivery.
+
+import {
+  type Company,
+  createCompany,
+  createJob,
+  seed,
+  USER
+} from "@tests/helpers/company";
+import { stockPart } from "@tests/helpers/documents";
+import { handlesOf } from "@tests/helpers/handles";
+import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
+import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { invokePosting } from "~/modules/shared/shared.service";
+
+describe("material request delivery", () => {
+  let f: Company;
+  let shelfId: string;
+  let reasonId: string;
+
+  test.beforeAll(async ({ db }) => {
+    f = await createCompany(db);
+    shelfId = `${f.prefix}-shelf`;
+    await seed(f, async (trx) => {
+      await trx
+        .insertInto("storageUnit")
+        .values({
+          id: shelfId,
+          name: "Bracket shelf",
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("pickMethod")
+        .values({
+          itemId: f.partId,
+          locationId: f.locationId,
+          defaultStorageUnitId: shelfId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .onConflict((oc) =>
+          oc.columns(["itemId", "locationId"]).doUpdateSet({
+            defaultStorageUnitId: shelfId
+          })
+        )
+        .execute();
+    });
+    await stockPart(f, 10);
+    reasonId = (
+      await f.db
+        .insertInto("scrapReason")
+        .values({ name: "Bent", companyId: f.companyId, createdBy: USER })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+  });
+
+  const post = (input: Record<string, unknown>) =>
+    invokePosting(handlesOf(f.ctx), "issue", input as never, issue);
+
+  const deliver = (
+    materialRequestId: string,
+    storageUnitId?: string,
+    quantity?: number
+  ) =>
+    post({
+      type: "resolveMaterialRequest",
+      materialRequestId,
+      storageUnitId,
+      quantity
+    });
+
+  const onShelf = async () =>
+    Number(
+      (
+        await f.db
+          .selectFrom("itemLedger")
+          .select((eb) => eb.fn.sum<number>("quantity").as("onHand"))
+          .where("companyId", "=", f.companyId)
+          .where("itemId", "=", f.partId)
+          .where("storageUnitId", "=", shelfId)
+          .executeTakeFirstOrThrow()
+      ).onHand ?? 0
+    );
+
+  const issued = async (materialId: string) =>
+    Number(
+      (
+        await f.db
+          .selectFrom("jobMaterial")
+          .select("quantityIssued")
+          .where("id", "=", materialId)
+          .executeTakeFirstOrThrow()
+      ).quantityIssued ?? 0
+    );
+
+  /** A job whose bracket line has all five issued. */
+  async function issuedJob(key: string) {
+    const job = await createJob(f, key);
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ quantity: 5, estimatedQuantity: 5, quantityIssued: 5 })
+      .where("id", "=", job.materialId)
+      .execute();
+    return job;
+  }
+
+  async function scrapTwo(job: Awaited<ReturnType<typeof issuedJob>>) {
+    const scrapped = await post({
+      type: "scrapJobPart",
+      jobOperationId: job.operationId,
+      lines: [{ materialId: job.materialId, itemId: f.partId, quantity: 2 }],
+      scrapReasonId: reasonId,
+      replacement: "Water Spider",
+      idempotencyKey: `${f.prefix}-${job.jobId}`
+    });
+    expect(scrapped.error).toBeNull();
+    return (
+      await f.db
+        .selectFrom("materialRequest")
+        .select(["id", "jobMaterialId", "quantity"])
+        .where("jobOperationId", "=", job.operationId)
+        .executeTakeFirstOrThrow()
+    ).id;
+  }
+
+  test("a water spider scrap of issued parts reopens the requirement and takes nothing off the shelf", async () => {
+    const job = await issuedJob("reopen");
+    const before = await onShelf();
+
+    const requestId = await scrapTwo(job);
+
+    expect(await issued(job.materialId)).toBe(3);
+    expect(await onShelf()).toBe(before);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["jobMaterialId", "quantity", "status"])
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect({ ...request, quantity: Number(request.quantity) }).toEqual({
+      jobMaterialId: job.materialId,
+      quantity: 2,
+      status: "Open"
+    });
+  });
+
+  test("delivering issues from the chosen bin and resolves the request, once", async () => {
+    const job = await issuedJob("deliver");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    const results = await Promise.all([
+      deliver(requestId, shelfId, 2),
+      deliver(requestId, shelfId, 2)
+    ]);
+    expect(results.map((r) => r.error)).toEqual([null, null]);
+
+    // Two copies of one delivery issue two brackets, not four.
+    expect(await onShelf()).toBe(before - 2);
+    expect(await issued(job.materialId)).toBe(5);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select(["status", "storageUnitId", "deliveredQuantity"])
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect({
+      ...request,
+      deliveredQuantity: Number(request.deliveredQuantity)
+    }).toEqual({
+      status: "Resolved",
+      storageUnitId: shelfId,
+      deliveredQuantity: 2
+    });
+  });
+
+  test("a bin holding less than the delivery is refused, and the request stays open", async () => {
+    const job = await issuedJob("short");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    const result = await deliver(requestId, shelfId, before + 1);
+
+    expect(result.error?.message).toMatch(/^Not enough/);
+    expect(await onShelf()).toBe(before);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select("status")
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect(request.status).toBe("Open");
+  });
+
+  test("a note-only request resolves with no stock", async () => {
+    const job = await createJob(f, "note");
+    const request = await f.db
+      .insertInto("materialRequest")
+      .values({
+        companyId: f.companyId,
+        locationId: f.locationId,
+        jobOperationId: job.operationId,
+        note: "Gloves",
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const before = await onShelf();
+
+    expect((await deliver(request.id)).error).toBeNull();
+
+    expect(await onShelf()).toBe(before);
+    const resolved = await f.db
+      .selectFrom("materialRequest")
+      .select(["status", "storageUnitId"])
+      .where("id", "=", request.id)
+      .executeTakeFirstOrThrow();
+    expect(resolved).toEqual({ status: "Resolved", storageUnitId: null });
+  });
+});

@@ -12,7 +12,10 @@ const ITEM_COLUMNS = "id, readableIdWithRevision, name, thumbnailPath, type";
 export type RequestableItem = Pick<
   Database["public"]["Tables"]["item"]["Row"],
   "id" | "readableIdWithRevision" | "name" | "thumbnailPath" | "type"
->;
+> & {
+  /** The job's own material line for the item: a resolve issues to it. */
+  jobMaterialId?: string;
+};
 
 /**
  * What the job itself calls for at an operation: its make method's materials,
@@ -25,7 +28,7 @@ export async function getJobRequestItems(
   const operation = await client
     .from("jobOperation")
     .select(
-      `jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(kit, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
+      `jobMakeMethod(jobMaterial!jobMaterial_jobMakeMethodId_fkey(id, kit, item(${ITEM_COLUMNS}), kitMethods:jobMakeMethod!jobMakeMethod_parentMaterialId_fkey(id))), jobOperationTool(item:toolId(${ITEM_COLUMNS}))`
     )
     .eq("id", args.jobOperationId)
     .eq("companyId", args.companyId)
@@ -36,6 +39,7 @@ export async function getJobRequestItems(
   const own = operation.data as {
     jobMakeMethod: {
       jobMaterial: {
+        id: string;
         kit: boolean;
         item: RequestableItem | null;
         kitMethods: { id: string }[];
@@ -58,14 +62,22 @@ export async function getJobRequestItems(
     : { data: [], error: null };
   if (components.error) return { data: null, error: components.error.message };
 
-  // Keyed by item: a part can sit on several material lines.
+  // Keyed by item: a part can sit on several material lines. The first of
+  // the job's own lines is the one a resolve issues to.
   const items = new Map<string, RequestableItem>();
   for (const { item } of [
-    ...materials,
     ...(components.data as { item: RequestableItem | null }[]),
     ...(own?.jobOperationTool ?? [])
   ]) {
     if (item) items.set(item.id, item);
+  }
+  for (const material of materials) {
+    if (material.item && !items.get(material.item.id)?.jobMaterialId) {
+      items.set(material.item.id, {
+        ...material.item,
+        jobMaterialId: material.id
+      });
+    }
   }
   return { data: [...items.values()], error: null };
 }
@@ -107,7 +119,7 @@ export function getOpenMaterialRequests(
   return client
     .from("materialRequest")
     .select(
-      `id, note, createdAt, item(${ITEM_COLUMNS}), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName)`
+      `id, note, quantity, createdAt, item(${ITEM_COLUMNS}, itemTrackingType, unitOfMeasureCode), workCenter(name), jobOperation(description, job(jobId)), requester:user!materialRequest_createdBy_fkey(fullName, avatarUrl)`
     )
     .eq("status", "Open")
     .eq("companyId", args.companyId)
@@ -131,4 +143,60 @@ export function getOpenMaterialRequestCount(
     .eq("status", "Open")
     .eq("companyId", args.companyId)
     .eq("locationId", args.locationId);
+}
+
+/** A warehouse bin holding a requested item, and how much of it. */
+export type MaterialRequestBin = {
+  storageUnitId: string;
+  storageUnitName: string;
+  quantity: number;
+};
+
+/**
+ * The warehouse bins holding the items of a location's open requests, fullest
+ * first: one read for the whole board. `itemId` narrows it to one item.
+ */
+export function getMaterialRequestBins(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string; itemId?: string }
+) {
+  const bins = client.rpc("get_material_request_bins", {
+    p_company_id: args.companyId,
+    p_location_id: args.locationId
+  });
+  return args.itemId ? bins.eq("itemId", args.itemId) : bins;
+}
+
+/** Groups the bin rows by item, keeping their order. */
+export function binsByItem(
+  rows: ({ itemId: string } & MaterialRequestBin)[]
+): Record<string, MaterialRequestBin[]> {
+  const byItem: Record<string, MaterialRequestBin[]> = {};
+  for (const { itemId, storageUnitId, storageUnitName, quantity } of rows) {
+    (byItem[itemId] ??= []).push({
+      storageUnitId,
+      storageUnitName,
+      quantity: Number(quantity)
+    });
+  }
+  return byItem;
+}
+
+/**
+ * The open request a line feeder delivers, with its item's tracking and how
+ * much was asked for.
+ */
+export function getOpenMaterialRequest(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; materialRequestId: string }
+) {
+  return client
+    .from("materialRequest")
+    .select(
+      "id, quantity, locationId, item(id, readableIdWithRevision, name, itemTrackingType, unitOfMeasureCode)"
+    )
+    .eq("id", args.materialRequestId)
+    .eq("companyId", args.companyId)
+    .eq("status", "Open")
+    .maybeSingle();
 }

@@ -4,21 +4,11 @@
 
 // Material request building blocks shared by the ERP operations and the MES
 // route. The MES reaches the ERP only through postings, so they live here.
-//
-// `@carbon/utils` depends on this package, so `requireAffected` and
-// `datetime.timestamp()` cannot be imported. The caller passes the resolve
-// time as `at` (`datetime.timestamp()`). The resolve write keeps the same
-// contract inline: an update that changed no row returns the
-// `CARBON_NOT_APPLIED` error, so an RLS refusal reads as an error.
+// Resolving a request moves stock, so it is the ERP posting
+// `resolveMaterialRequest`, not a building block.
 
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { materialRequestStatus } from "./lifecycle/index.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./types.ts";
-
-/** The code `requireAffected` (`@carbon/utils`) gives a write that changed no row. */
-const NOT_APPLIED_CODE = "CARBON_NOT_APPLIED";
-const NOT_APPLIED_TEXT =
-  "You don't have permission to change this record, or it no longer exists.";
 
 export async function createMaterialRequest(
   client: SupabaseClient<Database>,
@@ -27,18 +17,25 @@ export async function createMaterialRequest(
     userId: string;
     jobOperationId: string;
     itemId?: string | null;
+    /** The job's own material line the item was picked from. */
+    jobMaterialId?: string | null;
+    quantity?: number | null;
     note?: string | null;
     fallbackLocationId?: string | null;
   }
 ): Promise<{ data: { id: string } | null; error: string | null }> {
   const itemId = args.itemId || null;
+  const jobMaterialId = (itemId && args.jobMaterialId) || null;
   const note = args.note?.trim() || null;
   // A request for something off the list has only its note to say what.
   if (!itemId && !note) return { data: null, error: "Describe what you need" };
+  if (args.quantity != null && !(args.quantity > 0)) {
+    return { data: null, error: "Ask for a quantity above zero" };
+  }
 
   const operation = await client
     .from("jobOperation")
-    .select("id, workCenterId, workCenter(locationId)")
+    .select("id, jobId, workCenterId, workCenter(locationId)")
     .eq("id", args.jobOperationId)
     .eq("companyId", args.companyId)
     .maybeSingle();
@@ -56,6 +53,23 @@ export async function createMaterialRequest(
     if (!item.data) return { data: null, error: "Item not found" };
   }
 
+  // The resolve issues to this line, so it must be this job's line for the
+  // item asked for.
+  if (jobMaterialId) {
+    const material = await client
+      .from("jobMaterial")
+      .select("id")
+      .eq("id", jobMaterialId)
+      .eq("companyId", args.companyId)
+      .eq("jobId", operation.data.jobId)
+      .eq("itemId", itemId!)
+      .maybeSingle();
+    if (material.error) return { data: null, error: material.error.message };
+    if (!material.data) {
+      return { data: null, error: "That material is not on this job" };
+    }
+  }
+
   const locationId =
     operation.data.workCenter?.locationId ?? args.fallbackLocationId ?? null;
   if (!locationId) return { data: null, error: "No location" };
@@ -68,6 +82,8 @@ export async function createMaterialRequest(
       workCenterId: operation.data.workCenterId,
       jobOperationId: operation.data.id,
       itemId,
+      jobMaterialId,
+      quantity: args.quantity ?? null,
       note,
       createdBy: args.userId
     })
@@ -75,37 +91,4 @@ export async function createMaterialRequest(
     .single();
   if (inserted.error) return { data: null, error: inserted.error.message };
   return { data: inserted.data, error: null };
-}
-
-export async function resolveMaterialRequest(
-  client: SupabaseClient<Database>,
-  args: { id: string; companyId: string; userId: string; at: string }
-): Promise<{ data: { id: string }[] | null; error: PostgrestError | null }> {
-  const result = await client
-    .from("materialRequest")
-    .update({
-      status: "Resolved",
-      resolvedBy: args.userId,
-      resolvedAt: args.at,
-      updatedBy: args.userId,
-      updatedAt: args.at
-    })
-    .eq("id", args.id)
-    .eq("companyId", args.companyId)
-    .in("status", materialRequestStatus.from("Resolved", ["Open"]))
-    .select("id");
-  if (result.error) return { data: null, error: result.error };
-  if (result.data.length === 0) {
-    return {
-      data: null,
-      error: {
-        name: "PostgrestError",
-        code: NOT_APPLIED_CODE,
-        message: NOT_APPLIED_TEXT,
-        details: "",
-        hint: ""
-      } as PostgrestError
-    };
-  }
-  return { data: result.data, error: null };
 }

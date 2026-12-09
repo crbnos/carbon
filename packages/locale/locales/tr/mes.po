@@ -275,6 +275,9 @@ msgstr "{workTypeLabel} zamanlayıcısı başlatıldı"
 msgid "+{0} h"
 msgstr "+{0} s"
 
+msgid "+{hidden} more"
+msgstr ""
+
 msgid "+{overflow} more"
 msgstr "+{overflow} daha fazla"
 
@@ -462,6 +465,9 @@ msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar d
 msgid "Any part"
 msgstr "Herhangi bir parça"
 
+msgid "Anything the feeder should know"
+msgstr ""
+
 msgid "Appearance"
 msgstr "Görünüm"
 
@@ -618,6 +624,12 @@ msgstr "Daha büyük veya küçük metin. Yerleşim yerinde kalır."
 
 msgid "Billable"
 msgstr "Faturalanabilir"
+
+msgid "Bin to deliver from"
+msgstr ""
+
+msgid "Bins"
+msgstr ""
 
 msgid "Blend the background into the selected items color."
 msgstr "Arka planı seçili öğelerin rengine karıştırır."
@@ -1012,6 +1024,13 @@ msgstr "Zaman Kartını Sil (<0/>)"
 msgid "Deliver"
 msgstr "Teslim et"
 
+#. placeholder {0}: item.readableIdWithRevision ?? item.name
+msgid "Deliver {0}"
+msgstr ""
+
+msgid "Delivered"
+msgstr ""
+
 msgid "Density"
 msgstr "Yoğunluk"
 
@@ -1244,6 +1263,9 @@ msgstr "Stok düzeltme tamamlanamadı"
 msgid "Failed to convert image"
 msgstr "Resim dönüştürülemedi"
 
+msgid "Failed to deliver"
+msgstr ""
+
 msgid "Failed to end operations"
 msgstr "Operasyonlar sonlandırılamadı"
 
@@ -1258,6 +1280,9 @@ msgstr "Seçenekler alınamadı"
 
 msgid "Failed to load material requests"
 msgstr "Malzeme talepleri yüklenemedi"
+
+msgid "Failed to load the bins. Close this and try again."
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
@@ -1438,9 +1463,6 @@ msgstr "Bu tarayıcıda Carbon'un görünüşü."
 
 msgid "How many were actually picked?"
 msgstr "Gerçekte kaç tane alındı?"
-
-msgid "How many, where, anything the feeder should know"
-msgstr "Kaç tane, nerede, besleyicinin bilmesi gereken her şey"
 
 msgid "How many?"
 msgstr "Kaç tane?"
@@ -2001,6 +2023,9 @@ msgstr "Kullanılabilir seri numarası bulunamadı"
 msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
 
+msgid "No bin at this location holds this part."
+msgstr ""
+
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
 
@@ -2175,6 +2200,9 @@ msgstr "Eşleşen istasyon yok"
 
 msgid "No stock"
 msgstr "Stok yok"
+
+msgid "No stock at this location"
+msgstr ""
 
 msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
@@ -2975,6 +3003,9 @@ msgstr "{itemName} tara"
 msgid "Scan {partName}"
 msgstr "{partName} tara"
 
+msgid "Scan a bin label to choose it"
+msgstr ""
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
 
@@ -3001,6 +3032,9 @@ msgstr "Bu lottan izlenen bir varlığı tarayın veya seçin, onu bir örnek s�
 
 msgid "Scan received"
 msgstr "Tarama alındı"
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to the operation that asked for it."
+msgstr ""
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Yedek seri numaralarını ve partileri tarayarak girin."
@@ -3204,6 +3238,9 @@ msgstr "Ayrı Lotlar"
 
 msgid "Serial"
 msgstr "Seri"
+
+msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr ""
 
 msgid "Serial number"
 msgstr "Seri numarası"
@@ -3541,6 +3578,9 @@ msgstr "Metin rengi"
 msgid "Text size"
 msgstr "Metin boyutu"
 
+msgid "That bin does not hold this part"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
 
@@ -3684,6 +3724,9 @@ msgstr "Bu parça stoktan hurdaya ayrılacak. Gerekliliği açık kalacak, böyl
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Bu, iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
+
+msgid "This request is already resolved."
+msgstr ""
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
@@ -3868,6 +3911,9 @@ msgstr "Bilinmeyen ölçüm aleti"
 
 msgid "Unknown part"
 msgstr "Bilinmeyen parça"
+
+msgid "Unknown requester"
+msgstr ""
 
 msgid "Unlock"
 msgstr "Kilit aç"

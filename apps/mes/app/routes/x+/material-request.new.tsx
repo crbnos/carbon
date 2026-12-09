@@ -28,13 +28,16 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const { jobOperationId, itemId, note } = validation.data;
+  const { jobOperationId, itemId, jobMaterialId, quantity, note } =
+    validation.data;
 
   const result = await createMaterialRequest(client, {
     companyId,
     userId,
     jobOperationId,
     itemId,
+    jobMaterialId,
+    quantity,
     note,
     fallbackLocationId: context.get(userContext)?.locationId
   });

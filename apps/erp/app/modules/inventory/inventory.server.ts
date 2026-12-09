@@ -4112,6 +4112,9 @@ export const setPickingListStatus = defineServiceFn({
  *
  * @param jobOperationId - The job operation that needs the material.
  * @param itemId - The item it needs, when known.
+ * @param jobMaterialId - The job's material line the item replaces, when
+ * the item is on the job. Resolving issues to that line.
+ * @param quantity - How much is needed.
  * @param note - What is needed, in the requester's words.
  *
  * @returns The new request's `materialRequestId`.
@@ -4122,10 +4125,12 @@ export const createMaterialRequest = defineServiceFn({
   input: z.object({
     jobOperationId: z.string().min(1),
     itemId: z.string().optional(),
+    jobMaterialId: z.string().optional(),
+    quantity: z.number().positive().optional(),
     note: z.string().optional()
   }),
   permission: { "inventory.pickingLists": "Create" },
-  async run(ctx, { jobOperationId, itemId, note }) {
+  async run(ctx, { jobOperationId, itemId, jobMaterialId, quantity, note }) {
     const created = await materialRequests.createMaterialRequest(
       ctx.asCaller.supabase,
       {
@@ -4133,6 +4138,8 @@ export const createMaterialRequest = defineServiceFn({
         userId: ctx.auditUserId,
         jobOperationId,
         itemId: itemId ?? null,
+        jobMaterialId: jobMaterialId ?? null,
+        quantity: quantity ?? null,
         note: note ?? null
       }
     );
@@ -4147,43 +4154,50 @@ export const createMaterialRequest = defineServiceFn({
 });
 
 /**
- * Resolve an open material request.
+ * Resolve an open material request, delivering what it asks for.
  *
  * @remarks
- * Marks the request Resolved. A request that is already resolved is refused.
- * The MES line feeder screen resolves through the same building block.
+ * For an untracked part, issues `quantity` from `storageUnitId` to the
+ * request's job operation and resolves the request in one transaction. A
+ * bin that holds less is refused. A note-only request, or a serial or batch
+ * part, resolves with no stock: the operator scans a serial or batch in at
+ * the station. A request already resolved posts nothing. The MES line feeder
+ * delivers through the same posting.
  *
  * @param materialRequestId - The request to resolve.
+ * @param storageUnitId - The bin to deliver an untracked part from.
+ * @param quantity - How much of it to deliver.
  *
  * @mcp
  */
 export const resolveMaterialRequest = defineServiceFn({
-  input: z.object({ materialRequestId: z.string().min(1) }),
+  input: z.object({
+    materialRequestId: z.string().min(1),
+    storageUnitId: z.string().min(1).optional(),
+    quantity: z.number().positive().optional()
+  }),
   permission: { "inventory.pickingLists": "Edit" },
-  async run(ctx, { materialRequestId }) {
-    const resolved = await materialRequests.resolveMaterialRequest(
-      ctx.asCaller.supabase,
-      {
-        id: materialRequestId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        at: datetime.timestamp()
-      }
+  async run(ctx, input) {
+    const resolved = await invokePosting(
+      ctx,
+      "issue",
+      { type: "resolveMaterialRequest", ...input },
+      service.issueMaterial
     );
-    if (resolved.error?.code === "CARBON_NOT_APPLIED") {
-      return ctx.error(
-        "forbidden",
-        "Only the requester or an inventory editor can resolve this request"
-      );
-    }
     if (resolved.error) {
-      return ctx.error(
-        "internal",
-        "Failed to resolve the material request",
-        resolved.error
-      );
+      return resolved.error.status < 500
+        ? service.serverFnFailure(
+            ctx,
+            resolved.error,
+            resolved.error.message || "Failed to resolve the material request"
+          )
+        : ctx.error(
+            "internal",
+            "Failed to resolve the material request",
+            resolved.error
+          );
     }
-    return { materialRequestId };
+    return { materialRequestId: input.materialRequestId };
   }
 });
 

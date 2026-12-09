@@ -1235,6 +1235,7 @@ function StationLine({
       {row.materialRequestId && (
         <ResolveMaterialRequestButton
           materialRequestId={row.materialRequestId}
+          hasItem={!!row.itemId}
         />
       )}
     </li>
