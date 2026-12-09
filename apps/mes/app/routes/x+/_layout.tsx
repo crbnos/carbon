@@ -82,6 +82,7 @@ import {
 } from "react-router";
 import { AppSidebar } from "#/components";
 import { ConsolePill } from "#/components/ConsolePill";
+import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
 import { PinInOverlay } from "#/components/PinInOverlay";
 import RealtimeDataProvider from "#/components/RealtimeDataProvider";
@@ -98,7 +99,8 @@ import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service"
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
   getActiveJobCount,
-  getLocationsByCompany
+  getLocationsByCompany,
+  hasOwnRunningTimer
 } from "#/services/operations.service";
 import { getOpenClockEntry } from "#/services/people.service";
 import { getOpenServiceJobsCount } from "#/services/service.service";
@@ -202,10 +204,30 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes"
       )
       .eq("id", companyId)
-      .single(),
+      .single()
+      .then(async (settings) => ({
+        ...settings,
+        // Read only when the idle check is on: whether the operator's own
+        // Setup or Labor time runs anywhere, which the shell's idle check
+        // watches on every page.
+        idleTimerRunning: settings.data?.operationIdleTimeoutMinutes
+          ? // A failed read must not take down the shell: this screen
+            // skips the question, and the server sweep still ends the time.
+            await hasOwnRunningTimer(client, {
+              companyId,
+              employeeId: effectiveUserId
+            }).catch((error) => {
+              log.error("Failed to read the operator's running timer", {
+                companyId,
+                error
+              });
+              return false;
+            })
+          : false
+      })),
     getOpenClockEntry(client, effectiveUserId, companyId),
     // Get employees at current location for console mode pin-in filtering
     consoleMode && locationId
@@ -337,6 +359,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     printerRoutes: printerRoutes.data ?? [],
     timeCardEnabled,
     useMetric: companySettings.data?.useMetric ?? false,
+    // The idle check (`IdleTimerCheck`): minutes without input before the
+    // screen asks whether the operator is still working; null when it is off.
+    idleCheck: {
+      timeoutMinutes: companySettings.data?.operationIdleTimeoutMinutes ?? null,
+      running: companySettings.idleTimerRunning
+    },
     user: user.data,
     itarCertification,
     // Server-decided, never client-inferred — same reason as the ITAR gate.
@@ -383,7 +411,8 @@ export default function AuthenticatedRoute() {
     user,
     itarCertification,
     mfaEnrollmentRequired,
-    sessionTimeout
+    sessionTimeout,
+    idleCheck
   } = loaderData;
   // During render, not in an effect: the first child reads it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
@@ -716,6 +745,7 @@ export default function AuthenticatedRoute() {
                       </Suspense>
                     )}
                     {scanPending && <ScanPendingOverlay />}
+                    <IdleTimerCheck {...idleCheck} />
                     {consoleMode && !pinnedInUser && (
                       <PinInOverlay
                         companyId={company.companyId!}

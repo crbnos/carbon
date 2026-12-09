@@ -477,6 +477,9 @@ msgstr "AQL"
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · 检验水平 {level} · {severity}"
 
+msgid "Are you still working?"
+msgstr ""
+
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "您确定要删除此通行密钥吗?删除后您将无法使用它登录。"
 
@@ -2197,6 +2200,9 @@ msgstr "无工作中心被阻塞"
 msgid "No work centers exist"
 msgstr "无工作中心"
 
+msgid "No, stop my timer"
+msgstr ""
+
 msgid "Non-nettable"
 msgstr "不计入MRP"
 
@@ -3631,6 +3637,9 @@ msgstr "这些物料仍有原材料需要拣货。现在完成将标记列表为
 msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
 
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr ""
+
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "此信息将对所有用户可见，请谨慎分享。"
 
@@ -4034,6 +4043,9 @@ msgstr "写备注…"
 msgid "Yes"
 msgstr "是"
 
+msgid "Yes, I'm still working"
+msgstr ""
+
 msgid "You can still start this operation."
 msgstr "您仍然可以开始此工序。"
 
@@ -4076,3 +4088,6 @@ msgstr "您的签名"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "您的会话因不活跃而被锁定。"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr ""

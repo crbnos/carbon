@@ -101,6 +101,7 @@ import {
   cleanupFunction,
   dispatchFunction,
   generateMaintenanceForScheduleFunction,
+  idleTimersFunction,
   markScheduleStaleFunction,
   mrpFunction,
   mrpRequestedFunction,
@@ -223,6 +224,7 @@ export const functions = [
     : []),
   workflowRunRetentionFunction,
   timesheetMissingTimeFunction,
+  idleTimersFunction,
   revenueRecognitionProposalFunction,
   recurringBillingFunction,
   // Integrations

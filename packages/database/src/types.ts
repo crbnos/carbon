@@ -8773,6 +8773,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup: string[] | null;
           materialGeneratedIds: boolean;
           mrpRunTime: string | null;
+          operationIdleTimeoutMinutes: number | null;
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
           pickMadePartsOnRelease: boolean;
@@ -8882,6 +8883,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
@@ -8990,6 +8992,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
@@ -48650,6 +48653,24 @@ export type Database = {
             referencedColumns: ["userId"];
           }
         ];
+      };
+      operatorActivity: {
+        Row: {
+          companyId: string;
+          employeeId: string;
+          lastActiveAt: string;
+        };
+        Insert: {
+          companyId: string;
+          employeeId: string;
+          lastActiveAt?: string;
+        };
+        Update: {
+          companyId?: string;
+          employeeId?: string;
+          lastActiveAt?: string;
+        };
+        Relationships: [];
       };
       opportunity: {
         Row: {

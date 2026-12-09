@@ -2442,6 +2442,9 @@ msgstr "Ein Arbeitsplanschritt eines freigegebenen Fertigungsauftrags, die eigen
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "Ein Durchlauf startet, wenn eine Periode gesperrt wird, oder mit Periode ausführen. Jeder Durchlauf berechnet die tatsächlichen Sätze, belastet die Projekte und rechnet die Gemeinkosten in Cost-Plus-Positionen ab."
 
+msgid "A running timer runs until the operator stops it."
+msgstr ""
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "Ein Verkaufsdokument, das einen Kunden für Dienstleistungen gemäß einer Vereinbarung fakturiert: Einmalgebühren und wiederkehrende Gebühren, fakturiert nach einem geplanten Terminplan von seiner Bestätigung bis zu seinem Ende oder seiner Stornierung."
 
@@ -3795,6 +3798,21 @@ msgstr "Nach"
 
 msgid "After (calculation method)"
 msgstr "Nach (Berechnungsmethode)"
+
+msgid "After 1 hour"
+msgstr ""
+
+msgid "After 10 minutes"
+msgstr ""
+
+msgid "After 15 minutes"
+msgstr ""
+
+msgid "After 30 minutes"
+msgstr ""
+
+msgid "After 5 minutes"
+msgstr ""
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "Sobald die Qualitätssicherung eine Einheit freigibt, öffnen Sie den Fertigungsauftrag erneut, um sie einzubuchen."
@@ -5312,6 +5330,9 @@ msgstr "Aufsteigend"
 #. placeholder {1}: copy.noun
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "Bitten Sie einen Admin mit {0}-Berechtigung, den ersten {1} hinzuzufügen."
+
+msgid "Ask whether the operator is still working after"
+msgstr ""
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "Fragt die Abschreibung, was ein neuer Lauf für diesen Zeitraum jetzt abschreiben würde, und prüft auf Entwurfläufe, die in diesem Zeitraum enden. Erstellen Sie den Lauf und buchen Sie ihn, damit der Zeitraum seine Abschreibungsaufwand und kumulierte Abschreibung hat. Überspringen Sie mit einem Grund, wenn die Abschreibung in diesem Zeitraum nicht zutrifft."
@@ -15754,6 +15775,18 @@ msgstr "Identitätsanbieter (IdP)"
 
 msgid "Idle"
 msgstr "Leerlauf"
+
+msgid "Idle check disabled"
+msgstr ""
+
+msgid "Idle check enabled"
+msgstr ""
+
+msgid "Idle timers are stopped"
+msgstr ""
+
+msgid "Idle timers keep running"
+msgstr ""
 
 msgid "IdP Metadata URL"
 msgstr "IdP-Metadaten-URL"
@@ -36522,6 +36555,9 @@ msgstr "Wann der Empfangsort die Ankunft des Bestandes erwartet; treibt die MRP-
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "Wann das Mietverhältnis beginnt und ob es ein Ende hat."
+
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr ""
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "Wann sich der Lieferant zur Lieferung verpflichtet hat; Planung nutzt dieses Datum für die Eingangslagerprognose."

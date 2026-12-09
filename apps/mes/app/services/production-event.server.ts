@@ -15,6 +15,7 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import {
   autoStartOperationTimer,
+  endIdleOperationTimers,
   endOperationTimer,
   startOperationTimer,
   type TimerDeps,
@@ -22,6 +23,7 @@ import {
 } from "@carbon/lib/production/timer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
+import { z } from "zod";
 import { productionEventValidator } from "#/services/models";
 import { postEndedProductionEvents } from "#/services/operations.service";
 import type { assignSerialNumberOnFirstTouch } from "#/services/serial-number.server";
@@ -78,6 +80,46 @@ export async function autoStartTimerAction(
       request,
       success(`Started ${started.type.toLowerCase()} automatically`)
     )
+  );
+}
+
+const idleStopValidator = z.object({
+  idleSeconds: z.coerce.number().int().min(0)
+});
+
+/**
+ * The operator did not answer "Are you still working?" (`IdleTimerCheck`):
+ * end their own Setup and Labor time from their last input
+ * (`endIdleOperationTimers`).
+ */
+export async function idleStopTimerAction(
+  deps: ProductionEventDeps,
+  {
+    request,
+    companyId,
+    userId
+  }: { request: Request; companyId: string; userId: string }
+) {
+  const parsed = idleStopValidator.safeParse(
+    Object.fromEntries(await request.formData())
+  );
+  if (!parsed.success) {
+    return data({ ended: 0 }, { status: 400 });
+  }
+  const ended = await endIdleOperationTimers(
+    timerDeps(deps, { companyId, userId }),
+    { companyId, userId, idleSeconds: parsed.data.idleSeconds }
+  );
+  if (!ended.ok) {
+    return data(
+      { ended: 0 },
+      await flash(request, error(ended.cause ?? null, ended.message))
+    );
+  }
+  if (ended.endedEventIds.length === 0) return data({ ended: 0 });
+  return data(
+    { ended: ended.endedEventIds.length },
+    await flash(request, success("Your timer was stopped while you were away"))
   );
 }
 

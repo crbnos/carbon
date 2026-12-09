@@ -1160,6 +1160,26 @@ export async function getActiveJobCount(
   });
 }
 
+/**
+ * Whether the operator's own Setup or Labor time runs on any operation. A
+ * failed read throws, so the caller decides; it is never read as "none".
+ */
+export async function hasOwnRunningTimer(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; employeeId: string }
+) {
+  const open = await client
+    .from("productionEvent")
+    .select("id")
+    .eq("employeeId", args.employeeId)
+    .eq("companyId", args.companyId)
+    .is("endTime", null)
+    .in("type", ["Setup", "Labor"])
+    .limit(1);
+  if (open.error) throw open.error;
+  return open.data.length > 0;
+}
+
 export async function getCustomers(
   client: SupabaseClient<Database>,
   companyId: string,
