@@ -34741,27 +34741,44 @@ export async function issueMaterial(
               .onRef("item.id", "=", "materialRequest.itemId")
               .onRef("item.companyId", "=", "materialRequest.companyId")
           )
+          // The line a delivery issues to: only while it still takes this
+          // part from stock. A line since changed to another part, or made
+          // to order, gets it as an unplanned part, so the draw is the part
+          // the bin was checked for.
+          .leftJoin("jobMaterial", (join) =>
+            join
+              .onRef("jobMaterial.id", "=", "materialRequest.jobMaterialId")
+              .onRef("jobMaterial.companyId", "=", "materialRequest.companyId")
+              .onRef("jobMaterial.itemId", "=", "materialRequest.itemId")
+              .on("jobMaterial.methodType", "<>", "Make to Order")
+          )
           .where("materialRequest.id", "=", materialRequestId)
           .where("materialRequest.companyId", "=", companyId)
           .select([
             "materialRequest.status",
             "materialRequest.itemId",
             "materialRequest.jobOperationId",
-            "materialRequest.jobMaterialId",
+            "jobMaterial.id as issueToMaterialId",
             "item.itemTrackingType"
           ])
           .forUpdate("materialRequest")
           .executeTakeFirst();
         if (!request) throw new NotFoundError("Material request not found");
-        // `from(to)` admits `to` itself; a delivery starts only from Open, so a
-        // second copy posts nothing.
-        const resolvable = materialRequestStatus.from("Resolved", ["Open"]);
-        if (!resolvable.includes(request.status)) {
+        // A second copy of a delivery posts nothing. A request the floor
+        // dismissed or cancelled is refused: nothing was delivered.
+        if (request.status === "Resolved") {
           return {
             success: true,
             alreadyResolved: true,
-            message: "This request is no longer open"
+            message: "This request is already resolved"
           };
+        }
+        // `from(to)` admits `to` itself; a delivery starts only from Open.
+        const resolvable = materialRequestStatus.from("Resolved", ["Open"]);
+        if (!resolvable.includes(request.status)) {
+          throw new MoveRefusedError(
+            materialRequestStatus.refusal(request.status, "Resolved")
+          );
         }
 
         if (posting) {
@@ -34771,7 +34788,12 @@ export async function issueMaterial(
             );
           }
           // A serial or batch goes into a unit the operator is building, so
-          // the operator scans it in.
+          // the operator scans it in. A non-inventory part has no bin stock.
+          if (request.itemTrackingType === "Non-Inventory") {
+            throw new InvalidInputError(
+              "This part is not kept in stock, so it is not delivered from a bin"
+            );
+          }
           if (request.itemTrackingType !== "Inventory") {
             throw new InvalidInputError(
               "Scan serial and batch parts in at the station"
@@ -34792,7 +34814,7 @@ export async function issueMaterial(
             userId,
             itemId: request.itemId!,
             quantity,
-            materialId: request.jobMaterialId,
+            materialId: request.issueToMaterialId,
             adjustmentType: "Negative Adjmt.",
             fromStorageUnitId: storageUnitId,
             ...posting
@@ -35018,6 +35040,8 @@ export async function issueMaterial(
         };
         // Replacements for the water spider, one request per material line
         // and part.
+        const requestKey = (jobMaterialId: string | null, itemId: string) =>
+          `${jobMaterialId ?? ""}:${itemId}`;
         const toRequest = new Map<
           string,
           {
@@ -35203,8 +35227,8 @@ export async function issueMaterial(
               line.entity || materialById.get(line.materialId)?.isKit
                 ? null
                 : line.materialId;
-            const requestKey = `${jobMaterialId ?? ""}:${itemId}`;
-            const pending = toRequest.get(requestKey) ?? {
+            const key = requestKey(jobMaterialId, itemId);
+            const pending = toRequest.get(key) ?? {
               itemId,
               jobMaterialId,
               quantity: 0,
@@ -35212,31 +35236,47 @@ export async function issueMaterial(
             };
             pending.quantity = round(pending.quantity + quantity);
             pending.scrapIds.push(scrap.id);
-            toRequest.set(requestKey, pending);
+            toRequest.set(key, pending);
           }
         }
 
-        for (const pending of toRequest.values()) {
-          const request = await trx
+        if (toRequest.size > 0) {
+          const requests = await trx
             .insertInto("materialRequest")
-            .values({
-              companyId,
-              // The station's line feed, as createMaterialRequest files it.
-              locationId: operation.requestLocationId,
-              workCenterId: operation.workCenterId,
-              jobOperationId,
-              itemId: pending.itemId,
-              jobMaterialId: pending.jobMaterialId,
-              quantity: pending.quantity,
-              note: "To replace scrap",
-              createdBy: userId
-            })
-            .returning(["id"])
-            .executeTakeFirstOrThrow();
+            .values(
+              [...toRequest.values()].map((pending) => ({
+                companyId,
+                // The station's line feed, as createMaterialRequest files it.
+                locationId: operation.requestLocationId,
+                workCenterId: operation.workCenterId,
+                jobOperationId,
+                itemId: pending.itemId,
+                jobMaterialId: pending.jobMaterialId,
+                quantity: pending.quantity,
+                note: "To replace scrap",
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "jobMaterialId", "itemId"])
+            .execute();
+          // Each scrap points at the request that replaces it.
+          const links = requests.flatMap((request) =>
+            toRequest
+              .get(requestKey(request.jobMaterialId, request.itemId!))!
+              .scrapIds.map(
+                (scrapId) => sql`WHEN ${scrapId} THEN ${request.id}`
+              )
+          );
           await trx
             .updateTable("jobMaterialScrap")
-            .set({ materialRequestId: request.id })
-            .where("id", "in", pending.scrapIds)
+            .set({
+              materialRequestId: sql<string>`CASE "id" ${sql.join(links, sql` `)} END`
+            })
+            .where(
+              "id",
+              "in",
+              [...toRequest.values()].flatMap((pending) => pending.scrapIds)
+            )
             .where("companyId", "=", companyId)
             .execute();
         }

@@ -3803,8 +3803,8 @@ msgstr "Bu parça stoktan hurdaya ayrılacak. Gerekliliği açık kalacak, böyl
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Bu, iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
 
-msgid "This request is already resolved."
-msgstr "Bu talep zaten çözüldü."
+msgid "This request is no longer open."
+msgstr "Bu talep artık açık değil."
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"

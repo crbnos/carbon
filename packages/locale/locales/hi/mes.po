@@ -3803,8 +3803,8 @@ msgstr "यह हिस्सा स्टॉक से स्क्रैप �
 msgid "This posts the job's time. The job can no longer change."
 msgstr "यह जॉब के समय को पोस्ट करता है। जॉब अब बदल नहीं सकता।"
 
-msgid "This request is already resolved."
-msgstr "यह अनुरोध पहले ही निपटाया जा चुका है।"
+msgid "This request is no longer open."
+msgstr "यह अनुरोध अब खुला नहीं है।"
 
 msgid "This sample was removed"
 msgstr "यह नमूना हटा दिया गया था"

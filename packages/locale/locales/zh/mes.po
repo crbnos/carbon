@@ -3803,8 +3803,8 @@ msgstr "此零件将从库存报废。其要求保持未结，以便您可以领
 msgid "This posts the job's time. The job can no longer change."
 msgstr "这将过账工单的时间。工单不再能更改。"
 
-msgid "This request is already resolved."
-msgstr "该申请已处理。"
+msgid "This request is no longer open."
+msgstr "该请求已不再是未结状态。"
 
 msgid "This sample was removed"
 msgstr "此样本已被删除"

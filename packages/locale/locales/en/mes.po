@@ -3803,8 +3803,8 @@ msgstr "This part will be scrapped from stock. Its requirement stays open so you
 msgid "This posts the job's time. The job can no longer change."
 msgstr "This posts the job's time. The job can no longer change."
 
-msgid "This request is already resolved."
-msgstr "This request is already resolved."
+msgid "This request is no longer open."
+msgstr "This request is no longer open."
 
 msgid "This sample was removed"
 msgstr "This sample was removed"

@@ -113,8 +113,9 @@ export const issueInput = z.discriminatedUnion("type", [
   // A line feeder delivers a material request: an untracked part is issued
   // from `storageUnitId` to the request's operation, and the request
   // resolves, in one transaction. A request already resolved posts nothing,
-  // so a retry is safe. A note-only or tracked request resolves with no
-  // stock: the operator scans a serial or batch in at the station.
+  // so a retry is safe; one dismissed or cancelled is refused. A note-only or
+  // tracked request resolves with no stock: the operator scans a serial or
+  // batch in at the station.
   z.object({
     type: z.literal("resolveMaterialRequest"),
     materialRequestId: z.string(),

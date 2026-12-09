@@ -3803,8 +3803,8 @@ msgstr "Ta część będzie skierowana do braku ze zapasów. Jej wymaganie pozos
 msgid "This posts the job's time. The job can no longer change."
 msgstr "To zaksięguje czas zlecenia. Zlecenie nie może się już zmienić."
 
-msgid "This request is already resolved."
-msgstr "To żądanie zostało już rozpatrzone."
+msgid "This request is no longer open."
+msgstr "To zapotrzebowanie nie jest już otwarte."
 
 msgid "This sample was removed"
 msgstr "Ta próbka została usunięta"

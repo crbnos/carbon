@@ -163,6 +163,9 @@ export async function cancelMaterialRequest(
   );
 }
 
+/** The refusal for a request that is not there, or not the caller's. */
+export const MATERIAL_REQUEST_NOT_FOUND = "Material request not found";
+
 /** Nothing changed: says where the request went, or that it is not there. */
 async function explainRefusal(
   client: SupabaseClient<Database>,
@@ -181,6 +184,6 @@ async function explainRefusal(
     data: null,
     error: current.data
       ? materialRequestStatus.refusal(current.data.status, to)
-      : "Material request not found"
+      : MATERIAL_REQUEST_NOT_FOUND
   };
 }

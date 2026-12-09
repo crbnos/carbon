@@ -3803,8 +3803,8 @@ msgstr "Dieses Teil wird als Ausschuss aus dem Bestand verbucht. Seine Anforderu
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Dies bucht die Zeit des Fertigungsauftrags. Der Fertigungsauftrag kann sich nicht mehr ändern."
 
-msgid "This request is already resolved."
-msgstr "Diese Anforderung ist bereits erledigt."
+msgid "This request is no longer open."
+msgstr "Diese Anforderung ist nicht mehr offen."
 
 msgid "This sample was removed"
 msgstr "Diese Probe wurde entfernt"

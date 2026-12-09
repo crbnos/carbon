@@ -251,6 +251,11 @@ function DeliverBody({
     requested: request?.quantity ?? null
   });
   const quantity = typedQuantity ?? suggested;
+  // A quantity typed for one bin may be more than the next one holds.
+  const chooseBin = (storageUnitId: string) => {
+    setChosenBinId(storageUnitId);
+    setTypedQuantity(null);
+  };
 
   useKeyboardWedge({
     active: isOpen && !isTracked && !isAddingStock && bins.length > 0,
@@ -258,7 +263,7 @@ function DeliverBody({
     test: (input) => matchScannedBin(bins, input) !== null,
     callback: (input) => {
       const scanned = matchScannedBin(bins, input);
-      if (scanned) setChosenBinId(scanned.storageUnitId);
+      if (scanned) chooseBin(scanned.storageUnitId);
     },
     onUnrecognized: () => toast.error(t`That bin does not hold this part`)
   });
@@ -314,7 +319,7 @@ function DeliverBody({
             </p>
           ) : !request ? (
             <p className="text-sm text-muted-foreground">
-              <Trans>This request is already resolved.</Trans>
+              <Trans>This request is no longer open.</Trans>
             </p>
           ) : bins.length === 0 ? (
             <p className="text-sm text-destructive">
@@ -336,7 +341,7 @@ function DeliverBody({
                     role="radio"
                     aria-checked={isSelected}
                     disabled={isTracked}
-                    onClick={() => setChosenBinId(option.storageUnitId)}
+                    onClick={() => chooseBin(option.storageUnitId)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-lg border p-3 text-left",
                       isSelected ? "border-primary bg-accent" : "border-border"
@@ -399,8 +404,7 @@ function DeliverBody({
                 requested={request.quantity ?? null}
                 onAdded={(storageUnitId) => {
                   setIsAddingStock(false);
-                  setChosenBinId(storageUnitId);
-                  setTypedQuantity(null);
+                  chooseBin(storageUnitId);
                 }}
                 onCancel={() => setIsAddingStock(false)}
               />

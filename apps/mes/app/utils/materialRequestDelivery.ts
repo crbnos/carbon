@@ -8,8 +8,9 @@ type Bin = { storageUnitId: string; storageUnitName: string; quantity: number };
 
 /**
  * The bin a scan names, among the bins that hold the requested part: by id,
- * or by its name as a bin label prints it (case and spaces ignored). A scan
- * of any other bin matches none, so the feeder cannot pick the wrong one.
+ * or by its name as a bin label prints it (case and surrounding spaces
+ * ignored). A scan of any other bin matches none, so the feeder cannot pick
+ * the wrong one.
  */
 export function matchScannedBin<B extends Bin>(
   bins: readonly B[],

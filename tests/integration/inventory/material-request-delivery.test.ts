@@ -30,11 +30,26 @@ describe("material request delivery", () => {
   let f: Company;
   let shelfId: string;
   let reasonId: string;
+  let boltId: string;
 
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
     shelfId = `${f.prefix}-shelf`;
+    boltId = `${f.prefix}-bolt`;
     await seed(f, async (trx) => {
+      await trx
+        .insertInto("item")
+        .values({
+          id: boltId,
+          readableId: `${f.prefix}-BOLT`,
+          name: "Bolt",
+          type: "Part",
+          itemTrackingType: "Inventory",
+          replenishmentSystem: "Buy",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
       await trx
         .insertInto("storageUnit")
         .values({
@@ -285,9 +300,10 @@ describe("material request delivery", () => {
       dismissedReason: "Duplicate"
     });
 
-    expect((await deliver(requestId)).data).toMatchObject({
-      alreadyResolved: true
-    });
+    expect((await deliver(requestId, shelfId, 2)).error?.message).toBe(
+      "A Dismissed material request is final: it cannot move to Resolved."
+    );
+    expect(await onShelf()).toBe(before);
   });
   test("only its requester cancels a request, once, and it is not delivered after", async ({
     client
@@ -323,8 +339,33 @@ describe("material request delivery", () => {
       updatedBy: USER
     });
 
-    expect((await deliver(requestId)).data).toMatchObject({
-      alreadyResolved: true
-    });
+    expect((await deliver(requestId, shelfId, 2)).error?.message).toBe(
+      "A Cancelled material request is final: it cannot move to Resolved."
+    );
+    expect(await onShelf()).toBe(before);
   });
+
+  // The bin is checked for the part asked for, so the draw must be that part.
+  test.for([
+    ["is made to order", () => ({ methodType: "Make to Order" as const })],
+    ["now names another part", () => ({ itemId: boltId })]
+  ] as const)(
+    "a request whose job line %s is delivered as an unplanned part from the bin",
+    async ([line, change]) => {
+      const job = await issuedJob(line.replaceAll(" ", "-"));
+      const requestId = await scrapTwo(job);
+      await f.db
+        .updateTable("jobMaterial")
+        .set(change())
+        .where("id", "=", job.materialId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+      const before = await onShelf();
+
+      expect((await deliver(requestId, shelfId, 2)).error).toBeNull();
+
+      expect(await onShelf()).toBe(before - 2);
+      expect(await issued(job.materialId)).toBe(3);
+    }
+  );
 });

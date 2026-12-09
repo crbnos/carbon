@@ -1062,10 +1062,11 @@ export const manifest = {
   }),
   // Any employee raises a "Need material" request, as its author: the insert
   // requires createdBy to be the caller, so a request cannot be filed in
-  // another user's name (and give that user the author's resolve right). A
-  // line feeder (Picking Lists Edit) or its author resolves it. USING is also
-  // the CHECK, so an update never moves a row to another company, nor points
-  // it at another company's operation or item.
+  // another user's name (and give that user the author's cancel right). A
+  // line feeder (Picking Lists Edit) resolves or dismisses it; its author
+  // updates it only to cancel it (`cancelMaterialRequest`). USING is also the
+  // CHECK, so an update never moves a row to another company, nor points it
+  // at another company's operation or item.
   materialRequest: company({
     read: "employee",
     create: and(

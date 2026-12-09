@@ -3803,8 +3803,8 @@ msgstr "Эта часть будет списана со склада. Её тр
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Это проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
 
-msgid "This request is already resolved."
-msgstr "Этот запрос уже решён."
+msgid "This request is no longer open."
+msgstr "Эта заявка больше не открыта."
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"

@@ -3803,8 +3803,8 @@ msgstr "Esta pieza será descartada del inventario. Su requisito permanece abier
 msgid "This posts the job's time. The job can no longer change."
 msgstr "Esto contabiliza el tiempo de la orden de trabajo. La orden de trabajo ya no puede cambiar."
 
-msgid "This request is already resolved."
-msgstr "Esta solicitud ya está resuelta."
+msgid "This request is no longer open."
+msgstr "Esta solicitud ya no está abierta."
 
 msgid "This sample was removed"
 msgstr "Esta muestra se eliminó"

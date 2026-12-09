@@ -4182,6 +4182,9 @@ export const dismissMaterialRequest = defineServiceFn({
         reason
       }
     );
+    if (dismissed.error === materialRequests.MATERIAL_REQUEST_NOT_FOUND) {
+      return ctx.error("notFound", dismissed.error);
+    }
     if (dismissed.error || !dismissed.data) {
       return ctx.error(
         "rule",
@@ -4201,8 +4204,8 @@ export const dismissMaterialRequest = defineServiceFn({
  * transaction; a bin that holds less is refused. Without them, closes the
  * request and moves no stock: for a note-only request, a serial or batch part
  * the operator scans in at the station, or a part brought from elsewhere. A
- * request already resolved posts nothing. The MES line feeder delivers
- * through the same posting.
+ * request already resolved posts nothing; one dismissed or cancelled is
+ * refused. The MES line feeder delivers through the same posting.
  *
  * @param materialRequestId - The request to resolve.
  * @param storageUnitId - The bin to deliver an untracked part from; omit to close without delivering.
