@@ -2483,6 +2483,10 @@ export function AssemblyView({
                 value={operation.jobDeadlineType ?? "—"}
               />
               {dateRows}
+              {/* One unit has no unit list, whose footer prints the labels. */}
+              {!isMultiQuantity && printAllLabels ? (
+                <div className="mt-1.5 flex flex-col">{printAllLabels}</div>
+              ) : null}
             </div>
           )}
         </aside>
