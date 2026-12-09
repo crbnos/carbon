@@ -429,6 +429,12 @@ export type BomLineSpec = {
   operation?: number;
 };
 
+/**
+ * A work instruction's paragraphs. A `{ item }` is the readableId of a part
+ * the operator can open from the text, written as an `@` mention.
+ */
+export type WorkInstructionSpec = (string | { item: string })[][];
+
 export type BopOperationSpec = {
   /** key into ctx.refs.processes */
   process: string;
@@ -447,6 +453,8 @@ export type BopOperationSpec = {
   operationUnitCost?: number;
   /** key into ctx.refs.misc, e.g. "procedure:TVAC Qualification Test" */
   procedure?: string;
+  /** Ignored when `procedure` is set: a job copies the procedure instead. */
+  workInstruction?: WorkInstructionSpec;
   tools?: { tool: string; quantity: number }[];
   parameters?: { key: string; value: string }[];
   /** Required on (and only on) an "Inspection" operation. */
