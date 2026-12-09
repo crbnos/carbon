@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261209160104",
+  "schemaVersion": "20261209200831",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-09T16:39:57.427Z",
+  "exportedAt": "2026-12-09T20:11:01.560Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -3240,7 +3240,8 @@
         "tags",
         "version",
         "status",
-        "changeOrderId"
+        "changeOrderId",
+        "revision"
       ]
     },
     {
@@ -3278,6 +3279,24 @@
         "returnTo",
         "maxAttempts",
         "order",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "methodVersionSnapshot",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "makeMethodId",
+        "itemId",
+        "version",
+        "revision",
+        "contentHash",
+        "snapshot",
         "createdBy",
         "createdAt",
         "updatedBy",
@@ -4144,7 +4163,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
@@ -4200,7 +4220,8 @@
         "updatedAt",
         "size",
         "annotations",
-        "modelUploadId"
+        "modelUploadId",
+        "lineageId"
       ]
     },
     {
@@ -4215,7 +4236,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
@@ -6052,13 +6074,30 @@
         "kit",
         "storageUnitIds",
         "sourcingType",
-        "methodCorrectionId"
+        "methodCorrectionId",
+        "lineageId"
       ]
     },
     {
       "name": "methodMaterialStep",
       "rows": 0,
       "columns": ["methodMaterialId", "methodOperationStepId", "quantity"]
+    },
+    {
+      "name": "methodMaterialUse",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "kitMaterialId",
+        "itemId",
+        "methodOperationStepId",
+        "quantity",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "methodOperation",
@@ -6093,7 +6132,8 @@
         "operationUnitCost",
         "assemblyInstructionId",
         "inspectionDocumentId",
-        "methodCorrectionId"
+        "methodCorrectionId",
+        "lineageId"
       ]
     },
     {
@@ -6108,7 +6148,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
@@ -6133,7 +6174,8 @@
         "updatedBy",
         "description",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "lineageId"
       ]
     },
     {
@@ -6152,7 +6194,8 @@
         "updatedAt",
         "size",
         "annotations",
-        "modelUploadId"
+        "modelUploadId",
+        "lineageId"
       ]
     },
     {
@@ -6167,7 +6210,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
@@ -6235,7 +6279,8 @@
         "nonConformanceActionId",
         "nonConformanceInvestigationId",
         "assemblyInstructionStepId",
-        "photoCaptures"
+        "photoCaptures",
+        "lineageId"
       ]
     },
     {
@@ -6258,6 +6303,22 @@
       "name": "jobMaterialStep",
       "rows": 0,
       "columns": ["jobMaterialId", "jobOperationStepId", "quantity"]
+    },
+    {
+      "name": "jobMaterialUse",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "kitMaterialId",
+        "itemId",
+        "jobOperationStepId",
+        "quantity",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "nonConformancePurchaseReturnOrderLine",
@@ -7111,7 +7172,9 @@
         "requiresSerialTracking",
         "requiresBatchTracking",
         "version",
-        "itemScrapPercentage"
+        "itemScrapPercentage",
+        "revision",
+        "sourceSnapshotId"
       ]
     },
     {
@@ -7146,7 +7209,8 @@
         "kit",
         "itemScrapPercentage",
         "substitutedFromItemId",
-        "substitutionFactor"
+        "substitutionFactor",
+        "lineageId"
       ]
     },
     {
@@ -7202,7 +7266,8 @@
         "readyAt",
         "inspectionDocumentId",
         "projectedCompletionAt",
-        "jobOperationBatchId"
+        "jobOperationBatchId",
+        "lineageId"
       ]
     },
     {
@@ -7337,6 +7402,45 @@
         "fromStorageUnitId",
         "replenishmentLevel",
         "kanbanId"
+      ]
+    },
+    {
+      "name": "methodDraft",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "userId",
+        "makeMethodId",
+        "quoteMakeMethodId",
+        "jobMakeMethodId",
+        "baseRevision",
+        "changes",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "methodRevision",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "makeMethodId",
+        "quoteMakeMethodId",
+        "jobMakeMethodId",
+        "revision",
+        "baseRevision",
+        "source",
+        "message",
+        "changes",
+        "fromSnapshotId",
+        "toSnapshotId",
+        "exceptions",
+        "idempotencyKey",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -7979,7 +8083,9 @@
         "updatedBy",
         "customFields",
         "tags",
-        "version"
+        "version",
+        "revision",
+        "sourceSnapshotId"
       ]
     },
     {
@@ -8009,13 +8115,30 @@
         "tags",
         "kit",
         "storageUnitId",
-        "unitCostSource"
+        "unitCostSource",
+        "lineageId"
       ]
     },
     {
       "name": "quoteMaterialStep",
       "rows": 0,
       "columns": ["quoteMaterialId", "quoteOperationStepId", "quantity"]
+    },
+    {
+      "name": "quoteMaterialUse",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "kitMaterialId",
+        "itemId",
+        "quoteOperationStepId",
+        "quantity",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     },
     {
       "name": "quoteOperation",
@@ -8054,7 +8177,8 @@
         "tags",
         "procedureId",
         "assemblyInstructionId",
-        "inspectionDocumentId"
+        "inspectionDocumentId",
+        "lineageId"
       ]
     },
     {
@@ -8069,7 +8193,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
@@ -8093,7 +8218,8 @@
         "updatedAt",
         "updatedBy",
         "description",
-        "photoCaptures"
+        "photoCaptures",
+        "lineageId"
       ]
     },
     {
@@ -8112,7 +8238,8 @@
         "updatedAt",
         "size",
         "annotations",
-        "modelUploadId"
+        "modelUploadId",
+        "lineageId"
       ]
     },
     {
@@ -8127,7 +8254,8 @@
         "createdAt",
         "createdBy",
         "updatedAt",
-        "updatedBy"
+        "updatedBy",
+        "lineageId"
       ]
     },
     {
