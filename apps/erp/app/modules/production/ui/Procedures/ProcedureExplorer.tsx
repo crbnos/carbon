@@ -47,6 +47,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import { parseInspectionSpec } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
 import { Reorder, useDragControls } from "motion/react";
@@ -67,6 +68,7 @@ import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
 import { Empty } from "~/components";
 import { UnitOfMeasure } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { MeasurementLimits } from "~/components/MeasurementLimits";
@@ -138,7 +140,9 @@ export default function ProcedureExplorer() {
       ? (selectedAttribute?.maxValue ?? undefined)
       : 0,
     listValues: selectedAttribute?.listValues ?? [],
-    photoCaptures: selectedAttribute?.photoCaptures ?? null
+    photoCaptures: selectedAttribute?.photoCaptures ?? null,
+    inspectionSpec: parseInspectionSpec(selectedAttribute?.inspectionSpec),
+    key: selectedAttribute?.key ?? null
   };
 
   const procedureParameterInitialValues = {
@@ -904,12 +908,19 @@ function ProcedureStepFormBody({
             <ArrayInput name="listValues" label={t`List Options`} isRequired />
           )}
           {type === "Inspection" && (
-            <PhotoCaptures
-              name="photoCaptures"
-              defaultValue={initialValues.photoCaptures}
-              companyId={company.id}
-              isDisabled={isDisabled}
-            />
+            <>
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={initialValues.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
+              />
+              <InspectionResultSpec
+                defaultSpec={initialValues.inspectionSpec}
+                defaultKey={initialValues.key}
+                isDisabled={isDisabled}
+              />
+            </>
           )}
         </VStack>
       </DrawerBody>

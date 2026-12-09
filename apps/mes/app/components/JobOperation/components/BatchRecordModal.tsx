@@ -22,6 +22,7 @@ import {
   toastError
 } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import { parsePhotoCaptures } from "@carbon/utils/photo-captures";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -135,10 +136,12 @@ function BatchRecordBody({
   });
   const kind = kindOf(step.type);
   const ticked = kind === "tick" || kind === "file";
-  // The batch view takes a single photo; named photos are taken in each job.
-  const photosPerJob =
+  // The batch view takes a single photo and one pass/fail: named photos, and
+  // the per-position results of a result step, are recorded in each job.
+  const recordPerJob =
     step.type === "Inspection" &&
-    parsePhotoCaptures(step.photoCaptures).items.length > 0;
+    (parsePhotoCaptures(step.photoCaptures).items.length > 0 ||
+      recordsResults(step.inspectionSpec));
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(members.map((m) => [m.stepId, initialValue(kind, m)]))
@@ -332,7 +335,7 @@ function BatchRecordBody({
         </ModalDescription>
       </ModalHeader>
       <ModalBody>
-        {photosPerJob && (
+        {recordPerJob && (
           <Alert variant="warning" className="mb-4">
             <LuTriangleAlert />
             <AlertTitle>
@@ -445,7 +448,7 @@ function BatchRecordBody({
           rightIcon={<LuCircleCheck />}
           isLoading={busy}
           isDisabled={
-            photosPerJob ||
+            recordPerJob ||
             busy ||
             changed.length === 0 ||
             (kind === "file" && !file)

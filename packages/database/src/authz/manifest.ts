@@ -896,6 +896,13 @@ export const manifest = {
   jobOperationStep: company({ read: "employee" }),
   jobOperationStepRecord: company({ read: "employee", create: "employee" }),
   jobOperationStepRecordFile: company({ read: "employee", create: "employee" }),
+  // Written by the inspection result service only (system connection).
+  jobOperationStepResult: policies({
+    select: inCompany("companyId", "employee")
+  }),
+  jobOperationStepResultFile: policies({
+    select: inCompany("companyId", "employee")
+  }),
   jobOperationStepSlide: company({ read: "employee" }),
   jobOperationTool: company({ read: "employee" }),
   // Written by the trigger-rework posting only (system connection).

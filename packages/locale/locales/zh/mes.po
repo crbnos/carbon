@@ -95,6 +95,10 @@ msgstr "{0} 为 {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}已关闭。其时间无法更改。"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 个物料"
@@ -416,6 +420,10 @@ msgstr "添加工作内容以开始记录时间。"
 msgid "Add your signature"
 msgstr "添加您的签名"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "已添加"
 
@@ -727,6 +735,9 @@ msgstr "选择工单"
 
 msgid "Choose a PNG or JPG image"
 msgstr "选择 PNG 或 JPG 图像"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "选择一个选项"
@@ -1613,6 +1624,9 @@ msgstr "工单流转卡"
 
 msgid "Jobs"
 msgstr "工单"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "保持导航展开"
@@ -2616,6 +2630,9 @@ msgstr "PM排程已逾期"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG 或 JPG，浅色背景上的深色墨水"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "在任何页面按 ? 打开此列表。在字段中输入时快捷键不可用。"
 
@@ -2905,6 +2922,15 @@ msgstr "解决"
 
 msgid "Result"
 msgstr "结果"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "已记录结果: {done}"
@@ -3986,6 +4012,9 @@ msgstr "查看或打开"
 msgid "View Traceability"
 msgstr "查看可追溯性"
 
+msgid "Wait for the files to upload"
+msgstr ""
+
 msgid "Wait for the photo to upload"
 msgstr "请等待照片上传完成"
 
@@ -4003,6 +4032,9 @@ msgstr "我们已向您发送了登录链接和6位代码。点击该链接或�
 
 msgid "What do you need?"
 msgstr "您需要什么？"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}是什么?"

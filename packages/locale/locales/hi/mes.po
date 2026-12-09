@@ -95,6 +95,10 @@ msgstr "{0} की स्थिति: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} बंद है। इसका समय परिवर्तित नहीं किया जा सकता।"
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} आइटम"
@@ -416,6 +420,10 @@ msgstr "समय दर्ज करना शुरू करने के ल
 msgid "Add your signature"
 msgstr "अपना हस्ताक्षर जोड़ें"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "जोड़ा गया"
 
@@ -727,6 +735,9 @@ msgstr "एक जॉब चुनें"
 
 msgid "Choose a PNG or JPG image"
 msgstr "PNG या JPG छवि चुनें"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "एक विकल्प चुनें"
@@ -1613,6 +1624,9 @@ msgstr "जॉब ट्रैवलर"
 
 msgid "Jobs"
 msgstr "जॉब"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "नेविगेशन खुला रखें"
@@ -2616,6 +2630,9 @@ msgstr "PM शेड्यूल समाप्त"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG या JPG, सादे पृष्ठभूमि पर गहरी स्याही"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "किसी भी पृष्ठ पर ? दबाएँ इस सूची को खोलने के लिए। जब आप किसी फील्ड में टाइप करते हैं, तो शॉर्टकट को अनदेखा किया जाता है।"
 
@@ -2905,6 +2922,15 @@ msgstr "हल करें"
 
 msgid "Result"
 msgstr "परिणाम"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "दर्ज परिणाम: {done}"
@@ -3986,6 +4012,9 @@ msgstr "देखें या खोलें"
 msgid "View Traceability"
 msgstr "ट्रेसेबिलिटी देखें"
 
+msgid "Wait for the files to upload"
+msgstr ""
+
 msgid "Wait for the photo to upload"
 msgstr "फ़ोटो अपलोड होने तक प्रतीक्षा करें"
 
@@ -4003,6 +4032,9 @@ msgstr "हमने आपको एक साइन-इन लिंक और
 
 msgid "What do you need?"
 msgstr "आपको किस चीज़ की ज़रूरत है?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} क्या है?"

@@ -201,8 +201,9 @@ export async function completeAllSteps(
   }
 
   // Lingui does not extract `*.server.*` files, so these flashes, like their
-  // neighbours, are English; the photo notice still words one and several
-  // apart. A flash has no warning kind: it is the toast's second line.
+  // neighbours, are English; the notice for steps that need photos or results
+  // still words one and several apart. A flash has no warning kind: it is the
+  // toast's second line.
   const skipped = result.data?.skippedForPhotos ?? 0;
   return data(
     { success: true },
@@ -210,7 +211,9 @@ export async function completeAllSteps(
       ...success(`Completed ${result.data?.count ?? 0} remaining step(s)`),
       ...(skipped > 0 && {
         description:
-          skipped === 1 ? "1 step needs photos" : `${skipped} steps need photos`
+          skipped === 1
+            ? "1 step needs photos or results"
+            : `${skipped} steps need photos or results`
       })
     })
   );

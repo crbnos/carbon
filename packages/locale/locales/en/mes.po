@@ -95,6 +95,10 @@ msgstr "{0} is {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} is closed. Its time cannot change."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} is not the expected kind of file"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} items"
@@ -416,6 +420,10 @@ msgstr "Add what you worked on to start logging time."
 msgid "Add your signature"
 msgstr "Add your signature"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Add: {0}"
+
 msgid "Added"
 msgstr "Added"
 
@@ -727,6 +735,9 @@ msgstr "Choose a job"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Choose a PNG or JPG image"
+
+msgid "Choose a position"
+msgstr "Choose a position"
 
 msgid "Choose an option"
 msgstr "Choose an option"
@@ -1613,6 +1624,9 @@ msgstr "Job Traveler"
 
 msgid "Jobs"
 msgstr "Jobs"
+
+msgid "Judged against the limits"
+msgstr "Judged against the limits"
 
 msgid "Keep navigation open"
 msgstr "Keep navigation open"
@@ -2616,6 +2630,9 @@ msgstr "PM schedule lapsed"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG or JPG, dark ink on a plain background"
 
+msgid "Position"
+msgstr "Position"
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 
@@ -2905,6 +2922,15 @@ msgstr "Resolve"
 
 msgid "Result"
 msgstr "Result"
+
+msgid "Results"
+msgstr "Results"
+
+msgid "Results for {stepLabel}"
+msgstr "Results for {stepLabel}"
+
+msgid "Results for this step come from the device."
+msgstr "Results for this step come from the device."
 
 msgid "Results recorded: {done}"
 msgstr "Results recorded: {done}"
@@ -3986,6 +4012,9 @@ msgstr "View or open"
 msgid "View Traceability"
 msgstr "View Traceability"
 
+msgid "Wait for the files to upload"
+msgstr "Wait for the files to upload"
+
 msgid "Wait for the photo to upload"
 msgstr "Wait for the photo to upload"
 
@@ -4003,6 +4032,9 @@ msgstr "We've emailed you a sign-in link and a 6-digit code. Follow the link, or
 
 msgid "What do you need?"
 msgstr "What do you need?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "What failed, e.g. screw cross-threaded"
 
 msgid "What is {translatedTerm}?"
 msgstr "What is {translatedTerm}?"

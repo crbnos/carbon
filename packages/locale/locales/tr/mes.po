@@ -95,6 +95,10 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} kapatıldı. Saati değiştirilemiyor."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} stok kartı"
@@ -416,6 +420,10 @@ msgstr "Saat kaydı başlatmak için üzerinde çalıştığınız işi ekleyin.
 msgid "Add your signature"
 msgstr "İmzanızı ekleyin"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "Eklendi"
 
@@ -727,6 +735,9 @@ msgstr "İş emri seç"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Bir PNG veya JPG görüntü seçin"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "Bir seçenek seçin"
@@ -1613,6 +1624,9 @@ msgstr "İş emri takip kartı"
 
 msgid "Jobs"
 msgstr "İş emirleri"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Gezinmeyi açık tut"
@@ -2616,6 +2630,9 @@ msgstr "PM zamanlaması süresi doldu"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG veya JPG, düz arka planda koyu mürekkep"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Herhangi bir sayfada bu listeyi açmak için ? tuşuna basın. Bir alan içinde yazarken kısayollar yoksayılır."
 
@@ -2905,6 +2922,15 @@ msgstr "Çöz"
 
 msgid "Result"
 msgstr "Sonuç"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Kaydedilen sonuçlar: {done}"
@@ -3986,6 +4012,9 @@ msgstr "Görüntüle veya aç"
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
 
+msgid "Wait for the files to upload"
+msgstr ""
+
 msgid "Wait for the photo to upload"
 msgstr "Fotoğrafın yüklenmesini bekleyin"
 
@@ -4003,6 +4032,9 @@ msgstr "Size oturum açma bağlantısı ve 6 haneli bir kod gönderdik. Bağlant
 
 msgid "What do you need?"
 msgstr "Neye ihtiyacınız var?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} nedir?"

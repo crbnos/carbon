@@ -95,6 +95,10 @@ msgstr "{0} è {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} è chiuso. Il suo orario non può cambiare."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} articoli"
@@ -416,6 +420,10 @@ msgstr "Aggiungi quello su cui hai lavorato per iniziare a registrare il tempo."
 msgid "Add your signature"
 msgstr "Aggiungi la tua firma"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "Aggiunto"
 
@@ -727,6 +735,9 @@ msgstr "Scegli un ordine di produzione"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Scegli un'immagine PNG o JPG"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "Scegli un'opzione"
@@ -1613,6 +1624,9 @@ msgstr "Cartellino di produzione"
 
 msgid "Jobs"
 msgstr "Ordini di produzione"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Mantieni navigazione aperta"
@@ -2616,6 +2630,9 @@ msgstr "Pianificazione PM scaduta"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG o JPG, inchiostro scuro su sfondo bianco"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Premi ? su qualsiasi pagina per aprire questo elenco. Le scorciatoie vengono ignorate mentre digiti in un campo."
 
@@ -2905,6 +2922,15 @@ msgstr "Risolvi"
 
 msgid "Result"
 msgstr "Risultato"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Risultati registrati: {done}"
@@ -3986,6 +4012,9 @@ msgstr "Visualizza o apri"
 msgid "View Traceability"
 msgstr "Visualizza tracciabilità"
 
+msgid "Wait for the files to upload"
+msgstr ""
+
 msgid "Wait for the photo to upload"
 msgstr "Attendi il caricamento della foto"
 
@@ -4003,6 +4032,9 @@ msgstr "Ti abbiamo inviato un link di accesso e un codice di 6 cifre. Segui il l
 
 msgid "What do you need?"
 msgstr "Di cosa hai bisogno?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
 
 msgid "What is {translatedTerm}?"
 msgstr "Cos'è {translatedTerm}?"

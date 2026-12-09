@@ -50,6 +50,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
+      inspectionResults: (stepId: string, unitIndex: number) =>
+        `${api}/inspection-results?${new URLSearchParams({ stepId, unitIndex: String(unitIndex) })}`,
       qualityIssueTypes: `${api}/quality-issue-types`,
       serialNumbers: (itemId: string, operationId: string) =>
         generatePath(
@@ -267,6 +269,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",

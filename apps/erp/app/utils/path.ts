@@ -1734,6 +1734,10 @@ export const path = {
     jobOperationStepMaterial: `${x}/job/methods/operation/step/material`,
     jobOperationStepOrder: (operationId: string) =>
       generatePath(`${x}/job/methods/operation/${operationId}/step/order`),
+    jobInspectionResults: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results`),
+    jobInspectionResultsCsv: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results.csv`),
     jobOperationStepRecords: (id: string) =>
       generatePath(`${x}/job/${id}/steps`),
     jobOperationStepTool: `${x}/job/methods/operation/step/tool`,

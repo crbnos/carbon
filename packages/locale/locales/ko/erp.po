@@ -3398,6 +3398,9 @@ msgstr "항목 추가"
 msgid "Add Event"
 msgstr "이벤트 추가"
 
+msgid "Add file"
+msgstr ""
+
 msgid "Add filter"
 msgstr "필터 추가"
 
@@ -3481,6 +3484,9 @@ msgstr "자재 추가"
 
 msgid "Add Member"
 msgstr "구성원 추가"
+
+msgid "Add metric"
+msgstr ""
 
 msgid "Add Model"
 msgstr "모델 추가"
@@ -5612,6 +5618,9 @@ msgstr "첨부 파일"
 
 msgid "Attachments could not be loaded"
 msgstr "첨부 파일을 로드할 수 없습니다"
+
+msgid "Attempt"
+msgstr ""
 
 msgid "Attempts"
 msgstr "시도"
@@ -7895,6 +7904,9 @@ msgstr "출시 예정"
 
 msgid "Coming up"
 msgstr "예정 중"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr ""
 
 msgid "comma-separated values"
 msgstr "쉼표로 구분된 값"
@@ -12070,6 +12082,9 @@ msgstr "각 자산의 분류 및 이에 대한 테스트는 <0>리스 세부사�
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "아래의 각 자산 지불 라인은 각 자산의 지불에서 이 약관에 따라 계산됩니다. 약관을 변경하면 다시 계산됩니다."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr ""
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "각 셀은 그 날 일에 필요한 인원 대비 할당된 인원입니다."
 
@@ -14459,6 +14474,9 @@ msgstr "이름"
 msgid "First Operation"
 msgstr "첫 번째 공정작업"
 
+msgid "First page"
+msgstr ""
+
 msgid "First week the projected stock goes below zero"
 msgstr "예상 재고가 0 이하로 내려가는 첫 주"
 
@@ -15830,6 +15848,9 @@ msgstr "ICE 내보내기, FY{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "아이콘 이모지"
 
+msgid "id"
+msgstr ""
+
 msgid "Id"
 msgstr "Id"
 
@@ -16369,6 +16390,9 @@ msgstr "검사 계획"
 
 msgid "Inspection required"
 msgstr "검사 필요"
+
+msgid "Inspection Results"
+msgstr ""
 
 msgid "Inspection status"
 msgstr "검사 상태"
@@ -17356,11 +17380,17 @@ msgstr "{total}개 중 {kept}개를 유지했습니다."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "입력된 그대로 유지되고 {toCode} 기준으로 읽힘:"
 
+msgid "key"
+msgstr ""
+
 msgid "Key"
 msgstr "키"
 
 msgid "Keyboard shortcuts"
 msgstr "키보드 단축키"
+
+msgid "Kind"
+msgstr ""
 
 msgid "Kind of record"
 msgstr "기록 유형"
@@ -19183,6 +19213,9 @@ msgstr "미터법 단위가 비활성화됨"
 
 msgid "Metric units are enabled"
 msgstr "미터법 단위가 활성화됨"
+
+msgid "Metrics"
+msgstr ""
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "1차년도 공제액을 결정하는 월중/분기중/반기 컨벤션입니다."
@@ -21299,6 +21332,9 @@ msgstr "결과 없음"
 msgid "No results found"
 msgstr "결과가 없습니다"
 
+msgid "No results yet"
+msgstr ""
+
 msgid "No returnable lines for this customer"
 msgstr "이 고객을 위한 반품 가능한 라인이 없습니다."
 
@@ -21973,6 +22009,9 @@ msgstr "채번 규칙"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "저장한 후 발급되는 번호는 이 방식으로 주를 계산합니다. 이미 발급된 번호는 기존 주를 유지합니다."
+
+msgid "Occurred"
+msgstr ""
 
 msgid "OEE Impact"
 msgstr "OEE 영향"
@@ -22746,6 +22785,9 @@ msgstr "작업자는 다른 배치/일련번호를 선택해야 합니다."
 
 msgid "Operator must record this step"
 msgstr "작업자가 이 단계를 기록해야 합니다"
+
+msgid "Operator or device"
+msgstr ""
 
 msgid "Operator Pool"
 msgstr "작업자 풀"
@@ -24154,8 +24196,14 @@ msgstr "포털 링크"
 msgid "Portals"
 msgstr "포털"
 
+msgid "Position"
+msgstr ""
+
 msgid "Position changed"
 msgstr "위치 변경됨"
+
+msgid "Positions"
+msgstr ""
 
 msgid "Positive Adjustment"
 msgstr "양수 조정"
@@ -25964,6 +26012,9 @@ msgstr "품목과 작업에 연결된 검사를 기록"
 msgid "Record Payment"
 msgstr "지불 기록"
 
+msgid "Record results"
+msgstr ""
+
 msgid "Record scan"
 msgstr "스캔 기록"
 
@@ -26410,6 +26461,9 @@ msgstr "손상된 데이터 제거 및 복원"
 msgid "Remove Employee"
 msgstr "직원 제거"
 
+msgid "Remove file"
+msgstr ""
+
 msgid "Remove filter"
 msgstr "필터 제거"
 
@@ -26442,6 +26496,9 @@ msgstr "줄 제거"
 
 msgid "Remove Line"
 msgstr "라인 제거"
+
+msgid "Remove metric"
+msgstr ""
 
 msgid "Remove order"
 msgstr "주문 제거"
@@ -27161,6 +27218,9 @@ msgstr "결과 매핑"
 
 msgid "Results"
 msgstr "결과"
+
+msgid "Results from"
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "기록된 결과: {done}"
@@ -29841,6 +29901,9 @@ msgstr "월간 매출 표시"
 msgid "Show more"
 msgstr "더보기"
 
+msgid "Show on the shop floor"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "이 문서에 표시"
 
@@ -30519,6 +30582,9 @@ msgstr "단계 추가됨"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "단계 세부정보는 30일 동안 유지됩니다. 이 실행의 단계가 제거되었습니다."
+
+msgid "Step key"
+msgstr ""
 
 msgid "Step name"
 msgstr "단계 이름"
@@ -36471,6 +36537,9 @@ msgstr "환영합니다, {companyName}님"
 
 msgid "What a backup contains"
 msgstr "백업에 포함된 내용"
+
+msgid "What a device or script names this step by. Optional."
+msgstr ""
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "렌탈 단위의 요금이 청구되는 단위: 일, 주 또는 월. 각 청구 기간은 포함하는 전체 일, 주 또는 월을 청구하며, 달력 월 계약의 월간 요금은 부분 월에 대해 배분됩니다."

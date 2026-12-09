@@ -3398,6 +3398,9 @@ msgstr "Agregar entrada"
 msgid "Add Event"
 msgstr "Agregar Evento"
 
+msgid "Add file"
+msgstr ""
+
 msgid "Add filter"
 msgstr "Agregar filtro"
 
@@ -3481,6 +3484,9 @@ msgstr "Agregar material"
 
 msgid "Add Member"
 msgstr "Agregar miembro"
+
+msgid "Add metric"
+msgstr ""
 
 msgid "Add Model"
 msgstr "Agregar modelo"
@@ -5612,6 +5618,9 @@ msgstr "Adjuntos"
 
 msgid "Attachments could not be loaded"
 msgstr "No se pudieron cargar los adjuntos"
+
+msgid "Attempt"
+msgstr ""
 
 msgid "Attempts"
 msgstr "Intentos"
@@ -7895,6 +7904,9 @@ msgstr "Próximamente"
 
 msgid "Coming up"
 msgstr "Próximamente"
+
+msgid "Comma separated; a label after '=' (A1=Front left). Empty: one result per unit."
+msgstr ""
 
 msgid "comma-separated values"
 msgstr "valores separados por comas"
@@ -12070,6 +12082,9 @@ msgstr "La clasificación de cada activo y las pruebas detrás de ella están en
 msgid "Each asset's payment rows below are cut from these terms at its own payment. Changing a term cuts them again."
 msgstr "Las filas de pago de cada activo a continuación se cortan de estos términos en su propio pago. Cambiar una condición de pago las corta nuevamente."
 
+msgid "Each attempt records metrics, files and a position. The step is done once every position has a result."
+msgstr ""
+
 msgid "Each cell is the people assigned against the people the day's work needs."
 msgstr "Cada celda muestra las personas asignadas frente a las personas que el trabajo del día necesita."
 
@@ -14459,6 +14474,9 @@ msgstr "Nombre"
 msgid "First Operation"
 msgstr "Primera Operación"
 
+msgid "First page"
+msgstr ""
+
 msgid "First week the projected stock goes below zero"
 msgstr "Primera semana las existencias proyectadas descienden por debajo de cero"
 
@@ -15830,6 +15848,9 @@ msgstr "ICE Export, FY{fiscalYear}"
 msgid "Icon Emoji"
 msgstr "Emoji de icono"
 
+msgid "id"
+msgstr ""
+
 msgid "Id"
 msgstr "Id"
 
@@ -16369,6 +16390,9 @@ msgstr "Planes de inspección"
 
 msgid "Inspection required"
 msgstr "Inspección requerida"
+
+msgid "Inspection Results"
+msgstr ""
 
 msgid "Inspection status"
 msgstr "Estado de inspección"
@@ -17356,11 +17380,17 @@ msgstr "Se conservaron {kept} de {total}."
 msgid "Kept as entered and read in {toCode}:"
 msgstr "Se conserva tal como se ingresó y se lee en {toCode}:"
 
+msgid "key"
+msgstr ""
+
 msgid "Key"
 msgstr "Clave"
 
 msgid "Keyboard shortcuts"
 msgstr "Atajos de teclado"
+
+msgid "Kind"
+msgstr ""
 
 msgid "Kind of record"
 msgstr "Tipo de registro"
@@ -19183,6 +19213,9 @@ msgstr "Las unidades métricas están deshabilitadas"
 
 msgid "Metric units are enabled"
 msgstr "Las unidades métricas están habilitadas"
+
+msgid "Metrics"
+msgstr ""
 
 msgid "Mid-month / mid-quarter / half-year convention that determines the first-year deduction."
 msgstr "Convención de mitad de mes / mitad de trimestre / mitad de año que determina la deducción del primer año."
@@ -21299,6 +21332,9 @@ msgstr "Sin resultados"
 msgid "No results found"
 msgstr "No se encontraron resultados"
 
+msgid "No results yet"
+msgstr ""
+
 msgid "No returnable lines for this customer"
 msgstr "Sin líneas devolvibles para este cliente"
 
@@ -21973,6 +22009,9 @@ msgstr "Secuencia de numeración"
 
 msgid "Numbers issued after you save count weeks this way. Numbers already issued keep their week."
 msgstr "Los números emitidos después de guardar cuentan las semanas de este modo. Los números ya emitidos conservan su semana."
+
+msgid "Occurred"
+msgstr ""
 
 msgid "OEE Impact"
 msgstr "Impacto OEE"
@@ -22746,6 +22785,9 @@ msgstr "El operador debe seleccionar un lote/número de serie diferente."
 
 msgid "Operator must record this step"
 msgstr "El operario debe registrar este paso"
+
+msgid "Operator or device"
+msgstr ""
 
 msgid "Operator Pool"
 msgstr "Grupo de operadores"
@@ -24154,8 +24196,14 @@ msgstr "Enlace del Portal"
 msgid "Portals"
 msgstr "Portales"
 
+msgid "Position"
+msgstr ""
+
 msgid "Position changed"
 msgstr "Posición cambió"
+
+msgid "Positions"
+msgstr ""
 
 msgid "Positive Adjustment"
 msgstr "Ajuste Positivo"
@@ -25964,6 +26012,9 @@ msgstr "Registrar inspecciones vinculadas a una parte y un trabajo"
 msgid "Record Payment"
 msgstr "Registrar Pago"
 
+msgid "Record results"
+msgstr ""
+
 msgid "Record scan"
 msgstr "Registrar escaneo"
 
@@ -26410,6 +26461,9 @@ msgstr "Quitar datos dañados y restaurar"
 msgid "Remove Employee"
 msgstr "Eliminar Empleado"
 
+msgid "Remove file"
+msgstr ""
+
 msgid "Remove filter"
 msgstr "Quitar filtro"
 
@@ -26442,6 +26496,9 @@ msgstr "Quitar línea"
 
 msgid "Remove Line"
 msgstr "Eliminar línea"
+
+msgid "Remove metric"
+msgstr ""
 
 msgid "Remove order"
 msgstr "Quitar pedido"
@@ -27161,6 +27218,9 @@ msgstr "Asignaciones de resultados"
 
 msgid "Results"
 msgstr "Resultados"
+
+msgid "Results from"
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Resultados registrados: {done}"
@@ -29841,6 +29901,9 @@ msgstr "Mostrar ingresos por ventas mensuales"
 msgid "Show more"
 msgstr "Mostrar más"
 
+msgid "Show on the shop floor"
+msgstr ""
+
 msgid "Show on this document"
 msgstr "Mostrar en este documento"
 
@@ -30519,6 +30582,9 @@ msgstr "Paso agregado"
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Los detalles del paso se conservan durante 30 días. Los pasos de esta ejecución han sido eliminados."
+
+msgid "Step key"
+msgstr ""
 
 msgid "Step name"
 msgstr "Nombre del paso"
@@ -36471,6 +36537,9 @@ msgstr "Bienvenido, {companyName}"
 
 msgid "What a backup contains"
 msgstr "Qué contiene una copia de seguridad"
+
+msgid "What a device or script names this step by. Optional."
+msgstr ""
 
 msgid "What a rental unit's rate is charged per: a day, a week, or a month. Each billing period bills the whole days, weeks, or months it covers, except a monthly rate on a calendar-month agreement, which is prorated for a partial month."
 msgstr "En qué se cobra la tasa de una unidad de alquiler: un día, una semana o un mes. Cada período de facturación factura los días, semanas o meses completos que cubre, excepto una tasa mensual en un acuerdo de mes calendario, que se prorratea por un mes parcial."

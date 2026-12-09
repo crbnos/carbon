@@ -95,6 +95,10 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} закрыто. Его время не может быть изменено."
 
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} позиций"
@@ -416,6 +420,10 @@ msgstr "Добавьте то, над чем вы работали, чтобы �
 msgid "Add your signature"
 msgstr "Добавьте вашу подпись"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr ""
+
 msgid "Added"
 msgstr "Добавлено"
 
@@ -727,6 +735,9 @@ msgstr "Выбрать производственный заказ"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Выберите изображение PNG или JPG"
+
+msgid "Choose a position"
+msgstr ""
 
 msgid "Choose an option"
 msgstr "Выберите вариант"
@@ -1613,6 +1624,9 @@ msgstr "Маршрутный лист"
 
 msgid "Jobs"
 msgstr "Производственные заказы"
+
+msgid "Judged against the limits"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
@@ -2616,6 +2630,9 @@ msgstr "График обслуживания истек"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG или JPG, темные чернила на простом фоне"
 
+msgid "Position"
+msgstr ""
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Нажмите ? на любой странице, чтобы открыть этот список. Горячие клавиши отключены при вводе в поле."
 
@@ -2905,6 +2922,15 @@ msgstr "Разрешить"
 
 msgid "Result"
 msgstr "Результат"
+
+msgid "Results"
+msgstr ""
+
+msgid "Results for {stepLabel}"
+msgstr ""
+
+msgid "Results for this step come from the device."
+msgstr ""
 
 msgid "Results recorded: {done}"
 msgstr "Записано результатов: {done}"
@@ -3986,6 +4012,9 @@ msgstr "Просмотр или открытие"
 msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
 
+msgid "Wait for the files to upload"
+msgstr ""
+
 msgid "Wait for the photo to upload"
 msgstr "Дождитесь загрузки фото"
 
@@ -4003,6 +4032,9 @@ msgstr "Мы отправили вам по электронной почте с
 
 msgid "What do you need?"
 msgstr "Что вам нужно?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr ""
 
 msgid "What is {translatedTerm}?"
 msgstr "Что такое {translatedTerm}?"

@@ -43,6 +43,7 @@
     "./run-type": "./src/run-type.ts",
     "./picked-consumption": "./src/picked-consumption.ts",
     "./realtime-tables": "./src/realtime-tables.ts",
+    "./realtime-send": "./src/realtime-send.ts",
     "./posting": "./src/posting.ts",
     "./lifecycle": "./src/lifecycle/index.ts",
     "./access": "./src/access/index.ts",

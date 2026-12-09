@@ -9,7 +9,7 @@
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { findUnusedInspectionPhotos } from "@carbon/database/storage-objects";
 import { now } from "@internationalized/date";
-import { deleteAttributeRecord } from "@mes/services/operations.service";
+import { deleteStepRecord } from "@mes/services/operations.service";
 import { recordStep } from "@mes/services/step-record.server";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { mesFloor } from "@tests/helpers/mes-floor";
@@ -314,13 +314,13 @@ test("deleting an Inspection record deletes its step files", async ({
   await step.record([step.file("front", "a"), step.file("side", "b")]);
   const { records } = await step.rows();
 
-  const deleted = await deleteAttributeRecord(client, {
+  const deleted = await deleteStepRecord(company.db, {
     id: records[0]?.id ?? "",
     companyId: company.companyId,
     userId: USER
   });
 
-  expect(deleted.error).toBeNull();
+  expect(deleted).toEqual({ deleted: true });
   expect(await step.rows()).toEqual({ records: [], files: [] });
 });
 

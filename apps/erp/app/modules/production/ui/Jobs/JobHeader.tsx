@@ -57,6 +57,7 @@ import {
   LuCirclePlay,
   LuCircleStop,
   LuClipboardList,
+  LuGauge,
   LuClock,
   LuFileCheck,
   LuFolderKanban,
@@ -139,6 +140,8 @@ const JobHeader = () => {
         return "Workflow";
       case "step-records":
         return t`Step Records`;
+      case "inspection-results":
+        return t`Inspection Results`;
       case "events":
         return t`Production Events`;
       case "quantities":
@@ -213,6 +216,8 @@ const JobHeader = () => {
       return "operations";
     if (location.pathname.includes(path.to.jobOperationStepRecords(jobId)))
       return "step-records";
+    if (location.pathname.includes(path.to.jobInspectionResults(jobId)))
+      return "inspection-results";
     if (location.pathname.includes(path.to.jobProductionEvents(jobId)))
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
@@ -505,14 +510,18 @@ const JobHeader = () => {
                       </DropdownMenuRadioItem>
                     ))}
                     <DropdownMenuSeparator />
-                    {["events", "quantities", "step-records", "record"].map(
-                      (i) => (
-                        <DropdownMenuRadioItem value={i} key={i}>
-                          <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
-                          {getExplorerLabel(i)}
-                        </DropdownMenuRadioItem>
-                      )
-                    )}
+                    {[
+                      "events",
+                      "quantities",
+                      "step-records",
+                      "inspection-results",
+                      "record"
+                    ].map((i) => (
+                      <DropdownMenuRadioItem value={i} key={i}>
+                        <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
+                        {getExplorerLabel(i)}
+                      </DropdownMenuRadioItem>
+                    ))}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -713,6 +722,8 @@ function getExplorerMenuIcon(type: string) {
       return <LuWorkflow />;
     case "step-records":
       return <LuClipboardList />;
+    case "inspection-results":
+      return <LuGauge />;
     case "events":
       return <LuClock />;
     case "quantities":
@@ -734,6 +745,8 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobDag(jobId);
     case "step-records":
       return path.to.jobOperationStepRecords(jobId);
+    case "inspection-results":
+      return path.to.jobInspectionResults(jobId);
     case "events":
       return path.to.jobProductionEvents(jobId);
     case "quantities":

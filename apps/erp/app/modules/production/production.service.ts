@@ -183,6 +183,12 @@ import {
 import { HOUR_MS } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
+import {
+  type InspectionSpec,
+  inspectionSpecColumn,
+  stepInspectionSpec,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
 import { groupBy, unchecked } from "@carbon/utils/object";
 import {
   type PhotoCaptures,
@@ -5737,19 +5743,29 @@ export async function upsertJobOperationStep(
       })
 ) {
   if ("createdBy" in jobOperationStep) {
-    const { photoCaptures, ...step } = jobOperationStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = jobOperationStep;
     return client
       .from("jobOperationStep")
-      .insert({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
-  const { photoCaptures, ...step } = jobOperationStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = jobOperationStep;
   return client
     .from("jobOperationStep")
     .update(
-      sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
     )
     .eq("id", step.id)
     .select("id")
@@ -5801,6 +5817,8 @@ export async function duplicateJobOperationStep(
       maxValue: src.maxValue,
       listValues: src.listValues,
       photoCaptures: src.photoCaptures,
+
+      inspectionSpec: src.inspectionSpec,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -6592,20 +6610,32 @@ export async function upsertProcedureStep(
       })
 ) {
   if ("id" in procedureStep) {
-    const { photoCaptures, ...step } = procedureStep;
+    const { photoCaptures, inspectionSpec, key, ...step } = procedureStep;
     return client
       .from("procedureStep")
       .update(
-        sanitize({ ...step, ...photoCapturesColumn(step.type, photoCaptures) })
+        sanitize({
+          ...step,
+          ...photoCapturesColumn(step.type, photoCaptures),
+          ...inspectionSpecColumn(step.type, inspectionSpec),
+          ...stepKeyColumn(key)
+        })
       )
       .eq("id", step.id)
       .select("id")
       .single();
   }
-  const { photoCaptures, ...step } = procedureStep;
+  const { photoCaptures, inspectionSpec, key, ...step } = procedureStep;
   return client
     .from("procedureStep")
-    .insert([{ ...step, ...photoCapturesColumn(step.type, photoCaptures) }])
+    .insert([
+      {
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      }
+    ])
     .select("id")
     .single();
 }
@@ -9955,6 +9985,8 @@ type AssemblyStepFields = {
   maxValue?: number | null;
   listValues?: string[] | null;
   photoCaptures?: PhotoCaptures | null;
+  inspectionSpec?: InspectionSpec | null;
+  key?: string | null;
   componentNodeIds?: string[];
   motion?: z.infer<typeof motionSchema>;
   camera?: z.infer<typeof cameraSchema> | null;
@@ -9980,6 +10012,9 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     listValues: data.type === "List" ? (data.listValues ?? null) : null,
     photoCaptures:
       stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
+    inspectionSpec:
+      stepInspectionSpec(data.type ?? "Task", data.inspectionSpec) ?? null,
+    key: stepKeyColumn(data.key).key ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
     motion: (data.motion ?? { type: "none" }) as NonNullable<Json>,
     camera: (data.camera ?? null) as Json | null,
@@ -10028,6 +10063,8 @@ export async function upsertAssemblyInstructionStep(
         title: data.title ?? null,
         ...typedFields,
         ...photoCapturesColumn(data.type, data.photoCaptures),
+        ...inspectionSpecColumn(data.type, data.inspectionSpec),
+        ...stepKeyColumn(data.key),
         ...(data.description !== undefined
           ? { description: data.description }
           : {}),
@@ -12011,6 +12048,8 @@ export async function syncAssemblyInstructionToOperation(
         "maxValue",
         "listValues",
         "photoCaptures",
+        "key",
+        "inspectionSpec",
         "fileTypes",
         "sortOrder"
       ])
@@ -12201,6 +12240,10 @@ export async function syncAssemblyInstructionToOperation(
         maxValue: source.maxValue,
         listValues: source.listValues,
         photoCaptures: source.photoCaptures,
+
+        key: source.key,
+
+        inspectionSpec: source.inspectionSpec,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index
       };
@@ -17476,6 +17519,8 @@ const CORRECTION_STEP_COLUMNS = [
   "maxValue",
   "listValues",
   "photoCaptures",
+  "key",
+  "inspectionSpec",
   "unitOfMeasureCode",
   "fileTypes",
   "description"
@@ -18409,6 +18454,8 @@ const saveBackStepColumns = [
   "maxValue",
   "listValues",
   "photoCaptures",
+  "key",
+  "inspectionSpec",
   "fileTypes"
 ] as const;
 
@@ -23326,6 +23373,10 @@ export async function getMethod(
                       maxValue: step.maxValue,
                       listValues: step.listValues,
                       photoCaptures: step.photoCaptures,
+
+                      key: step.key,
+
+                      inspectionSpec: step.inspectionSpec,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -23868,6 +23919,10 @@ export async function getMethod(
                 minValue: matchingProcedureStep.minValue,
                 maxValue: matchingProcedureStep.maxValue,
                 photoCaptures: matchingProcedureStep.photoCaptures,
+
+                key: matchingProcedureStep.key,
+
+                inspectionSpec: matchingProcedureStep.inspectionSpec,
                 updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
@@ -23911,6 +23966,10 @@ export async function getMethod(
                 minValue: attr.minValue,
                 maxValue: attr.maxValue,
                 photoCaptures: attr.photoCaptures,
+
+                key: attr.key,
+
+                inspectionSpec: attr.inspectionSpec,
                 companyId,
                 createdBy: userId,
                 updatedBy: userId
@@ -26669,6 +26728,10 @@ async function insertAssemblyDataForJobOperation(
         maxValue: source.maxValue,
         listValues: source.listValues,
         photoCaptures: source.photoCaptures,
+
+        key: source.key,
+
+        inspectionSpec: source.inspectionSpec,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index,
         assemblyInstructionStepId: source.id,

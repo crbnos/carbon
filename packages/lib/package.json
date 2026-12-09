@@ -42,6 +42,7 @@
     "./production/ability": "./src/production/ability.ts",
     "./production/event-writes": "./src/production/event-writes.ts",
     "./production/floor": "./src/production/floor.ts",
+    "./production/inspection-results": "./src/production/inspection-results.ts",
     "./production/serial-numbering": "./src/production/serial-numbering.ts",
     "./production/shop-floor": "./src/production/shop-floor.ts",
     "./production/timer": "./src/production/timer.ts",
