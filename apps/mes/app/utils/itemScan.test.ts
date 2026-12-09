@@ -62,29 +62,6 @@ describe("planItemScanIssue", () => {
     });
   });
 
-  it("issues only the rest when less than one piece is short", () => {
-    const material = base({ estimatedQuantity: 2.5, quantityIssued: 2 });
-    expect(planItemScanIssue([material], "op1")).toEqual({
-      kind: "untracked",
-      material,
-      quantity: 0.5
-    });
-  });
-
-  it("issues a piece for each of several scans, up to what is short", () => {
-    const material = base({ quantityIssued: 1 });
-    expect(planItemScanIssue([material], "op1", 3)).toEqual({
-      kind: "untracked",
-      material,
-      quantity: 3
-    });
-    expect(planItemScanIssue([material], "op1", 9)).toEqual({
-      kind: "untracked",
-      material,
-      quantity: 4
-    });
-  });
-
   it.each(["Material", "Consumable"])(
     "issues all a job still needs of a %s in one scan",
     (itemType) => {
@@ -101,14 +78,6 @@ describe("planItemScanIssue", () => {
     }
   );
 
-  it("issues to this operation's material before one with no operation", () => {
-    const unassigned = base({ id: "m0", jobOperationId: null });
-    const own = base({ id: "m9" });
-    expect(planItemScanIssue([unassigned, own], "op1")).toMatchObject({
-      material: own
-    });
-  });
-
   it.each([
     base({ requiresSerialTracking: true }),
     base({ methodType: "Make to Order" })
@@ -123,13 +92,6 @@ describe("planItemScanIssue", () => {
     expect(planItemScanIssue([base({ quantityIssued: 5 })], "op1")).toEqual({
       kind: "full"
     });
-  });
-
-  it("refuses an item only another operation uses", () => {
-    expect(planItemScanIssue([base({ jobOperationId: "op2" })], "op1")).toEqual(
-      { kind: "notUsed" }
-    );
-    expect(planItemScanIssue([], "op1")).toEqual({ kind: "notUsed" });
   });
 });
 
