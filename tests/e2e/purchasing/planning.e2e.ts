@@ -48,8 +48,9 @@ test.describe("purchasing.planning", () => {
 
     await part.applyFromPlanning("purchasing", "Cancel");
 
-    // Its line is deleted: nothing is left to project.
-    await part.assert.drawerShows("purchasing", "No data yet");
+    // Its line is deleted: nothing is left to project. The chart's own line,
+    // not the "No data yet" heading a failed load shows too.
+    await part.assert.drawerShows("purchasing", /No planning data/);
   });
 
   test("a dismissed suggestion stays dismissed until it is reopened", async ({
