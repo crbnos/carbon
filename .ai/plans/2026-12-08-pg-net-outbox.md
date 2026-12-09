@@ -115,3 +115,34 @@ sweeps recompute their state, so a duplicate does nothing: `event-queue.process`
 idempotent: a duplicate is a second notification. A duplicate needs a resend after
 Inngest's 24-hour dedup window, so Inngest was unreachable for more than a day.
 In that case pg_net loses the notification.
+
+## Step 3 results
+
+| Piece | Where |
+|---|---|
+| Outbox table, transport switch, `send_inngest_event` with both paths | `packages/database/supabase/migrations/20261209001419_event-outbox.sql` |
+| Claim with a lease, send, delete; backoff on failure; prune after 3 days; LISTEN loop | `packages/jobs/src/event-outbox.ts` |
+| Cron backstop, every minute | `packages/jobs/src/inngest/functions/events/outbox.ts` |
+| Relay in the ERP process, not on Vercel or under vitest, `CARBON_EVENT_RELAY=off` | `apps/erp/app/utils/event-outbox-relay.server.ts` |
+
+Tests, on a fresh test stack: 19 of 19. The 8 contract tests pass over pg_net
+and over the outbox. Three more tests are for the outbox only. A refused event is
+sent again. Two relays send each of 300 events once. An event that was sent but
+not deleted goes again with the same id. The 51 SQL test files pass on the
+default transport, pg_net.
+
+Full stack, dev database set to `outbox`: the ERP's relay (started from
+`entry.server.tsx`) sent a wake to the Inngest dev server within a second. Its
+`external_id` is the outbox row id, and Inngest started a `carbon-event-queue`
+run. In this container the run did not finish: the dev server logs "Unable to
+reach SDK URL" for events from either transport.
+
+Before the contract PR:
+
+- The SQL tests `model-pipeline` and `pmi-inspection-plans` read
+  `net.http_request_queue`. They pass while the test database is on pg_net. They
+  must read `util."eventOutbox"` once pg_net is removed.
+- Rollout: deploy, check that each ERP instance has a `LISTEN event_outbox`
+  session, then run `UPDATE util."eventTransport" SET transport = 'outbox'`.
+  To go back, run the same statement with `'pg_net'`. Rows already written are
+  still sent.

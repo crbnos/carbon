@@ -19,6 +19,7 @@ import { attachDatabasePool, waitUntil } from "@vercel/functions";
 import { handleRequest as vercelHandleRequest } from "@vercel/react-router/entry.server";
 import { InngestSpanProcessor } from "inngest/experimental";
 import type { EntryContext, RouterContextProvider } from "react-router";
+import { startEventOutboxRelayOnce } from "./utils/event-outbox-relay.server";
 import { scheduleInngestSelfSync } from "./utils/inngest-self-sync.server";
 import "./modules/carbon.server";
 
@@ -42,6 +43,7 @@ export const instrumentations = createTracing({
   spanProcessors: [new InngestSpanProcessor(inngest)]
 });
 scheduleInngestSelfSync();
+startEventOutboxRelayOnce();
 
 // Feature flags: every process reads the shared copy in Redis and syncs it in
 // the background. Until the first document loads, each flag answers its

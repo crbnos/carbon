@@ -28,6 +28,7 @@
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",
     "erp": "workspace:*",
+    "inngest": "3.54.2",
     "kysely": "catalog:",
     "mes": "workspace:*",
     "nanoid": "catalog:",

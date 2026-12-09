@@ -4149,6 +4149,9 @@ importers:
       erp:
         specifier: workspace:*
         version: link:../apps/erp
+      inngest:
+        specifier: 3.54.2
+        version: 3.54.2(@opentelemetry/core@2.12.0)(encoding@0.1.13)(express@5.2.1)(fastify@5.12.6)(typescript@7.1.0-beta)(zod@4.6.6)
       kysely:
         specifier: 'catalog:'
         version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)

@@ -4,9 +4,20 @@
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Client } from "pg";
+import {
+  type SendEvents,
+  startEventOutboxRelay
+} from "@carbon/jobs/event-outbox";
+import { Inngest } from "inngest";
+import { Kysely, PostgresDialect } from "kysely";
+import { type Client, Pool } from "pg";
+import { localDatabaseUrl } from "./database-url";
+
+export type Transport = "pg_net" | "outbox";
 
 export type DatabaseEvent = {
+  /** The Inngest event id: the outbox row's, none from pg_net. */
+  id?: string;
   name: string;
   data: Record<string, unknown>;
   receivedAt: number;
@@ -14,13 +25,19 @@ export type DatabaseEvent = {
 
 /**
  * Stands in for the Inngest event API that the database sends to through
- * `util.send_inngest_event`, whichever transport carries the event. The
- * sender runs beside the database, not in the test process, so the receiver
- * listens on every interface. The address the test's own connection comes from
- * is the host as the database sees it.
+ * `util.send_inngest_event`, over `transport`. pg_net sends from beside the
+ * database, not from the test process, so the receiver listens on every
+ * interface: the address the test's own connection comes from is the host as
+ * the database sees it. For the outbox, a relay runs in the test process and
+ * sends through the Inngest SDK, as the ERP's does.
  */
-export async function startDatabaseEventSink(pg: Client) {
+export async function startDatabaseEventSink(
+  pg: Client,
+  transport: Transport,
+  { wrapSend = (send: SendEvents) => send } = {}
+) {
   const received: DatabaseEvent[] = [];
+  let refusals = 0;
   let status = 200;
   const server = createServer((request, response) => {
     let body = "";
@@ -31,10 +48,13 @@ export async function startDatabaseEventSink(pg: Client) {
       const receivedAt = Date.now();
       response.statusCode = status;
       response.setHeader("content-type", "application/json");
-      if (status !== 200) return response.end('{"error":"refused"}');
+      if (status !== 200) {
+        refusals++;
+        return response.end('{"error":"refused"}');
+      }
       const events = [JSON.parse(body || "[]")].flat() as DatabaseEvent[];
       received.push(
-        ...events.map(({ name, data }) => ({ name, data, receivedAt }))
+        ...events.map(({ id, name, data }) => ({ id, name, data, receivedAt }))
       );
       response.end(
         JSON.stringify({ ids: events.map((_, i) => `e${i}`), status: 200 })
@@ -46,17 +66,53 @@ export async function startDatabaseEventSink(pg: Client) {
   const { rows } = await pg.query<{ host: string }>(
     "SELECT host(inet_client_addr()) AS host"
   );
-  const url = `http://${rows[0]?.host}:${port}/e/test`;
+  const base = `http://${rows[0]?.host}:${port}`;
 
-  const previous = await currentEventUrl(pg);
-  await setEventUrl(pg, url);
+  const previousUrl = await currentEventUrl(pg);
+  await setEventUrl(pg, `${base}/e/test`);
+  await setTransport(pg, transport);
+
+  let relay: { stop(): Promise<void> } | undefined;
+  let pool: Pool | undefined;
+  const startRelay = (send: SendEvents) => {
+    pool ??= new Pool({ connectionString: localDatabaseUrl(), max: 4 });
+    return startEventOutboxRelay({
+      db: new Kysely({ dialect: new PostgresDialect({ pool }) }),
+      send,
+      listenUrl: localDatabaseUrl(),
+      // Short, so a retry after a refusal comes within a test's patience.
+      pollMs: 500
+    });
+  };
+  const inngest = new Inngest({
+    id: "database-events-test",
+    baseUrl: base,
+    eventKey: "test",
+    isDev: false
+  });
+  const sendViaInngest: SendEvents = (events) => inngest.send(events);
+  if (transport === "outbox") {
+    // A relay outside the test (a dev ERP on this database) would take the
+    // test's events and send them elsewhere.
+    const { rows: listeners } = await pg.query(
+      "SELECT pid FROM pg_stat_activity WHERE query ILIKE 'LISTEN event_outbox%'"
+    );
+    if (listeners.length > 0) {
+      await setTransport(pg, "pg_net");
+      throw new Error(
+        "Another event outbox relay is listening on this database: stop the ERP, or start it with CARBON_EVENT_RELAY=off"
+      );
+    }
+    relay = startRelay(wrapSend(sendViaInngest));
+  }
 
   const named = (name: string) => received.filter((e) => e.name === name);
 
   return {
-    url,
     /** Every event of that name received so far. */
     named,
+    /** Requests the receiver refused so far. */
+    refusals: () => refusals,
     /** The first event of that name, waiting up to `ms` for it. */
     async next(name: string, ms = 10_000): Promise<DatabaseEvent> {
       const until = Date.now() + ms;
@@ -71,19 +127,32 @@ export async function startDatabaseEventSink(pg: Client) {
     respondWith(code: number) {
       status = code;
     },
-    /** Points the database at no event API, as a deployment without Inngest. */
+    /** One more relay on the same table, as a second ERP instance. */
+    startAnotherRelay: () => startRelay(sendViaInngest),
+    /** No event API: pg_net has no URL. The outbox keeps the event either way. */
     unconfigure: () => setEventUrl(pg, null),
-    reconfigure: () => setEventUrl(pg, url),
+    reconfigure: () => setEventUrl(pg, `${base}/e/test`),
     async close() {
-      await setEventUrl(pg, previous);
+      await relay?.stop();
+      await setTransport(pg, "pg_net");
+      await setEventUrl(pg, previousUrl);
+      await pg.query(
+        `DELETE FROM util."eventOutbox" WHERE name LIKE 'test/database-events.%'`
+      );
+      await pool?.end();
       server.closeAllConnections();
       server.close();
     }
   };
 }
 
-// Where the pg_net transport reads the event API's address. The outbox
-// transport changes only these two functions.
+async function setTransport(pg: Client, transport: Transport) {
+  await pg.query(`UPDATE util."eventTransport" SET transport = $1`, [
+    transport
+  ]);
+}
+
+// Where the pg_net transport reads the event API's address.
 async function currentEventUrl(pg: Client): Promise<string | null> {
   const { rows } = await pg.query<{ url: string }>(
     "SELECT decrypted_secret AS url FROM vault.decrypted_secrets WHERE name = 'inngest_event_url'"

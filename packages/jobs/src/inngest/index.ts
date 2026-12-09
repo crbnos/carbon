@@ -46,6 +46,7 @@ import {
   auditFunction,
   embeddingFunction,
   embeddingQueueFunction,
+  eventOutboxFunction,
   eventQueueFunction,
   issueSyncFunction,
   issueSyncPushFunction,
@@ -161,6 +162,7 @@ export const functions = [
   sendSlackFunction,
   // Event handlers
   auditFunction,
+  eventOutboxFunction,
   eventQueueFunction,
   searchFunction,
   syncFunction,

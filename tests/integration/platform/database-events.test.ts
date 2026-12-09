@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The contract of util.send_inngest_event, which every database trigger and
-// sweeper uses to reach Inngest. It holds for any transport (pg_net today, the
-// outbox next): the tests see only what arrives at the event API.
+// sweeper uses to reach Inngest. It holds for both transports, pg_net and the
+// outbox: the tests see only what arrives at the event API.
 
 import { createJob, USER } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
 import {
   type DatabaseEvent,
-  startDatabaseEventSink
+  startDatabaseEventSink,
+  type Transport
 } from "@tests/helpers/database-events";
 import { localDatabaseUrl } from "@tests/helpers/database-url";
 import { expect, test } from "@tests/helpers/test";
@@ -26,136 +27,222 @@ const send = (pg: Client, name: string, data: unknown) =>
     data === null ? null : JSON.stringify(data)
   ]);
 
-describe("util.send_inngest_event", () => {
-  let control: Client;
-  let sink: Awaited<ReturnType<typeof startDatabaseEventSink>>;
-  const name = (label: string) => `test/database-events.${label}.${testId()}`;
+const name = (label: string) => `test/database-events.${label}.${testId()}`;
 
+describe.each<Transport>(["pg_net", "outbox"])(
+  "util.send_inngest_event over %s",
+  (transport) => {
+    let control: Client;
+    let sink: Awaited<ReturnType<typeof startDatabaseEventSink>>;
+
+    beforeAll(async () => {
+      control = new Client({ connectionString: localDatabaseUrl() });
+      await control.connect();
+      sink = await startDatabaseEventSink(control, transport);
+    });
+    afterAll(async () => {
+      await sink.close();
+      await control.end();
+    });
+
+    test("a committed event reaches the event API as its name and data", async ({
+      pg
+    }) => {
+      const event = name("committed");
+      await send(pg, event, { a: 1, nested: { b: [true, "x"] } });
+      const got = await sink.next(event);
+      expect({ name: got.name, data: got.data }).toEqual({
+        name: event,
+        data: { a: 1, nested: { b: [true, "x"] } }
+      });
+    });
+
+    test("null data arrives as an empty object", async ({ pg }) => {
+      const event = name("null-data");
+      await send(pg, event, null);
+      expect((await sink.next(event)).data).toEqual({});
+    });
+
+    test("is sent after the commit, not before", async ({ pg }) => {
+      const event = name("after-commit");
+      await pg.query("BEGIN");
+      await send(pg, event, {});
+      await sleep(SETTLE_MS);
+      expect(sink.named(event)).toEqual([]);
+      const committedAt = Date.now();
+      await pg.query("COMMIT");
+      expect((await sink.next(event)).receivedAt).toBeGreaterThanOrEqual(
+        committedAt
+      );
+    });
+
+    test("a rolled-back event is never sent", async ({ pg }) => {
+      const event = name("rolled-back");
+      const sentinel = name("rolled-back-sentinel");
+      await pg.query("BEGIN");
+      await send(pg, event, {});
+      await pg.query("ROLLBACK");
+      // An event committed after it arrives; the rolled-back one never does.
+      await send(pg, sentinel, {});
+      await sink.next(sentinel);
+      await sleep(SETTLE_MS);
+      expect(sink.named(event)).toEqual([]);
+    });
+
+    test("arrives within a few seconds of the commit", async ({ pg }) => {
+      // The event queue's doorbell depends on this: a wake that waits for a
+      // minute-long sweep delays every webhook and workflow behind it.
+      const event = name("latency");
+      const committedAt = Date.now();
+      await send(pg, event, {});
+      const got: DatabaseEvent = await sink.next(event);
+      expect(got.receivedAt - committedAt).toBeLessThan(5_000);
+    });
+
+    test("the caller's write commits when the event API refuses the event", async ({
+      pg
+    }) => {
+      const event = name("refused");
+      sink.respondWith(500);
+      try {
+        await pg.query("BEGIN");
+        await send(pg, event, {});
+        const { rows } = await pg.query<{ ok: number }>("SELECT 1 AS ok");
+        await pg.query("COMMIT");
+        expect(rows).toEqual([{ ok: 1 }]);
+        await sleep(SETTLE_MS);
+      } finally {
+        sink.respondWith(200);
+      }
+    });
+
+    test("the caller's write commits with no event API configured", async ({
+      pg
+    }) => {
+      // Whether such an event is dropped or sent once one is configured is up
+      // to the transport: pg_net drops it, the outbox keeps it.
+      await sink.unconfigure();
+      try {
+        await pg.query("BEGIN");
+        await send(pg, name("unconfigured"), {});
+        await pg.query("COMMIT");
+      } finally {
+        await sink.reconfigure();
+      }
+    });
+
+    test("completing a job with an assignee notifies through the event API", async ({
+      company,
+      db
+    }) => {
+      // A real caller: the job table's event trigger, not a direct call.
+      const { jobId } = await createJob(company, "notify");
+      await db
+        .updateTable("job")
+        .set({ assignee: USER })
+        .where("id", "=", jobId)
+        .execute();
+      await db
+        .updateTable("job")
+        .set({ status: "Completed" })
+        .where("id", "=", jobId)
+        .execute();
+      const deadline = Date.now() + 10_000;
+      let got: DatabaseEvent | undefined;
+      while (!got && Date.now() < deadline) {
+        got = sink
+          .named("carbon/notify")
+          .find((e) => e.data.documentId === jobId);
+        if (!got) await sleep(50);
+      }
+      expect(got?.data).toMatchObject({
+        companyId: company.companyId,
+        documentId: jobId,
+        event: "job-completed",
+        from: "system"
+      });
+    });
+  }
+);
+
+// What the outbox adds: pg_net sent once and lost what failed.
+describe("the outbox relay", () => {
+  let control: Client;
   beforeAll(async () => {
     control = new Client({ connectionString: localDatabaseUrl() });
     await control.connect();
-    sink = await startDatabaseEventSink(control);
   });
-  afterAll(async () => {
-    await sink.close();
-    await control.end();
-  });
+  afterAll(() => control.end());
 
-  test("a committed event reaches the event API as its name and data", async ({
+  test("sends a refused event again once the event API accepts it", async ({
     pg
   }) => {
-    const event = name("committed");
-    await send(pg, event, { a: 1, nested: { b: [true, "x"] } });
-    const got = await sink.next(event);
-    expect({ name: got.name, data: got.data }).toEqual({
-      name: event,
-      data: { a: 1, nested: { b: [true, "x"] } }
-    });
-  });
-
-  test("null data arrives as an empty object", async ({ pg }) => {
-    const event = name("null-data");
-    await send(pg, event, null);
-    expect((await sink.next(event)).data).toEqual({});
-  });
-
-  test("is sent after the commit, not before", async ({ pg }) => {
-    const event = name("after-commit");
-    await pg.query("BEGIN");
-    await send(pg, event, {});
-    await sleep(SETTLE_MS);
-    expect(sink.named(event)).toEqual([]);
-    const committedAt = Date.now();
-    await pg.query("COMMIT");
-    expect((await sink.next(event)).receivedAt).toBeGreaterThanOrEqual(
-      committedAt
-    );
-  });
-
-  test("a rolled-back event is never sent", async ({ pg }) => {
-    const event = name("rolled-back");
-    const sentinel = name("rolled-back-sentinel");
-    await pg.query("BEGIN");
-    await send(pg, event, {});
-    await pg.query("ROLLBACK");
-    // An event committed after it arrives; the rolled-back one never does.
-    await send(pg, sentinel, {});
-    await sink.next(sentinel);
-    await sleep(SETTLE_MS);
-    expect(sink.named(event)).toEqual([]);
-  });
-
-  test("arrives within a few seconds of the commit", async ({ pg }) => {
-    // The event queue's doorbell depends on this: a wake that waits for a
-    // minute-long sweep delays every webhook and workflow behind it.
-    const event = name("latency");
-    const committedAt = Date.now();
-    await send(pg, event, {});
-    const got: DatabaseEvent = await sink.next(event);
-    expect(got.receivedAt - committedAt).toBeLessThan(5_000);
-  });
-
-  test("the caller's write commits when the event API refuses the event", async ({
-    pg
-  }) => {
-    const event = name("refused");
-    sink.respondWith(500);
+    const sink = await startDatabaseEventSink(control, "outbox");
     try {
-      await pg.query("BEGIN");
-      await send(pg, event, {});
-      const { rows } = await pg.query<{ ok: number }>("SELECT 1 AS ok");
-      await pg.query("COMMIT");
-      expect(rows).toEqual([{ ok: 1 }]);
-      await sleep(SETTLE_MS);
-    } finally {
+      const event = name("retried");
+      sink.respondWith(500);
+      await send(pg, event, { n: 1 });
+      while (sink.refusals() === 0) await sleep(50);
+      expect(sink.named(event)).toEqual([]);
       sink.respondWith(200);
+      // The first retry comes 2 s after the refusal.
+      expect((await sink.next(event, 15_000)).data).toEqual({ n: 1 });
+      const { rows } = await pg.query(
+        `SELECT 1 FROM util."eventOutbox" WHERE name = $1`,
+        [event]
+      );
+      expect(rows).toEqual([]);
+    } finally {
+      await sink.close();
     }
   });
 
-  test("the caller's write commits with no event API configured", async ({
+  test("two relays on one table send each event once", async ({ pg }) => {
+    const sink = await startDatabaseEventSink(control, "outbox");
+    const second = sink.startAnotherRelay();
+    try {
+      const events = Array.from({ length: 300 }, (_, i) => name(`pair-${i}`));
+      await pg.query("BEGIN");
+      for (const event of events) await send(pg, event, {});
+      await pg.query("COMMIT");
+      await Promise.all(events.map((event) => sink.next(event, 20_000)));
+      await sleep(SETTLE_MS);
+      expect(events.filter((event) => sink.named(event).length !== 1)).toEqual(
+        []
+      );
+    } finally {
+      await second.stop();
+      await sink.close();
+    }
+  });
+
+  test("an event sent but not recorded as sent goes again with the same id", async ({
     pg
   }) => {
-    // Whether such an event is dropped or sent once one is configured is up
-    // to the transport: pg_net drops it, the outbox keeps it.
-    await sink.unconfigure();
-    try {
-      await pg.query("BEGIN");
-      await send(pg, name("unconfigured"), {});
-      await pg.query("COMMIT");
-    } finally {
-      await sink.reconfigure();
-    }
-  });
-
-  test("completing a job with an assignee notifies through the event API", async ({
-    company,
-    db
-  }) => {
-    // A real caller: the job table's event trigger, not a direct call.
-    const { jobId } = await createJob(company, "notify");
-    await db
-      .updateTable("job")
-      .set({ assignee: USER })
-      .where("id", "=", jobId)
-      .execute();
-    await db
-      .updateTable("job")
-      .set({ status: "Completed" })
-      .where("id", "=", jobId)
-      .execute();
-    const deadline = Date.now() + 10_000;
-    let got: DatabaseEvent | undefined;
-    while (!got && Date.now() < deadline) {
-      got = sink
-        .named("carbon/notify")
-        .find((e) => e.data.documentId === jobId);
-      if (!got) await sleep(50);
-    }
-    expect(got?.data).toMatchObject({
-      companyId: company.companyId,
-      documentId: jobId,
-      event: "job-completed",
-      from: "system"
+    // The relay dies between Inngest's answer and the DELETE. Inngest drops
+    // the second send by its id; this receiver keeps both to show the id.
+    let failAfterSend = true;
+    const sink = await startDatabaseEventSink(control, "outbox", {
+      wrapSend: (send) => async (events) => {
+        await send(events);
+        if (failAfterSend) {
+          failAfterSend = false;
+          throw new Error("lost the connection after sending");
+        }
+      }
     });
+    try {
+      const event = name("resent");
+      await send(pg, event, {});
+      const deadline = Date.now() + 15_000;
+      while (sink.named(event).length < 2 && Date.now() < deadline) {
+        await sleep(50);
+      }
+      const [first, again] = sink.named(event);
+      expect(first?.id).toEqual(expect.any(String));
+      expect(again?.id).toBe(first?.id);
+    } finally {
+      await sink.close();
+    }
   });
 });
