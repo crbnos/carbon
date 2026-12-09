@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import {
   Button,
   Modal,
@@ -13,7 +14,6 @@ import {
   ModalTitle,
   useInterval
 } from "@carbon/react";
-import { RoundingMode, round } from "@carbon/utils";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { IDLE_ANSWER_MS, useIdleTimerCheck } from "#/hooks/useIdleTimerCheck";
