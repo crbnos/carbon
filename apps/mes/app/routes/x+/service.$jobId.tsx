@@ -19,7 +19,6 @@ import {
   cn,
   DropdownMenuIcon,
   DropdownMenuItem,
-  Heading,
   IconButton,
   isRichTextEmpty,
   Modal,
@@ -29,18 +28,11 @@ import {
   ModalHeader,
   ModalTitle,
   RichTextView,
-  Table,
-  Tbody,
-  Td,
-  Th,
-  Thead,
   ToggleGroup,
   ToggleGroupItem,
-  Tr,
   toast,
   useDebounce,
-  useDisclosure,
-  VStack
+  useDisclosure
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { datetime } from "@carbon/utils/datetime";
@@ -56,12 +48,10 @@ import {
   LuBarcode,
   LuCalendarClock,
   LuCheck,
-  LuCirclePlus,
   LuClock,
   LuExternalLink,
   LuMapPin,
   LuShieldCheck,
-  LuSquareUser,
   LuTimer,
   LuTriangleAlert,
   LuX
@@ -73,6 +63,7 @@ import EmployeeAvatar from "#/components/EmployeeAvatar";
 import FileDropzone from "#/components/FileDropzone";
 import {
   completeButtonClass,
+  joinDetails,
   MesHeaderAction,
   MesHeaderClock
 } from "#/components/MesHeader";
@@ -91,8 +82,8 @@ import {
   WorkRecordShell,
   WorkRecordStat,
   WorkRecordStats,
-  WorkRecordTablePanel,
-  WorkRecordTitle
+  WorkRecordList,
+  WorkRecordListItem
 } from "#/components/WorkRecord";
 import { useImageUpload, useUser } from "#/hooks";
 import { erpPosting } from "#/services/erp";
@@ -366,7 +357,7 @@ function RepairableSection({
       <ToggleGroup
         type="single"
         aria-label={t`Repairable`}
-        className="w-fit gap-0 rounded-full border border-border bg-muted p-1 shadow-sm"
+        className="w-fit gap-0 rounded-full border border-border bg-muted p-1 shadow-sm max-md:grid max-md:w-full max-md:grid-cols-2"
         value={repairable === null ? "" : String(repairable)}
         disabled={isLocked}
         onValueChange={(value) => {
@@ -393,7 +384,7 @@ function RepairableSection({
             value={option.value}
             className={cn(
               "rounded-full bg-transparent text-muted-foreground transition-[background-color,color,box-shadow] duration-200 hover:bg-active hover:text-active-foreground data-[state=on]:shadow-sm",
-              "h-10 min-w-24 px-6 text-base",
+              "h-10 min-w-24 px-6 text-base max-md:h-12",
               option.on
             )}
           >
@@ -511,7 +502,7 @@ export default function ServiceJobRoute() {
   const clockFetcher = useFetcher();
   const returnFetcher = useFetcher();
   const addPart = useDisclosure();
-  const [tab, setTab] = useState("details");
+  const [tab, setTab] = useState("work");
   const [confirmComplete, setConfirmComplete] = useState(false);
   const [allItems] = useItems();
   const workSites = useWorkSiteLabels();
@@ -560,10 +551,6 @@ export default function ServiceJobRoute() {
     });
   };
 
-  const unit = [job.item?.name, job.trackedEntity?.readableId]
-    .filter(Boolean)
-    .join(" · ");
-
   const clock = isLocked ? null : (
     <MesHeaderClock
       type="button"
@@ -586,40 +573,35 @@ export default function ServiceJobRoute() {
         recordId={job.serviceJobId}
         back={{ to: path.to.service, label: <Trans>Service</Trans> }}
         tabs={[
-          { value: "details", label: <Trans>Details</Trans> },
+          { value: "work", label: <Trans>Work</Trans> },
           { value: "notes", label: <Trans>Notes</Trans> },
-          { value: "photos", label: <Trans>Photos</Trans> }
+          { value: "photos", label: <Trans>Photos</Trans> },
+          { value: "details", label: <Trans>Details</Trans> }
         ]}
         tab={tab}
         onTabChange={setTab}
         chips={
-          <>
-            <WorkRecordChip icon={<LuSquareUser />} className="md:hidden">
-              {job.customer?.name}
-            </WorkRecordChip>
-            {job.trackedEntity && (
-              <WorkRecordChip icon={<LuBarcode />}>
-                {job.trackedEntity.readableId}
+          // Scheduling facts: on Details, out of the technician's way.
+          tab === "details" ? (
+            <>
+              <WorkRecordChip icon={<LuMapPin />}>
+                {workSites[job.workSite]}
               </WorkRecordChip>
-            )}
-            <CoverageBadge coverage={job.coverage} />
-            {job.assignee && (
-              <EmployeeAvatar employeeId={job.assignee} size="xs" />
-            )}
-            <WorkRecordChip icon={<LuMapPin />}>
-              {workSites[job.workSite]}
-            </WorkRecordChip>
-            <WorkRecordChip
-              icon={<ServicePriorityIcon priority={job.priority} />}
-            >
-              {job.priority}
-            </WorkRecordChip>
-            {job.dueDate && (
-              <WorkRecordChip icon={<LuCalendarClock />}>
-                <DateTime value={job.dueDate} variant="date" />
+              <WorkRecordChip
+                icon={<ServicePriorityIcon priority={job.priority} />}
+              >
+                {job.priority}
               </WorkRecordChip>
-            )}
-          </>
+              {job.assignee && (
+                <EmployeeAvatar employeeId={job.assignee} size="xs" />
+              )}
+              {job.dueDate && (
+                <WorkRecordChip icon={<LuCalendarClock />}>
+                  <DateTime value={job.dueDate} variant="date" />
+                </WorkRecordChip>
+              )}
+            </>
+          ) : null
         }
         menu={
           <DropdownMenuItem asChild>
@@ -663,7 +645,8 @@ export default function ServiceJobRoute() {
           )
         }
       >
-        <WorkRecordPane value="details">
+        {/* Work: the unit, what is wrong with it, and what went into it. */}
+        <WorkRecordPane value="work">
           {isMissingCostRate && (
             <Alert variant="warning">
               <LuTriangleAlert />
@@ -696,52 +679,21 @@ export default function ServiceJobRoute() {
               </AlertTitle>
             </Alert>
           )}
-          <WorkRecordTitle title={job.customer?.name} subtitle={unit} />
-          <WorkRecordStats>
-            <WorkRecordStat
-              title={<Trans>Today</Trans>}
-              icon={<LuTimer className="h-3 w-3 text-muted-foreground" />}
-            >
-              <Heading size="h1" className="font-sans">
-                {t`${quantity(todayHours)} h`}
-              </Heading>
-            </WorkRecordStat>
-            <WorkRecordStat
-              title={<Trans>Total Time</Trans>}
-              icon={<LuClock className="h-3 w-3 text-muted-foreground" />}
-            >
-              <Heading size="h1" className="font-sans">
-                {t`${quantity(totalHours)} h`}
-              </Heading>
-            </WorkRecordStat>
-            <WorkRecordStat
-              title={<Trans>Warranty</Trans>}
-              icon={<LuShieldCheck className="h-3 w-3 text-muted-foreground" />}
-              className="max-xl:col-span-2"
-            >
-              {job.customerAsset ? (
-                <VStack spacing={1} className="justify-start">
-                  <WarrantyBadge asset={job.customerAsset} today={today} />
-                  {job.customerAsset.laborWarrantyEndDate && (
-                    <span className="text-muted-foreground text-sm">
-                      <Trans>
-                        Labor until{" "}
-                        <DateTime
-                          value={job.customerAsset.laborWarrantyEndDate}
-                          variant="date"
-                        />
-                      </Trans>
-                    </span>
-                  )}
-                </VStack>
-              ) : (
-                <span className="text-muted-foreground text-sm">
-                  <Trans>No registered asset</Trans>
-                </span>
-              )}
-            </WorkRecordStat>
-          </WorkRecordStats>
-
+          {/* What is being serviced, and whether the customer pays. */}
+          <div className="flex items-center gap-3 px-4 py-4 lg:px-6">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <LuBarcode className="size-5" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="line-clamp-2 font-medium">
+                {job.item?.name ?? t`No unit`}
+              </span>
+              <span className="truncate text-sm text-muted-foreground">
+                {job.trackedEntity?.readableId}
+              </span>
+            </div>
+            <CoverageBadge coverage={job.coverage} />
+          </div>
           {!isRichTextEmpty(job.problem as JSONContent) && (
             <WorkRecordSection title={<Trans>Problem</Trans>}>
               <RichTextView content={job.problem as JSONContent} empty={null} />
@@ -755,150 +707,136 @@ export default function ServiceJobRoute() {
           />
 
           {(!isLocked || items.length > 0) && (
-            <WorkRecordSection
-              title={<Trans>Parts</Trans>}
-              action={
-                !isLocked && (
-                  <Button
-                    leftIcon={<LuCirclePlus />}
-                    variant="secondary"
-                    size="lg"
-                    onClick={addPart.onOpen}
-                  >
-                    <Trans>Add Part</Trans>
-                  </Button>
-                )
-              }
-            >
-              <WorkRecordTablePanel>
-                <Table className="w-full text-base">
-                  <Thead className="bg-muted/40">
-                    <Tr>
-                      <Th className="text-sm">
-                        <Trans>Part</Trans>
-                      </Th>
-                      <Th className="text-sm">
-                        <Trans>Quantity</Trans>
-                      </Th>
-                      <Th className="text-sm" />
-                    </Tr>
-                  </Thead>
-                  <Tbody className="[&>tr:last-child]:border-0 [&>tr]:border-b">
-                    {items.length > 0 ? (
-                      items.map((line) => (
-                        <Tr key={line.id} className="[&>td]:py-3">
-                          <Td>
-                            <VStack spacing={0}>
-                              <span className="font-medium">
-                                {line.item?.readableIdWithRevision}
-                              </span>
-                              <span className="text-muted-foreground text-sm">
-                                {line.item?.name}
-                                {line.lineType === "Charge"
-                                  ? ` · ${t`Charge`}`
-                                  : ""}
-                              </span>
-                            </VStack>
-                          </Td>
-                          <Td className="tabular-nums">
-                            {quantity(Number(line.quantity))}{" "}
-                            {line.unitOfMeasureCode}
-                          </Td>
-                          <Td className="text-right">
-                            {!isLocked && line.lineType === "Part" && (
-                              <IconButton
-                                aria-label={t`Return part`}
-                                size="lg"
-                                variant="ghost"
-                                icon={<LuX className="h-4 w-4" />}
-                                isDisabled={returnFetcher.state !== "idle"}
-                                onClick={() => {
-                                  const formData = new FormData();
-                                  formData.append("intent", "return-part");
-                                  formData.append("serviceJobItemId", line.id);
-                                  returnFetcher.submit(formData, {
-                                    method: "post",
-                                    action: path.to.serviceJob(job.id)
-                                  });
-                                }}
-                              />
-                            )}
-                          </Td>
-                        </Tr>
-                      ))
-                    ) : (
-                      <Tr>
-                        <Td
-                          colSpan={3}
-                          className="py-8 text-muted-foreground text-center"
-                        >
-                          <Trans>No parts added yet</Trans>
-                        </Td>
-                      </Tr>
-                    )}
-                  </Tbody>
-                </Table>
-              </WorkRecordTablePanel>
+            <WorkRecordSection title={<Trans>Parts</Trans>}>
+              <WorkRecordList
+                empty={<Trans>No parts added yet</Trans>}
+                add={
+                  isLocked
+                    ? undefined
+                    : {
+                        label: <Trans>Add part</Trans>,
+                        onClick: addPart.onOpen
+                      }
+                }
+              >
+                {items.map((line) => (
+                  <WorkRecordListItem
+                    key={line.id}
+                    title={line.item?.name ?? line.item?.readableIdWithRevision}
+                    subtitle={
+                      line.lineType === "Charge"
+                        ? joinDetails(
+                            line.item?.readableIdWithRevision,
+                            t`Charge`
+                          )
+                        : line.item?.readableIdWithRevision
+                    }
+                    meta={`${quantity(Number(line.quantity))} ${line.unitOfMeasureCode ?? ""}`}
+                    action={
+                      !isLocked &&
+                      line.lineType === "Part" && (
+                        <IconButton
+                          aria-label={t`Return part`}
+                          size="lg"
+                          variant="ghost"
+                          icon={<LuX className="h-4 w-4" />}
+                          isDisabled={returnFetcher.state !== "idle"}
+                          onClick={() => {
+                            const formData = new FormData();
+                            formData.append("intent", "return-part");
+                            formData.append("serviceJobItemId", line.id);
+                            returnFetcher.submit(formData, {
+                              method: "post",
+                              action: path.to.serviceJob(job.id)
+                            });
+                          }}
+                        />
+                      )
+                    }
+                  />
+                ))}
+              </WorkRecordList>
             </WorkRecordSection>
           )}
+        </WorkRecordPane>
 
+        {/* Details: time, warranty, and history. */}
+        <WorkRecordPane value="details">
+          <WorkRecordStats>
+            <WorkRecordStat title={<Trans>Today</Trans>} icon={<LuTimer />}>
+              <span className="font-medium tabular-nums">
+                {t`${quantity(todayHours)} h`}
+              </span>
+            </WorkRecordStat>
+            <WorkRecordStat
+              title={<Trans>Total time</Trans>}
+              icon={<LuClock />}
+            >
+              <span className="font-medium tabular-nums">
+                {t`${quantity(totalHours)} h`}
+              </span>
+            </WorkRecordStat>
+            <WorkRecordStat
+              title={<Trans>Warranty</Trans>}
+              icon={<LuShieldCheck />}
+            >
+              {job.customerAsset ? (
+                <span className="flex flex-col items-end gap-1 md:items-start">
+                  <WarrantyBadge asset={job.customerAsset} today={today} />
+                  {job.customerAsset.laborWarrantyEndDate && (
+                    <span className="text-muted-foreground text-sm">
+                      <Trans>
+                        Labor until{" "}
+                        <DateTime
+                          value={job.customerAsset.laborWarrantyEndDate}
+                          variant="date"
+                        />
+                      </Trans>
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-muted-foreground text-sm">
+                  <Trans>No registered asset</Trans>
+                </span>
+              )}
+            </WorkRecordStat>
+          </WorkRecordStats>
           {time.length > 0 && (
             <WorkRecordSection title={<Trans>Time Entries</Trans>}>
-              <WorkRecordTablePanel>
-                <Table className="w-full text-base">
-                  <Thead className="bg-muted/40">
-                    <Tr>
-                      <Th className="text-sm">
-                        <Trans>Employee</Trans>
-                      </Th>
-                      <Th className="text-sm">
-                        <Trans>When</Trans>
-                      </Th>
-                      <Th className="text-sm text-right">
-                        <Trans>Hours</Trans>
-                      </Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody className="[&>tr:last-child]:border-0 [&>tr]:border-b">
-                    {time.map((entry) => (
-                      <Tr key={entry.id} className="[&>td]:py-3">
-                        <Td>
-                          <EmployeeAvatar
-                            employeeId={entry.employeeId}
-                            size="xs"
+              <WorkRecordList empty={null}>
+                {time.map((entry) => (
+                  <WorkRecordListItem
+                    key={entry.id}
+                    title={
+                      <EmployeeAvatar employeeId={entry.employeeId} size="xs" />
+                    }
+                    subtitle={
+                      entry.startTime ? (
+                        <>
+                          <DateTime
+                            value={entry.startTime}
+                            variant="absolute"
                           />
-                        </Td>
-                        <Td className="text-sm">
-                          {entry.startTime ? (
+                          {entry.endTime && (
                             <>
-                              <DateTime
-                                value={entry.startTime}
-                                variant="absolute"
-                              />
-                              {entry.endTime && (
-                                <>
-                                  {" - "}
-                                  <DateTime
-                                    value={entry.endTime}
-                                    variant="time"
-                                  />
-                                </>
-                              )}
+                              {" – "}
+                              <DateTime value={entry.endTime} variant="time" />
                             </>
-                          ) : (
-                            <DateTime value={entry.entryDate} variant="date" />
                           )}
-                        </Td>
-                        <Td className="text-right font-mono text-sm">
-                          {entry.startTime && !entry.endTime
-                            ? t`Running`
-                            : t`${quantity(Number(entry.hours ?? 0))} h`}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </Tbody>
-                </Table>
-              </WorkRecordTablePanel>
+                        </>
+                      ) : (
+                        <DateTime value={entry.entryDate} variant="date" />
+                      )
+                    }
+                    meta={
+                      entry.startTime && !entry.endTime
+                        ? t`Running`
+                        : t`${quantity(Number(entry.hours ?? 0))} h`
+                    }
+                  />
+                ))}
+              </WorkRecordList>
             </WorkRecordSection>
           )}
         </WorkRecordPane>

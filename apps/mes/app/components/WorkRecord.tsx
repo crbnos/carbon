@@ -3,10 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -20,8 +16,8 @@ import {
   TabsTrigger
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
-import { LuEllipsisVertical } from "react-icons/lu";
+import { Children, type ReactNode } from "react";
+import { LuEllipsisVertical, LuPlus } from "react-icons/lu";
 import { MesAppBar } from "#/components/MesAppBar";
 import {
   MesBottomBar,
@@ -61,7 +57,7 @@ export function WorkRecordShell({
   tab: string;
   onTabChange: (tab: string) => void;
   /** `WorkRecordChip`s, right of the tabs. */
-  chips: ReactNode;
+  chips?: ReactNode;
   /** The record's ⋮ menu items. */
   menu?: ReactNode;
   /** `MesHeaderAction`s, md and up. */
@@ -92,9 +88,10 @@ export function WorkRecordShell({
       onValueChange={onTabChange}
       className="flex h-svh min-h-0 w-full min-w-0 flex-col overflow-hidden bg-card md:h-[calc(100svh-1rem)]"
     >
+      {/* Phones lead with what is being worked on; the id goes under it. */}
       <MesAppBar
-        title={recordId}
-        subtitle={back.label}
+        title={title ?? recordId}
+        subtitle={title ? recordId : back.label}
         back={{ to: back.to }}
         actions={
           <>
@@ -129,10 +126,13 @@ export function WorkRecordShell({
             </TabsTrigger>
           ))}
         </TabsList>
-        <HStack className="flex min-w-0 flex-1 items-center justify-start gap-3 overflow-x-auto scrollbar-hide scroll-fade-x md:justify-end [&>*]:shrink-0 max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none">
-          {status ? <span className="md:hidden">{status}</span> : null}
-          {chips}
-        </HStack>
+        {/* Phones show the facts only where a tab asks for them (chips). */}
+        {chips ? (
+          <HStack className="flex min-w-0 flex-1 items-center justify-start gap-3 overflow-x-auto scrollbar-hide scroll-fade-x md:justify-end [&>*]:shrink-0 max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none">
+            {status ? <span className="md:hidden">{status}</span> : null}
+            {chips}
+          </HStack>
+        ) : null}
       </div>
 
       {children}
@@ -209,13 +209,16 @@ export function WorkRecordTitle({
   );
 }
 
-/** The row of stat cards under the title. */
+/**
+ * The record's facts. Phones read them as label · value rows; wider screens
+ * lay them out across, label over value.
+ */
 export function WorkRecordStats({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start p-4 lg:p-6">
-      <div className="grid gap-4 grid-cols-2 xl:grid-cols-3 w-full min-w-0">
+    <div className="p-4 lg:p-6">
+      <dl className="grid w-full min-w-0 divide-y divide-border rounded-lg border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
         {children}
-      </div>
+      </dl>
     </div>
   );
 }
@@ -232,13 +235,18 @@ export function WorkRecordStat({
   children: ReactNode;
 }) {
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-center gap-2 justify-between">
-        <CardTitle>{title}</CardTitle>
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-4 px-4 py-3 md:flex-col md:items-start md:justify-start md:gap-1.5",
+        className
+      )}
+    >
+      <dt className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-3.5">
         {icon}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+        {title}
+      </dt>
+      <dd className="min-w-0 text-right md:text-left">{children}</dd>
+    </div>
   );
 }
 
@@ -271,11 +279,79 @@ export function WorkRecordSection({
   );
 }
 
-/** The bordered panel a section's table sits in. */
-export function WorkRecordTablePanel({ children }: { children: ReactNode }) {
+/**
+ * A section's rows (parts, time entries): a list, not a table, so a row reads
+ * the same at phone width as on a bench screen.
+ */
+export function WorkRecordList({
+  empty,
+  add,
+  children
+}: {
+  /** Shown when there are no rows and nothing to add. */
+  empty?: ReactNode;
+  /** A full-width row under the list; it is also the empty state. */
+  add?: { label: ReactNode; onClick: () => void };
+  children: ReactNode;
+}) {
+  const hasRows = Children.count(children) > 0;
   return (
-    <div className="w-full overflow-hidden rounded-lg border bg-card">
-      {children}
+    <div className="flex w-full flex-col gap-2">
+      {hasRows ? (
+        <ul className="w-full divide-y divide-border overflow-hidden rounded-lg border bg-card">
+          {children}
+        </ul>
+      ) : !add && empty ? (
+        <p className="w-full rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+          {empty}
+        </p>
+      ) : null}
+      {add && (
+        <button
+          type="button"
+          onClick={add.onClick}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-accent hover:text-foreground active:scale-[0.99]"
+        >
+          <LuPlus className="size-4" />
+          {add.label}
+        </button>
+      )}
     </div>
+  );
+}
+
+export function WorkRecordListItem({
+  leading,
+  title,
+  subtitle,
+  meta,
+  action
+}: {
+  leading?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  /** Right-aligned: a quantity or a duration. */
+  meta?: ReactNode;
+  /** A 44px control at the row's end. */
+  action?: ReactNode;
+}) {
+  return (
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+      {leading}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-medium">{title}</span>
+        {subtitle && (
+          <span className="truncate text-sm text-muted-foreground">
+            {subtitle}
+          </span>
+        )}
+      </div>
+      {meta && (
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+          {meta}
+        </span>
+      )}
+      {action}
+    </li>
   );
 }

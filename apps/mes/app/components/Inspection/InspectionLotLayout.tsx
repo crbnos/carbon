@@ -9,13 +9,22 @@ import {
   ClientOnly,
   cn,
   IconButton,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Spinner,
   usePaneResize
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
+import {
+  LuChevronDown,
+  LuChevronUp,
+  LuEye,
+  LuEyeOff,
+  LuInfo
+} from "react-icons/lu";
 import { joinDetails, MesHeader } from "#/components/MesHeader";
 import { useUser } from "#/hooks";
 import type {
@@ -82,47 +91,111 @@ export function InspectionLotHeader({
 }
 
 /**
- * The lot's sampling line under the header: status (where the header hides
- * it), inspected / sample size, Ac / Re, the plan and the lot size.
- * `badges` go after the status; `children` after the plan's name.
+ * The lot's progress under the header: how many samples are in and how many
+ * failed, and the lot. The sampling plan (Ac / Re, code letter, plan, lot
+ * size, document) and `details` sit behind the info button: the inspector
+ * needs them to settle a dispute, not to measure. `children` stay inline.
  */
 export function InspectionLotMetaBar({
   inspection,
   lot,
   documentName,
   badges,
+  details,
   children
 }: {
   inspection: InspectionLot;
   lot: InspectionLotState;
   documentName: string | null;
   badges?: ReactNode;
+  /** Extra facts for the plan popover, e.g. production counts. */
+  details?: ReactNode;
   children?: ReactNode;
 }) {
+  const { t } = useLingui();
+  const size = Math.max(1, inspection.sampleSize);
   return (
-    <div className="flex h-9 shrink-0 items-center gap-3 overflow-x-auto bg-card border-b border-border px-5 scrollbar-hide max-md:h-auto max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-1.5">
+    <div className="flex min-h-11 shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-1.5 lg:px-5">
       <Badge variant={lot.statusVariant} className="shrink-0 md:hidden">
         {lot.statusLabel}
       </Badge>
       {badges}
-      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-        {lot.inspected} / {inspection.sampleSize} <Trans>inspected</Trans> ·{" "}
-        <Trans>Ac</Trans> {inspection.acceptanceNumber} · <Trans>Re</Trans>{" "}
-        {inspection.rejectionNumber}
-        {inspection.codeLetter ? ` · ${inspection.codeLetter}` : ""}
-      </span>
-      <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {lot.planSummary}
-      </span>
-      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-        <Trans>Lot</Trans> {inspection.lotSize}
-      </span>
-      {documentName ? (
-        <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
-          {documentName}
+      <div className="flex min-w-0 items-center gap-2">
+        <div
+          role="progressbar"
+          aria-label={t`Samples inspected`}
+          aria-valuemin={0}
+          aria-valuemax={inspection.sampleSize}
+          aria-valuenow={lot.inspected}
+          className="flex h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-muted max-sm:w-12"
+        >
+          <div
+            className="h-full bg-emerald-500"
+            style={{ width: `${(lot.passes / size) * 100}%` }}
+          />
+          <div
+            className="h-full bg-red-500"
+            style={{ width: `${(lot.fails / size) * 100}%` }}
+          />
+        </div>
+        <span className="whitespace-nowrap text-sm tabular-nums">
+          <Trans>
+            {lot.inspected} of {inspection.sampleSize} inspected
+          </Trans>
         </span>
-      ) : null}
+        {lot.fails > 0 && (
+          <span className="whitespace-nowrap text-sm font-medium text-red-600 tabular-nums dark:text-red-400">
+            <Trans>{lot.fails} failed</Trans>
+          </span>
+        )}
+      </div>
       {children}
+      <div className="flex-1" />
+      <Popover>
+        <PopoverTrigger asChild>
+          <IconButton
+            aria-label={t`Sampling plan`}
+            variant="ghost"
+            size="md"
+            icon={<LuInfo />}
+            className="-mr-1.5 size-9 shrink-0"
+          />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 p-0">
+          <dl className="divide-y divide-border text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:px-4 [&>div]:py-2.5 [&_dt]:text-muted-foreground [&_dd]:text-right [&_dd]:tabular-nums">
+            <div>
+              <dt>
+                <Trans>Plan</Trans>
+              </dt>
+              <dd>{lot.planSummary}</dd>
+            </div>
+            <div>
+              <dt>
+                <Trans>Accept / reject at</Trans>
+              </dt>
+              <dd>
+                {inspection.acceptanceNumber} / {inspection.rejectionNumber}
+                {inspection.codeLetter ? ` · ${inspection.codeLetter}` : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Trans>Lot size</Trans>
+              </dt>
+              <dd>{inspection.lotSize}</dd>
+            </div>
+            {documentName ? (
+              <div>
+                <dt>
+                  <Trans>Drawing</Trans>
+                </dt>
+                <dd className="min-w-0 truncate">{documentName}</dd>
+              </div>
+            ) : null}
+            {details}
+          </dl>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

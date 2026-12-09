@@ -68,6 +68,7 @@ msgid "{0} customers"
 msgstr "{0} customers"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} failed"
 
@@ -123,6 +124,11 @@ msgstr "{0} of {1} complete"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} of {1} completed"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr "{0} of {1} inspected"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -305,11 +311,11 @@ msgstr "About this field"
 msgid "Above the upper limit"
 msgstr "Above the upper limit"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Accept"
 msgstr "Accept"
+
+msgid "Accept / reject at"
+msgstr "Accept / reject at"
 
 msgid "Accept inspection?"
 msgstr "Accept inspection?"
@@ -384,6 +390,9 @@ msgstr "Add option"
 
 msgid "Add Option"
 msgstr "Add Option"
+
+msgid "Add part"
+msgstr "Add part"
 
 msgid "Add Part"
 msgstr "Add Part"
@@ -861,6 +870,9 @@ msgstr "Complete the {trainingName} training to get the {processName} ability."
 msgid "Completed"
 msgstr "Completed"
 
+msgid "Completed · scrap · rework"
+msgstr "Completed · scrap · rework"
+
 msgid "Completing"
 msgstr "Completing"
 
@@ -1086,6 +1098,9 @@ msgstr "Draw"
 msgid "Draw it, or upload an image of it."
 msgstr "Draw it, or upload an image of it."
 
+msgid "Drawing"
+msgstr "Drawing"
+
 msgid "Drop an image of your signature"
 msgstr "Drop an image of your signature"
 
@@ -1155,9 +1170,6 @@ msgstr "Email notifications are not included in your company's current plan; ema
 
 msgid "Emoji: {emoji}"
 msgstr "Emoji: {emoji}"
-
-msgid "Employee"
-msgstr "Employee"
 
 msgid "Empty"
 msgstr "Empty"
@@ -1411,9 +1423,6 @@ msgstr "Hide description"
 msgid "Hide drawing"
 msgstr "Hide drawing"
 
-msgid "Hours"
-msgstr "Hours"
-
 msgid "How Carbon looks in this browser."
 msgstr "How Carbon looks in this browser."
 
@@ -1489,9 +1498,6 @@ msgstr "Increase {fieldLabel}"
 
 msgid "Inspect Item"
 msgstr "Inspect Item"
-
-msgid "inspected"
-msgstr "inspected"
 
 msgid "Inspections"
 msgstr "Inspections"
@@ -1766,6 +1772,9 @@ msgstr "Lot"
 msgid "Lot numbers missing"
 msgstr "Lot numbers missing"
 
+msgid "Lot size"
+msgstr "Lot size"
+
 msgid "Lot tracked"
 msgstr "Lot tracked"
 
@@ -1939,6 +1948,9 @@ msgstr "Newest first"
 
 msgid "Next"
 msgstr "Next"
+
+msgid "Next sample"
+msgstr "Next sample"
 
 msgid "Next step"
 msgstr "Next step"
@@ -2156,6 +2168,9 @@ msgstr "No stock"
 
 msgid "No time entries for this week"
 msgstr "No time entries for this week"
+
+msgid "No unit"
+msgstr "No unit"
 
 msgid "No unit selected"
 msgstr "No unit selected"
@@ -2554,6 +2569,9 @@ msgstr "Pin Out"
 msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 
+msgid "Plan"
+msgstr "Plan"
+
 msgid "Planned"
 msgstr "Planned"
 
@@ -2584,6 +2602,9 @@ msgstr "Prev"
 msgid "Preventive"
 msgstr "Preventive"
 
+msgid "Previous sample"
+msgstr "Previous sample"
+
 msgid "Previous step"
 msgstr "Previous step"
 
@@ -2613,9 +2634,6 @@ msgstr "Priority"
 
 msgid "Problem"
 msgstr "Problem"
-
-msgid "Procedure"
-msgstr "Procedure"
 
 msgid "Process"
 msgstr "Process"
@@ -2692,9 +2710,6 @@ msgstr "Raw shelf"
 
 msgid "Raw short: {shortParts}"
 msgstr "Raw short: {shortParts}"
-
-msgid "Re"
-msgstr "Re"
 
 msgid "Ready"
 msgstr "Ready"
@@ -2910,6 +2925,15 @@ msgstr "Same for every job"
 
 msgid "Sample"
 msgstr "Sample"
+
+msgid "Samples"
+msgstr "Samples"
+
+msgid "Samples inspected"
+msgstr "Samples inspected"
+
+msgid "Sampling plan"
+msgstr "Sampling plan"
 
 msgid "Save"
 msgstr "Save"
@@ -3393,6 +3417,9 @@ msgstr "Steps are missing"
 msgid "Stock at:"
 msgstr "Stock at:"
 
+msgid "Stop"
+msgstr "Stop"
+
 msgid "Storage Unit"
 msgstr "Storage Unit"
 
@@ -3444,6 +3471,10 @@ msgstr "Support Required"
 msgid "Surprise me"
 msgstr "Surprise me"
 
+#. placeholder {0}: dispatch.suspectedFailureMode.name
+msgid "Suspected failure: <0>{0}</0>"
+msgstr "Suspected failure: <0>{0}</0>"
+
 msgid "Switch Operator"
 msgstr "Switch Operator"
 
@@ -3467,9 +3498,6 @@ msgstr "taken"
 
 msgid "Taken"
 msgstr "Taken"
-
-msgid "Takes the work center offline"
-msgstr "Takes the work center offline"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
@@ -3624,6 +3652,9 @@ msgstr "This posts the job's time. The job can no longer change."
 msgid "This sample was removed"
 msgstr "This sample was removed"
 
+msgid "This sample's part was removed."
+msgstr "This sample's part was removed."
+
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "This stops your clock and posts the job's time. The job can no longer change."
 
@@ -3644,6 +3675,9 @@ msgstr "This unit will be permanently scrapped and a replacement unit will be cr
 
 msgid "This week"
 msgstr "This week"
+
+msgid "This work takes the work center offline."
+msgstr "This work takes the work center offline."
 
 msgid "Thumbnail"
 msgstr "Thumbnail"
@@ -3673,8 +3707,8 @@ msgstr "Time per {0}:"
 msgid "Time per piece:"
 msgstr "Time per piece:"
 
-msgid "Time Worked"
-msgstr "Time Worked"
+msgid "Time worked"
+msgstr "Time worked"
 
 msgid "to bring lineside"
 msgstr "to bring lineside"
@@ -3715,8 +3749,8 @@ msgstr "Total hours"
 msgid "Total Quantity"
 msgstr "Total Quantity"
 
-msgid "Total Time"
-msgstr "Total Time"
+msgid "Total time"
+msgstr "Total time"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3781,9 +3815,6 @@ msgstr "Unissued serial/batch materials"
 
 msgid "Unit"
 msgstr "Unit"
-
-msgid "Unknown"
-msgstr "Unknown"
 
 msgid "Unknown gauge"
 msgstr "Unknown gauge"
@@ -3929,9 +3960,6 @@ msgstr "What do you need?"
 msgid "What is {translatedTerm}?"
 msgstr "What is {translatedTerm}?"
 
-msgid "When"
-msgstr "When"
-
 msgid "Whole batch"
 msgstr "Whole batch"
 
@@ -3940,6 +3968,9 @@ msgstr "Winding"
 
 msgid "WIP"
 msgstr "WIP"
+
+msgid "Work"
+msgstr "Work"
 
 msgid "Work Center"
 msgstr "Work Center"

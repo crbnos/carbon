@@ -224,9 +224,18 @@ export function MesHeaderClock({
   startTime: string | null;
   baseMs?: number;
 }) {
+  const { t } = useLingui();
   const elapsedMs = useElapsedSince(startTime, baseMs);
+  const running = !!startTime;
+  // One clock-in, not a work type: it starts and stops, and says when it runs.
   return (
-    <MesHeaderTimer active={!!startTime} elapsedMs={elapsedMs} {...props} />
+    <MesHeaderTimer
+      active={running}
+      elapsedMs={elapsedMs}
+      aria-label={running ? t`Stop` : t`Start`}
+      {...props}
+      label={running ? t`Running` : props.label}
+    />
   );
 }
 

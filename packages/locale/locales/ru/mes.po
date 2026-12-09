@@ -68,6 +68,7 @@ msgid "{0} customers"
 msgstr "{0} покупателей"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} не прошли"
 
@@ -123,6 +124,11 @@ msgstr "{0} из {1} завершено"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} из {1} завершено"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -305,11 +311,11 @@ msgstr "О данном поле"
 msgid "Above the upper limit"
 msgstr "Выше верхнего предела"
 
-msgid "Ac"
-msgstr "Пр"
-
 msgid "Accept"
 msgstr "Принять"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept inspection?"
 msgstr "Принять контроль?"
@@ -384,6 +390,9 @@ msgstr "Добавить вариант"
 
 msgid "Add Option"
 msgstr "Добавить вариант"
+
+msgid "Add part"
+msgstr ""
 
 msgid "Add Part"
 msgstr "Добавить деталь"
@@ -861,6 +870,9 @@ msgstr "Завершите обучение «{trainingName}», чтобы по�
 msgid "Completed"
 msgstr "Завершено"
 
+msgid "Completed · scrap · rework"
+msgstr ""
+
 msgid "Completing"
 msgstr "Завершение"
 
@@ -1086,6 +1098,9 @@ msgstr "Рисовать"
 msgid "Draw it, or upload an image of it."
 msgstr "Рисуйте или загрузите его изображение."
 
+msgid "Drawing"
+msgstr ""
+
 msgid "Drop an image of your signature"
 msgstr "Перетащите изображение вашей подписи"
 
@@ -1155,9 +1170,6 @@ msgstr "Уведомления по электронной почте не вк�
 
 msgid "Emoji: {emoji}"
 msgstr "Эмодзи: {emoji}"
-
-msgid "Employee"
-msgstr "Сотрудник"
 
 msgid "Empty"
 msgstr "Пусто"
@@ -1411,9 +1423,6 @@ msgstr "Скрыть описание"
 msgid "Hide drawing"
 msgstr "Скрыть чертёж"
 
-msgid "Hours"
-msgstr "Часы"
-
 msgid "How Carbon looks in this browser."
 msgstr "Внешний вид Carbon в этом браузере."
 
@@ -1489,9 +1498,6 @@ msgstr "Увеличить {fieldLabel}"
 
 msgid "Inspect Item"
 msgstr "Проверить элемент"
-
-msgid "inspected"
-msgstr "проверенный"
 
 msgid "Inspections"
 msgstr "Контроли"
@@ -1766,6 +1772,9 @@ msgstr "Партия"
 msgid "Lot numbers missing"
 msgstr "Номера партий отсутствуют"
 
+msgid "Lot size"
+msgstr ""
+
 msgid "Lot tracked"
 msgstr "Партия отслежена"
 
@@ -1939,6 +1948,9 @@ msgstr "Новые в первую очередь"
 
 msgid "Next"
 msgstr "Далее"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next step"
 msgstr "Следующий шаг"
@@ -2156,6 +2168,9 @@ msgstr "Нет запасов"
 
 msgid "No time entries for this week"
 msgstr "Нет записей учёта времени за эту неделю"
+
+msgid "No unit"
+msgstr ""
 
 msgid "No unit selected"
 msgstr "Единица не выбрана"
@@ -2554,6 +2569,9 @@ msgstr "Выход по PIN"
 msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "Сведите пальцы или прокрутите для масштабирования · перетащите для перемещения · коснитесь дважды для сброса"
 
+msgid "Plan"
+msgstr ""
+
 msgid "Planned"
 msgstr "Плановое"
 
@@ -2584,6 +2602,9 @@ msgstr "Назад"
 msgid "Preventive"
 msgstr "Предупреждающее"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "Предыдущий шаг"
 
@@ -2613,9 +2634,6 @@ msgstr "Приоритет"
 
 msgid "Problem"
 msgstr "Проблема"
-
-msgid "Procedure"
-msgstr "Процедура"
 
 msgid "Process"
 msgstr "Процесс"
@@ -2692,9 +2710,6 @@ msgstr "Полка сырья"
 
 msgid "Raw short: {shortParts}"
 msgstr "Не хватает сырья: {shortParts}"
-
-msgid "Re"
-msgstr "Бр"
 
 msgid "Ready"
 msgstr "Готов"
@@ -2910,6 +2925,15 @@ msgstr "То же самое для всех производственных з
 
 msgid "Sample"
 msgstr "Образец"
+
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Save"
 msgstr "Сохранить"
@@ -3393,6 +3417,9 @@ msgstr "Шаги не заполнены"
 msgid "Stock at:"
 msgstr "Запасы в:"
 
+msgid "Stop"
+msgstr ""
+
 msgid "Storage Unit"
 msgstr "Единица хранения"
 
@@ -3444,6 +3471,10 @@ msgstr "Требуется поддержка"
 msgid "Surprise me"
 msgstr "Удиви меня"
 
+#. placeholder {0}: dispatch.suspectedFailureMode.name
+msgid "Suspected failure: <0>{0}</0>"
+msgstr ""
+
 msgid "Switch Operator"
 msgstr "Сменить оператора"
 
@@ -3467,9 +3498,6 @@ msgstr "снято"
 
 msgid "Taken"
 msgstr "Снято"
-
-msgid "Takes the work center offline"
-msgstr "Переводит рабочий центр в режим offline"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Коснитесь дня, чтобы добавить время к {selectedLabel}. Перетащите нижний край столбца, чтобы изменить его часы."
@@ -3624,6 +3652,9 @@ msgstr "Это проводит рабочее время производств
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
 
+msgid "This sample's part was removed."
+msgstr ""
+
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Это останавливает ваш таймер и проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
 
@@ -3644,6 +3675,9 @@ msgstr "Эта единица будет окончательно списана
 
 msgid "This week"
 msgstr "Эта неделя"
+
+msgid "This work takes the work center offline."
+msgstr ""
 
 msgid "Thumbnail"
 msgstr "Миниатюра"
@@ -3673,8 +3707,8 @@ msgstr "Время на {0}:"
 msgid "Time per piece:"
 msgstr "Время на штуку:"
 
-msgid "Time Worked"
-msgstr "Отработанное время"
+msgid "Time worked"
+msgstr ""
 
 msgid "to bring lineside"
 msgstr "подать в прилинейный запас"
@@ -3715,8 +3749,8 @@ msgstr "Итого часов"
 msgid "Total Quantity"
 msgstr "Общее количество"
 
-msgid "Total Time"
-msgstr "Общее время"
+msgid "Total time"
+msgstr ""
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3781,9 +3815,6 @@ msgstr "Невыданные серийные/партионные матери�
 
 msgid "Unit"
 msgstr "Единица"
-
-msgid "Unknown"
-msgstr "Неизвестно"
 
 msgid "Unknown gauge"
 msgstr "Неизвестное средство измерения"
@@ -3929,9 +3960,6 @@ msgstr "Что вам нужно?"
 msgid "What is {translatedTerm}?"
 msgstr "Что такое {translatedTerm}?"
 
-msgid "When"
-msgstr "Когда"
-
 msgid "Whole batch"
 msgstr "Вся серия"
 
@@ -3940,6 +3968,9 @@ msgstr "Змейкой"
 
 msgid "WIP"
 msgstr "Незавершенное производство"
+
+msgid "Work"
+msgstr ""
 
 msgid "Work Center"
 msgstr "Рабочий центр"

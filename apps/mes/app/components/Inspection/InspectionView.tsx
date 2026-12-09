@@ -553,14 +553,18 @@ export function InspectionView({
             inspection={inspection}
             lot={lot}
             documentName={documentName}
-          >
-            <div className="flex-1 max-md:hidden" />
-            <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums max-md:order-first">
-              <Trans>Completed</Trans> {productionQuantities.production} ·{" "}
-              <Trans>Scrap</Trans> {productionQuantities.scrap} ·{" "}
-              <Trans>Rework</Trans> {productionQuantities.rework}
-            </span>
-          </InspectionLotMetaBar>
+            details={
+              <div>
+                <dt>
+                  <Trans>Completed · scrap · rework</Trans>
+                </dt>
+                <dd>
+                  {productionQuantities.production} ·{" "}
+                  {productionQuantities.scrap} · {productionQuantities.rework}
+                </dd>
+              </div>
+            }
+          />
         }
       />
 

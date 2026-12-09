@@ -68,6 +68,7 @@ msgid "{0} customers"
 msgstr "{0} 个客户"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} 项不合格"
 
@@ -123,6 +124,11 @@ msgstr "{0} / {1} 已完成"
 #. placeholder {1}: attributes.length
 msgid "{0} of {1} completed"
 msgstr "{0} / {1} 已完成"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -305,11 +311,11 @@ msgstr "关于此字段"
 msgid "Above the upper limit"
 msgstr "高于上限"
 
-msgid "Ac"
-msgstr "接收数"
-
 msgid "Accept"
 msgstr "接受"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept inspection?"
 msgstr "接受检验？"
@@ -384,6 +390,9 @@ msgstr "添加选项"
 
 msgid "Add Option"
 msgstr "添加选项"
+
+msgid "Add part"
+msgstr ""
 
 msgid "Add Part"
 msgstr "添加零件"
@@ -861,6 +870,9 @@ msgstr "完成 {trainingName} 培训以获得 {processName} 技能。"
 msgid "Completed"
 msgstr "已完成"
 
+msgid "Completed · scrap · rework"
+msgstr ""
+
 msgid "Completing"
 msgstr "完成中"
 
@@ -1086,6 +1098,9 @@ msgstr "绘制"
 msgid "Draw it, or upload an image of it."
 msgstr "绘制它，或上传它的图像。"
 
+msgid "Drawing"
+msgstr ""
+
 msgid "Drop an image of your signature"
 msgstr "放下您签名的图像"
 
@@ -1155,9 +1170,6 @@ msgstr "电子邮件通知不包括在您公司的当前计划中;如果启用,�
 
 msgid "Emoji: {emoji}"
 msgstr "表情: {emoji}"
-
-msgid "Employee"
-msgstr "员工"
 
 msgid "Empty"
 msgstr "空"
@@ -1411,9 +1423,6 @@ msgstr "隐藏描述"
 msgid "Hide drawing"
 msgstr "隐藏图纸"
 
-msgid "Hours"
-msgstr "小时"
-
 msgid "How Carbon looks in this browser."
 msgstr "Carbon 在此浏览器中的外观。"
 
@@ -1489,9 +1498,6 @@ msgstr "增加{fieldLabel}"
 
 msgid "Inspect Item"
 msgstr "检验物品"
-
-msgid "inspected"
-msgstr "已检验"
 
 msgid "Inspections"
 msgstr "检验"
@@ -1766,6 +1772,9 @@ msgstr "批次"
 msgid "Lot numbers missing"
 msgstr "缺少批次号"
 
+msgid "Lot size"
+msgstr ""
+
 msgid "Lot tracked"
 msgstr "批次已追踪"
 
@@ -1939,6 +1948,9 @@ msgstr "最新优先"
 
 msgid "Next"
 msgstr "下一个"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next step"
 msgstr "下一步骤"
@@ -2156,6 +2168,9 @@ msgstr "无库存"
 
 msgid "No time entries for this week"
 msgstr "本周无考勤记录"
+
+msgid "No unit"
+msgstr ""
 
 msgid "No unit selected"
 msgstr "未选择件"
@@ -2554,6 +2569,9 @@ msgstr "退出登录"
 msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "双指捏合或滚动以缩放 · 拖动以平移 · 双击以重置"
 
+msgid "Plan"
+msgstr ""
+
 msgid "Planned"
 msgstr "已计划"
 
@@ -2584,6 +2602,9 @@ msgstr "上一个"
 msgid "Preventive"
 msgstr "预防性"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "上一步骤"
 
@@ -2613,9 +2634,6 @@ msgstr "优先级"
 
 msgid "Problem"
 msgstr "问题"
-
-msgid "Procedure"
-msgstr "程序文件"
 
 msgid "Process"
 msgstr "工艺"
@@ -2692,9 +2710,6 @@ msgstr "原材料货架"
 
 msgid "Raw short: {shortParts}"
 msgstr "原材料短缺：{shortParts}"
-
-msgid "Re"
-msgstr "拒收数"
 
 msgid "Ready"
 msgstr "就绪"
@@ -2910,6 +2925,15 @@ msgstr "对所有工单相同"
 
 msgid "Sample"
 msgstr "样本"
+
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Save"
 msgstr "保存"
@@ -3393,6 +3417,9 @@ msgstr "缺少步骤"
 msgid "Stock at:"
 msgstr "库存位置："
 
+msgid "Stop"
+msgstr ""
+
 msgid "Storage Unit"
 msgstr "存储单元"
 
@@ -3444,6 +3471,10 @@ msgstr "需要支持"
 msgid "Surprise me"
 msgstr "随机生成"
 
+#. placeholder {0}: dispatch.suspectedFailureMode.name
+msgid "Suspected failure: <0>{0}</0>"
+msgstr ""
+
 msgid "Switch Operator"
 msgstr "切换操作员"
 
@@ -3467,9 +3498,6 @@ msgstr "已拍摄"
 
 msgid "Taken"
 msgstr "已拍摄"
-
-msgid "Takes the work center offline"
-msgstr "使工作中心离线"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "点击一天以向 {selectedLabel} 添加时间。拖动条形的下边缘以更改其小时数。"
@@ -3624,6 +3652,9 @@ msgstr "这将过账工单的时间。工单不再能更改。"
 msgid "This sample was removed"
 msgstr "此样本已被删除"
 
+msgid "This sample's part was removed."
+msgstr ""
+
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "这将停止您的时钟并过账工单的时间。工单不再能更改。"
 
@@ -3644,6 +3675,9 @@ msgstr "此单元将被永久报废，并将创建替换单元。"
 
 msgid "This week"
 msgstr "本周"
+
+msgid "This work takes the work center offline."
+msgstr ""
 
 msgid "Thumbnail"
 msgstr "缩略图"
@@ -3673,8 +3707,8 @@ msgstr "每 {0} 耗时:"
 msgid "Time per piece:"
 msgstr "每件耗时:"
 
-msgid "Time Worked"
-msgstr "工作时间"
+msgid "Time worked"
+msgstr ""
 
 msgid "to bring lineside"
 msgstr "以配送至线边"
@@ -3715,8 +3749,8 @@ msgstr "总小时数"
 msgid "Total Quantity"
 msgstr "总数量"
 
-msgid "Total Time"
-msgstr "总时间"
+msgid "Total time"
+msgstr ""
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -3781,9 +3815,6 @@ msgstr "未领料的序列号/生产批次物料"
 
 msgid "Unit"
 msgstr "件"
-
-msgid "Unknown"
-msgstr "未知"
 
 msgid "Unknown gauge"
 msgstr "未知量具"
@@ -3929,9 +3960,6 @@ msgstr "您需要什么？"
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}是什么?"
 
-msgid "When"
-msgstr "何时"
-
 msgid "Whole batch"
 msgstr "整个生产批次"
 
@@ -3940,6 +3968,9 @@ msgstr "蛇形"
 
 msgid "WIP"
 msgstr "在制品"
+
+msgid "Work"
+msgstr ""
 
 msgid "Work Center"
 msgstr "工作中心"

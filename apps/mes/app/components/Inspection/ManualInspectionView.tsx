@@ -269,7 +269,7 @@ export function ManualInspectionView({
             }
           >
             {inspection.notes ? (
-              <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
                 {inspection.notes}
               </span>
             ) : null}

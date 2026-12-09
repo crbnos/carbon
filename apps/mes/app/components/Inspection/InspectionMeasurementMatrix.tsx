@@ -24,6 +24,7 @@ import {
   InspectionPlanTabs,
   ToggleGroup,
   ToggleGroupItem,
+  useViewport,
   toast
 } from "@carbon/react";
 import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
@@ -56,6 +57,8 @@ import {
 import {
   LuCheck,
   LuCheckCheck,
+  LuChevronLeft,
+  LuChevronRight,
   LuRows3,
   LuTableProperties,
   LuX
@@ -352,6 +355,11 @@ const InspectionMeasurementMatrix = ({
         lotSize,
         Math.max(maxSampleSize, knownSampleCount + (isReadOnly ? 0 : 1))
       );
+
+  // Phones measure one sample at a time (see `phoneView`).
+  const { isPhone } = useViewport();
+  const [phoneSampleChoice, setPhoneSample] = useState(0);
+  const phoneSample = Math.min(phoneSampleChoice, Math.max(0, columnCount - 1));
 
   // The inspector's choice persists per browser; until they choose, the
   // default is decided once, on the first non-empty matrix, so scanning
@@ -1274,13 +1282,6 @@ const InspectionMeasurementMatrix = ({
         </td>
       );
     }
-    const status = cellStatus(sampleIndex, characteristic.featureId);
-    const characteristicName =
-      characteristic.featureId !== OVERALL_ROW_ID && characteristic.description
-        ? `#${characteristic.label} ${characteristic.description}`
-        : characteristic.label;
-    const sampleName = sampleLabels[sampleIndex] ?? "";
-    const cellLabel = entryCellLabel(characteristicName, sampleName);
     return (
       <td
         key={`${characteristic.featureId}-${sampleIndex}`}
@@ -1293,34 +1294,47 @@ const InspectionMeasurementMatrix = ({
         }
         className="relative h-px border-b border-r border-border p-0 text-center align-middle last:border-r-0"
       >
-        {characteristic.isNumeric ? (
-          <NumericCell
-            ariaLabel={cellLabel}
-            disabled={isReadOnly}
-            status={status}
-            spec={characteristic.spec}
-            value={cellValue(sampleIndex, characteristic.featureId)}
-            aboveLabel={t`Above the upper limit`}
-            belowLabel={t`Below the lower limit`}
-            passLabel={t`Pass`}
-            failLabel={t`Fail (out of tolerance)`}
-            onCommit={(value) =>
-              persistCell(characteristic, sampleIndex, { value })
-            }
-          />
-        ) : (
-          <PassFailCell
-            label={cellLabel}
-            disabled={isReadOnly || bulkProgress !== null}
-            status={status}
-            passLabel={t`Pass`}
-            failLabel={t`Fail`}
-            onToggle={(passed) =>
-              persistCell(characteristic, sampleIndex, { passed })
-            }
-          />
-        )}
+        {renderEntry(characteristic, sampleIndex)}
       </td>
+    );
+  };
+
+  // The reading control for one characteristic × sample: a numeric input or
+  // pass / fail. The table puts it in a cell; phones in a card.
+  const renderEntry = (characteristic: Characteristic, sampleIndex: number) => {
+    const status = cellStatus(sampleIndex, characteristic.featureId);
+    const characteristicName =
+      characteristic.featureId !== OVERALL_ROW_ID && characteristic.description
+        ? `#${characteristic.label} ${characteristic.description}`
+        : characteristic.label;
+    const sampleName = sampleLabels[sampleIndex] ?? "";
+    const cellLabel = entryCellLabel(characteristicName, sampleName);
+    return characteristic.isNumeric ? (
+      <NumericCell
+        ariaLabel={cellLabel}
+        disabled={isReadOnly}
+        status={status}
+        spec={characteristic.spec}
+        value={cellValue(sampleIndex, characteristic.featureId)}
+        aboveLabel={t`Above the upper limit`}
+        belowLabel={t`Below the lower limit`}
+        passLabel={t`Pass`}
+        failLabel={t`Fail (out of tolerance)`}
+        onCommit={(value) =>
+          persistCell(characteristic, sampleIndex, { value })
+        }
+      />
+    ) : (
+      <PassFailCell
+        label={cellLabel}
+        disabled={isReadOnly || bulkProgress !== null}
+        status={status}
+        passLabel={t`Pass`}
+        failLabel={t`Fail`}
+        onToggle={(passed) =>
+          persistCell(characteristic, sampleIndex, { passed })
+        }
+      />
     );
   };
 
@@ -1364,24 +1378,27 @@ const InspectionMeasurementMatrix = ({
         )}
       </span>
       <span className="flex items-center gap-1">
-        {columnCount > 0 && !showingParameters && !showingInstructions && (
-          <ToggleGroup
-            type="single"
-            size="sm"
-            value={layout}
-            onValueChange={onLayoutChange}
-            aria-label={t`Grid layout`}
-          >
-            <ToggleGroupItem value="byCharacteristic">
-              <LuRows3 className="mr-1.5 size-4" />
-              <span>{t`By characteristic`}</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="byPart">
-              <LuTableProperties className="mr-1.5 size-4" />
-              <span>{t`By part`}</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
+        {columnCount > 0 &&
+          !isPhone &&
+          !showingParameters &&
+          !showingInstructions && (
+            <ToggleGroup
+              type="single"
+              size="sm"
+              value={layout}
+              onValueChange={onLayoutChange}
+              aria-label={t`Grid layout`}
+            >
+              <ToggleGroupItem value="byCharacteristic">
+                <LuRows3 className="mr-1.5 size-4" />
+                <span>{t`By characteristic`}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="byPart">
+                <LuTableProperties className="mr-1.5 size-4" />
+                <span>{t`By part`}</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
         {toolbarActions}
       </span>
     </div>
@@ -1447,6 +1464,111 @@ const InspectionMeasurementMatrix = ({
       {renderPassAll(characteristic)}
     </div>
   );
+
+  // Phones: one sample at a time, a card per characteristic. A grid of
+  // samples × characteristics leaves no room for the characteristic's name
+  // (the instruction) or a thumb-sized entry at 390px.
+  if (isPhone) {
+    const sampleDone = (sampleIndex: number) => {
+      let recorded = 0;
+      let failed = false;
+      for (const characteristic of characteristics) {
+        const status = cellStatus(sampleIndex, characteristic.featureId);
+        if (status) recorded += 1;
+        if (status === "Failed") failed = true;
+      }
+      return { complete: recorded === characteristics.length, failed };
+    };
+    const removed = isSerial && !sampleIdByColumn[phoneSample];
+    return (
+      <>
+        {toolbar}
+        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2 py-2">
+          <IconButton
+            aria-label={t`Previous sample`}
+            variant="ghost"
+            size="lg"
+            icon={<LuChevronLeft />}
+            isDisabled={phoneSample === 0}
+            onClick={() => setPhoneSample(phoneSample - 1)}
+          />
+          <div
+            role="tablist"
+            aria-label={t`Samples`}
+            className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scrollbar-hide"
+          >
+            {sampleLabels.map((label, index) => {
+              const { complete, failed } = sampleDone(index);
+              return (
+                <button
+                  key={`${label}-${index}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={index === phoneSample}
+                  onClick={() => setPhoneSample(index)}
+                  className={cn(
+                    "h-11 min-w-11 shrink-0 rounded-lg border px-3 text-sm font-medium tabular-nums transition-colors",
+                    index === phoneSample
+                      ? "border-foreground bg-foreground text-background"
+                      : failed
+                        ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+                        : complete
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-border bg-card"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <IconButton
+            aria-label={t`Next sample`}
+            variant="ghost"
+            size="lg"
+            icon={<LuChevronRight />}
+            isDisabled={phoneSample >= columnCount - 1}
+            onClick={() => setPhoneSample(phoneSample + 1)}
+          />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {removed ? (
+            <p className="p-8 text-center text-sm text-muted-foreground">
+              {t`This sample's part was removed.`}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3 p-3">
+              {characteristics.map((characteristic) => (
+                <li
+                  key={characteristic.featureId}
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3"
+                >
+                  {characteristicHeader(characteristic)}
+                  {/* Gauge and reading side by side: one row per card. */}
+                  <div className="grid grid-cols-2 gap-2 [&>*]:min-h-14 [&>*]:overflow-hidden [&>*]:rounded-lg [&>*]:border [&>*]:border-border">
+                    {characteristic.featureId !== OVERALL_ROW_ID ? (
+                      <div className="[&_button]:min-w-0 [&_button]:min-h-14">
+                        {renderGauge(characteristic)}
+                      </div>
+                    ) : null}
+                    <div
+                      className={cn(
+                        "relative [&_input]:min-h-14 [&_input]:min-w-0 [&_input]:text-lg",
+                        characteristic.featureId === OVERALL_ROW_ID &&
+                          "col-span-2"
+                      )}
+                    >
+                      {renderEntry(characteristic, phoneSample)}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
