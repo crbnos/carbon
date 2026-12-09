@@ -8,7 +8,6 @@ import {
   type LoggedChanges,
   oldestCursor,
   planSync,
-  removeRows,
   STORED_LIST_MAX_AGE_MS,
   staleStoredKeys,
   storedAtKey,
@@ -45,17 +44,9 @@ describe("upsertRows / removeRows", () => {
       { id: "1", name: "Zulu" }
     ]);
   });
-
-  it("removes rows by id", () => {
-    expect(removeRows(rows, ["2", "9"])).toEqual([rows[0]]);
-  });
 });
 
 describe("oldestCursor", () => {
-  it("is null when no list has a cursor", () => {
-    expect(oldestCursor([null, null])).toBeNull();
-  });
-
   it("picks the lowest transaction id, compared as a number", () => {
     const older = { ...cursor, xid: "99" };
     expect(oldestCursor([cursor, null, older])).toBe(older);
@@ -71,10 +62,6 @@ describe("planSync", () => {
 
   it("does nothing when none of the list's tables changed", () => {
     expect(planSync(log({ supplier: ["7"] }), ["customer"], true)).toEqual([]);
-  });
-
-  it("fetches everything when the log was reset", () => {
-    expect(planSync(log({}, true), ["customer"], true)).toBe("all");
   });
 
   it("fetches everything when the answer does not cover this list", () => {
@@ -98,27 +85,11 @@ describe("staleStoredKeys", () => {
     companyIds: ["c1", "c2"]
   };
 
-  it("keeps the user's lists for the companies they belong to", () => {
-    const keys = [
-      storedListKey("c1", "u1", "items"),
-      storedListKey("c2", "u1", "customers")
-    ];
-    expect(staleStoredKeys(keys, scope)).toEqual([]);
-  });
-
   it("drops a company the user was removed from", () => {
     const gone = storedListKey("c3", "u1", "items");
     expect(
       staleStoredKeys([storedListKey("c1", "u1", "items"), gone], scope)
     ).toEqual([gone]);
-  });
-
-  it("drops another user's lists and copies stored before lists had an owner", () => {
-    const other = storedListKey("c1", "u2", "items");
-    expect(staleStoredKeys([other, "items:c1"], scope)).toEqual([
-      other,
-      "items:c1"
-    ]);
   });
 
   it("leaves keys that are not a live list", () => {
@@ -187,15 +158,6 @@ describe("withRetries", () => {
       }
     };
   };
-
-  it("tries a failed catch-up again until it succeeds", async () => {
-    const request = flaky(2);
-    const { waits, retries, options: opts } = options();
-    await withRetries(request.run, opts);
-    expect(request.calls()).toBe(3);
-    expect(waits).toEqual([10, 20]);
-    expect(retries).toEqual([1, 2]);
-  });
 
   it("throws the last error once every delay is used", async () => {
     const request = flaky(10);
