@@ -29417,6 +29417,19 @@ async function issueJobOperationMaterials(
 
     materialsToIssue.push(...materialsToIssueFromKittedChildren);
   }
+  // A kit's part can also be on this operation itself: issue each line once.
+  const uniqueMaterials = [
+    ...new Map(materialsToIssue.map((m) => [m.id, m])).values()
+  ];
+  materialsToIssue.length = 0;
+  materialsToIssue.push(...uniqueMaterials);
+  // A kit's part quantity is per kit: a kit line of 2 needs twice as many per unit.
+  const kitsPerUnit = new Map(
+    kittedChildren.map((kit) => [
+      kit.jobMaterialMakeMethodId,
+      Number(kit.quantity ?? 1)
+    ])
+  );
 
   if (materialsToIssue.length === 0) return { totalMaterialCost: 0 };
 
@@ -29590,7 +29603,9 @@ async function issueJobOperationMaterials(
       Math.max(
         0,
         Math.min(
-          Number(material.quantity) * Math.max(unitsAccounted, quantity),
+          Number(material.quantity) *
+            (kitsPerUnit.get(material.jobMakeMethodId) ?? 1) *
+            Math.max(unitsAccounted, quantity),
           Number(material.estimatedQuantity ?? 0)
         ) - Number(material.quantityIssued ?? 0)
       )
