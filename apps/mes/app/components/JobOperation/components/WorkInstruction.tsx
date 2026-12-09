@@ -23,6 +23,7 @@ import {
   type PointerEvent,
   type ReactNode,
   Suspense,
+  useMemo,
   useRef,
   useState
 } from "react";
@@ -31,8 +32,8 @@ import { Await } from "react-router";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import type { JobMaterial } from "#/services/types";
 import { useItems } from "#/stores";
+import { canScrapParts, issueOf, materialForItem } from "#/utils/jobMaterial";
 import { getPrivateUrl } from "#/utils/path";
-import { canScrapParts, issueOf } from "./Materials";
 
 // Long enough that sweeping the pointer across a paragraph opens nothing.
 const PEEK_DELAY_MS = 300;
@@ -49,24 +50,6 @@ function mentionOf(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
   const chip = target.closest<HTMLElement>('[data-type="mention"][data-id]');
   return chip?.dataset.id ? chip : null;
-}
-
-/**
- * The job's material for a mentioned item: this operation's own first, as the
- * materials table fades the rest.
- */
-export function materialForItem(
-  materials: JobMaterial[],
-  itemId: string,
-  operationId: string
-): JobMaterial | null {
-  let fallback: JobMaterial | null = null;
-  for (const material of materials) {
-    if (material.itemId !== itemId) continue;
-    if (material.jobOperationId === operationId) return material;
-    fallback ??= material;
-  }
-  return fallback;
 }
 
 type WorkInstructionProps = {
@@ -99,6 +82,9 @@ export function WorkInstruction({
   // Radix measures the anchor through a ref; the chip is markup, not React.
   const anchorRef = useRef<HTMLElement | null>(null);
   const peekTimer = useRef<ReturnType<typeof setTimeout>>();
+  // A menu closed from outside leaves focus where the operator put it, as
+  // Radix does for a trigger; so does an action, whose dialog takes focus.
+  const refocusChip = useRef(true);
 
   const show = (chip: HTMLElement, mode: Target["mode"]) => {
     clearTimeout(peekTimer.current);
@@ -138,19 +124,29 @@ export function WorkInstruction({
 
   const run = (action: (material: JobMaterial) => void) => {
     return (material: JobMaterial) => {
+      refocusChip.current = false;
       close();
       action(material);
     };
   };
 
   const peek = target?.mode === "peek";
+  // Each hover renders again; the document only when its content changes.
+  const html = useMemo(
+    () =>
+      generateHTML((content ?? {}) as JSONContent, {
+        interactiveMentions: true
+      }),
+    [content]
+  );
 
   return (
     <>
       {/* Clicks and keys reach the chips by delegation: they are rendered
-          HTML, and each is a focusable button (`interactiveMentions`). */}
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions */}
+          HTML, and each is a focusable button (`interactiveMentions`); the
+          wrapper itself is no control. */}
       <div
+        role="presentation"
         className={cn(
           "[&_.mention]:cursor-pointer [&_.mention]:underline [&_.mention]:underline-offset-2 [&_.mention:hover]:bg-blue-200 dark:[&_.mention:hover]:bg-blue-900 [&_.mention:focus-visible]:outline-none [&_.mention:focus-visible]:ring-2 [&_.mention:focus-visible]:ring-ring",
           className
@@ -159,11 +155,7 @@ export function WorkInstruction({
         onKeyDown={onKeyDown}
         onPointerOver={onPointerOver}
         onPointerOut={onPointerOut}
-        dangerouslySetInnerHTML={{
-          __html: generateHTML((content ?? {}) as JSONContent, {
-            interactiveMentions: true
-          })
-        }}
+        dangerouslySetInnerHTML={{ __html: html }}
       />
       <Popover
         open={!!target && !(isPhone && peek)}
@@ -179,9 +171,20 @@ export function WorkInstruction({
             )}
             // A peek follows the pointer; only the menu takes focus.
             onOpenAutoFocus={(event) => peek && event.preventDefault()}
+            onInteractOutside={(event) => {
+              // A press on another chip switches the card through its click.
+              // On touch Radix reports the press only at that click, after
+              // the chip's own handler, so closing here would undo it.
+              if (mentionOf(event.target)) {
+                event.preventDefault();
+                return;
+              }
+              refocusChip.current = false;
+            }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              if (!peek) target.anchor.focus();
+              if (!peek && refocusChip.current) target.anchor.focus();
+              refocusChip.current = true;
             }}
           >
             {/* The card shows at once; the job's figures fill in when the
@@ -290,19 +293,8 @@ function PartCard({
   footer?: ReactNode;
 }) {
   const [items] = useItems();
-  const { locale } = useLocale();
-  const quantity = (value: number) => formatQuantity(value, locale);
   const item = items.find((i) => i.id === itemId);
   const name = item?.name || fallbackLabel || "";
-  const tracking = material?.requiresSerialTracking
-    ? "Serial"
-    : material?.requiresBatchTracking
-      ? "Batch"
-      : null;
-  const required = material?.estimatedQuantity ?? material?.quantity ?? 0;
-  const issued = material?.quantityIssued ?? 0;
-  const progress = required > 0 ? Math.min(issued / required, 1) : 0;
-  const unit = material?.unitOfMeasureCode ?? "";
 
   return (
     <div className="flex flex-col">
@@ -314,16 +306,7 @@ function PartCard({
         />
         <div className="absolute inset-x-3 top-3 flex justify-between gap-2">
           {item?.type ? <Pill>{item.type}</Pill> : <span />}
-          {tracking === "Serial" && (
-            <Pill>
-              <Trans>Serial</Trans>
-            </Pill>
-          )}
-          {tracking === "Batch" && (
-            <Pill>
-              <Trans>Batch</Trans>
-            </Pill>
-          )}
+          <TrackingPill material={material} />
         </div>
       </div>
 
@@ -345,63 +328,98 @@ function PartCard({
           <Trans>Not a material on this job.</Trans>
         </p>
       ) : (
-        <div className="mx-4 mt-3 flex flex-col gap-2">
-          <dl
-            className={cn(
-              "grid divide-x rounded-lg border text-center",
-              material.storageUnitName ? "grid-cols-3" : "grid-cols-2"
-            )}
-          >
-            <div className="px-2 py-1.5">
-              <dt className="text-[11px] text-muted-foreground">
-                <Trans>Required</Trans>
-              </dt>
-              <dd className="text-sm font-semibold tabular-nums">
-                {quantity(required)}{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {unit}
-                </span>
-              </dd>
-            </div>
-            <div className="px-2 py-1.5">
-              <dt className="text-[11px] text-muted-foreground">
-                <Trans>Issued</Trans>
-              </dt>
-              <dd className="text-sm font-semibold tabular-nums">
-                {quantity(issued)}
-              </dd>
-            </div>
-            {material.storageUnitName && (
-              <div className="min-w-0 px-2 py-1.5">
-                <dt className="text-[11px] text-muted-foreground">
-                  <Trans>Bin</Trans>
-                </dt>
-                <dd className="truncate text-sm font-semibold">
-                  {material.storageUnitName}
-                </dd>
-              </div>
-            )}
-          </dl>
-          <div
-            role="progressbar"
-            aria-label={`${quantity(issued)} / ${quantity(required)}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={round(progress * 100, 0)}
-            className="h-1 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className={cn(
-                "h-full rounded-full transition-[width]",
-                progress >= 1 ? "bg-emerald-500" : "bg-primary"
-              )}
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-        </div>
+        <MaterialFigures material={material} />
       )}
 
       <div className="mt-4">{footer}</div>
+    </div>
+  );
+}
+
+function TrackingPill({
+  material
+}: {
+  material: JobMaterial | null | undefined;
+}) {
+  if (material?.requiresSerialTracking) {
+    return (
+      <Pill>
+        <Trans>Serial</Trans>
+      </Pill>
+    );
+  }
+  if (material?.requiresBatchTracking) {
+    return (
+      <Pill>
+        <Trans>Batch</Trans>
+      </Pill>
+    );
+  }
+  return null;
+}
+
+/** What the job needs of the part, what is issued and where it is picked. */
+function MaterialFigures({ material }: { material: JobMaterial }) {
+  const { locale } = useLocale();
+  const quantity = (value: number) => formatQuantity(value, locale);
+  const required = material.estimatedQuantity ?? material.quantity ?? 0;
+  const issued = material.quantityIssued ?? 0;
+  const progress = required > 0 ? Math.min(issued / required, 1) : 0;
+
+  return (
+    <div className="mx-4 mt-3 flex flex-col gap-2">
+      <dl
+        className={cn(
+          "grid divide-x rounded-lg border text-center",
+          material.storageUnitName ? "grid-cols-3" : "grid-cols-2"
+        )}
+      >
+        <div className="px-2 py-1.5">
+          <dt className="text-[11px] text-muted-foreground">
+            <Trans>Required</Trans>
+          </dt>
+          <dd className="text-sm font-semibold tabular-nums">
+            {quantity(required)}{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              {material.unitOfMeasureCode ?? ""}
+            </span>
+          </dd>
+        </div>
+        <div className="px-2 py-1.5">
+          <dt className="text-[11px] text-muted-foreground">
+            <Trans>Issued</Trans>
+          </dt>
+          <dd className="text-sm font-semibold tabular-nums">
+            {quantity(issued)}
+          </dd>
+        </div>
+        {material.storageUnitName && (
+          <div className="min-w-0 px-2 py-1.5">
+            <dt className="text-[11px] text-muted-foreground">
+              <Trans>Bin</Trans>
+            </dt>
+            <dd className="truncate text-sm font-semibold">
+              {material.storageUnitName}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <div
+        role="progressbar"
+        aria-label={`${quantity(issued)} / ${quantity(required)}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={round(progress * 100, 0)}
+        className="h-1 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width]",
+            progress >= 1 ? "bg-emerald-500" : "bg-primary"
+          )}
+          style={{ width: `${progress * 100}%` }}
+        />
+      </div>
     </div>
   );
 }

@@ -1211,9 +1211,10 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
       "validation",
       [
         ...unknown.map((ref) => `No part has the number ${ref}.`),
-        ...ambiguous.map(
-          ({ ref, options }) =>
-            `${ref} has several revisions; name one of ${options.join(", ")}.`
+        ...ambiguous.map(({ ref, options }) =>
+          options.length > 1
+            ? `${ref} has several revisions; name one of ${options.join(", ")}.`
+            : `More than one part has the number ${ref}.`
         )
       ].join(" ")
     );

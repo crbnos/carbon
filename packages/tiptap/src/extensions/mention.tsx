@@ -120,10 +120,16 @@ export interface CreateMentionSuggestionOptions {
   filter?: (item: MentionSuggestion, query: string) => boolean;
   /**
    * Let the query run past a space, for names like "M4 x 8 Fastener". The
-   * menu still closes once a query with a space matches nothing, so prose
-   * typed after a stray trigger does not keep it open.
+   * menu still closes when a space follows the trigger, or once a query with
+   * a space matches nothing, so prose typed after a stray trigger does not
+   * keep it open.
    */
   allowSpaces?: boolean;
+  /**
+   * The mention node's name, for the check that a chip may go where the
+   * trigger was typed. Defaults to `mention`.
+   */
+  name?: string;
   /**
    * What may precede the trigger character. `@tiptap/suggestion` defaults to
    * `[" "]`, so the trigger is ignored mid-word; pass `null` to allow it anywhere.
@@ -148,6 +154,7 @@ export function createMentionSuggestion({
   elementRef,
   filter,
   allowSpaces,
+  name = "mention",
   allowedPrefixes,
   onActiveChange,
   listComponent
@@ -163,8 +170,16 @@ export function createMentionSuggestion({
     ...(allowedPrefixes !== undefined && { allowedPrefixes }),
     ...(allowSpaces && {
       allowSpaces,
+      // This replaces Mention's own `allow`, so keep its check: no chip where
+      // the parent cannot hold one, such as a code block.
       allow: ({ state, range }) => {
+        const type = state.schema.nodes[name];
+        const { parent } = state.doc.resolve(range.from);
+        if (!type || !parent.type.contentMatch.matchType(type)) return false;
         const query = state.doc.textBetween(range.from + char.length, range.to);
+        // A space straight after the trigger is prose ("torque @ 12 Nm"):
+        // left open, the menu would take the Enter that ends the line.
+        if (/^\s/.test(query)) return false;
         return !/\s/.test(query) || search(query).length > 0;
       }
     }),
@@ -338,6 +353,7 @@ export function createMentionExtension({
       elementRef,
       filter,
       allowSpaces,
+      name,
       allowedPrefixes,
       onActiveChange,
       listComponent

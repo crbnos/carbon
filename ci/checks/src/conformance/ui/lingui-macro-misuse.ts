@@ -3,15 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineCheck } from "../../check";
-import { typescript } from "../../sources/inputs";
+import { requestHandlingTypescript, typescript } from "../../sources/inputs";
 import { lineOf } from "../../sources/text";
+
+// Every app's whole tree (academy and starter, the ERP's utils and services)
+// and the shared UI packages (the editor's placeholder is in @carbon/react):
+// neither set alone covers every file that translates.
+const translatingTypescript = (root: string) => [
+  ...new Map(
+    [...requestHandlingTypescript(root), ...typescript(root)].map((source) => [
+      source.file,
+      source
+    ])
+  ).values()
+];
 
 // No `runtimeConfigModule` is configured, so `t` from @lingui/core/macro
 // compiles to a call on the global i18n instance, which is never activated:
 // it throws "Attempted to call a translation function without setting a
 // locale". `msg` from the same module is the right way to build a descriptor.
 export const linguiMacroMisuse = defineCheck({
-  files: typescript,
+  files: translatingTypescript,
   id: "lingui-macro-misuse",
   description:
     "Translate with useLingui().t / <Trans>; never the global t, never i18n._(msg`...`), never a placeholder in apostrophes",

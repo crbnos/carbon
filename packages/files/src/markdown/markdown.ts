@@ -306,12 +306,16 @@ function eachProseText(node: JSONContent, visit: (text: string) => void) {
 
 /**
  * The part numbers a document names as `@[number]`, each once, in the order
- * they first appear. Text in code is code, not a reference.
+ * they first appear. Text in code is code, not a reference, and blank
+ * brackets (`@[ ]`) name nothing.
  */
 export function partMentionRefs(doc: JSONContent): string[] {
   const refs = new Set<string>();
   eachProseText(doc, (text) => {
-    for (const match of text.matchAll(PART_REF)) refs.add(match[1]!.trim());
+    for (const match of text.matchAll(PART_REF)) {
+      const ref = match[1]!.trim();
+      if (ref) refs.add(ref);
+    }
   });
   return [...refs];
 }

@@ -141,18 +141,19 @@ type RefItem = {
 /**
  * Matches part numbers to items: a number with its revision (`ST-050.B`)
  * names that revision, a bare number the one revision it has. A bare number
- * with several revisions is ambiguous rather than guessed. Each match is
- * labelled as the editor's `@` labels a part.
+ * with several revisions is ambiguous rather than guessed, and so is a number
+ * several items share (a part and a tool of one number): its options are the
+ * distinct numbers, one when they all read alike. Each match is labelled as
+ * the editor's `@` labels a part.
  */
 export function resolveItemRefs(refs: string[], items: RefItem[]) {
   const found = new Map<string, { id: string; label: string }>();
   const unknown: string[] = [];
   const ambiguous: { ref: string; options: string[] }[] = [];
+  const byRevision = Map.groupBy(items, (item) => item.readableIdWithRevision);
+  const byNumber = Map.groupBy(items, (item) => item.readableId);
   for (const ref of refs) {
-    const exact = items.find((item) => item.readableIdWithRevision === ref);
-    const matches = exact
-      ? [exact]
-      : items.filter((item) => item.readableId === ref);
+    const matches = byRevision.get(ref) ?? byNumber.get(ref) ?? [];
     if (matches.length === 1) {
       const item = matches[0]!;
       found.set(ref, {
@@ -164,7 +165,9 @@ export function resolveItemRefs(refs: string[], items: RefItem[]) {
     } else {
       ambiguous.push({
         ref,
-        options: matches.map((item) => item.readableIdWithRevision).sort()
+        options: [
+          ...new Set(matches.map((item) => item.readableIdWithRevision))
+        ].sort()
       });
     }
   }

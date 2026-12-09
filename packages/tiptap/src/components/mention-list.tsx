@@ -9,6 +9,7 @@ import type {
 } from "@tiptap/suggestion";
 import {
   forwardRef,
+  useCallback,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -63,11 +64,26 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
     const selectedIndex = selection.items === items ? selection.index : 0;
     const parentRef = useRef<HTMLDivElement>(null);
 
+    // The virtualizer lays rows out again only when the count or this key
+    // function changes, so it is new with each set of rows: a header that
+    // moves to another index with the count unchanged gets its own height.
+    const getItemKey = useCallback(
+      (i: number) => {
+        const row = rows[i];
+        if (!row) return i;
+        return row.kind === "header"
+          ? `header:${row.group}`
+          : `item:${row.item.id}`;
+      },
+      [rows]
+    );
+
     const virtualizer = useVirtualizer({
       count: rows.length,
       getScrollElement: () => parentRef.current,
       estimateSize: (i) =>
         rows[i]?.kind === "header" ? HEADER_HEIGHT : ITEM_HEIGHT,
+      getItemKey,
       overscan: 5
     });
 

@@ -92,6 +92,16 @@ describe("resolveItemRefs", () => {
     });
   });
 
+  it("refuses to guess between items that share a number", () => {
+    const part = item("ST-050");
+    const tool = { ...item("ST-050"), id: "tool_ST-050" };
+    expect(resolveItemRefs(["ST-050"], [part, tool])).toEqual({
+      found: new Map(),
+      unknown: [],
+      ambiguous: [{ ref: "ST-050", options: ["ST-050"] }]
+    });
+  });
+
   it("reports a number no item has", () => {
     expect(resolveItemRefs(["RW-999"], [item("RW-010")]).unknown).toEqual([
       "RW-999"

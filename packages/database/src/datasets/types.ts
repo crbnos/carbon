@@ -453,7 +453,10 @@ export type BopOperationSpec = {
   operationUnitCost?: number;
   /** key into ctx.refs.misc, e.g. "procedure:TVAC Qualification Test" */
   procedure?: string;
-  /** Ignored when `procedure` is set: a job copies the procedure instead. */
+  /**
+   * Refused beside `procedure`: a job copies the procedure instead, so the
+   * instruction would never show.
+   */
   workInstruction?: WorkInstructionSpec;
   tools?: { tool: string; quantity: number }[];
   parameters?: { key: string; value: string }[];

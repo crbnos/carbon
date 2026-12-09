@@ -288,6 +288,11 @@ describe("part mentions", () => {
     expect(partMentionRefs(doc)).toEqual(["RW-010", "ST-050"]);
   });
 
+  it("reads blank brackets as text, not as a part number", () => {
+    const doc = TiptapText("Tick @[ ] when done.").toDocument();
+    expect(partMentionRefs(doc)).toEqual([]);
+  });
+
   it("leaves a part number in code as code", () => {
     const doc = TiptapText(
       "Type `@[RW-010]` to link a part.\n\n```\n@[ST-050]\n```"

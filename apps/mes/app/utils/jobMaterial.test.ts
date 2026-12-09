@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { JobMaterial } from "#/services/types";
-import { materialForItem } from "./WorkInstruction";
+import { materialForItem } from "./jobMaterial";
 
 const material = (id: string, itemId: string, jobOperationId: string) =>
   ({ id, itemId, jobOperationId }) as JobMaterial;
