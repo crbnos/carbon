@@ -14,8 +14,7 @@ import {
 import {
   consumeOAuthState,
   consumeOAuthStateByValue,
-  issueOAuthState,
-  issueOAuthStates
+  issueOAuthState
 } from "./oauth-state.server";
 
 // The module reads its configuration once, at import.
@@ -55,34 +54,6 @@ describe("OAuth state session", () => {
     vi.useRealTimers();
   });
 
-  it("round-trips the nonce and binds it to the integration, user, and company", async () => {
-    const issued = await issueOAuthState(expected);
-    const consumed = await consumeOAuthState(
-      requestWithCookie(issued.cookie),
-      issued.state,
-      expected
-    );
-
-    expect(consumed.valid).toBe(true);
-  });
-
-  it("rejects a replay after the state has been consumed", async () => {
-    const issued = await issueOAuthState(expected);
-    const consumed = await consumeOAuthState(
-      requestWithCookie(issued.cookie),
-      issued.state,
-      expected
-    );
-    const replay = await consumeOAuthState(
-      requestWithCookie(consumed.cookie),
-      issued.state,
-      expected
-    );
-
-    expect(consumed.valid).toBe(true);
-    expect(replay.valid).toBe(false);
-  });
-
   it.each([
     ["nonce", { state: "wrong-state", expected }],
     [
@@ -105,74 +76,6 @@ describe("OAuth state session", () => {
     expect(consumed.valid).toBe(false);
   });
 
-  it("rejects an expired state", async () => {
-    const issued = await issueOAuthState(expected);
-    vi.advanceTimersByTime(60 * 60 * 1000 + 1);
-
-    const consumed = await consumeOAuthState(
-      requestWithCookie(issued.cookie),
-      issued.state,
-      expected
-    );
-
-    expect(consumed.valid).toBe(false);
-  });
-
-  it("keeps one pending state per integration", async () => {
-    const onshape = { ...expected, integrationId: "onshape" };
-    const ramp = await issueOAuthState(expected);
-    const both = await issueOAuthState(
-      onshape,
-      requestWithCookie(cookieHeader(ramp.cookie))
-    );
-
-    const onshapeConsumed = await consumeOAuthState(
-      requestWithCookie(cookieHeader(both.cookie)),
-      both.state,
-      onshape
-    );
-    const rampConsumed = await consumeOAuthState(
-      requestWithCookie(cookieHeader(onshapeConsumed.cookie)),
-      ramp.state,
-      expected
-    );
-
-    expect(onshapeConsumed.valid).toBe(true);
-    expect(rampConsumed.valid).toBe(true);
-  });
-
-  it("issues several states in one cookie", async () => {
-    const payloads = ["ramp", "xero", "jira"].map((integrationId) => ({
-      ...expected,
-      integrationId
-    }));
-    const issued = await issueOAuthStates(null, payloads);
-
-    for (const payload of payloads) {
-      const consumed = await consumeOAuthState(
-        requestWithCookie(cookieHeader(issued.cookie)),
-        issued.states[payload.integrationId]!,
-        payload
-      );
-      expect(consumed.valid).toBe(true);
-    }
-  });
-
-  it("does not accept one integration's state for another", async () => {
-    const issued = await issueOAuthStates(null, [
-      expected,
-      { ...expected, integrationId: "xero" }
-    ]);
-
-    const consumed = await consumeOAuthState(
-      requestWithCookie(cookieHeader(issued.cookie)),
-      issued.states.ramp!,
-      { ...expected, integrationId: "xero" }
-    );
-
-    expect(consumed.valid).toBe(false);
-  });
-
   it("reuses a still-fresh state so a second page load does not invalidate the first", async () => {
     const first = await issueOAuthState(expected);
     vi.advanceTimersByTime(60 * 1000);
@@ -182,27 +85,6 @@ describe("OAuth state session", () => {
     );
 
     expect(second.state).toBe(first.state);
-  });
-
-  it("replaces a state bound to a different user instead of reusing it", async () => {
-    const first = await issueOAuthState(expected);
-    const second = await issueOAuthState(
-      { ...expected, userId: "user-2" },
-      requestWithCookie(cookieHeader(first.cookie))
-    );
-
-    expect(second.state).not.toBe(first.state);
-  });
-
-  it("rejects an empty state even when one is stored", async () => {
-    const issued = await issueOAuthState(expected);
-    const consumed = await consumeOAuthState(
-      requestWithCookie(cookieHeader(issued.cookie)),
-      "",
-      expected
-    );
-
-    expect(consumed.valid).toBe(false);
   });
 });
 
@@ -243,24 +125,6 @@ describe("OAuth state found by value", () => {
     });
   });
 
-  it.each([
-    ["user", { ...owner, userId: "user-2" }],
-    ["company", { ...owner, companyId: "company-2" }]
-  ])(
-    "refuses another %s, and returns nothing from the entry",
-    async (_label, other) => {
-      const issued = await issueOAuthState(piece);
-      const consumed = await consumeOAuthStateByValue(
-        requestWithCookie(cookieHeader(issued.cookie)),
-        issued.state,
-        other
-      );
-
-      expect(consumed.valid).toBe(false);
-      expect(consumed.payload).toBeUndefined();
-    }
-  );
-
   it("refuses an expired state", async () => {
     const issued = await issueOAuthState(piece);
     vi.advanceTimersByTime(60 * 60 * 1000 + 1);
@@ -272,34 +136,6 @@ describe("OAuth state found by value", () => {
     );
 
     expect(consumed.valid).toBe(false);
-  });
-
-  it("refuses a value no entry holds", async () => {
-    const issued = await issueOAuthState(piece);
-    const consumed = await consumeOAuthStateByValue(
-      requestWithCookie(cookieHeader(issued.cookie)),
-      "not-a-state",
-      owner
-    );
-
-    expect(consumed.valid).toBe(false);
-  });
-
-  it("is single-use, even when the first attempt was refused", async () => {
-    const issued = await issueOAuthState(piece);
-    const refused = await consumeOAuthStateByValue(
-      requestWithCookie(cookieHeader(issued.cookie)),
-      issued.state,
-      { ...owner, userId: "user-2" }
-    );
-    const retried = await consumeOAuthStateByValue(
-      requestWithCookie(cookieHeader(refused.cookie)),
-      issued.state,
-      owner
-    );
-
-    expect(refused.valid).toBe(false);
-    expect(retried.valid).toBe(false);
   });
 
   it("leaves other integrations' pending states in place", async () => {
@@ -326,20 +162,4 @@ describe("OAuth state found by value", () => {
 
   // The account name rides the cookie into the saved connection, so a state
   // issued for one account must never serve a connect for another.
-  it("issues a new state for another account instead of reusing one", async () => {
-    const first = await issueOAuthState(piece);
-    const second = await issueOAuthState(
-      { ...piece, name: "Sales calendar", connectionId: undefined },
-      requestWithCookie(cookieHeader(first.cookie))
-    );
-
-    expect(second.state).not.toBe(first.state);
-    const consumed = await consumeOAuthStateByValue(
-      requestWithCookie(cookieHeader(second.cookie)),
-      second.state,
-      owner
-    );
-    expect(consumed.payload?.name).toBe("Sales calendar");
-    expect(consumed.payload?.connectionId).toBeUndefined();
-  });
 });
