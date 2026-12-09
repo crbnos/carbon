@@ -510,6 +510,19 @@ describe("a night shift and the next day's shift stay on their own days", () => 
     ]);
   });
 
+  it("when one starts as the other ends and the person is off another day", () => {
+    // Taking out a day still re-joins what is left; it must not join the two
+    // shifts, or Thursday's station would get Friday's hours.
+    const windows = shifts("06:00", "14:00");
+    const wednesday = "2026-01-14";
+    expect(
+      winTimes(subtractAbsences(windows, new Set([wednesday]), TZ))
+    ).toEqual(winTimes(windows));
+    expect(winTimes(subtractDates(windows, new Set([wednesday]), TZ))).toEqual(
+      winTimes(windows)
+    );
+  });
+
   it("when the night shift's overtime runs up to the next shift", () => {
     const windows = extendWindowsByOvertime(
       shifts("08:00", "16:00"),

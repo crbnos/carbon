@@ -118,6 +118,28 @@ it("expandCalendar: timezone shifts resolve to correct UTC across DST", () => {
   expect(tue.start).toEqual(utc("2026-03-10T12:00:00.000Z")); // UTC-4
 });
 
+it.each([
+  ["forward", "2026-03-08", "12:00", "20:00"], // a 23-hour day, UTC-4 by 08:00
+  ["back", "2026-11-01", "13:00", "21:00"] // a 25-hour day, UTC-5 by 08:00
+])(
+  "expandCalendar: a shift on the day the clocks go %s keeps its local hours",
+  (_direction, date, startUtc, endUtc) => {
+    // Sunday in New York; the change at 02:00 moves every later hour of the day
+    const windows = expandCalendar(
+      [{ dayOfWeek: 0, startTime: "08:00", endTime: "16:00" }],
+      utc(`${date}T00:00:00Z`),
+      utc(`${date}T23:59:59Z`),
+      "America/New_York"
+    );
+    expect(windows).toEqual([
+      {
+        start: utc(`${date}T${startUtc}:00Z`),
+        end: utc(`${date}T${endUtc}:00Z`)
+      }
+    ]);
+  }
+);
+
 it("expandCalendar: a shift ending at 24:00 ends when the next day begins, clock change or not", () => {
   const timeZone = "America/New_York";
   // Saturday 7 March 2026 is a normal day; the clocks go forward on Sunday 8 March.
