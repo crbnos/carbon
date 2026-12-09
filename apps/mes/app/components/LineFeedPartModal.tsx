@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { LoaderData } from "@carbon/query";
 import { prefetchLoaderQuery, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -20,15 +21,12 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { useContext } from "react";
 import { LuExternalLink } from "react-icons/lu";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { OpenPartContext } from "#/components/LineFeedPartContext";
 import type { loader as lineFeedItemLoader } from "#/routes/x+/line-feed.item.$itemId";
 import { path } from "#/utils/path";
-
-/** Opens the part card for an item; provided by the line feed board. */
-const OpenPartContext = createContext<((itemId: string) => void) | null>(null);
-export const OpenPartProvider = OpenPartContext.Provider;
 
 /**
  * A part on the line feed: a tap opens its card. The press starts the read,
@@ -149,89 +147,21 @@ export function LineFeedPartModal({
             <p className="text-sm text-muted-foreground">
               <Trans>Could not load the part's details.</Trans>
             </p>
-          ) : !details ? (
+          ) : details ? (
+            <PartDetails details={details} quantity={quantity} />
+          ) : (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-5 w-1/2" />
               <Skeleton className="h-16 w-full" />
               <Skeleton className="h-11 w-full" />
             </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                <Badge variant="gray">{details.item.type}</Badge>
-                <Badge variant="gray">{details.item.replenishmentSystem}</Badge>
-                <Badge variant="gray">{details.item.itemTrackingType}</Badge>
-                {!details.item.active && (
-                  <Badge variant="red">
-                    <Trans>Inactive</Trans>
-                  </Badge>
-                )}
-              </div>
-
-              {details.item.description && (
-                <p className="whitespace-pre-line text-sm">
-                  {details.item.description}
-                </p>
-              )}
-
-              <Section
-                title={<Trans>Stock at this location</Trans>}
-                aside={quantity(details.onHand)}
-              >
-                {details.stock.length === 0 ? (
-                  <li className="px-3 py-2 text-sm text-muted-foreground">
-                    <Trans>None on hand</Trans>
-                  </li>
-                ) : (
-                  details.stock.map((unit) => (
-                    <li
-                      key={unit.storageUnitId ?? ""}
-                      className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm"
-                    >
-                      <span className="truncate">
-                        {unit.storageUnitName ?? <Trans>No bin</Trans>}
-                      </span>
-                      <span className="shrink-0 tabular-nums">
-                        {quantity(unit.quantity)}
-                      </span>
-                    </li>
-                  ))
-                )}
-              </Section>
-            </>
           )}
-
           {stations.length > 0 && (
-            <Section title={<Trans>Stations on the line</Trans>}>
-              {stations.map((station) => (
-                <li key={station.key}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenStation(station.key)}
-                    className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent/60"
-                  >
-                    <span className="truncate">{station.name}</span>
-                    {station.need > 0 ? (
-                      <Badge variant="yellow" className="shrink-0">
-                        <Trans>Needs {quantity(station.need)}</Trans>
-                      </Badge>
-                    ) : station.shelfShort ? (
-                      <Badge variant="red" className="shrink-0">
-                        <Trans>Shelf short</Trans>
-                      </Badge>
-                    ) : station.asked ? (
-                      <Badge variant="yellow" className="shrink-0">
-                        <Trans>Asked</Trans>
-                      </Badge>
-                    ) : (
-                      <Badge variant="green" className="shrink-0">
-                        <Trans>OK</Trans>
-                      </Badge>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </Section>
+            <StationList
+              stations={stations}
+              quantity={quantity}
+              onOpenStation={onOpenStation}
+            />
           )}
         </ModalBody>
 
@@ -253,6 +183,118 @@ export function LineFeedPartModal({
         </ModalFooter>
       </ModalContent>
     </Modal>
+  );
+}
+
+type PartDetailsData = LoaderData<typeof lineFeedItemLoader>;
+
+function PartDetails({
+  details,
+  quantity
+}: {
+  details: PartDetailsData;
+  quantity: (value: number) => string;
+}) {
+  const { item, stock, onHand } = details;
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        <Badge variant="gray">{item.type}</Badge>
+        <Badge variant="gray">{item.replenishmentSystem}</Badge>
+        <Badge variant="gray">{item.itemTrackingType}</Badge>
+        {!item.active && (
+          <Badge variant="red">
+            <Trans>Inactive</Trans>
+          </Badge>
+        )}
+      </div>
+      {item.description && (
+        <p className="whitespace-pre-line text-sm">{item.description}</p>
+      )}
+      <Section
+        title={<Trans>Stock at this location</Trans>}
+        aside={quantity(onHand)}
+      >
+        {stock.length === 0 ? (
+          <li className="px-3 py-2 text-sm text-muted-foreground">
+            <Trans>None on hand</Trans>
+          </li>
+        ) : (
+          stock.map((unit) => (
+            <li
+              key={unit.storageUnitId ?? ""}
+              className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm"
+            >
+              <span className="truncate">
+                {unit.storageUnitName ?? <Trans>No bin</Trans>}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                {quantity(unit.quantity)}
+              </span>
+            </li>
+          ))
+        )}
+      </Section>
+    </>
+  );
+}
+
+function StationBadge({
+  station,
+  quantity
+}: {
+  station: PartStation;
+  quantity: (value: number) => string;
+}) {
+  if (station.need > 0) {
+    return (
+      <Badge variant="yellow" className="shrink-0">
+        <Trans>Needs {quantity(station.need)}</Trans>
+      </Badge>
+    );
+  }
+  if (station.shelfShort) {
+    return (
+      <Badge variant="red" className="shrink-0">
+        <Trans>Shelf short</Trans>
+      </Badge>
+    );
+  }
+  return station.asked ? (
+    <Badge variant="yellow" className="shrink-0">
+      <Trans>Asked</Trans>
+    </Badge>
+  ) : (
+    <Badge variant="green" className="shrink-0">
+      <Trans>OK</Trans>
+    </Badge>
+  );
+}
+
+function StationList({
+  stations,
+  quantity,
+  onOpenStation
+}: {
+  stations: PartStation[];
+  quantity: (value: number) => string;
+  onOpenStation: (key: string) => void;
+}) {
+  return (
+    <Section title={<Trans>Stations on the line</Trans>}>
+      {stations.map((station) => (
+        <li key={station.key}>
+          <button
+            type="button"
+            onClick={() => onOpenStation(station.key)}
+            className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent/60"
+          >
+            <span className="truncate">{station.name}</span>
+            <StationBadge station={station} quantity={quantity} />
+          </button>
+        </li>
+      ))}
+    </Section>
   );
 }
 

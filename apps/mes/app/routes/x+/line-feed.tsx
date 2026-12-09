@@ -33,12 +33,9 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { OpenPartContext } from "#/components/LineFeedPartContext";
 import type { PartStation } from "#/components/LineFeedPartModal";
-import {
-  LineFeedPartModal,
-  OpenPartProvider,
-  PartButton
-} from "#/components/LineFeedPartModal";
+import { LineFeedPartModal, PartButton } from "#/components/LineFeedPartModal";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
@@ -255,7 +252,7 @@ export default function LineFeedRoute() {
           }
         />
       ) : lanes.length > 0 ? (
-        <OpenPartProvider value={openPart}>
+        <OpenPartContext.Provider value={openPart}>
           <SummaryStrip
             summary={summary}
             shown={shown}
@@ -295,28 +292,19 @@ export default function LineFeedRoute() {
               </DrawerBody>
             </DrawerContent>
           </Drawer>
-          <LineFeedPartModal
-            itemId={part?.itemId ?? null}
-            open={part?.open ?? false}
+          <PartCard
+            part={part}
+            lanes={lanes}
+            names={names}
             onClose={() =>
               setPart((current) => current && { ...current, open: false })
-            }
-            board={{
-              readableId: part ? names.itemReadableIds[part.itemId] : undefined,
-              name: part ? names.itemNames[part.itemId] : undefined,
-              thumbnailPath: part
-                ? names.itemThumbnailPaths[part.itemId]
-                : undefined
-            }}
-            stations={
-              part ? stationsUsing(lanes, part.itemId, t`No station`) : []
             }
             onOpenStation={(key) => {
               setPart((current) => current && { ...current, open: false });
               setOpenId(key);
             }}
           />
-        </OpenPartProvider>
+        </OpenPartContext.Provider>
       ) : (
         <MesEmptyState
           className="flex-1 w-full"
@@ -330,6 +318,42 @@ export default function LineFeedRoute() {
         />
       )}
     </div>
+  );
+}
+
+/** The part card, fed what the board already knows of the part. */
+function PartCard({
+  part,
+  lanes,
+  names,
+  onClose,
+  onOpenStation
+}: {
+  part: { itemId: string; open: boolean } | null;
+  lanes: Lane[];
+  names: Names;
+  onClose: () => void;
+  onOpenStation: (key: string) => void;
+}) {
+  const { t } = useLingui();
+  const itemId = part?.itemId ?? null;
+  return (
+    <LineFeedPartModal
+      itemId={itemId}
+      open={part?.open ?? false}
+      onClose={onClose}
+      board={
+        itemId
+          ? {
+              readableId: names.itemReadableIds[itemId],
+              name: names.itemNames[itemId],
+              thumbnailPath: names.itemThumbnailPaths[itemId]
+            }
+          : {}
+      }
+      stations={itemId ? stationsUsing(lanes, itemId, t`No station`) : []}
+      onOpenStation={onOpenStation}
+    />
   );
 }
 
