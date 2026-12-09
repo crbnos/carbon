@@ -29639,6 +29639,9 @@ msgstr "あと{0}個表示"
 msgid "Show {count} results"
 msgstr "{count}件の結果を表示"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "{label}を表示"
 
@@ -29690,6 +29693,9 @@ msgstr "図面を表示"
 
 msgid "Show Durations"
 msgstr "期間を表示"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "部品表エクスプローラーの行に品目IDを表示"

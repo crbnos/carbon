@@ -29639,6 +29639,9 @@ msgstr "{0}개 더 표시"
 msgid "Show {count} results"
 msgstr "{count}개 결과 표시"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "{label} 표시"
 
@@ -29690,6 +29693,9 @@ msgstr "도면 표시"
 
 msgid "Show Durations"
 msgstr "소요 시간 표시"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM 탐색기 라인에 품목 ID 표시"

@@ -42,7 +42,6 @@ export function PeopleStation({
   return (
     <StationTile
       name={name}
-      count={items.length}
       summary={
         <Coverage
           staffedHours={items.reduce(
@@ -52,8 +51,8 @@ export function PeopleStation({
           requiredHours={requiredHours}
         />
       }
-    >
-      {items.map((item) => (
+      footer={assignSlot}
+      rows={items.map((item) => (
         <div key={cardId(item)}>
           {wrapCard(
             item,
@@ -69,8 +68,7 @@ export function PeopleStation({
           )}
         </div>
       ))}
-      {assignSlot}
-    </StationTile>
+    />
   );
 }
 

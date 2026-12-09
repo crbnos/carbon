@@ -537,7 +537,6 @@ const PeopleWeekBoard = ({
           <StationTile
             key={workCenter.id}
             name={workCenter.name}
-            count={items.length}
             summary={
               <p className="text-xs tabular-nums text-muted-foreground">
                 {items.length === 0
@@ -548,8 +547,8 @@ const PeopleWeekBoard = ({
                     })}`}
               </p>
             }
-          >
-            {items.map((item) => (
+            footer={assignSlotFor(workCenter.id, items.length === 0)}
+            rows={items.map((item) => (
               <div key={cardId(item)}>
                 {anchorPicker(
                   item,
@@ -575,8 +574,7 @@ const PeopleWeekBoard = ({
                 )}
               </div>
             ))}
-            {assignSlotFor(workCenter.id, items.length === 0)}
-          </StationTile>
+          />
         );
       })}
     </BoardSplit>

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Badge, cn, Input, ScrollArea } from "@carbon/react";
+import { Badge, Button, cn, Input, ScrollArea } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -25,7 +25,7 @@ export function BoardSplit({
     <div className="flex h-full w-full overflow-hidden max-md:flex-col">
       {roster}
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start gap-3 p-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start items-start gap-3 p-3">
           {children}
         </div>
       </div>
@@ -109,18 +109,28 @@ export function matchesRoster(
   );
 }
 
+// Past this many people a tile folds, so one crowded station neither buries
+// its own Assign nor pushes every other station below the fold.
+const FOLD_AT = 6;
+
 /** One station: name, headcount, a coverage line, its people, its Assign. */
 export function StationTile({
   name,
-  count,
   summary,
-  children
+  rows,
+  footer
 }: {
   name: string;
-  count: number;
   summary: ReactNode;
-  children: ReactNode;
+  rows: ReactNode[];
+  footer: ReactNode;
 }) {
+  const { t } = useLingui();
+  const [expanded, setExpanded] = useState(false);
+  const folds = rows.length > FOLD_AT;
+  // fold to one fewer than the limit, so "Show more" never reveals just one
+  const shown = folds && !expanded ? rows.slice(0, FOLD_AT - 1) : rows;
+  const hidden = rows.length - shown.length;
   return (
     <section
       aria-label={name}
@@ -132,12 +142,26 @@ export function StationTile({
             {name}
           </span>
           <span className="text-xs tabular-nums text-muted-foreground">
-            {count}
+            {rows.length}
           </span>
         </div>
         {summary}
       </div>
-      <div className="flex flex-1 flex-col gap-1 px-2 pb-2">{children}</div>
+      <div className="flex flex-1 flex-col gap-1 px-2 pb-2">
+        {shown}
+        {folds && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-start text-muted-foreground"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? t`Show fewer` : t`Show ${hidden} more`}
+          </Button>
+        )}
+        {footer}
+      </div>
     </section>
   );
 }

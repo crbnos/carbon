@@ -29639,6 +29639,9 @@ msgstr "Mostrar {0} a mais"
 msgid "Show {count} results"
 msgstr "Mostrar {count} resultados"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "Mostrar {label}"
 
@@ -29690,6 +29693,9 @@ msgstr "Mostrar desenho"
 
 msgid "Show Durations"
 msgstr "Mostrar Durações"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Mostrar IDs de item nas linhas do BoM Explorer"

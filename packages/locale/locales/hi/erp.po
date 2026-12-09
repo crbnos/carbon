@@ -29639,6 +29639,9 @@ msgstr "{0} और दिखाएं"
 msgid "Show {count} results"
 msgstr "{count} परिणाम दिखाएं"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "{label} दिखाएँ"
 
@@ -29690,6 +29693,9 @@ msgstr "ड्राइंग दिखाएं"
 
 msgid "Show Durations"
 msgstr "अवधि दिखाएं"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Explorer की पंक्तियों पर आइटम ID दिखाएँ"

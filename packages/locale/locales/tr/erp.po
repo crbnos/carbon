@@ -29639,6 +29639,9 @@ msgstr "{0} daha göster"
 msgid "Show {count} results"
 msgstr "{count} sonuç göster"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "{label}'ı göster"
 
@@ -29690,6 +29693,9 @@ msgstr "Teknik resmi göster"
 
 msgid "Show Durations"
 msgstr "Süreleri Göster"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"

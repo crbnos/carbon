@@ -29639,6 +29639,9 @@ msgstr "显示{0}个更多"
 msgid "Show {count} results"
 msgstr "显示 {count} 条结果"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "显示 {label}"
 
@@ -29690,6 +29693,9 @@ msgstr "显示图纸"
 
 msgid "Show Durations"
 msgstr "显示时长"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "在 BoM 浏览器行中显示物料 ID"

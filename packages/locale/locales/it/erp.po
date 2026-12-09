@@ -29639,6 +29639,9 @@ msgstr "Mostra altri {0}"
 msgid "Show {count} results"
 msgstr "Mostra {count} risultati"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "Mostra {label}"
 
@@ -29690,6 +29693,9 @@ msgstr "Mostra disegno"
 
 msgid "Show Durations"
 msgstr "Mostra durate"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Mostra ID articolo nelle righe di Esplora distinta base"

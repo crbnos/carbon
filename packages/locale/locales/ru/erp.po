@@ -29639,6 +29639,9 @@ msgstr "Показать еще {0}"
 msgid "Show {count} results"
 msgstr "Показать {count} результатов"
 
+msgid "Show {hidden} more"
+msgstr ""
+
 msgid "Show {label}"
 msgstr "Показать {label}"
 
@@ -29690,6 +29693,9 @@ msgstr "Показать чертёж"
 
 msgid "Show Durations"
 msgstr "Показать длительность"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "Показывать ID номенклатуры в строках обозревателя спецификаций"
