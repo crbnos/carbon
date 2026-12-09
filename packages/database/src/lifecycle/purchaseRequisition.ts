@@ -5,19 +5,19 @@
 import type { Database } from "../types";
 import { defineMachine } from "./machine";
 
-type PurchaseRequestStatus =
-  Database["public"]["Enums"]["purchaseRequestStatus"];
+type PurchaseRequisitionStatus =
+  Database["public"]["Enums"]["purchaseRequisitionStatus"];
 
 /**
- * A purchase request: dismissed by a buyer or cancelled by its requester.
+ * A purchase requisition: dismissed by a buyer or cancelled by its requester.
  * Ordered is not a status: an Open request is ordered while it points at a
  * PO line.
  */
-export const purchaseRequestStatus =
-  /* @__PURE__ */ defineMachine<PurchaseRequestStatus>({
-    table: "purchaseRequest",
+export const purchaseRequisitionStatus =
+  /* @__PURE__ */ defineMachine<PurchaseRequisitionStatus>({
+    table: "purchaseRequisition",
     column: "status",
-    noun: "purchase request",
+    noun: "purchase requisition",
     states: ["Open", "Dismissed", "Cancelled"],
     initial: ["Open"],
     moves: {

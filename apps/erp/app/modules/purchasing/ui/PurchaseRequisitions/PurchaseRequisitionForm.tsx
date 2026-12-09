@@ -28,26 +28,26 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
-import { purchaseRequestValidator } from "~/modules/purchasing/purchasing.models";
+import { purchaseRequisitionValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
 
-type PurchaseRequestFormProps = {
-  initialValues: Omit<z.infer<typeof purchaseRequestValidator>, "id">;
+type PurchaseRequisitionFormProps = {
+  initialValues: Omit<z.infer<typeof purchaseRequisitionValidator>, "id">;
   /** The job's readable id, shown when the request is for a job. */
   jobReadableId?: string | null;
   open?: boolean;
   onClose: () => void;
 };
 
-const PurchaseRequestForm = ({
+const PurchaseRequisitionForm = ({
   initialValues,
   jobReadableId,
   open = true,
   onClose
-}: PurchaseRequestFormProps) => {
+}: PurchaseRequisitionFormProps) => {
   const { t } = useLingui();
   // One id per opened form: a double submit or a retry finds the first request.
-  const [id] = useState(() => nanoid());
+  const [id] = useState(() => `preq_${nanoid()}`);
 
   return (
     <ModalDrawerProvider type="modal">
@@ -59,9 +59,9 @@ const PurchaseRequestForm = ({
       >
         <ModalDrawerContent>
           <ValidatedForm
-            validator={purchaseRequestValidator}
+            validator={purchaseRequisitionValidator}
             method="post"
-            action={path.to.newPurchaseRequest}
+            action={path.to.newPurchaseRequisition}
             defaultValues={{ ...initialValues, id }}
             className="flex flex-col h-full"
           >
@@ -96,7 +96,7 @@ const PurchaseRequestForm = ({
             <ModalDrawerFooter>
               <HStack>
                 <Submit hideShortcutKey>
-                  <Trans>Send Request</Trans>
+                  <Trans>Send Requisition</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={() => onClose()}>
                   <Trans>Cancel</Trans>
@@ -110,4 +110,4 @@ const PurchaseRequestForm = ({
   );
 };
 
-export default PurchaseRequestForm;
+export default PurchaseRequisitionForm;

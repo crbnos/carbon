@@ -101,7 +101,7 @@ const ItemRecordHeader = ({
         disabled={!permissions.is("employee")}
         onClick={() =>
           navigate(
-            `${path.to.newPurchaseRequest}?${new URLSearchParams({ itemId })}`
+            `${path.to.newPurchaseRequisition}?${new URLSearchParams({ itemId })}`
           )
         }
       >

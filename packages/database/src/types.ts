@@ -8776,6 +8776,7 @@ export type Database = {
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
           pickMadePartsOnRelease: boolean;
+          planReorderPointItemsFromStock: boolean;
           plmReleaseControl: string;
           postAppliedBurden: boolean;
           preventNegativeBackflush: boolean;
@@ -8884,6 +8885,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
@@ -8991,6 +8993,7 @@ export type Database = {
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
@@ -63745,7 +63748,7 @@ export type Database = {
           }
         ];
       };
-      purchaseRequest: {
+      purchaseRequisition: {
         Row: {
           companyId: string;
           createdAt: string;
@@ -63759,7 +63762,7 @@ export type Database = {
           note: string | null;
           purchaseOrderLineId: string | null;
           quantity: number;
-          status: Database["public"]["Enums"]["purchaseRequestStatus"];
+          status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
           supplierId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
@@ -63778,7 +63781,7 @@ export type Database = {
           note?: string | null;
           purchaseOrderLineId?: string | null;
           quantity: number;
-          status?: Database["public"]["Enums"]["purchaseRequestStatus"];
+          status?: Database["public"]["Enums"]["purchaseRequisitionStatus"];
           supplierId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -63796,245 +63799,245 @@ export type Database = {
           note?: string | null;
           purchaseOrderLineId?: string | null;
           quantity?: number;
-          status?: Database["public"]["Enums"]["purchaseRequestStatus"];
+          status?: Database["public"]["Enums"]["purchaseRequisitionStatus"];
           supplierId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: "purchaseRequest_companyId_fkey";
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
             columns: ["companyId"];
             isOneToOne: false;
             referencedRelation: "companies";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_companyId_fkey";
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
             columns: ["companyId"];
             isOneToOne: false;
             referencedRelation: "company";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_companyId_fkey";
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
             columns: ["companyId"];
             isOneToOne: false;
             referencedRelation: "customFieldTables";
             referencedColumns: ["companyId"];
           },
           {
-            foreignKeyName: "purchaseRequest_companyId_fkey";
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
             columns: ["companyId"];
             isOneToOne: false;
             referencedRelation: "integrations";
             referencedColumns: ["companyId"];
           },
           {
-            foreignKeyName: "purchaseRequest_createdBy_fkey";
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
             columns: ["createdBy"];
             isOneToOne: false;
             referencedRelation: "employeeSummary";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_createdBy_fkey";
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
             columns: ["createdBy"];
             isOneToOne: false;
             referencedRelation: "employees";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_createdBy_fkey";
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
             columns: ["createdBy"];
             isOneToOne: false;
             referencedRelation: "employeesAcrossCompanies";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_createdBy_fkey";
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
             columns: ["createdBy"];
             isOneToOne: false;
             referencedRelation: "user";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_createdBy_fkey";
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
             columns: ["createdBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "consumables";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "item";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "materials";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "parts";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "services";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_itemId_fkey";
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
             columns: ["itemId"];
             isOneToOne: false;
             referencedRelation: "tools";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_jobId_fkey";
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
             columns: ["jobId"];
             isOneToOne: false;
             referencedRelation: "job";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_jobId_fkey";
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
             columns: ["jobId"];
             isOneToOne: false;
             referencedRelation: "jobReceivedSerial";
             referencedColumns: ["jobId"];
           },
           {
-            foreignKeyName: "purchaseRequest_jobId_fkey";
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
             columns: ["jobId"];
             isOneToOne: false;
             referencedRelation: "jobs";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_jobId_fkey";
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
             columns: ["jobId"];
             isOneToOne: false;
             referencedRelation: "openProductionOrders";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_locationId_fkey";
+            foreignKeyName: "purchaseRequisition_locationId_fkey";
             columns: ["locationId", "companyId"];
             isOneToOne: false;
             referencedRelation: "location";
             referencedColumns: ["id", "companyId"];
           },
           {
-            foreignKeyName: "purchaseRequest_purchaseOrderLineId_fkey";
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
             columns: ["purchaseOrderLineId"];
             isOneToOne: false;
             referencedRelation: "openPurchaseOrderLines";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_purchaseOrderLineId_fkey";
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
             columns: ["purchaseOrderLineId"];
             isOneToOne: false;
             referencedRelation: "purchaseOrderLine";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_purchaseOrderLineId_fkey";
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
             columns: ["purchaseOrderLineId"];
             isOneToOne: false;
             referencedRelation: "purchaseOrderLines";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_purchaseOrderLineId_fkey";
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
             columns: ["purchaseOrderLineId"];
             isOneToOne: false;
             referencedRelation: "purchaseOrderLinesToReceive";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_supplierId_fkey";
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
             columns: ["supplierId"];
             isOneToOne: false;
             referencedRelation: "contractors";
             referencedColumns: ["supplierId"];
           },
           {
-            foreignKeyName: "purchaseRequest_supplierId_fkey";
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
             columns: ["supplierId"];
             isOneToOne: false;
             referencedRelation: "partners";
             referencedColumns: ["supplierId"];
           },
           {
-            foreignKeyName: "purchaseRequest_supplierId_fkey";
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
             columns: ["supplierId"];
             isOneToOne: false;
             referencedRelation: "purchaseOrderSuppliers";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_supplierId_fkey";
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
             columns: ["supplierId"];
             isOneToOne: false;
             referencedRelation: "supplier";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_supplierId_fkey";
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
             columns: ["supplierId"];
             isOneToOne: false;
             referencedRelation: "suppliers";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_updatedBy_fkey";
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "employeeSummary";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_updatedBy_fkey";
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "employees";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_updatedBy_fkey";
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "employeesAcrossCompanies";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_updatedBy_fkey";
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "user";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "purchaseRequest_updatedBy_fkey";
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -117467,7 +117470,7 @@ export type Database = {
       purchasePriceUpdateTiming:
         | "Purchase Invoice Post"
         | "Purchase Order Finalize";
-      purchaseRequestStatus: "Open" | "Dismissed" | "Cancelled";
+      purchaseRequisitionStatus: "Open" | "Dismissed" | "Cancelled";
       purchaseReturnOrderStatus:
         | "Draft"
         | "To Ship"

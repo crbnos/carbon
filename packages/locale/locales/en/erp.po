@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# link} other {# links}}"
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# needs attention} other {# need attention}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# open requisition} other {# open requisitions}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {Copied # assignment} other {Copied # assignments}}"
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {Creates # element} other {Creates # elements}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -641,21 +649,9 @@ msgstr "{0} of {whole} done"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} on {1}: line in {2}, stocked in {3}"
 
-#. placeholder {0}: formatQuantity(row.quantityOnHand)
-msgid "{0} on hand"
-msgstr "{0} on hand"
-
-#. placeholder {0}: formatQuantity(row.quantityOnOrder)
-msgid "{0} on order"
-msgstr "{0} on order"
-
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "{0} on your timecards"
-
-#. placeholder {0}: rows.length
-msgid "{0} open request(s)"
-msgstr "{0} open request(s)"
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -719,10 +715,6 @@ msgstr "{0} rejected storage unit"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0} reports the ledger is held by"
-
-#. placeholder {0}: data.alreadyHandled.length
-msgid "{0} request(s) were already handled"
-msgstr "{0} request(s) were already handled"
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -1147,6 +1139,9 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# group} other {# groups}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {And # more record.} other {And # more records.}}"
@@ -1573,6 +1568,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} more"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} on order"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
@@ -3252,6 +3250,9 @@ msgstr "Add a step"
 msgid "Add a step or question"
 msgstr "Add a step or question"
 
+msgid "Add a supplier part"
+msgstr "Add a supplier part"
+
 msgid "Add Ability"
 msgstr "Add Ability"
 
@@ -3760,6 +3761,9 @@ msgstr "Address line2"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
+
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "Adds to {draftPurchaseOrderReadableId}"
 
 msgid "Adds to an existing batch"
 msgstr "Adds to an existing batch"
@@ -7153,6 +7157,9 @@ msgstr "Change status"
 
 msgid "Change status of {taskName}"
 msgstr "Change status of {taskName}"
+
+msgid "Change supplier"
+msgstr "Change supplier"
 
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Change the item type (e.g. Part, Material, Tool, etc.)"
@@ -11511,10 +11518,6 @@ msgstr "Discovery"
 
 msgid "Dismiss"
 msgstr "Dismiss"
-
-#. placeholder {0}: dismissing?.length ?? 0
-msgid "Dismiss {0} request(s)"
-msgstr "Dismiss {0} request(s)"
 
 msgid "Dismissed"
 msgstr "Dismissed"
@@ -19138,6 +19141,9 @@ msgstr "min {minimumBatchQuantity} — short"
 msgid "Min Qty"
 msgstr "Min Qty"
 
+msgid "Min. order {minimum}"
+msgstr "Min. order {minimum}"
+
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -19357,6 +19363,9 @@ msgstr "More options"
 msgid "More options for {0}"
 msgstr "More options for {0}"
 
+msgid "More options for {part}"
+msgstr "More options for {part}"
+
 msgid "More options for {readableId}"
 msgstr "More options for {readableId}"
 
@@ -19559,11 +19568,8 @@ msgstr "Mutually Agreed Unallowable"
 msgid "My Documents"
 msgstr "My Documents"
 
-msgid "My Purchase Requests"
-msgstr "My Purchase Requests"
-
-msgid "My Requests"
-msgstr "My Requests"
+msgid "My Requisitions"
+msgstr "My Requisitions"
 
 msgid "My Saved View"
 msgstr "My Saved View"
@@ -19995,6 +20001,9 @@ msgstr "New Picking List"
 msgid "New Planning Group"
 msgstr "New Planning Group"
 
+msgid "New PO"
+msgstr "New PO"
+
 msgid "New Pool"
 msgstr "New Pool"
 
@@ -20051,6 +20060,9 @@ msgstr "New Rental Agreement"
 
 msgid "New Request"
 msgstr "New Request"
+
+msgid "New Requisition"
+msgstr "New Requisition"
 
 msgid "New Revision"
 msgstr "New Revision"
@@ -20949,8 +20961,8 @@ msgstr "No open operations"
 msgid "No open orders for this item are available to link."
 msgstr "No open orders for this item are available to link."
 
-msgid "No open purchase requests"
-msgstr "No open purchase requests"
+msgid "No open purchase requisitions"
+msgstr "No open purchase requisitions"
 
 msgid "No open reimbursements"
 msgstr "No open reimbursements"
@@ -21313,8 +21325,8 @@ msgstr "No storage units or tracking numbers match."
 msgid "No Supplier"
 msgstr "No Supplier"
 
-msgid "No supplier parts — <0>add one</0>"
-msgstr "No supplier parts — <0>add one</0>"
+msgid "No supplier found."
+msgstr "No supplier found."
 
 msgid "No supplier parts have been added yet."
 msgstr "No supplier parts have been added yet."
@@ -21664,6 +21676,9 @@ msgstr "Not yet"
 
 msgid "Note"
 msgstr "Note"
+
+msgid "Note: {note}"
+msgstr "Note: {note}"
 
 msgid "Notes"
 msgstr "Notes"
@@ -22281,6 +22296,9 @@ msgstr "Open {0} details"
 msgid "Open {appName} accounts"
 msgstr "Open {appName} accounts"
 
+msgid "Open {poNumber}"
+msgstr "Open {poNumber}"
+
 msgid "Open a change notice"
 msgstr "Open a change notice"
 
@@ -22404,6 +22422,9 @@ msgstr "Open NCR"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Open one to change the plan in a draft that reviewers approve before it applies."
+
+msgid "Open orders"
+msgstr "Open orders"
 
 msgid "Open Orders"
 msgstr "Open Orders"
@@ -22749,10 +22770,8 @@ msgstr "Order Total"
 msgid "Ordered"
 msgstr "Ordered"
 
-#. placeholder {0}: data.ordered.length
-#. placeholder {1}: pos.join(", ")
-msgid "Ordered {0} request(s) on {1}"
-msgstr "Ordered {0} request(s) on {1}"
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
 
 msgid "Ordered Quantity"
 msgstr "Ordered Quantity"
@@ -24131,6 +24150,9 @@ msgstr "Predict lead time from the shop schedule"
 
 msgid "Predicting lead time…"
 msgstr "Predicting lead time…"
+
+msgid "Preferred"
+msgstr "Preferred"
 
 msgid "Preferred Supplier"
 msgstr "Preferred Supplier"
@@ -26680,9 +26702,6 @@ msgstr "Request purchase"
 msgid "Request Purchase"
 msgstr "Request Purchase"
 
-msgid "Request Queue"
-msgstr "Request Queue"
-
 msgid "Request Quote"
 msgstr "Request Quote"
 
@@ -26833,6 +26852,9 @@ msgstr "Requires Repair"
 
 msgid "Requires staffing"
 msgstr "Requires staffing"
+
+msgid "Requisitions"
+msgstr "Requisitions"
 
 msgid "Reschedule from today"
 msgstr "Reschedule from today"
@@ -28841,8 +28863,8 @@ msgstr "Send order confirmation"
 msgid "Send Reminder"
 msgstr "Send Reminder"
 
-msgid "Send Request"
-msgstr "Send Request"
+msgid "Send Requisition"
+msgstr "Send Requisition"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Send RFQ to Suppliers"

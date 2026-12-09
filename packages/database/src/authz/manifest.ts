@@ -1406,7 +1406,7 @@ export const manifest = {
   }),
   // Every read and write goes through the purchasing operations, which gate the
   // requester (any employee) and the buyer (Purchase Orders) apart.
-  purchaseRequest: serviceOnly(),
+  purchaseRequisition: serviceOnly(),
   purchaseReturnOrder: company({ read: "employee" }),
   purchaseReturnOrderCreditLine: company({ read: "employee" }),
   purchaseReturnOrderLine: company({ read: "employee" }),

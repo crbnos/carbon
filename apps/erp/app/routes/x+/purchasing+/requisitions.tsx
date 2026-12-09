@@ -11,15 +11,15 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData, useSearchParams } from "react-router";
 import { z } from "zod";
 import { useLocations } from "~/components/Form/Location";
-import { purchaseRequestIdsValidator } from "~/modules/purchasing/purchasing.models";
-import PurchaseRequestQueue from "~/modules/purchasing/ui/PurchaseRequests/PurchaseRequestQueue";
+import { purchaseRequisitionIdsValidator } from "~/modules/purchasing/purchasing.models";
+import PurchaseRequisitionQueue from "~/modules/purchasing/ui/PurchaseRequisitions/PurchaseRequisitionQueue";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
 export const handle: Handle = {
   appBarSubtitle: msg`Purchasing`,
-  breadcrumb: msg`Requests`,
-  to: path.to.purchaseRequests
+  breadcrumb: msg`Requisitions`,
+  to: path.to.purchaseRequisitions
 };
 
 /** The queue's limit: a buyer works it down, so one page is the whole queue. */
@@ -30,7 +30,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "purchasing.purchaseOrders": "View"
   });
   const locationId = new URL(request.url).searchParams.get("location");
-  const queue = await api.purchasing.getPurchaseRequests({
+  const queue = await api.purchasing.getPurchaseRequisitions({
     locationId,
     limit: QUEUE_LIMIT
   });
@@ -42,7 +42,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 // The queue posts JSON: an `action` and its payload. Each operation checks
 // the caller's permission itself.
-const ids = purchaseRequestIdsValidator;
+const ids = purchaseRequisitionIdsValidator;
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("order"), ids }),
   z.object({ action: z.literal("setSupplier"), ids, supplierId: z.string() }),
@@ -62,18 +62,18 @@ export async function action(args: ActionFunctionArgs) {
   switch (request.action) {
     case "order":
       return reply(
-        await purchasing.orderPurchaseRequests({ ids: request.ids })
+        await purchasing.orderPurchaseRequisitions({ ids: request.ids })
       );
     case "setSupplier":
       return reply(
-        await purchasing.setPurchaseRequestSupplier({
+        await purchasing.setPurchaseRequisitionSupplier({
           ids: request.ids,
           supplierId: request.supplierId
         })
       );
     case "dismiss":
       return reply(
-        await purchasing.dismissPurchaseRequests({
+        await purchasing.dismissPurchaseRequisitions({
           ids: request.ids,
           reason: request.reason
         })
@@ -91,7 +91,7 @@ function reply<T>(result: {
     : result.data;
 }
 
-export default function PurchaseRequestsRoute() {
+export default function PurchaseRequisitionsRoute() {
   const { rows, limit } = useLoaderData<typeof loader>();
   const { t } = useLingui();
   const locations = useLocations();
@@ -117,12 +117,15 @@ export default function PurchaseRequestsRoute() {
           />
         </div>
         <Button asChild variant="secondary">
-          <Link to={path.to.newPurchaseRequest}>
-            <Trans>New Request</Trans>
+          <Link to={path.to.newPurchaseRequisition}>
+            <Trans>New Requisition</Trans>
           </Link>
         </Button>
       </HStack>
-      <PurchaseRequestQueue rows={rows} />
+      <PurchaseRequisitionQueue
+        rows={rows}
+        showLocation={!searchParams.get("location")}
+      />
       {rows.length === limit && (
         <p className="px-4 py-2 text-xs text-muted-foreground">
           <Trans>

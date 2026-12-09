@@ -707,7 +707,7 @@ const JobMaterialsTable = memo(
 
         const search = encodeURIComponent(row.itemReadableId);
         const job = routeData?.job;
-        const requestPurchase = `${path.to.newPurchaseRequest}?${new URLSearchParams(
+        const requestPurchase = `${path.to.newPurchaseRequisition}?${new URLSearchParams(
           {
             itemId: row.jobMaterialItemId,
             jobId,

@@ -251,9 +251,9 @@ const columns = {
     lifecycle.purchaseOrderForceDeleteRequestStatus,
     "purchaseOrderForceDeleteStatus"
   ],
-  "purchaseRequest.status": [
-    lifecycle.purchaseRequestStatus,
-    "purchaseRequestStatus"
+  "purchaseRequisition.status": [
+    lifecycle.purchaseRequisitionStatus,
+    "purchaseRequisitionStatus"
   ],
   "purchaseReturnOrder.status": [
     lifecycle.purchaseReturnOrderStatus,

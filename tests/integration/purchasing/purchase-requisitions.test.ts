@@ -2,18 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Purchase requests: anyone asks purchasing for a quantity of a part; a buyer
+// Purchase requisitions: anyone asks purchasing for a quantity of a part; a buyer
 // orders it from the queue onto a Draft PO line for the chosen supplier.
 
 import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
-  cancelPurchaseRequest,
-  createPurchaseRequest,
-  dismissPurchaseRequests,
-  getMyPurchaseRequests,
-  getPurchaseRequests,
-  orderPurchaseRequests
+  cancelPurchaseRequisition,
+  createPurchaseRequisition,
+  dismissPurchaseRequisitions,
+  getMyPurchaseRequisitions,
+  getPurchaseRequisition,
+  getPurchaseRequisitions,
+  orderPurchaseRequisitions,
+  updatePurchaseRequisition
 } from "~/modules/purchasing/purchasing.server";
 
 /** A supervisor: an employee with no purchasing access. */
@@ -101,16 +103,16 @@ async function purchaseOrderLines(company: Company) {
     .execute();
 }
 
-test("a supervisor's request is in the buyer's queue with the part's suppliers", async ({
+test("a supervisor's requisition is in the buyer's queue with the part's suppliers", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 25))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 25))
   );
 
-  const queue = unwrap(await getPurchaseRequests(as.employee(VIEWER), {}));
+  const queue = unwrap(await getPurchaseRequisitions(as.employee(VIEWER), {}));
   expect(queue).toEqual([
     expect.objectContaining({
       id,
@@ -120,7 +122,7 @@ test("a supervisor's request is in the buyer's queue with the part's suppliers",
       supplierId: company.supplierId,
       quantityOnHand: 0,
       quantityOnOrder: 0,
-      draftPurchaseOrderId: null,
+      draftPurchaseOrder: null,
       suppliers: [
         expect.objectContaining({
           supplierId: company.supplierId,
@@ -137,57 +139,61 @@ test("a supervisor's request is in the buyer's queue with the part's suppliers",
 test("the queue and ordering are for buyers only", async ({ as, company }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 25))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 25))
   );
 
-  const queue = await getPurchaseRequests(as.employee(SUPERVISOR), {});
+  const queue = await getPurchaseRequisitions(as.employee(SUPERVISOR), {});
   expect(queue.error?.category).toBe("forbidden");
-  const order = await orderPurchaseRequests(as.employee(VIEWER), { ids: [id] });
+  const order = await orderPurchaseRequisitions(as.employee(VIEWER), {
+    ids: [id]
+  });
   expect(order.error?.category).toBe("forbidden");
 });
 
-test("a resubmitted request returns the first one instead of adding another", async ({
+test("a resubmitted requisition returns the first one instead of adding another", async ({
   as,
   company
 }) => {
   await boughtPart(company);
-  const request = { ...ask(company, 25), id: `${company.prefix}-preq` };
+  const request = { ...ask(company, 25), id: `preq_${company.prefix}` };
 
   const first = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), request)
+    await createPurchaseRequisition(as.employee(SUPERVISOR), request)
   );
   const again = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), request)
+    await createPurchaseRequisition(as.employee(SUPERVISOR), request)
   );
 
   expect(again).toEqual(first);
-  const mine = unwrap(await getMyPurchaseRequests(as.employee(SUPERVISOR), {}));
+  const mine = unwrap(
+    await getMyPurchaseRequisitions(as.employee(SUPERVISOR), {})
+  );
   expect(mine).toHaveLength(1);
 });
 
-test("a request for another company's part is refused", async ({
+test("a requisition for another company's part is refused", async ({
   as,
   company,
   otherCompany
 }) => {
-  const refused = await createPurchaseRequest(as.employee(SUPERVISOR), {
+  const refused = await createPurchaseRequisition(as.employee(SUPERVISOR), {
     ...ask(company, 1),
     itemId: otherCompany.partId
   });
   expect(refused.error?.category).toBe("notFound");
 });
 
-test("ordering puts the request on a Draft PO line in the supplier's unit, at its price break", async ({
+test("ordering puts the requisition on a Draft PO line in the supplier's unit, at its price break", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 55))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 55))
   );
 
   const placed = unwrap(
-    await orderPurchaseRequests(as.employee(BUYER), { ids: [id] })
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] })
   );
 
   const lines = await purchaseOrderLines(company);
@@ -207,13 +213,17 @@ test("ordering puts the request on a Draft PO line in the supplier's unit, at it
     }
   ]);
   expect(placed).toMatchObject({
-    ordered: [{ requestId: id, purchaseOrderId: lines[0]!.purchaseOrderId }],
+    ordered: [
+      { requisitionId: id, purchaseOrderId: lines[0]!.purchaseOrderId }
+    ],
     refused: [],
     alreadyHandled: []
   });
-  expect(unwrap(await getPurchaseRequests(as.employee(BUYER), {}))).toEqual([]);
+  expect(unwrap(await getPurchaseRequisitions(as.employee(BUYER), {}))).toEqual(
+    []
+  );
   expect(
-    unwrap(await getMyPurchaseRequests(as.employee(SUPERVISOR), {}))
+    unwrap(await getMyPurchaseRequisitions(as.employee(SUPERVISOR), {}))
   ).toEqual([
     expect.objectContaining({
       id,
@@ -223,63 +233,67 @@ test("ordering puts the request on a Draft PO line in the supplier's unit, at it
   ]);
 });
 
-test("a small request is raised to the supplier's minimum", async ({
+test("a small requisition is raised to the supplier's minimum", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 3))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 3))
   );
 
-  unwrap(await orderPurchaseRequests(as.employee(BUYER), { ids: [id] }));
+  unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
 
   const [line] = await purchaseOrderLines(company);
   expect(line).toMatchObject({ purchaseQuantity: 2, supplierUnitPrice: 30 });
 });
 
-test("ordering again changes nothing, and a later request joins the same Draft PO", async ({
+test("ordering again changes nothing, and a later requisition joins the same Draft PO", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const first = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 20))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
   );
-  unwrap(await orderPurchaseRequests(as.employee(BUYER), { ids: [first.id] }));
+  unwrap(
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [first.id] })
+  );
 
   const retried = unwrap(
-    await orderPurchaseRequests(as.employee(BUYER), { ids: [first.id] })
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [first.id] })
   );
   expect(retried).toMatchObject({ ordered: [], alreadyHandled: [first.id] });
 
   const second = unwrap(
-    await createPurchaseRequest(
+    await createPurchaseRequisition(
       as.employee(SUPERVISOR),
       ask(company, 30, "2093-03-01")
     )
   );
-  unwrap(await orderPurchaseRequests(as.employee(BUYER), { ids: [second.id] }));
+  unwrap(
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [second.id] })
+  );
 
   const lines = await purchaseOrderLines(company);
   expect(lines.map((line) => line.purchaseQuantity)).toEqual([2, 3]);
   expect(new Set(lines.map((line) => line.purchaseOrderId)).size).toBe(1);
 });
 
-test("two buyers ordering the same request at once make one line", async ({
+test("two buyers ordering the same requisition at once make one line", async ({
   as,
   company,
   connect
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 20))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
   );
   const [one, two] = await Promise.all([connect(), connect()]);
 
   const results = await Promise.all([
-    orderPurchaseRequests(as.employee(BUYER, { pg: one }), { ids: [id] }),
-    orderPurchaseRequests(as.employee(BUYER, { pg: two }), { ids: [id] })
+    orderPurchaseRequisitions(as.employee(BUYER, { pg: one }), { ids: [id] }),
+    orderPurchaseRequisitions(as.employee(BUYER, { pg: two }), { ids: [id] })
   ]);
 
   const ordered = results.flatMap((result) => unwrap(result).ordered);
@@ -287,15 +301,15 @@ test("two buyers ordering the same request at once make one line", async ({
   expect(await purchaseOrderLines(company)).toHaveLength(1);
 });
 
-test("deleting the PO line puts the request back in the queue", async ({
+test("deleting the PO line puts the requisition back in the queue", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 20))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
   );
-  unwrap(await orderPurchaseRequests(as.employee(BUYER), { ids: [id] }));
+  unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
   const [line] = await purchaseOrderLines(company);
 
   await company.db
@@ -304,11 +318,13 @@ test("deleting the PO line puts the request back in the queue", async ({
     .execute();
 
   expect(
-    unwrap(await getPurchaseRequests(as.employee(BUYER), {})).map((r) => r.id)
+    unwrap(await getPurchaseRequisitions(as.employee(BUYER), {})).map(
+      (r) => r.id
+    )
   ).toEqual([id]);
 });
 
-test("a request with no supplier is refused, and ordering it later works once one is chosen", async ({
+test("a requisition with no supplier is refused, and ordering it later works once one is chosen", async ({
   as,
   company
 }) => {
@@ -322,11 +338,11 @@ test("a request with no supplier is refused, and ordering it later works once on
       .execute()
   );
   const { id } = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 20))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
   );
 
   const placed = unwrap(
-    await orderPurchaseRequests(as.employee(BUYER), { ids: [id] })
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] })
   );
   expect(placed).toMatchObject({
     ordered: [],
@@ -335,34 +351,38 @@ test("a request with no supplier is refused, and ordering it later works once on
   expect(await purchaseOrderLines(company)).toEqual([]);
 });
 
-test("a dismissed request shows its reason, and only the requester cancels", async ({
+test("a dismissed requisition shows its reason, and only the requester cancels", async ({
   as,
   company
 }) => {
   await boughtPart(company);
   const dismissed = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 20))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
   );
   const cancelled = unwrap(
-    await createPurchaseRequest(as.employee(SUPERVISOR), ask(company, 10))
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 10))
   );
 
   unwrap(
-    await dismissPurchaseRequests(as.employee(BUYER), {
+    await dismissPurchaseRequisitions(as.employee(BUYER), {
       ids: [dismissed.id],
       reason: "Plenty in stock at the other site"
     })
   );
-  const notMine = await cancelPurchaseRequest(
+  const notMine = await cancelPurchaseRequisition(
     as.employee(SUPERVISOR, { userId: `${company.prefix}-someone-else` }),
     { id: cancelled.id }
   );
   expect(notMine.error?.category).toBe("conflict");
   unwrap(
-    await cancelPurchaseRequest(as.employee(SUPERVISOR), { id: cancelled.id })
+    await cancelPurchaseRequisition(as.employee(SUPERVISOR), {
+      id: cancelled.id
+    })
   );
 
-  const mine = unwrap(await getMyPurchaseRequests(as.employee(SUPERVISOR), {}));
+  const mine = unwrap(
+    await getMyPurchaseRequisitions(as.employee(SUPERVISOR), {})
+  );
   expect(
     mine.map(({ id, status, dismissedReason }) => ({
       id,
@@ -379,4 +399,71 @@ test("a dismissed request shows its reason, and only the requester cancels", asy
       { id: cancelled.id, status: "Cancelled", dismissedReason: null }
     ])
   );
+});
+
+test("a requester reads their own requisition, purchasing reads any, and no one else can", async ({
+  as,
+  company
+}) => {
+  await boughtPart(company);
+  const { id } = unwrap(
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 25))
+  );
+  const someoneElse = { userId: `${company.prefix}-someone-else` };
+
+  expect(
+    unwrap(await getPurchaseRequisition(as.employee(SUPERVISOR), { id }))
+  ).toMatchObject({ id, quantity: 25, status: "Open", purchaseOrderId: null });
+  expect(
+    unwrap(
+      await getPurchaseRequisition(as.employee(VIEWER, someoneElse), { id })
+    )
+  ).toMatchObject({ id });
+  const refused = await getPurchaseRequisition(
+    as.employee(SUPERVISOR, someoneElse),
+    { id }
+  );
+  expect(refused.error?.category).toBe("notFound");
+});
+
+test("a requester changes their open requisition until it is ordered", async ({
+  as,
+  company
+}) => {
+  await boughtPart(company);
+  const { id } = unwrap(
+    await createPurchaseRequisition(as.employee(SUPERVISOR), {
+      ...ask(company, 25),
+      note: "For line 2"
+    })
+  );
+
+  const changed = unwrap(
+    await updatePurchaseRequisition(as.employee(SUPERVISOR), {
+      id,
+      quantity: 30,
+      note: null
+    })
+  );
+  expect(changed).toMatchObject({
+    id,
+    quantity: 30,
+    neededBy: "2093-02-01",
+    note: null
+  });
+  const notMine = await updatePurchaseRequisition(
+    as.employee(SUPERVISOR, { userId: `${company.prefix}-someone-else` }),
+    { id, quantity: 1 }
+  );
+  expect(notMine.error?.category).toBe("conflict");
+
+  unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
+  const ordered = await updatePurchaseRequisition(as.employee(SUPERVISOR), {
+    id,
+    quantity: 40
+  });
+  expect(ordered.error?.category).toBe("conflict");
+  const [line] = await purchaseOrderLines(company);
+  // 30 each is 3 boxes: the order took the changed quantity
+  expect(line).toMatchObject({ purchaseQuantity: 3 });
 });

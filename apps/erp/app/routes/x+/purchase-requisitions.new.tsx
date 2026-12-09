@@ -9,12 +9,12 @@ import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { useUser } from "~/hooks";
-import { purchaseRequestValidator } from "~/modules/purchasing/purchasing.models";
-import PurchaseRequestForm from "~/modules/purchasing/ui/PurchaseRequests/PurchaseRequestForm";
+import { purchaseRequisitionValidator } from "~/modules/purchasing/purchasing.models";
+import PurchaseRequisitionForm from "~/modules/purchasing/ui/PurchaseRequisitions/PurchaseRequisitionForm";
 import { path } from "~/utils/path";
 
 /**
- * The request form. A part's or job's "Request purchase" links here with
+ * The requisition form. A part's or job's "Request purchase" links here with
  * `itemId`, and `jobId`, `job` (its readable id, shown only) and `locationId`.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -29,23 +29,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(purchaseRequestValidator).request(args);
+  const input = await validator(purchaseRequisitionValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
-  const result = await api.purchasing.createPurchaseRequest(input.data);
-  return respond(args.request, result).redirect(path.to.myPurchaseRequests, {
-    message: "Request sent to purchasing"
-  });
+  const result = await api.purchasing.createPurchaseRequisition(input.data);
+  return respond(args.request, result).redirect(
+    path.to.myPurchaseRequisitions,
+    {
+      message: "Requisition sent to purchasing"
+    }
+  );
 }
 
-export default function NewPurchaseRequestRoute() {
+export default function NewPurchaseRequisitionRoute() {
   const { itemId, jobId, jobReadableId, locationId } =
     useLoaderData<typeof loader>();
   const { defaults } = useUser();
   const dialog = useRouteDialog();
 
   return (
-    <PurchaseRequestForm
+    <PurchaseRequisitionForm
       initialValues={{
         itemId,
         jobId,

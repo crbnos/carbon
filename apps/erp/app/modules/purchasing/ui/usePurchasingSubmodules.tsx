@@ -56,16 +56,16 @@ export default function usePurchasingSubmodules() {
       ]
     },
     {
-      name: t`Requests`,
+      name: t`Requisitions`,
       routes: [
         {
-          name: t`Request Queue`,
-          to: path.to.purchaseRequests,
+          name: t`Requisitions`,
+          to: path.to.purchaseRequisitions,
           icon: <LuClipboardList />
         },
         {
-          name: t`My Requests`,
-          to: path.to.myPurchaseRequests,
+          name: t`My Requisitions`,
+          to: path.to.myPurchaseRequisitions,
           icon: <LuInbox />
         }
       ]

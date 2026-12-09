@@ -78,8 +78,8 @@ export const routeMapsToPage = defineCheck({
         ])
       ),
       "/x/timesheet/": "My Time: every employee's own timesheet.",
-      "/x/purchase-requests/":
-        "My Requests: every employee asks purchasing for parts and follows their own requests.",
+      "/x/purchase-requisitions/":
+        "My Requisitions: every employee asks purchasing for parts and follows their own requisitions.",
       "/x/accounting/projects": "Redirects to Projects.",
       "/x/settings/timekeeping": "Redirects to Time settings.",
       "/x/account/": "The signed-in person's own account.",

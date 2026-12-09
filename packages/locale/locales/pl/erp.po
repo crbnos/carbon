@@ -185,6 +185,10 @@ msgstr "{0, plural, one {# odnośnik} other {# odnośniki}}"
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# wymaga uwagi} few {# wymagają uwagi} many {# wymaga uwagi} other {# wymaga uwagi}}"
 
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# otwarte zapotrzebowanie} few {# otwarte zapotrzebowania} many {# otwartych zapotrzebowań} other {# otwartych zapotrzebowań}}"
+
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
 msgstr "{0, plural, one {# operacja nie ma standardów czasu} few {# operacje nie mają standardów czasu} many {# operacji nie ma standardów czasu} other {# operacji nie ma standardów czasu}}"
@@ -272,6 +276,10 @@ msgstr "{0, plural, one {Skopiowano # przypisanie} other {Skopiowano # przypisan
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {Tworzy # element} other {Tworzy # elementy}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {Odrzuć # zapotrzebowanie} few {Odrzuć # zapotrzebowania} many {Odrzuć # zapotrzebowań} other {Odrzuć # zapotrzebowań}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -641,21 +649,9 @@ msgstr "{0} z {whole} gotowe"
 msgid "{0} on {1}: line in {2}, stocked in {3}"
 msgstr "{0} na {1}: pozycja w {2}, zapas w {3}"
 
-#. placeholder {0}: formatQuantity(row.quantityOnHand)
-msgid "{0} on hand"
-msgstr ""
-
-#. placeholder {0}: formatQuantity(row.quantityOnOrder)
-msgid "{0} on order"
-msgstr ""
-
 #. placeholder {0}: formatClocked(timecardTotal)
 msgid "{0} on your timecards"
 msgstr "{0} na twoich kartach pracy"
-
-#. placeholder {0}: rows.length
-msgid "{0} open request(s)"
-msgstr ""
 
 #. placeholder {0}: selected.length
 msgid "{0} operations · {totalQuantity} parts"
@@ -719,10 +715,6 @@ msgstr "Jednostka magazynowa odrzuceń dla {0}"
 #. placeholder {0}: integration.name
 msgid "{0} reports the ledger is held by"
 msgstr "{0} raportuje, że księga jest przechowywana przez"
-
-#. placeholder {0}: data.alreadyHandled.length
-msgid "{0} request(s) were already handled"
-msgstr ""
 
 #. placeholder {0}: run.rows.toLocaleString()
 msgid "{0} rows"
@@ -1147,6 +1139,9 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# grupa} few {# grupy} many {# grup} other {# grup}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {# zapotrzebowanie zostało już obsłużone} few {# zapotrzebowania zostały już obsłużone} many {# zapotrzebowań zostało już obsłużonych} other {# zapotrzebowań zostało już obsłużonych}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {I jeszcze # rekord.} other {I jeszcze # rekordy.}}"
@@ -1573,6 +1568,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more} więcej"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} w zamówieniu"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Dodaj część dostawcy</0> do tego artykułu, aby ustawić preferowanego dostawcę."
@@ -3252,6 +3250,9 @@ msgstr "Dodaj krok"
 msgid "Add a step or question"
 msgstr "Dodaj krok lub pytanie"
 
+msgid "Add a supplier part"
+msgstr "Dodaj część u dostawcy"
+
 msgid "Add Ability"
 msgstr "Dodaj Umiejętność"
 
@@ -3678,7 +3679,7 @@ msgid "Add to batch"
 msgstr "Dodaj do partii produkcyjnej"
 
 msgid "Add to PO"
-msgstr ""
+msgstr "Dodaj do ZZ"
 
 msgid "Add to stock for future use"
 msgstr "Dodaj do zapasów do przyszłego użytku"
@@ -3760,6 +3761,9 @@ msgstr "Linia adresu 2"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Dodaje koszt, którym składnik majątku nigdy nie został obciążony, taki jak robocizna i materiały ze zlecenia produkcyjnego, które nic nie zarejestrowały. Wartość jest księgowana na składnik majątku z konta, z którego została wydatkowana: Zyski zatrzymane za wcześniejszy rok, lub wydatek na robocizę lub materiały za ten rok."
+
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "Zostanie dodane do {draftPurchaseOrderReadableId}"
 
 msgid "Adds to an existing batch"
 msgstr "Dodaje do istniejącej partii produkcyjnej"
@@ -3922,7 +3926,7 @@ msgid "All Items"
 msgstr "Wszystkie elementy"
 
 msgid "All locations"
-msgstr ""
+msgstr "Wszystkie lokalizacje"
 
 msgid "All Locations"
 msgstr "Wszystkie lokalizacje"
@@ -5645,7 +5649,7 @@ msgid "Auto-create {dimensionName}"
 msgstr "Automatycznie utwórz {dimensionName}"
 
 msgid "Auto-create jobs"
-msgstr ""
+msgstr "Automatycznie twórz zlecenia produkcyjne"
 
 msgid "Auto-generated QR Code"
 msgstr "Automatycznie generowany kod QR"
@@ -7153,6 +7157,9 @@ msgstr "Zmień status"
 
 msgid "Change status of {taskName}"
 msgstr "Zmień status: {taskName}"
+
+msgid "Change supplier"
+msgstr "Zmień dostawcę"
 
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "Zmień typ artykułu (np. Część, Materiał, Narzędzie, itp.)"
@@ -9361,7 +9368,7 @@ msgid "Create and approve purchase orders"
 msgstr "Utwórz i zatwierdź zamówienia zakupu"
 
 msgid "Create and release"
-msgstr ""
+msgstr "Utwórz i zwolnij"
 
 msgid "Create audit trail entries"
 msgstr "Utwórz wpisy dziennika audytu"
@@ -9427,7 +9434,7 @@ msgid "Create picking lists on release"
 msgstr "Utwórz listy kompletacyjne po zwolnieniu"
 
 msgid "Create PO"
-msgstr ""
+msgstr "Utwórz ZZ"
 
 msgid "Create PO Line"
 msgstr "Utwórz pozycję ZZ"
@@ -9436,7 +9443,7 @@ msgid "Create PO Revision"
 msgstr "Utwórz rewizję zamówienia zakupu"
 
 msgid "Create POs"
-msgstr ""
+msgstr "Utwórz ZZ"
 
 msgid "Create Production Event"
 msgstr "Utwórz Zdarzenie Produkcji"
@@ -9522,7 +9529,7 @@ msgid "Created By"
 msgstr "Utworzono przez"
 
 msgid "Created by mrp"
-msgstr ""
+msgstr "Utworzone przez MRP"
 
 msgid "Created change notice action"
 msgstr "Utworzono działanie zawiadomienia o zmianie"
@@ -11511,10 +11518,6 @@ msgstr "Odkrywanie"
 
 msgid "Dismiss"
 msgstr "Odrzuć"
-
-#. placeholder {0}: dismissing?.length ?? 0
-msgid "Dismiss {0} request(s)"
-msgstr ""
 
 msgid "Dismissed"
 msgstr "Odrzucone"
@@ -14549,7 +14552,7 @@ msgid "For Form 6765 Section E"
 msgstr "Na potrzeby formularza 6765 sekcja E"
 
 msgid "For job {jobReadableId}"
-msgstr ""
+msgstr "Dla zlecenia produkcyjnego {jobReadableId}"
 
 msgid "Force delete"
 msgstr "Wymuś usunięcie"
@@ -17130,7 +17133,7 @@ msgid "Jobs in Production"
 msgstr "Zlecenia produkcyjne w produkcji"
 
 msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
-msgstr ""
+msgstr "Zlecenia produkcyjne, które MRP tworzy dla tego artykułu tutaj na podstawie propozycji. Opcja „Utwórz i zwolnij” zwalnia je także na halę produkcyjną."
 
 msgid "Jobs Required"
 msgstr "Wymagane zlecenia produkcyjne"
@@ -18394,7 +18397,7 @@ msgid "Made"
 msgstr "Wytworzono"
 
 msgid "Made by MRP"
-msgstr ""
+msgstr "Zaplanowane przez MRP"
 
 msgid "Made parts are left off picking lists"
 msgstr "Wytworzone części są pomijane na listach kompletacyjnych"
@@ -19138,6 +19141,9 @@ msgstr "min {minimumBatchQuantity} — niewystarczająco"
 msgid "Min Qty"
 msgstr "Min Ilość"
 
+msgid "Min. order {minimum}"
+msgstr "Min. zamówienie {minimum}"
+
 msgid "Minimum"
 msgstr "Minimum"
 
@@ -19357,6 +19363,9 @@ msgstr "Więcej opcji"
 msgid "More options for {0}"
 msgstr "Więcej opcji dla {0}"
 
+msgid "More options for {part}"
+msgstr "Więcej opcji dla {part}"
+
 msgid "More options for {readableId}"
 msgstr "Więcej opcji dla {readableId}"
 
@@ -19559,11 +19568,8 @@ msgstr "Wzajemnie uzgodniona niedopuszczalna"
 msgid "My Documents"
 msgstr "Moje dokumenty"
 
-msgid "My Purchase Requests"
-msgstr ""
-
-msgid "My Requests"
-msgstr ""
+msgid "My Requisitions"
+msgstr "Moje zapotrzebowania"
 
 msgid "My Saved View"
 msgstr "Mój zapisany widok"
@@ -19636,7 +19642,7 @@ msgid "Needed {0}"
 msgstr "Potrzebne {0}"
 
 msgid "Needed By"
-msgstr ""
+msgstr "Potrzebne do"
 
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "Wymagane są godziny przezbrojenia i roboczej, które harmonogram rezerwuje na tym stanowisku tego dnia, podzielone przez {personDayHours}h i zaokrąglone w górę — zmianę, którą filtrujesz, lub najczęstszą długość zmiany na tej lokalizacji. Jeśli zmiana jest wybrana, tylko godziny zarezerwowane w tej zmianie liczą się. Czas maszynowy nikogo nie wymaga, podobnie jak stanowisko bez oświetlenia, chyba że jego proces wymaga wykwalifikowanego operatora."
@@ -19995,6 +20001,9 @@ msgstr "Nowa Lista kompletacyjna"
 msgid "New Planning Group"
 msgstr "Nowa grupa planowania"
 
+msgid "New PO"
+msgstr "Nowe ZZ"
+
 msgid "New Pool"
 msgstr "Nowa pula"
 
@@ -20051,6 +20060,9 @@ msgstr "Nowa umowa wynajmu"
 
 msgid "New Request"
 msgstr "Nowe żądanie"
+
+msgid "New Requisition"
+msgstr "Nowe zapotrzebowanie"
 
 msgid "New Revision"
 msgstr "Nowa Rewizja"
@@ -20949,8 +20961,8 @@ msgstr "Brak otwartych operacji"
 msgid "No open orders for this item are available to link."
 msgstr "Brak dostępnych otwartych zamówień dla tego produktu do powiązania."
 
-msgid "No open purchase requests"
-msgstr ""
+msgid "No open purchase requisitions"
+msgstr "Brak otwartych zapotrzebowań zakupu"
 
 msgid "No open reimbursements"
 msgstr "Brak otwartych zwrotów kosztów"
@@ -21313,8 +21325,8 @@ msgstr "Brak zgodnych jednostek magazynowych ani numerów śledzenia."
 msgid "No Supplier"
 msgstr "Brak dostawcy"
 
-msgid "No supplier parts — <0>add one</0>"
-msgstr ""
+msgid "No supplier found."
+msgstr "Nie znaleziono dostawcy."
 
 msgid "No supplier parts have been added yet."
 msgstr "Żadne części dostawcy nie zostały jeszcze dodane."
@@ -21664,6 +21676,9 @@ msgstr "Jeszcze nie"
 
 msgid "Note"
 msgstr "Notatka"
+
+msgid "Note: {note}"
+msgstr "Notatka: {note}"
 
 msgid "Notes"
 msgstr "Notatki"
@@ -22281,6 +22296,9 @@ msgstr "Otwórz szczegóły: {0}"
 msgid "Open {appName} accounts"
 msgstr "Otwórz konta {appName}"
 
+msgid "Open {poNumber}"
+msgstr "Otwórz {poNumber}"
+
 msgid "Open a change notice"
 msgstr "Otwórz zawiadomienie o zmianie"
 
@@ -22404,6 +22422,9 @@ msgstr "Otwórz NCR"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "Otwórz jeden, aby zmienić plan w wersji roboczej, którą recenzenci zatwierdzają przed zastosowaniem."
+
+msgid "Open orders"
+msgstr "Otwarte zamówienia"
 
 msgid "Open Orders"
 msgstr "Otwarte Zamówienia"
@@ -22749,10 +22770,8 @@ msgstr "Razem zamówienie"
 msgid "Ordered"
 msgstr "Zamówiono"
 
-#. placeholder {0}: data.ordered.length
-#. placeholder {1}: pos.join(", ")
-msgid "Ordered {0} request(s) on {1}"
-msgstr ""
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "Zamówiono {count, plural, one {# zapotrzebowanie} few {# zapotrzebowania} many {# zapotrzebowań} other {# zapotrzebowań}} w: {names}"
 
 msgid "Ordered Quantity"
 msgstr "Zamówiona ilość"
@@ -24131,6 +24150,9 @@ msgstr "Przewidź czas realizacji na podstawie harmonogramu produkcji"
 
 msgid "Predicting lead time…"
 msgstr "Prognozowanie czasu realizacji…"
+
+msgid "Preferred"
+msgstr "Preferowany"
 
 msgid "Preferred Supplier"
 msgstr "Preferowany dostawca"
@@ -26675,13 +26697,10 @@ msgid "Request marked paid"
 msgstr "Wniosek oznaczono jako opłacony"
 
 msgid "Request purchase"
-msgstr ""
+msgstr "Zgłoś zakup"
 
 msgid "Request Purchase"
-msgstr ""
-
-msgid "Request Queue"
-msgstr ""
+msgstr "Zgłoś zakup"
 
 msgid "Request Quote"
 msgstr "Zapytaj o ofertę"
@@ -26833,6 +26852,9 @@ msgstr "Wymaga naprawy"
 
 msgid "Requires staffing"
 msgstr "Wymaga obsady"
+
+msgid "Requisitions"
+msgstr "Zapotrzebowania"
 
 msgid "Reschedule from today"
 msgstr "Zaplanuj ponownie od dziś"
@@ -28841,8 +28863,8 @@ msgstr "Wyślij potwierdzenie zamówienia"
 msgid "Send Reminder"
 msgstr "Wyślij przypomnienie"
 
-msgid "Send Request"
-msgstr ""
+msgid "Send Requisition"
+msgstr "Wyślij zapotrzebowanie"
 
 msgid "Send RFQ to Suppliers"
 msgstr "Wyślij zapytanie ofertowe do dostawców"
@@ -29720,7 +29742,7 @@ msgid "Showing in {parentCurrency}"
 msgstr "Wyświetlanie w {parentCurrency}"
 
 msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
-msgstr ""
+msgstr "Pokazano {limit} najwcześniej potrzebnych. Zamów lub odrzuć niektóre, aby zobaczyć pozostałe."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "Pokazano pierwsze {limit} wierszy. Szukaj lub filtruj, aby zobaczyć resztę."
@@ -36858,7 +36880,7 @@ msgid "Why this restore failed"
 msgstr "Dlaczego to przywrócenie nie powiodło się"
 
 msgid "Why won't this be ordered? The requester sees this."
-msgstr ""
+msgstr "Dlaczego to nie zostanie zamówione? Wnioskodawca to widzi."
 
 msgid "Will remain as a comment line"
 msgstr "Pozostanie jako linia komentarza"
@@ -37158,7 +37180,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Nie utworzyłeś jeszcze żadnych kontaktów."
 
 msgid "You haven't requested anything yet"
-msgstr ""
+msgstr "Nie złożono jeszcze żadnego wniosku"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Utrzymujesz jednostkę w swoich księgach i amortyzujesz ją. Czynsz to przychód ze sprzedaży, gdy jest zarabiany."

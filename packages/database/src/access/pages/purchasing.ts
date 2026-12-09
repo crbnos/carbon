@@ -41,7 +41,7 @@ export const PAGES = [
     readers: ["paymentTerm", "supplierPart", "supplierPartPrice", "terms"],
     paths: [
       "/x/purchasing/orders",
-      "/x/purchasing/requests",
+      "/x/purchasing/requisitions",
       "/x/purchase-order/"
     ]
   },
