@@ -115,8 +115,8 @@ const OLD_SKIP_REASON = (paymentId: string) =>
   `Payment ${paymentId} has unsupported FX or non-cash principal — outbound FX payment push is not supported`;
 
 /** Rounding and realized FX gain and loss accounts of their own: the payment
- *  posting books a residual there, and `createCompany` points those defaults
- *  at accounts a payment's rounding is refused on. */
+ *  posting books a residual there, and `createCompany` points the defaults at
+ *  accounts a payment's rounding may not use. */
 async function withResidualAccounts(f: Company) {
   const gain = `${f.prefix}-fx-gain`;
   const loss = `${f.prefix}-fx-loss`;
@@ -126,9 +126,9 @@ async function withResidualAccounts(f: Company) {
       .insertInto("account")
       .values(
         [
-          { id: rounding, name: "Rounding", class: "Expense" as const },
           { id: gain, name: "FX gain", class: "Revenue" as const },
-          { id: loss, name: "FX loss", class: "Expense" as const }
+          { id: loss, name: "FX loss", class: "Expense" as const },
+          { id: rounding, name: "Rounding", class: "Expense" as const }
         ].map((account) => ({
           ...account,
           incomeBalance: "Income Statement" as const,

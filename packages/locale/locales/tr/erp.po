@@ -838,34 +838,17 @@ msgstr "{0}/{1} görüntülendi"
 msgid "{0}/h"
 msgstr "{0}/s"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}g"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}g erken"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}g başka yerde"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}g geç"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}g izin"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}s boş"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}s gerekli"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -1072,8 +1055,14 @@ msgstr "{days}g"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr ""
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# gün} other {# gün}} {due}'a kadar"
+
+msgid "{daysOff}d off"
+msgstr ""
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} bunu muhasebe defterinize gönderir, bu nedenle Carbon onu göndermez. Kaydedilen seçiminiz değişmesi durumunda korunur."
@@ -1124,6 +1113,9 @@ msgstr "{fieldLabel} onaltılık değeri"
 msgid "{foundHere} found here"
 msgstr "{foundHere} burada bulundu"
 
+msgid "{freeHours}h free"
+msgstr ""
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1142,6 +1134,9 @@ msgstr "{groups, plural, one {# grup} other {# grup}}"
 
 msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
 msgstr "{handled, plural, one {# satın alma talebi zaten işlenmiş} other {# satın alma talebi zaten işlenmiş}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr ""
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {Ve # daha fazla kayıt.} other {Ve # daha fazla kayıt.}}"
@@ -1271,11 +1266,17 @@ msgstr "{name} {day} tarihinde"
 msgid "{name} path"
 msgstr "{name} yolu"
 
+msgid "{name} removed for the week"
+msgstr ""
+
 msgid "{name} replaced"
 msgstr "{name} değiştirildi"
 
 msgid "{name} returns!"
 msgstr "{name} geri dönüyor!"
+
+msgid "{name} unassigned"
+msgstr ""
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1363,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {dönem} other {dönem}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr ""
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position} / {total}"
 
@@ -1438,6 +1445,12 @@ msgstr "{serialLabel} Carbon'da kaydedilmiş bileşen yok. Stok kartının ürü
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# satır atlandı} other {# satır atlandı}}"
+
+msgid "{staffed}h staffed"
+msgstr ""
+
+msgid "{staffedHours}h staffed"
+msgstr ""
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} sayfa yüklendikten sonra değişti"
@@ -5459,11 +5472,23 @@ msgstr "Varlıklar"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "Bir tarih itibariyle varlıklar, yükümlülükler ve özkaynak"
 
+msgid "Assign"
+msgstr ""
+
+msgid "Assign {employee} to…"
+msgstr ""
+
+msgid "Assign {name}'s week to…"
+msgstr ""
+
 msgid "Assign a Batch"
 msgstr "Bir parti ata"
 
 msgid "Assign Batch"
 msgstr "Parti ata"
+
+msgid "Assign for the week"
+msgstr ""
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "Yüklü bir operasyonun talep etmediği makine süresini doğru işe atayın veya göz ardı edin."
@@ -5530,6 +5555,9 @@ msgstr "Varsayımlar"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "Saatte {billRate} (iş emrinin fatura oranı)"
+
+msgid "at {elsewhereStationNames}"
+msgstr ""
 
 msgid "At {locationName}"
 msgstr "{locationName}'da"
@@ -5738,6 +5766,9 @@ msgstr "Kullanılabilir Eylemler (eklemek için tıklayın)"
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "{0}'den sonra kullanılabilir"
+
+msgid "Available all week"
+msgstr ""
 
 msgid "Available hours"
 msgstr "Kullanılabilir saatler"
@@ -6361,6 +6392,9 @@ msgstr "Carbon ile bir çağrı ayarlayın"
 
 msgid "Book Depreciation"
 msgstr "Defter Amortismanı"
+
+msgid "Booked in other departments"
+msgstr ""
 
 msgid "Books lock date (manual)"
 msgstr "Defterlerin kilitlenme tarihi (manuel)"
@@ -10317,6 +10351,9 @@ msgstr "Günler"
 msgid "Days After Entry"
 msgstr "Giriş Sonrası Günler"
 
+msgid "Days at this station this week"
+msgstr ""
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "Kiranın bildirim veya bitiş tarihinden kaç gün önce sahibinin hatırlanacağı."
 
@@ -10331,6 +10368,9 @@ msgstr "Bir parça sipariş etmekten itibaren kullanılabilir olana kadar olan g
 
 msgid "Days Off"
 msgstr "İzin Günleri"
+
+msgid "Days off this week"
+msgstr ""
 
 msgid "Days Past Due"
 msgstr "Vade Tarihini Geçen Gün"
@@ -11785,9 +11825,6 @@ msgstr "Adımları kendi kendilerine inşa etmek için buraya sürükleyin."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Görüntüleyicide kırmızı yol noktalarını sürükleyin"
 
-msgid "Drag to assign"
-msgstr "Atamak için sürükle"
-
 msgid "Drag to place on drawing"
 msgstr "Çizime yerleştirmek için sürükleyin"
 
@@ -12373,6 +12410,12 @@ msgstr "Grubu Düzenle"
 
 msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
+
+msgid "Edit hours or split the day…"
+msgstr ""
+
+msgid "Edit hours…"
+msgstr ""
 
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
@@ -13400,6 +13443,9 @@ msgstr "Her adetin bir oranı vardır."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "Listenin filtrelerine uyan her kullanıcı. Bu işlemin uygulanmadığı kullanıcılar atlanır."
+
+msgid "Everyone is assigned"
+msgstr ""
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "Herkes bu şirketi açmadan önce bir kimlik doğrulaması uygulaması kurması gerekir."
@@ -19440,6 +19486,9 @@ msgstr "{0}'ı Taşı"
 msgid "Move {accountName}"
 msgstr "{accountName} Taşı"
 
+msgid "Move {employee} to…"
+msgstr ""
+
 msgid "Move {itemName} down"
 msgstr "{itemName} öğesini aşağı taşı"
 
@@ -19451,6 +19500,9 @@ msgstr "{itemName} öğesini yukarı taşı"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{itemName} öğesini {listLabel} içinde yukarı taşı"
+
+msgid "Move {name}'s week to…"
+msgstr ""
 
 msgid "Move back to Planned"
 msgstr "Planlandı durumuna geri döndür"
@@ -19510,6 +19562,9 @@ msgstr "Taşı…"
 msgid "Move up"
 msgstr "Yukarı taşı"
 
+msgid "Move week to…"
+msgstr ""
+
 msgid "Moved"
 msgstr "Taşındı"
 
@@ -19518,11 +19573,11 @@ msgstr "Taşındı"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0} dosyası {1} klasörüne taşındı"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName} öğesi {targetName} adresine taşındı"
+msgid "Moved {employee} to {station}"
+msgstr ""
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "{employeeName} öğesinin haftası {targetName} adresine taşındı"
+msgid "Moved {employee}'s week to {station}"
+msgstr ""
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} öğesi {newPosition} konumuna taşındı"
@@ -19688,6 +19743,9 @@ msgstr "Gerekli olan, o gün istasyonda program tarafından ayrılan hazırlık 
 
 msgid "Needed when the date is before the entry window"
 msgstr "Giriş penceresinden önceki tarihler için gereklidir"
+
+msgid "Needs {abilities}"
+msgstr ""
 
 msgid "Needs a Business or Partner plan."
 msgstr "Business veya Partner planı gereklidir."
@@ -20964,11 +21022,8 @@ msgstr "Notlar yok"
 msgid "No notes were given."
 msgstr "Hiç not verilmedi."
 
-msgid "No one assigned"
-msgstr "Hiç kimse ekiplendirilmedi"
-
-msgid "No one to assign"
-msgstr "Atanacak kimse yok"
+msgid "No one to assign matches"
+msgstr ""
 
 msgid "No open change requests"
 msgstr "Açık değişiklik istekleri yok"
@@ -21518,6 +21573,15 @@ msgstr "{0} için yeterli nitelikli kimse yok"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Yeterli nitelikli kimse yok. Bu prosesin yetkinliğine birisi ekleyin."
 
+msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody this week"
+msgstr ""
+
+msgid "Nobody yet"
+msgstr ""
+
 msgid "Nobody yet."
 msgstr "Henüz kimse yok."
 
@@ -21652,6 +21716,9 @@ msgstr "Sayfada değil"
 
 msgid "Not posted"
 msgstr "Muhasebeleştirilmedi"
+
+msgid "Not qualified"
+msgstr ""
 
 msgid "Not Qualified"
 msgstr "Uygun Değil"
@@ -23237,6 +23304,12 @@ msgstr "Kısmen Geçti"
 
 msgid "Partially Returned"
 msgstr "Kısmen İade Edildi"
+
+msgid "Partly assigned"
+msgstr ""
+
+msgid "Partly booked in other departments"
+msgstr ""
 
 msgid "Partly Recognized"
 msgstr "Kısmen Tanındı"
@@ -26349,6 +26422,9 @@ msgstr "{filterName} filtresini kaldır: {valueLabel}"
 msgid "Remove Filters"
 msgstr "Filtreleri Kaldır"
 
+msgid "Remove for the week"
+msgstr ""
+
 msgid "Remove from batch"
 msgstr "Toplu İşten Kaldır"
 
@@ -28431,6 +28507,9 @@ msgstr "Ara veya Oluştur..."
 msgid "Search parts..."
 msgstr "Parça ara..."
 
+msgid "Search people or skills"
+msgstr ""
+
 msgid "Search processes..."
 msgstr "Süreçleri ara..."
 
@@ -29647,6 +29726,9 @@ msgstr "Azalt"
 msgid "short {0}"
 msgstr "{0} eksik"
 
+msgid "Short {shortBy}h"
+msgstr ""
+
 msgid "Short Description"
 msgstr "Kısa Açıklama"
 
@@ -29682,6 +29764,9 @@ msgstr "{0} daha göster"
 
 msgid "Show {count} results"
 msgstr "{count} sonuç göster"
+
+msgid "Show {hidden} more"
+msgstr ""
 
 msgid "Show {label}"
 msgstr "{label}'ı göster"
@@ -29734,6 +29819,9 @@ msgstr "Teknik resmi göster"
 
 msgid "Show Durations"
 msgstr "Süreleri Göster"
+
+msgid "Show fewer"
+msgstr ""
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Gezgini satırlarında stok kartı kimliklerini göster"
@@ -30041,6 +30129,9 @@ msgstr "Çözüm Mühendisi"
 
 msgid "Some balances have no Carbon account"
 msgstr "Bazı bakiyeler Carbon hesabına sahip değil"
+
+msgid "Some days off"
+msgstr ""
 
 msgid "Some inputs have another unit and are left out"
 msgstr "Bazı girdiler başka bir birime sahip ve dışarıda bırakılmıştır"
@@ -30366,6 +30457,9 @@ msgstr "Durumlar"
 
 msgid "Station"
 msgstr "İstasyon"
+
+msgid "Stations"
+msgstr ""
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34233,6 +34327,9 @@ msgstr "{0} birimine"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate} tarihinde {sentTo}'a"
 
+msgid "To assign"
+msgstr ""
+
 msgid "To date"
 msgstr "Bitiş tarihi"
 
@@ -34901,6 +34998,9 @@ msgstr "Uygulanmamış nakit, bu belge için avans olarak tutulur."
 msgid "Unapproved Supplier"
 msgstr "Onaylanmamış Tedarikçi"
 
+msgid "Unassign"
+msgstr ""
+
 msgid "Unassign rule"
 msgstr "Kuralı kaldır"
 
@@ -34966,6 +35066,9 @@ msgstr "Mali yılına göre henüz gelecek iskonto uygulanmamış ödemeler, kal
 
 msgid "Undo"
 msgstr "Geri Al"
+
+msgid "Undone"
+msgstr ""
 
 msgid "Unfirm"
 msgstr "Kesinleştirmeyi geri al"
@@ -37091,9 +37194,6 @@ msgstr "İş akışı çalışması"
 
 msgid "Workflows"
 msgstr "İş akışları"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames}'de çalışıyor"
 
 msgid "Working sessions on configuration and data"
 msgstr "Yapılandırma ve veri üzerinde çalışma oturumları"
