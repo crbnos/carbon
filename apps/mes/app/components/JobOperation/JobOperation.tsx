@@ -1425,17 +1425,12 @@ export const JobOperation = ({
             timers={renderTimers()}
           >
             <MesHeaderAction
-              // Icon-only below lg, where the record ID needs the room; named
-              // either way.
+              // An icon beside ⋮: a secondary action, named for assistive tech.
               aria-label={t`Report problem`}
               title={t`Report problem`}
               icon={<LuTriangleAlert />}
               onClick={openProblemSheet}
-            >
-              <span className="hidden lg:inline">
-                <Trans>Report problem</Trans>
-              </span>
-            </MesHeaderAction>
+            />
             <MesHeaderAction
               aria-label={t`More actions`}
               title={t`More actions`}

@@ -61,15 +61,19 @@ export function MesHeader({
       </div>
       <div aria-hidden className="h-8 w-px shrink-0 bg-border" />
 
-      <div className="flex min-w-0 flex-col justify-center">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-base font-semibold leading-tight tracking-tight">
+      {/* The record ID and its badges never give way: the column's
+          minimum width is theirs. Only the subtitle does: it may break
+          anywhere (so it adds nothing to that minimum) and is clamped to one
+          line with an ellipsis. */}
+      <div className="flex flex-col justify-center">
+        <div className="flex items-center gap-2 [&>*]:shrink-0">
+          <h1 className="whitespace-nowrap text-base font-semibold leading-tight tracking-tight">
             {title}
           </h1>
           {badges}
         </div>
         {subtitle ? (
-          <p className="truncate text-xs leading-snug text-muted-foreground">
+          <p className="line-clamp-1 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">
             {subtitle}
           </p>
         ) : null}

@@ -2092,17 +2092,12 @@ export function AssemblyView({
         timers={headerTimers}
       >
         <MesHeaderAction
-          // Icon-only below lg, where the record ID needs the room; named
-          // either way.
+          // An icon beside ⋮: a secondary action, named for assistive tech.
           aria-label={t`Report problem`}
           title={t`Report problem`}
           icon={<LuTriangleAlert />}
           onClick={openSheet("problem")}
-        >
-          <span className="hidden lg:inline">
-            <Trans>Report problem</Trans>
-          </span>
-        </MesHeaderAction>
+        />
         {moreActions}
         {canPickUnit ? (
           <MesHeaderAction
