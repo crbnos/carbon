@@ -114,11 +114,10 @@ beforeEach(() => {
 const OLD_SKIP_REASON = (paymentId: string) =>
   `Payment ${paymentId} has unsupported FX or non-cash principal — outbound FX payment push is not supported`;
 
-/** Realized FX gain, loss and Rounding accounts of their own: the payment
- *  posting books a residual there. `createCompany` points every default at one
- *  asset, which is also its bank and control account, and a Rounding Account
- *  that is one of those is refused. */
-async function withFxAccounts(f: Company) {
+/** Rounding and realized FX gain and loss accounts of their own: the payment
+ *  posting books a residual there, and `createCompany` points the defaults at
+ *  accounts a payment's rounding may not use. */
+async function withResidualAccounts(f: Company) {
   const gain = `${f.prefix}-fx-gain`;
   const loss = `${f.prefix}-fx-loss`;
   const rounding = `${f.prefix}-rounding`;
@@ -141,9 +140,9 @@ async function withFxAccounts(f: Company) {
     await trx
       .updateTable("accountDefault")
       .set({
+        roundingAccount: rounding,
         realizedExchangeGainAccount: gain,
-        realizedExchangeLossAccount: loss,
-        roundingAccount: rounding
+        realizedExchangeLossAccount: loss
       })
       .where("companyId", "=", f.companyId)
       .execute();
@@ -447,7 +446,7 @@ test("a payment in full of a bill whose base balance has more decimals pushes it
 }) => {
   // The bill syncer replays the bill's Posted journal.
   await stampCutover(company);
-  await withFxAccounts(company);
+  await withResidualAccounts(company);
   const billId = await postedBill(company, [30, 20.8333]);
   const sync = await connectXero(
     company,
@@ -504,7 +503,7 @@ test("a receipt in full of an invoice whose base balance has more decimals pushe
   client,
   company
 }) => {
-  await withFxAccounts(company);
+  await withResidualAccounts(company);
   const invoiceId = await postedInvoice(company, [30, 20.8333]);
   const paymentId = await postedPayment(company, { invoice: invoiceId }, 50.83);
   expect(await settlementOf(company, paymentId)).toEqual({
@@ -538,7 +537,7 @@ test("a payment Skipped for its rounding residual before the fix pushes its cash
   client,
   company
 }) => {
-  await withFxAccounts(company);
+  await withResidualAccounts(company);
   const billId = await postedBill(company, [30, 20.8333]);
   const paymentId = await postedPayment(company, { bill: billId }, 50.83);
   const sync = await connectXero(company, client, [
@@ -608,7 +607,7 @@ test("a payment's minor unit comes from the currency of its company's group", as
     .executeTakeFirstOrThrow();
   expect(other.decimalPlaces).toBe(2);
 
-  await withFxAccounts(company);
+  await withResidualAccounts(company);
   const billId = await postedBill(company, [30, 20.8333]);
   const paymentId = await postedPayment(company, { bill: billId }, 51);
   expect(await settlementOf(company, paymentId)).toEqual({
