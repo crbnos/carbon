@@ -1586,9 +1586,6 @@ msgstr "작업 상세정보"
 msgid "Job due"
 msgstr "작업 지시 마감"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "작업 지시 공정"
 
@@ -1693,6 +1690,9 @@ msgstr "라인"
 
 msgid "Link URL"
 msgstr "링크 URL"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "목록 보기"

@@ -1586,9 +1586,6 @@ msgstr "Dettagli Commessa"
 msgid "Job due"
 msgstr "Ordine di produzione in scadenza"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "Operazione dell'ordine"
 
@@ -1693,6 +1690,9 @@ msgstr "righe"
 
 msgid "Link URL"
 msgstr "URL del link"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "Vista elenco"

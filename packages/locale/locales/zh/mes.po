@@ -1586,9 +1586,6 @@ msgstr "工单详情"
 msgid "Job due"
 msgstr "工单到期"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "工单工序"
 
@@ -1693,6 +1690,9 @@ msgstr "行"
 
 msgid "Link URL"
 msgstr "链接 URL"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "列表视图"

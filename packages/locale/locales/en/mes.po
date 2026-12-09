@@ -1586,9 +1586,6 @@ msgstr "Job Details"
 msgid "Job due"
 msgstr "Job due"
 
-msgid "Job links"
-msgstr "Job links"
-
 msgid "Job Operation"
 msgstr "Job Operation"
 
@@ -1693,6 +1690,9 @@ msgstr "lines"
 
 msgid "Link URL"
 msgstr "Link URL"
+
+msgid "Links"
+msgstr "Links"
 
 msgid "List view"
 msgstr "List view"

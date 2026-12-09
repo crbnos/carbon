@@ -7,6 +7,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
@@ -139,13 +140,16 @@ export function WorkRecordShell({
 /** One fact in the strip under the top bar: an icon and a short text. */
 export function WorkRecordChip({
   icon,
+  className,
   children
 }: {
   icon?: ReactNode;
+  /** e.g. `md:hidden` for a fact the header already shows from md. */
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <HStack className="min-w-0 justify-start space-x-2">
+    <HStack className={cn("min-w-0 justify-start space-x-2", className)}>
       {icon && (
         <span className="flex shrink-0 text-muted-foreground">{icon}</span>
       )}

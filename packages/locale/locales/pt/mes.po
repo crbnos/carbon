@@ -1586,9 +1586,6 @@ msgstr "Detalhes da Ordem"
 msgid "Job due"
 msgstr "Prazo da ordem de produção"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "Operação da ordem"
 
@@ -1693,6 +1690,9 @@ msgstr "linhas"
 
 msgid "Link URL"
 msgstr "URL do link"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "Visualização em lista"

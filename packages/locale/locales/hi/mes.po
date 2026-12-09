@@ -1586,9 +1586,6 @@ msgstr "नौकरी विवरण"
 msgid "Job due"
 msgstr "जॉब की नियत तिथि"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "जॉब ऑपरेशन"
 
@@ -1693,6 +1690,9 @@ msgstr "लाइनें"
 
 msgid "Link URL"
 msgstr "लिंक URL"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "सूची दृश्य"

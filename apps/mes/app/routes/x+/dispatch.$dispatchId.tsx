@@ -365,7 +365,7 @@ export default function MaintenanceDetailRoute() {
         chips={
           <>
             <MaintenanceStatus status={dispatch.status} />
-            <WorkRecordChip icon={<LuFactory />}>
+            <WorkRecordChip icon={<LuFactory />} className="md:hidden">
               {dispatch.workCenter?.name ?? t`Unknown`}
             </WorkRecordChip>
             <MaintenanceSeverity

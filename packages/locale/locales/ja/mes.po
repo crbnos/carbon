@@ -1586,9 +1586,6 @@ msgstr "ジョブ詳細"
 msgid "Job due"
 msgstr "製造指図の納期"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "指図工程"
 
@@ -1693,6 +1690,9 @@ msgstr "行"
 
 msgid "Link URL"
 msgstr "リンクURL"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "リスト表示"

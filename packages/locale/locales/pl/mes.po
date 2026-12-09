@@ -1586,9 +1586,6 @@ msgstr "Szczegóły zlecenia"
 msgid "Job due"
 msgstr "Termin zlecenia produkcyjnego"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "Operacja zlecenia"
 
@@ -1693,6 +1690,9 @@ msgstr "linie"
 
 msgid "Link URL"
 msgstr "Adres URL linku"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "Widok listy"

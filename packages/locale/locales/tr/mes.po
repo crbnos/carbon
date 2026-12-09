@@ -1586,9 +1586,6 @@ msgstr "İş Detayları"
 msgid "Job due"
 msgstr "İş emri son tarihi"
 
-msgid "Job links"
-msgstr ""
-
 msgid "Job Operation"
 msgstr "İş emri operasyonu"
 
@@ -1693,6 +1690,9 @@ msgstr "satırlar"
 
 msgid "Link URL"
 msgstr "Bağlantı URL'si"
+
+msgid "Links"
+msgstr ""
 
 msgid "List view"
 msgstr "Liste görünümü"

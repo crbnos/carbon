@@ -17,7 +17,6 @@ import { Link } from "react-router";
 import { useUser } from "#/hooks";
 import { useElapsedSince } from "#/hooks/useEventTotals";
 import { formatClock } from "#/utils/eventTime";
-import { timerToggleColor } from "#/utils/timerColor";
 import { useMesBottomBar } from "./MesBottomBar";
 
 /**
@@ -131,7 +130,9 @@ MesHeaderAction.displayName = "MesHeaderAction";
 
 /**
  * A work-type timer as a header segment: the elapsed time is the start/pause
- * button, green to start and red to pause. Callers own the form it submits.
+ * button. Idle it is quiet, with a green play glyph, so it never reads as the
+ * green finishing action beside it; running it is solid red with a live dot.
+ * Callers own the form it submits.
  */
 export const MesHeaderTimer = forwardRef<
   HTMLButtonElement,
@@ -154,11 +155,19 @@ export const MesHeaderTimer = forwardRef<
       aria-describedby={elapsedId}
       className={cn(
         "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] max-md:min-w-11 max-md:justify-center md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-        timerToggleColor(active),
+        active
+          ? "bg-red-500 text-white hover:bg-red-600"
+          : "text-foreground hover:bg-accent [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400",
         className
       )}
       {...props}
     >
+      {active ? (
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 animate-pulse rounded-full bg-white max-md:hidden"
+        />
+      ) : null}
       <span className="flex flex-col items-end leading-none">
         <span id={elapsedId} className="text-sm font-medium tabular-nums">
           {/* The clock moves between the server render and hydration, so the

@@ -79,6 +79,7 @@ import { useOptimizedModel } from "@carbon/viewer/use-optimized-model";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FaCheck, FaPlus, FaTrash } from "react-icons/fa6";
@@ -94,6 +95,7 @@ import {
   LuClipboardCheck,
   LuDownload,
   LuEllipsisVertical,
+  LuExternalLink,
   LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
@@ -108,8 +110,7 @@ import {
   LuSquareUser,
   LuTimer,
   LuTriangleAlert,
-  LuWrench,
-  LuLink
+  LuWrench
 } from "react-icons/lu";
 import { Await, Link, useFetcher, useNavigate, useParams } from "react-router";
 import {
@@ -1015,93 +1016,77 @@ export const JobOperation = ({
     </TabsList>
   );
 
-  const renderJobMenu = () => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <MesHeaderAction
-          aria-label={t`Job links`}
-          title={t`Job links`}
-          icon={<LuLink />}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {scope === "job" && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.file.jobTraveler(operation.jobMakeMethodId)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuQrCode />} />
-              <Trans>Job Traveler</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {scope === "job" && (
-          <DropdownMenuItem asChild>
-            <Link
-              to={
-                // A subassembly's operation opens its own make method,
-                // not the job header.
-                operation.parentMaterialId
-                  ? path.to.jobMakeMethodDetail(
-                      operation.jobId,
-                      operation.jobMakeMethodId
-                    )
-                  : path.to.jobDetail(operation.jobId)
-              }
-            >
-              <DropdownMenuIcon icon={<LuCirclePlay />} />
-              <Trans>Job Details</Trans>
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {scope === "job" &&
-          pickingLists.map((list) => (
-            <DropdownMenuItem asChild key={list.id}>
-              <Link to={path.to.pickingDetail(list.id)}>
-                <DropdownMenuIcon icon={<LuListChecks />} />
+  // The job's pages, listed under More actions. External ones open a tab.
+  const jobLinks: {
+    key: string;
+    to: string;
+    external?: boolean;
+    icon: ReactNode;
+    label: ReactNode;
+  }[] = [
+    ...(scope === "job"
+      ? [
+          {
+            key: "traveler",
+            to: path.to.file.jobTraveler(operation.jobMakeMethodId),
+            external: true,
+            icon: <LuQrCode />,
+            label: <Trans>Job Traveler</Trans>
+          },
+          {
+            key: "job",
+            // A subassembly's operation opens its own make method, not the
+            // job header.
+            to: operation.parentMaterialId
+              ? path.to.jobMakeMethodDetail(
+                  operation.jobId,
+                  operation.jobMakeMethodId
+                )
+              : path.to.jobDetail(operation.jobId),
+            icon: <LuCirclePlay />,
+            label: <Trans>Job Details</Trans>
+          },
+          ...pickingLists.map((list) => ({
+            key: list.id,
+            to: path.to.pickingDetail(list.id),
+            icon: <LuListChecks />,
+            label: (
+              <>
                 <Trans>Pick List</Trans> {list.pickingListId}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        {scope === "batch" && batch && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.batchDetail(batch.id as string)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuLayers />} />
-              <Trans>Batch Details</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {scope === "batch" && batch && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.file.batchList(batch.id as string)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuPrinter />} />
-              <Trans>Print batch list</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {item && (scope === "job" || batchFacts?.items.length === 1) && (
-          <DropdownMenuItem asChild>
-            <Link to={path.to.itemMaster(item?.id, item.type)}>
-              <DropdownMenuIcon
-                icon={<MethodItemTypeIcon type={item.type} />}
-              />
-              <Trans>Item Master</Trans>
-            </Link>
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+              </>
+            )
+          }))
+        ]
+      : []),
+    ...(scope === "batch" && batch
+      ? [
+          {
+            key: "batch",
+            to: path.to.batchDetail(batch.id as string),
+            external: true,
+            icon: <LuLayers />,
+            label: <Trans>Batch Details</Trans>
+          },
+          {
+            key: "batch-list",
+            to: path.to.file.batchList(batch.id as string),
+            external: true,
+            icon: <LuPrinter />,
+            label: <Trans>Print batch list</Trans>
+          }
+        ]
+      : []),
+    ...(item && (scope === "job" || batchFacts?.items.length === 1)
+      ? [
+          {
+            key: "item",
+            to: path.to.itemMaster(item.id, item.type),
+            icon: <MethodItemTypeIcon type={item.type} />,
+            label: <Trans>Item Master</Trans>
+          }
+        ]
+      : [])
+  ];
 
   // The job, customer, status and due row. Phones on the Details tab render
   // it inside the scrolling pane, so it scrolls away with the content.
@@ -1245,7 +1230,8 @@ export const JobOperation = ({
               </HStack>
             )}
         {operation.description && (
-          <HStack className="min-w-0 justify-start space-x-2 max-md:order-4">
+          // The header names the operation from md; phones show it here.
+          <HStack className="min-w-0 justify-start space-x-2 max-md:order-4 md:hidden">
             <LuClipboardCheck
               aria-hidden
               className="text-muted-foreground shrink-0"
@@ -1379,12 +1365,7 @@ export const JobOperation = ({
             }
             subtitle={origin.label}
             back={{ to: origin.to }}
-            actions={
-              <>
-                {renderJobMenu()}
-                {renderTimers()}
-              </>
-            }
+            actions={renderTimers()}
           />
           <MesHeader
             title={
@@ -1425,7 +1406,6 @@ export const JobOperation = ({
               icon={<LuEllipsisVertical />}
               onClick={openActionsSheet}
             />
-            {renderJobMenu()}
             {renderTimers()}
           </MesHeader>
           {/* What is running, for assistive tech: the header timers name
@@ -3047,6 +3027,48 @@ export const JobOperation = ({
                 </span>
               </button>
             </div>
+            {jobLinks.length > 0 && (
+              <nav aria-label={t`Links`} className="border-t pt-3 pb-2">
+                <h3 className="px-1 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <Trans>Links</Trans>
+                </h3>
+                {jobLinks.map((link) => {
+                  const content = (
+                    <>
+                      <span className="flex size-4 shrink-0 text-muted-foreground [&>svg]:size-4">
+                        {link.icon}
+                      </span>
+                      <span className="text-sm font-medium">{link.label}</span>
+                      {link.external && (
+                        <LuExternalLink className="ml-auto size-3.5 text-muted-foreground" />
+                      )}
+                    </>
+                  );
+                  const className =
+                    "flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent";
+                  return link.external ? (
+                    <a
+                      key={link.key}
+                      href={link.to}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={className}
+                    >
+                      {content}
+                    </a>
+                  ) : (
+                    <Link
+                      key={link.key}
+                      to={link.to}
+                      className={className}
+                      onClick={actionsSheet.onClose}
+                    >
+                      {content}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
           </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>

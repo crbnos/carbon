@@ -595,7 +595,7 @@ export default function ServiceJobRoute() {
         chips={
           <>
             <ServiceJobStatus status={job.status} />
-            <WorkRecordChip icon={<LuSquareUser />}>
+            <WorkRecordChip icon={<LuSquareUser />} className="md:hidden">
               {job.customer?.name}
             </WorkRecordChip>
             {job.trackedEntity && (
