@@ -7750,7 +7750,7 @@ export const getMethodDocument = defineServiceFn({
       ctx.company.id
     );
     return doc
-      ? service.methodDocumentJson(doc)
+      ? utils.methodDocumentJson(doc)
       : ctx.error("notFound", "Method not found");
   }
 });

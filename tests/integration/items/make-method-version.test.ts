@@ -23,12 +23,12 @@ import {
   createMethodVersion
 } from "~/modules/items/items.server";
 import {
-  buildMethodSnapshot,
   createChangeNoticeDraftMethod,
   createMakeMethodVersion,
   hashMethodSnapshot,
   readMethodDocument
 } from "~/modules/items/items.service";
+import { buildMethodSnapshot } from "~/modules/items/items.utils";
 import { ensureDraftMakeMethod } from "~/modules/settings/settings.service";
 import { action as activate } from "~/routes/x+/items+/methods+/versions.activate.$id";
 import { snapshotBatch } from "~/utils/method-snapshot-backfill.server";
