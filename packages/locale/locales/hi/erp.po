@@ -19472,6 +19472,9 @@ msgstr "मूवमेंट्स"
 msgid "Moving {0} was cancelled"
 msgstr "{0} को स्थानांतरित करना रद्द कर दिया गया"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "उपलब्ध स्टॉक का चल औसत। प्राप्ति, क्रय चालान और जॉब पूरा होने पर यह अपडेट होता है।"
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "चरण {0} को स्थानांतरित करना रद्द कर दिया गया"
@@ -36220,8 +36223,8 @@ msgstr "सप्ताह रविवार से शुरू होते �
 msgid "Weighted Average"
 msgstr "भारित औसत"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "पिछले साल की भारित औसत लागत जो चालान पोस्ट किए जाने पर गणना की जाती है"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "पिछले एक वर्ष की भारित औसत क्रय लागत। क्रय सेटिंग्स तय करती हैं कि यह कब अपडेट होती है।"
 
 msgid "Weighted-average discount rate"
 msgstr "भारित-औसत छूट दर"

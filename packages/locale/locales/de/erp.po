@@ -19472,6 +19472,9 @@ msgstr "Bewegungen"
 msgid "Moving {0} was cancelled"
 msgstr "Das Verschieben von {0} wurde storniert"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Gleitender Durchschnitt des vorhandenen Bestands. Wareneingänge, Eingangsrechnungen und Abschlüsse von Fertigungsaufträgen aktualisieren ihn."
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "Verschieben von Schritt {0} wurde abgebrochen"
@@ -36220,8 +36223,8 @@ msgstr "Wochen beginnen am Sonntag. Woche 1 ist die Woche des 1. Januar, daher s
 msgid "Weighted Average"
 msgstr "Gewichteter Durchschnitt"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Gewichteter Durchschnittskostenwert des letzten Jahres, berechnet wenn die Rechnung gebucht wird"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Gewichtete durchschnittliche Einkaufskosten des letzten Jahres. Die Einstellungen unter Einkauf legen fest, wann sie aktualisiert werden."
 
 msgid "Weighted-average discount rate"
 msgstr "Gewichteter durchschnittlicher Diskontierungssatz"

@@ -19472,6 +19472,9 @@ msgstr "Ruchy"
 msgid "Moving {0} was cancelled"
 msgstr "Przeniesienie {0} anulowano"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "Średnia ruchoma zapasu na stanie. Aktualizują ją przyjęcia, faktury zakupu i zakończenia zleceń produkcyjnych."
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "Przenoszenie kroku {0} zostało anulowane"
@@ -36220,8 +36223,8 @@ msgstr "Tygodnie zaczynają się w niedzielę. Tydzień 1 to tydzień, w którym
 msgid "Weighted Average"
 msgstr "Średnia ważona"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "Średni ważony koszt z ostatniego roku obliczony podczas księgowania faktury"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "Średni ważony koszt zakupu z ostatniego roku. Ustawienia Zakupów określają, kiedy jest aktualizowany."
 
 msgid "Weighted-average discount rate"
 msgstr "Średnia ważona stopa dyskontowa"

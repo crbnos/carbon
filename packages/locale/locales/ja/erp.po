@@ -19472,6 +19472,9 @@ msgstr "移動"
 msgid "Moving {0} was cancelled"
 msgstr "移動 {0} がキャンセル済になりました"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "手持在庫の移動平均。入荷、仕入先請求書、製造指図の完了で更新されます。"
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "ステップ {0} の移動がキャンセルされました"
@@ -36220,8 +36223,8 @@ msgstr "週は日曜日に始まります。第1週は1月1日を含む週です
 msgid "Weighted Average"
 msgstr "加重平均"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "過去1年間の加重平均原価は請求書が転記されるときに計算されます"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "過去1年間の加重平均購入原価。更新のタイミングは購買の設定で決まります。"
 
 msgid "Weighted-average discount rate"
 msgstr "加重平均割引率"

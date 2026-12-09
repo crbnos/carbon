@@ -19472,6 +19472,9 @@ msgstr "移动"
 msgid "Moving {0} was cancelled"
 msgstr "移动{0}已取消"
 
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "现有库存的移动平均成本。收货、采购发票和工单完工会更新它。"
+
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
 msgstr "正在移动的步骤{0}已取消"
@@ -36220,8 +36223,8 @@ msgstr "周从周日开始。第1周是包含1月1日的那一周，因此跨年
 msgid "Weighted Average"
 msgstr "加权平均"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "上年加权平均成本在发票过账时计算"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "过去一年的加权平均采购成本。更新时间由采购设置决定。"
 
 msgid "Weighted-average discount rate"
 msgstr "加权平均折现率"
