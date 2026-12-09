@@ -24,15 +24,9 @@ import {
   parseInspectionSpec
 } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { nanoid } from "nanoid";
 import { useId, useState } from "react";
 import { LuCirclePlus, LuX } from "react-icons/lu";
-
-const EMPTY: InspectionSpec = {
-  source: "either",
-  metrics: [],
-  files: [],
-  positions: []
-};
 
 const numberOrNull = (value: string) => {
   if (value.trim() === "") return null;
@@ -42,6 +36,63 @@ const numberOrNull = (value: string) => {
 
 const SELECT_CLASS =
   "h-9 rounded-md border border-input bg-background px-2 text-sm";
+
+const NEW_METRIC: InspectionMetric = {
+  key: "",
+  label: "",
+  unit: null,
+  min: null,
+  max: null,
+  display: true
+};
+
+const NEW_FILE: InspectionFile = {
+  id: "",
+  label: "",
+  accept: "any",
+  required: false,
+  display: false
+};
+
+// A row with a client id for its React key: a metric's key or a file's id is
+// typed by the user, so it can be empty or repeated while editing.
+type Keyed<T> = T & { uid: string };
+
+/** An editable list whose rows keep their identity across removes. */
+function useRows<T extends object>(initial: T[]) {
+  const [rows, setRows] = useState<Keyed<T>[]>(() =>
+    initial.map((row) => ({ ...row, uid: nanoid() }))
+  );
+  return {
+    rows,
+    add: (row: T) => setRows((prev) => [...prev, { ...row, uid: nanoid() }]),
+    update: (uid: string, patch: Partial<T>) =>
+      setRows((prev) =>
+        prev.map((row) => (row.uid === uid ? { ...row, ...patch } : row))
+      ),
+    remove: (uid: string) =>
+      setRows((prev) => prev.filter((row) => row.uid !== uid)),
+    values: (): T[] => rows.map(({ uid: _, ...row }) => row as unknown as T)
+  };
+}
+
+type RowsOf<T extends object> = ReturnType<typeof useRows<T>>;
+
+const positionsToText = (positions: InspectionSpec["positions"]) =>
+  positions
+    .map((p) => (p.label === p.key ? p.key : `${p.key}=${p.label}`))
+    .join(", ");
+
+// One key per comma, a label after '='.
+const textToPositions = (text: string): InspectionSpec["positions"] =>
+  text
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const [key = "", ...label] = part.split("=");
+      return { key: key.trim(), label: label.join("=").trim() || key.trim() };
+    });
 
 /**
  * An Inspection step's results: the step key an outside system names it by,
@@ -64,45 +115,20 @@ export function InspectionResultSpec({
   const id = useId();
   const [initial] = useState(() => parseInspectionSpec(defaultSpec));
   const [enabled, setEnabled] = useState(initial !== null);
-  const [spec, setSpec] = useState<InspectionSpec>(initial ?? EMPTY);
-  // Positions edit as text: one key per comma, a label after '='.
-  const [positionsText, setPositionsText] = useState(() =>
-    (initial?.positions ?? [])
-      .map((p) => (p.label === p.key ? p.key : `${p.key}=${p.label}`))
-      .join(", ")
+  const [source, setSource] = useState<InspectionSource>(
+    initial?.source ?? "either"
   );
+  const [positionsText, setPositionsText] = useState(() =>
+    positionsToText(initial?.positions ?? [])
+  );
+  const metrics = useRows<InspectionMetric>(initial?.metrics ?? []);
+  const files = useRows<InspectionFile>(initial?.files ?? []);
 
-  const set = (patch: Partial<InspectionSpec>) =>
-    setSpec((prev) => ({ ...prev, ...patch }));
-  const setMetric = (i: number, patch: Partial<InspectionMetric>) =>
-    set({
-      metrics: spec.metrics.map((m, j) => (j === i ? { ...m, ...patch } : m))
-    });
-  const setFile = (i: number, patch: Partial<InspectionFile>) =>
-    set({
-      files: spec.files.map((f, j) => (j === i ? { ...f, ...patch } : f))
-    });
-  const onPositions = (text: string) => {
-    setPositionsText(text);
-    set({
-      positions: text
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .map((part) => {
-          const [key = "", ...label] = part.split("=");
-          return {
-            key: key.trim(),
-            label: label.join("=").trim() || key.trim()
-          };
-        })
-    });
-  };
-
-  const sourceLabel: Record<InspectionSource, string> = {
-    operator: t`Operator`,
-    device: t`Device`,
-    either: t`Operator or device`
+  const spec: InspectionSpec = {
+    source,
+    positions: textToPositions(positionsText),
+    metrics: metrics.values(),
+    files: files.values()
   };
   const errors = Object.entries(fieldErrors)
     .filter(
@@ -153,217 +179,16 @@ export function InspectionResultSpec({
       </div>
       {enabled && (
         <>
-          <div className="flex w-full flex-col gap-1">
-            <Label htmlFor={`${id}-source`}>
-              <Trans>Results from</Trans>
-            </Label>
-            <select
-              id={`${id}-source`}
-              className={SELECT_CLASS}
-              value={spec.source}
-              disabled={isDisabled}
-              onChange={(e) =>
-                set({ source: e.target.value as InspectionSource })
-              }
-            >
-              {INSPECTION_SOURCES.map((s) => (
-                <option key={s} value={s}>
-                  {sourceLabel[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex w-full flex-col gap-1">
-            <Label htmlFor={`${id}-positions`}>
-              <Trans>Positions</Trans>
-            </Label>
-            <Input
-              id={`${id}-positions`}
-              value={positionsText}
-              placeholder="1, 2, 3, 4"
-              disabled={isDisabled}
-              onChange={(e) => onPositions(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              <Trans>
-                Comma separated; a label after '=' (A1=Front left). Empty: one
-                result per unit.
-              </Trans>
-            </p>
-          </div>
-
-          <Rows
-            title={t`Metrics`}
-            addLabel={t`Add metric`}
-            canAdd={spec.metrics.length < INSPECTION_SPEC_LIMITS.metrics}
+          <SourceAndPositions
+            id={id}
+            source={source}
+            onSource={setSource}
+            positionsText={positionsText}
+            onPositions={setPositionsText}
             isDisabled={isDisabled}
-            onAdd={() =>
-              set({
-                metrics: [
-                  ...spec.metrics,
-                  {
-                    key: "",
-                    label: "",
-                    unit: null,
-                    min: null,
-                    max: null,
-                    display: true
-                  }
-                ]
-              })
-            }
-          >
-            {spec.metrics.map((m, i) => (
-              <Row
-                key={i}
-                removeLabel={t`Remove metric`}
-                isDisabled={isDisabled}
-                onRemove={() =>
-                  set({ metrics: spec.metrics.filter((_, j) => j !== i) })
-                }
-              >
-                <Input
-                  aria-label={t`Key`}
-                  placeholder={t`key`}
-                  value={m.key}
-                  disabled={isDisabled}
-                  onChange={(e) => setMetric(i, { key: e.target.value })}
-                />
-                <Input
-                  aria-label={t`Label`}
-                  placeholder={t`Label`}
-                  value={m.label}
-                  disabled={isDisabled}
-                  onChange={(e) => setMetric(i, { label: e.target.value })}
-                />
-                <Input
-                  aria-label={t`Unit`}
-                  placeholder={t`Unit`}
-                  value={m.unit ?? ""}
-                  disabled={isDisabled}
-                  onChange={(e) =>
-                    setMetric(i, { unit: e.target.value.trim() || null })
-                  }
-                />
-                <Input
-                  aria-label={t`Minimum`}
-                  placeholder={t`Min`}
-                  type="number"
-                  value={m.min ?? ""}
-                  disabled={isDisabled}
-                  onChange={(e) =>
-                    setMetric(i, { min: numberOrNull(e.target.value) })
-                  }
-                />
-                <Input
-                  aria-label={t`Maximum`}
-                  placeholder={t`Max`}
-                  type="number"
-                  value={m.max ?? ""}
-                  disabled={isDisabled}
-                  onChange={(e) =>
-                    setMetric(i, { max: numberOrNull(e.target.value) })
-                  }
-                />
-                <Checkbox
-                  aria-label={t`Show on the shop floor`}
-                  title={t`Show on the shop floor`}
-                  checked={m.display}
-                  disabled={isDisabled}
-                  onCheckedChange={(checked) =>
-                    setMetric(i, { display: !!checked })
-                  }
-                />
-              </Row>
-            ))}
-          </Rows>
-
-          <Rows
-            title={t`Files`}
-            addLabel={t`Add file`}
-            canAdd={spec.files.length < INSPECTION_SPEC_LIMITS.files}
-            isDisabled={isDisabled}
-            onAdd={() =>
-              set({
-                files: [
-                  ...spec.files,
-                  {
-                    id: "",
-                    label: "",
-                    accept: "any",
-                    required: false,
-                    display: false
-                  }
-                ]
-              })
-            }
-          >
-            {spec.files.map((f, i) => (
-              <Row
-                key={i}
-                removeLabel={t`Remove file`}
-                isDisabled={isDisabled}
-                onRemove={() =>
-                  set({ files: spec.files.filter((_, j) => j !== i) })
-                }
-              >
-                <Input
-                  aria-label={t`Id`}
-                  placeholder={t`id`}
-                  value={f.id}
-                  disabled={isDisabled}
-                  onChange={(e) => setFile(i, { id: e.target.value })}
-                />
-                <Input
-                  aria-label={t`Label`}
-                  placeholder={t`Label`}
-                  value={f.label}
-                  disabled={isDisabled}
-                  onChange={(e) => setFile(i, { label: e.target.value })}
-                />
-                <select
-                  aria-label={t`Kind`}
-                  className={SELECT_CLASS}
-                  value={f.accept}
-                  disabled={isDisabled}
-                  onChange={(e) =>
-                    setFile(i, {
-                      accept: e.target.value as InspectionFileType
-                    })
-                  }
-                >
-                  {INSPECTION_FILE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-                <label className="flex items-center gap-1 text-xs">
-                  <Checkbox
-                    checked={f.required}
-                    disabled={isDisabled}
-                    onCheckedChange={(checked) =>
-                      setFile(i, { required: !!checked })
-                    }
-                  />
-                  <Trans>Required</Trans>
-                </label>
-                {f.accept === "image" && (
-                  <label className="flex items-center gap-1 text-xs">
-                    <Checkbox
-                      checked={f.display}
-                      disabled={isDisabled}
-                      onCheckedChange={(checked) =>
-                        setFile(i, { display: !!checked })
-                      }
-                    />
-                    <Trans>Show</Trans>
-                  </label>
-                )}
-              </Row>
-            ))}
-          </Rows>
+          />
+          <MetricRows metrics={metrics} isDisabled={isDisabled} />
+          <FileRows files={files} isDisabled={isDisabled} />
           {errors.length > 0 && (
             <ul className="text-xs text-destructive">
               {errors.map((message) => (
@@ -374,6 +199,226 @@ export function InspectionResultSpec({
         </>
       )}
     </VStack>
+  );
+}
+
+function SourceAndPositions({
+  id,
+  source,
+  onSource,
+  positionsText,
+  onPositions,
+  isDisabled
+}: {
+  id: string;
+  source: InspectionSource;
+  onSource: (source: InspectionSource) => void;
+  positionsText: string;
+  onPositions: (text: string) => void;
+  isDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  const sourceLabel: Record<InspectionSource, string> = {
+    operator: t`Operator`,
+    device: t`Device`,
+    either: t`Operator or device`
+  };
+  return (
+    <>
+      <div className="flex w-full flex-col gap-1">
+        <Label htmlFor={`${id}-source`}>
+          <Trans>Results from</Trans>
+        </Label>
+        <select
+          id={`${id}-source`}
+          className={SELECT_CLASS}
+          value={source}
+          disabled={isDisabled}
+          onChange={(e) => onSource(e.target.value as InspectionSource)}
+        >
+          {INSPECTION_SOURCES.map((s) => (
+            <option key={s} value={s}>
+              {sourceLabel[s]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex w-full flex-col gap-1">
+        <Label htmlFor={`${id}-positions`}>
+          <Trans>Positions</Trans>
+        </Label>
+        <Input
+          id={`${id}-positions`}
+          value={positionsText}
+          placeholder="1, 2, 3, 4"
+          disabled={isDisabled}
+          onChange={(e) => onPositions(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">
+          <Trans>
+            Comma separated; a label after '=' (A1=Front left). Empty: one
+            result per unit.
+          </Trans>
+        </p>
+      </div>
+    </>
+  );
+}
+
+function MetricRows({
+  metrics,
+  isDisabled
+}: {
+  metrics: RowsOf<InspectionMetric>;
+  isDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <Rows
+      title={t`Metrics`}
+      addLabel={t`Add metric`}
+      canAdd={metrics.rows.length < INSPECTION_SPEC_LIMITS.metrics}
+      isDisabled={isDisabled}
+      onAdd={() => metrics.add(NEW_METRIC)}
+    >
+      {metrics.rows.map((m) => {
+        const set = (patch: Partial<InspectionMetric>) =>
+          metrics.update(m.uid, patch);
+        return (
+          <Row
+            key={m.uid}
+            removeLabel={t`Remove metric`}
+            isDisabled={isDisabled}
+            onRemove={() => metrics.remove(m.uid)}
+          >
+            <Input
+              aria-label={t`Key`}
+              placeholder={t`key`}
+              value={m.key}
+              disabled={isDisabled}
+              onChange={(e) => set({ key: e.target.value })}
+            />
+            <Input
+              aria-label={t`Label`}
+              placeholder={t`Label`}
+              value={m.label}
+              disabled={isDisabled}
+              onChange={(e) => set({ label: e.target.value })}
+            />
+            <Input
+              aria-label={t`Unit`}
+              placeholder={t`Unit`}
+              value={m.unit ?? ""}
+              disabled={isDisabled}
+              onChange={(e) => set({ unit: e.target.value.trim() || null })}
+            />
+            <Input
+              aria-label={t`Minimum`}
+              placeholder={t`Min`}
+              type="number"
+              value={m.min ?? ""}
+              disabled={isDisabled}
+              onChange={(e) => set({ min: numberOrNull(e.target.value) })}
+            />
+            <Input
+              aria-label={t`Maximum`}
+              placeholder={t`Max`}
+              type="number"
+              value={m.max ?? ""}
+              disabled={isDisabled}
+              onChange={(e) => set({ max: numberOrNull(e.target.value) })}
+            />
+            <Checkbox
+              aria-label={t`Show on the shop floor`}
+              title={t`Show on the shop floor`}
+              checked={m.display}
+              disabled={isDisabled}
+              onCheckedChange={(checked) => set({ display: !!checked })}
+            />
+          </Row>
+        );
+      })}
+    </Rows>
+  );
+}
+
+function FileRows({
+  files,
+  isDisabled
+}: {
+  files: RowsOf<InspectionFile>;
+  isDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <Rows
+      title={t`Files`}
+      addLabel={t`Add file`}
+      canAdd={files.rows.length < INSPECTION_SPEC_LIMITS.files}
+      isDisabled={isDisabled}
+      onAdd={() => files.add(NEW_FILE)}
+    >
+      {files.rows.map((f) => {
+        const set = (patch: Partial<InspectionFile>) =>
+          files.update(f.uid, patch);
+        return (
+          <Row
+            key={f.uid}
+            removeLabel={t`Remove file`}
+            isDisabled={isDisabled}
+            onRemove={() => files.remove(f.uid)}
+          >
+            <Input
+              aria-label={t`Id`}
+              placeholder={t`id`}
+              value={f.id}
+              disabled={isDisabled}
+              onChange={(e) => set({ id: e.target.value })}
+            />
+            <Input
+              aria-label={t`Label`}
+              placeholder={t`Label`}
+              value={f.label}
+              disabled={isDisabled}
+              onChange={(e) => set({ label: e.target.value })}
+            />
+            <select
+              aria-label={t`Kind`}
+              className={SELECT_CLASS}
+              value={f.accept}
+              disabled={isDisabled}
+              onChange={(e) =>
+                set({ accept: e.target.value as InspectionFileType })
+              }
+            >
+              {INSPECTION_FILE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1 text-xs">
+              <Checkbox
+                checked={f.required}
+                disabled={isDisabled}
+                onCheckedChange={(checked) => set({ required: !!checked })}
+              />
+              <Trans>Required</Trans>
+            </label>
+            {f.accept === "image" && (
+              <label className="flex items-center gap-1 text-xs">
+                <Checkbox
+                  checked={f.display}
+                  disabled={isDisabled}
+                  onCheckedChange={(checked) => set({ display: !!checked })}
+                />
+                <Trans>Show</Trans>
+              </label>
+            )}
+          </Row>
+        );
+      })}
+    </Rows>
   );
 }
 

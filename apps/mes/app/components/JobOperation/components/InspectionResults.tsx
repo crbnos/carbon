@@ -39,7 +39,13 @@ import {
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import { LuCircleCheck, LuFile } from "react-icons/lu";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import { useUser } from "#/hooks";
@@ -275,38 +281,18 @@ const ACCEPT: Record<InspectionFileType, string> = {
   any: ""
 };
 
-function ResultEntry({
-  step,
-  spec,
-  unitId,
-  defaultPosition,
-  onClose
-}: {
-  step: JobOperationStep;
-  spec: InspectionSpec;
-  unitId?: string;
-  defaultPosition: string | null;
-  onClose: () => void;
-}) {
+/**
+ * The entry's uploads: each pick goes straight to storage under the step's
+ * folder, and only the latest pick per file is kept.
+ */
+function useResultFiles(step: JobOperationStep) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
   const { company } = useUser();
-  // One key per open window: a double submit records one result.
-  const [idempotencyKey] = useState(nanoid);
-  const [position, setPosition] = useState(defaultPosition);
-  const [metrics, setMetrics] = useState<Record<string, number>>({});
-  const [verdict, setVerdict] = useState<InspectionVerdict | null>(null);
-  const [failureReason, setFailureReason] = useState("");
   const [files, setFiles] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
-  // The latest pick per file: an earlier pick that finishes later is dropped.
+  // An earlier pick that finishes after a later one is dropped.
   const latestPick = useRef(new Map<string, string>());
-
-  const action = useAction<{ success: boolean }>({
-    onSuccess: (data) => {
-      if (data?.success) onClose();
-    }
-  });
 
   const upload = async (
     captureId: string,
@@ -335,98 +321,113 @@ function ResultEntry({
     setFiles((prev) => ({ ...prev, [captureId]: uploaded.data.path }));
   };
 
-  // Hints only: the server refuses an incomplete result with its reason.
-  const missingFiles = spec.files.filter((f) => f.required && !files[f.id]);
+  return { files, uploading: uploading > 0, upload };
+}
+
+type Entry = {
+  position: string | null;
+  metrics: Record<string, number>;
+  verdict: InspectionVerdict | null;
+  failureReason: string;
+  files: Record<string, string>;
+};
+
+/** What still keeps Record off. Hints only: the server refuses with its reason. */
+function useBlockedHint(
+  spec: InspectionSpec,
+  entry: Entry,
+  uploading: boolean
+) {
+  const { t } = useLingui();
+  if (uploading) return t`Wait for the files to upload`;
+  if (spec.positions.length > 0 && !entry.position) return t`Choose a position`;
+  const missing = spec.files.filter((f) => f.required && !entry.files[f.id]);
+  if (missing.length > 0)
+    return t`Add: ${missing.map((f) => f.label).join(", ")}`;
+  if (entry.verdict === null && !judgedByLimits(spec, entry.metrics))
+    return t`Choose Pass or Fail`;
+  return undefined;
+}
+
+/** Whether every limited metric has a reading, so the server can judge it. */
+function judgedByLimits(spec: InspectionSpec, metrics: Record<string, number>) {
   const limited = spec.metrics.filter((m) => m.min !== null || m.max !== null);
-  const decided =
-    verdict !== null ||
-    (limited.length > 0 && limited.every((m) => m.key in metrics));
-  const blocked =
-    uploading > 0
-      ? t`Wait for the files to upload`
-      : spec.positions.length > 0 && !position
-        ? t`Choose a position`
-        : missingFiles.length > 0
-          ? t`Add: ${missingFiles.map((f) => f.label).join(", ")}`
-          : !decided
-            ? t`Choose Pass or Fail`
-            : undefined;
+  return limited.length > 0 && limited.every((m) => m.key in metrics);
+}
 
-  const submit = () => {
-    const form = new FormData();
-    form.set("idempotencyKey", idempotencyKey);
-    form.set("jobOperationStepId", step.id);
-    if (unitId) form.set("trackedEntityId", unitId);
-    if (position) form.set("position", position);
-    if (verdict) form.set("verdict", verdict);
-    // Kept while the operator flips Pass and Fail; sent only with a Fail.
-    if (verdict === "Fail" && failureReason.trim())
-      form.set("failureReason", failureReason.trim());
-    if (Object.keys(metrics).length > 0)
-      form.set("metrics", JSON.stringify(metrics));
-    const sent = Object.entries(files).map(([captureId, p]) => ({
-      captureId,
-      path: p
-    }));
-    if (sent.length > 0) form.set("files", JSON.stringify(sent));
-    action.submit(form, { method: "post", action: path.to.inspectionResult });
-  };
+function entryForm(
+  entry: Entry,
+  ids: { idempotencyKey: string; stepId: string; unitId?: string }
+) {
+  const form = new FormData();
+  form.set("idempotencyKey", ids.idempotencyKey);
+  form.set("jobOperationStepId", ids.stepId);
+  if (ids.unitId) form.set("trackedEntityId", ids.unitId);
+  if (entry.position) form.set("position", entry.position);
+  if (entry.verdict) form.set("verdict", entry.verdict);
+  // Kept while the operator flips Pass and Fail; sent only with a Fail.
+  const reason = entry.failureReason.trim();
+  if (entry.verdict === "Fail" && reason) form.set("failureReason", reason);
+  if (Object.keys(entry.metrics).length > 0)
+    form.set("metrics", JSON.stringify(entry.metrics));
+  const files = Object.entries(entry.files).map(([captureId, p]) => ({
+    captureId,
+    path: p
+  }));
+  if (files.length > 0) form.set("files", JSON.stringify(files));
+  return form;
+}
 
+function ResultEntry({
+  step,
+  spec,
+  unitId,
+  defaultPosition,
+  onClose
+}: {
+  step: JobOperationStep;
+  spec: InspectionSpec;
+  unitId?: string;
+  defaultPosition: string | null;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  // One key per open window: a double submit records one result.
+  const [idempotencyKey] = useState(nanoid);
+  const [position, setPosition] = useState(defaultPosition);
+  const [metrics, setMetrics] = useState<Record<string, number>>({});
+  const [verdict, setVerdict] = useState<InspectionVerdict | null>(null);
+  const [failureReason, setFailureReason] = useState("");
+  const { files, uploading, upload } = useResultFiles(step);
+  const entry: Entry = { position, metrics, verdict, failureReason, files };
+  const blocked = useBlockedHint(spec, entry, uploading);
+
+  const action = useAction<{ success: boolean }>({
+    onSuccess: (data) => {
+      if (data?.success) onClose();
+    }
+  });
   const busy = action.state !== "idle";
+  const submit = () =>
+    action.submit(
+      entryForm(entry, { idempotencyKey, stepId: step.id, unitId }),
+      { method: "post", action: path.to.inspectionResult }
+    );
+  const limitsHint =
+    verdict === null &&
+    spec.metrics.some((m) => m.min !== null || m.max !== null)
+      ? t`Judged against the limits`
+      : null;
 
   return (
     <>
       <div className="flex flex-col gap-4 border-t px-6 py-4">
-        {spec.positions.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <Label>
-              <Trans>Position</Trans>
-            </Label>
-            <div
-              className="flex flex-wrap gap-2"
-              role="group"
-              aria-label={t`Position`}
-            >
-              {spec.positions.map((p) => (
-                <Button
-                  key={p.key}
-                  aria-pressed={position === p.key}
-                  variant={position === p.key ? "primary" : "secondary"}
-                  onClick={() => setPosition(p.key)}
-                >
-                  {p.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-        {spec.metrics.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {spec.metrics.map((m) => (
-              <NumberField
-                key={m.key}
-                aria-label={m.unit ? `${m.label} (${m.unit})` : m.label}
-                value={metrics[m.key] ?? Number.NaN}
-                onChange={(value) =>
-                  setMetrics(({ [m.key]: _, ...rest }) =>
-                    Number.isFinite(value) ? { ...rest, [m.key]: value } : rest
-                  )
-                }
-              >
-                <Label>
-                  {m.label}
-                  {m.unit ? ` (${m.unit})` : ""}
-                </Label>
-                <NumberInput size="lg" />
-                {(m.min !== null || m.max !== null) && (
-                  <span className="text-xs text-muted-foreground">
-                    {m.min ?? "…"} – {m.max ?? "…"} {m.unit}
-                  </span>
-                )}
-              </NumberField>
-            ))}
-          </div>
-        )}
+        <PositionPicker
+          spec={spec}
+          position={position}
+          onChange={setPosition}
+        />
+        <MetricFields spec={spec} metrics={metrics} onChange={setMetrics} />
         {spec.files.map((f) => (
           <div key={f.id} className="flex flex-col gap-1">
             <Label htmlFor={`result-file-${f.id}`}>
@@ -456,10 +457,7 @@ function ResultEntry({
             aria-live="polite"
             className="min-w-0 flex-1 text-sm text-muted-foreground sm:text-right"
           >
-            {blocked ??
-              (verdict === null && limited.length > 0
-                ? t`Judged against the limits`
-                : null)}
+            {blocked ?? limitsHint}
           </p>
         </div>
         {verdict === "Fail" && (
@@ -494,5 +492,80 @@ function ResultEntry({
         </Button>
       </ModalFooter>
     </>
+  );
+}
+
+function PositionPicker({
+  spec,
+  position,
+  onChange
+}: {
+  spec: InspectionSpec;
+  position: string | null;
+  onChange: (position: string) => void;
+}) {
+  const { t } = useLingui();
+  if (spec.positions.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>
+        <Trans>Position</Trans>
+      </Label>
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label={t`Position`}
+      >
+        {spec.positions.map((p) => (
+          <Button
+            key={p.key}
+            aria-pressed={position === p.key}
+            variant={position === p.key ? "primary" : "secondary"}
+            onClick={() => onChange(p.key)}
+          >
+            {p.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MetricFields({
+  spec,
+  metrics,
+  onChange
+}: {
+  spec: InspectionSpec;
+  metrics: Record<string, number>;
+  onChange: Dispatch<SetStateAction<Record<string, number>>>;
+}) {
+  if (spec.metrics.length === 0) return null;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {spec.metrics.map((m) => (
+        <NumberField
+          key={m.key}
+          aria-label={m.unit ? `${m.label} (${m.unit})` : m.label}
+          value={metrics[m.key] ?? Number.NaN}
+          onChange={(value) =>
+            onChange(({ [m.key]: _, ...rest }) =>
+              Number.isFinite(value) ? { ...rest, [m.key]: value } : rest
+            )
+          }
+        >
+          <Label>
+            {m.label}
+            {m.unit ? ` (${m.unit})` : ""}
+          </Label>
+          <NumberInput size="lg" />
+          {(m.min !== null || m.max !== null) && (
+            <span className="text-xs text-muted-foreground">
+              {m.min ?? "…"} – {m.max ?? "…"} {m.unit}
+            </span>
+          )}
+        </NumberField>
+      ))}
+    </div>
   );
 }

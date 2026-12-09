@@ -420,7 +420,7 @@ msgstr "Saat kaydı başlatmak için üzerinde çalıştığınız işi ekleyin.
 msgid "Add your signature"
 msgstr "İmzanızı ekleyin"
 
-#. placeholder {0}: missingFiles.map((f) => f.label).join(", ")
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
 msgid "Add: {0}"
 msgstr ""
 

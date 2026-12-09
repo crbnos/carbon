@@ -420,7 +420,7 @@ msgstr "Aggiungi quello su cui hai lavorato per iniziare a registrare il tempo."
 msgid "Add your signature"
 msgstr "Aggiungi la tua firma"
 
-#. placeholder {0}: missingFiles.map((f) => f.label).join(", ")
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
 msgid "Add: {0}"
 msgstr ""
 
