@@ -43,9 +43,9 @@ This file is the live tracker. `/execute` ticks the Progress list.
 - [x] Task 5: Apply migrations and generate types
 - [x] Task 6: Changeset models
 - [x] Task 7: Root adapters and `readMethodDocument`
-- [ ] Task 8: `planMethodChange` — create, update, delete, move, diff
-- [ ] Task 9: `planMethodChange` — move-with-links rules
-- [ ] Task 10: `planMethodChange` — job, quote and kit rules
+- [x] Task 8: `planMethodChange` — create, update, delete, move, diff
+- [x] Task 9: `planMethodChange` — move-with-links rules
+- [x] Task 10: `planMethodChange` — job, quote and kit rules
 - [ ] Task 11: `commitMethodChange` and `stampMethodRevision`
 - [ ] Task 12: Concurrency and idempotency integration tests
 - [ ] Task 13: Item operations through the commit engine

@@ -136,9 +136,11 @@ import {
   type itemSupersessionValidator,
   type itemTrackingTypes,
   type itemUnitSalePriceValidator,
+  type EntityRef,
   type itemValidator,
   type MethodChange,
   type MethodDiffEntry,
+  type MethodEntity,
   type MethodRoot,
   type materialDimensionValidator,
   type materialFinishValidator,
@@ -13230,6 +13232,8 @@ export type MethodDocument = {
     /** The status that decides if the method takes commits: the make method's, the quote's or the job's. */
     status: string;
     itemId: string;
+    /** The ids every new operation and material of the level carries: `jobId`, or `quoteId` and `quoteLineId`. */
+    scope: Record<string, string>;
   };
   rows: Record<MethodRowEntity, MethodRow[]>;
   toolSteps: MethodToolStep[];
@@ -13237,8 +13241,8 @@ export type MethodDocument = {
   materialUses: MethodMaterialUse[];
   /** Job documents only. */
   recorded?: MethodRecorded;
-  /** The item ids inside each kit line, by the kit line's id. */
-  kitContents?: Map<string, Set<string>>;
+  /** The quantity per kit of each part inside each kit line, by the kit line's id and then the item's. */
+  kitContents: Map<string, Map<string, number>>;
 };
 
 const ROOT_QUERIES: Record<
@@ -13246,18 +13250,21 @@ const ROOT_QUERIES: Record<
   (id: string, companyId: string) => ReturnType<typeof sql>
 > = {
   make: (id, companyId) => sql`
-    SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId"
+    SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
+      '{}'::jsonb AS scope
     FROM "makeMethod" m
     WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
   quote: (id, companyId) => sql`
-    SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId"
+    SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
+      jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
     FROM "quoteMakeMethod" m
     JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
     WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
   job: (id, companyId) => sql`
-    SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId"
+    SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
+      jsonb_build_object('jobId', m."jobId") AS scope
     FROM "jobMakeMethod" m
     JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
@@ -13419,56 +13426,59 @@ async function readKitContents(
   type: MethodRootType,
   materials: MethodRow[],
   companyId: string
-): Promise<Map<string, Set<string>>> {
-  const contents = new Map<string, Set<string>>();
-  const kits = materials.filter((m) => m.kit === true);
-  const loose = materials.filter((m) => m.kit !== true);
-  const add = (kitId: string, itemId: string) => {
-    const set = contents.get(kitId) ?? new Set<string>();
-    set.add(itemId);
-    contents.set(kitId, set);
+): Promise<Map<string, Map<string, number>>> {
+  const contents = new Map<string, Map<string, number>>();
+  const add = (row: { kitId: string; itemId: string; quantity: string }) => {
+    const parts = contents.get(row.kitId) ?? new Map<string, number>();
+    parts.set(row.itemId, (parts.get(row.itemId) ?? 0) + Number(row.quantity));
+    contents.set(row.kitId, parts);
   };
+  const kitIds = materials.filter((m) => m.kit === true).map((m) => m.id);
+  const others = materials
+    .filter((m) => m.kit !== true)
+    .map((m) => ({ id: m.id, itemId: m.itemId }));
+  const t = METHOD_ROOT_TABLES[type];
+  type KitRow = { kitId: string; itemId: string; quantity: string };
 
-  if (kits.length > 0) {
-    const kitIds = kits.map((m) => m.id);
-    const { rows } =
-      type === "make"
-        ? await sql<{ kitId: string; itemId: string }>`
-            SELECT k.id AS "kitId", c."itemId"
+  const [bom, loose] = await Promise.all([
+    kitIds.length === 0
+      ? { rows: [] as KitRow[] }
+      : type === "make"
+        ? sql<KitRow>`
+            SELECT k.id AS "kitId", c."itemId", c.quantity
             FROM "methodMaterial" k
             JOIN "methodMaterial" c ON c."makeMethodId" = k."materialMakeMethodId"
               AND c."companyId" = k."companyId" AND c."methodCorrectionId" IS NULL
             WHERE k.id = ANY(${kitIds}::text[]) AND k."companyId" = ${companyId}`.execute(
             db
           )
-        : await sql<{ kitId: string; itemId: string }>`
-            SELECT mm."parentMaterialId" AS "kitId", c."itemId"
-            FROM ${sql.table(METHOD_ROOT_TABLES[type].root)} mm
-            JOIN ${sql.table(METHOD_ROOT_TABLES[type].rows.material)} c
-              ON c.${sql.ref(METHOD_ROOT_TABLES[type].level)} = mm.id AND c."companyId" = mm."companyId"
+        : sql<KitRow>`
+            SELECT mm."parentMaterialId" AS "kitId", c."itemId", c.quantity
+            FROM ${sql.table(t.root)} mm
+            JOIN ${sql.table(t.rows.material)} c
+              ON c.${sql.ref(t.level)} = mm.id AND c."companyId" = mm."companyId"
             WHERE mm."parentMaterialId" = ANY(${kitIds}::text[]) AND mm."companyId" = ${companyId}`.execute(
             db
-          );
-    for (const row of rows) add(row.kitId, row.itemId);
-  }
-
-  if (loose.length > 0) {
-    const { rows } = await sql<{ kitId: string; itemId: string }>`
-      SELECT l.id AS "kitId", c."itemId"
-      FROM jsonb_to_recordset(${JSON.stringify(loose.map((m) => ({ id: m.id, itemId: m.itemId })))}::jsonb)
-        AS l(id text, "itemId" text)
-      JOIN item i ON i.id = l."itemId" AND i."companyId" = ${companyId} AND i."looseKit"
-      JOIN LATERAL (
-        SELECT id FROM "makeMethod"
-        WHERE "itemId" = i.id AND "companyId" = ${companyId} AND status = 'Active'
-        ORDER BY version DESC LIMIT 1
-      ) am ON true
-      JOIN "methodMaterial" c ON c."makeMethodId" = am.id
-        AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`.execute(
-      db
-    );
-    for (const row of rows) add(row.kitId, row.itemId);
-  }
+          ),
+    // A loose kit holds the parts of its item's newest Active method.
+    others.length === 0
+      ? { rows: [] as KitRow[] }
+      : sql<KitRow>`
+          SELECT l.id AS "kitId", c."itemId", c.quantity
+          FROM jsonb_to_recordset(${JSON.stringify(others)}::jsonb) AS l(id text, "itemId" text)
+          JOIN item i ON i.id = l."itemId" AND i."companyId" = ${companyId} AND i."looseKit"
+          JOIN LATERAL (
+            SELECT id FROM "makeMethod"
+            WHERE "itemId" = i.id AND "companyId" = ${companyId} AND status = 'Active'
+            ORDER BY version DESC LIMIT 1
+          ) am ON true
+          JOIN "methodMaterial" c ON c."makeMethodId" = am.id
+            AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`.execute(
+          db
+        )
+  ]);
+  for (const row of bom.rows) add(row);
+  for (const row of loose.rows) add(row);
   return contents;
 }
 
@@ -13555,5 +13565,1046 @@ export async function lockMethodRows(
       ORDER BY r.id
       FOR UPDATE
     `.execute(tx);
+  }
+}
+
+export type MethodRefusalCode =
+  | "not_found"
+  | "unknown_field"
+  | "invalid_parent"
+  | "duplicate_ref"
+  | "shared_part_split"
+  | "part_off_operation"
+  | "operation_has_production"
+  | "step_has_records"
+  | "material_issued"
+  | "recorded_step_moved"
+  | "use_over_quantity"
+  | "use_upstream"
+  | "use_not_in_kit";
+
+export type MethodRefusal = {
+  code: MethodRefusalCode;
+  entity: MethodEntity;
+  /** The row's lineage id, a link's key, or a created row's ref. */
+  key: string;
+  message: string;
+};
+
+/** One entry of a commit's history: what changed on one row, field by field. */
+export type RevisionChange = {
+  entity: MethodEntity;
+  lineageId: string;
+  op: "create" | "update" | "move" | "delete";
+  fields?: Record<string, { before: unknown; after: unknown }>;
+  /** Made by the planner for another change: a tool or part that follows its step, a cascaded delete. */
+  auto?: true;
+};
+
+type RowWrites = {
+  inserts: MethodRow[];
+  updates: { id: string; data: Record<string, unknown> }[];
+  deletes: string[];
+};
+
+export type MethodPlan = {
+  rows: Record<MethodRowEntity, RowWrites>;
+  toolSteps: { inserts: MethodToolStep[]; deletes: MethodToolStep[] };
+  materialSteps: {
+    inserts: MethodMaterialStep[];
+    updates: MethodMaterialStep[];
+    deletes: MethodMaterialStep[];
+  };
+  materialUses: {
+    inserts: MethodMaterialUse[];
+    updates: { id: string; quantity: number }[];
+    deletes: string[];
+  };
+  changes: RevisionChange[];
+  refusals: MethodRefusal[];
+  /** The id and lineage id of each row the changeset created, by its ref. */
+  created: Record<string, { id: string; lineageId: string }>;
+};
+
+/** The prefix `id()` gives each table's rows, so a planned id looks like a database one. */
+const METHOD_ID_PREFIX: Record<
+  MethodRootType,
+  Record<MethodRowEntity, string>
+> = {
+  make: {
+    operation: "mop",
+    step: "mos",
+    slide: "slide",
+    parameter: "mopp",
+    tool: "mot",
+    material: "mmat"
+  },
+  quote: {
+    operation: "qo",
+    step: "qoa",
+    slide: "slide",
+    parameter: "qop",
+    tool: "qot",
+    material: "qmat"
+  },
+  job: {
+    operation: "jo",
+    step: "jos",
+    slide: "slide",
+    parameter: "jop",
+    tool: "jot",
+    material: "jmat"
+  }
+};
+
+const ORDER_COLUMN: Partial<Record<MethodRowEntity, string>> = {
+  operation: "order",
+  material: "order",
+  step: "sortOrder",
+  slide: "sortOrder"
+};
+
+/** The fields a changeset may write. Everything else (ids, parents, quantities the floor writes) is the engine's. */
+const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
+  operation: [
+    "description",
+    "processId",
+    "workCenterId",
+    "operationType",
+    "operationOrder",
+    "setupTime",
+    "setupUnit",
+    "laborTime",
+    "laborUnit",
+    "machineTime",
+    "machineUnit",
+    "operationSupplierProcessId",
+    "operationMinimumCost",
+    "operationLeadTime",
+    "operationUnitCost",
+    "workInstruction",
+    "procedureId",
+    "tags",
+    "customFields",
+    "laborRate",
+    "machineRate",
+    "overheadRate"
+  ],
+  step: [
+    "name",
+    "required",
+    "type",
+    "unitOfMeasureCode",
+    "minValue",
+    "maxValue",
+    "listValues",
+    "fileTypes",
+    "description",
+    "photoCaptures"
+  ],
+  slide: ["imagePath", "caption", "size", "annotations", "modelUploadId"],
+  parameter: ["key", "value"],
+  tool: ["toolId", "quantity"],
+  material: [
+    "itemId",
+    "itemType",
+    "methodType",
+    "materialMakeMethodId",
+    "quantity",
+    "scrapQuantity",
+    "unitOfMeasureCode",
+    "kit",
+    "sourcingType",
+    "storageUnitIds",
+    "storageUnitId",
+    "description",
+    "unitCost",
+    "estimatedQuantity",
+    "tags",
+    "customFields"
+  ]
+};
+
+const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
+const materialStepKey = (materialId: string, stepId: string) =>
+  `${materialId}|${stepId}`;
+
+function rowEntity(entity: MethodEntity): MethodRowEntity | null {
+  if (entity === "workInstruction") return "operation";
+  return (METHOD_ROW_ENTITIES as readonly string[]).includes(entity)
+    ? (entity as MethodRowEntity)
+    : null;
+}
+
+/**
+ * Plan a changeset against a method document: the row writes, the history
+ * entries and every refusal. Pure: the commit engine runs it on rows it read
+ * under lock, and the editor's review shows the same entries.
+ *
+ * Each change applies to a working copy of the document; the writes are the
+ * difference between the copy and the document. A moved step's tools and parts
+ * follow it once every change has applied, so moving several steps together
+ * is judged as one move.
+ */
+export function planMethodChange(
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  ctx: { newId: (prefix: string) => string }
+): MethodPlan {
+  const type = doc.root.type;
+  const t = METHOD_ROOT_TABLES[type];
+  const refusals: MethodRefusal[] = [];
+  const entries: RevisionChange[] = [];
+  const created: MethodPlan["created"] = {};
+  const createdEntity = new Map<string, MethodEntity>();
+
+  // The working copy: rows by id, and an index from lineage to id.
+  const rows = {} as Record<MethodRowEntity, Map<string, MethodRow>>;
+  const lineage = {} as Record<MethodRowEntity, Map<string, string>>;
+  for (const entity of METHOD_ROW_ENTITIES) {
+    rows[entity] = new Map(doc.rows[entity].map((row) => [row.id, { ...row }]));
+    lineage[entity] = new Map(
+      doc.rows[entity].map((row) => [row.lineageId, row.id])
+    );
+  }
+  const toolSteps = new Map(
+    doc.toolSteps.map((link) => [toolStepKey(link.toolId, link.stepId), link])
+  );
+  const materialSteps = new Map(
+    doc.materialSteps.map((link) => [
+      materialStepKey(link.materialId, link.stepId),
+      { ...link }
+    ])
+  );
+  const uses = new Map(doc.materialUses.map((use) => [use.id, { ...use }]));
+  const recorded = doc.recorded;
+  // The operation each step was on before the changeset, for the steps that moved.
+  const stepFrom = new Map<string, string>();
+
+  const refuse = (
+    code: MethodRefusalCode,
+    entity: MethodEntity,
+    key: string,
+    message: string
+  ) => refusals.push({ code, entity, key, message });
+  const lin = (entity: MethodRowEntity, id: string) =>
+    rows[entity].get(id)?.lineageId ?? id;
+  const linkKey = {
+    toolStep: (link: MethodToolStep) =>
+      `${lin("tool", link.toolId)}:${lin("step", link.stepId)}`,
+    materialStep: (link: { materialId: string; stepId: string }) =>
+      `${lin("material", link.materialId)}:${lin("step", link.stepId)}`,
+    materialUse: (use: MethodMaterialUse) =>
+      `${lin("material", use.kitMaterialId)}:${use.itemId}:${lin("step", use.stepId)}`
+  };
+
+  const resolve = (
+    entity: MethodRowEntity,
+    ref: EntityRef | undefined
+  ): string | undefined => {
+    if (!ref) return undefined;
+    if ("lineageId" in ref) return lineage[entity].get(ref.lineageId);
+    return createdEntity.get(ref.ref) === entity
+      ? created[ref.ref]?.id
+      : undefined;
+  };
+
+  const siblingsOf = (entity: MethodRowEntity, row: MethodRow): MethodRow[] => {
+    const parent =
+      entity === "operation" || entity === "material"
+        ? null
+        : entity === "slide"
+          ? (["stepId", row.stepId] as const)
+          : (["operationId", row.operationId] as const);
+    const column = ORDER_COLUMN[entity]!;
+    return [...rows[entity].values()]
+      .filter(
+        (other) =>
+          other.id !== row.id && (!parent || other[parent[0]] === parent[1])
+      )
+      .sort(
+        (a, b) =>
+          Number(a[column]) - Number(b[column]) || a.id.localeCompare(b.id)
+      );
+  };
+
+  /** The order that puts `row` after `after` (null: first; undefined: last). */
+  const orderFor = (
+    entity: MethodRowEntity,
+    row: MethodRow,
+    after: string | null | undefined
+  ) => {
+    const column = ORDER_COLUMN[entity]!;
+    const siblings = siblingsOf(entity, row);
+    if (siblings.length === 0) return 1;
+    if (after === undefined) return Number(siblings.at(-1)![column]) + 1;
+    if (after === null) return Number(siblings[0]![column]) - 1;
+    const index = siblings.findIndex((s) => s.id === after);
+    const prev = Number(siblings[index]![column]);
+    const next = siblings[index + 1];
+    return next ? (prev + Number(next[column])) / 2 : prev + 1;
+  };
+
+  const positionAfter = (
+    entity: MethodRowEntity,
+    position: { after: EntityRef | null } | undefined
+  ): { after: string | null | undefined; ok: boolean } => {
+    if (!position) return { after: undefined, ok: true };
+    if (position.after === null) return { after: null, ok: true };
+    const id = resolve(entity, position.after);
+    return { after: id ?? null, ok: id !== undefined };
+  };
+
+  const editable = (
+    entity: MethodRowEntity,
+    fields: Record<string, unknown>,
+    key: string,
+    report: MethodEntity
+  ) => {
+    const unknown = Object.keys(fields).filter(
+      (f) => !EDITABLE_FIELDS[entity].includes(f)
+    );
+    for (const field of unknown) {
+      refuse(
+        "unknown_field",
+        report,
+        key,
+        `${field} is not a field a change can write`
+      );
+    }
+    return unknown.length === 0;
+  };
+
+  // Deletes, with what goes with each row. Every removed row is one history entry.
+  const removeUse = (id: string, auto: boolean) => {
+    const use = uses.get(id);
+    if (!use) return;
+    uses.delete(id);
+    entries.push({
+      entity: "materialUse",
+      lineageId: linkKey.materialUse(use),
+      op: "delete",
+      ...(auto && { auto: true })
+    });
+  };
+  const removeLinks = (
+    predicate: (link: {
+      stepId: string;
+      toolId?: string;
+      materialId?: string;
+    }) => boolean
+  ) => {
+    for (const [key, link] of toolSteps) {
+      if (!predicate(link)) continue;
+      entries.push({
+        entity: "toolStep",
+        lineageId: linkKey.toolStep(link),
+        op: "delete",
+        auto: true
+      });
+      toolSteps.delete(key);
+    }
+    for (const [key, link] of materialSteps) {
+      if (!predicate(link)) continue;
+      entries.push({
+        entity: "materialStep",
+        lineageId: linkKey.materialStep(link),
+        op: "delete",
+        auto: true
+      });
+      materialSteps.delete(key);
+    }
+  };
+  const removeRow = (entity: MethodRowEntity, id: string, auto: boolean) => {
+    const row = rows[entity].get(id);
+    if (!row) return;
+    if (type === "job" && recorded) {
+      if (entity === "operation" && recorded.operationIdsWithEvents.has(id)) {
+        refuse(
+          "operation_has_production",
+          "operation",
+          row.lineageId,
+          "The operation has production recorded against it"
+        );
+      }
+      if (entity === "step" && recorded.stepIdsWithRecords.has(id)) {
+        refuse(
+          "step_has_records",
+          "step",
+          row.lineageId,
+          "The step has recorded results"
+        );
+      }
+      if (entity === "material" && recorded.materialIssued.has(id)) {
+        refuse(
+          "material_issued",
+          "material",
+          row.lineageId,
+          "The material has been issued"
+        );
+      }
+    }
+    if (entity === "operation") {
+      for (const child of ["step", "parameter", "tool"] as const) {
+        for (const r of [...rows[child].values()])
+          if (r.operationId === id) removeRow(child, r.id, true);
+      }
+      for (const material of [...rows.material.values()]) {
+        if (material[t.materialOperation] !== id) continue;
+        // An item method keeps the part and unassigns it; a quote or job deletes it with the operation.
+        if (type === "make") {
+          material[t.materialOperation] = null;
+          entries.push({
+            entity: "material",
+            lineageId: material.lineageId,
+            op: "update",
+            auto: true,
+            fields: {
+              [t.materialOperation]: {
+                before: lin("operation", id),
+                after: null
+              }
+            }
+          });
+        } else removeRow("material", material.id, true);
+      }
+    }
+    if (entity === "step") {
+      for (const slide of [...rows.slide.values()])
+        if (slide.stepId === id) removeRow("slide", slide.id, true);
+      removeLinks((link) => link.stepId === id);
+      for (const use of [...uses.values()])
+        if (use.stepId === id) removeUse(use.id, true);
+    }
+    if (entity === "tool") removeLinks((link) => link.toolId === id);
+    if (entity === "material") {
+      removeLinks((link) => link.materialId === id);
+      for (const use of [...uses.values()])
+        if (use.kitMaterialId === id) removeUse(use.id, true);
+    }
+    entries.push({
+      entity,
+      lineageId: row.lineageId,
+      op: "delete",
+      ...(auto && { auto: true })
+    });
+    rows[entity].delete(id);
+    lineage[entity].delete(row.lineageId);
+  };
+
+  const addRow = (
+    entity: MethodRowEntity,
+    values: Record<string, unknown>,
+    auto: boolean
+  ): MethodRow => {
+    const row: MethodRow = {
+      ...values,
+      id: ctx.newId(METHOD_ID_PREFIX[type][entity]),
+      lineageId: ctx.newId("lin")
+    };
+    rows[entity].set(row.id, row);
+    lineage[entity].set(row.lineageId, row.id);
+    entries.push({
+      entity,
+      lineageId: row.lineageId,
+      op: "create",
+      fields: Object.fromEntries(
+        Object.entries(values).map(([f, after]) => [f, { before: null, after }])
+      ),
+      ...(auto && { auto: true })
+    });
+    return row;
+  };
+
+  for (const change of changes) {
+    const entity = rowEntity(change.entity);
+
+    if (change.op === "create") {
+      if (created[change.ref] || createdEntity.has(change.ref)) {
+        refuse(
+          "duplicate_ref",
+          change.entity,
+          change.ref,
+          "Two creates share one ref"
+        );
+        continue;
+      }
+      if (entity && change.entity !== "workInstruction") {
+        if (!editable(entity, change.fields, change.ref, change.entity))
+          continue;
+        const parentEntity = entity === "slide" ? "step" : "operation";
+        const parentId = resolve(parentEntity, change.parent);
+        const needsParent = entity !== "operation" && entity !== "material";
+        if ((needsParent && !parentId) || (change.parent && !parentId)) {
+          refuse(
+            "invalid_parent",
+            change.entity,
+            change.ref,
+            `The ${parentEntity} to add it to is not on this method`
+          );
+          continue;
+        }
+        const values: Record<string, unknown> = { ...change.fields };
+        if (entity === "operation" || entity === "material") {
+          Object.assign(values, doc.root.scope, { [t.level]: doc.root.id });
+        }
+        if (entity === "material")
+          values[t.materialOperation] = parentId ?? null;
+        else if (entity === "slide") values.stepId = parentId;
+        else if (entity !== "operation") values.operationId = parentId;
+        const row = addRow(entity, values, false);
+        const column = ORDER_COLUMN[entity];
+        if (column) {
+          const position = positionAfter(entity, change.position);
+          row[column] = orderFor(entity, row, position.after);
+          entries.at(-1)!.fields![column] = {
+            before: null,
+            after: row[column]
+          };
+        }
+        created[change.ref] = { id: row.id, lineageId: row.lineageId };
+        createdEntity.set(change.ref, change.entity);
+        continue;
+      }
+      const stepId = resolve("step", change.parent);
+      if (!stepId) {
+        refuse(
+          "invalid_parent",
+          change.entity,
+          change.ref,
+          "The step to link is not on this method"
+        );
+        continue;
+      }
+      if (change.entity === "toolStep") {
+        const toolId = resolve(
+          "tool",
+          change.fields.tool as EntityRef | undefined
+        );
+        if (
+          !toolId ||
+          rows.tool.get(toolId)!.operationId !==
+            rows.step.get(stepId)!.operationId
+        ) {
+          refuse(
+            "invalid_parent",
+            "toolStep",
+            change.ref,
+            "A step links only to a tool on its own operation"
+          );
+          continue;
+        }
+        const link = { toolId, stepId };
+        toolSteps.set(toolStepKey(toolId, stepId), link);
+        entries.push({
+          entity: "toolStep",
+          lineageId: linkKey.toolStep(link),
+          op: "create"
+        });
+      } else if (change.entity === "materialStep") {
+        const materialId = resolve(
+          "material",
+          change.fields.material as EntityRef | undefined
+        );
+        if (!materialId) {
+          refuse(
+            "invalid_parent",
+            "materialStep",
+            change.ref,
+            "The part to link is not on this method"
+          );
+          continue;
+        }
+        const quantity = Number(
+          change.fields.quantity ?? rows.material.get(materialId)!.quantity
+        );
+        const link = { materialId, stepId, quantity };
+        materialSteps.set(materialStepKey(materialId, stepId), link);
+        entries.push({
+          entity: "materialStep",
+          lineageId: linkKey.materialStep(link),
+          op: "create",
+          fields: { quantity: { before: null, after: quantity } }
+        });
+      } else if (change.entity === "materialUse") {
+        const kitMaterialId = resolve(
+          "material",
+          change.fields.kitMaterial as EntityRef | undefined
+        );
+        const itemId = change.fields.itemId;
+        if (!kitMaterialId || typeof itemId !== "string") {
+          refuse(
+            "invalid_parent",
+            "materialUse",
+            change.ref,
+            "A point of use names a kit line on this method and a part"
+          );
+          continue;
+        }
+        const use: MethodMaterialUse = {
+          id: ctx.newId(
+            type === "make" ? "mmu" : type === "quote" ? "qmu" : "jmu"
+          ),
+          kitMaterialId,
+          itemId,
+          stepId,
+          quantity: Number(change.fields.quantity)
+        };
+        uses.set(use.id, use);
+        entries.push({
+          entity: "materialUse",
+          lineageId: linkKey.materialUse(use),
+          op: "create",
+          fields: { quantity: { before: null, after: use.quantity } }
+        });
+      } else {
+        refuse(
+          "unknown_field",
+          change.entity,
+          change.ref,
+          "This entity is not created on its own"
+        );
+      }
+      continue;
+    }
+
+    if (change.op === "update") {
+      if (entity) {
+        const id = lineage[entity].get(change.lineageId);
+        if (!id) {
+          refuse(
+            "not_found",
+            change.entity,
+            change.lineageId,
+            "The row is not on this method"
+          );
+          continue;
+        }
+        if (!editable(entity, change.fields, change.lineageId, change.entity))
+          continue;
+        const row = rows[entity].get(id)!;
+        if (
+          type === "job" &&
+          entity === "material" &&
+          recorded &&
+          change.fields.estimatedQuantity !== undefined &&
+          Number(change.fields.estimatedQuantity) <
+            (recorded.materialIssued.get(id) ?? 0)
+        ) {
+          refuse(
+            "material_issued",
+            "material",
+            change.lineageId,
+            "The estimated quantity is below the quantity issued"
+          );
+          continue;
+        }
+        const fields: RevisionChange["fields"] = {};
+        for (const [field, after] of Object.entries(change.fields)) {
+          if (valuesEqual(row[field], after)) continue;
+          fields[field] = { before: row[field] ?? null, after };
+          row[field] = after;
+        }
+        if (Object.keys(fields).length > 0) {
+          entries.push({
+            entity: change.entity,
+            lineageId: change.lineageId,
+            op: "update",
+            fields
+          });
+        }
+        continue;
+      }
+      const unknown = Object.keys(change.fields).filter(
+        (f) => f !== "quantity"
+      );
+      if (change.entity === "toolStep" || unknown.length > 0) {
+        refuse(
+          "unknown_field",
+          change.entity,
+          change.lineageId,
+          "Only a link's or use's quantity changes"
+        );
+        continue;
+      }
+      const quantity = Number(change.fields.quantity);
+      const target =
+        change.entity === "materialStep"
+          ? [...materialSteps.values()].find(
+              (link) => linkKey.materialStep(link) === change.lineageId
+            )
+          : [...uses.values()].find(
+              (use) => linkKey.materialUse(use) === change.lineageId
+            );
+      if (!target) {
+        refuse(
+          "not_found",
+          change.entity,
+          change.lineageId,
+          "The link is not on this method"
+        );
+        continue;
+      }
+      if (target.quantity !== quantity) {
+        entries.push({
+          entity: change.entity,
+          lineageId: change.lineageId,
+          op: "update",
+          fields: { quantity: { before: target.quantity, after: quantity } }
+        });
+        target.quantity = quantity;
+      }
+      continue;
+    }
+
+    if (change.op === "move") {
+      const moved = change.entity as MethodRowEntity;
+      const id = lineage[moved].get(change.lineageId);
+      if (!id) {
+        refuse(
+          "not_found",
+          change.entity,
+          change.lineageId,
+          "The row is not on this method"
+        );
+        continue;
+      }
+      const row = rows[moved].get(id)!;
+      const fields: RevisionChange["fields"] = {};
+      if (change.to.operation && moved !== "operation") {
+        const target = resolve("operation", change.to.operation);
+        const column =
+          moved === "material" ? t.materialOperation : "operationId";
+        if (!target) {
+          refuse(
+            "invalid_parent",
+            change.entity,
+            change.lineageId,
+            "The operation to move it to is not on this method"
+          );
+          continue;
+        }
+        if (row[column] !== target) {
+          if (moved === "step" && recorded?.stepIdsWithRecords.has(id)) {
+            refuse(
+              "recorded_step_moved",
+              "step",
+              change.lineageId,
+              "A step with recorded results stays on its operation"
+            );
+            continue;
+          }
+          if (moved === "material" && recorded?.materialIssued.has(id)) {
+            refuse(
+              "material_issued",
+              "material",
+              change.lineageId,
+              "An issued material stays on its operation"
+            );
+            continue;
+          }
+          fields[column] = {
+            before: lin("operation", row[column] as string),
+            after: lin("operation", target)
+          };
+          if (moved === "step" && !stepFrom.has(id))
+            stepFrom.set(id, row.operationId as string);
+          if (moved === "tool") removeLinks((link) => link.toolId === id);
+          row[column] = target;
+        }
+      }
+      const column = ORDER_COLUMN[moved];
+      if (column && change.position) {
+        const position = positionAfter(moved, change.position);
+        if (!position.ok) {
+          refuse(
+            "not_found",
+            change.entity,
+            change.lineageId,
+            "The row to place it after is not a sibling"
+          );
+          continue;
+        }
+        const order = orderFor(moved, row, position.after);
+        if (order !== row[column]) {
+          fields[column] = { before: row[column], after: order };
+          row[column] = order;
+        }
+      }
+      if (Object.keys(fields).length > 0) {
+        entries.push({
+          entity: change.entity,
+          lineageId: change.lineageId,
+          op: "move",
+          fields
+        });
+      }
+      continue;
+    }
+
+    // delete
+    if (entity) {
+      const id = lineage[entity].get(change.lineageId);
+      if (!id)
+        refuse(
+          "not_found",
+          change.entity,
+          change.lineageId,
+          "The row is not on this method"
+        );
+      else removeRow(entity, id, false);
+      continue;
+    }
+    const before = entries.length;
+    if (change.entity === "materialUse") {
+      const use = [...uses.values()].find(
+        (u) => linkKey.materialUse(u) === change.lineageId
+      );
+      if (use) removeUse(use.id, false);
+    } else {
+      removeLinks((link) =>
+        change.entity === "toolStep"
+          ? link.toolId !== undefined &&
+            linkKey.toolStep(link as MethodToolStep) === change.lineageId
+          : link.materialId !== undefined &&
+            linkKey.materialStep(link as MethodMaterialStep) ===
+              change.lineageId
+      );
+      const last = entries.at(-1);
+      if (last && entries.length > before) delete last.auto;
+    }
+    if (entries.length === before) {
+      refuse(
+        "not_found",
+        change.entity,
+        change.lineageId,
+        "The link is not on this method"
+      );
+    }
+  }
+
+  followMovedSteps();
+  checkPartsOnOperation();
+  checkUses();
+
+  return { ...diffWorking(), changes: entries, refusals, created };
+
+  /** A moved step takes its tools; a part whose every linked step moved goes with them. */
+  function followMovedSteps() {
+    for (const [stepId] of stepFrom) {
+      const step = rows.step.get(stepId);
+      if (!step) continue;
+      for (const [key, link] of [...toolSteps]) {
+        if (link.stepId !== stepId) continue;
+        const tool = rows.tool.get(link.toolId)!;
+        if (tool.operationId === step.operationId) continue;
+        const target =
+          [...rows.tool.values()].find(
+            (r) =>
+              r.operationId === step.operationId && r.toolId === tool.toolId
+          ) ??
+          addRow(
+            "tool",
+            {
+              operationId: step.operationId,
+              toolId: tool.toolId,
+              quantity: tool.quantity
+            },
+            true
+          );
+        toolSteps.delete(key);
+        entries.push({
+          entity: "toolStep",
+          lineageId: linkKey.toolStep(link),
+          op: "delete",
+          auto: true
+        });
+        const moved = { toolId: target.id, stepId };
+        toolSteps.set(toolStepKey(target.id, stepId), moved);
+        entries.push({
+          entity: "toolStep",
+          lineageId: linkKey.toolStep(moved),
+          op: "create",
+          auto: true
+        });
+        if (![...toolSteps.values()].some((l) => l.toolId === tool.id))
+          removeRow("tool", tool.id, true);
+      }
+    }
+    const movedSteps = new Set(stepFrom.keys());
+    for (const material of rows.material.values()) {
+      const links = [...materialSteps.values()].filter(
+        (l) => l.materialId === material.id
+      );
+      if (links.length === 0 || !links.some((l) => movedSteps.has(l.stepId)))
+        continue;
+      const operations = new Set(
+        links.map((l) => rows.step.get(l.stepId)!.operationId)
+      );
+      if (operations.size > 1) {
+        refuse(
+          "shared_part_split",
+          "material",
+          material.lineageId,
+          "The part is linked to a step that moved and to one that stayed: split the line first"
+        );
+        continue;
+      }
+      const [target] = operations as Set<string>;
+      if (material[t.materialOperation] === target) continue;
+      if (recorded?.materialIssued.has(material.id)) {
+        refuse(
+          "material_issued",
+          "material",
+          material.lineageId,
+          "An issued material stays on its operation"
+        );
+        continue;
+      }
+      entries.push({
+        entity: "material",
+        lineageId: material.lineageId,
+        op: "move",
+        auto: true,
+        fields: {
+          [t.materialOperation]: {
+            before: lin("operation", material[t.materialOperation] as string),
+            after: lin("operation", target!)
+          }
+        }
+      });
+      material[t.materialOperation] = target;
+    }
+  }
+
+  /** A part's step links are on the part's own operation. */
+  function checkPartsOnOperation() {
+    const flagged = new Set(
+      refusals.filter((r) => r.code === "shared_part_split").map((r) => r.key)
+    );
+    for (const link of materialSteps.values()) {
+      const material = rows.material.get(link.materialId);
+      const step = rows.step.get(link.stepId);
+      if (!material || !step || flagged.has(material.lineageId)) continue;
+      if (material[t.materialOperation] !== step.operationId) {
+        flagged.add(material.lineageId);
+        refuse(
+          "part_off_operation",
+          "material",
+          material.lineageId,
+          "A part links only to steps on its own operation"
+        );
+      }
+    }
+  }
+
+  /** A kit part's points of use: in the kit, at or after its supply operation, within the quantity per kit. */
+  function checkUses() {
+    const totals = new Map<string, number>();
+    for (const use of uses.values()) {
+      const kit = rows.material.get(use.kitMaterialId);
+      const step = rows.step.get(use.stepId);
+      if (!kit || !step) continue;
+      const key = linkKey.materialUse(use);
+      const perKit = doc.kitContents.get(kit.id)?.get(use.itemId);
+      if (perKit === undefined) {
+        refuse(
+          "use_not_in_kit",
+          "materialUse",
+          key,
+          "The part is not in the kit"
+        );
+        continue;
+      }
+      const supply = kit[t.materialOperation]
+        ? rows.operation.get(kit[t.materialOperation] as string)
+        : undefined;
+      const at = rows.operation.get(step.operationId as string);
+      if (supply && at && Number(at.order) < Number(supply.order)) {
+        refuse(
+          "use_upstream",
+          "materialUse",
+          key,
+          "A point of use is at or after the operation that supplies the kit"
+        );
+      }
+      const total = (totals.get(`${kit.id}|${use.itemId}`) ?? 0) + use.quantity;
+      totals.set(`${kit.id}|${use.itemId}`, total);
+      if (total > perKit) {
+        refuse(
+          "use_over_quantity",
+          "materialUse",
+          key,
+          `The points of use add up to more than the ${perKit} per kit`
+        );
+      }
+    }
+  }
+
+  function diffWorking(): Omit<MethodPlan, "changes" | "refusals" | "created"> {
+    const out = {} as MethodPlan["rows"];
+    for (const entity of METHOD_ROW_ENTITIES) {
+      const before = new Map(doc.rows[entity].map((row) => [row.id, row]));
+      const writes: RowWrites = { inserts: [], updates: [], deletes: [] };
+      for (const [id, row] of rows[entity]) {
+        const old = before.get(id);
+        if (!old) {
+          writes.inserts.push(row);
+          continue;
+        }
+        const data = Object.fromEntries(
+          Object.entries(row).filter(
+            ([field, value]) => !valuesEqual(old[field], value)
+          )
+        );
+        if (Object.keys(data).length > 0) writes.updates.push({ id, data });
+      }
+      for (const id of before.keys())
+        if (!rows[entity].has(id)) writes.deletes.push(id);
+      out[entity] = writes;
+    }
+    const oldTools = new Map(
+      doc.toolSteps.map((l) => [toolStepKey(l.toolId, l.stepId), l])
+    );
+    const oldMaterials = new Map(
+      doc.materialSteps.map((l) => [materialStepKey(l.materialId, l.stepId), l])
+    );
+    const oldUses = new Map(doc.materialUses.map((u) => [u.id, u]));
+    return {
+      rows: out,
+      toolSteps: {
+        inserts: [...toolSteps]
+          .filter(([k]) => !oldTools.has(k))
+          .map(([, l]) => l),
+        deletes: [...oldTools]
+          .filter(([k]) => !toolSteps.has(k))
+          .map(([, l]) => l)
+      },
+      materialSteps: {
+        inserts: [...materialSteps]
+          .filter(([k]) => !oldMaterials.has(k))
+          .map(([, l]) => l),
+        updates: [...materialSteps]
+          .filter(
+            ([k, l]) =>
+              oldMaterials.has(k) &&
+              oldMaterials.get(k)!.quantity !== l.quantity
+          )
+          .map(([, l]) => l),
+        deletes: [...oldMaterials]
+          .filter(([k]) => !materialSteps.has(k))
+          .map(([, l]) => l)
+      },
+      materialUses: {
+        inserts: [...uses.values()].filter((u) => !oldUses.has(u.id)),
+        updates: [...uses.values()]
+          .filter(
+            (u) =>
+              oldUses.has(u.id) && oldUses.get(u.id)!.quantity !== u.quantity
+          )
+          .map((u) => ({ id: u.id, quantity: u.quantity })),
+        deletes: [...oldUses.keys()].filter((id) => !uses.has(id))
+      }
+    };
   }
 }

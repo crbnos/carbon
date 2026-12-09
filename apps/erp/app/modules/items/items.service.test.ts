@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import type { MethodChange } from "./items.models";
 import {
   chooseSyncMethod,
   diffMethod,
@@ -13,8 +14,11 @@ import {
   getUnreleasedChangeOrderIssue,
   getUnreleasedChangeOrderItems,
   LOCKED_REVISION_MESSAGE,
+  type MethodDocument,
+  type MethodRecorded,
   methodWriteRefusal,
-  pickSyncDraft
+  pickSyncDraft,
+  planMethodChange
 } from "./items.service";
 
 // A minimal live methodMaterial row (only the fields diffMethod compares + id).
@@ -627,5 +631,439 @@ describe("pickSyncDraft", () => {
       pickSyncDraft([{ id: "v2", version: 2, changeOrderId: "co_1" }])
     ).toBeNull();
     expect(pickSyncDraft([])).toBeNull();
+  });
+});
+
+// -----------------------------------------------------------------------------
+// planMethodChange
+// -----------------------------------------------------------------------------
+
+/**
+ * An item method: op 10 (steps s1, s2; tool t1 linked to s1; part p1 linked
+ * to s1) and op 20 (step s3). A row's lineage id is `L-` and its id.
+ */
+function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
+  const row = (id: string, values: Record<string, unknown>) => ({
+    id,
+    lineageId: `L-${id}`,
+    ...values
+  });
+  return {
+    root: {
+      type: "make",
+      id: "mm",
+      revisionRootId: "mm",
+      revision: 3,
+      status: "Draft",
+      itemId: "ASSY",
+      scope: {}
+    },
+    rows: {
+      operation: [
+        row("op10", { order: 1, description: "Cut", makeMethodId: "mm" }),
+        row("op20", { order: 2, description: "Join", makeMethodId: "mm" })
+      ],
+      step: [
+        row("s1", { operationId: "op10", sortOrder: 1, name: "Saw" }),
+        row("s2", { operationId: "op10", sortOrder: 2, name: "Deburr" }),
+        row("s3", { operationId: "op20", sortOrder: 1, name: "Weld" })
+      ],
+      slide: [],
+      parameter: [],
+      tool: [row("t1", { operationId: "op10", toolId: "SAW", quantity: 1 })],
+      material: [
+        row("p1", {
+          makeMethodId: "mm",
+          methodOperationId: "op10",
+          itemId: "BOLT",
+          quantity: 4,
+          order: 1
+        })
+      ]
+    },
+    toolSteps: [{ toolId: "t1", stepId: "s1" }],
+    materialSteps: [{ materialId: "p1", stepId: "s1", quantity: 4 }],
+    materialUses: [],
+    kitContents: new Map(),
+    ...over
+  };
+}
+
+function plan(changes: MethodChange[], doc = methodDoc()) {
+  let n = 0;
+  return planMethodChange(doc, changes, {
+    newId: (prefix) => `${prefix}_${++n}`
+  });
+}
+
+describe("planMethodChange", () => {
+  it("records only the fields an update changes", () => {
+    const result = plan([
+      {
+        op: "update",
+        entity: "step",
+        lineageId: "L-s1",
+        fields: { name: "Cut to length", required: undefined }
+      }
+    ]);
+    expect(result.changes).toEqual([
+      {
+        entity: "step",
+        lineageId: "L-s1",
+        op: "update",
+        fields: { name: { before: "Saw", after: "Cut to length" } }
+      }
+    ]);
+    expect(result.rows.step.updates).toEqual([
+      { id: "s1", data: { name: "Cut to length" } }
+    ]);
+  });
+
+  it("records a reorder as one move of one row", () => {
+    const result = plan([
+      {
+        op: "move",
+        entity: "step",
+        lineageId: "L-s2",
+        to: {},
+        position: { after: null }
+      }
+    ]);
+    expect(result.changes).toEqual([
+      {
+        entity: "step",
+        lineageId: "L-s2",
+        op: "move",
+        fields: { sortOrder: { before: 2, after: 0 } }
+      }
+    ]);
+    expect(result.rows.step.updates).toEqual([
+      { id: "s2", data: { sortOrder: 0 } }
+    ]);
+  });
+
+  it("adds a step to an operation created earlier in the same changeset", () => {
+    const result = plan([
+      {
+        op: "create",
+        entity: "operation",
+        ref: "new-op",
+        fields: { description: "Paint" }
+      },
+      {
+        op: "create",
+        entity: "step",
+        ref: "new-step",
+        parent: { ref: "new-op" },
+        fields: { name: "Mask" }
+      }
+    ]);
+    expect(result.refusals).toEqual([]);
+    expect(result.rows.operation.inserts).toEqual([
+      {
+        id: "mop_1",
+        lineageId: "lin_2",
+        description: "Paint",
+        makeMethodId: "mm",
+        order: 3
+      }
+    ]);
+    expect(result.rows.step.inserts).toEqual([
+      {
+        id: "mos_3",
+        lineageId: "lin_4",
+        name: "Mask",
+        operationId: "mop_1",
+        sortOrder: 1
+      }
+    ]);
+  });
+
+  it("deletes an operation's steps with it and unassigns its parts on an item method", () => {
+    const result = plan([
+      { op: "delete", entity: "operation", lineageId: "L-op10" }
+    ]);
+    expect(result.rows.operation.deletes).toEqual(["op10"]);
+    expect(result.rows.step.deletes).toEqual(["s1", "s2"]);
+    expect(result.rows.tool.deletes).toEqual(["t1"]);
+    expect(result.rows.material.updates).toEqual([
+      { id: "p1", data: { methodOperationId: null } }
+    ]);
+    expect(result.materialSteps.deletes).toEqual([
+      { materialId: "p1", stepId: "s1", quantity: 4 }
+    ]);
+  });
+
+  it("refuses a field the engine owns", () => {
+    expect(
+      plan([
+        {
+          op: "update",
+          entity: "material",
+          lineageId: "L-p1",
+          fields: { quantityIssued: 3 }
+        }
+      ]).refusals
+    ).toEqual([
+      {
+        code: "unknown_field",
+        entity: "material",
+        key: "L-p1",
+        message: "quantityIssued is not a field a change can write"
+      }
+    ]);
+  });
+
+  it("links a moved step to the target operation's tool of the same item", () => {
+    const doc = methodDoc();
+    doc.rows.tool.push({
+      id: "t2",
+      lineageId: "L-t2",
+      operationId: "op20",
+      toolId: "SAW",
+      quantity: 1
+    });
+    const result = plan(
+      [
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s2",
+          to: { operation: { lineageId: "L-op20" } }
+        }
+      ],
+      { ...doc, toolSteps: [{ toolId: "t1", stepId: "s2" }], materialSteps: [] }
+    );
+    expect(result.toolSteps).toEqual({
+      inserts: [{ toolId: "t2", stepId: "s2" }],
+      deletes: [{ toolId: "t1", stepId: "s2" }]
+    });
+    // t1 lost its only link, so it leaves the source operation.
+    expect(result.rows.tool.deletes).toEqual(["t1"]);
+    expect(result.rows.tool.inserts).toEqual([]);
+  });
+
+  it("adds the tool to the target operation when it has none, and moves the part whose every step moved", () => {
+    const result = plan([
+      {
+        op: "move",
+        entity: "step",
+        lineageId: "L-s1",
+        to: { operation: { lineageId: "L-op20" } }
+      }
+    ]);
+    expect(result.refusals).toEqual([]);
+    expect(result.rows.tool.inserts).toEqual([
+      {
+        id: "mot_1",
+        lineageId: "lin_2",
+        operationId: "op20",
+        toolId: "SAW",
+        quantity: 1
+      }
+    ]);
+    expect(result.rows.tool.deletes).toEqual(["t1"]);
+    expect(result.rows.material.updates).toEqual([
+      { id: "p1", data: { methodOperationId: "op20" } }
+    ]);
+    expect(result.changes.filter((c) => !c.auto).map((c) => c.op)).toEqual([
+      "move"
+    ]);
+  });
+
+  it("refuses to move a step whose part also feeds a step that stays", () => {
+    const result = plan(
+      [
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s1",
+          to: { operation: { lineageId: "L-op20" } }
+        }
+      ],
+      methodDoc({
+        materialSteps: [
+          { materialId: "p1", stepId: "s1", quantity: 2 },
+          { materialId: "p1", stepId: "s2", quantity: 2 }
+        ]
+      })
+    );
+    expect(result.refusals.map((r) => [r.code, r.key])).toEqual([
+      ["shared_part_split", "L-p1"]
+    ]);
+  });
+
+  it("moves a part when every step it feeds moves together", () => {
+    const result = plan(
+      [
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s1",
+          to: { operation: { lineageId: "L-op20" } }
+        },
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s2",
+          to: { operation: { lineageId: "L-op20" } }
+        }
+      ],
+      methodDoc({
+        materialSteps: [
+          { materialId: "p1", stepId: "s1", quantity: 2 },
+          { materialId: "p1", stepId: "s2", quantity: 2 }
+        ]
+      })
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.rows.material.updates).toEqual([
+      { id: "p1", data: { methodOperationId: "op20" } }
+    ]);
+  });
+
+  it("refuses a part linked to a step on another operation", () => {
+    const result = plan([
+      {
+        op: "create",
+        entity: "materialStep",
+        ref: "x",
+        parent: { lineageId: "L-s3" },
+        fields: { material: { lineageId: "L-p1" } }
+      }
+    ]);
+    expect(result.refusals.map((r) => [r.code, r.key])).toEqual([
+      ["part_off_operation", "L-p1"]
+    ]);
+  });
+
+  describe("on a job", () => {
+    const jobDoc = (recorded: Partial<MethodRecorded>) => {
+      const doc = methodDoc();
+      return methodDoc({
+        rows: {
+          ...doc.rows,
+          material: doc.rows.material.map(({ methodOperationId, ...m }) => ({
+            ...m,
+            jobOperationId: methodOperationId
+          }))
+        },
+        root: {
+          type: "job",
+          id: "jmm",
+          revisionRootId: "jmm",
+          revision: 0,
+          status: "In Progress",
+          itemId: "ASSY",
+          scope: { jobId: "J1" }
+        },
+        recorded: {
+          operationIdsWithEvents: new Set(),
+          stepIdsWithRecords: new Set(),
+          materialIssued: new Map(),
+          ...recorded
+        }
+      });
+    };
+
+    it.each([
+      [
+        "operation_has_production",
+        { operationIdsWithEvents: new Set(["op20"]) },
+        { op: "delete", entity: "operation", lineageId: "L-op20" }
+      ],
+      [
+        "step_has_records",
+        { stepIdsWithRecords: new Set(["s3"]) },
+        { op: "delete", entity: "step", lineageId: "L-s3" }
+      ],
+      [
+        "material_issued",
+        { materialIssued: new Map([["p1", 1]]) },
+        { op: "delete", entity: "material", lineageId: "L-p1" }
+      ],
+      [
+        "material_issued",
+        { materialIssued: new Map([["p1", 3]]) },
+        {
+          op: "update",
+          entity: "material",
+          lineageId: "L-p1",
+          fields: { estimatedQuantity: 2 }
+        }
+      ],
+      [
+        "recorded_step_moved",
+        { stepIdsWithRecords: new Set(["s3"]) },
+        {
+          op: "move",
+          entity: "step",
+          lineageId: "L-s3",
+          to: { operation: { lineageId: "L-op10" } }
+        }
+      ]
+    ] as const)("refuses %s", (code, recorded, change) => {
+      expect(
+        plan([change as MethodChange], jobDoc(recorded)).refusals.map(
+          (r) => r.code
+        )
+      ).toContain(code);
+    });
+
+    it("keeps a recorded step's text editable", () => {
+      const result = plan(
+        [
+          {
+            op: "update",
+            entity: "step",
+            lineageId: "L-s3",
+            fields: { description: "Weld both sides" }
+          }
+        ],
+        jobDoc({ stepIdsWithRecords: new Set(["s3"]) })
+      );
+      expect(result.refusals).toEqual([]);
+    });
+  });
+
+  describe("points of use of a kit part", () => {
+    // Kit line p1 on op 10 holds 3 SCREW per kit.
+    const kitDoc = () =>
+      methodDoc({ kitContents: new Map([["p1", new Map([["SCREW", 3]])]]) });
+    const use = (
+      step: string,
+      quantity: number,
+      itemId = "SCREW"
+    ): MethodChange => ({
+      op: "create",
+      entity: "materialUse",
+      ref: `${step}-${itemId}`,
+      parent: { lineageId: `L-${step}` },
+      fields: { kitMaterial: { lineageId: "L-p1" }, itemId, quantity }
+    });
+
+    it("accepts uses downstream of the kit that add up to the quantity per kit", () => {
+      const result = plan([use("s2", 1), use("s3", 2)], kitDoc());
+      expect(result.refusals).toEqual([]);
+      expect(result.materialUses.inserts).toHaveLength(2);
+    });
+
+    it.each([
+      ["use_over_quantity", [use("s2", 2), use("s3", 2)]],
+      ["use_not_in_kit", [use("s3", 1, "NUT")]]
+    ] as const)("refuses %s", (code, changes) => {
+      expect(plan([...changes], kitDoc()).refusals.map((r) => r.code)).toEqual([
+        code
+      ]);
+    });
+
+    it("refuses a use upstream of the operation that supplies the kit", () => {
+      const doc = kitDoc();
+      doc.rows.material[0]!.methodOperationId = "op20";
+      doc.materialSteps = [];
+      expect(plan([use("s1", 1)], doc).refusals.map((r) => r.code)).toEqual([
+        "use_upstream"
+      ]);
+    });
   });
 });
