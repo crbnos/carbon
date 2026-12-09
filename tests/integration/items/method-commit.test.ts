@@ -252,3 +252,73 @@ test("a change by row id commits at the head revision, and an unknown row is not
   ]);
   expect(doc?.toolSteps).toEqual([]);
 });
+
+// A correction's rows are edited through the same operations as the method's.
+test("a correction is a level of its own, and a create that names an existing row updates it", async ({
+  db
+}) => {
+  const m = await createMethodImport(db);
+  const { makeMethodId, id } = await seedMethod(m);
+  const ctx = systemServiceOf(
+    { db, companyId: m.companyId, userId: USER },
+    m.companyId
+  );
+
+  const added = await commitMethodRows(ctx, {
+    type: "make",
+    on: { method: makeMethodId, correctionId: id("corr") },
+    changes: [
+      {
+        op: "create",
+        entity: "step",
+        ref: "s",
+        id: id("corr-step"),
+        parent: { id: id("op-corr") },
+        fields: { name: "Re-drill", type: "Task" }
+      }
+    ],
+    message: "Add a rework step"
+  });
+  const upserted = await commitMethodRows(ctx, {
+    type: "make",
+    on: { entity: "step", id: id("corr-step") },
+    changes: [
+      {
+        op: "create",
+        entity: "step",
+        ref: "s",
+        id: id("corr-step"),
+        fields: { name: "Re-drill and ream" }
+      }
+    ],
+    message: "Rename"
+  });
+
+  expect([added, upserted]).toMatchObject([
+    { ok: true, revision: 1, created: { s: { id: id("corr-step") } } },
+    { ok: true, revision: 2 }
+  ]);
+  const correction = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId, correctionId: id("corr") },
+    m.companyId
+  );
+  expect(correction?.rows.operation.map((row) => row.id)).toEqual([
+    id("op-corr")
+  ]);
+  expect(correction?.rows.step.map((row) => [row.id, row.name])).toEqual([
+    [id("corr-step"), "Re-drill and ream"]
+  ]);
+  const revisions = await db
+    .selectFrom("methodRevision")
+    .select("changes")
+    .where("makeMethodId", "=", makeMethodId)
+    .where("companyId", "=", m.companyId)
+    .orderBy("revision")
+    .execute();
+  expect(
+    revisions.map(
+      (r) => (r.changes as { correctionId?: string }[])[0]?.correctionId
+    )
+  ).toEqual([id("corr"), id("corr")]);
+});

@@ -13254,14 +13254,16 @@ export type MethodDocument = {
 
 const ROOT_QUERIES: Record<
   MethodRootType,
-  (id: string, companyId: string) => ReturnType<typeof sql>
+  (root: MethodRoot, companyId: string) => ReturnType<typeof sql>
 > = {
-  make: (id, companyId) => sql`
+  // A correction must be one of this method's.
+  make: ({ id, correctionId }, companyId) => sql`
     SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
-      '{}'::jsonb AS scope
+      ${correctionId ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
     FROM "makeMethod" m
+    ${correctionId ? sql`JOIN "methodCorrection" c ON c.id = ${correctionId} AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
     WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
-  quote: (id, companyId) => sql`
+  quote: ({ id }, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
       jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
     FROM "quoteMakeMethod" m
@@ -13269,7 +13271,7 @@ const ROOT_QUERIES: Record<
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
     WHERE m.id = ${id} AND m."companyId" = ${companyId}`,
-  job: (id, companyId) => sql`
+  job: ({ id }, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
       jsonb_build_object('jobId', m."jobId") AS scope
     FROM "jobMakeMethod" m
@@ -13278,6 +13280,15 @@ const ROOT_QUERIES: Record<
     JOIN job j ON j.id = m."jobId" AND j."companyId" = m."companyId"
     WHERE m.id = ${id} AND m."companyId" = ${companyId}`
 };
+
+/** A make level's rows: its correction's, or only the method's own. */
+function correctionFilter(root: MethodRoot, alias: "" | "o." | "r.") {
+  if (root.type !== "make") return sql``;
+  const column = sql.raw(`${alias}"methodCorrectionId"`);
+  return root.correctionId
+    ? sql`AND ${column} = ${root.correctionId}`
+    : sql`AND ${column} IS NULL`;
+}
 
 async function rowsWhereIn<R>(
   db: Kysely<KyselyDatabase>,
@@ -13309,12 +13320,11 @@ export async function readMethodDocument(
   companyId: string
 ): Promise<MethodDocument | null> {
   const t = METHOD_ROOT_TABLES[root.type];
-  const head = await ROOT_QUERIES[root.type](root.id, companyId).execute(db);
+  const head = await ROOT_QUERIES[root.type](root, companyId).execute(db);
   const rootRow = head.rows[0] as MethodDocument["root"] | undefined;
   if (!rootRow) return null;
 
-  const correction =
-    root.type === "make" ? sql`AND "methodCorrectionId" IS NULL` : sql``;
+  const correction = correctionFilter(root, "");
   const [operations, materials] = await Promise.all(
     (["operation", "material"] as const).map(async (entity) => {
       const { rows } = await sql<MethodRow>`
@@ -13549,13 +13559,12 @@ export async function lockMethodRows(
     set.add(change.lineageId);
     lineages.set(entity as MethodRowEntity, set);
   }
-  const correction =
-    root.type === "make" ? sql`AND o."methodCorrectionId" IS NULL` : sql``;
+  const correction = correctionFilter(root, "o.");
   const levelOperations = sql`SELECT o.id FROM ${sql.table(t.rows.operation)} o
     WHERE o.${sql.ref(t.level)} = ${root.id} AND o."companyId" = ${companyId} ${correction}`;
   const scope: Record<MethodRowEntity, ReturnType<typeof sql>> = {
     operation: sql`r.id IN (${levelOperations})`,
-    material: sql`r.${sql.ref(t.level)} = ${root.id}`,
+    material: sql`r.${sql.ref(t.level)} = ${root.id} ${correctionFilter(root, "r.")}`,
     step: sql`r."operationId" IN (${levelOperations})`,
     parameter: sql`r."operationId" IN (${levelOperations})`,
     tool: sql`r."operationId" IN (${levelOperations})`,
@@ -13606,6 +13615,9 @@ export type RevisionChange = {
   fields?: Record<string, { before: unknown; after: unknown }>;
   /** Made by the planner for another change: a tool or part that follows its step, a cascaded delete. */
   auto?: true;
+  /** The level, when it is not the revision root's own: a child method, or a correction. */
+  methodId?: string;
+  correctionId?: string;
 };
 
 type RowWrites = {
@@ -13691,6 +13703,8 @@ const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "operationUnitCost",
     "workInstruction",
     "procedureId",
+    "assemblyInstructionId",
+    "inspectionDocumentId",
     "tags",
     "customFields",
     "laborRate",
@@ -14002,11 +14016,12 @@ export function planMethodChange(
   const addRow = (
     entity: MethodRowEntity,
     values: Record<string, unknown>,
-    auto: boolean
+    auto: boolean,
+    id?: string
   ): MethodRow => {
     const row: MethodRow = {
       ...values,
-      id: ctx.newId(METHOD_ID_PREFIX[type][entity]),
+      id: id ?? ctx.newId(METHOD_ID_PREFIX[type][entity]),
       lineageId: ctx.newId("lin")
     };
     rows[entity].set(row.id, row);
@@ -14027,7 +14042,11 @@ export function planMethodChange(
     const entity = rowEntity(change.entity);
 
     if (change.op === "create") {
-      if (created[change.ref] || createdEntity.has(change.ref)) {
+      if (
+        created[change.ref] ||
+        createdEntity.has(change.ref) ||
+        (change.id && entity && rows[entity].has(change.id))
+      ) {
         refuse(
           "duplicate_ref",
           change.entity,
@@ -14059,7 +14078,7 @@ export function planMethodChange(
           values[t.materialOperation] = parentId ?? null;
         else if (entity === "slide") values.stepId = parentId;
         else if (entity !== "operation") values.operationId = parentId;
-        const row = addRow(entity, values, false);
+        const row = addRow(entity, values, false, change.id);
         const column = ORDER_COLUMN[entity];
         if (column) {
           // An explicit order (an API caller's) wins over a position.
@@ -15190,10 +15209,14 @@ export async function commitMethodChange(
         userId: input.userId,
         now
       });
+      const level = {
+        ...(root.id !== revisionRootId && { methodId: root.id }),
+        ...(root.correctionId && { correctionId: root.correctionId })
+      };
       const changes =
-        root.id === revisionRootId
+        Object.keys(level).length === 0
           ? plan.changes
-          : plan.changes.map((c) => ({ ...c, methodId: root.id }));
+          : plan.changes.map((c) => ({ ...c, ...level }));
       await insertMethodRevision(tx, {
         type: root.type,
         revisionRootId,
@@ -15393,6 +15416,8 @@ export type MethodRowChange =
       op: "create";
       entity: MethodEntity;
       ref: string;
+      /** A chosen id: an update when the row exists (an upsert), else the new row's id. */
+      id?: string;
       parent?: MethodRowRef;
       position?: { after: MethodRowRef | null };
       fields: Record<string, unknown>;
@@ -15431,7 +15456,9 @@ function rowIdsOf(changes: readonly MethodRowChange[]): Set<string> {
     Object.values(record).forEach(visit);
   };
   for (const change of changes) {
-    if ("id" in change) {
+    if (change.op === "create") {
+      if (change.id) ids.add(change.id);
+    } else {
       for (const part of LINK_ENTITIES.has(change.entity)
         ? change.id.split(":")
         : [change.id])
@@ -15457,7 +15484,10 @@ function toLineageChange(
       Object.entries(record).map(([k, v]) => [k, swap(v)])
     );
   };
-  if (!("id" in change)) return swap(change) as MethodChange;
+  if (change.op === "create") {
+    const { id, ...rest } = change;
+    return { ...(swap(rest) as object), ...(id && { id }) } as MethodChange;
+  }
   const { id, ...rest } = change;
   const lineageId = LINK_ENTITIES.has(change.entity)
     ? id
@@ -15475,26 +15505,30 @@ async function methodLevelOfRow(
   entity: MethodRowEntity,
   id: string,
   companyId: string
-): Promise<string | null> {
+): Promise<{ level: string; correctionId: string | null } | null> {
   const t = METHOD_ROOT_TABLES[type];
   const op = t.rows.operation;
-  const level = sql.ref(`o.${t.level}`);
+  const correction =
+    type === "make"
+      ? sql`, o."methodCorrectionId" AS "correctionId"`
+      : sql`, NULL AS "correctionId"`;
+  const level = sql`${sql.ref(`o.${t.level}`)} AS level ${correction}`;
   const query =
     entity === "operation" || entity === "material"
-      ? sql<{ level: string }>`SELECT ${sql.ref(t.level)} AS level
-          FROM ${sql.table(t.rows[entity])} WHERE id = ${id} AND "companyId" = ${companyId}`
+      ? sql<{ level: string; correctionId: string | null }>`SELECT ${level}
+          FROM ${sql.table(t.rows[entity])} o WHERE o.id = ${id} AND o."companyId" = ${companyId}`
       : entity === "slide"
-        ? sql<{ level: string }>`SELECT ${level} AS level
+        ? sql<{ level: string; correctionId: string | null }>`SELECT ${level}
             FROM ${sql.table(t.rows.slide)} x
             JOIN ${sql.table(t.rows.step)} s ON s.id = x."stepId" AND s."companyId" = x."companyId"
             JOIN ${sql.table(op)} o ON o.id = s."operationId" AND o."companyId" = s."companyId"
             WHERE x.id = ${id} AND x."companyId" = ${companyId}`
-        : sql<{ level: string }>`SELECT ${level} AS level
+        : sql<{ level: string; correctionId: string | null }>`SELECT ${level}
             FROM ${sql.table(t.rows[entity])} x
             JOIN ${sql.table(op)} o ON o.id = x."operationId" AND o."companyId" = x."companyId"
             WHERE x.id = ${id} AND x."companyId" = ${companyId}`;
   const { rows } = await query.execute(db);
-  return rows[0]?.level ?? null;
+  return rows[0] ?? null;
 }
 
 /**
@@ -15509,7 +15543,9 @@ export async function commitMethodRows(
   ctx: ServiceContext,
   input: {
     type: MethodRootType;
-    on: { method: string } | { entity: MethodRowEntity; id: string };
+    on:
+      | { method: string; correctionId?: string }
+      | { entity: MethodRowEntity; id: string };
     changes: MethodRowChange[];
     message: string;
   }
@@ -15518,9 +15554,9 @@ export async function commitMethodRows(
   const companyId = ctx.company.id;
   const t = METHOD_ROOT_TABLES[input.type];
 
-  const methodId =
+  const level =
     "method" in input.on
-      ? input.on.method
+      ? { level: input.on.method, correctionId: input.on.correctionId ?? null }
       : await methodLevelOfRow(
           db,
           input.type,
@@ -15528,7 +15564,7 @@ export async function commitMethodRows(
           input.on.id,
           companyId
         );
-  if (!methodId) return ctx.error("notFound", "The method is not found");
+  if (!level) return ctx.error("notFound", "The method is not found");
 
   const ids = [...rowIdsOf(input.changes)];
   const lineageOf = new Map<string, string>();
@@ -15545,14 +15581,25 @@ export async function commitMethodRows(
       )}`.execute(db);
     for (const row of rows) lineageOf.set(row.id, row.lineageId);
   }
-  const missing = input.changes.find(
-    (c) => "id" in c && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
+  // An upsert: a create that names a row already there updates it.
+  const rowChanges = input.changes.map((c): MethodRowChange =>
+    c.op === "create" && c.id && lineageOf.has(c.id)
+      ? { op: "update", entity: c.entity, id: c.id, fields: c.fields }
+      : c
+  );
+  const missing = rowChanges.find(
+    (c) =>
+      c.op !== "create" && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
   );
   if (missing)
     return ctx.error("notFound", `The ${missing.entity} is not found`);
 
-  const root = { type: input.type, id: methodId };
-  const changes = input.changes.map((c) => toLineageChange(c, lineageOf));
+  const root: MethodRoot = {
+    type: input.type,
+    id: level.level,
+    ...(level.correctionId && { correctionId: level.correctionId })
+  };
+  const changes = rowChanges.map((c) => toLineageChange(c, lineageOf));
   const idempotencyKey = `api:${nanoid()}`;
   let result: MethodCommitResult = { ok: false, error: "not_found" };
   for (let attempt = 0; attempt < 3; attempt++) {

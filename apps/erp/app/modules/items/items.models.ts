@@ -1576,7 +1576,9 @@ export const changeNoticeTypeValidator = z.object({
 /** The method a commit writes: an item's make method, or a quote line's or job's root method. */
 export const methodRootValidator = z.object({
   type: z.enum(["make", "quote", "job"]),
-  id: z.string().min(1)
+  id: z.string().min(1),
+  /** A make method's correction: its rows are a level of their own. */
+  correctionId: z.string().min(1).optional()
 });
 
 export const methodEntities = [
@@ -1612,6 +1614,8 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
     op: z.literal("create"),
     entity: methodEntityValidator,
     ref: z.string().min(1),
+    /** The new row's id, when the caller chooses it; unused ids only. */
+    id: z.string().min(1).optional(),
     parent: entityRefValidator.optional(),
     position: positionValidator.optional(),
     fields: changeFields
