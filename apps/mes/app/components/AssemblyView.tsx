@@ -2775,7 +2775,7 @@ export function AssemblyView({
         <div
           ref={bottomBarRef}
           data-mes-bottom-bar
-          className="flex shrink-0 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+          className="flex shrink-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
         >
           {canPickUnit ? (
             <Button

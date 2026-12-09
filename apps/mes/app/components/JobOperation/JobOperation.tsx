@@ -73,6 +73,7 @@ import { getTestId } from "@carbon/testing";
 import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
 import { convertDateStringToIsoString, formatDate } from "@carbon/utils/date";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { documentHasImages, richTextToPlainText } from "@carbon/utils/tiptap";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";
@@ -494,6 +495,10 @@ export const JobOperation = ({
       ? "details"
       : "procedure"
   });
+  // Images or more than a few paragraphs: the instruction is the main read.
+  const richInstruction =
+    documentHasImages(operation.workInstruction as JSONContent) ||
+    richTextToPlainText(operation.workInstruction).length > 600;
   // Batch mode: the selected material's outstanding requirement ACROSS the
   // batch — the shared pick is split pro-rata over every member, so defaulting
   // to one member's share would under-serve all of them.
@@ -2621,17 +2626,43 @@ export const JobOperation = ({
               />
             </div>
           ) : (
-            // One reading column: the operation's instruction, then its
-            // steps as a checklist, then the parameters they are held to.
-            <div className="h-full w-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-5 lg:px-8 lg:py-8">
-                {!isRichTextEmpty(operation.workInstruction as JSONContent) && (
+            // A short instruction reads in one column above the checklist. A
+            // rich one (images, or long) gets the main pane from md, with the
+            // checklist as a side panel beside it; stacked on phones.
+            <div
+              className={cn(
+                "h-full w-full overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent",
+                richInstruction && "md:flex md:overflow-hidden"
+              )}
+            >
+              {!isRichTextEmpty(operation.workInstruction as JSONContent) && (
+                <div
+                  className={cn(
+                    richInstruction &&
+                      "md:min-w-0 md:flex-1 md:overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
+                  )}
+                >
                   <RichTextView
                     content={operation.workInstruction as JSONContent}
                     empty={null}
-                    className="[&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+                    className={cn(
+                      "mx-auto w-full px-4 pt-5 lg:px-8 lg:pt-8 [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain",
+                      richInstruction
+                        ? "max-w-4xl md:pb-8 [&_img]:max-h-[50vh] md:[&_img]:max-h-[75vh]"
+                        : "max-w-3xl [&_img]:max-h-[65vh]"
+                    )}
                   />
+                </div>
+              )}
+              {/* Empty (and hidden) when the operation has no steps. */}
+              <div
+                className={cn(
+                  "flex w-full flex-col gap-8 px-4 py-5 empty:hidden",
+                  richInstruction
+                    ? "md:w-[min(480px,45%)] md:shrink-0 md:overflow-y-auto md:border-l md:bg-muted/20 md:px-5 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent"
+                    : "mx-auto max-w-3xl lg:px-8 lg:py-8"
                 )}
+              >
                 <Suspense key={`procedure-${operationId}`}>
                   <Await resolve={procedure}>
                     {(resolvedProcedure) => {
@@ -2761,7 +2792,7 @@ export const JobOperation = ({
                                   </span>
                                 </div>
                               </div>
-                              <div className="overflow-hidden rounded-xl border bg-card">
+                              <div className="@container overflow-hidden rounded-xl border bg-card">
                                 {attributes.map((step, index) => (
                                   <StepsListItem
                                     key={`step-${step.id}`}

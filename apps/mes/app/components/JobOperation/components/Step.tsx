@@ -237,7 +237,7 @@ export function StepsListItem({
         className
       )}
     >
-      <div className="flex w-full flex-wrap items-start gap-3 sm:flex-nowrap">
+      <div className="flex w-full flex-wrap items-start gap-3 @md:flex-nowrap">
         {/* Order and state in one mark: the number, or a check once done. */}
         <span
           aria-hidden
@@ -276,9 +276,10 @@ export function StepsListItem({
             showDescription={disclosure.isOpen && hasDescription}
           />
         </div>
-        {/* Beside the step from sm; under it, full width, on phones so the
-            text keeps the row. */}
-        <div className="flex shrink-0 items-center justify-end gap-1 max-sm:w-full max-sm:pl-10 max-sm:[&>form]:flex-1 max-sm:[&>form>button]:w-full max-sm:[&>button:first-child]:flex-1">
+        {/* Beside the step when the list is wide; under it, full width, when
+            it is narrow (a phone, or the side panel), so the text keeps the
+            row. Keyed to the list's width, not the screen's. */}
+        <div className="flex w-full shrink-0 items-center justify-end gap-1 pl-10 [&>button:first-child]:flex-1 [&>form>button]:w-full [&>form]:flex-1 @md:w-auto @md:pl-0 @md:[&>button:first-child]:flex-none @md:[&>form>button]:w-auto @md:[&>form]:flex-none">
           {record ? (
             <>
               {type !== "Task" && (
