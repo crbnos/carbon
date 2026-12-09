@@ -113,7 +113,7 @@ newOnAccountDocument = payment.totalAmount − sum(current-cash appliedDocumentA
 newOnAccountBase = newOnAccountDocument ÷ rp
 ```
 
-Discount/write-off relief uses its recorded target-base amount and generates no independent FX. Processor fees affect net bank/fee postings, not the customer's gross settlement. Sum the rounded per-application FX results into the journal's gain/loss lines, with deterministic internal-precision residual handling; the stored settlement values must reconcile to that journal.
+Discount/write-off relief uses its recorded target-base amount and generates no independent FX. Processor fees affect net bank/fee postings, not the customer's gross settlement. Sum the rounded per-application FX results into the journal's gain/loss lines, with deterministic internal-precision residual handling. An application at equal source and target rates is the exception. Its difference, up to half a minor unit of the currency at that rate, is rounding. The journal sums those into one Rounding line on the Rounding Account. The stored settlement values must reconcile to that journal.
 
 Read currency codes and rate snapshots from authoritative locked source/target rows at posting. Submitted rates are not trusted. Positive, finite rates are required, and same-base-currency documents use identity. Fix both calculation and validation: invoice caps use target-base amounts; funding caps and auto-apply compare amounts in a common, explicitly labeled currency.
 
