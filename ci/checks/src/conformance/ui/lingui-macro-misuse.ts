@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineCheck } from "../../check";
-import { requestHandlingTypescript } from "../../sources/inputs";
+import { typescript } from "../../sources/inputs";
 import { lineOf } from "../../sources/text";
 
 // No `runtimeConfigModule` is configured, so `t` from @lingui/core/macro
@@ -11,10 +11,10 @@ import { lineOf } from "../../sources/text";
 // it throws "Attempted to call a translation function without setting a
 // locale". `msg` from the same module is the right way to build a descriptor.
 export const linguiMacroMisuse = defineCheck({
-  files: requestHandlingTypescript,
+  files: typescript,
   id: "lingui-macro-misuse",
   description:
-    "Translate with useLingui().t / <Trans>; never the global t, never i18n._(msg`...`)",
+    "Translate with useLingui().t / <Trans>; never the global t, never i18n._(msg`...`), never a placeholder in apostrophes",
   provenance: {
     deprecates: "t from @lingui/core/macro, i18n._(msg`...`)",
     replacedBy:
@@ -27,6 +27,9 @@ export const linguiMacroMisuse = defineCheck({
     // `i18n._(msg`Scrap`)` is the long way round to `t`Scrap``. Rendering a
     // descriptor built elsewhere, `i18n._(descriptor)`, is fine and not matched.
     const unwrappedMsg = /[._]\(\s*msg`|\bt\(\s*msg\(/g;
+    // ICU reads an apostrophe before a brace as a quote, so `'{name}'` shows
+    // the placeholder's own name. A quoted literal brace, `'{'`, is fine.
+    const quotedPlaceholder = /\bt`[^`]*'\$\{|<Trans>[^<]*'\{\w/g;
 
     return (file, contents) => {
       const at = (index = 0) => lineOf(contents, index);
@@ -43,6 +46,13 @@ export const linguiMacroMisuse = defineCheck({
           line: at(m.index),
           snippet: m[0],
           message: "Use t`...` instead of unwrapping a literal msg`...`"
+        })),
+        ...[...contents.matchAll(quotedPlaceholder)].map((m) => ({
+          file,
+          line: at(m.index),
+          snippet: m[0],
+          message:
+            "An apostrophe before a placeholder quotes it in ICU, so it shows as {name}; drop the apostrophes"
         }))
       ];
     };

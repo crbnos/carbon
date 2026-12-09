@@ -150,7 +150,7 @@ const Editor = ({
     (isPhone
       ? t`Write a note…`
       : mentionChar
-        ? t`Press '/' for commands or '${mentionChar}' to mention a part`
+        ? t`Press '/' for commands or ${mentionChar} to mention a part`
         : t`Press '/' for commands`);
   const placeholderTextRef = useRef<(node: any) => string>(() => "");
   placeholderTextRef.current = (node) => {

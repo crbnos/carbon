@@ -2631,7 +2631,7 @@ msgstr "किसी भी पृष्ठ पर ? दबाएँ इस स�
 msgid "Press '/' for commands"
 msgstr "आदेशों के लिए '/' दबाएँ"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"

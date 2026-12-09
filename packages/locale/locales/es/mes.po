@@ -2631,7 +2631,7 @@ msgstr "Presione ? en cualquier página para abrir la lista. Los atajos se ignor
 msgid "Press '/' for commands"
 msgstr "Presiona «/» para comandos"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"

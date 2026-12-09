@@ -2631,7 +2631,7 @@ msgstr "Drücken Sie ? auf jeder Seite, um diese Liste zu öffnen. Tastaturverkn
 msgid "Press '/' for commands"
 msgstr "Drücke '/' für Befehle"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"

@@ -130,3 +130,43 @@ export function getMaterialId(material: {
     "-"
   );
 }
+
+type RefItem = {
+  id: string;
+  name: string | null;
+  readableId: string;
+  readableIdWithRevision: string;
+};
+
+/**
+ * Matches part numbers to items: a number with its revision (`ST-050.B`)
+ * names that revision, a bare number the one revision it has. A bare number
+ * with several revisions is ambiguous rather than guessed. Each match is
+ * labelled as the editor's `@` labels a part.
+ */
+export function resolveItemRefs(refs: string[], items: RefItem[]) {
+  const found = new Map<string, { id: string; label: string }>();
+  const unknown: string[] = [];
+  const ambiguous: { ref: string; options: string[] }[] = [];
+  for (const ref of refs) {
+    const exact = items.find((item) => item.readableIdWithRevision === ref);
+    const matches = exact
+      ? [exact]
+      : items.filter((item) => item.readableId === ref);
+    if (matches.length === 1) {
+      const item = matches[0]!;
+      found.set(ref, {
+        id: item.id,
+        label: item.name || item.readableIdWithRevision
+      });
+    } else if (matches.length === 0) {
+      unknown.push(ref);
+    } else {
+      ambiguous.push({
+        ref,
+        options: matches.map((item) => item.readableIdWithRevision).sort()
+      });
+    }
+  }
+  return { found, unknown, ambiguous };
+}

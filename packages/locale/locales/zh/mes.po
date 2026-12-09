@@ -2631,7 +2631,7 @@ msgstr "在任何页面按 ? 打开此列表。在字段中输入时快捷键不
 msgid "Press '/' for commands"
 msgstr "按'/'显示命令"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"

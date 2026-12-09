@@ -24329,7 +24329,7 @@ msgstr "任意のページで？キーを押すと、このリストが表示さ
 msgid "Press '/' for commands"
 msgstr "コマンドを実行するには「/」を押してください"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"

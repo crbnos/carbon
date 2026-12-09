@@ -24329,7 +24329,7 @@ msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty są i
 msgid "Press '/' for commands"
 msgstr "Naciśnij '/' aby wyświetlić polecenia"
 
-msgid "Press '/' for commands or '{mentionChar}' to mention a part"
+msgid "Press '/' for commands or {mentionChar} to mention a part"
 msgstr ""
 
 msgid "Prev"
