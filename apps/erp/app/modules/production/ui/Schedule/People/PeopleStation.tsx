@@ -5,6 +5,7 @@
 import { cn } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
+import { StationTile } from "./PeopleBoardLayout";
 import type {
   CardEditorContext,
   CardHandlers,
@@ -13,9 +14,8 @@ import type {
 import { cardId, PeopleCard } from "./PeopleCard";
 import { formatHours } from "./peopleShared";
 
-/** One station: who's on it, how covered it is, and its Assign control. */
+/** A station on the day board: who's on it and how covered it is. */
 export function PeopleStation({
-  id,
   name,
   requiredHours,
   items,
@@ -26,7 +26,6 @@ export function PeopleStation({
   wrapCard,
   assignSlot
 }: {
-  id: string;
   name: string;
   requiredHours: number;
   items: PeopleCardItem[];
@@ -40,78 +39,81 @@ export function PeopleStation({
   /** the station's Assign control (a picker trigger), always last */
   assignSlot: ReactNode;
 }) {
-  const staffedHours = items.reduce(
-    (sum, item) => sum + (item.displayHours ?? 0),
-    0
-  );
-  const short = requiredHours > 0 && staffedHours < requiredHours;
-  const fill =
-    requiredHours > 0 ? Math.min(1, staffedHours / requiredHours) : 0;
   return (
-    <section
-      aria-label={name}
-      className="flex min-h-[132px] flex-col rounded-xl border bg-card"
+    <StationTile
+      name={name}
+      count={items.length}
+      summary={
+        <Coverage
+          staffedHours={items.reduce(
+            (sum, item) => sum + (item.displayHours ?? 0),
+            0
+          )}
+          requiredHours={requiredHours}
+        />
+      }
     >
-      <div className="flex flex-col gap-1.5 px-3 pt-2.5 pb-2">
-        <div className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-            {name}
-          </span>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {items.length}
-          </span>
-        </div>
-        {requiredHours > 0 ? (
-          <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn(
-                  "h-full rounded-full",
-                  short ? "bg-amber-500" : "bg-emerald-500"
-                )}
-                style={{ width: `${fill * 100}%` }}
+      {items.map((item) => (
+        <div key={cardId(item)}>
+          {wrapCard(
+            item,
+            <div>
+              <PeopleCard
+                item={item}
+                editor={editor}
+                isDisabled={isDisabled}
+                actions={cardActions(item)}
+                {...cardHandlers}
               />
             </div>
-            <span
-              className={cn(
-                "text-xs tabular-nums",
-                short
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-muted-foreground"
-              )}
-            >
-              {formatHours(staffedHours)} / {formatHours(requiredHours)}h
-            </span>
-          </div>
+          )}
+        </div>
+      ))}
+      {assignSlot}
+    </StationTile>
+  );
+}
+
+function Coverage({
+  staffedHours,
+  requiredHours
+}: {
+  staffedHours: number;
+  requiredHours: number;
+}) {
+  if (requiredHours <= 0) {
+    return (
+      <p className="text-xs tabular-nums text-muted-foreground">
+        {staffedHours > 0 ? (
+          <Trans>{formatHours(staffedHours)}h staffed</Trans>
         ) : (
-          <p className="text-xs tabular-nums text-muted-foreground">
-            {staffedHours > 0 ? (
-              <Trans>{formatHours(staffedHours)}h staffed</Trans>
-            ) : (
-              <Trans>Nobody staffed</Trans>
-            )}
-          </p>
+          <Trans>Nobody staffed</Trans>
         )}
+      </p>
+    );
+  }
+  const short = staffedHours < requiredHours;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn(
+            "h-full rounded-full",
+            short ? "bg-amber-500" : "bg-emerald-500"
+          )}
+          style={{
+            width: `${Math.min(1, staffedHours / requiredHours) * 100}%`
+          }}
+        />
       </div>
-      <div className="flex flex-1 flex-col gap-1 px-2 pb-2">
-        {items.map((item) => (
-          <div key={cardId(item)}>
-            {wrapCard(
-              item,
-              <div>
-                <PeopleCard
-                  item={item}
-                  editor={editor}
-                  isDisabled={isDisabled}
-                  actions={cardActions(item)}
-                  {...cardHandlers}
-                />
-              </div>
-            )}
-          </div>
-        ))}
-        {assignSlot}
-      </div>
-    </section>
+      <span
+        className={cn(
+          "text-xs tabular-nums",
+          short ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"
+        )}
+      >
+        {formatHours(staffedHours)} / {formatHours(requiredHours)}h
+      </span>
+    </div>
   );
 }

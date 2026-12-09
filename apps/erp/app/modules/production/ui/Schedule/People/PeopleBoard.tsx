@@ -30,6 +30,7 @@ import { EmployeeAvatar } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { path } from "~/utils/path";
+import { BoardSplit } from "./PeopleBoardLayout";
 import type {
   CardEditorContext,
   CardHandlers,
@@ -38,7 +39,7 @@ import type {
 import { cardId } from "./PeopleCard";
 import { PeopleHoursModal } from "./PeopleHoursModal";
 import type { PickerGroup } from "./PeoplePicker";
-import { PeoplePicker } from "./PeoplePicker";
+import { groupByFit, PeoplePicker } from "./PeoplePicker";
 import { PeoplePool } from "./PeoplePool";
 import type {
   PeopleAbsence,
@@ -53,7 +54,8 @@ import {
   ladderShiftHours,
   formatHours,
   ladderShiftTime,
-  UNASSIGNED
+  UNASSIGNED,
+  useAbilityFit
 } from "./peopleShared";
 import { PeopleStation } from "./PeopleStation";
 
@@ -252,56 +254,11 @@ const PeopleBoard = ({
     return map;
   }, [absences]);
 
-  // qualification = has an ability row ∧ not expired
-  const qualifiedAbilitiesByEmployee = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    const today = date;
-    for (const row of employeeAbilities) {
-      // Expiring today = not qualified today, as in the scheduler and MES.
-      if (row.expiresAt && row.expiresAt.slice(0, 10) <= today) continue;
-      const set = map.get(row.employeeId) ?? new Set<string>();
-      set.add(row.abilityId);
-      map.set(row.employeeId, set);
-    }
-    return map;
-  }, [employeeAbilities, date]);
-
-  const requiredByWorkCenter = useMemo(() => {
-    const map = new Map<string, { abilityId: string; abilityName: string }[]>();
-    for (const row of requiredAbilities) {
-      const list = map.get(row.workCenterId) ?? [];
-      if (!list.some((a) => a.abilityId === row.abilityId)) {
-        list.push({ abilityId: row.abilityId, abilityName: row.abilityName });
-      }
-      map.set(row.workCenterId, list);
-    }
-    return map;
-  }, [requiredAbilities]);
-
-  const missingAbilitiesFor = (employeeId: string, workCenterId: string) => {
-    const required = requiredByWorkCenter.get(workCenterId) ?? [];
-    if (required.length === 0) return [];
-    const qualified = qualifiedAbilitiesByEmployee.get(employeeId);
-    return required
-      .filter((a) => !qualified?.has(a.abilityId))
-      .map((a) => a.abilityName);
-  };
-
-  // only gated stations get a verdict — marking every open station "ok"
-  // would drown the stations where it matters
-  type Fit =
-    | { kind: "open" }
-    | { kind: "qualified" }
-    | { kind: "missing"; missing: string[] };
-  const fitFor = (employeeId: string, workCenterId: string): Fit => {
-    if ((requiredByWorkCenter.get(workCenterId) ?? []).length === 0) {
-      return { kind: "open" };
-    }
-    const missing = missingAbilitiesFor(employeeId, workCenterId);
-    return missing.length > 0
-      ? { kind: "missing", missing }
-      : { kind: "qualified" };
-  };
+  const { missingAbilitiesFor, fitFor } = useAbilityFit({
+    requiredAbilities,
+    employeeAbilities,
+    onDate: date
+  });
 
   const itemsByColumn = useMemo(() => {
     const map = new Map<string, PeopleCardItem[]>();
@@ -437,8 +394,7 @@ const PeopleBoard = ({
     assignmentsByEmployee,
     elsewhereByEmployee,
     absenceByEmployee,
-    requiredByWorkCenter,
-    qualifiedAbilitiesByEmployee,
+    missingAbilitiesFor,
     shiftHoursById,
     employeeShiftHours,
     defaultShiftHours,
@@ -492,20 +448,22 @@ const PeopleBoard = ({
       employeeId: item.employee.id,
       workCenterId
     });
-    toast.success(
-      t`Moved ${item.employee.name ?? ""} to ${stationNameOf(workCenterId)}`
-    );
+    const employee = item.employee.name ?? "";
+    const station = stationNameOf(workCenterId);
+    toast.success(t`Moved ${employee} to ${station}`);
   }
 
   // only this row — a split day keeps its other stations
   function unassign(item: PeopleCardItem) {
     if (!item.assignment) return;
+    // the confirmation, with Undo, comes from the answer
+    // (usePeopleBoardFeedback): it restores what the server removed
     submitIntent({
       intent: "unassign",
       id: item.assignment.id,
-      employeeId: item.employee.id
+      employeeId: item.employee.id,
+      employeeName: item.employee.name ?? ""
     });
-    toast.success(t`${item.employee.name ?? ""} is back in To assign`);
   }
 
   // a person still to place opens "Assign to…"; anyone already placed (or
@@ -529,111 +487,88 @@ const PeopleBoard = ({
       0
     );
 
-  // station -> people, best fit first. Built only for the open picker.
-  const peopleGroupsFor = (workCenterId: string): PickerGroup[] => {
-    type Option = PickerGroup["options"][number] & { sortKey: string };
-    const good: Option[] = [];
-    const warn: Option[] = [];
-    const gated = (requiredByWorkCenter.get(workCenterId) ?? []).length > 0;
-    for (const item of poolItems) {
-      if (!isPlaceable(item) && item.freeHours == null) continue;
-      if (item.isAbsent || item.bookedElsewhere) continue;
-      const missing = missingAbilitiesFor(item.employee.id, workCenterId);
-      const option = {
-        id: cardId(item),
-        label: item.employee.name ?? "",
-        keywords: item.abilities,
-        leading: (
-          <EmployeeAvatar
-            employeeId={item.employee.id}
-            withName={false}
-            size="xs"
-          />
-        ),
-        detail:
-          missing.length > 0
-            ? t`Needs ${missing.join(", ")}`
-            : item.abilities.join(" · ") || undefined,
-        sortKey: `${item.dayStartTime ?? "99"} ${item.employee.name ?? ""}`,
-        aside:
-          item.freeHours != null
-            ? t`${formatHours(item.freeHours)}h free`
-            : item.dayStartTime
-              ? formatTimeOfDay(item.dayStartTime, locale)
-              : undefined,
-        tone:
-          missing.length > 0
-            ? ("warn" as const)
-            : gated
-              ? ("good" as const)
-              : undefined
-      };
-      (missing.length > 0 ? warn : good).push(option);
+  const fitLabels = {
+    qualified: t`Qualified`,
+    open: t`Available`,
+    missing: t`Not qualified`,
+    needs: (missing: string[]) => {
+      const abilities = missing.join(", ");
+      return t`Needs ${abilities}`;
     }
-    // by shift start, then name — the shift you're staffing reads as a block
-    const byShift = (a: Option, b: Option) =>
-      a.sortKey.localeCompare(b.sortKey);
-    return [
-      {
-        heading: gated ? t`Qualified` : t`Available`,
-        options: good.sort(byShift)
-      },
-      { heading: t`Not qualified`, options: warn.sort(byShift) }
-    ];
   };
 
-  // person -> stations: qualified gated first, then open, then not qualified;
-  // within each, the biggest shortfall against required hours first
+  // station -> people still free today, by shift start then name, so the
+  // shift you're staffing reads as a block
+  const peopleGroupsFor = (workCenterId: string): PickerGroup[] =>
+    groupByFit(
+      poolItems
+        .filter((item) => !item.isAbsent && !item.bookedElsewhere)
+        .map((item) => {
+          const freeHours =
+            item.freeHours != null ? formatHours(item.freeHours) : null;
+          return {
+            fit: fitFor(item.employee.id, workCenterId),
+            option: {
+              id: cardId(item),
+              label: item.employee.name ?? "",
+              keywords: item.abilities,
+              sortKey: `${item.dayStartTime ?? "99"} ${item.employee.name ?? ""}`,
+              leading: (
+                <EmployeeAvatar
+                  employeeId={item.employee.id}
+                  withName={false}
+                  size="xs"
+                />
+              ),
+              detail: item.abilities.join(" · ") || undefined,
+              aside:
+                freeHours != null
+                  ? t`${freeHours}h free`
+                  : item.dayStartTime
+                    ? formatTimeOfDay(item.dayStartTime, locale)
+                    : undefined
+            }
+          };
+        }),
+      fitLabels,
+      (a, b) => a.sortKey.localeCompare(b.sortKey)
+    );
+
+  // person -> stations, the biggest shortfall against required hours first
   const stationGroupsFor = (
     item: PeopleCardItem,
     exclude: Set<string> = new Set()
-  ): PickerGroup[] => {
-    const qualified: (PickerGroup["options"][number] & { gap: number })[] = [];
-    const open: typeof qualified = [];
-    const warn: typeof qualified = [];
-    for (const workCenter of workCenters) {
-      if (exclude.has(workCenter.id)) continue;
-      const fit = fitFor(item.employee.id, workCenter.id);
-      const required = requiredHoursByWorkCenter[workCenter.id] ?? 0;
-      const staffed = staffedHoursAt(workCenter.id);
-      const option = {
-        id: workCenter.id,
-        label: workCenter.name,
-        gap: required - staffed,
-        aside:
-          required > 0
-            ? `${formatHours(staffed)} / ${formatHours(required)}h`
-            : undefined,
-        detail:
-          fit.kind === "missing"
-            ? t`Needs ${fit.missing.join(", ")}`
-            : required > staffed
-              ? t`Short ${formatHours(required - staffed)}h`
-              : staffed > 0
-                ? t`${formatHours(staffed)}h staffed`
-                : t`Nobody yet`,
-        tone:
-          fit.kind === "missing"
-            ? ("warn" as const)
-            : fit.kind === "qualified"
-              ? ("good" as const)
-              : undefined
-      };
-      (fit.kind === "missing"
-        ? warn
-        : fit.kind === "qualified"
-          ? qualified
-          : open
-      ).push(option);
-    }
-    const byNeed = (a: { gap: number; label: string }, b: typeof a) =>
-      b.gap - a.gap || a.label.localeCompare(b.label);
-    return [
-      { heading: t`Qualified`, options: qualified.sort(byNeed) },
-      { heading: t`Stations`, options: open.sort(byNeed) },
-      { heading: t`Not qualified`, options: warn.sort(byNeed) }
-    ];
-  };
+  ): PickerGroup[] =>
+    groupByFit(
+      workCenters
+        .filter((workCenter) => !exclude.has(workCenter.id))
+        .map((workCenter) => {
+          const required = requiredHoursByWorkCenter[workCenter.id] ?? 0;
+          const staffed = staffedHoursAt(workCenter.id);
+          const shortBy = formatHours(required - staffed);
+          const staffedHours = formatHours(staffed);
+          return {
+            fit: fitFor(item.employee.id, workCenter.id),
+            option: {
+              id: workCenter.id,
+              label: workCenter.name,
+              gap: required - staffed,
+              aside:
+                required > 0
+                  ? `${formatHours(staffed)} / ${formatHours(required)}h`
+                  : undefined,
+              detail:
+                required > staffed
+                  ? t`Short ${shortBy}h`
+                  : staffed > 0
+                    ? t`${staffedHours}h staffed`
+                    : t`Nobody yet`
+            }
+          };
+        }),
+      { ...fitLabels, open: t`Stations` },
+      (a, b) => b.gap - a.gap || a.label.localeCompare(b.label)
+    );
 
   const closePicker = (open: boolean) => {
     if (!open) setPicker(null);
@@ -642,19 +577,19 @@ const PeopleBoard = ({
   const wrapPoolCard = (item: PeopleCardItem, card: ReactNode) => {
     const key = cardId(item);
     if (picker?.kind !== "person" || picker.key !== key) return card;
+    const employee = item.employee.name ?? "";
     return (
       <PeoplePicker
         open
         onOpenChange={closePicker}
         anchor={card}
         side="right"
-        placeholder={t`Assign ${item.employee.name ?? ""} to…`}
+        placeholder={t`Assign ${employee} to…`}
         groups={stationGroupsFor(item)}
         onSelect={(workCenterId) => {
           assignFromPool(item, workCenterId);
-          toast.success(
-            t`Assigned ${item.employee.name ?? ""} to ${stationNameOf(workCenterId)}`
-          );
+          const station = stationNameOf(workCenterId);
+          toast.success(t`Assigned ${employee} to ${station}`);
         }}
         footer={{
           label: t`Edit hours or split the day…`,
@@ -708,12 +643,13 @@ const PeopleBoard = ({
 
   const wrapStationCard = (item: PeopleCardItem, card: ReactNode) => {
     if (picker?.kind !== "move" || picker.key !== cardId(item)) return card;
+    const employee = item.employee.name ?? "";
     return (
       <PeoplePicker
         open
         onOpenChange={closePicker}
         anchor={card}
-        placeholder={t`Move ${item.employee.name ?? ""} to…`}
+        placeholder={t`Move ${employee} to…`}
         // their own stations aren't a move
         groups={stationGroupsFor(
           item,
@@ -785,37 +721,35 @@ const PeopleBoard = ({
 
   return (
     <>
-      <div className="flex h-full w-full overflow-hidden max-md:flex-col">
-        <PeoplePool
-          items={itemsByColumn.get(UNASSIGNED) ?? []}
-          isDisabled={isDisabled}
-          editor={editor}
-          cardHandlers={cardHandlers}
-          wrapCard={wrapPoolCard}
-        />
-        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start gap-3 p-3">
-            {workCenters.map((workCenter) => (
-              <PeopleStation
-                key={workCenter.id}
-                id={workCenter.id}
-                name={workCenter.name}
-                requiredHours={requiredHoursByWorkCenter[workCenter.id] ?? 0}
-                items={itemsByColumn.get(workCenter.id) ?? []}
-                isDisabled={isDisabled}
-                editor={editor}
-                cardHandlers={cardHandlers}
-                cardActions={cardActionsFor}
-                wrapCard={wrapStationCard}
-                assignSlot={assignSlotFor(
-                  workCenter.id,
-                  (itemsByColumn.get(workCenter.id) ?? []).length === 0
-                )}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
+      <BoardSplit
+        roster={
+          <PeoplePool
+            items={itemsByColumn.get(UNASSIGNED) ?? []}
+            isDisabled={isDisabled}
+            editor={editor}
+            cardHandlers={cardHandlers}
+            wrapCard={wrapPoolCard}
+          />
+        }
+      >
+        {workCenters.map((workCenter) => (
+          <PeopleStation
+            key={workCenter.id}
+            name={workCenter.name}
+            requiredHours={requiredHoursByWorkCenter[workCenter.id] ?? 0}
+            items={itemsByColumn.get(workCenter.id) ?? []}
+            isDisabled={isDisabled}
+            editor={editor}
+            cardHandlers={cardHandlers}
+            cardActions={cardActionsFor}
+            wrapCard={wrapStationCard}
+            assignSlot={assignSlotFor(
+              workCenter.id,
+              (itemsByColumn.get(workCenter.id) ?? []).length === 0
+            )}
+          />
+        ))}
+      </BoardSplit>
 
       {editorItem && (
         <PeopleHoursModal

@@ -537,10 +537,6 @@ msgstr "{0} 张发票已在您的上一个系统中开票，不会再次起草"
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} 是 {1}，不是草稿或已计划"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "{0} is back in To assign"
-msgstr ""
-
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} 已关闭。其时间无法更改。"
@@ -834,28 +830,15 @@ msgstr "{0}/{1} 已查看"
 msgid "{0}/h"
 msgstr "{0}/小时"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}天"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}天提前"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0} 天在其他地方"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}天延迟"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}天假"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 空闲"
@@ -1066,8 +1049,14 @@ msgstr "{days}天"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr ""
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "距 {due} 还有 {daysLeft, plural, one {# 天} other {# 天}}"
+
+msgid "{daysOff}d off"
+msgstr ""
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}将其发布到您的分类账，因此Carbon不会推送它。您保存的选择将被保留，以防情况发生变化。"
@@ -1118,6 +1107,9 @@ msgstr "{fieldLabel} 十六进制值"
 msgid "{foundHere} found here"
 msgstr "在此找到 {foundHere}"
 
+msgid "{freeHours}h free"
+msgstr ""
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1133,6 +1125,9 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# 组} other {# 组}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr ""
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {还有 # 条记录。} other {还有 # 条记录。}}"
@@ -1262,11 +1257,17 @@ msgstr "{name} 在 {day}"
 msgid "{name} path"
 msgstr "{name}路径"
 
+msgid "{name} removed for the week"
+msgstr ""
+
 msgid "{name} replaced"
 msgstr "{name} 已替换"
 
 msgid "{name} returns!"
 msgstr "{name}回来了！"
+
+msgid "{name} unassigned"
+msgstr ""
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1354,6 +1355,9 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期间} other {期间}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -1429,6 +1433,9 @@ msgstr "{serialLabel} 在 Carbon 中无记录的零件。请改用该物料的�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
+
+msgid "{staffedHours}h staffed"
+msgstr ""
 
 msgid "{stale} changed since the page loaded"
 msgstr "自加载页面以来已更改 {stale}"
@@ -5417,8 +5424,10 @@ msgstr "某一日期的资产、负债和所有者权益"
 msgid "Assign"
 msgstr ""
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Assign {0} to…"
+msgid "Assign {employee} to…"
+msgstr ""
+
+msgid "Assign {name}'s week to…"
 msgstr ""
 
 msgid "Assign a Batch"
@@ -5426,6 +5435,9 @@ msgstr "分配生产批次"
 
 msgid "Assign Batch"
 msgstr "分配生产批次"
+
+msgid "Assign for the week"
+msgstr ""
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "将未被加载工序认领的机器工时分配给正确的工单，或将其放弃。"
@@ -5448,13 +5460,11 @@ msgstr "分配给我"
 msgid "Assigned"
 msgstr "已分配"
 
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Assigned {0} to {1}"
-msgstr ""
-
 msgid "Assigned {changed} planning actions"
 msgstr "已分配 {changed} 个计划操作"
+
+msgid "Assigned {employee} to {station}"
+msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "分配了1个计划操作"
@@ -5708,6 +5718,9 @@ msgstr "可用的操作（点击添加）"
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "在{0}之后可用"
+
+msgid "Available all week"
+msgstr ""
 
 msgid "Available hours"
 msgstr "可用小时数"
@@ -10281,6 +10294,9 @@ msgstr "天数"
 msgid "Days After Entry"
 msgstr "输入后的天数"
 
+msgid "Days at this station this week"
+msgstr ""
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "在租赁的通知或结束日期前多少天提醒其负责人。"
 
@@ -10295,6 +10311,9 @@ msgstr "从订购零件到库存可用的天数；计划偏移按此向后推移
 
 msgid "Days Off"
 msgstr "休息日"
+
+msgid "Days off this week"
+msgstr ""
 
 msgid "Days Past Due"
 msgstr "逾期天数"
@@ -19386,12 +19405,11 @@ msgstr "移动"
 msgid "Move {0}"
 msgstr "移动 {0}"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Move {0} to…"
-msgstr ""
-
 msgid "Move {accountName}"
 msgstr "移动 {accountName}"
+
+msgid "Move {employee} to…"
+msgstr ""
 
 msgid "Move {itemName} down"
 msgstr "将{itemName}下移"
@@ -19404,6 +19422,9 @@ msgstr "将{itemName}上移"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "在{listLabel}中将{itemName}上移"
+
+msgid "Move {name}'s week to…"
+msgstr ""
 
 msgid "Move back to Planned"
 msgstr "退回至已计划"
@@ -19463,21 +19484,22 @@ msgstr "移动至…"
 msgid "Move up"
 msgstr "上移"
 
+msgid "Move week to…"
+msgstr ""
+
 msgid "Moved"
 msgstr "已移动"
-
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Moved {0} to {1}"
-msgstr ""
 
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "已将 {0} 移至 {1} 存储桶"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "将 {employeeName} 的周移至 {targetName}"
+msgid "Moved {employee} to {station}"
+msgstr ""
+
+msgid "Moved {employee}'s week to {station}"
+msgstr ""
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "已将{itemName}移至位置{newPosition}"
@@ -19635,9 +19657,7 @@ msgstr "需要的是排程在该工作站该天安排的换型和人工小时数
 msgid "Needed when the date is before the entry window"
 msgstr "当日期在输入窗口之前时需要"
 
-#. placeholder {0}: fit.missing.join(", ")
-#. placeholder {0}: missing.join(", ")
-msgid "Needs {0}"
+msgid "Needs {abilities}"
 msgstr ""
 
 msgid "Needs a Business or Partner plan."
@@ -20909,14 +20929,8 @@ msgstr "没有备注"
 msgid "No notes were given."
 msgstr "未提供备注。"
 
-msgid "No one assigned"
-msgstr "没有人员配备"
-
 msgid "No one matches"
 msgstr ""
-
-msgid "No one to assign"
-msgstr "没有人员可分配"
 
 msgid "No open change requests"
 msgstr "没有未结的变更请求"
@@ -21461,6 +21475,9 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
 msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody this week"
 msgstr ""
 
 msgid "Nobody yet"
@@ -23180,6 +23197,9 @@ msgstr "部分已退回"
 msgid "Partly assigned"
 msgstr ""
 
+msgid "Partly booked in other departments"
+msgstr ""
+
 msgid "Partly Recognized"
 msgstr "部分已确认"
 
@@ -23453,9 +23473,6 @@ msgstr "待处理付款，未过账"
 
 msgid "People"
 msgstr "人员"
-
-msgid "People to assign"
-msgstr ""
 
 msgid "Per"
 msgstr "每"
@@ -26290,6 +26307,9 @@ msgstr "移除筛选{filterName}: {valueLabel}"
 
 msgid "Remove Filters"
 msgstr "移除筛选"
+
+msgid "Remove for the week"
+msgstr ""
 
 msgid "Remove from batch"
 msgstr "从批次中移除"
@@ -29580,8 +29600,7 @@ msgstr "缺货"
 msgid "short {0}"
 msgstr "短缺 {0}"
 
-#. placeholder {0}: formatHours(required - staffed)
-msgid "Short {0}h"
+msgid "Short {shortBy}h"
 msgstr ""
 
 msgid "Short Description"
@@ -29975,6 +29994,9 @@ msgstr "解决方案工程师"
 
 msgid "Some balances have no Carbon account"
 msgstr "某些余额没有 Carbon 账户"
+
+msgid "Some days off"
+msgstr ""
 
 msgid "Some inputs have another unit and are left out"
 msgstr "某些输入具有另一个单位并被排除"
@@ -34909,6 +34931,9 @@ msgstr "仍待支付的未折现支付额，按会计年度列示，扣除剩余
 
 msgid "Undo"
 msgstr "撤销"
+
+msgid "Undone"
+msgstr ""
 
 msgid "Unfirm"
 msgstr "取消确认"

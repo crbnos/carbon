@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { LuStickyNote, LuTriangleAlert } from "react-icons/lu";
-import { EmployeeAvatar } from "~/components";
+import { LuTriangleAlert } from "react-icons/lu";
+import { PersonRow } from "./PeopleBoardLayout";
 import { PeoplePill } from "./PeopleChip";
 import type { PeopleAssignment, PeopleEmployee } from "./peopleShared";
 
@@ -116,87 +116,52 @@ export function PeopleCard({
     .join(" · ");
 
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a tap anywhere on the card opens it; the name button is the keyboard/AT control
-    <div
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest("a, button, [role=menuitem]"))
-          return;
-        if (canOpen) onOpen(item);
-      }}
-      className={cn(
-        "group flex min-h-11 items-center gap-2 rounded-lg border bg-card px-2 py-1 transition-colors",
-        canOpen && "cursor-pointer hover:bg-accent/50",
-        (item.isAbsent || item.bookedElsewhere) && "opacity-60"
-      )}
-    >
-      <div className="flex-shrink-0">
-        <EmployeeAvatar
-          employeeId={item.employee.id}
-          withName={false}
-          size="xs"
-        />
-      </div>
-      <div className="min-w-0 flex-1 leading-tight">
-        {canOpen ? (
-          <button
-            type="button"
-            className="block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => onOpen(item)}
-          >
-            {item.employee.name}
-          </button>
-        ) : (
-          <p className="truncate text-sm font-medium">{item.employee.name}</p>
-        )}
-        {(detail || item.note) && (
-          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-            {item.note && (
-              <LuStickyNote
-                className="h-3 w-3 flex-shrink-0"
-                aria-label={item.note}
-              />
-            )}
-            <span className="truncate tabular-nums">{detail || item.note}</span>
-          </p>
-        )}
-      </div>
-      <div className="flex flex-shrink-0 items-center gap-1">
-        {item.missingAbilities.length > 0 && !item.isAbsent && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="text-amber-500">
-                <LuTriangleAlert />
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t`Missing:`} {item.missingAbilities.join(", ")}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {item.freeHours != null && !item.isAbsent && (
-          <PeoplePill tone="emerald" tooltip={t`Hours not yet assigned`}>
-            <Trans>{item.freeHours}h free</Trans>
-          </PeoplePill>
-        )}
-        {/* a full shift is the norm — only a partial station is worth a pill */}
-        {item.assignment &&
-          item.displayHours != null &&
-          !item.isAbsent &&
-          (isSplit || item.displayHours !== item.baseHours) && (
-            <PeoplePill tone="blue" tooltip={t`Hours at this station`}>
-              {item.displayHours}h
+    <PersonRow
+      employeeId={item.employee.id}
+      name={item.employee.name}
+      detail={detail}
+      note={item.note}
+      muted={item.isAbsent || item.bookedElsewhere}
+      onOpen={canOpen ? () => onOpen(item) : undefined}
+      trailing={
+        <>
+          {item.missingAbilities.length > 0 && !item.isAbsent && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-amber-500">
+                  <LuTriangleAlert />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                {t`Missing:`} {item.missingAbilities.join(", ")}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {item.freeHours != null && !item.isAbsent && (
+            <PeoplePill tone="emerald" tooltip={t`Hours not yet assigned`}>
+              <Trans>{item.freeHours}h free</Trans>
             </PeoplePill>
           )}
-        {item.overtimeHours > 0 && !item.isAbsent && (
-          <PeoplePill
-            tone="amber"
-            tooltip={t`Authorized overtime on top of the shift`}
-          >
-            +{item.overtimeHours}h
-          </PeoplePill>
-        )}
-        {actions}
-      </div>
-    </div>
+          {/* a full shift is the norm — only a partial station gets a pill */}
+          {item.assignment &&
+            item.displayHours != null &&
+            !item.isAbsent &&
+            (isSplit || item.displayHours !== item.baseHours) && (
+              <PeoplePill tone="blue" tooltip={t`Hours at this station`}>
+                {item.displayHours}h
+              </PeoplePill>
+            )}
+          {item.overtimeHours > 0 && !item.isAbsent && (
+            <PeoplePill
+              tone="amber"
+              tooltip={t`Authorized overtime on top of the shift`}
+            >
+              +{item.overtimeHours}h
+            </PeoplePill>
+          )}
+          {actions}
+        </>
+      }
+    />
   );
 }

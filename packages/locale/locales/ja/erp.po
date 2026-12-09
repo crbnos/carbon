@@ -537,10 +537,6 @@ msgstr "{0}件の請求書は前のシステムで請求済みであり、再度
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0}は{1}です。下書きまたは計画済ではありません"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "{0} is back in To assign"
-msgstr ""
-
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}はクローズ済です。その時間は変更できません。"
@@ -834,28 +830,15 @@ msgstr "{0}/{1}表示"
 msgid "{0}/h"
 msgstr "{0}/時間"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}日"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}日早い"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0} 日間（他所）"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}日遅い"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}日休み"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 余裕あり"
@@ -1066,8 +1049,14 @@ msgstr "{days}日"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr ""
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# 日} other {# 日}} {due} まで"
+
+msgid "{daysOff}d off"
+msgstr ""
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}がこれをあなたの台帳に転記するため、Carbonはそれをプッシュしません。変更があった場合に備えて、保存された選択肢は保持されます。"
@@ -1118,6 +1107,9 @@ msgstr "{fieldLabel} の16進値"
 msgid "{foundHere} found here"
 msgstr "{foundHere} がここで見つかりました"
 
+msgid "{freeHours}h free"
+msgstr ""
+
 msgid "{from} – {to}"
 msgstr "{from}–{to}"
 
@@ -1133,6 +1125,9 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# グループ} other {# グループ}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr ""
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {他に # 件のレコード} other {他に # 件のレコード}}"
@@ -1262,11 +1257,17 @@ msgstr "{name}（{day}）"
 msgid "{name} path"
 msgstr "{name}パス"
 
+msgid "{name} removed for the week"
+msgstr ""
+
 msgid "{name} replaced"
 msgstr "{name} は交換されました"
 
 msgid "{name} returns!"
 msgstr "{name}が戻ってきました！"
+
+msgid "{name} unassigned"
+msgstr ""
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1354,6 +1355,9 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期間} other {期間}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -1429,6 +1433,9 @@ msgstr "{serialLabel} にはCarbonに記録されたコンポーネントがあ�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {スキップ済みの行 # 件} other {スキップ済みの行 # 件}}"
+
+msgid "{staffedHours}h staffed"
+msgstr ""
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} はページが読み込まれてから変更されました"
@@ -5417,8 +5424,10 @@ msgstr "特定の日付時点での資産、負債および純資産"
 msgid "Assign"
 msgstr ""
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Assign {0} to…"
+msgid "Assign {employee} to…"
+msgstr ""
+
+msgid "Assign {name}'s week to…"
 msgstr ""
 
 msgid "Assign a Batch"
@@ -5426,6 +5435,9 @@ msgstr "バッチを割り当て"
 
 msgid "Assign Batch"
 msgstr "バッチを割り当て"
+
+msgid "Assign for the week"
+msgstr ""
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "読み込まれた工程に割り当てられていない機械加工時間を正しい製造指図に割り当てるか、却下してください。"
@@ -5448,13 +5460,11 @@ msgstr "自分に割り当てる"
 msgid "Assigned"
 msgstr "割り当て済み"
 
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Assigned {0} to {1}"
-msgstr ""
-
 msgid "Assigned {changed} planning actions"
 msgstr "計画アクション{changed}件を割当済としました"
+
+msgid "Assigned {employee} to {station}"
+msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "1 計画処理を割当済"
@@ -5708,6 +5718,9 @@ msgstr "利用可能なアクション（クリックして追加）"
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "{0}の後に利用可能"
+
+msgid "Available all week"
+msgstr ""
 
 msgid "Available hours"
 msgstr "利用可能時間"
@@ -10281,6 +10294,9 @@ msgstr "日数"
 msgid "Days After Entry"
 msgstr "エントリー後の日数"
 
+msgid "Days at this station this week"
+msgstr ""
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "リースの通知または終了日の何日前に責任者に通知するか。"
 
@@ -10295,6 +10311,9 @@ msgstr "部品を注文してから利用可能になるまでの日数。計画
 
 msgid "Days Off"
 msgstr "休日"
+
+msgid "Days off this week"
+msgstr ""
 
 msgid "Days Past Due"
 msgstr "延滞日数"
@@ -19386,12 +19405,11 @@ msgstr "移動"
 msgid "Move {0}"
 msgstr "移動 {0}"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Move {0} to…"
-msgstr ""
-
 msgid "Move {accountName}"
 msgstr "{accountName} を移動"
+
+msgid "Move {employee} to…"
+msgstr ""
 
 msgid "Move {itemName} down"
 msgstr "{itemName}を下に移動"
@@ -19404,6 +19422,9 @@ msgstr "{itemName}を上に移動"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}内で{itemName}を上に移動"
+
+msgid "Move {name}'s week to…"
+msgstr ""
 
 msgid "Move back to Planned"
 msgstr "計画済に戻す"
@@ -19463,21 +19484,22 @@ msgstr "移動先…"
 msgid "Move up"
 msgstr "上に移動"
 
+msgid "Move week to…"
+msgstr ""
+
 msgid "Moved"
 msgstr "移動済み"
-
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Moved {0} to {1}"
-msgstr ""
 
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0}を{1}バケットに移動しました"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "{employeeName}の週を{targetName}に移動しました"
+msgid "Moved {employee} to {station}"
+msgstr ""
+
+msgid "Moved {employee}'s week to {station}"
+msgstr ""
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName}を位置{newPosition}に移動しました"
@@ -19635,9 +19657,7 @@ msgstr "必要なのは、その日にステーションでスケジュールに
 msgid "Needed when the date is before the entry window"
 msgstr "日付が入力ウィンドウより前の場合に必要"
 
-#. placeholder {0}: fit.missing.join(", ")
-#. placeholder {0}: missing.join(", ")
-msgid "Needs {0}"
+msgid "Needs {abilities}"
 msgstr ""
 
 msgid "Needs a Business or Partner plan."
@@ -20909,14 +20929,8 @@ msgstr "メモなし"
 msgid "No notes were given."
 msgstr "メモが提供されていません。"
 
-msgid "No one assigned"
-msgstr "クルーなし"
-
 msgid "No one matches"
 msgstr ""
-
-msgid "No one to assign"
-msgstr "割り当てる人がいません"
 
 msgid "No open change requests"
 msgstr "オープン変更要求がありません"
@@ -21461,6 +21475,9 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "適格者がいません。プロセスのスキルに誰かを追加してください。"
 
 msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody this week"
 msgstr ""
 
 msgid "Nobody yet"
@@ -23180,6 +23197,9 @@ msgstr "一部返却"
 msgid "Partly assigned"
 msgstr ""
 
+msgid "Partly booked in other departments"
+msgstr ""
+
 msgid "Partly Recognized"
 msgstr "部分認識済"
 
@@ -23453,9 +23473,6 @@ msgstr "待機中の支払（未転記）"
 
 msgid "People"
 msgstr "人員"
-
-msgid "People to assign"
-msgstr ""
 
 msgid "Per"
 msgstr "あたり"
@@ -26290,6 +26307,9 @@ msgstr "フィルター{filterName}を削除: {valueLabel}"
 
 msgid "Remove Filters"
 msgstr "絞り込みを除去"
+
+msgid "Remove for the week"
+msgstr ""
 
 msgid "Remove from batch"
 msgstr "バッチから削除"
@@ -29580,8 +29600,7 @@ msgstr "不足"
 msgid "short {0}"
 msgstr "不足 {0}"
 
-#. placeholder {0}: formatHours(required - staffed)
-msgid "Short {0}h"
+msgid "Short {shortBy}h"
 msgstr ""
 
 msgid "Short Description"
@@ -29975,6 +29994,9 @@ msgstr "ソリューションズエンジニア"
 
 msgid "Some balances have no Carbon account"
 msgstr "いくつかの残高にはCarbonアカウントがありません"
+
+msgid "Some days off"
+msgstr ""
 
 msgid "Some inputs have another unit and are left out"
 msgstr "一部の入力は別の単位を持っており、除外されています"
@@ -34909,6 +34931,9 @@ msgstr "今後の割引前支払額（会計年度ごと）から、残りの月
 
 msgid "Undo"
 msgstr "元に戻す"
+
+msgid "Undone"
+msgstr ""
 
 msgid "Unfirm"
 msgstr "確定解除"

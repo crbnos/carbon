@@ -9,6 +9,70 @@
  * the same person.
  */
 
+import { useMemo } from "react";
+
+/** How a person fits a station's gated abilities. */
+export type AbilityFit =
+  | { kind: "open" }
+  | { kind: "qualified" }
+  | { kind: "missing"; missing: string[] };
+
+/**
+ * Qualification for the pickers' ranking — advisory, the server decides what
+ * an assignment allows. Qualified = an ability row not expiring by `onDate`
+ * (expiring that day = not qualified, as in the scheduler and MES). Only
+ * gated stations get a verdict; an open station is `open`.
+ */
+export function useAbilityFit({
+  requiredAbilities,
+  employeeAbilities,
+  onDate
+}: {
+  requiredAbilities: {
+    workCenterId: string;
+    abilityId: string;
+    abilityName: string;
+  }[];
+  employeeAbilities: {
+    employeeId: string;
+    abilityId: string;
+    expiresAt: string | null;
+  }[];
+  onDate: string;
+}) {
+  return useMemo(() => {
+    const qualified = new Map<string, Set<string>>();
+    for (const row of employeeAbilities) {
+      if (row.expiresAt && row.expiresAt.slice(0, 10) <= onDate) continue;
+      const set = qualified.get(row.employeeId) ?? new Set<string>();
+      set.add(row.abilityId);
+      qualified.set(row.employeeId, set);
+    }
+    const required = new Map<string, Map<string, string>>();
+    for (const row of requiredAbilities) {
+      const byId = required.get(row.workCenterId) ?? new Map<string, string>();
+      byId.set(row.abilityId, row.abilityName);
+      required.set(row.workCenterId, byId);
+    }
+    const missingAbilitiesFor = (employeeId: string, workCenterId: string) => {
+      const gates = required.get(workCenterId);
+      if (!gates) return [];
+      const has = qualified.get(employeeId);
+      return [...gates]
+        .filter(([abilityId]) => !has?.has(abilityId))
+        .map(([, name]) => name);
+    };
+    const fitFor = (employeeId: string, workCenterId: string): AbilityFit => {
+      if (!required.has(workCenterId)) return { kind: "open" };
+      const missing = missingAbilitiesFor(employeeId, workCenterId);
+      return missing.length > 0
+        ? { kind: "missing", missing }
+        : { kind: "qualified" };
+    };
+    return { missingAbilitiesFor, fitFor };
+  }, [requiredAbilities, employeeAbilities, onDate]);
+}
+
 /** Inputs of the shift-hours ladder, as the people loader ships them. */
 export type ShiftHoursLadder = {
   shiftHoursById: Record<string, number>;

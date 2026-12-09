@@ -537,10 +537,6 @@ msgstr "{0} चालान आपकी पिछली प्रणाली �
 msgid "{0} is {1}, not Draft or Planned"
 msgstr "{0} {1} है, ड्राफ्ट या योजनाबद्ध नहीं है"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "{0} is back in To assign"
-msgstr ""
-
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} बंद है। इसका समय परिवर्तित नहीं हो सकता।"
@@ -834,28 +830,15 @@ msgstr "{0}/{1} देखा गया"
 msgid "{0}/h"
 msgstr "{0}/घंटा"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}द"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}d जल्दी"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}d कहीं और"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}d देर से"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}द बंद"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: formatHours(item.freeHours)
 #. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}घंटे मुक्त"
@@ -1066,8 +1049,14 @@ msgstr "{days}d"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr ""
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# दिन} other {# दिन}} तक {due}"
+
+msgid "{daysOff}d off"
+msgstr ""
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} यह आपके लेजर में पोस्ट करता है, इसलिए Carbon इसे पुश नहीं करता है। आपकी सहेजी गई पसंद को इस बात के मामले में रखा जाता है कि यह बदल जाए।"
@@ -1118,6 +1107,9 @@ msgstr "{fieldLabel} हेक्स मान"
 msgid "{foundHere} found here"
 msgstr "{foundHere} यहाँ पाया गया"
 
+msgid "{freeHours}h free"
+msgstr ""
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1133,6 +1125,9 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# समूह} other {# समूह}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr ""
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {और # अधिक रिकॉर्ड।} other {और # अधिक रिकॉर्ड।}}"
@@ -1262,11 +1257,17 @@ msgstr "{name} {day} को"
 msgid "{name} path"
 msgstr "{name} मार्ग"
 
+msgid "{name} removed for the week"
+msgstr ""
+
 msgid "{name} replaced"
 msgstr "{name} प्रतिस्थापित किया गया"
 
 msgid "{name} returns!"
 msgstr "{name} वापस आया!"
+
+msgid "{name} unassigned"
+msgstr ""
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1354,6 +1355,9 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {अवधि} other {अवधियाँ}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr ""
+
 msgid "{position} of {total}"
 msgstr "{position} में से {total}"
 
@@ -1429,6 +1433,9 @@ msgstr "{serialLabel} के पास Carbon में दर्ज किए �
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# पंक्ति छोड़ी गई} other {# पंक्तियाँ छोड़ी गईं}}"
+
+msgid "{staffedHours}h staffed"
+msgstr ""
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} पृष्ठ लोड होने के बाद से बदल गया"
@@ -5417,8 +5424,10 @@ msgstr "एक तारीख तक संपत्ति, देनदार�
 msgid "Assign"
 msgstr ""
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Assign {0} to…"
+msgid "Assign {employee} to…"
+msgstr ""
+
+msgid "Assign {name}'s week to…"
 msgstr ""
 
 msgid "Assign a Batch"
@@ -5426,6 +5435,9 @@ msgstr "एक बैच असाइन करें"
 
 msgid "Assign Batch"
 msgstr "बैच असाइन करें"
+
+msgid "Assign for the week"
+msgstr ""
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "असाइन करें मशीन रन समय जो किसी लोड किए गए ऑपरेशन ने क्लेम नहीं किया, सही जॉब को, या इसे खारिज करें।"
@@ -5448,13 +5460,11 @@ msgstr "मुझे असाइन करें"
 msgid "Assigned"
 msgstr "नियुक्त"
 
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Assigned {0} to {1}"
-msgstr ""
-
 msgid "Assigned {changed} planning actions"
 msgstr "असाइन की गई {changed} योजना क्रियाएं"
+
+msgid "Assigned {employee} to {station}"
+msgstr ""
 
 msgid "Assigned 1 planning action"
 msgstr "1 योजना कार्रवाई को असाइन किया गया"
@@ -5708,6 +5718,9 @@ msgstr "उपलब्ध कार्य (जोड़ने के लिए 
 #. placeholder {0}: port.label
 msgid "Available after {0}"
 msgstr "{0} के बाद उपलब्ध"
+
+msgid "Available all week"
+msgstr ""
 
 msgid "Available hours"
 msgstr "उपलब्ध घंटे"
@@ -10281,6 +10294,9 @@ msgstr "दिन"
 msgid "Days After Entry"
 msgstr "प्रविष्टि के बाद दिन"
 
+msgid "Days at this station this week"
+msgstr ""
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "लीज की सूचना या समाप्ति तारीख से पहले के दिन जब इसके स्वामी को याद दिलाया जाता है।"
 
@@ -10295,6 +10311,9 @@ msgstr "किसी हिस्से को ऑर्डर करने स�
 
 msgid "Days Off"
 msgstr "दिन बंद"
+
+msgid "Days off this week"
+msgstr ""
 
 msgid "Days Past Due"
 msgstr "देय तिथि से बीते दिन"
@@ -19386,12 +19405,11 @@ msgstr "स्थानांतरित करें"
 msgid "Move {0}"
 msgstr "स्थानांतरित करें {0}"
 
-#. placeholder {0}: item.employee.name ?? ""
-msgid "Move {0} to…"
-msgstr ""
-
 msgid "Move {accountName}"
 msgstr "{accountName} को स्थानांतरित करें"
+
+msgid "Move {employee} to…"
+msgstr ""
 
 msgid "Move {itemName} down"
 msgstr "{itemName} को नीचे ले जाएँ"
@@ -19404,6 +19422,9 @@ msgstr "{itemName} को ऊपर ले जाएँ"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel} में {itemName} को ऊपर ले जाएँ"
+
+msgid "Move {name}'s week to…"
+msgstr ""
 
 msgid "Move back to Planned"
 msgstr "योजनाबद्ध पर वापस ले जाएँ"
@@ -19463,21 +19484,22 @@ msgstr "में स्थानांतरित करें…"
 msgid "Move up"
 msgstr "ऊपर ले जाएँ"
 
+msgid "Move week to…"
+msgstr ""
+
 msgid "Moved"
 msgstr "स्थानांतरित किया गया"
-
-#. placeholder {0}: item.employee.name ?? ""
-#. placeholder {1}: stationNameOf(workCenterId)
-msgid "Moved {0} to {1}"
-msgstr ""
 
 #. placeholder {0}: file.name
 #. placeholder {1}: targetBucket === "parts" ? "Parts" : "Opportunity"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0} को {1} बकेट में स्थानांतरित किया गया"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "{employeeName} के सप्ताह को {targetName} में स्थानांतरित किया"
+msgid "Moved {employee} to {station}"
+msgstr ""
+
+msgid "Moved {employee}'s week to {station}"
+msgstr ""
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} को स्थिति {newPosition} पर ले जाया गया"
@@ -19635,9 +19657,7 @@ msgstr "आवश्यक है कि शेड्यूल उस दिन 
 msgid "Needed when the date is before the entry window"
 msgstr "आवश्यक जब तारीख प्रविष्टि विंडो से पहले हो"
 
-#. placeholder {0}: fit.missing.join(", ")
-#. placeholder {0}: missing.join(", ")
-msgid "Needs {0}"
+msgid "Needs {abilities}"
 msgstr ""
 
 msgid "Needs a Business or Partner plan."
@@ -20909,14 +20929,8 @@ msgstr "कोई नोट नहीं"
 msgid "No notes were given."
 msgstr "कोई नोट नहीं दिया गया था।"
 
-msgid "No one assigned"
-msgstr "कोई क्रू नहीं"
-
 msgid "No one matches"
 msgstr ""
-
-msgid "No one to assign"
-msgstr "असाइन करने के लिए कोई नहीं"
 
 msgid "No open change requests"
 msgstr "कोई खुला परिवर्तन अनुरोध नहीं"
@@ -21461,6 +21475,9 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "कोई योग्य नहीं है। प्रक्रिया की कौशल में किसी को जोड़ें।"
 
 msgid "Nobody staffed"
+msgstr ""
+
+msgid "Nobody this week"
 msgstr ""
 
 msgid "Nobody yet"
@@ -23180,6 +23197,9 @@ msgstr "आंशिक रिटर्न"
 msgid "Partly assigned"
 msgstr ""
 
+msgid "Partly booked in other departments"
+msgstr ""
+
 msgid "Partly Recognized"
 msgstr "आंशिक रूप से मान्य"
 
@@ -23453,9 +23473,6 @@ msgstr "लंबित भुगतान, पोस्ट नहीं हु�
 
 msgid "People"
 msgstr "लोग"
-
-msgid "People to assign"
-msgstr ""
 
 msgid "Per"
 msgstr "प्रति"
@@ -26290,6 +26307,9 @@ msgstr "फ़िल्टर {filterName} हटाएँ: {valueLabel}"
 
 msgid "Remove Filters"
 msgstr "फ़िल्टर निकालें"
+
+msgid "Remove for the week"
+msgstr ""
 
 msgid "Remove from batch"
 msgstr "बैच से हटाएं"
@@ -29580,8 +29600,7 @@ msgstr "कम"
 msgid "short {0}"
 msgstr "{0} कम"
 
-#. placeholder {0}: formatHours(required - staffed)
-msgid "Short {0}h"
+msgid "Short {shortBy}h"
 msgstr ""
 
 msgid "Short Description"
@@ -29975,6 +29994,9 @@ msgstr "समाधान इंजीनियर"
 
 msgid "Some balances have no Carbon account"
 msgstr "कुछ शेष राशियों के लिए कोई Carbon खाता नहीं है"
+
+msgid "Some days off"
+msgstr ""
 
 msgid "Some inputs have another unit and are left out"
 msgstr "कुछ इनपुट के पास एक अन्य इकाई है और उन्हें छोड़ा गया है"
@@ -34909,6 +34931,9 @@ msgstr "अभी भी आने वाले बिना छूट के �
 
 msgid "Undo"
 msgstr "पूर्ववत करें"
+
+msgid "Undone"
+msgstr ""
 
 msgid "Unfirm"
 msgstr "पक्का स्थिति हटाएँ"

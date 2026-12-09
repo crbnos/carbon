@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { Badge, cn, Input, ScrollArea } from "@carbon/react";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { LuSearch, LuStickyNote } from "react-icons/lu";
+import { EmployeeAvatar } from "~/components";
+
+/**
+ * The day and week boards share one shape: the people still to place pinned
+ * on the left, every station as a tile in a wrapping grid on the right, and
+ * pickers (never drag) to move people between them.
+ */
+export function BoardSplit({
+  roster,
+  children
+}: {
+  roster: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex h-full w-full overflow-hidden max-md:flex-col">
+      {roster}
+      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] content-start gap-3 p-3">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The left panel: a title, a count and a search the caller filters by. */
+export function RosterPanel({
+  title,
+  count,
+  children
+}: {
+  title: string;
+  count: number;
+  children: (query: string) => ReactNode;
+}) {
+  const { t } = useLingui();
+  const [query, setQuery] = useState("");
+  return (
+    <aside
+      aria-label={title}
+      className="flex w-[300px] flex-shrink-0 flex-col border-r bg-card max-md:h-[45dvh] max-md:w-full max-md:border-b max-md:border-r-0"
+    >
+      <div className="flex flex-col gap-2 border-b p-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold">{title}</span>
+          <Badge variant="secondary">{count}</Badge>
+        </div>
+        <div className="relative">
+          <LuSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            size="sm"
+            className="pl-8"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t`Search people or skills`}
+            aria-label={t`Search people or skills`}
+          />
+        </div>
+      </div>
+      <ScrollArea className="flex-1">
+        <div className="flex flex-col gap-4 p-2">
+          {children(query.trim().toLowerCase())}
+        </div>
+      </ScrollArea>
+    </aside>
+  );
+}
+
+export function RosterGroup({
+  label,
+  count,
+  children
+}: {
+  label: string;
+  count: number;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="flex items-center justify-between px-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
+        <span>{label}</span>
+        <span className="tabular-nums">{count}</span>
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Name or skill contains the (lower-cased) query. */
+export function matchesRoster(
+  query: string,
+  name: string | null,
+  abilities: string[]
+) {
+  return (
+    !query ||
+    (name ?? "").toLowerCase().includes(query) ||
+    abilities.some((ability) => ability.toLowerCase().includes(query))
+  );
+}
+
+/** One station: name, headcount, a coverage line, its people, its Assign. */
+export function StationTile({
+  name,
+  count,
+  summary,
+  children
+}: {
+  name: string;
+  count: number;
+  summary: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={name}
+      className="flex min-h-[132px] flex-col rounded-xl border bg-card"
+    >
+      <div className="flex flex-col gap-1.5 px-3 pt-2.5 pb-2">
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {name}
+          </span>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {count}
+          </span>
+        </div>
+        {summary}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 px-2 pb-2">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * A person on either board: avatar, name, one muted line of context, and
+ * trailing facts or actions. A tap anywhere opens it; the name is the
+ * keyboard control.
+ */
+export function PersonRow({
+  employeeId,
+  name,
+  detail,
+  note,
+  trailing,
+  muted,
+  onOpen
+}: {
+  employeeId: string;
+  name: string | null;
+  detail?: string;
+  note?: string | null;
+  trailing?: ReactNode;
+  muted?: boolean;
+  onOpen?: () => void;
+}) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a tap anywhere on the row opens it; the name button is the keyboard/AT control
+    <div
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a, button, [role=menuitem]"))
+          return;
+        onOpen?.();
+      }}
+      className={cn(
+        "group flex min-h-11 items-center gap-2 rounded-lg border bg-card px-2 py-1 transition-colors",
+        onOpen && "cursor-pointer hover:bg-accent/50",
+        muted && "opacity-60"
+      )}
+    >
+      <div className="flex-shrink-0">
+        <EmployeeAvatar employeeId={employeeId} withName={false} size="xs" />
+      </div>
+      <div className="min-w-0 flex-1 leading-tight">
+        {onOpen ? (
+          <button
+            type="button"
+            className="block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={onOpen}
+          >
+            {name}
+          </button>
+        ) : (
+          <p className="truncate text-sm font-medium">{name}</p>
+        )}
+        {(detail || note) && (
+          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            {note && (
+              <LuStickyNote
+                className="h-3 w-3 flex-shrink-0"
+                aria-label={note}
+              />
+            )}
+            <span className="truncate tabular-nums">{detail || note}</span>
+          </p>
+        )}
+      </div>
+      {trailing && (
+        <div className="flex flex-shrink-0 items-center gap-1">{trailing}</div>
+      )}
+    </div>
+  );
+}
