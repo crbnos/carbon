@@ -75,6 +75,7 @@ import {
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
+  outsideProcessingTargetsRefusal,
   setOperationWorkInstruction,
   withOperationStandards,
   updateSortOrder
@@ -302,6 +303,15 @@ export const releaseCheckedJobs = defineServiceFn({
       warnings,
       failure
     });
+
+    // A chosen order that cannot take a supplier's outside processing lines
+    // refuses the release before the first job changes.
+    const targetRefusal = await outsideProcessingTargetsRefusal(
+      ctx.asSystem.pg,
+      companyId,
+      purchaseOrders
+    );
+    if (targetRefusal) return ctx.error("rule", targetRefusal);
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(

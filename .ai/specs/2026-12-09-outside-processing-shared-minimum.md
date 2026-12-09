@@ -90,7 +90,7 @@ Release keeps its behavior, with 3 changes:
 2. Release converts with the order's exchange rate. If release adds lines to an existing order, the lines take that order's `exchangeRate`, not today's rate.
 3. Release computes the tax amount from the converted price: `taxableBase(supplierUnitPrice, purchaseQuantity, 0)`.
 
-Release accepts an existing order only if it passes the target rule in section 5. Release checks each existing order before it releases the first job. If one order fails the rule, release refuses and releases no job. The release dialog lists only the orders that pass the rule.
+Release adds lines to an existing order only if the order passes the target rule in section 5. The release dialog and the release check list only those orders. If a caller of `releaseJobs` names another order, release puts the lines on a new order. `releaseJobs` does the same today for an order that is not a Draft of the supplier. `releaseCheckedJobs` checks each existing order before it releases the first job. If one order fails the rule, it refuses and releases no job.
 
 ### 3. Reprice
 
@@ -278,8 +278,9 @@ Release (integration tests):
 - [ ] A supplier in EUR at rate 0.9 and an operation at 5.00 USD: release writes `supplierUnitPrice` 4.50. `unitPrice` reads 5.00.
 - [ ] Release into an existing Draft order at rate 0.9, with today's rate at 0.95: the line's `exchangeRate` is 0.9.
 - [ ] A supplier in the company currency: release writes the same prices as before this change.
-- [ ] Release with the id of an order of type Purchase: release refuses. The job stays in its status, and no line goes on that order.
-- [ ] Release with the id of a Draft order in another currency than the supplier's: release refuses.
+- [ ] `releaseJobs` with the id of an order of type Purchase: the lines go on a new Outside Processing order.
+- [ ] `releaseCheckedJobs` with the id of an order of type Purchase, or of a Draft order in another currency: it refuses. The job stays in its status, and no line goes on that order.
+- [ ] A supplier whose only Draft order is of type Purchase: release asks for no choice.
 - [ ] The release dialog lists Draft Outside Processing orders of the supplier, and no order of type Purchase.
 
 Reprice (integration tests):
