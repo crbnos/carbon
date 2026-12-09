@@ -1056,13 +1056,13 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {目标延后 # 天} other {目标延后 # 天}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr ""
+msgstr "在其他部门 {daysElsewhere} 天"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "距 {due} 还有 {daysLeft, plural, one {# 天} other {# 天}}"
 
 msgid "{daysOff}d off"
-msgstr ""
+msgstr "休假 {daysOff} 天"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}将其发布到您的分类账，因此Carbon不会推送它。您保存的选择将被保留，以防情况发生变化。"
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "在此找到 {foundHere}"
 
 msgid "{freeHours}h free"
-msgstr ""
+msgstr "空闲 {freeHours} 小时"
 
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {# 份请购单已处理} other {# 份请购单已处理}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr ""
+msgstr "{headcount, plural, one {# 人} other {# 人}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {还有 # 条记录。} other {还有 # 条记录。}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name}路径"
 
 msgid "{name} removed for the week"
-msgstr ""
+msgstr "{name} 已从本周移除"
 
 msgid "{name} replaced"
 msgstr "{name} 已替换"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name}回来了！"
 
 msgid "{name} unassigned"
-msgstr ""
+msgstr "已取消 {name} 的分配"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,10 +1365,10 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期间} other {期间}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr ""
+msgstr "{personDays, plural, one {# 人日} other {# 人日}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr ""
+msgstr "{placedMatches, plural, one {已放置 # 名符合条件的人员，已高亮显示} other {已放置 # 名符合条件的人员，已高亮显示}}"
 
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
@@ -1447,10 +1447,10 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 行已跳过} other {# 行已跳过}}"
 
 msgid "{staffed}h staffed"
-msgstr ""
+msgstr "已排班 {staffed} 小时"
 
 msgid "{staffedHours}h staffed"
-msgstr ""
+msgstr "已排班 {staffedHours} 小时"
 
 msgid "{stale} changed since the page loaded"
 msgstr "自加载页面以来已更改 {stale}"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "运行在期间锁定时或通过\"运行期间\"开始。每次运行都计算实际费率、负担项目并对成本加成行的负担计费。"
 
 msgid "A running timer runs until the operator stops it."
-msgstr ""
+msgstr "计时器会一直运行，直到操作员将其停止。"
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "一份销售文件，根据协议向客户收取服务物料费用：包括一次性费用和循环费用，按计划排程从确认到结束或取消期间开票。"
@@ -3836,19 +3836,19 @@ msgid "After (calculation method)"
 msgstr "之后（计算方法）"
 
 msgid "After 1 hour"
-msgstr ""
+msgstr "1 小时后"
 
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10 分钟后"
 
 msgid "After 15 minutes"
-msgstr ""
+msgstr "15 分钟后"
 
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30 分钟后"
 
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5 分钟后"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "质量部门放行后，重新打开工单，将该件产品入库。"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "请求具有{0}权限的管理员添加第一个{1}。"
 
 msgid "Ask whether the operator is still working after"
-msgstr ""
+msgstr "超过以下时长后询问操作员是否仍在工作"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "向折旧查询本期的新运行现在会折旧什么，并检查本期结束的草稿运行。创建运行并过账，以便本期具有其折旧费用和累计折旧。如果本期不适用折旧，请跳过并说明理由。"
@@ -5473,13 +5473,13 @@ msgid "Assets, liabilities and equity as of a date"
 msgstr "某一日期的资产、负债和所有者权益"
 
 msgid "Assign"
-msgstr ""
+msgstr "分配"
 
 msgid "Assign {employee} to…"
-msgstr ""
+msgstr "将 {employee} 分配到…"
 
 msgid "Assign {name}'s week to…"
-msgstr ""
+msgstr "将 {name} 的本周安排分配到…"
 
 msgid "Assign a Batch"
 msgstr "分配生产批次"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "分配生产批次"
 
 msgid "Assign for the week"
-msgstr ""
+msgstr "分配本周安排"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "将未被加载工序认领的机器工时分配给正确的工单，或将其放弃。"
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "每小时 {billRate}（工单的账单费率）"
 
 msgid "at {elsewhereStationNames}"
-msgstr ""
+msgstr "在 {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "在 {locationName}"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "在{0}之后可用"
 
 msgid "Available all week"
-msgstr ""
+msgstr "全周可用"
 
 msgid "Available hours"
 msgstr "可用小时数"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "账面折旧"
 
 msgid "Booked in other departments"
-msgstr ""
+msgstr "已在其他部门排班"
 
 msgid "Books lock date (manual)"
 msgstr "账册锁定日期（手动）"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "输入后的天数"
 
 msgid "Days at this station this week"
-msgstr ""
+msgstr "本周在此工位的天数"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "在租赁的通知或结束日期前多少天提醒其负责人。"
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "休息日"
 
 msgid "Days off this week"
-msgstr ""
+msgstr "本周休假天数"
 
 msgid "Days Past Due"
 msgstr "逾期天数"
@@ -12412,10 +12412,10 @@ msgid "Edit Holiday"
 msgstr "编辑假期"
 
 msgid "Edit hours or split the day…"
-msgstr ""
+msgstr "编辑工时或拆分当天…"
 
 msgid "Edit hours…"
-msgstr ""
+msgstr "编辑工时…"
 
 msgid "Edit Inspection Plan"
 msgstr "编辑检验计划"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "符合列表筛选条件的每个用户。本操作不适用的用户将被跳过。"
 
 msgid "Everyone is assigned"
-msgstr ""
+msgstr "所有人员均已分配"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "每个人在打开此公司之前都必须设置身份验证器应用程序。"
@@ -15861,16 +15861,16 @@ msgid "Idle"
 msgstr "空闲"
 
 msgid "Idle check disabled"
-msgstr ""
+msgstr "已禁用空闲检查"
 
 msgid "Idle check enabled"
-msgstr ""
+msgstr "已启用空闲检查"
 
 msgid "Idle timers are stopped"
-msgstr ""
+msgstr "空闲计时器已停止"
 
 msgid "Idle timers keep running"
-msgstr ""
+msgstr "空闲计时器继续运行"
 
 msgid "IdP Metadata URL"
 msgstr "IdP 元数据 URL"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "移动 {accountName}"
 
 msgid "Move {employee} to…"
-msgstr ""
+msgstr "将 {employee} 移动到…"
 
 msgid "Move {itemName} down"
 msgstr "将{itemName}下移"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "在{listLabel}中将{itemName}上移"
 
 msgid "Move {name}'s week to…"
-msgstr ""
+msgstr "将 {name} 的本周安排移动到…"
 
 msgid "Move back to Planned"
 msgstr "退回至已计划"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "上移"
 
 msgid "Move week to…"
-msgstr ""
+msgstr "将本周安排移动到…"
 
 msgid "Moved"
 msgstr "已移动"
@@ -19574,10 +19574,10 @@ msgid "Moved {0} to {1} bucket"
 msgstr "已将 {0} 移至 {1} 存储桶"
 
 msgid "Moved {employee} to {station}"
-msgstr ""
+msgstr "已将 {employee} 移动到 {station}"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr ""
+msgstr "已将 {employee} 的本周安排移动到 {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "已将{itemName}移至位置{newPosition}"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "当日期在输入窗口之前时需要"
 
 msgid "Needs {abilities}"
-msgstr ""
+msgstr "需要 {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "需要业务或合作伙伴计划。"
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "未提供备注。"
 
 msgid "No one to assign matches"
-msgstr ""
+msgstr "没有可分配的匹配人员"
 
 msgid "No open change requests"
 msgstr "没有未结的变更请求"
@@ -21574,13 +21574,13 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
 msgid "Nobody staffed"
-msgstr ""
+msgstr "无人排班"
 
 msgid "Nobody this week"
-msgstr ""
+msgstr "本周无人排班"
 
 msgid "Nobody yet"
-msgstr ""
+msgstr "暂无人员"
 
 msgid "Nobody yet."
 msgstr "暂无。"
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "未过账"
 
 msgid "Not qualified"
-msgstr ""
+msgstr "不具备资质"
 
 msgid "Not Qualified"
 msgstr "未合格"
@@ -23306,10 +23306,10 @@ msgid "Partially Returned"
 msgstr "部分已退回"
 
 msgid "Partly assigned"
-msgstr ""
+msgstr "部分已分配"
 
 msgid "Partly booked in other departments"
-msgstr ""
+msgstr "部分时段已被其他部门占用"
 
 msgid "Partly Recognized"
 msgstr "部分已确认"
@@ -26423,7 +26423,7 @@ msgid "Remove Filters"
 msgstr "移除筛选"
 
 msgid "Remove for the week"
-msgstr ""
+msgstr "本周移除"
 
 msgid "Remove from batch"
 msgstr "从批次中移除"
@@ -28508,7 +28508,7 @@ msgid "Search parts..."
 msgstr "搜索零件..."
 
 msgid "Search people or skills"
-msgstr ""
+msgstr "搜索人员或技能"
 
 msgid "Search processes..."
 msgstr "搜索流程..."
@@ -29727,7 +29727,7 @@ msgid "short {0}"
 msgstr "短缺 {0}"
 
 msgid "Short {shortBy}h"
-msgstr ""
+msgstr "缺 {shortBy} 小时"
 
 msgid "Short Description"
 msgstr "简短描述"
@@ -29766,7 +29766,7 @@ msgid "Show {count} results"
 msgstr "显示 {count} 条结果"
 
 msgid "Show {hidden} more"
-msgstr ""
+msgstr "再显示 {hidden} 项"
 
 msgid "Show {label}"
 msgstr "显示 {label}"
@@ -29821,7 +29821,7 @@ msgid "Show Durations"
 msgstr "显示时长"
 
 msgid "Show fewer"
-msgstr ""
+msgstr "收起"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "在 BoM 浏览器行中显示物料 ID"
@@ -30131,7 +30131,7 @@ msgid "Some balances have no Carbon account"
 msgstr "某些余额没有 Carbon 账户"
 
 msgid "Some days off"
-msgstr ""
+msgstr "部分日期休假"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "某些输入具有另一个单位并被排除"
@@ -30459,7 +30459,7 @@ msgid "Station"
 msgstr "工作站"
 
 msgid "Stations"
-msgstr ""
+msgstr "工位"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34328,7 +34328,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "已发送至 {sentTo}，{sentDate}"
 
 msgid "To assign"
-msgstr ""
+msgstr "待分配"
 
 msgid "To date"
 msgstr "截止日期"
@@ -34999,7 +34999,7 @@ msgid "Unapproved Supplier"
 msgstr "未批准的供应商"
 
 msgid "Unassign"
-msgstr ""
+msgstr "取消分配"
 
 msgid "Unassign rule"
 msgstr "取消分配规则"
@@ -35068,7 +35068,7 @@ msgid "Undo"
 msgstr "撤销"
 
 msgid "Undone"
-msgstr ""
+msgstr "未完成"
 
 msgid "Unfirm"
 msgstr "取消确认"
@@ -36755,7 +36755,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "租赁何时开始，以及是否有结束日期。"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr ""
+msgstr "当操作员的计时器运行时，若车间应用长时间未被使用，系统会询问其是否仍在工作。一分钟内未作回应，其换型时间和人工工时将停止在最后一次输入处。若应用已关闭，计时将在几分钟后停止。"
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "供应商何时承诺交货;计划使用该日期进行入库库存到达预测。"

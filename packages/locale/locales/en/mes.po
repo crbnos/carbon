@@ -81,11 +81,6 @@ msgstr "{0} h"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "{0} in kit {1}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -215,11 +210,11 @@ msgstr "{issued} of {required}"
 msgid "{kitsReady} ready"
 msgstr "{kitsReady} ready"
 
-msgid "{label} to scrap"
-msgstr "{label} to scrap"
-
 msgid "{label}, overdue"
 msgstr "{label}, overdue"
+
+msgid "{label}: {value}. Type a count"
+msgstr "{label}: {value}. Type a count"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} scanned pieces were not issued. Scan them again."
@@ -249,11 +244,11 @@ msgstr "{onHand} on hand · covers {covers} of {demand}"
 msgid "{open} open"
 msgstr "{open} open"
 
-msgid "{quantity} in this operation"
-msgstr "{quantity} in this operation"
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} parts · {total} to scrap"
 
-msgid "{quantity} used in this operation"
-msgstr "{quantity} used in this operation"
+msgid "{quantity} on this operation"
+msgstr "{quantity} on this operation"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -302,6 +297,9 @@ msgstr "A required field was missing."
 
 msgid "A value is not valid."
 msgstr "A value is not valid."
+
+msgid "A-Z"
+msgstr "A-Z"
 
 msgid "About"
 msgstr "About"
@@ -425,6 +423,16 @@ msgstr "Adjustment Type"
 msgid "All"
 msgstr "All"
 
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr "All {0}"
+
+msgid "All {max}"
+msgstr "All {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "All {reasonCount} reasons"
+
 msgid "All clear"
 msgstr "All clear"
 
@@ -501,9 +509,6 @@ msgstr "Are you sure you want to mark this operation as done? This will end all 
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Ask a supervisor to add the {processName} ability to your profile."
 
-msgid "Ask the water spider"
-msgstr "Ask the water spider"
-
 msgid "Asked"
 msgstr "Asked"
 
@@ -574,11 +579,9 @@ msgstr "Batch"
 msgid "Batch {0}"
 msgstr "Batch {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Batch {readableId} · {used} used"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Batch {readableId} · {used} used · in kit {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr "Batch {0} · {used} used"
 
 msgid "Batch Details"
 msgstr "Batch Details"
@@ -936,8 +939,8 @@ msgstr "Could not take the photo"
 msgid "Couldn't load the details"
 msgstr "Couldn't load the details"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Count what is ruined. Replacements come from the shelf."
+msgid "Counted {countedCount}"
+msgstr "Counted {countedCount}"
 
 msgid "Country code"
 msgstr "Country code"
@@ -999,6 +1002,9 @@ msgstr "Delete"
 
 msgid "Delete {stepLabel}"
 msgstr "Delete {stepLabel}"
+
+msgid "Delete a digit"
+msgstr "Delete a digit"
 
 msgid "Delete passkey"
 msgstr "Delete passkey"
@@ -1454,9 +1460,6 @@ msgstr "I certify this statement"
 msgid "I understand and want to complete without issuing"
 msgstr "I understand and want to complete without issuing"
 
-msgid "I'll grab it from the shelf"
-msgstr "I'll grab it from the shelf"
-
 msgid "I'm Still Working"
 msgstr "I'm Still Working"
 
@@ -1628,6 +1631,9 @@ msgstr "Keyboard shortcuts"
 
 msgid "Kit"
 msgstr "Kit"
+
+msgid "Kit {kit}"
+msgstr "Kit {kit}"
 
 msgid "Kit rack"
 msgstr "Kit rack"
@@ -1857,6 +1863,9 @@ msgstr "Match found: {matchedId}"
 
 msgid "matches"
 msgstr "matches"
+
+msgid "Matching"
+msgstr "Matching"
 
 msgid "Material requested"
 msgstr "Material requested"
@@ -2129,6 +2138,9 @@ msgstr "No picking lists"
 msgid "No printer configured"
 msgstr "No printer configured"
 
+msgid "No reasons match."
+msgstr "No reasons match."
+
 msgid "No recent operations"
 msgstr "No recent operations"
 
@@ -2261,6 +2273,9 @@ msgstr "Nothing has failed yet, so say why the units are rejected. All {0} unit(
 
 msgid "Nothing matches your search."
 msgstr "Nothing matches your search."
+
+msgid "Nothing matches."
+msgstr "Nothing matches."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
@@ -2789,6 +2804,9 @@ msgstr "Receipt voided"
 msgid "Recent"
 msgstr "Recent"
 
+msgid "Recent here"
+msgstr "Recent here"
+
 msgid "Recently used"
 msgstr "Recently used"
 
@@ -2892,8 +2910,8 @@ msgstr "Reopen the subassembly and create a replacement unit"
 msgid "Repairable"
 msgstr "Repairable"
 
-msgid "Replacement"
-msgstr "Replacement"
+msgid "Replacement requested: {requested}"
+msgstr "Replacement requested: {requested}"
 
 msgid "Request material"
 msgstr "Request material"
@@ -2982,6 +3000,9 @@ msgstr "Saved signature"
 msgid "Saving {0}/{1}"
 msgstr "Saving {0}/{1}"
 
+msgid "Say why"
+msgstr "Say why"
+
 msgid "Scan"
 msgstr "Scan"
 
@@ -3069,11 +3090,11 @@ msgstr "Scrap unit"
 msgid "Scrapped"
 msgstr "Scrapped"
 
-msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Scrapped. Grab replacements from the shelf."
-
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Scrapped. The water spider is bringing replacements."
+
+msgid "Scrapping"
+msgstr "Scrapping"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Scrapping serial {trackedEntityReadableId}"
@@ -3119,6 +3140,9 @@ msgstr "Search operators"
 
 msgid "Search operators..."
 msgstr "Search operators..."
+
+msgid "Search or scan a part, serial or batch"
+msgstr "Search or scan a part, serial or batch"
 
 msgid "Search parts, consumables and tools"
 msgstr "Search parts, consumables and tools"
@@ -3221,6 +3245,10 @@ msgstr "Separate lots"
 msgid "Serial"
 msgstr "Serial"
 
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr "Serial {0}"
+
 msgid "Serial number"
 msgstr "Serial number"
 
@@ -3258,6 +3286,9 @@ msgstr "Service Job Details"
 
 msgid "Session locked"
 msgstr "Session locked"
+
+msgid "Set {typed}"
+msgstr "Set {typed}"
 
 msgid "Set Clock Out"
 msgstr "Set Clock Out"
@@ -3312,6 +3343,10 @@ msgstr "Show keyboard shortcuts"
 
 msgid "Show legend"
 msgstr "Show legend"
+
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
+msgstr "Show more ({0} hidden)"
 
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -3542,6 +3577,9 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take {label} off"
+msgstr "Take {label} off"
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Take a photo for: {missingPhotoLabels}"
 
@@ -3559,6 +3597,15 @@ msgstr "Takes the work center offline"
 
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr "Tap a part to add it. Tap again for one more."
+
+msgid "Tap the ruined parts"
+msgstr "Tap the ruined parts"
+
+msgid "Tap what is ruined and say why. The water spider brings the replacement."
+msgstr "Tap what is ruined and say why. The water spider brings the replacement."
 
 msgid "Text color"
 msgstr "Text color"
@@ -3628,6 +3675,9 @@ msgstr "The values break a rule on this record."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr "The water spider is bringing {requested} to replace scrap."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Their views were removed from this step. They stay with the record."
@@ -3932,6 +3982,9 @@ msgstr "Untitled"
 msgid "Up next"
 msgstr "Up next"
 
+msgid "Up to {max}"
+msgstr "Up to {max}"
+
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 
@@ -4037,6 +4090,9 @@ msgstr "When"
 
 msgid "Whole batch"
 msgstr "Whole batch"
+
+msgid "Why"
+msgstr "Why"
 
 msgid "Winding"
 msgstr "Winding"

@@ -1056,13 +1056,13 @@ msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind tar
 msgstr "{daysBehindTarget, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
 msgid "{daysElsewhere}d in other departments"
-msgstr ""
+msgstr "अन्य विभागों में {daysElsewhere} दिन"
 
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# दिन} other {# दिन}} तक {due}"
 
 msgid "{daysOff}d off"
-msgstr ""
+msgstr "{daysOff} दिन की छुट्टी"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} यह आपके लेजर में पोस्ट करता है, इसलिए Carbon इसे पुश नहीं करता है। आपकी सहेजी गई पसंद को इस बात के मामले में रखा जाता है कि यह बदल जाए।"
@@ -1114,7 +1114,7 @@ msgid "{foundHere} found here"
 msgstr "{foundHere} यहाँ पाया गया"
 
 msgid "{freeHours}h free"
-msgstr ""
+msgstr "{freeHours} घंटे खाली"
 
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
@@ -1136,7 +1136,7 @@ msgid "{handled, plural, one {# requisition was already handled} other {# requis
 msgstr "{handled, plural, one {# खरीद अनुरोध पहले ही निपटाया जा चुका है} other {# खरीद अनुरोध पहले ही निपटाए जा चुके हैं}}"
 
 msgid "{headcount, plural, one {# person} other {# people}}"
-msgstr ""
+msgstr "{headcount, plural, one {# व्यक्ति} other {# लोग}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {और # अधिक रिकॉर्ड।} other {और # अधिक रिकॉर्ड।}}"
@@ -1267,7 +1267,7 @@ msgid "{name} path"
 msgstr "{name} मार्ग"
 
 msgid "{name} removed for the week"
-msgstr ""
+msgstr "{name} को इस सप्ताह के लिए हटाया गया"
 
 msgid "{name} replaced"
 msgstr "{name} प्रतिस्थापित किया गया"
@@ -1276,7 +1276,7 @@ msgid "{name} returns!"
 msgstr "{name} वापस आया!"
 
 msgid "{name} unassigned"
-msgstr ""
+msgstr "{name} का असाइनमेंट हटाया गया"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1365,10 +1365,10 @@ msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {अवधि} other {अवधियाँ}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
-msgstr ""
+msgstr "{personDays, plural, one {# व्यक्ति-दिन} other {# व्यक्ति-दिन}}"
 
 msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
-msgstr ""
+msgstr "{placedMatches, plural, one {# मिलता हुआ व्यक्ति रखा गया, हाइलाइट किया गया} other {# मिलते हुए लोग रखे गए, हाइलाइट किए गए}}"
 
 msgid "{position} of {total}"
 msgstr "{position} में से {total}"
@@ -1447,10 +1447,10 @@ msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# पंक्ति छोड़ी गई} other {# पंक्तियाँ छोड़ी गईं}}"
 
 msgid "{staffed}h staffed"
-msgstr ""
+msgstr "{staffed} घंटे स्टाफ़ किए गए"
 
 msgid "{staffedHours}h staffed"
-msgstr ""
+msgstr "{staffedHours} घंटे स्टाफ़ किए गए"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} पृष्ठ लोड होने के बाद से बदल गया"
@@ -2470,7 +2470,7 @@ msgid "A run starts when a period locks, or with Run Period. Each run computes t
 msgstr "एक दौड़ तब शुरू होती है जब एक अवधि लॉक होती है, या चलाएँ अवधि के साथ। प्रत्येक दौड़ वास्तविक दरों की गणना करती है, परियोजनाओं को भारित करती है और लागत-अतिरिक्त पंक्तियों पर भार को बिल करती है।"
 
 msgid "A running timer runs until the operator stops it."
-msgstr ""
+msgstr "चलने वाला टाइमर तब तक चलता रहता है जब तक ऑपरेटर उसे रोक न दे।"
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "बिक्री दस्तावेज़ जो ग्राहक को सेवा आइटमों के लिए एक समझौते के तहत बिल करता है: एकल शुल्क और आवर्ती शुल्क, पुष्टि से इसके समाप्त होने या रद्द होने तक एक निर्धारित शेड्यूल पर चालान किया गया।"
@@ -3836,19 +3836,19 @@ msgid "After (calculation method)"
 msgstr "बाद में (गणना विधि)"
 
 msgid "After 1 hour"
-msgstr ""
+msgstr "1 घंटे के बाद"
 
 msgid "After 10 minutes"
-msgstr ""
+msgstr "10 मिनट के बाद"
 
 msgid "After 15 minutes"
-msgstr ""
+msgstr "15 मिनट के बाद"
 
 msgid "After 30 minutes"
-msgstr ""
+msgstr "30 मिनट के बाद"
 
 msgid "After 5 minutes"
-msgstr ""
+msgstr "5 मिनट के बाद"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "गुणवत्ता विभाग से इकाई को मंज़ूरी मिलने के बाद, उसे स्टॉक में लेने के लिए जॉब फिर से खोलें।"
@@ -5371,7 +5371,7 @@ msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0} अनुमति वाले एक व्यवस्थापक से पहले {1} जोड़ने के लिए कहें।"
 
 msgid "Ask whether the operator is still working after"
-msgstr ""
+msgstr "इसके बाद पूछें कि क्या ऑपरेटर अभी भी काम कर रहा है"
 
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "मूल्यह्रास से पूछता है कि इस अवधि के लिए एक नया रन अब क्या मूल्यह्रास करेगा, और अवधि में समाप्त होने वाले ड्राफ्ट रन की जांच करता है। रन बनाएँ और पोस्ट करें ताकि अवधि में इसका मूल्यह्रास व्यय और संचित मूल्यह्रास हो। यदि इस अवधि में मूल्यह्रास लागू नहीं होता है तो कारण के साथ छोड़ दें।"
@@ -5473,13 +5473,13 @@ msgid "Assets, liabilities and equity as of a date"
 msgstr "एक तारीख तक संपत्ति, देनदारियां और इक्विटी"
 
 msgid "Assign"
-msgstr ""
+msgstr "असाइन करें"
 
 msgid "Assign {employee} to…"
-msgstr ""
+msgstr "{employee} को असाइन करें…"
 
 msgid "Assign {name}'s week to…"
-msgstr ""
+msgstr "{name} का सप्ताह असाइन करें…"
 
 msgid "Assign a Batch"
 msgstr "एक बैच असाइन करें"
@@ -5488,7 +5488,7 @@ msgid "Assign Batch"
 msgstr "बैच असाइन करें"
 
 msgid "Assign for the week"
-msgstr ""
+msgstr "इस सप्ताह के लिए असाइन करें"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "असाइन करें मशीन रन समय जो किसी लोड किए गए ऑपरेशन ने क्लेम नहीं किया, सही जॉब को, या इसे खारिज करें।"
@@ -5557,7 +5557,7 @@ msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "{billRate} प्रति घंटे (जॉब की बिल दर)"
 
 msgid "at {elsewhereStationNames}"
-msgstr ""
+msgstr "{elsewhereStationNames} पर"
 
 msgid "At {locationName}"
 msgstr "{locationName} पर"
@@ -5768,7 +5768,7 @@ msgid "Available after {0}"
 msgstr "{0} के बाद उपलब्ध"
 
 msgid "Available all week"
-msgstr ""
+msgstr "पूरे सप्ताह उपलब्ध"
 
 msgid "Available hours"
 msgstr "उपलब्ध घंटे"
@@ -6394,7 +6394,7 @@ msgid "Book Depreciation"
 msgstr "पुस्तक मूल्यह्रास"
 
 msgid "Booked in other departments"
-msgstr ""
+msgstr "अन्य विभागों में बुक किया गया"
 
 msgid "Books lock date (manual)"
 msgstr "पुस्तकें लॉक तारीख (मैनुअल)"
@@ -10352,7 +10352,7 @@ msgid "Days After Entry"
 msgstr "प्रविष्टि के बाद दिन"
 
 msgid "Days at this station this week"
-msgstr ""
+msgstr "इस सप्ताह इस स्टेशन पर दिन"
 
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "लीज की सूचना या समाप्ति तारीख से पहले के दिन जब इसके स्वामी को याद दिलाया जाता है।"
@@ -10370,7 +10370,7 @@ msgid "Days Off"
 msgstr "दिन बंद"
 
 msgid "Days off this week"
-msgstr ""
+msgstr "इस सप्ताह की छुट्टियाँ"
 
 msgid "Days Past Due"
 msgstr "देय तिथि से बीते दिन"
@@ -12412,10 +12412,10 @@ msgid "Edit Holiday"
 msgstr "छुट्टी संपादित करें"
 
 msgid "Edit hours or split the day…"
-msgstr ""
+msgstr "घंटे संपादित करें या दिन को बाँटें…"
 
 msgid "Edit hours…"
-msgstr ""
+msgstr "घंटे संपादित करें…"
 
 msgid "Edit Inspection Plan"
 msgstr "निरीक्षण योजना संपादित करें"
@@ -13445,7 +13445,7 @@ msgid "Every user that matches the list's filters. Users this action does not ap
 msgstr "सूची के फ़िल्टर से मेल खाने वाला हर उपयोगकर्ता। जिन उपयोगकर्ताओं पर यह कार्रवाई लागू नहीं होती, उन्हें छोड़ दिया जाएगा।"
 
 msgid "Everyone is assigned"
-msgstr ""
+msgstr "सभी असाइन किए गए हैं"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "इस कंपनी को खोलने से पहले सभी को प्रमाणकर्ता ऐप सेट अप करना होगा।"
@@ -15861,16 +15861,16 @@ msgid "Idle"
 msgstr "निष्क्रिय"
 
 msgid "Idle check disabled"
-msgstr ""
+msgstr "निष्क्रियता जाँच बंद"
 
 msgid "Idle check enabled"
-msgstr ""
+msgstr "निष्क्रियता जाँच चालू"
 
 msgid "Idle timers are stopped"
-msgstr ""
+msgstr "निष्क्रिय टाइमर रोक दिए गए हैं"
 
 msgid "Idle timers keep running"
-msgstr ""
+msgstr "निष्क्रिय टाइमर चलते रहते हैं"
 
 msgid "IdP Metadata URL"
 msgstr "IdP मेटाडेटा URL"
@@ -19487,7 +19487,7 @@ msgid "Move {accountName}"
 msgstr "{accountName} को स्थानांतरित करें"
 
 msgid "Move {employee} to…"
-msgstr ""
+msgstr "{employee} को स्थानांतरित करें…"
 
 msgid "Move {itemName} down"
 msgstr "{itemName} को नीचे ले जाएँ"
@@ -19502,7 +19502,7 @@ msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel} में {itemName} को ऊपर ले जाएँ"
 
 msgid "Move {name}'s week to…"
-msgstr ""
+msgstr "{name} का सप्ताह स्थानांतरित करें…"
 
 msgid "Move back to Planned"
 msgstr "योजनाबद्ध पर वापस ले जाएँ"
@@ -19563,7 +19563,7 @@ msgid "Move up"
 msgstr "ऊपर ले जाएँ"
 
 msgid "Move week to…"
-msgstr ""
+msgstr "सप्ताह स्थानांतरित करें…"
 
 msgid "Moved"
 msgstr "स्थानांतरित किया गया"
@@ -19574,10 +19574,10 @@ msgid "Moved {0} to {1} bucket"
 msgstr "{0} को {1} बकेट में स्थानांतरित किया गया"
 
 msgid "Moved {employee} to {station}"
-msgstr ""
+msgstr "{employee} को {station} पर स्थानांतरित किया गया"
 
 msgid "Moved {employee}'s week to {station}"
-msgstr ""
+msgstr "{employee} का सप्ताह {station} पर स्थानांतरित किया गया"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName} को स्थिति {newPosition} पर ले जाया गया"
@@ -19745,7 +19745,7 @@ msgid "Needed when the date is before the entry window"
 msgstr "आवश्यक जब तारीख प्रविष्टि विंडो से पहले हो"
 
 msgid "Needs {abilities}"
-msgstr ""
+msgstr "{abilities} की आवश्यकता है"
 
 msgid "Needs a Business or Partner plan."
 msgstr "एक बिजनेस या पार्टनर प्लान की आवश्यकता है।"
@@ -21023,7 +21023,7 @@ msgid "No notes were given."
 msgstr "कोई नोट नहीं दिया गया था।"
 
 msgid "No one to assign matches"
-msgstr ""
+msgstr "असाइन करने के लिए कोई मेल खाता व्यक्ति नहीं"
 
 msgid "No open change requests"
 msgstr "कोई खुला परिवर्तन अनुरोध नहीं"
@@ -21574,13 +21574,13 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "कोई योग्य नहीं है। प्रक्रिया की कौशल में किसी को जोड़ें।"
 
 msgid "Nobody staffed"
-msgstr ""
+msgstr "कोई तैनात नहीं"
 
 msgid "Nobody this week"
-msgstr ""
+msgstr "इस सप्ताह कोई नहीं"
 
 msgid "Nobody yet"
-msgstr ""
+msgstr "अभी तक कोई नहीं"
 
 msgid "Nobody yet."
 msgstr "अभी तक कोई नहीं।"
@@ -21718,7 +21718,7 @@ msgid "Not posted"
 msgstr "पोस्ट नहीं किया गया"
 
 msgid "Not qualified"
-msgstr ""
+msgstr "योग्य नहीं"
 
 msgid "Not Qualified"
 msgstr "योग्य नहीं"
@@ -23306,10 +23306,10 @@ msgid "Partially Returned"
 msgstr "आंशिक रिटर्न"
 
 msgid "Partly assigned"
-msgstr ""
+msgstr "आंशिक रूप से असाइन किया गया"
 
 msgid "Partly booked in other departments"
-msgstr ""
+msgstr "अन्य विभागों में आंशिक रूप से बुक"
 
 msgid "Partly Recognized"
 msgstr "आंशिक रूप से मान्य"
@@ -26423,7 +26423,7 @@ msgid "Remove Filters"
 msgstr "फ़िल्टर निकालें"
 
 msgid "Remove for the week"
-msgstr ""
+msgstr "इस सप्ताह के लिए निकालें"
 
 msgid "Remove from batch"
 msgstr "बैच से हटाएं"
@@ -28508,7 +28508,7 @@ msgid "Search parts..."
 msgstr "पार्ट्स को खोजें..."
 
 msgid "Search people or skills"
-msgstr ""
+msgstr "लोग या कौशल खोजें"
 
 msgid "Search processes..."
 msgstr "प्रक्रियाओं को खोजें..."
@@ -29727,7 +29727,7 @@ msgid "short {0}"
 msgstr "{0} कम"
 
 msgid "Short {shortBy}h"
-msgstr ""
+msgstr "{shortBy} घं. कम"
 
 msgid "Short Description"
 msgstr "संक्षिप्त विवरण"
@@ -29766,7 +29766,7 @@ msgid "Show {count} results"
 msgstr "{count} परिणाम दिखाएं"
 
 msgid "Show {hidden} more"
-msgstr ""
+msgstr "{hidden} और दिखाएं"
 
 msgid "Show {label}"
 msgstr "{label} दिखाएँ"
@@ -29821,7 +29821,7 @@ msgid "Show Durations"
 msgstr "अवधि दिखाएं"
 
 msgid "Show fewer"
-msgstr ""
+msgstr "कम दिखाएं"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM Explorer की पंक्तियों पर आइटम ID दिखाएँ"
@@ -30131,7 +30131,7 @@ msgid "Some balances have no Carbon account"
 msgstr "कुछ शेष राशियों के लिए कोई Carbon खाता नहीं है"
 
 msgid "Some days off"
-msgstr ""
+msgstr "कुछ दिनों की छुट्टी"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "कुछ इनपुट के पास एक अन्य इकाई है और उन्हें छोड़ा गया है"
@@ -30459,7 +30459,7 @@ msgid "Station"
 msgstr "स्टेशन"
 
 msgid "Stations"
-msgstr ""
+msgstr "स्टेशन"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -34328,7 +34328,7 @@ msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate} को {sentTo} को"
 
 msgid "To assign"
-msgstr ""
+msgstr "असाइन करने हैं"
 
 msgid "To date"
 msgstr "अंतिम तिथि"
@@ -34999,7 +34999,7 @@ msgid "Unapproved Supplier"
 msgstr "अनुमोदित नहीं आपूर्तिकर्ता"
 
 msgid "Unassign"
-msgstr ""
+msgstr "असाइन हटाएं"
 
 msgid "Unassign rule"
 msgstr "नियम को अनअसाइन करें"
@@ -35068,7 +35068,7 @@ msgid "Undo"
 msgstr "पूर्ववत करें"
 
 msgid "Undone"
-msgstr ""
+msgstr "अधूरा"
 
 msgid "Unfirm"
 msgstr "पक्का स्थिति हटाएँ"
@@ -36755,7 +36755,7 @@ msgid "When the rental starts, and whether it has an end."
 msgstr "जब किराया शुरू होता है, और क्या इसका कोई अंत है।"
 
 msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr ""
+msgstr "जब ऑपरेटर का टाइमर चल रहा हो और शॉप फ्लोर ऐप का उपयोग न हो, तो ऐप पूछता है कि क्या वे अभी भी काम कर रहे हैं। एक मिनट में कोई उत्तर न मिलने पर, उनका सेटअप और श्रम समय उनके आखिरी इनपुट पर रुक जाता है। यदि ऐप बंद कर दिया गया था, तो समय कुछ मिनट बाद रुक जाता है।"
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "जब आपूर्तिकर्ता डिलीवरी के लिए प्रतिबद्ध हुआ; योजना आवक-स्टॉक आगमन प्रक्षेपण के लिए इस तारीख का उपयोग करती है।"
