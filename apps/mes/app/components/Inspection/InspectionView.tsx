@@ -49,14 +49,23 @@ import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import {
   completeButtonClass,
+  joinDetails,
   MesHeaderAction,
   MesHeaderTimer
 } from "#/components/MesHeader";
+import {
+  MethodVersionBadge,
+  releasedMethodVersion,
+  withMethodVersion
+} from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type { AbilityShortfall } from "#/services/operations.service";
+import type {
+  AbilityShortfall,
+  MethodVersion
+} from "#/services/operations.service";
 import type {
   InspectionGauge,
   InspectionMeasurement,
@@ -99,6 +108,8 @@ type InspectionViewProps = {
   operationId: string;
   job: Job;
   operation: OperationWithDetails;
+  /** The make method version the job builds from. */
+  methodVersion?: MethodVersion | null;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
   inspection: InspectionLot;
@@ -143,6 +154,7 @@ export function InspectionView({
   operationId,
   job,
   operation,
+  methodVersion = null,
   correctionName,
   inspection,
   samples,
@@ -407,7 +419,7 @@ export function InspectionView({
       {/* ── HEADER ── */}
       <MesAppBar
         title={inspection.inspectionId}
-        subtitle={origin.label}
+        subtitle={withMethodVersion(methodVersion, origin.label)}
         back={{ to: origin.to }}
         actions={
           <>
@@ -436,13 +448,19 @@ export function InspectionView({
       <InspectionLotHeader
         inspection={inspection}
         lot={lot}
-        itemLabel={inspection.itemReadableId ?? job?.itemReadableIdWithRevision}
+        itemLabel={joinDetails(
+          inspection.itemReadableId ?? job?.itemReadableIdWithRevision,
+          releasedMethodVersion(methodVersion)
+        )}
         detail={operation?.description}
         back={origin}
         badge={
-          operation?.reworkId ? (
-            <ReworkBadge correctionName={correctionName} />
-          ) : null
+          <>
+            <MethodVersionBadge methodVersion={methodVersion} />
+            {operation?.reworkId ? (
+              <ReworkBadge correctionName={correctionName} />
+            ) : null}
+          </>
         }
         timers={workTypes.map((wt) => (
           <TimerControl

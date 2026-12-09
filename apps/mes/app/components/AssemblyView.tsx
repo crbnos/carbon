@@ -125,12 +125,20 @@ import {
   MesHeaderTimer,
   joinDetails
 } from "#/components/MesHeader";
+import {
+  MethodVersionBadge,
+  releasedMethodVersion,
+  withMethodVersion
+} from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals, useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type { AbilityShortfall } from "#/services/operations.service";
+import type {
+  AbilityShortfall,
+  MethodVersion
+} from "#/services/operations.service";
 import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
@@ -349,6 +357,8 @@ type Props = {
   operationId: string;
   job: { itemReadableIdWithRevision?: string | null } | null;
   operation: Operation | null;
+  /** The make method version the job builds from. */
+  methodVersion?: MethodVersion | null;
   thumbnailPath: string | null | undefined;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
@@ -545,6 +555,7 @@ export function AssemblyView({
   operationId,
   job,
   operation,
+  methodVersion = null,
   thumbnailPath,
   correctionName,
   trackedEntities,
@@ -2044,7 +2055,7 @@ export function AssemblyView({
         title={
           operation?.jobReadableId ?? job?.itemReadableIdWithRevision ?? "—"
         }
-        subtitle={origin.label}
+        subtitle={withMethodVersion(methodVersion, origin.label)}
         back={{ to: origin.to }}
         actions={
           <>
@@ -2060,6 +2071,7 @@ export function AssemblyView({
         }
         subtitle={joinDetails(
           job?.itemReadableIdWithRevision,
+          releasedMethodVersion(methodVersion),
           distinctItemText(
             job?.itemReadableIdWithRevision ?? "—",
             operation?.itemDescription
@@ -2069,18 +2081,27 @@ export function AssemblyView({
           operation?.description
         )}
         badges={
-          operation?.reworkId ? (
-            <ReworkBadge correctionName={correctionName} />
-          ) : null
+          <>
+            <MethodVersionBadge methodVersion={methodVersion} />
+            {operation?.reworkId ? (
+              <ReworkBadge correctionName={correctionName} />
+            ) : null}
+          </>
         }
         back={origin}
         timers={headerTimers}
       >
         <MesHeaderAction
+          // Icon-only below lg, where the record ID needs the room; named
+          // either way.
+          aria-label={t`Report problem`}
+          title={t`Report problem`}
           icon={<LuTriangleAlert />}
           onClick={openSheet("problem")}
         >
-          <Trans>Report problem</Trans>
+          <span className="hidden lg:inline">
+            <Trans>Report problem</Trans>
+          </span>
         </MesHeaderAction>
         {moreActions}
         {canPickUnit ? (

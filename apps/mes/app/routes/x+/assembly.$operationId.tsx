@@ -16,6 +16,7 @@ import { useLoaderData, useParams } from "react-router";
 import { AssemblyView } from "#/components/AssemblyView";
 import { getCompanySettings } from "#/services/inventory.service";
 import {
+  getMethodVersion,
   getAbilityShortfall,
   getAssemblyPlaybackByOperationId,
   getJob,
@@ -153,6 +154,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     procedure,
     tools,
     ncrs,
@@ -185,6 +187,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     unitsPromise,
     makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     procedurePromise,
     getToolsByOperationId(serviceRole, operationId),
     getNcrsByJobOperationId(serviceRole, operationId),
@@ -393,6 +398,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     abilityWarning,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
+    methodVersion,
     thumbnailPath,
     correctionName,
     trackedEntities: trackedEntities?.data ?? [],

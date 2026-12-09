@@ -655,6 +655,9 @@ msgstr "キットを運ぶ"
 msgid "Build kit"
 msgstr "キットを組み立てる"
 
+msgid "Built from a method version that is not released"
+msgstr ""
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "ご心配なく。パスワード忘却フローを使用して新しいマジックリンクをリクエストできます。"
 

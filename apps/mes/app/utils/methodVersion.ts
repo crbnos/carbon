@@ -4,7 +4,17 @@
 
 import type { MethodVersion } from "#/services/operations.service";
 
-/** "V10 Draft", or "V10" when the version's status is unknown. */
-export function formatMethodVersion({ version, status }: MethodVersion) {
-  return status ? `V${version} ${status}` : `V${version}`;
+/**
+ * Built from a version that is not (or no longer) the released one: Draft or
+ * Archived. Active is the norm, so only these are called out.
+ */
+export function isUnreleasedMethod(methodVersion: MethodVersion | null) {
+  return !!methodVersion?.status && methodVersion.status !== "Active";
+}
+
+/** "V10", or "V10 Draft" / "V10 Archived": Active goes without saying. */
+export function formatMethodVersion(methodVersion: MethodVersion) {
+  return isUnreleasedMethod(methodVersion)
+    ? `V${methodVersion.version} ${methodVersion.status}`
+    : `V${methodVersion.version}`;
 }

@@ -125,6 +125,11 @@ import {
 import { AbilityWarning } from "#/components/AbilityWarning";
 import { MethodItemTypeIcon } from "#/components/Icons";
 import { MaintenanceBlockWarning } from "#/components/MaintenanceBlockWarning";
+import {
+  MethodVersionBadge,
+  releasedMethodVersion,
+  withMethodVersion
+} from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -747,6 +752,8 @@ export const JobOperation = ({
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
   const abilityBlocked = abilityWarning?.policy === "Block";
+  // A batch spans jobs, so it has no one method version.
+  const shownMethodVersion = scope === "batch" ? null : methodVersion;
   const procedureHandlers = {
     unitId: stepUnitId,
     operationId,
@@ -1398,7 +1405,7 @@ export const JobOperation = ({
                 ? batch.readableId
                 : operation.jobReadableId
             }
-            subtitle={origin.label}
+            subtitle={withMethodVersion(shownMethodVersion, origin.label)}
             back={{ to: origin.to }}
             actions={renderTimers()}
           />
@@ -1410,16 +1417,24 @@ export const JobOperation = ({
             }
             subtitle={joinDetails(
               operation.itemReadableId,
+              releasedMethodVersion(shownMethodVersion),
               operation.description
             )}
+            badges={<MethodVersionBadge methodVersion={shownMethodVersion} />}
             back={origin}
             timers={renderTimers()}
           >
             <MesHeaderAction
+              // Icon-only below lg, where the record ID needs the room; named
+              // either way.
+              aria-label={t`Report problem`}
+              title={t`Report problem`}
               icon={<LuTriangleAlert />}
               onClick={openProblemSheet}
             >
-              <Trans>Report problem</Trans>
+              <span className="hidden lg:inline">
+                <Trans>Report problem</Trans>
+              </span>
             </MesHeaderAction>
             <MesHeaderAction
               aria-label={t`More actions`}

@@ -655,6 +655,9 @@ msgstr "Bring kit"
 msgid "Build kit"
 msgstr "Build kit"
 
+msgid "Built from a method version that is not released"
+msgstr "Built from a method version that is not released"
+
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "But don't worry. You can use the forgot password flow to request a new magic link."
 
