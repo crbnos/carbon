@@ -3475,8 +3475,10 @@ export function AssemblyView({
       {/* Only auto-start when the operation actually has a timer to track (a configured
           Setup/Labor/Machine duration). With no work types there's nothing to time, so we
           don't start a stray Labor event. Mounted whatever the blocks, so a block that
-          clears later never starts a timer. */}
-      {operation && workTypes.length > 0 && (
+          clears later never starts a timer. A Process operation starts its timer only
+          on its first open (useAutoStartTimer), as on the operation view, so opening it
+          again never starts work again. */}
+      {operation && isAssembly && workTypes.length > 0 && (
         <AutoTimer
           operationId={operationId}
           enabled={
@@ -3490,7 +3492,6 @@ export function AssemblyView({
           }
           trackedEntityId={isTracked ? workEntity?.id : undefined}
           unitIndex={activeIndex}
-          exclusive={isAssembly}
         />
       )}
     </div>
@@ -3508,8 +3509,7 @@ function AutoTimer({
   workCenterId,
   openEvent,
   trackedEntityId,
-  unitIndex,
-  exclusive
+  unitIndex
 }: {
   operationId: string;
   enabled: boolean;
@@ -3518,8 +3518,6 @@ function AutoTimer({
   openEvent: { id: string; startTime: string } | null;
   trackedEntityId?: string;
   unitIndex?: number;
-  /** End the operator's other open types first (Assembly). */
-  exclusive: boolean;
 }) {
   const fetcher = useFetcher();
   const startedRef = useRef(false);
@@ -3536,7 +3534,7 @@ function AutoTimer({
     fd.set("jobOperationId", operationId);
     fd.set("type", workType);
     fd.set("action", "Start");
-    if (exclusive) fd.set("exclusive", "true");
+    fd.set("exclusive", "true");
     if (workCenterId) fd.set("workCenterId", workCenterId);
     if (trackedEntityId) fd.set("trackedEntityId", trackedEntityId);
     if (typeof unitIndex === "number") fd.set("unitIndex", String(unitIndex));
