@@ -21,8 +21,8 @@ name: "Integration tests"
 # The same database says whether the committed types and swagger schema match
 # the migrations (`--generate`), so `crbn up` does not have to regenerate them
 # on every boot. The
-# Catalog and Lingui checks (check.yml) hold the workflow catalog and its labels
-# to the committed swagger schema.
+# Catalog check (check.yml) holds the workflow catalog and its labels to the
+# committed swagger schema.
 on:
   pull_request:
     branches: [main]
@@ -230,7 +230,7 @@ jobs:
           if ! git diff --quiet -- $GENERATED || [ -n "$(git ls-files --others -- $GENERATED)" ]; then
             git --no-pager diff --stat -- $GENERATED
             git --no-pager diff -- $GENERATED | head -200
-            echo "::error::The committed database types or swagger schema do not match the migrations. Run crbn test --integration --generate, then pnpm generate:workflow-catalog and pnpm run lingui:extract && pnpm run lingui:clean, and commit what changed." >&2
+            echo "::error::The committed database types or swagger schema do not match the migrations. Run crbn test --integration --generate, then pnpm generate:workflow-catalog, and commit what changed." >&2
             exit 1
           fi
 

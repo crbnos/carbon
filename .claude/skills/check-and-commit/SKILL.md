@@ -20,12 +20,12 @@ git status --porcelain
 git diff --name-only HEAD   # staged + unstaged vs HEAD — the full change set
 ```
 
-Derive every flag below from `git diff --name-only HEAD` (all changes vs the last commit). Plain `git diff --name-only` omits already-staged files, which would let staged UI/`.po` files slip past `I18N_RELEVANT` and skip Gate 6. From the changed paths, derive:
+Derive every flag below from `git diff --name-only HEAD` (all changes vs the last commit). Plain `git diff --name-only` omits already-staged files, which would let staged `.po` files slip past `CATALOGS_STAGED` and Gate 6. From the changed paths, derive:
 
 - `SCHEMA_CHANGED` — any file under `packages/database/supabase/migrations/`
 - `WORKFLOW_CATALOG_RELEVANT` — the diff touches `SCHEMA_CHANGED` paths, `packages/database/src/swagger-docs-schema.ts`, or the workflow catalog source (`packages/workflows/src/catalog/**`, e.g. `entities.ts`, `actions.ts`, `moments.ts`, `operations.ts`, `labels.ts`). The catalog is generated from the DB schema plus that source, so a new column or entity change silently staleness the committed `*.generated.ts`. When true, Gate 1c regenerates the catalog so the generated copy ships in this same commit. This gate fails **regularly** and is easy to miss — a schema change that adds a column the workflow engine surfaces breaks `check:workflow-catalog` even though nothing under `packages/workflows` was edited by hand.
 - `CONFORMANCE_RELEVANT` — any `.ts`, `.tsx` or `.sql` file under `apps/` or `packages/`. When true, Gate 2b runs the `@carbon/checks` suite (the gate CI runs).
-- `I18N_RELEVANT` — the diff adds/edits UI source that can introduce new translatable strings (`apps/erp/app/**`, `apps/mes/app/**`, `packages/react/src/**`) **or** touches any `packages/locale/locales/**/*.po`. When true, Gate 3 (i18n) fills missing translations so they ship in this same commit instead of drifting behind the code.
+- `CATALOGS_STAGED` — the diff touches any `packages/locale/locales/**/*.po`. A feature's commit leaves the catalogs alone (Gate 6).
 - the set of **touched packages** — run this to map changed files to workspace package names (these are the `--filter` values for the gates):
 
   ```bash
@@ -76,14 +76,9 @@ pnpm --filter <pkg> test
 pnpm exec turbo run build --filter=<pkg>
 ```
 
-### Gate 6 — i18n translations (only if `I18N_RELEVANT`)
+### Gate 6 — no translation catalogs
 
-Run **last**, after the code gates are green — so no Haiku translation effort is spent on a commit that would fail typecheck/tests. Fill missing `.po` translations by invoking the **translate skill** (`/translate`), not by hand:
-
-- Invoke `/translate`. It refreshes catalogs (`lingui:extract`), fans missing `msgstr` out to Haiku subagents, merges deterministically, and verifies with `linguito check` — see `.claude/skills/translate/SKILL.md` for the full loop.
-- If it reports `NOTHING_TO_TRANSLATE` / `linguito check` already clean → nothing to add; mark the gate SKIP and continue.
-- Otherwise it fills `packages/locale/locales/**/*.po`. Treat the gate as PASS only when `/translate` finishes with `Remaining ... : 0` and `linguito check` exits 0. If it stops with a residual after its 3-round cap → **STOP, report BLOCKED** (don't commit half-translated catalogs).
-- The filled `.po` files are now part of this change — add them explicitly in Step 4 alongside the code (their package is `@carbon/locale`). `/translate` removes its own `.ai/scratch/translate/` scratch; never stage that.
+A feature's commit leaves `packages/locale/locales/**/*.po` alone: a string it adds shows its English text (production builds keep it) until a translation pull request runs `/translate` on a branch of its own (`.claude/rules/i18n-lingui-system.md`). If `CATALOGS_STAGED` and this is not that translation pull request, unstage the `.po` files and report it.
 
 ## Step 3: Fix policy
 
@@ -134,7 +129,7 @@ git commit -m "<type>(<scope>): <description>"
 | typecheck (<pkgs>)           | PASS        |                                            |
 | test (<pkgs>)                | PASS        | <pre-existing failures noted>              |
 | build                        | PASS / SKIP |                                            |
-| i18n (/translate)            | PASS / SKIP | <N filled across locales, or "no missing"> |
+| catalogs                     | PASS        | <no .po staged, or unstaged>               |
 
 **Commit:** `<sha>` — `<message>` · **Pushed:** yes/no
 **Excluded from staging:** <files left uncommitted and why, or "none">

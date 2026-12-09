@@ -70,7 +70,7 @@
     "**/mcp*/lib/tools/",
     "**/mcp*/lib/server.ts",
     "**/mcp*/lib/tool-metadata.json",
-    // One line per operation keeps a changed schema a one-line hunk.
+    // One line per operation keeps a changed schema a one-line diff in CI.
     "**/mcp*/lib/tool-manifest.digest.json"
   ],
   // Agent Markdown is read by a model on every load, so it is formatted for few tokens:

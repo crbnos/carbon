@@ -49,7 +49,6 @@
     "build:docs": "turbo run build --filter=docs",
     "build:erp": "turbo run build --filter=erp",
     "build:mes": "turbo run build --filter=mes",
-    "check:manifest": "packages/dev/bin/heavy-lock oxnode scripts/check-manifest.ts",
     "check:workflow-catalog": "turbo run //#generate:mcp --output-logs=errors-only && oxnode scripts/check-workflow-catalog.ts",
     "ci:deploy": "pnpm --filter ci ci:deploy",
     "ci:migrations": "pnpm --filter ci ci:migrations",

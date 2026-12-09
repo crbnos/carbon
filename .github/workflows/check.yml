@@ -125,25 +125,36 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: pnpm --filter @carbon/checks guarded-code HEAD^1
-      - name: Lingui
-        if: ${{ !cancelled() }}
-        run: pnpm run lingui:check
-      # Built here, not restored from Turborepo's cache: an input missing
-      # from the task's list (turbo.json) would hide a stale digest.
-      # Catalog reads the manifest this writes, so it is built once.
-      - name: Manifest digest
+      # The published operations' contract (BACKWARD_COMPATIBILITY.md): one
+      # line per operation, its name, input and response hashes and
+      # permission. Generated, never committed: the job summary lists the
+      # lines this pull request changes against its base, for review. The
+      # base's is generated only when the pull request changes what
+      # generate:mcp reads (its inputs in turbo.json). Built here, not
+      # restored from Turborepo's cache, and last for this pull request:
+      # Catalog reads the manifest it writes.
+      - name: API contract changes
         if: ${{ !cancelled() }}
         run: |
           digest=apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json
-          if ! git cat-file -e "HEAD:$digest"; then
-            echo "::error::The API manifest digest must be committed. Run pnpm generate:mcp and commit $digest." >&2
-            exit 1
+          affected=$(pnpm --silent exec turbo run generate:mcp --affected --dry=json | jq '.tasks | length')
+          if [ "$affected" != 0 ]; then
+            head=$(git rev-parse HEAD)
+            git checkout --quiet --detach HEAD^1
+            pnpm --silent run generate:mcp > /dev/null
+            cp "$digest" "$RUNNER_TEMP/base-digest.json"
+            git checkout --quiet --detach "$head"
           fi
           pnpm run generate:mcp
-          if ! git diff --quiet HEAD -- "$digest"; then
-            git --no-pager diff HEAD -- "$digest" | head -200
-            echo "::error::The committed API manifest digest is stale. Run pnpm generate:mcp and commit $digest." >&2
-            exit 1
+          if [ "$affected" != 0 ] && ! diff -q "$RUNNER_TEMP/base-digest.json" "$digest" > /dev/null; then
+            {
+              echo "### API contract changes"
+              echo "Each published operation this pull request adds, removes or changes (\`tool-manifest.digest.json\`, from \`pnpm generate:mcp\`):"
+              echo '```diff'
+              diff "$RUNNER_TEMP/base-digest.json" "$digest" | grep -E '^[<>]' | sed 's/^</-/; s/^>/+/'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::This pull request changes the API contract: the job summary lists each operation."
           fi
       - name: Catalog
         if: ${{ !cancelled() }}

@@ -859,7 +859,12 @@ export async function carbon({
     iconImports(),
     datasetAssets(),
     dropStalledHmrClients(),
-    linguiWithoutIdQuery(lingui({ macroTransform: true })),
+    // Production keeps each message's English text beside its id, so a string
+    // a pull request adds shows in English before a translation PR extracts
+    // it into the catalogs (measured: +2% of the ERP's JavaScript).
+    linguiWithoutIdQuery(
+      lingui({ macroTransform: { macro: { descriptorFields: "message" } } })
+    ),
     splitServer && splitServerByPackage(),
     precompress && !testBuild && precompressedAssets({ command, mode }),
     testBuild && testBuildOptions(),

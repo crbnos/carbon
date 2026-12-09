@@ -4,7 +4,7 @@ The Lingui runtime for the apps: which languages exist, which one a request gets
 
 ## The rules are the test titles
 
-This package has no tests. Whether every string is extracted and compiles is checked by `pnpm lingui:check`.
+This package has no tests. The apps' builds compile the catalogs; `pnpm lingui:check` extracts and compiles them on demand. A feature's pull request leaves them alone: a translation pull request (`pnpm translate`) extracts its new strings.
 
 ## Rules no test proves yet
 
