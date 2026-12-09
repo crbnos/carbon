@@ -1,5 +1,5 @@
 {
-  "totalTools": 1904,
+  "totalTools": 1905,
   "modules": 16,
   "tools": [
     {"name":"accounting_closePeriod","classification":"WRITE","schema":"7e5905ac5974","response":"7e5905ac5974","permission":"accounting.accountingPeriods:create+update+view","paginates":false},
@@ -177,6 +177,7 @@
     {"name":"inventory_assignInventoryCountSerial","classification":"WRITE","schema":"38511ea8ea73","response":"063a6777d378","permission":"inventory.inventoryCount:create+update+view","paginates":false},
     {"name":"inventory_assignReceiptReturnEntity","classification":"WRITE","schema":"0b3d386d3f55","response":"5d58d420052a","permission":"inventory.receipts:create+view","paginates":false},
     {"name":"inventory_assignShipmentLineEntity","classification":"WRITE","schema":"a0732eb09a3e","response":"5d58d420052a","permission":"inventory.shipments:create+view","paginates":false},
+    {"name":"inventory_cancelMaterialRequest","classification":"WRITE","schema":"f19dac599dda","response":"dbd6aba6e1a7","permission":"inventory.pickingLists:create+view","paginates":false},
     {"name":"inventory_correctStockMovement","classification":"WRITE","schema":"bd150f6ba4ab","response":"baa524ddff70","permission":"inventory.movements:create+update+view","paginates":false},
     {"name":"inventory_createInventoryCount","classification":"WRITE","schema":"17715d8dc344","response":"3797626bd17e","permission":"inventory.inventoryCount:create+view","paginates":false},
     {"name":"inventory_createInventoryReconciliationJournal","classification":"WRITE","schema":"0f10306ad40d","response":"a9f23ceb9dc1","permission":"accounting.journalEntries:create+view","paginates":false},

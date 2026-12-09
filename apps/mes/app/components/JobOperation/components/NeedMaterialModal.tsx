@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Result } from "@carbon/auth";
-import { materialRequestDelivery } from "@carbon/database/material-request";
 import {
   Hidden,
   Number,
@@ -355,13 +354,7 @@ function RequestFields({ operationId }: { operationId: string }) {
  * the job's line for it: the same rule the feeder's delivery follows.
  */
 function DeliveryHint({ item }: { item: RequestableItem }) {
-  const delivery = materialRequestDelivery({
-    item,
-    line:
-      item.jobMaterialId && item.methodType
-        ? { itemId: item.id, methodType: item.methodType }
-        : null
-  });
+  const { delivery } = item;
   if (delivery !== "extra" && delivery !== "bring") return null;
   const lent = item.type === "Tool" || item.type === "Fixture";
   return (

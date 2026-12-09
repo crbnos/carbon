@@ -4,10 +4,12 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { holdsGate } from "@carbon/database/access";
 import { dismissMaterialRequest } from "@carbon/database/material-request";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { materialRequestDismissValidator } from "#/services/models";
 
@@ -22,10 +24,7 @@ const refuse = (message: string) => ({ success: false as const, message });
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, permissions } = await authorize(
-    request,
-    {}
-  );
+  const { companyId, userId, permissions } = await authorize(request, {});
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
   if (
@@ -39,11 +38,13 @@ export async function action({ request, params }: ActionFunctionArgs) {
   );
   if (validation.error) return refuse("Say why the request is dismissed");
 
-  const dismissed = await dismissMaterialRequest(client, {
+  // No API caller updates a request: the gate above is the check.
+  const dismissed = await dismissMaterialRequest(getCarbonServiceRole(), {
     companyId,
     userId,
     materialRequestId,
-    reason: validation.data.reason
+    reason: validation.data.reason,
+    at: datetime.timestamp()
   });
   if (dismissed.error) {
     logger.warning("Material request dismissal refused", {

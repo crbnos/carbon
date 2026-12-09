@@ -6,6 +6,11 @@
 // route. The MES reaches the ERP only through postings, so they live here.
 // Resolving a request moves stock, so it is the ERP posting
 // `resolveMaterialRequest`, not a building block.
+//
+// No API caller updates a request (its policy has no update), so dismissing
+// and cancelling take the service role's client. Who may do it is the
+// caller's check: an inventory editor dismisses; cancelling matches the
+// requester in the write itself.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { materialRequestStatus } from "./lifecycle/materialRequest.ts";
@@ -91,32 +96,33 @@ export async function createMaterialRequest(
   if (operation.error) return { data: null, error: operation.error.message };
   if (!operation.data) return { data: null, error: "Operation not found" };
 
-  if (itemId) {
-    const item = await client
-      .from("item")
-      .select("id")
-      .eq("id", itemId)
-      .eq("companyId", args.companyId)
-      .maybeSingle();
-    if (item.error) return { data: null, error: item.error.message };
-    if (!item.data) return { data: null, error: "Item not found" };
-  }
-
-  // The resolve issues to this line, so it must be this job's line for the
-  // item asked for.
-  if (jobMaterialId) {
-    const material = await client
-      .from("jobMaterial")
-      .select("id")
-      .eq("id", jobMaterialId)
-      .eq("companyId", args.companyId)
-      .eq("jobId", operation.data.jobId)
-      .eq("itemId", itemId!)
-      .maybeSingle();
-    if (material.error) return { data: null, error: material.error.message };
-    if (!material.data) {
-      return { data: null, error: "That material is not on this job" };
-    }
+  // Neither check needs the other's answer, so they run together. The resolve
+  // issues to the line, so it must be this job's line for the item asked for.
+  const [item, material] = await Promise.all([
+    itemId
+      ? client
+          .from("item")
+          .select("id")
+          .eq("id", itemId)
+          .eq("companyId", args.companyId)
+          .maybeSingle()
+      : null,
+    jobMaterialId
+      ? client
+          .from("jobMaterial")
+          .select("id")
+          .eq("id", jobMaterialId)
+          .eq("companyId", args.companyId)
+          .eq("jobId", operation.data.jobId)
+          .eq("itemId", itemId!)
+          .maybeSingle()
+      : null
+  ]);
+  if (item?.error) return { data: null, error: item.error.message };
+  if (item && !item.data) return { data: null, error: "Item not found" };
+  if (material?.error) return { data: null, error: material.error.message };
+  if (material && !material.data) {
+    return { data: null, error: "That material is not on this job" };
   }
 
   const locationId =
@@ -154,20 +160,20 @@ export async function dismissMaterialRequest(
     userId: string;
     materialRequestId: string;
     reason: string;
+    /** When it is dismissed: `datetime.timestamp()` (`@carbon/utils`). */
+    at: string;
   }
 ): Promise<{ data: { id: string } | null; error: string | null }> {
   const reason = args.reason.trim();
   if (!reason) return { data: null, error: "Say why the request is dismissed" };
 
-  // An instant, not a calendar date; this package cannot import @carbon/utils.
-  const now = new Date().toISOString();
   const dismissed = await client
     .from("materialRequest")
     .update({
       status: "Dismissed",
       dismissedReason: reason,
       updatedBy: args.userId,
-      updatedAt: now
+      updatedAt: args.at
     })
     .eq("id", args.materialRequestId)
     .eq("companyId", args.companyId)
@@ -186,15 +192,20 @@ export async function dismissMaterialRequest(
  */
 export async function cancelMaterialRequest(
   client: SupabaseClient<Database>,
-  args: { companyId: string; userId: string; materialRequestId: string }
+  args: {
+    companyId: string;
+    userId: string;
+    materialRequestId: string;
+    /** When it is cancelled: `datetime.timestamp()` (`@carbon/utils`). */
+    at: string;
+  }
 ): Promise<{ data: { id: string } | null; error: string | null }> {
   const cancelled = await client
     .from("materialRequest")
     .update({
       status: "Cancelled",
       updatedBy: args.userId,
-      // An instant, not a calendar date; this package cannot import @carbon/utils.
-      updatedAt: new Date().toISOString()
+      updatedAt: args.at
     })
     .eq("id", args.materialRequestId)
     .eq("companyId", args.companyId)

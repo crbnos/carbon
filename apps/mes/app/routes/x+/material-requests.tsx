@@ -4,7 +4,10 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { materialRequestStatus } from "@carbon/database/lifecycle";
-import { materialRequestDelivery } from "@carbon/database/material-request";
+import {
+  type MaterialRequestDelivery,
+  materialRequestDelivery
+} from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
 import { useRevalidator } from "@carbon/query";
 import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@carbon/react";
@@ -21,14 +24,16 @@ import { useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
 import Avatar from "#/components/Avatar";
 import ItemThumbnail from "#/components/ItemThumbnail";
-import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
-import { MesEmptyState } from "#/components/MesEmptyState";
+import {
+  MaterialRequestActions,
+  ResolveMaterialRequestButton
+} from "#/components/MaterialRequest/MaterialRequestActions";
 import {
   DeliveryBadge,
-  MaterialRequestActions,
-  RequestOutcome,
-  ResolveMaterialRequestButton
-} from "#/components/ResolveMaterialRequestButton";
+  RequestOutcome
+} from "#/components/MaterialRequest/RequestOutcome";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
 import { userContext } from "#/context";
 import type {
   ClosedMaterialRequest,
@@ -62,10 +67,25 @@ function statusOf(request: Request): Status {
   return materialRequestStatus.states.find((s) => s === asked) ?? "Open";
 }
 
+/** A card's request: how it is delivered is decided here, not on the card. */
+type BoardRequest = Omit<OpenMaterialRequest, "jobMaterial"> & {
+  delivery: MaterialRequestDelivery;
+};
+
+function boardRequest({
+  jobMaterial,
+  ...request
+}: OpenMaterialRequest): BoardRequest {
+  return {
+    ...request,
+    delivery: materialRequestDelivery({ item: request.item, line: jobMaterial })
+  };
+}
+
 // Neither a failed read nor a missing location is an empty list: the screen
 // says which.
 const noRequests = {
-  requests: [] as OpenMaterialRequest[],
+  requests: [] as BoardRequest[],
   bins: {} as Record<string, MaterialRequestBins>,
   history: [] as ClosedMaterialRequest[],
   loadFailed: false,
@@ -118,7 +138,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   return {
     ...noRequests,
     status,
-    requests: requests.data,
+    requests: requests.data.map(boardRequest),
     bins: binsByItem(bins.data ?? [])
   };
 }
@@ -259,16 +279,13 @@ function RequestCard({
   request,
   bins: { bins, count }
 }: {
-  request: OpenMaterialRequest;
+  request: BoardRequest;
   bins: MaterialRequestBins;
 }) {
   const { item } = request;
   const hidden = count - bins.length;
   const { t } = useLingui();
-  const delivery = materialRequestDelivery({
-    item,
-    line: request.jobMaterial
-  });
+  const { delivery } = request;
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">

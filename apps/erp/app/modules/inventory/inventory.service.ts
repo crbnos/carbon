@@ -80,7 +80,10 @@ import {
   trackedEntityStatus,
   warehouseTransferStatus
 } from "@carbon/database/lifecycle";
-import { materialRequestDelivery } from "@carbon/database/material-request";
+import {
+  MATERIAL_REQUEST_NOT_FOUND,
+  materialRequestDelivery
+} from "@carbon/database/material-request";
 import {
   allocateAcrossBudgets,
   type BinStock,
@@ -32874,11 +32877,62 @@ export async function assertSerialsOffQualityHold(
 }
 
 /**
- * Issues an untracked part to a job operation, or returns it: the
- * `partToOperation` posting. With `fromStorageUnitId` the stock comes from
- * that bin, and a bin short of it is refused: a line feeder delivering a
- * material request chose it.
+ * A dismissal's or cancellation's refusal, as a service function answers it:
+ * not found when the request is not there (or not the caller's), else a rule.
  */
+export function materialRequestRefusal(
+  ctx: ServiceContext,
+  result: { error: string | null },
+  failed: string
+) {
+  if (result.error === MATERIAL_REQUEST_NOT_FOUND) {
+    return ctx.error("notFound", result.error);
+  }
+  return ctx.error("rule", result.error ?? failed);
+}
+
+/** Whether a retried resolve asks for what the request already recorded. */
+function isSameDelivery(
+  recorded: {
+    storageUnitId: string | null;
+    deliveredQuantity: number | string | null;
+  },
+  asked: { storageUnitId: string | null; quantity: number | null }
+) {
+  return (
+    recorded.storageUnitId === asked.storageUnitId &&
+    (recorded.deliveredQuantity === null
+      ? asked.quantity === null
+      : asked.quantity !== null &&
+        round(Number(recorded.deliveredQuantity)) === round(asked.quantity))
+  );
+}
+
+/** Why a bin cannot be delivered from, or null when it can. */
+function deliveryBinRefusal(
+  bin:
+    | {
+        locationId: string | null;
+        active: boolean | null;
+        effectiveNettable: boolean | null;
+        workCenterId: string | null;
+      }
+    | undefined,
+  locationId: string
+): string | null {
+  if (!bin || bin.locationId !== locationId) {
+    return "That bin is not at this request's location";
+  }
+  if (!bin.active) return "That bin is inactive";
+  if (bin.workCenterId) {
+    return "That bin is a station's lineside bin: deliver from a warehouse bin";
+  }
+  if (bin.effectiveNettable === false) {
+    return "That bin holds stock that is not available to use";
+  }
+  return null;
+}
+
 /** Why a request the feeder only brings is not delivered from a bin. */
 function bringRefusal(request: {
   itemType: Database["public"]["Enums"]["itemType"] | null;
@@ -32898,6 +32952,13 @@ function bringRefusal(request: {
   return "The job makes this part: bring it from where it is made and resolve the request";
 }
 
+/**
+ * Issues an untracked part to a job operation, or returns it: the
+ * `partToOperation` posting. With `fromStorageUnitId` the stock comes from
+ * that bin, and a bin short of it is refused: a line feeder delivering a
+ * material request chose it, and `materialItemId` refuses a material line
+ * that no longer takes the part the request asked for.
+ */
 async function issuePartToOperation(
   trx: Transaction<KyselyDatabase>,
   {
@@ -32913,6 +32974,7 @@ async function issuePartToOperation(
     refuseOverIssue,
     maxQuantityIssued,
     fromStorageUnitId,
+    materialItemId,
     accountDefaults,
     dimensionMap,
     postingDate
@@ -32929,6 +32991,8 @@ async function issuePartToOperation(
     refuseOverIssue?: boolean;
     maxQuantityIssued?: number;
     fromStorageUnitId?: string;
+    /** The part `materialId` must still take, checked under its lock. */
+    materialItemId?: string;
     accountDefaults: ConsumeAccountDefaults;
     dimensionMap: Map<string, string>;
     postingDate: string;
@@ -33172,6 +33236,13 @@ async function issuePartToOperation(
       .forUpdate()
       .executeTakeFirst();
     if (!material) throw new NotFoundError("Job material not found");
+    // The caller decided to issue to this line from a read taken before the
+    // lock: a line since moved to another part no longer plans this one.
+    if (materialItemId && material.itemId !== materialItemId) {
+      throw new InvalidInputError(
+        "The job's line for this part changed. Deliver it again."
+      );
+    }
 
     let storageUnitId: string | null | undefined;
     // Prioritize material.storageUnitId if available
@@ -34772,6 +34843,8 @@ export async function issueMaterial(
           .where("materialRequest.companyId", "=", companyId)
           .select([
             "materialRequest.status",
+            "materialRequest.storageUnitId",
+            "materialRequest.deliveredQuantity",
             "materialRequest.itemId",
             "materialRequest.locationId",
             "materialRequest.jobOperationId",
@@ -34784,14 +34857,26 @@ export async function issueMaterial(
           .forUpdate("materialRequest")
           .executeTakeFirst();
         if (!request) throw new NotFoundError("Material request not found");
-        // A second copy of a delivery posts nothing. A request the floor
-        // dismissed or cancelled is refused: nothing was delivered.
+        // A second copy of the same delivery posts nothing and answers as the
+        // first did. Any other answer to a resolved request, or one the floor
+        // dismissed or cancelled, is refused: it was not what happened.
         if (request.status === "Resolved") {
-          return {
-            success: true,
-            alreadyResolved: true,
-            message: "This request is already resolved"
-          };
+          if (
+            isSameDelivery(request, {
+              storageUnitId: posting ? storageUnitId! : null,
+              quantity: posting ? quantity! : null
+            })
+          ) {
+            return {
+              success: true,
+              alreadyResolved: true,
+              message: "This request is already resolved"
+            };
+          }
+          throw new ServerFnError(
+            "This request was already resolved another way",
+            409
+          );
         }
         // `from(to)` admits `to` itself; a delivery starts only from Open.
         const resolvable = materialRequestStatus.from("Resolved", ["Open"]);
@@ -34836,20 +34921,27 @@ export async function issueMaterial(
               "The request has no operation to issue to"
             );
           }
-          // Checked before the draw, so a bin from elsewhere is refused by
-          // where it is rather than by an empty stock count.
+          // Checked before the draw, so a bin is refused by what it is rather
+          // than by an empty stock count. Only a warehouse bin is delivered
+          // from, as `get_material_request_bins` lists them: not a station's
+          // lineside bin, nor stock that does not count (inspection hold).
           const bin = await trx
             .selectFrom("storageUnit")
             .where("id", "=", storageUnitId!)
             .where("companyId", "=", companyId)
-            .where("locationId", "=", request.locationId)
-            .select("id")
+            .select([
+              "locationId",
+              "active",
+              "effectiveNettable",
+              sql<
+                string | null
+              >`get_effective_work_center_id(${sql.ref("id")})`.as(
+                "workCenterId"
+              )
+            ])
             .executeTakeFirst();
-          if (!bin) {
-            throw new InvalidInputError(
-              "That bin is not at this request's location"
-            );
-          }
+          const binRefusal = deliveryBinRefusal(bin, request.locationId);
+          if (binRefusal) throw new InvalidInputError(binRefusal);
           await issuePartToOperation(trx, {
             db,
             id: request.jobOperationId,
@@ -34860,6 +34952,8 @@ export async function issueMaterial(
             materialId: delivery === "issue" ? request.lineId : null,
             adjustmentType: "Negative Adjmt.",
             fromStorageUnitId: storageUnitId,
+            materialItemId:
+              delivery === "issue" ? (request.itemId ?? undefined) : undefined,
             ...posting
           });
         }
@@ -35099,6 +35193,43 @@ export async function issueMaterial(
           }
         >();
 
+        // What a water spider's scrap reopens: the issued quantity of each
+        // untracked line it names, read under one lock taken in id order, so
+        // two scraps of the same lines cannot deadlock. A part inside a kit
+        // was consumed with the kit, so its line is not reopened.
+        const reopened = new Map<string, number>();
+        const reopenIds =
+          replacement === "Water Spider"
+            ? [
+                ...new Set(
+                  lines
+                    .filter(
+                      (line) =>
+                        !line.entity &&
+                        !materialById.get(line.materialId)?.isKit
+                    )
+                    .map((line) => line.materialId)
+                )
+              ]
+            : [];
+        const issuedLeft = new Map(
+          reopenIds.length === 0
+            ? []
+            : (
+                await trx
+                  .selectFrom("jobMaterial")
+                  .select(["id", "quantityIssued"])
+                  .where("id", "in", reopenIds)
+                  .where("companyId", "=", companyId)
+                  .orderBy("id")
+                  .forUpdate()
+                  .execute()
+              ).map((material) => [
+                material.id,
+                Math.max(0, round(Number(material.quantityIssued ?? 0)))
+              ])
+        );
+
         for (const scrap of scraps) {
           const line = lineByKey.get(
             lineKey(scrap.jobMaterialId, scrap.itemId, scrap.trackedEntityId)
@@ -35133,30 +35264,14 @@ export async function issueMaterial(
             // own line.
             if (replacement === "Water Spider") {
               let consumed = quantity;
-              if (!materialById.get(line.materialId)?.isKit) {
-                const material = await trx
-                  .selectFrom("jobMaterial")
-                  .select("quantityIssued")
-                  .where("id", "=", line.materialId)
-                  .where("companyId", "=", companyId)
-                  .forUpdate()
-                  .executeTakeFirst();
-                consumed = round(
-                  Math.min(
-                    quantity,
-                    Math.max(0, Number(material?.quantityIssued ?? 0))
-                  )
+              const left = issuedLeft.get(line.materialId);
+              if (left !== undefined) {
+                consumed = round(Math.min(quantity, left));
+                issuedLeft.set(line.materialId, round(left - consumed));
+                reopened.set(
+                  line.materialId,
+                  round((reopened.get(line.materialId) ?? 0) + consumed)
                 );
-                if (consumed > 0) {
-                  await trx
-                    .updateTable("jobMaterial")
-                    .set((eb) => ({
-                      quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - ${consumed})`
-                    }))
-                    .where("id", "=", line.materialId)
-                    .where("companyId", "=", companyId)
-                    .execute();
-                }
               }
               if (consumed > 0) {
                 await relieveConsumedToScrap(trx, {
@@ -35285,6 +35400,28 @@ export async function issueMaterial(
             pending.scrapIds.push(scrap.id);
             toRequest.set(key, pending);
           }
+        }
+
+        // Every reopened line in one write, relative to what it holds now.
+        const reopenedLines = [...reopened].filter(([, n]) => n > 0);
+        if (reopenedLines.length > 0) {
+          await trx
+            .updateTable("jobMaterial")
+            .set((eb) => ({
+              quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - CASE "id" ${sql.join(
+                reopenedLines.map(
+                  ([id, n]) => sql`WHEN ${id} THEN ${n}::numeric`
+                ),
+                sql` `
+              )} END)`
+            }))
+            .where(
+              "id",
+              "in",
+              reopenedLines.map(([id]) => id)
+            )
+            .where("companyId", "=", companyId)
+            .execute();
         }
 
         if (toRequest.size > 0) {

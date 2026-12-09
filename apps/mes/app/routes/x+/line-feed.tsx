@@ -36,13 +36,13 @@ import ItemThumbnail from "#/components/ItemThumbnail";
 import { OpenPartContext } from "#/components/LineFeedPartContext";
 import type { PartStation } from "#/components/LineFeedPartModal";
 import { LineFeedPartModal, PartButton } from "#/components/LineFeedPartModal";
-import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
-import { MesEmptyState } from "#/components/MesEmptyState";
 import {
-  DeliveryBadge,
   MaterialRequestActions,
   ResolveMaterialRequestButton
-} from "#/components/ResolveMaterialRequestButton";
+} from "#/components/MaterialRequest/MaterialRequestActions";
+import { DeliveryBadge } from "#/components/MaterialRequest/RequestOutcome";
+import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
+import { MesEmptyState } from "#/components/MesEmptyState";
 import SearchFilter from "#/components/SearchFilter";
 import { userContext } from "#/context";
 import { useRealtimeRevalidator, useUser } from "#/hooks";

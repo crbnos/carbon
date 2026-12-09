@@ -4173,25 +4173,64 @@ export const dismissMaterialRequest = defineServiceFn({
   }),
   permission: { "inventory.pickingLists": "Edit" },
   async run(ctx, { materialRequestId, reason }) {
+    // No API caller updates a request: the gate above is the check.
     const dismissed = await materialRequests.dismissMaterialRequest(
-      ctx.asCaller.supabase,
+      ctx.asSystem.supabase,
       {
         companyId: ctx.company.id,
         userId: ctx.auditUserId,
         materialRequestId,
-        reason
+        reason,
+        at: datetime.timestamp()
       }
     );
-    if (dismissed.error === materialRequests.MATERIAL_REQUEST_NOT_FOUND) {
-      return ctx.error("notFound", dismissed.error);
-    }
-    if (dismissed.error || !dismissed.data) {
-      return ctx.error(
-        "rule",
-        dismissed.error ?? "The material request could not be dismissed"
+    if (!dismissed.data) {
+      return service.materialRequestRefusal(
+        ctx,
+        dismissed,
+        "The material request could not be dismissed"
       );
     }
     return { materialRequestId: dismissed.data.id };
+  }
+});
+
+/**
+ * Cancel one of your own open material requests.
+ *
+ * @remarks
+ * The requester no longer needs what they asked for, as one cancels a
+ * purchase requisition. Nothing is delivered. Only the person who raised the
+ * request cancels it; anyone else's reads as not found. A request already
+ * closed is refused.
+ *
+ * @param materialRequestId - The request to cancel.
+ *
+ * @mcp
+ */
+export const cancelMaterialRequest = defineServiceFn({
+  input: z.object({ materialRequestId: z.string().min(1) }),
+  // Whoever may raise a request may take their own back.
+  permission: { "inventory.pickingLists": "Create" },
+  async run(ctx, { materialRequestId }) {
+    // The write matches the requester, so no other check is needed.
+    const cancelled = await materialRequests.cancelMaterialRequest(
+      ctx.asSystem.supabase,
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        materialRequestId,
+        at: datetime.timestamp()
+      }
+    );
+    if (!cancelled.data) {
+      return service.materialRequestRefusal(
+        ctx,
+        cancelled,
+        "The material request could not be cancelled"
+      );
+    }
+    return { materialRequestId: cancelled.data.id };
   }
 });
 

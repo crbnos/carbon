@@ -4,14 +4,17 @@
 
 import type { Database } from "@carbon/database";
 import { fetchAllRecords } from "@carbon/database";
+import {
+  type MaterialRequestDelivery,
+  materialRequestDelivery
+} from "@carbon/database/material-request";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ITEM_COLUMNS =
   "id, readableIdWithRevision, name, thumbnailPath, type, itemTrackingType, unitOfMeasureCode";
 
-/** Something an operator can ask for. */
-export type RequestableItem = Pick<
+type CatalogItem = Pick<
   Database["public"]["Tables"]["item"]["Row"],
   | "id"
   | "readableIdWithRevision"
@@ -20,12 +23,31 @@ export type RequestableItem = Pick<
   | "type"
   | "itemTrackingType"
   | "unitOfMeasureCode"
-> & {
+>;
+
+type MethodType = Database["public"]["Enums"]["methodType"];
+
+/** Something an operator can ask for, and what delivering it will do. */
+export type RequestableItem = CatalogItem & {
   /** The job's own material line for the item: a resolve issues to it. */
   jobMaterialId?: string;
-  /** How that line gets the part: a part the job makes is only brought. */
-  methodType?: Database["public"]["Enums"]["methodType"];
+  delivery: MaterialRequestDelivery;
 };
+
+/** An item as a request for it would be delivered, from `line` if any. */
+function requestable(
+  item: CatalogItem,
+  line: { id: string; methodType: MethodType } | null
+): RequestableItem {
+  return {
+    ...item,
+    ...(line ? { jobMaterialId: line.id } : {}),
+    delivery: materialRequestDelivery({
+      item,
+      line: line ? { itemId: item.id, methodType: line.methodType } : null
+    })
+  };
+}
 
 /**
  * What the job itself calls for at an operation: its make method's materials,
@@ -45,18 +67,13 @@ export async function getJobRequestItems(
     .maybeSingle();
   if (operation.error) return { data: null, error: operation.error.message };
 
+  type Line = { id: string; methodType: MethodType; item: CatalogItem | null };
   // The embed's type is too deep for PostgREST's parser to infer.
   const own = operation.data as {
     jobMakeMethod: {
-      jobMaterial: {
-        id: string;
-        kit: boolean;
-        methodType: Database["public"]["Enums"]["methodType"];
-        item: RequestableItem | null;
-        kitMethods: { id: string }[];
-      }[];
+      jobMaterial: (Line & { kit: boolean; kitMethods: { id: string }[] })[];
     } | null;
-    jobOperationTool: { item: RequestableItem | null }[];
+    jobOperationTool: { item: CatalogItem | null }[];
   } | null;
   const materials = own?.jobMakeMethod?.jobMaterial ?? [];
 
@@ -77,25 +94,14 @@ export async function getJobRequestItems(
   // issues to the first line that lists it, the job's own before a kit's; a
   // tool has no line, and is only brought.
   const items = new Map<string, RequestableItem>();
-  const lines = [
-    ...materials,
-    ...(components.data as {
-      id: string;
-      methodType: Database["public"]["Enums"]["methodType"];
-      item: RequestableItem | null;
-    }[])
-  ];
-  for (const line of lines) {
+  for (const line of [...materials, ...(components.data as Line[])]) {
     if (line.item && !items.has(line.item.id)) {
-      items.set(line.item.id, {
-        ...line.item,
-        jobMaterialId: line.id,
-        methodType: line.methodType
-      });
+      items.set(line.item.id, requestable(line.item, line));
     }
   }
   for (const { item } of own?.jobOperationTool ?? []) {
-    if (item && !items.has(item.id)) items.set(item.id, item);
+    if (item && !items.has(item.id))
+      items.set(item.id, requestable(item, null));
   }
   return { data: [...items.values()], error: null };
 }
@@ -117,10 +123,10 @@ const REQUESTABLE_TYPES: Database["public"]["Enums"]["itemType"][] = [
  * part number or the name: both have trigram indexes, so the `or` can use
  * them together.
  */
-export function searchRequestCatalog(
+export async function searchRequestCatalog(
   client: SupabaseClient<Database>,
   args: { companyId: string; search: string }
-) {
+): Promise<{ data: RequestableItem[] | null; error: string | null }> {
   const catalog = client
     .from("item")
     .select(ITEM_COLUMNS)
@@ -131,9 +137,15 @@ export function searchRequestCatalog(
     .order("id")
     .limit(CATALOG_LIMIT);
   const search = args.search.trim();
-  return search
+  const found = await (search
     ? catalog.or(searchFilter(["readableId", "name"], search))
-    : catalog;
+    : catalog);
+  if (found.error) return { data: null, error: found.error.message };
+  // Off the job's list: an extra part, or brought.
+  return {
+    data: found.data.map((item) => requestable(item, null)),
+    error: null
+  };
 }
 
 /** The most requests the board shows: the oldest are the ones to work. */
@@ -188,9 +200,10 @@ export function getClosedMaterialRequests(
       .eq("companyId", args.companyId)
       .eq("locationId", args.locationId)
       .eq("status", args.status)
-      // A row closed before updatedAt was stamped has none; it is the oldest.
-      .order("updatedAt", { ascending: false, nullsFirst: false })
-      .order("id")
+      // The order of materialRequest_history_idx. Closing stamps updatedAt,
+      // so a closed request always has one.
+      .order("updatedAt", { ascending: false })
+      .order("id", { ascending: false })
       .limit(HISTORY_LIMIT)
   );
 }
@@ -308,9 +321,32 @@ export function getMaterialRequestForDelivery(
     .maybeSingle();
 }
 
-export type MaterialRequestForDelivery = NonNullable<
+type MaterialRequestRead = NonNullable<
   Awaited<ReturnType<typeof getMaterialRequestForDelivery>>["data"]
 >;
+
+/** A request as its delivery dialog shows it; how it is delivered comes beside it. */
+export type MaterialRequestForDelivery = Omit<
+  MaterialRequestRead,
+  "jobMaterial"
+>;
+
+/**
+ * The request a delivery dialog shows, and how it is delivered: decided here,
+ * by the rule the ERP posting follows, so the dialog only shows it.
+ */
+export function deliveryView({
+  jobMaterial,
+  ...request
+}: MaterialRequestRead): {
+  request: MaterialRequestForDelivery;
+  delivery: MaterialRequestDelivery;
+} {
+  return {
+    request,
+    delivery: materialRequestDelivery({ item: request.item, line: jobMaterial })
+  };
+}
 
 /**
  * The most bins the stock form lists at once. Past it, the feeder types and
@@ -320,8 +356,10 @@ const SHELF_LIMIT = 100;
 
 /**
  * Where a feeder may put stock of an item at a location before delivering it:
- * the active, nettable warehouse bins (not lineside) whose name matches
- * `search`, and the item's default bin there, which is always offered.
+ * the active warehouse bins whose name matches `search`, and the item's
+ * default bin there, which is always offered. A warehouse bin is one a
+ * delivery takes from (`get_warehouse_storage_unit_ids`): nettable, and not
+ * lineside, itself or through a parent.
  */
 export async function getStockShelves(
   client: SupabaseClient<Database>,
@@ -332,7 +370,7 @@ export async function getStockShelves(
     search?: string;
   }
 ) {
-  const warehouseBins = () =>
+  const activeBins = () =>
     client
       .from("storageUnit")
       .select("id, name")
@@ -342,7 +380,7 @@ export async function getStockShelves(
       .eq("effectiveNettable", true)
       .is("workCenterId", null);
   const term = args.search?.trim();
-  const page = warehouseBins().order("name").order("id").limit(SHELF_LIMIT);
+  const page = activeBins().order("name").order("id").limit(SHELF_LIMIT);
   const [shelves, pickMethod] = await Promise.all([
     term ? page.or(searchFilter(["name"], term)) : page,
     client
@@ -356,24 +394,49 @@ export async function getStockShelves(
   if (shelves.error) return { data: null, error: shelves.error };
   if (pickMethod.error) return { data: null, error: pickMethod.error };
 
+  // The page of names, or the search, may leave the default bin out: it is
+  // read on its own with the same filters and kept first, so the preselected
+  // value has its name.
   const defaultId = pickMethod.data?.defaultStorageUnitId ?? null;
-  const shown = shelves.data;
-  if (!defaultId || shown.some((shelf) => shelf.id === defaultId)) {
-    return {
-      data: { shelves: shown, defaultStorageUnitId: defaultId },
-      error: null
-    };
+  let candidates = shelves.data;
+  if (defaultId && !candidates.some((shelf) => shelf.id === defaultId)) {
+    const defaultShelf = await activeBins().eq("id", defaultId).maybeSingle();
+    if (defaultShelf.error) return { data: null, error: defaultShelf.error };
+    if (defaultShelf.data) candidates = [defaultShelf.data, ...candidates];
   }
-  // The page of names, or the search, left the default bin out. It is read on
-  // its own with the same filters, so a lineside or inactive one is not
-  // offered, and kept in the list so the preselected value has its name.
-  const defaultShelf = await warehouseBins().eq("id", defaultId).maybeSingle();
-  if (defaultShelf.error) return { data: null, error: defaultShelf.error };
+  if (candidates.length === 0) {
+    return { data: { shelves: [], defaultStorageUnitId: null }, error: null };
+  }
+
+  // A bin under a station's lineside parent inherits it: one read for all.
+  const warehouse = await client.rpc("get_warehouse_storage_unit_ids", {
+    p_storage_unit_ids: candidates.map((shelf) => shelf.id)
+  });
+  if (warehouse.error) return { data: null, error: warehouse.error };
+  const warehouseIds = new Set(warehouse.data.map((row) => row.storageUnitId));
+  const offered = candidates.filter((shelf) => warehouseIds.has(shelf.id));
   return {
     data: {
-      shelves: defaultShelf.data ? [defaultShelf.data, ...shown] : shown,
-      defaultStorageUnitId: defaultShelf.data?.id ?? null
+      shelves: offered,
+      defaultStorageUnitId:
+        defaultId && warehouseIds.has(defaultId) ? defaultId : null
     },
     error: null
   };
+}
+
+/**
+ * Just what deciding about a request's stock needs: whether it is open, its
+ * part and its location.
+ */
+export function getMaterialRequestStockScope(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; materialRequestId: string }
+) {
+  return client
+    .from("materialRequest")
+    .select("status, itemId, locationId")
+    .eq("id", args.materialRequestId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
 }

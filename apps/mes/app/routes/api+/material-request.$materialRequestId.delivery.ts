@@ -7,6 +7,7 @@ import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
+  deliveryView,
   getMaterialRequestBins,
   getMaterialRequestForDelivery,
   type MaterialRequestBin
@@ -15,6 +16,8 @@ import {
 const logger = getLogger("mes", "material-request-delivery");
 
 const NO_BINS: MaterialRequestBin[] = [];
+
+const NOTHING = { request: null, delivery: null, bins: NO_BINS };
 
 /**
  * What a line feeder needs to deliver one request: the request, whatever
@@ -27,9 +30,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     "inventory.pickingLists": "View"
   });
   const { materialRequestId } = params;
-  if (!materialRequestId) {
-    return data({ request: null, bins: NO_BINS }, 400);
-  }
+  if (!materialRequestId) return data(NOTHING, 400);
 
   const found = await getMaterialRequestForDelivery(client, {
     companyId,
@@ -41,11 +42,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       materialRequestId,
       error: found.error
     });
-    return data({ request: null, bins: NO_BINS }, 500);
+    return data(NOTHING, 500);
   }
-  const itemId = found.data?.item?.id;
-  if (!found.data || !itemId || found.data.status !== "Open") {
-    return { request: found.data, bins: NO_BINS };
+  if (!found.data) return NOTHING;
+  const view = deliveryView(found.data);
+  const itemId = found.data.item?.id;
+  if (!itemId || found.data.status !== "Open") {
+    return { ...view, bins: NO_BINS };
   }
 
   const bins = await getMaterialRequestBins(client, {
@@ -59,10 +62,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       materialRequestId,
       error: bins.error
     });
-    return data({ request: found.data, bins: NO_BINS }, 500);
+    return data({ ...view, bins: NO_BINS }, 500);
   }
   return {
-    request: found.data,
+    ...view,
     bins: (bins.data ?? []).map(
       ({ storageUnitId, storageUnitName, quantity }) => ({
         storageUnitId,

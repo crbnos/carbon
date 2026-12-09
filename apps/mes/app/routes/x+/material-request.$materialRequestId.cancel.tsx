@@ -4,8 +4,10 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { cancelMaterialRequest } from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 
 const logger = getLogger("mes", "material-request-cancel");
@@ -17,16 +19,18 @@ const logger = getLogger("mes", "material-request-cancel");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {});
+  const { companyId, userId } = await authorize(request, {});
   const { materialRequestId } = params;
   if (!materialRequestId) {
     return { success: false as const, message: "Missing materialRequestId" };
   }
 
-  const cancelled = await cancelMaterialRequest(client, {
+  // No API caller updates a request; the write matches the requester.
+  const cancelled = await cancelMaterialRequest(getCarbonServiceRole(), {
     companyId,
     userId,
-    materialRequestId
+    materialRequestId,
+    at: datetime.timestamp()
   });
   if (cancelled.error) {
     logger.warning("Material request cancellation refused", {

@@ -12,15 +12,22 @@ import {
   cancelMaterialRequest,
   dismissMaterialRequest
 } from "@carbon/database/material-request";
+import { datetime } from "@carbon/utils/datetime";
 import {
   type Company,
   createCompany,
   createJob,
+  createWorkCenter,
   seed,
   USER
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
+import {
+  backendPid,
+  raceBehindRowLock,
+  waitUntilBlocked
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
@@ -86,20 +93,24 @@ describe("material request delivery", () => {
     ).id;
   });
 
-  const post = (input: Record<string, unknown>) =>
-    invokePosting(handlesOf(f.ctx), "issue", input as never, issue);
+  const post = (input: Record<string, unknown>, db: Company["db"] = f.db) =>
+    invokePosting(handlesOf({ ...f.ctx, db }), "issue", input as never, issue);
 
   const deliver = (
     materialRequestId: string,
     storageUnitId?: string,
-    quantity?: number
+    quantity?: number,
+    db?: Company["db"]
   ) =>
-    post({
-      type: "resolveMaterialRequest",
-      materialRequestId,
-      storageUnitId,
-      quantity
-    });
+    post(
+      {
+        type: "resolveMaterialRequest",
+        materialRequestId,
+        storageUnitId,
+        quantity
+      },
+      db
+    );
 
   const onShelf = async () =>
     Number(
@@ -278,7 +289,8 @@ describe("material request delivery", () => {
         companyId: f.companyId,
         userId: USER,
         materialRequestId,
-        reason
+        reason,
+        at: datetime.timestamp()
       });
     const job = await issuedJob("dismiss");
     const requestId = await scrapTwo(job);
@@ -312,7 +324,8 @@ describe("material request delivery", () => {
       cancelMaterialRequest(client, {
         companyId: f.companyId,
         userId,
-        materialRequestId
+        materialRequestId,
+        at: datetime.timestamp()
       });
     const job = await issuedJob("cancel");
     const requestId = await scrapTwo(job);
@@ -473,5 +486,186 @@ describe("material request delivery", () => {
       "That bin is not at this request's location"
     );
     expect(await onShelf()).toBe(before);
+  });
+
+  test("a retried delivery answers as the first did; any other answer to a resolved request is refused", async () => {
+    const job = await issuedJob("replay");
+    const requestId = await scrapTwo(job);
+    expect((await deliver(requestId, shelfId, 2)).error).toBeNull();
+    const before = await onShelf();
+
+    const replay = await deliver(requestId, shelfId, 2);
+    expect(replay.error).toBeNull();
+    expect(replay.data).toMatchObject({ alreadyResolved: true });
+
+    for (const other of [deliver(requestId, shelfId, 1), deliver(requestId)]) {
+      expect((await other).error?.message).toBe(
+        "This request was already resolved another way"
+      );
+    }
+    expect(await onShelf()).toBe(before);
+    expect(await issued(job.materialId)).toBe(5);
+  });
+
+  test("only a warehouse bin is delivered from: not an inactive one, a station's lineside bin, or one whose stock does not count", async () => {
+    const workCenterId = await createWorkCenter(f);
+    const bins = {
+      inactive: { active: false },
+      lineside: { workCenterId },
+      held: { nettable: false }
+    };
+    await f.db
+      .insertInto("storageUnit")
+      .values(
+        Object.entries(bins).map(([key, values]) => ({
+          id: `${f.prefix}-${key}`,
+          name: key,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER,
+          ...values
+        }))
+      )
+      .execute();
+    const { requestId } = await openRequest("warehouse", f.partId);
+
+    const refusals = [];
+    for (const key of Object.keys(bins)) {
+      refusals.push(
+        (await deliver(requestId, `${f.prefix}-${key}`, 1)).error?.message
+      );
+    }
+
+    expect(refusals).toEqual([
+      "That bin is inactive",
+      "That bin is a station's lineside bin: deliver from a warehouse bin",
+      "That bin holds stock that is not available to use"
+    ]);
+    const request = await f.db
+      .selectFrom("materialRequest")
+      .select("status")
+      .where("id", "=", requestId)
+      .executeTakeFirstOrThrow();
+    expect(request.status).toBe("Open");
+  });
+
+  // The posting decides to issue to the line from a read before its lock.
+  test("a job line moved to another part while the delivery waits for it is refused, not issued to", async ({
+    connect
+  }) => {
+    const job = await issuedJob("line-moves");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+    const [holder, poster] = await Promise.all([connect(), connect()]);
+
+    let delivered: ReturnType<typeof deliver> | undefined;
+    await holder.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("jobMaterial")
+        .select("id")
+        .where("id", "=", job.materialId)
+        .forUpdate()
+        .execute();
+      delivered = deliver(requestId, shelfId, 2, poster);
+      // The holder's one connection is this transaction: poll through it.
+      await waitUntilBlocked(
+        trx,
+        await backendPid(trx),
+        await backendPid(poster)
+      );
+      await trx
+        .updateTable("jobMaterial")
+        .set({ itemId: boltId })
+        .where("id", "=", job.materialId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+    });
+
+    expect((await delivered!).error?.message).toBe(
+      "The job's line for this part changed. Deliver it again."
+    );
+    expect(await onShelf()).toBe(before);
+    expect(await issued(job.materialId)).toBe(3);
+  });
+
+  test("two feeders delivering one request at once issue it once", async ({
+    connect
+  }) => {
+    const job = await issuedJob("two-feeders");
+    const requestId = await scrapTwo(job);
+    const before = await onShelf();
+
+    const results = await raceBehindRowLock(
+      connect,
+      { table: "materialRequest", id: requestId },
+      [0, 1].map(
+        () => (db: Company["db"]) => deliver(requestId, shelfId, 2, db)
+      )
+    );
+
+    expect(results.map((result) => result.error)).toEqual([null, null]);
+    expect(
+      results.filter((result) => result.data?.alreadyResolved)
+    ).toHaveLength(1);
+    expect(await onShelf()).toBe(before - 2);
+    expect(await issued(job.materialId)).toBe(5);
+  });
+
+  test("two requests drawing a bin's last parts at once: one delivers, the other is refused, and the bin never goes negative", async ({
+    connect
+  }) => {
+    const lastBin = `${f.prefix}-last`;
+    await f.db
+      .insertInto("storageUnit")
+      .values({
+        id: lastBin,
+        name: "Last three",
+        locationId: f.locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await stockPart(f, 3, f.locationId, lastBin);
+    const job = await createJob(f, "last-parts");
+    const requests = await f.db
+      .insertInto("materialRequest")
+      .values(
+        [0, 1].map(() => ({
+          companyId: f.companyId,
+          locationId: f.locationId,
+          jobOperationId: job.operationId,
+          itemId: f.partId,
+          jobMaterialId: job.materialId,
+          quantity: 3,
+          createdBy: USER
+        }))
+      )
+      .returning("id")
+      .execute();
+
+    const results = await raceBehindRowLock(
+      connect,
+      { table: "jobOperation", id: job.operationId },
+      requests.map(
+        ({ id }) =>
+          (db: Company["db"]) =>
+            deliver(id, lastBin, 3, db)
+      )
+    );
+
+    expect(
+      results.map((result) => (result.error ? "refused" : "delivered")).sort()
+    ).toEqual(["delivered", "refused"]);
+    expect(results.find((result) => result.error)?.error?.message).toMatch(
+      /^Not enough/
+    );
+    const inBin = await f.db
+      .selectFrom("itemLedger")
+      .select((eb) => eb.fn.sum<number>("quantity").as("onHand"))
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.partId)
+      .where("storageUnitId", "=", lastBin)
+      .executeTakeFirstOrThrow();
+    expect(Number(inBin.onHand)).toBe(0);
   });
 });
