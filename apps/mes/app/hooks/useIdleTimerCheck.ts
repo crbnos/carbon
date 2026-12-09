@@ -67,9 +67,6 @@ export function useIdleTimerCheck({
     close();
     submit({}, { method: "post", action: path.to.endIdleTimers });
   }, [close, submit]);
-  // The ticker reads the latest `stop` without restarting the idle clock.
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
 
   const stillWorking = useCallback(() => {
     const now = Date.now();
@@ -103,7 +100,7 @@ export function useIdleTimerCheck({
         askedAtRef.current = now;
         setAskedAt(now);
       } else if (now - askedAtRef.current >= IDLE_ANSWER_MS) {
-        stopRef.current();
+        stop();
       }
     }, TICK_MS);
     return () => {
@@ -114,7 +111,9 @@ export function useIdleTimerCheck({
       // The timer stopped some other way: nothing left to ask about.
       close();
     };
-  }, [enabled, timeoutMinutes, close, heartbeat]);
+    // `close`, `heartbeat` and `stop` are stable (`useFetcher`'s submit is
+    // memoized per fetcher), so only the setting or the timer restarts this.
+  }, [enabled, timeoutMinutes, close, heartbeat, stop]);
 
   return { askedAt, stillWorking, stop };
 }
