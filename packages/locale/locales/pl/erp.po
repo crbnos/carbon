@@ -1021,7 +1021,7 @@ msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {Rozpuszczono # partię produkcyjną} few {Rozpuszczono # partie produkcyjne} many {Rozpuszczono # partii produkcyjnych} other {Rozpuszczono # partii produkcyjnych}}"
 
 msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
-msgstr ""
+msgstr "{count, plural, one {Przeniesiono # poz. do {order}} other {Przeniesiono # poz. do {order}}}"
 
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {Nadgodziny ustawione dla # osoby} other {Nadgodziny ustawione dla # osób}}"
@@ -1042,7 +1042,7 @@ msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {Zwolniono # zlecenie produkcyjne} few {Zwolniono # zlecenia produkcyjne} many {Zwolniono # zleceń produkcyjnych} other {Zwolniono # zleceń produkcyjnych}}"
 
 msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
-msgstr ""
+msgstr "{count, plural, one {Przeliczono cenę # poz.} other {Przeliczono cenę # poz.}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {Zaznacz wszystkie pasujące wiersze (#)} few {Zaznacz wszystkie pasujące wiersze (#)} many {Zaznacz wszystkie pasujące wiersze (#)} other {Zaznacz wszystkie pasujące wiersze (#)}}"
@@ -18371,7 +18371,7 @@ msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Pozycje zafakturowane z pracy projektowej i faktury, które je zafakturowały."
 
 msgid "Lines keep their job, price and tax"
-msgstr ""
+msgstr "Pozycje zachowują zlecenie produkcyjne, cenę i podatek"
 
 msgid "Lines need internal part numbers"
 msgstr "Linie wymagają wewnętrznych numerów części"
@@ -18537,7 +18537,7 @@ msgid "Loading part files"
 msgstr "Wczytywanie plików części"
 
 msgid "Loading prices..."
-msgstr ""
+msgstr "Ładowanie cen..."
 
 msgid "Loading related items..."
 msgstr "Ładowanie powiązanych elementów..."
@@ -19881,7 +19881,7 @@ msgid "Move item"
 msgstr "Przesuń element"
 
 msgid "Move Lines"
-msgstr ""
+msgstr "Przenieś pozycje"
 
 msgid "Move Out of Sub-Assembly"
 msgstr "Przenieś z Podzestawu"
@@ -19905,7 +19905,7 @@ msgid "Move to Group"
 msgstr "Przenieś do grupy"
 
 msgid "Move to Purchase Order"
-msgstr ""
+msgstr "Przenieś do zamówienia zakupu"
 
 msgid "Move to tax codes"
 msgstr "Przenieś do kodów podatkowych"
@@ -20624,7 +20624,7 @@ msgid "New Unit of Measure"
 msgstr "Nowa jednostka miary"
 
 msgid "New unit price"
-msgstr ""
+msgstr "Nowa cena jednostkowa"
 
 msgid "New Value"
 msgstr "Nowa wartość"
@@ -21465,7 +21465,7 @@ msgid "No other tax codes"
 msgstr "Brak innych kodów podatku"
 
 msgid "No outside processing lines"
-msgstr ""
+msgstr "Brak pozycji kooperacji"
 
 msgid "No outstanding trainings"
 msgstr "Brak zaległych szkoleń"
@@ -22566,7 +22566,7 @@ msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project
 msgstr "Jedna pozycja na CLIN. Pozycje Time & Materials i Cost Plus rozliczają się z kosztu projektu; pozycja Fixed Price rozlicza swoją cenę. Kliknij komórkę, aby to zmienić."
 
 msgid "One minimum for each process on this order"
-msgstr ""
+msgstr "Jedna minimalna opłata za każdy proces w tym zamówieniu"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Jeden z poziomów: Brak, Wyświetl, Utwórz, Edytuj lub Pełny w module; każdy poziom obejmuje poprzednie, a Pełny dodatkowo usuwanie rekordów."
@@ -27261,10 +27261,10 @@ msgid "Reports"
 msgstr "Raporty"
 
 msgid "Reprice"
-msgstr ""
+msgstr "Przelicz cenę"
 
 msgid "Reprice Outside Processing"
-msgstr ""
+msgstr "Przelicz cenę kooperacji"
 
 msgid "Reprice with current rules"
 msgstr "Zmień cenę na podstawie bieżących reguł"
@@ -29128,7 +29128,7 @@ msgid "Select {jobReadableId}"
 msgstr "Wybierz {jobReadableId}"
 
 msgid "Select {name}"
-msgstr ""
+msgstr "Wybierz {name}"
 
 msgid "Select {operationName}"
 msgstr "Wybierz {operationName}"
