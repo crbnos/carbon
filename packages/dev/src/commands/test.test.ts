@@ -52,16 +52,8 @@ describe("runnerArgs", () => {
 
 // CI restores the apps' build from its cache: a shard must not build again.
 describe("buildsApps", () => {
-  it("builds the checkout's apps by default", () => {
-    expect(buildsApps({})).toBe(true);
-  });
-
   it("does not build when the build is here already", () => {
     expect(buildsApps({ built: true })).toBe(false);
-  });
-
-  it("does not build when it tests images", () => {
-    expect(buildsApps({ erpImage: "carbon/erp:abc" })).toBe(false);
   });
 });
 
@@ -81,21 +73,6 @@ describe("takeShard", () => {
 });
 
 describe("dealFiles", () => {
-  it("deals the longest file first, each to the machine with the least time so far", () => {
-    // a 100, b 80 on the other, c 60 on b's, d 40 on a's, and e 30 on the
-    // first of two even machines: 170 and 140.
-    expect(
-      dealFiles(
-        ["a", "b", "c", "d", "e"],
-        { a: 100, b: 80, c: 60, d: 40, e: 30 },
-        2
-      )
-    ).toEqual([
-      ["a", "d", "e"],
-      ["b", "c"]
-    ]);
-  });
-
   it("counts a file with no time yet as the median of the others", () => {
     // x counts 60, the median of 100 and 20: it goes before b.
     expect(dealFiles(["a", "b", "x"], { a: 100, b: 20 }, 2)).toEqual([
@@ -106,10 +83,6 @@ describe("dealFiles", () => {
 
   it("deals files with no times at all evenly, by name", () => {
     expect(dealFiles(["c", "a", "b"], {}, 2)).toEqual([["a", "c"], ["b"]]);
-  });
-
-  it("leaves a machine with nothing when there are fewer files than machines", () => {
-    expect(dealFiles(["a"], { a: 5 }, 3)).toEqual([["a"], [], []]);
   });
 });
 

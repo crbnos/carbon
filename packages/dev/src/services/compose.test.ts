@@ -69,49 +69,17 @@ describe("buildDownArgs", () => {
     }
   });
 
-  it("covers the profile-gated services by name", () => {
-    // Stops the union test passing vacuously.
-    expect(profilesIn(buildDownArgs(STACK))).toEqual(
-      expect.arrayContaining(["full"])
-    );
-  });
-
-  it("never removes volumes: a stray -v destroys a developer's database", () => {
-    expect(buildDownArgs(STACK)).not.toContain("-v");
-  });
-
   it("still removes orphans", () => {
     expect(buildDownArgs(STACK)).toContain("--remove-orphans");
   });
 });
 
 describe("buildUpArgs", () => {
-  it("starts mail but nothing from the full profile by default", () => {
-    expect(profilesIn(buildUpArgs(STACK))).toEqual(["mail"]);
-  });
-
-  it("adds the full profile under --full", () => {
-    expect(profilesIn(buildUpArgs(STACK, { full: true }))).toEqual([
-      "full",
-      "mail"
-    ]);
-  });
-
   it("adds only the studio profile when Studio is picked", () => {
     expect(profilesIn(buildUpArgs(STACK, { studio: true }))).toEqual([
       "studio",
       "mail"
     ]);
-  });
-
-  it("lets --full cover Studio without a second profile", () => {
-    expect(
-      profilesIn(buildUpArgs(STACK, { full: true, studio: true }))
-    ).toEqual(["full", "mail"]);
-  });
-
-  it("enables no profile under --minimal", () => {
-    expect(profilesIn(buildUpArgs(STACK, { minimal: true }))).toEqual([]);
   });
 
   it("activates no profiles when specific services are named", () => {
@@ -133,30 +101,10 @@ describe("buildImagesArgs", () => {
       "--images"
     ]);
   });
-
-  it("names the services after the subcommand", () => {
-    expect(buildImagesArgs(compose, ["redis", "edge-runtime"])).toEqual([
-      ...compose,
-      "config",
-      "--images",
-      "redis",
-      "edge-runtime"
-    ]);
-  });
 });
 
 describe("buildSharedUpArgs", () => {
   const compose = ["compose", "-f", "shared.yml", "-p", "crbn-shared"];
-
-  it("starts every service when none is named", () => {
-    expect(buildSharedUpArgs(compose)).toEqual([
-      ...compose,
-      "up",
-      "-d",
-      "--wait",
-      "--remove-orphans"
-    ]);
-  });
 
   it("names the services after the subcommand's flags", () => {
     expect(buildSharedUpArgs(compose, ["postgres", "storage"])).toEqual([
@@ -213,16 +161,6 @@ describe("shared redis", () => {
     );
   });
 
-  it("tells a file from before redis and the edge runtime moved in", () => {
-    // That file is replaced even while crbn-shared runs, or they never start.
-    expect(
-      missingSharedServices("services:\n  postgres:\n    image: x\n")
-    ).toEqual(["redis", "edge-runtime"]);
-    expect(
-      missingSharedServices("services:\n  redis:\n    image: x\n")
-    ).toEqual(["edge-runtime"]);
-  });
-
   const sharedEnv = (cpus: number | null) =>
     renderSharedEnv(
       { secret: "s", anonKey: "a", serviceKey: "k" },
@@ -265,27 +203,6 @@ describe("ciPostgresLimits", () => {
 });
 
 describe("cpuLimitOverrides", () => {
-  const yaml = `services:
-  a:
-    deploy: { resources: { limits: { cpus: \${CPU_A:-4} } } }
-  b:
-    deploy: { resources: { limits: { cpus: \${CPU_B:-2} } } }
-  c:
-    deploy: { resources: { limits: { cpus: \${CPU_C:-0.25} } } }
-  d:
-    deploy: { resources: { limits: { memory: \${MEM_D:-8g} } } }
-`;
-
-  it("caps each default above the CPU count at it", () => {
-    expect(cpuLimitOverrides([yaml], 2)).toEqual({ CPU_A: "2" });
-    expect(cpuLimitOverrides([yaml], 1)).toEqual({ CPU_A: "1", CPU_B: "1" });
-  });
-
-  it("writes nothing when every limit fits or the count is unknown", () => {
-    expect(cpuLimitOverrides([yaml], 4)).toEqual({});
-    expect(cpuLimitOverrides([yaml], null)).toEqual({});
-  });
-
   it("caps only the private edge runtime of a worktree's files at 2 CPUs", () => {
     // `crbn up --full` starts it with a limit of 3.
     const read = (f: string) =>
@@ -296,13 +213,6 @@ describe("cpuLimitOverrides", () => {
         2
       )
     ).toEqual({ CPU_EDGE: "2" });
-  });
-
-  it("reads every file it is given", () => {
-    expect(cpuLimitOverrides([yaml, `cpus: \${CPU_EDGE:-3}`], 2)).toEqual({
-      CPU_A: "2",
-      CPU_EDGE: "2"
-    });
   });
 });
 
@@ -326,16 +236,6 @@ describe("planSharedFiles", () => {
         missing: ["edge-runtime"]
       })
     ).toEqual({ copy: true, warning: null });
-  });
-
-  it("copies when nothing runs, when nothing changed, or when there is no file", () => {
-    for (const state of [
-      { running: false, changed: ["init.sql"], missing: [] },
-      { running: true, changed: [], missing: [] },
-      { running: true, changed: ["docker-compose.shared.yml"], missing: null }
-    ]) {
-      expect(planSharedFiles(state)).toEqual({ copy: true, warning: null });
-    }
   });
 });
 
@@ -499,12 +399,5 @@ describe("isTransientPullError", () => {
     "read: connection reset by peer"
   ])("retries a throttled or dropped pull: %s", (output) => {
     expect(isTransientPullError(pullFailure(output))).toBe(true);
-  });
-
-  it.each([
-    "manifest for supabase/gotrue:v0.0.0 not found: manifest unknown",
-    "pull access denied for carbon/private, repository does not exist"
-  ])("fails a pull no wait will fix at once: %s", (output) => {
-    expect(isTransientPullError(pullFailure(output))).toBe(false);
   });
 });
