@@ -24,10 +24,13 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { getApTieOut } from "~/modules/invoicing/invoicing.server";
 import {
+  getForceDeleteDocument,
   postPaymentTransaction,
   postPurchaseInvoice,
-  postSalesInvoice
+  postSalesInvoice,
+  unapplyForceDeleteSettlements
 } from "~/modules/invoicing/invoicing.service";
+import { resolveForceDeleteReversalAccounting } from "~/modules/purchasing/purchasing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 const CLASS_REFUSAL = "Payment account class does not match its posting role";
@@ -376,7 +379,10 @@ test("a same-currency receipt of a sub-cent sales invoice books its residual to 
 });
 
 /** Points the Rounding Account default at `accountId`. */
-async function roundingDefault(company: Company, accountId: string) {
+async function roundingDefault(
+  company: { db: Company["db"]; companyId: string },
+  accountId: string
+) {
   await company.db
     .updateTable("accountDefault")
     .set({ roundingAccount: accountId })
@@ -451,13 +457,90 @@ test("a Liability Rounding Account takes a same-currency payment's rounding diff
   ).toEqual({ subledgerBalance: 0, glBalance: 0, variance: 0 });
 });
 
-test("a payment refuses a Rounding Account that is its payables control account", async ({
+const ROUNDING_ACCOUNT_REFUSAL =
+  "Set an account other than a bank, receivables, payables or prepayment account as the Rounding Account in Account Defaults.";
+
+/** A Liability account of its own, set as the Customer Prepayments default. */
+async function customerPrepayments(company: Company) {
+  const id = `${company.prefix}-customer-prepayments`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("account")
+      .values({
+        id,
+        name: "Customer Prepayments",
+        class: "Liability",
+        incomeBalance: "Balance Sheet",
+        companyGroupId: company.groupId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .updateTable("accountDefault")
+      .set({ prepaymentAccount: id })
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+  return id;
+}
+
+async function paymentState(company: Company, paymentId: string) {
+  return company.db
+    .selectFrom("payment")
+    .select(["status", "journalId"])
+    .where("id", "=", paymentId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+}
+
+// A subledger or the bank holds each of these balances. Rounding booked to
+// one moves it away from what holds it, on any payment, not only on one the
+// account is the control account of.
+test.for([
+  ["its payables account", (company: Company) => company.account("payables")],
+  [
+    "the receivables account",
+    (company: Company) => company.account("receivables")
+  ],
+  [
+    "the bank account it pays from",
+    (company: Company) => company.account("bank")
+  ],
+  ["the Customer Prepayments account", customerPrepayments]
+] as const)(
+  "a supplier payment refuses a Rounding Account that is %s",
+  async ([, accountOf], { company }) => {
+    await stampCutover(company);
+    await roundingBooks(company);
+    await roundingDefault(company, await accountOf(company));
+    const invoiceId = await postedPurchaseInvoice(company, [30, 20.8333]);
+    const paymentId = await draftPayment(
+      company,
+      { purchaseInvoiceId: invoiceId },
+      50.83
+    );
+
+    await expect(postOrVoid(company, paymentId)).rejects.toThrow(
+      ROUNDING_ACCOUNT_REFUSAL
+    );
+    expect(await paymentState(company, paymentId)).toEqual({
+      status: "Draft",
+      journalId: null
+    });
+  }
+);
+
+test("a payment that leaves a rounding difference refuses a Rounding Account that is not active", async ({
   company
 }) => {
   await stampCutover(company);
-  await roundingBooks(company);
-  // Rounding on payables would move it away from the supplier subledger.
-  await roundingDefault(company, company.account("payables"));
+  const accounts = await roundingBooks(company);
+  await company.db
+    .updateTable("account")
+    .set({ active: false })
+    .where("id", "=", accounts.rounding)
+    .where("companyGroupId", "=", company.groupId)
+    .execute();
   const invoiceId = await postedPurchaseInvoice(company, [30, 20.8333]);
   const paymentId = await draftPayment(
     company,
@@ -465,17 +548,14 @@ test("a payment refuses a Rounding Account that is its payables control account"
     50.83
   );
 
+  // The refusal names the account: a payment in whole cents never used it.
   await expect(postOrVoid(company, paymentId)).rejects.toThrow(
-    "Set an account other than the receivables or payables account as the Rounding Account in Account Defaults."
+    "Set an active posting account as the Rounding Account in Account Defaults."
   );
-  expect(
-    await company.db
-      .selectFrom("payment")
-      .select(["status", "journalId"])
-      .where("id", "=", paymentId)
-      .where("companyId", "=", company.companyId)
-      .executeTakeFirstOrThrow()
-  ).toEqual({ status: "Draft", journalId: null });
+  expect(await paymentState(company, paymentId)).toEqual({
+    status: "Draft",
+    journalId: null
+  });
 });
 
 /** Points both realized FX defaults at `gain` and `loss`. */
@@ -689,9 +769,60 @@ test("after a sub-cent bill is paid, payables and the supplier subledger both re
   ).toEqual({ subledgerBalance: 0, glBalance: 0, variance: 0 });
 });
 
-test("the void of a payment before the cutover reads its fee off a journal that has a Rounding line", async ({
-  db
+test("a force delete's unapply books the rounding back when it reopens the bill", async ({
+  company
 }) => {
+  await stampCutover(company);
+  const accounts = await roundingBooks(company);
+  const { invoiceId, paymentId } = await paySubCentBill(company);
+  const document = await getForceDeleteDocument(company.db, {
+    companyId: company.companyId,
+    documentType: "purchaseInvoice",
+    documentId: invoiceId
+  });
+
+  await unapplyForceDeleteSettlements(company.db, {
+    companyId: company.companyId,
+    userId: USER,
+    document: document!,
+    accounting: await resolveForceDeleteReversalAccounting(
+      company.db,
+      company.ctx
+    )
+  });
+
+  const unapply = await company.db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("description", "like", "Unapply Payment %")
+    .executeTakeFirstOrThrow();
+  // Payables take the bill's 50.8333 back and hold the 50.83 of cash as
+  // on-account credit. The 0.0033 gain leaves Rounding, an Expense account:
+  // a debit, stored positive.
+  expect(await linesOf(company, unapply.id)).toEqual([
+    {
+      accountId: company.account("payables"),
+      amount: 50.8333,
+      description: "Accounts Payable"
+    },
+    {
+      accountId: company.account("payables"),
+      amount: -50.83,
+      description: "Accounts Payable (on-account credit)"
+    },
+    { accountId: accounts.rounding, amount: 0.0033, description: "Rounding" }
+  ]);
+  expect(await debitsLessCredits(company, unapply.id)).toBe(0);
+  expect(await paymentState(company, paymentId)).toMatchObject({
+    status: "Posted"
+  });
+});
+
+/** A 50.83 EUR receipt at 1.1 with a fee withheld, posted before the cutover
+ *  against an invoice carried at base 46.21212. The cutover then moves past
+ *  it, so its void builds the journal again. */
+async function receiptBeforeCutover(db: Company["db"]) {
   const company = await createInvoicedCompany(db);
   const rounding = `${company.companyId}-rounding`;
   const fee = `${company.companyId}-fee`;
@@ -730,19 +861,27 @@ test("the void of a payment before the cutover reads its fee off a journal that 
     paymentId,
     fee: { amount: 2.2, accountId: fee, description: "Processor fee" }
   });
-  // The cutover moves past the payment, so its void builds the journal again.
   await db
     .updateTable("companySettings")
     .set({ accountingCutoverDate: "2026-09-10" })
     .where("id", "=", company.companyId)
     .execute();
+  const voidIt = () =>
+    postPaymentTransaction(db, {
+      ...company.args,
+      today: "2026-09-12",
+      type: "void",
+      paymentId
+    });
+  return { company, paymentId, rounding, fee, voidIt };
+}
 
-  const { journalId } = await postPaymentTransaction(db, {
-    ...company.args,
-    today: "2026-09-12",
-    type: "void",
-    paymentId
-  });
+test("the void of a payment before the cutover reads its fee off a journal that has a Rounding line", async ({
+  db
+}) => {
+  const { company, rounding, fee, voidIt } = await receiptBeforeCutover(db);
+
+  const { journalId } = await voidIt();
 
   expect(await linesOf(company, journalId)).toEqual([
     {
@@ -758,4 +897,22 @@ test("the void of a payment before the cutover reads its fee off a journal that 
     { accountId: fee, amount: -2, description: "VOID: Processor fee" },
     { accountId: rounding, amount: -0.00303, description: "VOID: Rounding" }
   ]);
+});
+
+test("the void of a payment before the cutover refuses a Rounding Account changed to its bank account", async ({
+  db
+}) => {
+  const { company, paymentId, voidIt } = await receiptBeforeCutover(db);
+  // The void books with today's Rounding Account, not the one it posted with.
+  await roundingDefault(company, company.account("bank"));
+
+  await expect(voidIt()).rejects.toThrow(ROUNDING_ACCOUNT_REFUSAL);
+  expect(
+    await db
+      .selectFrom("payment")
+      .select("status")
+      .where("id", "=", paymentId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Posted" });
 });

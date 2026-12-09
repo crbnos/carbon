@@ -15191,6 +15191,48 @@ export type PaymentApplication = {
 };
 
 /**
+ * The accounts a payment's Rounding line may not book to. Something outside
+ * the ledger holds each one's balance: the customer, supplier and employee
+ * subledgers hold the control and prepayment accounts, and the bank holds the
+ * account the payment moves cash through. A Rounding line would move the
+ * account away from it.
+ */
+export function roundingRefusedAccounts(
+  defaults: Pick<
+    journalInputAccountDefaults,
+    | "receivablesAccount"
+    | "payablesAccount"
+    | "intercompanyReceivablesAccount"
+    | "intercompanyPayablesAccount"
+    | "employeeReimbursementsPayableAccount"
+    | "prepaymentAccount"
+    | "supplierPrepaymentAccount"
+  >,
+  input: Pick<BuildPaymentJournalInput, "bankAccount" | "applications"> & {
+    accounts: Pick<BuildPaymentJournalInput["accounts"], "controlAccountId">;
+  }
+): Set<string> {
+  return new Set(
+    [
+      defaults.receivablesAccount,
+      defaults.payablesAccount,
+      defaults.intercompanyReceivablesAccount,
+      defaults.intercompanyPayablesAccount,
+      defaults.employeeReimbursementsPayableAccount,
+      defaults.prepaymentAccount,
+      defaults.supplierPrepaymentAccount,
+      input.bankAccount,
+      // A target or source can sit on an account no default names any more.
+      input.accounts.controlAccountId,
+      ...input.applications.flatMap((application) => [
+        application.targetControlAccountId,
+        application.sourceControlAccountId
+      ])
+    ].filter((id): id is string => Boolean(id))
+  );
+}
+
+/**
  * Builds the payment's journal from what the posting resolves: the lines,
  * each with its stand-in role, the applications and accounts the builder
  * took, and the realized FX and rounding it booked (the posting checks their
@@ -15352,6 +15394,17 @@ export function assemblePaymentJournal(args: {
     return null;
   };
   const built = buildPaymentJournal(input);
+  // The builder signs the Rounding line by its account's class, so any class
+  // balances. Refused here, the rule also holds for a journal built again
+  // from stored settlements, which posts with today's Rounding Account.
+  if (
+    built.totalRoundingImpact !== 0 &&
+    roundingRefusedAccounts(defaults, input).has(defaults.roundingAccount)
+  ) {
+    throw new InvalidInputError(
+      "Set an account other than a bank, receivables, payables or prepayment account as the Rounding Account in Account Defaults."
+    );
+  }
   return {
     input,
     totalFxImpact: built.totalFxImpact,
@@ -16605,6 +16658,18 @@ export function postPaymentTransaction(
       .where("isGroup", "=", false)
       .execute();
     if (postingAccounts.length !== accountIds.length) {
+      // Only a payment that leaves a rounding difference books to the
+      // Rounding Account, so the refusal names it.
+      if (
+        assembled.totalRoundingImpact !== 0 &&
+        !postingAccounts.some(
+          (account) => account.id === accounts.roundingAccountId
+        )
+      ) {
+        throw new InvalidInputError(
+          "Set an active posting account as the Rounding Account in Account Defaults."
+        );
+      }
       throw new Error(
         "Payment accounts must be active posting accounts in this company group"
       );
@@ -16619,24 +16684,6 @@ export function postPaymentTransaction(
         line.accountDefaultRole ? [line.accountId] : []
       )
     );
-    // The builder signs the Rounding line by its account's class, so any
-    // class balances. A control account would move away from its subledger.
-    const controlAccountIds = new Set([
-      accounts.controlAccountId,
-      ...assembled.input.applications.flatMap((application) => [
-        application.targetControlAccountId,
-        application.sourceControlAccountId
-      ])
-    ]);
-    if (
-      assembled.totalRoundingImpact !== 0 &&
-      accounts.roundingAccountId &&
-      controlAccountIds.has(accounts.roundingAccountId)
-    ) {
-      throw new InvalidInputError(
-        "Set an account other than the receivables or payables account as the Rounding Account in Account Defaults."
-      );
-    }
     if (
       expectedAccountClasses.some(
         ([id, expected]) =>
@@ -16980,7 +17027,10 @@ export async function rebuildPaymentJournals(
 
     const currencyDecimals = decimalsByCurrency.get(payment.currencyCode);
     if (currencyDecimals === undefined) {
-      throw new Error("Payment currency decimal places are not configured");
+      // A run builds many payments: the refusal names the currency to add.
+      throw new Error(
+        `Payment currency ${payment.currencyCode} decimal places are not configured`
+      );
     }
     const { lines } = assemblePaymentJournal({
       bankAccountClass: cardAccountIds.has(payment.bankAccount)

@@ -78,9 +78,9 @@ export interface PaymentJournalAccounts {
   fxLossAccountClass?: string | null;
   /** Takes the difference an application leaves at equal source and target
    *  rates: cash in whole cents against a carrying value with more decimals.
-   *  An account of any class; posting refuses a control account. Null only
-   *  for a caller whose applications can leave no such difference; the
-   *  build refuses one that does. */
+   *  An account of any class; the caller refuses a control, prepayment or
+   *  bank account. Null only for a caller whose applications can leave no
+   *  such difference; the build refuses one that does. */
   roundingAccountId: string | null;
   /** The rounding account's glAccountClass. Signs the Rounding line by the
    *  account's natural balance, as `discountAccountClass` signs the discount
