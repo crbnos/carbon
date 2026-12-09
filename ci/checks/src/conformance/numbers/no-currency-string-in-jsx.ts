@@ -32,6 +32,7 @@ export const noCurrencyStringInJsx = defineCheck({
       "<Money value currency /> (~/components/Money), or <MoneyText formatter /> (@carbon/react)",
     since: "2026-11-30",
     guards: {
+      rule: ".claude/rules/numeric-precision.md",
       reason:
         "a string amount renders without the dimmed decimals, tabular digits and true minus sign every other amount has"
     }

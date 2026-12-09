@@ -18,6 +18,7 @@ export const guideSymbolExists = defineCheck({
     replacedBy: "updating the guide in the change that renames it",
     since: "2026-12-02",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "A guide points at code by name; a dead name sends the reader looking for something that is not there"
     }

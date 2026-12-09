@@ -57,6 +57,7 @@ export const exportCommentTsdoc = defineCheck({
       "a `/** … */` TSDoc block, or no comment where it restates the code (.claude/rules/coding-conventions.md → Comments)",
     since: "2026-12-03",
     guards: {
+      rule: ".claude/rules/coding-conventions.md",
       reason:
         "A `//` comment on an export is invisible on hover and in the API docs, so callers never see the contract it states."
     }

@@ -40,6 +40,7 @@ export const storageKeyFileName = defineCheck({
       "safeStorageFileName (@carbon/files) or stripSpecialCharacters (@carbon/utils/string) around the name",
     since: "2026-12-07",
     guards: {
+      rule: "packages/files/AGENTS.md",
       reason:
         "a file whose name holds an em dash, an accented letter or emoji cannot be uploaded: storage answers Invalid key"
     }

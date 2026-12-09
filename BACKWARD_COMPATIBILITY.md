@@ -4,7 +4,7 @@ A contract is a name or shape that something outside this repository holds: a ro
 
 Everything else is inside the repository. Every package is private, so all callers are here: change it and fix the callers in the same PR.
 
-Ask before you break a contract. A break ships with a changelog entry.
+Ask before you break a contract. A break ships with a changelog entry (`.claude/rules/changelog-authoring.md`).
 
 ## Contracts
 
@@ -68,6 +68,7 @@ Each entry says what is held outside, how to change it, and what checks it. "Not
 ### Backups
 
 - Held outside: the backup format, `BACKUP_VERSION` in `packages/jobs/src/backups/schema.ts`. A backup of another version is reported as no longer supported.
+- To change: see `packages/jobs/src/backups/AGENTS.md`.
 - Checked: `pnpm db:check:backups`, with the limits under Database schema.
 
 ### API keys and the edge function

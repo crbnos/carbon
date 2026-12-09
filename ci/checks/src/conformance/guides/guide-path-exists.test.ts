@@ -61,10 +61,16 @@ describe("guide-path-exists", () => {
         "AGENTS.md",
         [
           "`apps/erp/app/modules/{module}/` `packages/**/x.ts` `apps/<app>/`",
-          "`apps/erp/app/routes/x+/$id.tsx` `cd ci/checks && pnpm test` `.ai/plans/x.md`"
+          "`apps/erp/app/routes/x+/$id.tsx` `cd ci/checks && pnpm test` `node_modules/x.md`"
         ].join("\n")
       )
     ).toEqual([]);
+  });
+
+  it("guide-path-exists flags a spec or plan under .ai that is gone", () => {
+    expect(
+      found("AGENTS.md", "- Design: `.ai/specs/2026-01-01-gone.md`\n")
+    ).toEqual(["AGENTS.md:1 .ai/specs/2026-01-01-gone.md"]);
   });
 
   it("skips a line marked as naming a path that must not exist", () => {

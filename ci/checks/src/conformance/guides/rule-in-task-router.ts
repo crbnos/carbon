@@ -22,6 +22,7 @@ export const ruleInTaskRouter = defineCheck({
     replacedBy: "adding or removing the name in the Task Router with the rule",
     since: "2026-12-01",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "The Task Router is the index of conventions: a rule it omits is missed, and a name it keeps after the rule is gone is a dead end"
     }

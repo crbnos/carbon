@@ -21,6 +21,7 @@ export const guidePathExists = defineCheck({
     replacedBy: "updating the guide in the change that moves the file",
     since: "2026-12-01",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "An agent trusts the map: a dead path costs a search at best and a recreated file at worst"
     }
@@ -28,7 +29,7 @@ export const guidePathExists = defineCheck({
   reads: { repo: loadGuides },
   rule() {
     const roots =
-      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.claude|\.github)\//;
+      /^(?:apps|packages|ci|e2e|scripts|docs|contrib|crates|\.claude|\.github|\.ai)\//;
     const notLiteral = /[*{}<>$…(\s]/;
 
     return ({ repo }) => {

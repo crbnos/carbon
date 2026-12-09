@@ -18,6 +18,7 @@ export const featureDocLinked = defineCheck({
     replacedBy: "a line naming the doc in the nearest AGENTS.md",
     since: "2026-12-01",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "An agent reads a feature doc only when a guide sends it there, so an unnamed doc is written for nobody"
     }

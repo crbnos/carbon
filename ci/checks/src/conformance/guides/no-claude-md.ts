@@ -25,6 +25,7 @@ export const noClaudeMd = defineCheck({
     replacedBy: "the AGENTS.md alone, which Claude Code reads on its own",
     since: "2026-12-01",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "One CLAUDE.md stops Claude Code reading every AGENTS.md at or below its folder, so those guides are written for nobody"
     }

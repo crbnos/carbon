@@ -46,6 +46,7 @@ export const unitTestNoDatabase = defineCheck({
       "an integration test in tests/integration, or a pure function tested by value (.claude/rules/testing.md → Where a check lives)",
     since: "2026-12-03",
     guards: {
+      rule: ".claude/rules/testing.md",
       reason:
         "A unit test that needs a database fails or skips where none runs, so the rule it names goes untested."
     }

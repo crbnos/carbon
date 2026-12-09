@@ -19,6 +19,7 @@ export const guideCommandExists = defineCheck({
     replacedBy: "updating the command in the change that moves the folder",
     since: "2026-12-03",
     guards: {
+      rule: ".claude/rules/keep-sources-in-sync.md",
       reason:
         "A guide tells the reader to run its commands; one that fails sends the reader back to guessing"
     }
