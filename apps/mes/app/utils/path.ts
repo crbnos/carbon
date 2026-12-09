@@ -231,6 +231,8 @@ export const path = {
     lineFeed: `${x}/line-feed`,
     lineFeedResolve: (id: string) =>
       generatePath(`${x}/line-feed/${id}/resolve`),
+    lineFeedItem: (itemId: string) =>
+      generatePath(`${x}/line-feed/item/:itemId`, { itemId }),
     lineFeedTransfer: `${x}/line-feed/transfer`,
     location: `${x}/location`,
     login: "/login",

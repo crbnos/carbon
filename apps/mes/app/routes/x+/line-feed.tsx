@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { holdsGate } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator, useTopic } from "@carbon/query";
 import {
@@ -21,7 +22,7 @@ import { formatQuantity } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   LuArrowRightLeft,
   LuChevronDown,
@@ -32,6 +33,9 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { OpenPartContext } from "#/components/LineFeedPartContext";
+import type { PartStation } from "#/components/LineFeedPartModal";
+import { LineFeedPartModal, PartButton } from "#/components/LineFeedPartModal";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
@@ -169,8 +173,9 @@ export default function LineFeedRoute() {
     canTransfer,
     loadFailed,
     noLocation,
-    ...names
+    ...nameMaps
   } = useLoaderData<typeof loader>();
+  const names: Names = nameMaps;
   const revalidator = useRevalidator();
   const { t } = useLingui();
 
@@ -201,6 +206,15 @@ export default function LineFeedRoute() {
   const open = openId
     ? lanes.find((lane) => laneKey(lane) === openId)
     : undefined;
+  // The open part card. It keeps its item while it closes, so it does not
+  // empty mid-animation.
+  const [part, setPart] = useState<{ itemId: string; open: boolean } | null>(
+    null
+  );
+  const openPart = useCallback(
+    (itemId: string) => setPart({ itemId, open: true }),
+    []
+  );
 
   // Work centers and storage units broadcast on the shared reference topic,
   // which `handle.realtime` cannot name: a new station, lineside storage unit
@@ -241,7 +255,7 @@ export default function LineFeedRoute() {
           }
         />
       ) : lanes.length > 0 ? (
-        <>
+        <OpenPartContext.Provider value={openPart}>
           <SummaryStrip
             summary={summary}
             shown={shown}
@@ -281,7 +295,19 @@ export default function LineFeedRoute() {
               </DrawerBody>
             </DrawerContent>
           </Drawer>
-        </>
+          <PartCard
+            part={part}
+            lanes={lanes}
+            names={names}
+            onClose={() =>
+              setPart((current) => current && { ...current, open: false })
+            }
+            onOpenStation={(key) => {
+              setPart((current) => current && { ...current, open: false });
+              setOpenId(key);
+            }}
+          />
+        </OpenPartContext.Provider>
       ) : (
         <MesEmptyState
           className="flex-1 w-full"
@@ -296,6 +322,99 @@ export default function LineFeedRoute() {
       )}
     </div>
   );
+}
+
+/** The part card, fed what the board already knows of the part. */
+function PartCard({
+  part,
+  lanes,
+  names,
+  onClose,
+  onOpenStation
+}: {
+  part: { itemId: string; open: boolean } | null;
+  lanes: Lane[];
+  names: Names;
+  onClose: () => void;
+  onOpenStation: (key: string) => void;
+}) {
+  const { t } = useLingui();
+  const itemId = part?.itemId ?? null;
+  return (
+    <LineFeedPartModal
+      itemId={itemId}
+      open={part?.open ?? false}
+      onClose={onClose}
+      board={
+        itemId
+          ? {
+              readableId: names.itemReadableIds[itemId],
+              name: names.itemNames[itemId],
+              thumbnailPath: names.itemThumbnailPaths[itemId]
+            }
+          : {}
+      }
+      stations={itemId ? stationsUsing(lanes, itemId, t`No station`) : []}
+      onOpenStation={onOpenStation}
+    />
+  );
+}
+
+/**
+ * The stations on the board that use a part, and what each needs of it: loose
+ * shortages, kits short at the station, a raw shelf that cannot cover the
+ * kits, an open request. The stations that need it come first.
+ */
+function stationsUsing(
+  lanes: Lane[],
+  itemId: string,
+  noStation: string
+): PartStation[] {
+  const stations: (PartStation & { rank: number })[] = [];
+  for (const lane of lanes) {
+    let need = 0;
+    let asked = false;
+    let uses = false;
+    // Kit shortages are not loose rows: the kit below counts them.
+    for (const row of lane.looseRows) {
+      if (row.itemId !== itemId) continue;
+      uses = true;
+      if (row.kind === "shortage") need += row.quantity ?? 0;
+      else if (row.kind === "request") asked = true;
+    }
+    for (const kit of lane.kits) {
+      if (kit.itemId === itemId) {
+        uses = true;
+        if (kit.stationStatus === "bring" || kit.stationStatus === "out") {
+          need += Math.max(0, kit.demand - kit.covers);
+        }
+      } else if (
+        kit.incomplete.some((job) =>
+          job.missing.some((missing) => missing.itemId === itemId)
+        )
+      ) {
+        uses = true;
+      }
+    }
+    let shelfShort = lane.shortItemIds.includes(itemId);
+    for (const bin of lane.raw) {
+      if (bin.itemId !== itemId) continue;
+      uses = true;
+      shelfShort ||= bin.status === "empty" || bin.status === "short";
+    }
+    if (!uses && !shelfShort) continue;
+    stations.push({
+      key: laneKey(lane),
+      name: lane.name ?? noStation,
+      need: round(need),
+      shelfShort,
+      asked,
+      rank: need > 0 ? 0 : shelfShort ? 1 : asked ? 2 : 3
+    });
+  }
+  return stations
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ rank: _, ...station }) => station);
 }
 
 /**
@@ -353,7 +472,16 @@ function FlowMap({
         const feeds = row.feeds && visible.get(row.feeds.workCenterId)?.name;
         const heading = (
           <>
-            <span className="truncate">{title(row)}</span>
+            {row.type === "line" && row.itemId ? (
+              <PartButton
+                itemId={row.itemId}
+                className="mx-0 min-h-0 flex-initial px-0 uppercase hover:underline hover:bg-transparent"
+              >
+                <span className="truncate">{title(row)}</span>
+              </PartButton>
+            ) : (
+              <span className="truncate">{title(row)}</span>
+            )}
             {feeds && (
               <span className="normal-case tracking-normal">
                 <Trans>goes to {feeds}</Trans>
@@ -839,71 +967,67 @@ function RawBinLine({ bin, names }: { bin: RawBin; names: Names }) {
   const otherBin = bin.elsewhere?.storageUnitId
     ? names.storageUnitNames[bin.elsewhere.storageUnitId]
     : null;
+  const quantityText =
+    bin.need > 0 ? (
+      <Trans>
+        {onHand} of {need}
+      </Trans>
+    ) : (
+      onHand
+    );
 
-  const line = (
-    <>
-      <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[bin.itemId]} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">
-          {names.itemReadableIds[bin.itemId] ?? <Trans>Unknown part</Trans>}
-        </div>
-        <div className="truncate text-xs text-muted-foreground">
-          {bin.storageUnitId ? (
-            names.storageUnitNames[bin.storageUnitId]
-          ) : (
-            <Trans>No default bin</Trans>
-          )}
-          {bin.status !== "ok" &&
-            (bin.elsewhere ? (
-              otherBin ? (
-                <Trans>
-                  {" "}
-                  · {elsewhere} in {otherBin}
-                </Trans>
-              ) : (
-                <Trans> · {elsewhere} in no bin</Trans>
-              )
-            ) : bin.replenishing ? (
-              <Trans> · On order</Trans>
+  return (
+    <li className="flex min-h-11 items-center gap-3 px-3 py-2">
+      <PartButton itemId={bin.itemId}>
+        <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[bin.itemId]} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">
+            {names.itemReadableIds[bin.itemId] ?? <Trans>Unknown part</Trans>}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {bin.storageUnitId ? (
+              names.storageUnitNames[bin.storageUnitId]
             ) : (
-              <Trans> · Nothing ordered</Trans>
-            ))}
+              <Trans>No default bin</Trans>
+            )}
+            {bin.status !== "ok" &&
+              (bin.elsewhere ? (
+                otherBin ? (
+                  <Trans>
+                    {" "}
+                    · {elsewhere} in {otherBin}
+                  </Trans>
+                ) : (
+                  <Trans> · {elsewhere} in no bin</Trans>
+                )
+              ) : bin.replenishing ? (
+                <Trans> · On order</Trans>
+              ) : (
+                <Trans> · Nothing ordered</Trans>
+              ))}
+          </div>
         </div>
-      </div>
+      </PartButton>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <Badge variant={variant}>{label}</Badge>
-        <span className="text-sm tabular-nums">
-          {bin.need > 0 ? (
-            <Trans>
-              {onHand} of {need}
-            </Trans>
-          ) : (
-            onHand
-          )}
-        </span>
+        {/* A bin with a kanban opens its card in the ERP. */}
+        {bin.kanbanId ? (
+          <a
+            href={path.to.erpKanban(bin.kanbanId)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center gap-1 text-sm tabular-nums no-underline"
+          >
+            {quantityText}
+            <LuExternalLink
+              className="size-3 text-muted-foreground"
+              aria-hidden
+            />
+          </a>
+        ) : (
+          <span className="text-sm tabular-nums">{quantityText}</span>
+        )}
       </div>
-    </>
-  );
-
-  // A bin with a kanban opens its card in the ERP.
-  return (
-    <li>
-      {bin.kanbanId ? (
-        <a
-          href={path.to.erpKanban(bin.kanbanId)}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-11 items-center gap-3 px-3 py-2 no-underline"
-        >
-          {line}
-          <LuExternalLink
-            className="size-3 shrink-0 text-muted-foreground"
-            aria-hidden
-          />
-        </a>
-      ) : (
-        <div className="flex min-h-11 items-center gap-3 px-3 py-2">{line}</div>
-      )}
     </li>
   );
 }
@@ -929,21 +1053,23 @@ function KitRackLine({ kit, names }: { kit: LaneKit; names: Names }) {
   return (
     <li className="flex flex-col gap-2 px-3 py-2">
       <div className="flex items-center gap-3">
-        <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[kit.itemId]} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">
-            {names.itemReadableIds[kit.itemId] ?? <Trans>Unknown part</Trans>}
+        <PartButton itemId={kit.itemId}>
+          <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[kit.itemId]} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">
+              {names.itemReadableIds[kit.itemId] ?? <Trans>Unknown part</Trans>}
+            </div>
+            <div className="truncate text-xs text-muted-foreground">
+              {unitName(kit.storageUnitId)}
+              {kit.rackGap > 0 &&
+                (kit.replenishing ? (
+                  <Trans> · Kit job open</Trans>
+                ) : (
+                  <Trans> · No kit job open</Trans>
+                ))}
+            </div>
           </div>
-          <div className="truncate text-xs text-muted-foreground">
-            {unitName(kit.storageUnitId)}
-            {kit.rackGap > 0 &&
-              (kit.replenishing ? (
-                <Trans> · Kit job open</Trans>
-              ) : (
-                <Trans> · No kit job open</Trans>
-              ))}
-          </div>
-        </div>
+        </PartButton>
         {target === null || !kit.kanbanId ? (
           <span className="shrink-0 text-sm tabular-nums">{count}</span>
         ) : (
@@ -1039,17 +1165,19 @@ function StationKitLine({
   return (
     <li className="flex flex-col gap-2 px-3 py-2">
       <div className="flex items-center gap-3">
-        <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[kit.itemId]} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">
-            {names.itemReadableIds[kit.itemId] ?? <Trans>Unknown part</Trans>}
+        <PartButton itemId={kit.itemId}>
+          <ItemThumbnail thumbnailPath={names.itemThumbnailPaths[kit.itemId]} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">
+              {names.itemReadableIds[kit.itemId] ?? <Trans>Unknown part</Trans>}
+            </div>
+            <div className="truncate text-xs text-muted-foreground">
+              <Trans>
+                {onHand} on hand · covers {covers} of {demand}
+              </Trans>
+            </div>
           </div>
-          <div className="truncate text-xs text-muted-foreground">
-            <Trans>
-              {onHand} on hand · covers {covers} of {demand}
-            </Trans>
-          </div>
-        </div>
+        </PartButton>
         <Badge variant={variant} className="shrink-0">
           {label}
         </Badge>
@@ -1108,34 +1236,36 @@ function StationLine({
     return (
       <li className="flex flex-col gap-2 px-3 py-2">
         <div className="flex items-center gap-3">
-          <ItemThumbnail thumbnailPath={thumbnailPath} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium">
-              {part ?? <Trans>Unknown part</Trans>}
-            </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {row.source ? (
-                claimed > 0 ? (
-                  <Trans>
-                    Grab from {source} · {free} of {onHand} left for this
-                    station
-                  </Trans>
+          <PartButton itemId={row.itemId}>
+            <ItemThumbnail thumbnailPath={thumbnailPath} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">
+                {part ?? <Trans>Unknown part</Trans>}
+              </div>
+              <div className="truncate text-xs text-muted-foreground">
+                {row.source ? (
+                  claimed > 0 ? (
+                    <Trans>
+                      Grab from {source} · {free} of {onHand} left for this
+                      station
+                    </Trans>
+                  ) : (
+                    <Trans>
+                      Grab from {source} · {onHand} there
+                    </Trans>
+                  )
+                ) : !row.supply ? (
+                  <Trans>None on the shelf</Trans>
+                ) : row.supply.unbinned > 0 ? (
+                  <Trans>{unbinned} in stock, in no bin</Trans>
+                ) : row.supply.replenishing ? (
+                  <Trans>None in stock · On order</Trans>
                 ) : (
-                  <Trans>
-                    Grab from {source} · {onHand} there
-                  </Trans>
-                )
-              ) : !row.supply ? (
-                <Trans>None on the shelf</Trans>
-              ) : row.supply.unbinned > 0 ? (
-                <Trans>{unbinned} in stock, in no bin</Trans>
-              ) : row.supply.replenishing ? (
-                <Trans>None in stock · On order</Trans>
-              ) : (
-                <Trans>None in stock · Nothing ordered</Trans>
-              )}
+                  <Trans>None in stock · Nothing ordered</Trans>
+                )}
+              </div>
             </div>
-          </div>
+          </PartButton>
           <div className="flex shrink-0 flex-col items-end gap-1">
             {row.cover === "fed" || row.cover === "site" ? (
               <Badge variant="yellow">
@@ -1187,27 +1317,27 @@ function StationLine({
     // A transfer opens its stock transfer in the ERP; the MES has no transfer
     // screen.
     return (
-      <li>
-        <a
-          href={path.to.erpStockTransfer(row.stockTransferId)}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-3 px-3 py-2 no-underline"
-        >
-          <Badge variant="gray" className="shrink-0">
-            <Trans>On its way</Trans>
-          </Badge>
+      <li className="flex items-center gap-3 px-3 py-2">
+        <Badge variant="gray" className="shrink-0">
+          <Trans>On its way</Trans>
+        </Badge>
+        <PartButton itemId={row.itemId}>
           <span className="min-w-0 flex-1 truncate text-sm">
             {part ?? <Trans>Unknown part</Trans>}{" "}
             {quantity && <span className="tabular-nums">× {quantity}</span>}
           </span>
-          <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            {storageUnit && storageUnit !== laneName && (
-              <span>{storageUnit} ·</span>
-            )}
-            {reference}
-            <LuExternalLink className="size-3" aria-hidden />
-          </span>
+        </PartButton>
+        <a
+          href={path.to.erpStockTransfer(row.stockTransferId)}
+          target="_blank"
+          rel="noreferrer"
+          className="flex min-h-11 shrink-0 items-center gap-1 text-xs text-muted-foreground no-underline"
+        >
+          {storageUnit && storageUnit !== laneName && (
+            <span>{storageUnit} ·</span>
+          )}
+          {reference}
+          <LuExternalLink className="size-3" aria-hidden />
         </a>
       </li>
     );
@@ -1219,9 +1349,11 @@ function StationLine({
         <Badge variant="yellow" className="shrink-0">
           <Trans>Asked</Trans>
         </Badge>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">
-          {part ?? <Trans>Any part</Trans>}
-        </span>
+        <PartButton itemId={row.itemId}>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {part ?? <Trans>Any part</Trans>}
+          </span>
+        </PartButton>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           {reference}
           {row.createdAt && (
