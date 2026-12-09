@@ -1155,12 +1155,11 @@ export function AssemblyView({
   // key (so a clicker press still arms the RecordModal swallow below).
   const primaryStepActionContainerRef = useRef<HTMLDivElement>(null);
 
-  // Open production events per work type (to pass to the complete flow so it
-  // can close them on completion).
-  const openByType = (type: string) =>
-    (events.find((e) => e.type === type && !e.endTime) ?? undefined) as
-      | ProductionEventType
-      | undefined;
+  // The open event per work type that a logged quantity links to. Setup and
+  // Labor are this operator's own, so a colleague's time is never credited
+  // with these parts; Machine is anyone's. The operation view does the same.
+  const openByType = (type: "Setup" | "Labor" | "Machine") =>
+    ownOpenEvent(events, type, user.id) as ProductionEventType | undefined;
 
   // Empty descriptions are persisted as JSON.stringify({}) === "{}" (and legacy
   // rows as a tiptap doc whose only text is "{}"); treat those as "no description".
