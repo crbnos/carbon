@@ -468,3 +468,22 @@ Both are rows in Design Decisions.
   - A part that requires configuration keeps the old editor until the new editor has configuration rules.
   - The rollout is a dialog on the Active version. `upgradeJobMethods` queues up to 100 jobs in one request.
   - The feature guide is `apps/erp/app/modules/items/docs/method-commits.md`.
+- 2026-12-10: Deviations recorded in the implementation plans, kept here when the plans were deleted.
+  - Three commit operations, one per page gate: `commitItemMethod`, `commitQuoteMethod`, `commitJobMethod`. They share `runMethodCommit`.
+  - The stamp helper is in `@carbon/database/method-revision`, so `packages/ee` can call it.
+  - The `method-writes-through-commit` check allows an in-file stamping wrapper, and rows marked `// deleted with its method`.
+  - These writers are not stamped yet: the Onshape line push, release deletes (`settings.service.ts`), Paperless `createPartFromComponent` and `insertQuoteLines`, and the MES inspection steps route. Each writes through the Supabase client with no transaction.
+  - A change notice draft is stamped `Copy`, not `Change Notice`, because it writes through `getMethod`.
+  - The backfill and upgrade Inngest functions are in the ERP (`apps/erp/app/utils/`), because they call `items.service`.
+  - The version diff takes 2 make method ids (`diffMethodVersions`), not 2 snapshot ids.
+  - History pages by `before` (a revision), returned as `nextBefore`.
+  - `CarbonError` has an optional `details` field, so a 409 names the later commits.
+  - The upgrade has one choice, `keepJobOnConflict`. The rollout reads "Needs review" live; nothing stores it.
+  - The pure planner and diff engine are in `items.utils.ts`, so the editor runs the server's planner in the browser.
+  - Rows open inline into their fields. A new row with a required field is added through a dialog.
+  - Where used groups by item and tool, one cell per operation. A kit part's point-of-use cell does not drag.
+  - The method type is editable in the editor. A part line description is a quote and job column only.
+- 2026-12-10: Two regressions found by the full e2e run, fixed.
+  - A part added from the picker to a job or quote line now takes its item's name as its description (`partFieldsOf`).
+  - A new job material takes its item's storage unit at the job's location, on the server (`withDefaultStorageUnits`).
+
