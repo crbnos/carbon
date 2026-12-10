@@ -940,7 +940,7 @@ describe("allocation on a real order", () => {
             line: 3,
             partNumber: partOf(company),
             serialNumber: serials[1],
-            message: `Serial ${serials[1]} would put part ${partOf(company)} 1 over its purchase order line: the line in Overflow shelf already receives 8. Adjust that line or the file and preview again`
+            message: `Serial ${serials[1]} goes over part ${partOf(company)}'s purchase order line (1 over in all): the line in Overflow shelf already receives 8. Adjust that line or the file and preview again`
           }
         ]
       })

@@ -412,7 +412,7 @@ describe("proposing the delivery", () => {
         partNumber: "00042",
         serialNumber: "SN-0003",
         message:
-          "Serial SN-0003 would put part 00042 1 over its purchase order line: the line in Bin B already receives 8. Adjust that line or the file and preview again"
+          "Serial SN-0003 goes over part 00042's purchase order line (1 over in all): the line in Bin B already receives 8. Adjust that line or the file and preview again"
       }
     ]);
     expect(plan.units.map((u) => u.receiptLineId)).toEqual([
@@ -458,6 +458,37 @@ describe("proposing the delivery", () => {
       ["SN-0004", "rl-b", 1]
     ]);
     expect(plan.changesQuantity).toBe(false);
+  });
+
+  it("refuses every row that goes over beside a sibling, in file order, with the total excess", () => {
+    // Ten ordered, three received elsewhere: seven open. Bin B holds six,
+    // so only the first of four serials fits.
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(4)),
+      base({
+        purchaseOrderLines: [orderLine({ quantityReceived: 3 })],
+        lines: [
+          receiptLine({ id: "rl-a", outstandingQuantity: 4 }),
+          receiptLine({
+            id: "rl-b",
+            outstandingQuantity: 6,
+            receivedQuantity: 6,
+            storageUnitName: "Bin B",
+            createdAt: "2026-12-01 00:00:02+00"
+          })
+        ]
+      })
+    );
+    const why =
+      "goes over part 00042's purchase order line (3 over in all): the line in Bin B already receives 6. Adjust that line or the file and preview again";
+    expect(plan.issues).toEqual(
+      [2, 3, 4].map((n) => ({
+        line: n + 1,
+        partNumber: "00042",
+        serialNumber: `SN-000${n}`,
+        message: `Serial SN-000${n} ${why}`
+      }))
+    );
   });
 
   it("names the sibling when the draft was over before any row of the file", () => {

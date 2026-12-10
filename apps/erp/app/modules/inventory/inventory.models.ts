@@ -1911,7 +1911,7 @@ export function planReceiptSerialImport(
       (orderLine.purchaseQuantity ?? 0) + EPSILON
     );
   };
-  const overflowRow = new Map<string, ReceiptSerialImportRow>();
+  const overflowRows = new Map<string, ReceiptSerialImportRow[]>();
   const describeLine = (line: ReceiptSerialImportState["lines"][number]) =>
     `the line ${line.storageUnitName ? `in ${line.storageUnitName}` : "with no storage unit"} already receives ${round(line.receivedQuantity)}`;
 
@@ -2051,11 +2051,18 @@ export function planReceiptSerialImport(
     }
     const { split, index } = target;
     const orderLineId = split.line.lineId!;
+    // A row that raises its split's quantity while the order line is over
+    // is one the receiver must remove or move; one filling an empty box
+    // below the split's quantity adds nothing.
+    const raised = Math.max(split.highest, index) + 1;
     if (
-      !overflowRow.has(orderLineId) &&
-      !proposalFits(orderLineId, split, Math.max(split.highest, index) + 1)
+      raised > finalQuantity(split.line) + EPSILON &&
+      !proposalFits(orderLineId, split, raised)
     ) {
-      overflowRow.set(orderLineId, row);
+      overflowRows.set(orderLineId, [
+        ...(overflowRows.get(orderLineId) ?? []),
+        row
+      ]);
     }
     split.occupied.add(index);
     split.highest = Math.max(split.highest, index);
@@ -2114,13 +2121,14 @@ export function planReceiptSerialImport(
         untouched.length > 0
           ? `: ${untouched.map(describeLine).join(", ")}. Adjust that line or the file and preview again`
           : "; adjust the draft and preview again";
-      const row = overflowRow.get(orderLineId);
-      if (row) {
+      const rows = overflowRows.get(orderLineId) ?? [];
+      for (const row of rows) {
         rowIssue(
           row,
-          `Serial ${row.serialNumber} would put part ${part} ${over} over its purchase order line${which}`
+          `Serial ${row.serialNumber} goes over part ${part}'s purchase order line (${over} over in all)${which}`
         );
-      } else {
+      }
+      if (rows.length === 0) {
         lineIssue(
           `Part ${part} would be received ${over} over its purchase order line${which}`
         );
