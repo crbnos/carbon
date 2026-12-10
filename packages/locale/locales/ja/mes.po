@@ -90,6 +90,10 @@ msgstr "{0}は{1}です"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}はクローズ済です。時間は変更できません。"
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0}個の品目"
@@ -231,6 +235,9 @@ msgstr "スキャンした {lost} 個は出庫されていません。もう一�
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB の制限"
 
+msgid "{name} is coming"
+msgstr ""
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}、{0}、{percent}% 完了"
@@ -274,6 +281,9 @@ msgstr "{station} がこれを依頼しました。納品は行われず、依�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
+
+msgid "{waiting} waiting"
+msgstr ""
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel}タイマーを開始しました"
@@ -353,8 +363,15 @@ msgstr "アカウント設定"
 msgid "Account: {0}"
 msgstr "勘定科目: {0}"
 
+msgid "Acknowledge"
+msgstr ""
+
 msgid "Acknowledge & finish"
 msgstr "確認して完了"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr ""
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -719,11 +736,17 @@ msgstr "サインインすることにより、<0>利用規約</0>および<1>�
 msgid "By?"
 msgstr "誰が?"
 
+msgid "Call for help"
+msgstr ""
+
 msgid "Cancel"
 msgstr "キャンセル"
 
 msgid "Cancel request"
 msgstr "依頼をキャンセル"
+
+msgid "Cancel the help call for {reason}"
+msgstr ""
 
 msgid "Cancel the request for {what}"
 msgstr "{what}の依頼をキャンセル"
@@ -1337,6 +1360,12 @@ msgstr "不合格特性"
 msgid "Failed to add the stock"
 msgstr "在庫の追加に失敗しました"
 
+msgid "Failed to call for help"
+msgstr ""
+
+msgid "Failed to cancel the help call"
+msgstr ""
+
 msgid "Failed to cancel the request"
 msgstr "依頼のキャンセルに失敗しました"
 
@@ -1367,11 +1396,17 @@ msgstr "storageUnitsの取得に失敗しました"
 msgid "Failed to get options"
 msgstr "オプションの取得に失敗しました"
 
+msgid "Failed to load help calls"
+msgstr ""
+
 msgid "Failed to load material requests"
 msgstr "材料要求の読み込みに失敗しました"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "ビンの読み込みに失敗しました。閉じてから再試行してください。"
+
+msgid "Failed to load the reasons"
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "画像の処理に失敗"
@@ -1531,6 +1566,9 @@ msgstr "厳守納期"
 
 msgid "Heading {level}"
 msgstr "見出し {level}"
+
+msgid "Help calls"
+msgstr ""
 
 msgid "Hex value"
 msgstr "16進値"
@@ -2125,6 +2163,9 @@ msgstr "この拠点のどのビンにもこの部品はありません。"
 msgid "No camera was found. Choose a file instead."
 msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
 
+msgid "No cancelled help calls"
+msgstr ""
+
 msgid "No cancelled material requests"
 msgstr "キャンセル済の材料依頼はありません"
 
@@ -2246,6 +2287,9 @@ msgstr "ピッキングリストがありません"
 msgid "No printer configured"
 msgstr "プリンターが設定されていません"
 
+msgid "No reasons are set up for this screen."
+msgstr ""
+
 msgid "No reasons match."
 msgstr "一致する理由はありません。"
 
@@ -2260,6 +2304,9 @@ msgstr "検査するエンティティが残っていません。"
 
 msgid "No resolution"
 msgstr "解決策なし"
+
+msgid "No resolved help calls"
+msgstr ""
 
 msgid "No resolved material requests"
 msgstr "解決済の材料依頼はありません"
@@ -2338,6 +2385,9 @@ msgstr "作業区が存在しません。"
 
 msgid "No, stop my timer"
 msgstr "いいえ、タイマーを停止します"
+
+msgid "Nobody needs help right now"
+msgstr ""
 
 msgid "Non-nettable"
 msgstr "MRP対象外"
@@ -3072,6 +3122,10 @@ msgstr "解決"
 msgid "Resolved"
 msgstr "解決済"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "結果"
 
@@ -3321,6 +3375,9 @@ msgstr "完了数量を選択"
 msgid "Select a customer"
 msgstr "得意先を選択"
 
+msgid "Select a location to see its help calls"
+msgstr ""
+
 msgid "Select a location to see its material requests"
 msgstr "材料要求を表示するには拠点を選択"
 
@@ -3563,6 +3620,9 @@ msgstr "目安納期"
 
 msgid "Solid"
 msgstr "単色"
+
+msgid "Someone is coming"
+msgstr ""
 
 msgid "Something else"
 msgstr "その他"
@@ -4121,6 +4181,9 @@ msgstr "個"
 msgid "Unknown"
 msgstr "不明"
 
+msgid "Unknown caller"
+msgstr ""
+
 msgid "Unknown gauge"
 msgstr "不明な測定器"
 
@@ -4256,6 +4319,9 @@ msgstr "写真のアップロードが完了するまでお待ちください"
 msgid "Waiting"
 msgstr "待機中"
 
+msgid "Waiting {wait}"
+msgstr ""
+
 msgid "Waiting on"
 msgstr "応答待ち"
 
@@ -4342,6 +4408,9 @@ msgstr "あなたの{processName}資格は{expiredDate}に期限切れになり�
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "あなたのアカウントはまだ会社に属していません。継続するには、Carbon ERP でオンボーディングを完了してください。"
+
+msgid "Your calls"
+msgstr ""
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "あなたの組織は認証器アプリが必要です。Carbonで設定してから、ここに戻ってください。"

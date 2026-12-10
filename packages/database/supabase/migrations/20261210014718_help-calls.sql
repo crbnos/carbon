@@ -88,6 +88,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS "helpCall_active_unique"
 CREATE INDEX IF NOT EXISTS "helpCall_active_location_idx"
   ON "helpCall" ("companyId", "locationId", "createdAt")
   WHERE "status" IN ('Open', 'Acknowledged');
+-- The board's history tabs: one closed status at one location, newest first.
+-- Every move stamps updatedAt, so a closed call always has one.
+CREATE INDEX IF NOT EXISTS "helpCall_history_idx"
+  ON "helpCall" ("companyId", "locationId", "status", "updatedAt" DESC, "id" DESC)
+  WHERE "status" IN ('Resolved', 'Cancelled');
 CREATE INDEX IF NOT EXISTS "helpCall_reasonId_idx" ON "helpCall" ("reasonId", "companyId");
 CREATE INDEX IF NOT EXISTS "helpCall_locationId_idx" ON "helpCall" ("locationId", "companyId");
 CREATE INDEX IF NOT EXISTS "helpCall_workCenterId_idx" ON "helpCall" ("workCenterId") WHERE "workCenterId" IS NOT NULL;

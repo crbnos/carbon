@@ -90,6 +90,10 @@ msgstr "{0} è {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} è chiuso. Il suo orario non può cambiare."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} articoli"
@@ -231,6 +235,9 @@ msgstr "{lost} pezzi scansionati non sono stati scaricati. Scansionali di nuovo.
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limite"
 
+msgid "{name} is coming"
+msgstr ""
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% completato"
@@ -274,6 +281,9 @@ msgstr "{station} l'ha richiesto. Nulla viene consegnato, e la richiesta esce da
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in giacenza, senza contenitore"
+
+msgid "{waiting} waiting"
+msgstr ""
 
 msgid "{workTypeLabel} timer started"
 msgstr "Timer {workTypeLabel} avviato"
@@ -353,8 +363,15 @@ msgstr "Impostazioni Account"
 msgid "Account: {0}"
 msgstr "Conto: {0}"
 
+msgid "Acknowledge"
+msgstr ""
+
 msgid "Acknowledge & finish"
 msgstr "Riconosci e completa"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr ""
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -719,11 +736,17 @@ msgstr "Effettuando l'accesso, accetti i <0>Termini di Servizio</0> e l'<1>Infor
 msgid "By?"
 msgstr "Da?"
 
+msgid "Call for help"
+msgstr ""
+
 msgid "Cancel"
 msgstr "Annulla"
 
 msgid "Cancel request"
 msgstr "Annulla richiesta"
+
+msgid "Cancel the help call for {reason}"
+msgstr ""
 
 msgid "Cancel the request for {what}"
 msgstr "Annulla la richiesta per {what}"
@@ -1337,6 +1360,12 @@ msgstr "Caratteristiche non conformi"
 msgid "Failed to add the stock"
 msgstr "Impossibile aggiungere la giacenza"
 
+msgid "Failed to call for help"
+msgstr ""
+
+msgid "Failed to cancel the help call"
+msgstr ""
+
 msgid "Failed to cancel the request"
 msgstr "Impossibile annullare la richiesta"
 
@@ -1367,11 +1396,17 @@ msgstr "Impossibile recuperare le unità di archiviazione"
 msgid "Failed to get options"
 msgstr "Impossibile ottenere le opzioni"
 
+msgid "Failed to load help calls"
+msgstr ""
+
 msgid "Failed to load material requests"
 msgstr "Impossibile caricare le richieste di materiale"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Impossibile caricare i contenitori. Chiudi e riprova."
+
+msgid "Failed to load the reasons"
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "Elaborazione dell'immagine non riuscita"
@@ -1531,6 +1566,9 @@ msgstr "Scadenza rigida"
 
 msgid "Heading {level}"
 msgstr "Intestazione {level}"
+
+msgid "Help calls"
+msgstr ""
 
 msgid "Hex value"
 msgstr "Valore esadecimale"
@@ -2125,6 +2163,9 @@ msgstr "Nessun contenitore in questa ubicazione contiene questo componente."
 msgid "No camera was found. Choose a file instead."
 msgstr "Nessuna fotocamera trovata. Scegli invece un file."
 
+msgid "No cancelled help calls"
+msgstr ""
+
 msgid "No cancelled material requests"
 msgstr "Nessuna richiesta di materiale annullata"
 
@@ -2246,6 +2287,9 @@ msgstr "Nessuna lista di prelievo"
 msgid "No printer configured"
 msgstr "Nessuna stampante configurata"
 
+msgid "No reasons are set up for this screen."
+msgstr ""
+
 msgid "No reasons match."
 msgstr "Nessun motivo corrisponde."
 
@@ -2260,6 +2304,9 @@ msgstr "Nessuna entità rimanente da ispezionare."
 
 msgid "No resolution"
 msgstr "Nessuna risoluzione"
+
+msgid "No resolved help calls"
+msgstr ""
 
 msgid "No resolved material requests"
 msgstr "Nessuna richiesta di materiale risolta"
@@ -2338,6 +2385,9 @@ msgstr "Nessun centro di lavoro esistente"
 
 msgid "No, stop my timer"
 msgstr "No, ferma il timer"
+
+msgid "Nobody needs help right now"
+msgstr ""
 
 msgid "Non-nettable"
 msgstr "Non nettabile"
@@ -3072,6 +3122,10 @@ msgstr "Risolvi"
 msgid "Resolved"
 msgstr "Risolta"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "Risultato"
 
@@ -3321,6 +3375,9 @@ msgstr "Seleziona una quantità completata"
 msgid "Select a customer"
 msgstr "Seleziona un cliente"
 
+msgid "Select a location to see its help calls"
+msgstr ""
+
 msgid "Select a location to see its material requests"
 msgstr "Seleziona un'ubicazione per vedere le sue richieste di materiale"
 
@@ -3563,6 +3620,9 @@ msgstr "Scadenza flessibile"
 
 msgid "Solid"
 msgstr "Tinta unita"
+
+msgid "Someone is coming"
+msgstr ""
 
 msgid "Something else"
 msgstr "Qualcos'altro"
@@ -4121,6 +4181,9 @@ msgstr "Unità"
 msgid "Unknown"
 msgstr "Sconosciuto"
 
+msgid "Unknown caller"
+msgstr ""
+
 msgid "Unknown gauge"
 msgstr "Strumento di misura sconosciuto"
 
@@ -4256,6 +4319,9 @@ msgstr "Attendi il caricamento della foto"
 msgid "Waiting"
 msgstr "In attesa"
 
+msgid "Waiting {wait}"
+msgstr ""
+
 msgid "Waiting on"
 msgstr "In attesa di"
 
@@ -4342,6 +4408,9 @@ msgstr "La tua qualificazione {processName} è scaduta il {expiredDate}."
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "Il tuo account non è ancora parte di un'azienda. Completa l'onboarding in Carbon ERP per continuare."
+
+msgid "Your calls"
+msgstr ""
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "La tua organizzazione richiede un'app di autenticazione. Configurala in Carbon, quindi torna qui."

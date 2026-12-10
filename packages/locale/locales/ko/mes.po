@@ -90,6 +90,10 @@ msgstr "{0} 상태: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}은 마감되었습니다. 시간을 변경할 수 없습니다."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr ""
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 품목"
@@ -231,6 +235,9 @@ msgstr "스캔한 {lost}개는 불출되지 않았습니다. 다시 스캔하세
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 제한"
 
+msgid "{name} is coming"
+msgstr ""
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% 완료"
@@ -274,6 +281,9 @@ msgstr "{station}에서 요청했습니다. 배송되는 것은 없으며, 요�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
+
+msgid "{waiting} waiting"
+msgstr ""
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel} 타이머 시작됨"
@@ -353,8 +363,15 @@ msgstr "계정 설정"
 msgid "Account: {0}"
 msgstr "계정: {0}"
 
+msgid "Acknowledge"
+msgstr ""
+
 msgid "Acknowledge & finish"
 msgstr "확인 및 완료"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr ""
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -719,11 +736,17 @@ msgstr "로그인하면 <0>서비스 약관</0> 및 <1>개인정보 처리방침
 msgid "By?"
 msgstr "누가?"
 
+msgid "Call for help"
+msgstr ""
+
 msgid "Cancel"
 msgstr "취소"
 
 msgid "Cancel request"
 msgstr "요청 취소"
+
+msgid "Cancel the help call for {reason}"
+msgstr ""
 
 msgid "Cancel the request for {what}"
 msgstr "{what} 요청을 취소"
@@ -1337,6 +1360,12 @@ msgstr "부적합 특성"
 msgid "Failed to add the stock"
 msgstr "재고를 추가하지 못했습니다"
 
+msgid "Failed to call for help"
+msgstr ""
+
+msgid "Failed to cancel the help call"
+msgstr ""
+
 msgid "Failed to cancel the request"
 msgstr "요청을 취소하지 못했습니다"
 
@@ -1367,11 +1396,17 @@ msgstr "저장 단위를 불러오지 못했습니다"
 msgid "Failed to get options"
 msgstr "옵션을 불러올 수 없습니다."
 
+msgid "Failed to load help calls"
+msgstr ""
+
 msgid "Failed to load material requests"
 msgstr "자재 요청을 불러오지 못했습니다"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "빈을 불러오지 못했습니다. 닫고 다시 시도하세요."
+
+msgid "Failed to load the reasons"
+msgstr ""
 
 msgid "Failed to process image"
 msgstr "이미지 처리 실패"
@@ -1531,6 +1566,9 @@ msgstr "확정 기한"
 
 msgid "Heading {level}"
 msgstr "{level} 제목"
+
+msgid "Help calls"
+msgstr ""
 
 msgid "Hex value"
 msgstr "16진수 값"
@@ -2125,6 +2163,9 @@ msgstr "이 사업장의 빈 중 이 부품을 보관하는 빈이 없습니다.
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
 
+msgid "No cancelled help calls"
+msgstr ""
+
 msgid "No cancelled material requests"
 msgstr "취소된 자재 요청이 없습니다"
 
@@ -2246,6 +2287,9 @@ msgstr "피킹 리스트 없음"
 msgid "No printer configured"
 msgstr "설정된 프린터가 없습니다"
 
+msgid "No reasons are set up for this screen."
+msgstr ""
+
 msgid "No reasons match."
 msgstr "일치하는 사유가 없습니다."
 
@@ -2260,6 +2304,9 @@ msgstr "검사할 나머지 엔터티가 없습니다."
 
 msgid "No resolution"
 msgstr "해결 결과 없음"
+
+msgid "No resolved help calls"
+msgstr ""
 
 msgid "No resolved material requests"
 msgstr "처리된 자재 요청이 없습니다"
@@ -2338,6 +2385,9 @@ msgstr "존재하는 작업장이 없습니다"
 
 msgid "No, stop my timer"
 msgstr "아니요, 타이머 멈추기"
+
+msgid "Nobody needs help right now"
+msgstr ""
 
 msgid "Non-nettable"
 msgstr "MRP 제외"
@@ -3072,6 +3122,10 @@ msgstr "해결"
 msgid "Resolved"
 msgstr "처리됨"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "결과"
 
@@ -3321,6 +3375,9 @@ msgstr "완료 수량을 선택하세요"
 msgid "Select a customer"
 msgstr "고객 선택"
 
+msgid "Select a location to see its help calls"
+msgstr ""
+
 msgid "Select a location to see its material requests"
 msgstr "자재 요청을 보려면 사업장을 선택하세요"
 
@@ -3563,6 +3620,9 @@ msgstr "목표 기한"
 
 msgid "Solid"
 msgstr "단색"
+
+msgid "Someone is coming"
+msgstr ""
 
 msgid "Something else"
 msgstr "기타"
@@ -4121,6 +4181,9 @@ msgstr "개"
 msgid "Unknown"
 msgstr "알 수 없음"
 
+msgid "Unknown caller"
+msgstr ""
+
 msgid "Unknown gauge"
 msgstr "알 수 없는 계측기"
 
@@ -4256,6 +4319,9 @@ msgstr "사진 업로드가 끝날 때까지 기다리세요"
 msgid "Waiting"
 msgstr "대기 중"
 
+msgid "Waiting {wait}"
+msgstr ""
+
 msgid "Waiting on"
 msgstr "대기 중"
 
@@ -4342,6 +4408,9 @@ msgstr "귀하의 {processName} 자격이 {expiredDate}에 만료됨되었습니
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "아직 회사에 속하지 않은 계정입니다. Carbon ERP에서 온보딩을 완료해 주시기 바랍니다."
+
+msgid "Your calls"
+msgstr ""
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "조직에서 인증 앱을 요구하고 있습니다. Carbon에서 설정한 후 여기로 돌아오세요."

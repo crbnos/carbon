@@ -261,6 +261,13 @@ async function explainHelpCallRefusal(
   return "You are not a responder for this reason";
 }
 
+// What a board card shows of a call, active or closed.
+const BOARD_COLUMNS =
+  "id, status, note, createdAt, helpCallReason(name, icon, color), workCenter(name), jobOperation(job(jobId)), caller:user!helpCall_createdBy_fkey(fullName, avatarUrl), acknowledger:user!helpCall_acknowledgedBy_fkey(fullName)";
+
+/** The most closed calls a history tab shows. */
+const HISTORY_LIMIT = 50;
+
 /** The board's rows: every active call at one location, oldest first. */
 export async function getActiveHelpCalls(
   client: SupabaseClient<Database>,
@@ -268,15 +275,48 @@ export async function getActiveHelpCalls(
 ) {
   return client
     .from("helpCall")
-    .select(
-      "id, status, note, createdAt, acknowledgedAt, createdBy, acknowledgedBy, helpCallReason(name, icon, color), workCenter(name), jobOperation(job(jobId))"
-    )
+    .select(`${BOARD_COLUMNS}, acknowledgedAt`)
     .eq("companyId", args.companyId)
     .eq("locationId", args.locationId)
     .in("status", [...helpCallStatus.sets.active])
     .order("createdAt", { ascending: true })
     .order("id", { ascending: true })
     .limit(200);
+}
+
+/** One closed status at one location, newest first (`helpCall_history_idx`). */
+export async function getClosedHelpCalls(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    locationId: string;
+    status: Exclude<HelpCallMove, "Acknowledged">;
+  }
+) {
+  return client
+    .from("helpCall")
+    .select(
+      `${BOARD_COLUMNS}, updatedAt, resolver:user!helpCall_resolvedBy_fkey(fullName)`
+    )
+    .eq("companyId", args.companyId)
+    .eq("locationId", args.locationId)
+    .eq("status", args.status)
+    .order("updatedAt", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(HISTORY_LIMIT);
+}
+
+/** How many calls wait at one location, for the MES navigation badge. */
+export function countActiveHelpCalls(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; locationId: string }
+) {
+  return client
+    .from("helpCall")
+    .select("id", { count: "exact", head: true })
+    .eq("companyId", args.companyId)
+    .eq("locationId", args.locationId)
+    .in("status", [...helpCallStatus.sets.active]);
 }
 
 /** The caller's own active calls, for the badge on the help button. */
@@ -286,7 +326,9 @@ export async function getMyActiveHelpCalls(
 ) {
   return client
     .from("helpCall")
-    .select("id, status, acknowledgedBy, createdAt, helpCallReason(name)")
+    .select(
+      "id, status, acknowledgedBy, createdAt, helpCallReason(name), acknowledger:user!helpCall_acknowledgedBy_fkey(fullName)"
+    )
     .eq("companyId", args.companyId)
     .eq("createdBy", args.userId)
     .in("status", [...helpCallStatus.sets.active])

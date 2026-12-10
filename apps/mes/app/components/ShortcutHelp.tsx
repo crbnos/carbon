@@ -6,7 +6,12 @@ import type { ShortcutHelpEntry } from "@carbon/react";
 import { ShortcutHelpOverlay } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "#/shortcuts";
+import {
+  HELP_CALL_SHORTCUT,
+  MES_NAV_SHORTCUTS,
+  SHORTCUTS,
+  START_STOP_SHORTCUT
+} from "#/shortcuts";
 
 /**
  * MES `?` help overlay. Every entry is built from the central shortcut
@@ -24,6 +29,11 @@ const ShortcutHelp = () => {
       {
         shortcut: START_STOP_SHORTCUT,
         description: t`Start or pause the operation`,
+        group: general
+      },
+      {
+        shortcut: HELP_CALL_SHORTCUT,
+        description: t`Call for help`,
         group: general
       },
       {

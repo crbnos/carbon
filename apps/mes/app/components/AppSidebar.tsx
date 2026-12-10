@@ -38,6 +38,7 @@ import {
   LuCirclePlay,
   LuClipboardCheck,
   LuClipboardList,
+  LuHand,
   LuHeadphones,
   LuHistory,
   LuMapPin,
@@ -76,6 +77,7 @@ export function AppSidebar({
   activeMaintenanceCount,
   openServiceJobCount,
   openMaterialRequestCount,
+  activeHelpCallCount,
   company,
   companies,
   consoleEnabled,
@@ -92,6 +94,7 @@ export function AppSidebar({
   activeMaintenanceCount: number;
   openServiceJobCount: number;
   openMaterialRequestCount: number;
+  activeHelpCallCount: number;
   company: Company;
   companies: Company[];
   consoleEnabled?: boolean;
@@ -117,7 +120,8 @@ export function AppSidebar({
         active: activeEvents,
         maintenance: activeMaintenanceCount,
         service: openServiceJobCount,
-        materialRequests: openMaterialRequestCount
+        materialRequests: openMaterialRequestCount,
+        helpCalls: activeHelpCallCount
       }}
     />
   );
@@ -393,7 +397,10 @@ function BackToErpLink() {
   );
 }
 
-export type QueueKey = keyof typeof MES_NAV_SHORTCUTS | "materialRequests";
+export type QueueKey =
+  | keyof typeof MES_NAV_SHORTCUTS
+  | "materialRequests"
+  | "helpCalls";
 
 /** Every digit has its queue, so a later queue has no shortcut. */
 const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
@@ -416,7 +423,8 @@ export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
       key: "materialRequests",
       icon: LuPackageSearch,
       to: path.to.materialRequests
-    }
+    },
+    { key: "helpCalls", icon: LuHand, to: path.to.helpCalls }
   ];
 
 /** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */
@@ -437,7 +445,8 @@ export function useQueueTitles(): Record<QueueKey, string> {
       service: t`Service`,
       inspections: t`Inspections`,
       lineFeed: t`Line feed`,
-      materialRequests: t`Material requests`
+      materialRequests: t`Material requests`,
+      helpCalls: t`Help calls`
     }),
     [t]
   );

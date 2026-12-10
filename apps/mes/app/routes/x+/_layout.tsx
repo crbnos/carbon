@@ -26,6 +26,7 @@ import {
 } from "@carbon/auth/session.server";
 import { getUserClaims } from "@carbon/auth/users.server";
 import { holdsGate } from "@carbon/database/access";
+import { countActiveHelpCalls } from "@carbon/database/help-call";
 import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
@@ -82,6 +83,7 @@ import {
 } from "react-router";
 import { AppSidebar } from "#/components";
 import { ConsolePill } from "#/components/ConsolePill";
+import { HelpCallButton } from "#/components/HelpCall/HelpCallButton";
 import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
 import { PinInOverlay } from "#/components/PinInOverlay";
@@ -189,7 +191,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationEmployees,
     printerRoutes,
     openServiceJobCount,
-    openMaterialRequestCount
+    openMaterialRequestCount,
+    activeHelpCallCount
   ] = await Promise.all([
     getCompanies(client, userId),
     getUser(client, userId),
@@ -220,6 +223,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getOpenServiceJobsCount(client, companyId, locationId),
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
+      : Promise.resolve({ count: 0 }),
+    locationId
+      ? countActiveHelpCalls(client, { companyId, locationId })
       : Promise.resolve({ count: 0 })
   ]);
 
@@ -328,6 +334,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
+    activeHelpCallCount: activeHelpCallCount.count ?? 0,
     company,
     companies: companies.data ?? [],
     consoleEnabled,
@@ -382,6 +389,7 @@ export default function AuthenticatedRoute() {
     activeMaintenanceCount,
     openServiceJobCount,
     openMaterialRequestCount,
+    activeHelpCallCount,
     company,
     companies,
     consoleEnabled,
@@ -661,6 +669,7 @@ export default function AuthenticatedRoute() {
                       activeMaintenanceCount={activeMaintenanceCount}
                       openServiceJobCount={openServiceJobCount}
                       openMaterialRequestCount={openMaterialRequestCount}
+                      activeHelpCallCount={activeHelpCallCount}
                       company={company}
                       companies={companies}
                       consoleEnabled={
@@ -705,6 +714,7 @@ export default function AuthenticatedRoute() {
                       moreOpen={moreOpen}
                       onMoreOpenChange={setMoreOpen}
                     />
+                    <HelpCallButton />
                     <ShortcutHelp />
                     {user && company?.id && (
                       <AccountSettings
