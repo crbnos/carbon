@@ -39,6 +39,7 @@ import {
   serviceJobTimeValidator,
   serviceJobUpdateValidator,
   serviceJobValidator,
+  customerAssetTypes,
   warrantyStatuses
 } from "./service.models";
 import { renderServiceJobEstimatePdf } from "./service.pdf";
@@ -58,10 +59,14 @@ const childRowInput = z.object({
  * Get customer assets
  *
  * @remarks
- * The installed base: one row per shipped or registered serial. The warranty
+ * The units at customers: one row per shipped or registered serial
+ * (`assetType` Sale) and one per unit out on rent on a rental agreement
+ * (Rental). A rented unit has no warranty and no service jobs; once
+ * returned it leaves the list. The warranty
  * status is read on the company's today.
  *
  * @param search - Part of the serial number.
+ * @param assetType - Sale or Rental; left out, both.
  *
  * @mcp read
  */
@@ -76,6 +81,7 @@ export const getCustomerAssets = defineServiceFn({
     search: z.string().nullable().optional(),
     customerId: z.string().nullable().optional(),
     itemId: z.string().nullable().optional(),
+    assetType: z.enum(customerAssetTypes).nullable().optional(),
     warrantyStatus: z.enum(warrantyStatuses).nullable().optional()
   }),
   permission: { "service.customerAssets": "View" },

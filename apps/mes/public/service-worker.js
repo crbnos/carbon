@@ -40,11 +40,9 @@ self.addEventListener("activate", (event) => {
       for (const name of await caches.keys()) {
         if (!keep.has(name)) await caches.delete(name);
       }
-      // Off, and turned off where an earlier worker enabled it: Safari can
-      // leave preloadResponse unsettled after a redirect (`/` → `/x`), which
-      // hangs the page load. Nothing here caches pages, so it saved little.
+      // Starts the page request while this worker boots.
       if (self.registration.navigationPreload) {
-        await self.registration.navigationPreload.disable();
+        await self.registration.navigationPreload.enable();
       }
       await self.clients.claim();
     })()
@@ -128,7 +126,8 @@ async function staleWhileRevalidate(event) {
 
 async function navigate(event) {
   try {
-    const response = await fetch(event.request);
+    const response =
+      (await event.preloadResponse) ?? (await fetch(event.request));
     // Online: make sure the offline page is there for next time.
     event.waitUntil(ensureOfflinePage());
     return response;

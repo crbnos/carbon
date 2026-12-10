@@ -36,9 +36,13 @@ import ItemThumbnail from "#/components/ItemThumbnail";
 import { OpenPartContext } from "#/components/LineFeedPartContext";
 import type { PartStation } from "#/components/LineFeedPartModal";
 import { LineFeedPartModal, PartButton } from "#/components/LineFeedPartModal";
+import {
+  MaterialRequestActions,
+  ResolveMaterialRequestButton
+} from "#/components/MaterialRequest/MaterialRequestActions";
+import { DeliveryBadge } from "#/components/MaterialRequest/RequestOutcome";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
 import SearchFilter from "#/components/SearchFilter";
 import { userContext } from "#/context";
 import { useRealtimeRevalidator, useUser } from "#/hooks";
@@ -166,6 +170,14 @@ function useNeedLabels(): Record<LaneNeed, string> {
 }
 
 export default function LineFeedRoute() {
+  return (
+    <MaterialRequestActions>
+      <LineFeedBoard />
+    </MaterialRequestActions>
+  );
+}
+
+function LineFeedBoard() {
   const {
     lanes,
     flow,
@@ -1352,6 +1364,11 @@ function StationLine({
         <PartButton itemId={row.itemId}>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {part ?? <Trans>Any part</Trans>}
+            {row.asked != null && (
+              <span className="ml-2 font-normal tabular-nums text-muted-foreground">
+                × {formatQuantity(row.asked, locale)}
+              </span>
+            )}
           </span>
         </PartButton>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -1364,9 +1381,19 @@ function StationLine({
       {row.note && (
         <p className="text-sm text-muted-foreground line-clamp-2">{row.note}</p>
       )}
-      {row.materialRequestId && (
+      {(row.delivery === "extra" || row.delivery === "bring") && (
+        <div>
+          <DeliveryBadge delivery={row.delivery} />
+        </div>
+      )}
+      {row.materialRequestId && row.delivery && (
         <ResolveMaterialRequestButton
-          materialRequestId={row.materialRequestId}
+          request={{
+            id: row.materialRequestId,
+            what: part ?? row.note ?? "",
+            station: laneName,
+            delivery: row.delivery
+          }}
         />
       )}
     </li>

@@ -1287,6 +1287,9 @@ importers:
       '@tanstack/react-query-devtools':
         specifier: 'catalog:'
         version: 5.104.0(@tanstack/react-query@5.104.0)(@types/react@18.3.28)(csstype@3.2.3)(react@18.3.1)
+      '@tanstack/react-virtual':
+        specifier: 3.13.23
+        version: 3.13.23(react-dom@18.3.1)(react@18.3.1)
       '@tiptap/core':
         specifier: 'catalog:'
         version: 2.27.3(@tiptap/pm@2.27.3)

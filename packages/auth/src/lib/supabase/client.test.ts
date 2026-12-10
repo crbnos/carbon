@@ -373,3 +373,20 @@ describe("a client that acts as another user", () => {
     );
   });
 });
+
+// auth-js's default auto-refresh starts an interval outside a browser and
+// never clears it, so a client built per request would never be collected.
+describe("a server client starts no timer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["an API key", () => getCarbonAPIKeyClient("crbn_key")],
+    ["a user", () => getCarbonClient("sb_publishable_anon", "user-jwt")]
+  ])("for %s", async (_caller, build) => {
+    const setInterval = vi.spyOn(globalThis, "setInterval");
+    const client = build();
+    // Settles once auth-js has finished initializing.
+    await client.auth.getSession();
+    expect(setInterval).not.toHaveBeenCalled();
+  });
+});

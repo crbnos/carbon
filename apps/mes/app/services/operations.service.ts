@@ -1925,12 +1925,38 @@ export async function getJobMaterialsByOperationId(
     quantities[r.jobOperationStepId] = r.quantity;
     stepQuantitiesByMaterialId.set(r.jobMaterialId, quantities);
   }
+  // Scrapped parts whose replacement the water spider has not brought yet:
+  // the scrap filed the request, and resolving it clears the marker.
+  const awaitingReplacement = await client
+    .from("jobMaterialScrap")
+    .select("jobMaterialId, quantity, materialRequest!inner(status)")
+    .in(
+      "jobMaterialId",
+      (materials.data ?? []).map((m) => m.id ?? "")
+    )
+    .eq("materialRequest.status", "Open");
+  if (awaitingReplacement.error) {
+    // A display aid: without it the row shows no marker, and the request is
+    // still on the water spider's list.
+    log.error("Failed to read the replacements a job is waiting for", {
+      jobId: operation.jobId,
+      error: awaitingReplacement.error
+    });
+  }
+  const replacementByMaterialId = new Map<string, number>();
+  for (const scrap of awaitingReplacement.data ?? []) {
+    replacementByMaterialId.set(
+      scrap.jobMaterialId,
+      (replacementByMaterialId.get(scrap.jobMaterialId) ?? 0) + scrap.quantity
+    );
+  }
   if (materials.data) {
     materials.data = materials.data.map((m) => ({
       ...m,
       jobOperationStepIds: stepIdsByMaterialId.get(m.id ?? "") ?? [],
       jobOperationStepQuantities:
-        stepQuantitiesByMaterialId.get(m.id ?? "") ?? {}
+        stepQuantitiesByMaterialId.get(m.id ?? "") ?? {},
+      replacementRequested: replacementByMaterialId.get(m.id ?? "") ?? 0
     }));
   }
 

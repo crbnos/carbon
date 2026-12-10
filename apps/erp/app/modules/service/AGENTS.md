@@ -46,6 +46,7 @@ cd apps/erp && pnpm exec vitest list app/modules/service
 - Charge — a Service item at a price on the job, optionally linked to the reimbursement or supplier invoice line that paid its cost.
 - Part — an item issued to the job from stock.
 - Customer asset — one shipped serial at a customer. A shipment creates it, or `registerCustomerAsset` does.
+- Customer assets list — the `customerAssets` view: every customer asset (`assetType` Sale) plus each rental unit On Rent (Rental). A rented unit stays a company fixed asset; its row opens the rental agreement and takes no service job.
 - Service time — never enters timesheet submit, approval or DCAA.
 
 ## Never
