@@ -21,6 +21,7 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import { isInternalEmail } from "@carbon/utils/const";
+import { isUniqueViolation } from "@carbon/utils/errors";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { getPurchaseOrderStatus } from "@carbon/utils/status";
 import { sanitize } from "@carbon/utils/supabase";
@@ -400,6 +401,9 @@ export async function canApproveRequest(
   approvalRequest: ApprovalRequestForApproveCheck,
   userId: string
 ): Promise<boolean> {
+  if (approvalRequest.documentType === "methodChangeRequest") {
+    return canApproveMethodChangeRequest(client, approvalRequest, userId);
+  }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
       client,
@@ -437,24 +441,88 @@ export async function canApproveRequest(
 
   return rules.data
     .filter((rule) => (rule.lowerBoundAmount ?? 0) >= tierFloor)
-    .some((rule) => {
-      if (rule.defaultApproverId === userId) {
-        return true;
-      }
+    .some((rule) => isRuleApprover(rule, userId, userGroupIds));
+}
 
-      const approverGroupIds = rule.approverGroupIds;
-      if (!approverGroupIds || approverGroupIds.length === 0) {
-        return false;
-      }
+/** Whether the user is the rule's default approver, a listed person, or in a listed group. */
+function isRuleApprover(
+  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  userId: string,
+  userGroupIds: string[]
+): boolean {
+  if (rule.defaultApproverId === userId) {
+    return true;
+  }
 
-      // Direct individual approver
-      if (approverGroupIds.includes(userId)) {
-        return true;
-      }
+  const approverGroupIds = rule.approverGroupIds;
+  if (!approverGroupIds || approverGroupIds.length === 0) {
+    return false;
+  }
 
-      // Member of an approver group
-      return approverGroupIds.some((groupId) => userGroupIds.includes(groupId));
+  // Direct individual approver
+  if (approverGroupIds.includes(userId)) {
+    return true;
+  }
+
+  // Member of an approver group
+  return approverGroupIds.some((groupId) => userGroupIds.includes(groupId));
+}
+
+async function canApproveMethodChangeRequest(
+  client: SupabaseClient<Database>,
+  approvalRequest: ApprovalRequestForApproveCheck,
+  userId: string
+): Promise<boolean> {
+  if (!approvalRequest.documentId) {
+    return false;
+  }
+
+  const request = await client
+    .from("methodChangeRequest")
+    .select("itemId")
+    .eq("id", approvalRequest.documentId)
+    .eq("companyId", approvalRequest.companyId)
+    .maybeSingle();
+  if (request.error) {
+    logger.error("canApproveMethodChangeRequest: request read failed", {
+      companyId: approvalRequest.companyId,
+      documentId: approvalRequest.documentId,
+      error: request.error
     });
+    return false;
+  }
+  if (!request.data) {
+    return false;
+  }
+
+  const rule = await getMethodChangeRule(
+    client,
+    approvalRequest.companyId,
+    request.data.itemId
+  );
+  if (rule.error) {
+    logger.error("canApproveMethodChangeRequest: rule read failed", {
+      companyId: approvalRequest.companyId,
+      itemId: request.data.itemId,
+      error: rule.error
+    });
+    return false;
+  }
+  if (!rule.data) {
+    return false;
+  }
+
+  // No amount tiers, and no requestedBy comparison: an author on the rule
+  // may approve their own change.
+  const userGroups = await client.rpc("groups_for_user", { uid: userId });
+  if (userGroups.error) {
+    logger.error("canApproveMethodChangeRequest: groups_for_user failed", {
+      userId,
+      error: userGroups.error
+    });
+    return false;
+  }
+  return isRuleApprover(rule.data, userId, userGroups.data ?? []);
 }
 
 /**
@@ -697,6 +765,50 @@ export async function getApprovalRuleByAmount(
     .order("id", { ascending: true })
     .limit(1)
     .maybeSingle();
+}
+
+/**
+ * The enabled method change rule for an item: the item's own rule, else the
+ * company's fallback rule (no item), else null. Null when the company lacks
+ * `APPROVAL_RULES`.
+ */
+export async function getMethodChangeRule(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string
+): Promise<{
+  data: ApprovalRule | null;
+  error: { message: string } | null;
+}> {
+  if (
+    !(await companyHasFeature(client, companyId, { feature: "APPROVAL_RULES" }))
+  ) {
+    return { data: null, error: null };
+  }
+
+  const [itemRule, fallbackRule] = await Promise.all([
+    client
+      .from("approvalRule")
+      .select("*")
+      .eq("documentType", "methodChangeRequest")
+      .eq("companyId", companyId)
+      .eq("enabled", true)
+      .eq("itemId", itemId)
+      .maybeSingle(),
+    client
+      .from("approvalRule")
+      .select("*")
+      .eq("documentType", "methodChangeRequest")
+      .eq("companyId", companyId)
+      .eq("enabled", true)
+      .is("itemId", null)
+      .maybeSingle()
+  ]);
+
+  if (itemRule.error) return { data: null, error: itemRule.error };
+  if (fallbackRule.error) return { data: null, error: fallbackRule.error };
+
+  return { data: itemRule.data ?? fallbackRule.data ?? null, error: null };
 }
 
 export async function getApproverUserIdsForRule(
@@ -1401,13 +1513,14 @@ export async function upsertApprovalRule(
       return { data: null, error: { message: "Approver not found" } };
     }
 
-    return client
+    const updated = await client
       .from("approvalRule")
-      .update(sanitize(rule))
+      .update(sanitize(withRuleItemScope(rule)))
       .eq("id", rule.id)
       .eq("companyId", existing.data.companyId)
       .select("id")
       .single();
+    return withMethodChangeRuleConflict(updated);
   }
 
   await requireEntitlement(client, rule.companyId, "APPROVAL_RULES");
@@ -1419,5 +1532,34 @@ export async function upsertApprovalRule(
     return { data: null, error: { message: "Approver not found" } };
   }
 
-  return client.from("approvalRule").insert([rule]).select("id").single();
+  const inserted = await client
+    .from("approvalRule")
+    .insert([withRuleItemScope(rule)])
+    .select("id")
+    .single();
+  return withMethodChangeRuleConflict(inserted);
+}
+
+// Only a method change rule is scoped to an item. Any other type clears it,
+// so a stray form value never narrows a purchase order rule.
+function withRuleItemScope<T extends UpsertApprovalRuleInput>(
+  rule: T
+): T & { itemId: string | null } {
+  return {
+    ...rule,
+    itemId:
+      rule.documentType === "methodChangeRequest" ? (rule.itemId ?? null) : null
+  };
+}
+
+function withMethodChangeRuleConflict<
+  R extends { data: unknown; error: unknown }
+>(result: R): R | { data: null; error: { message: string } } {
+  if (isUniqueViolation(result.error)) {
+    return {
+      data: null,
+      error: { message: "This item already has a method change rule" }
+    };
+  }
+  return result;
 }

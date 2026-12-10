@@ -19466,6 +19466,9 @@ msgstr "Licznik"
 msgid "Method"
 msgstr "Metoda"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "Identyfikator metody"
 

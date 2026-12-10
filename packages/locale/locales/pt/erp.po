@@ -19466,6 +19466,9 @@ msgstr "Medidor"
 msgid "Method"
 msgstr "Método"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "ID do Método"
 

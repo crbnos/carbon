@@ -19466,6 +19466,9 @@ msgstr "계량기"
 msgid "Method"
 msgstr "제조방법"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "제조방법 ID"
 

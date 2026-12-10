@@ -19466,6 +19466,9 @@ msgstr "Zählerstand"
 msgid "Method"
 msgstr "Methode"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "Methoden-ID"
 

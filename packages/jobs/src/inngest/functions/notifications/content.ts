@@ -1445,6 +1445,37 @@ async function buildEventContent(
         };
       }
 
+      if (opts.documentType === "methodChangeRequest") {
+        // The document id is "<rootType>:<rootId>:<requestId>", so the link
+        // can open the method; the request is read by its own id.
+        const requestId = documentId.split(":").pop() ?? documentId;
+        const request = await client
+          .from("methodChangeRequest")
+          .select("readableId, message")
+          .eq("id", requestId)
+          .eq("companyId", opts.companyId)
+          .single();
+
+        if (request.error || !request.data) {
+          logger.error(
+            "Failed to retrieve method change request for approval notification",
+            { error: request.error }
+          );
+          return {
+            description: `Method change ${docPhrase}`,
+            details: []
+          };
+        }
+
+        return {
+          description: `Method change ${request.data.readableId} ${docPhrase}`,
+          reference: request.data.readableId,
+          details: buildDetails([
+            { label: "Message", value: request.data.message }
+          ])
+        };
+      }
+
       if (opts.documentType === "changeOrder") {
         const co = await client
           .from("changeOrder")

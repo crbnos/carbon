@@ -19466,6 +19466,9 @@ msgstr "仪表读数"
 msgid "Method"
 msgstr "方法"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "方法 ID"
 

@@ -19466,6 +19466,9 @@ msgstr "Счетчик"
 msgid "Method"
 msgstr "Метод"
 
+msgid "Method change"
+msgstr ""
+
 msgid "Method Id"
 msgstr "ID метода"
 

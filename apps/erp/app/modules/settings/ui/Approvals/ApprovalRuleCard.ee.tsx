@@ -58,7 +58,8 @@ const ApprovalRuleCard = memo(
       changeOrder: t`Change Notice`,
       projectChangeRequest: t`Project Change Request`,
       purchaseOrderForceDelete: t`Purchase Order Force Delete`,
-      documentForceDelete: t`Force Delete`
+      documentForceDelete: t`Force Delete`,
+      methodChangeRequest: t`Method change`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 

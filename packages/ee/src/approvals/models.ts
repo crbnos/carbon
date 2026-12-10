@@ -24,7 +24,8 @@ export const approvalDocumentType = [
   "projectChangeRequest",
   "changeOrder",
   "purchaseOrderForceDelete",
-  "documentForceDelete"
+  "documentForceDelete",
+  "methodChangeRequest"
 ] as const;
 
 export type ApprovalDocumentType =
@@ -37,7 +38,8 @@ export const approvalDocumentTypeLabel: Record<ApprovalDocumentType, string> = {
   projectChangeRequest: "Project change request",
   changeOrder: "Change Notice",
   purchaseOrderForceDelete: "Purchase Order Force Delete",
-  documentForceDelete: "Force Delete"
+  documentForceDelete: "Force Delete",
+  methodChangeRequest: "Method change"
 };
 
 /**
@@ -99,6 +101,8 @@ export const approvalRuleValidator = z.object({
   ),
   defaultApproverId: zfd.text(z.string().optional()),
   lowerBoundAmount: zfd.numeric(z.number().gt(0).default(0)).optional(),
+  /** Scopes a `methodChangeRequest` rule to one item; empty is the fallback rule. */
+  itemId: zfd.text(z.string().optional()),
   enabled: zfd.checkbox()
 });
 

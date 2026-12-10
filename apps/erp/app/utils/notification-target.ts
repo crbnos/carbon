@@ -92,6 +92,15 @@ export function notificationTarget(
             : path.to.projects
         );
       }
+      if (documentType === "methodChangeRequest") {
+        // "<rootType>:<rootId>:<requestId>"
+        const [rootType, rootId, requestId] = documentId.split(":");
+        return page(
+          rootType && rootId && requestId
+            ? `${path.to.method(rootType, rootId)}?request=${encodeURIComponent(requestId)}`
+            : path.to.items
+        );
+      }
       return page(
         documentType === "qualityDocument"
           ? path.to.qualityDocument(documentId)

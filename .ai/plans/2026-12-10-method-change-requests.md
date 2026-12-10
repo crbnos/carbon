@@ -7,10 +7,10 @@
 
 ## Progress
 
-- [ ] Task 1: Migration: the request table, the rule scope, the revision columns, the view
-- [ ] Task 2: Authz manifest, apply the migrations, generate types
-- [ ] Task 3: The request lifecycle machine
-- [ ] Task 4: Approval engine: item rules, approver check, labels, notifications
+- [x] Task 1: Migration: the request table, the rule scope, the revision columns, the view
+- [x] Task 2: Authz manifest, apply the migrations, generate types
+- [x] Task 3: The request lifecycle machine
+- [x] Task 4: Approval engine: item rules, approver check, labels, notifications
 - [ ] Task 5: Pure core: request conflicts and row selection
 - [ ] Task 6: Building blocks: submit, approve, reject, withdraw, resubmit, queue reads
 - [ ] Task 7: Service functions and the direct-save refusal
