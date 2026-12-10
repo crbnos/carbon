@@ -412,6 +412,8 @@ export const path = {
         ),
       root: api,
       salesCustomerOverride: `${api}/sales/customer-override`,
+      salesInvoicePostingDate: (invoiceId: string, date: string) =>
+        `${generatePath(`${api}/sales-invoice/${invoiceId}/posting-date`)}?date=${date}`,
       salesInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/sales-invoice/${invoiceId}/${lineId}/account`),
       salesInvoicePostFacts: (invoiceId: string) =>

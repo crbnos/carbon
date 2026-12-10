@@ -6788,6 +6788,9 @@ msgstr "Can't disable the only active break. Add another break or toggle the ove
 msgid "Can't download this file"
 msgstr "Can't download this file"
 
+msgid "Can't post on this date"
+msgstr "Can't post on this date"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Can't upload a file named {0}"

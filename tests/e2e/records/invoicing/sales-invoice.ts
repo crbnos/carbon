@@ -112,8 +112,16 @@ export class SalesInvoice extends TestRecord<Made<typeof create>> {
   /** What its pages must show. */
   readonly assert = {
     /** What it put in the general ledger, by account number. */
-    hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
-      expectJournal(this.context, `/x/sales-invoice/${this.made.id}`, accounts),
+    hasJournal: (
+      accounts: Parameters<typeof expectJournal>[2],
+      postedOn?: string
+    ) =>
+      expectJournal(
+        this.context,
+        `/x/sales-invoice/${this.made.id}`,
+        accounts,
+        postedOn
+      ),
     hasStatus: async (status: string) => {
       await this.app.goto(`/x/sales-invoice/${this.made.id}`);
       await this.ui.status().sees(status);

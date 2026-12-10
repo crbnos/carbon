@@ -302,7 +302,7 @@ export const stripeCustomerChoiceValidator = z.object({
   )
 });
 
-export const salesInvoicePostValidator = z
+export const salesInvoicePostOptionsValidator = z
   .object({
     notification: z.enum(["Email", "Stripe", "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
@@ -350,6 +350,12 @@ export const salesInvoicePostValidator = z
       path: ["stripeCustomerId"]
     }
   );
+
+/** The screen requires a chosen date. API and MCP callers may omit it. */
+export const salesInvoicePostValidator =
+  salesInvoicePostOptionsValidator.safeExtend({
+    postingDate: z.iso.date({ message: "Choose an invoice date" })
+  });
 
 export const salesInvoiceShipmentValidator = z.object({
   id: z.string(),

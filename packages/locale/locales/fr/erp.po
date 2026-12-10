@@ -6788,6 +6788,9 @@ msgstr "Impossible de désactiver le seul palier actif. Ajoutez un autre palier 
 msgid "Can't download this file"
 msgstr "Impossible de télécharger ce fichier"
 
+msgid "Can't post on this date"
+msgstr "Impossible de comptabiliser à cette date"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Impossible de téléverser un fichier nommé {0}"

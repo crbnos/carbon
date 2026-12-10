@@ -6788,6 +6788,9 @@ msgstr "유일하게 활성화된 휴게시간은 비활성화할 수 없습니�
 msgid "Can't download this file"
 msgstr "이 파일을 다운로드할 수 없습니다"
 
+msgid "Can't post on this date"
+msgstr "이 날짜로 전기할 수 없습니다"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "{0}이라는 이름의 파일을 업로드할 수 없습니다"

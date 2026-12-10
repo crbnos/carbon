@@ -6788,6 +6788,9 @@ msgstr "Nie można wyłączyć jedynej aktywnej przerwy. Dodaj kolejną przerwę
 msgid "Can't download this file"
 msgstr "Nie można pobrać tego pliku."
 
+msgid "Can't post on this date"
+msgstr "Nie można zaksięgować w tym dniu"
+
 #. placeholder {0}: file.name
 msgid "Can't upload a file named {0}"
 msgstr "Nie można przesłać pliku o nazwie {0}"

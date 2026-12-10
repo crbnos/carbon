@@ -322,6 +322,7 @@ import {
   backdatedPostingDate,
   bookAdjustment,
   calculateCOGS,
+  confirmInvoicePostingPeriod,
   copyJournalLineDimensions,
   currencyDecimals,
   documentJournalLines,
@@ -345,7 +346,9 @@ import {
   PURCHASE_INVOICE_VOID_BEFORE_CUTOVER_ERROR,
   partyDimensionValues,
   partyDimensionValuesFrom,
+  pastSalesPostingDate,
   purchaseTaxLedgerLines,
+  refuseClosedPostingPeriod,
   refuseLineRateMismatches,
   refuseUnlessOwned,
   refuseVoidBeforeCutover,
@@ -10320,6 +10323,167 @@ function refuseBackdatedInvoice(invoice: {
 }
 
 /**
+ * What an invoice posted on a past date after accounting is enabled may do:
+ * bill sales order lines, as revenue on the day it was issued. Stock, assets,
+ * schedules and leases keep their own dates, so an invoice that touches them
+ * posts today. Its order's shipment books the cost on the shipment's date.
+ */
+function refusePastDatedSalesInvoice(invoice: {
+  billsOrderLine: boolean;
+  billsLeaseRentalServiceOrProject: boolean;
+  schedulesRevenue: boolean;
+  movesStock: boolean;
+  changesAsset: boolean;
+}): void {
+  if (!invoice.billsOrderLine) {
+    throw new InvalidInputError(
+      "Accounting is enabled. Only an invoice that bills a sales order can post on a past date; post this invoice today."
+    );
+  }
+  if (invoice.billsLeaseRentalServiceOrProject) {
+    throw new InvalidInputError(
+      "An invoice that bills a lease, a rental, a service job or a project posts today."
+    );
+  }
+  if (invoice.schedulesRevenue) {
+    throw new InvalidInputError(
+      "An invoice that defers revenue or bills a customer contract posts today."
+    );
+  }
+  if (invoice.movesStock) {
+    throw new InvalidInputError(
+      "An invoice with a line that ships stock posts today. Ship the order on its own date, and invoice the order lines on theirs."
+    );
+  }
+  if (invoice.changesAsset) {
+    throw new InvalidInputError(
+      "An invoice that sells a fixed asset posts today."
+    );
+  }
+}
+
+/**
+ * What posting a sales invoice on `postingDate` would be refused for, without
+ * posting: the date rules (`pastSalesPostingDate`), the period, and the lines
+ * that keep an invoice on today's date. Posting checks the effects again
+ * and holds the selected period open until commit.
+ *
+ * @throws InvalidInputError, ForbiddenError as the post would refuse.
+ */
+export async function previewSalesInvoicePostingDate(
+  ctx: ServiceContext,
+  args: { invoiceId: string; postingDate: string }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+  const postingStatus = await journalPostingStatus(db, companyId);
+  if (args.postingDate === today) {
+    if (postingStatus === "Posted") {
+      await refuseClosedPostingPeriod(db, companyId, today);
+    }
+    return { postingDate: today };
+  }
+  if (postingStatus !== "Posted") {
+    throw new InvalidInputError(
+      "Accounting is not enabled, so an invoice posts on today's date here."
+    );
+  }
+  const postingDate = await pastSalesPostingDate(ctx, db, {
+    requested: args.postingDate,
+    today,
+    postingStatus
+  });
+  if (!postingDate) return { postingDate: today };
+  await refuseClosedPostingPeriod(db, companyId, postingDate);
+
+  const lines = await db
+    .selectFrom("salesInvoiceLine as line")
+    .leftJoin("item", (join) =>
+      join
+        .onRef("item.companyId", "=", "line.companyId")
+        .onRef("item.id", "=", "line.itemId")
+    )
+    .leftJoin("salesInvoiceShipment as delivery", (join) =>
+      join
+        .onRef("delivery.companyId", "=", "line.companyId")
+        .onRef("delivery.id", "=", "line.invoiceId")
+    )
+    .selectAll("line")
+    .select([
+      "item.itemTrackingType",
+      "delivery.shippingCost as headerShipping"
+    ])
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", args.invoiceId)
+    .execute();
+  const projectCharge = await db
+    .selectFrom("projectBillableItem as charge")
+    .innerJoin("salesInvoiceLine as line", (join) =>
+      join
+        .onRef("line.id", "=", "charge.salesInvoiceLineId")
+        .onRef("line.companyId", "=", "charge.companyId")
+    )
+    .select("charge.id")
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", args.invoiceId)
+    .limit(1)
+    .executeTakeFirst();
+
+  // The journal creates a recognition schedule only for a nonzero deferred
+  // sales leg. Use its shipping allocation and rounding for the same answer.
+  const deferredLines = lines.filter(deferredServicePeriod);
+  const allocations = deferredLines.length
+    ? allocateSalesHeaderShipping(lines, lines[0]?.headerShipping ?? 0)
+    : new Map<string, number>();
+  refusePastDatedSalesInvoice({
+    billsOrderLine: lines.some((line) => line.salesOrderLineId !== null),
+    billsLeaseRentalServiceOrProject:
+      !!projectCharge ||
+      lines.some(
+        (line) =>
+          line.invoiceLineType === "Rental" ||
+          line.rentalAgreementLineId !== null ||
+          line.serviceJobId !== null
+      ),
+    schedulesRevenue:
+      lines.some((line) => line.customerContractLineId !== null) ||
+      deferredLines.some(
+        (line) =>
+          roundSalesPostingAmounts({
+            ...line,
+            allocatedHeaderShipping: allocations.get(line.id) ?? 0
+          }).salesRevenueBase !== 0
+      ),
+    movesStock: lines.some(
+      (line) =>
+        (line.invoiceLineType !== "Service" && isDirectItemLine(line)) ||
+        (line.salesOrderLineId === null &&
+          line.itemId !== null &&
+          (line.itemTrackingType ?? "Inventory") === "Inventory")
+    ),
+    changesAsset: lines.some((line) => line.invoiceLineType === "Fixed Asset")
+  });
+  // Issued on the posting date, its tax is that day's: the post refuses a
+  // line rated on another day.
+  await refuseLineRateMismatches(db, {
+    companyId,
+    lines,
+    taxCodes: await loadTaxCodesInForce(db, {
+      companyId,
+      taxCodeIds: lines.map((line) => line.taxCodeId),
+      taxPointDate: postingDate,
+      document: "sales invoice"
+    }),
+    taxPointDate: postingDate,
+    document: "sales invoice"
+  });
+  return { postingDate };
+}
+
+/**
  * The issue date of a backdated invoice: the stored one, unless it is after the
  * date the invoice posts on (creating an invoice defaults it to today).
  */
@@ -10523,15 +10687,35 @@ export async function postSalesInvoice(
 
     switch (type) {
       case "post": {
-        const backdatedTo = backdatedPostingDate(ctx, {
-          requested: requestedPostingDate,
-          today,
-          postingStatus
-        });
-        const postingDate = backdatedTo ?? today;
+        // Before accounting is enabled a past date loads an opening invoice
+        // (`backdatedPostingDate`). After it, a past date is the day an
+        // order's invoice was really issued: it books, issues and dates the
+        // invoice on that day, in that day's open period.
+        const backdatedTo =
+          postingStatus === "Posted"
+            ? null
+            : backdatedPostingDate(ctx, {
+                requested: requestedPostingDate,
+                today,
+                postingStatus
+              });
+        const pastSalesDate =
+          postingStatus === "Posted"
+            ? await pastSalesPostingDate(ctx, db, {
+                requested: requestedPostingDate,
+                today,
+                postingStatus
+              })
+            : null;
+        const postingDate = backdatedTo ?? pastSalesDate ?? today;
+        const requestedPeriodDate =
+          postingStatus === "Posted" ? requestedPostingDate : undefined;
+        if (requestedPeriodDate) {
+          await refuseClosedPostingPeriod(db, companyId, requestedPeriodDate);
+        }
         const dateIssued = backdatedTo
           ? backdatedIssueDate(invoiceHeader.dateIssued, backdatedTo)
-          : today;
+          : postingDate;
         const headerShippingAllocations = allocateSalesHeaderShipping(
           salesInvoiceLines.data,
           shippingCost
@@ -10823,10 +11007,13 @@ export async function postSalesInvoice(
         );
         // The lines' tax codes on the invoice's tax point (the date issued,
         // when its rates were taken), and their own Tax Received accounts,
-        // which load with the defaults.
-        const taxPointDate = backdatedTo
-          ? dateIssued
-          : (invoiceHeader.dateIssued ?? today);
+        // which load with the defaults. An invoice posted on a past date is
+        // issued on it, so its tax falls under that day's components; a line
+        // rated on another day is refused below.
+        const taxPointDate =
+          backdatedTo || pastSalesDate
+            ? dateIssued
+            : (invoiceHeader.dateIssued ?? today);
         const taxCodes = await loadTaxCodesInForce(db, {
           companyId,
           taxCodeIds: salesInvoiceLines.data.map(
@@ -11289,24 +11476,38 @@ export async function postSalesInvoice(
               ?.itemTrackingType ?? "Inventory") === "Inventory"
         );
 
-        if (backdatedTo) {
-          refuseBackdatedInvoice({
-            billsOrderLine: salesOrderLineIds.length > 0,
+        const datedEffects = {
+          billsOrderLine: salesOrderLineIds.length > 0,
+          billsLeaseRentalServiceOrProject:
+            rentalInvoiceLines.length > 0 || billedServiceLineIds.size > 0,
+          // Their schedule rows and contract movements hold their own dates.
+          schedulesRevenue:
+            journal.deferrals.length > 0 ||
+            journal.contractMovements.length > 0,
+          movesStock:
+            shipmentLineInserts.length > 0 ||
+            itemLedgerInserts.length > 0 ||
+            directInvoiceItems.length > 0,
+          changesAsset:
+            journal.directDisposals.length > 0 ||
+            journal.shippedDisposals.length > 0 ||
+            salesInvoiceLines.data.some(
+              (line) => line.invoiceLineType === "Fixed Asset"
+            )
+        };
+        if (backdatedTo) refuseBackdatedInvoice(datedEffects);
+        if (pastSalesDate) {
+          refusePastDatedSalesInvoice({
+            ...datedEffects,
             billsLeaseRentalServiceOrProject:
-              rentalInvoiceLines.length > 0 || billedServiceLineIds.size > 0,
-            // Their schedule rows and contract movements hold their own dates.
-            schedulesRevenue:
-              journal.deferrals.length > 0 ||
-              journal.contractMovements.length > 0,
-            movesStock:
-              shipmentLineInserts.length > 0 ||
-              itemLedgerInserts.length > 0 ||
-              directInvoiceItems.length > 0,
-            changesAsset:
-              journal.directDisposals.length > 0 ||
-              journal.shippedDisposals.length > 0 ||
+              datedEffects.billsLeaseRentalServiceOrProject ||
               salesInvoiceLines.data.some(
-                (line) => line.invoiceLineType === "Fixed Asset"
+                (line) => line.rentalAgreementLineId !== null
+              ),
+            schedulesRevenue:
+              datedEffects.schedulesRevenue ||
+              salesInvoiceLines.data.some(
+                (line) => line.customerContractLineId !== null
               )
           });
         }
@@ -11327,13 +11528,21 @@ export async function postSalesInvoice(
         ];
 
         // A Provisional journal has no accounting period.
+        // Hold an explicitly chosen date's period open until commit.
         const accountingPeriodId =
-          postingStatus === "Posted"
+          postingStatus === "Posted" && !requestedPeriodDate
             ? await getCurrentAccountingPeriod(companyId, db, postingDate)
             : null;
 
         await db.transaction().execute(async (trx) => {
           await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+          const periodId = requestedPeriodDate
+            ? await confirmInvoicePostingPeriod(
+                trx,
+                companyId,
+                requestedPeriodDate
+              )
+            : accountingPeriodId;
           await lockOrderLinesAsRead(
             trx,
             "salesOrderLine",
@@ -11567,7 +11776,7 @@ export async function postSalesInvoice(
               .insertInto("journal")
               .values({
                 journalEntryId,
-                accountingPeriodId,
+                accountingPeriodId: periodId,
                 description: `Sales Invoice ${invoiceHeader.invoiceId}`,
                 postingDate,
                 companyId,
@@ -12008,9 +12217,10 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // Posting stamps dateIssued with today, so recompute dateDue from
-          // the payment term to keep it consistent with the new issue date. A
-          // backdated invoice keeps the dates it was given.
+          // Posting stamps dateIssued with the posting date, so recompute
+          // dateDue from the payment term to keep it consistent with the new
+          // issue date. An opening (backdated) invoice keeps the dates it was
+          // given.
           // With no payment term the invoice still gets one, via Net 30.
           const paymentTerm = invoiceHeader.paymentTermId
             ? await trx
