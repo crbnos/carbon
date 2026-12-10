@@ -556,7 +556,28 @@ function main() {
                 skipped = true;
                 continue;
               }
-              if (others.every((id) => all.tests.get(id) === true)) {
+              let failing = others.filter((id) => all.tests.get(id) !== true);
+              // Another test catches the mutant only if it fails again: a
+              // flaky or slow test that failed once says nothing about it.
+              if (failing.length > 0 && failing.length <= 20) {
+                const again = vitest(
+                  root,
+                  pkg,
+                  [
+                    ...new Set(
+                      failing.map((id) => id.split(" :: ")[0] as string)
+                    )
+                  ].map((f) => relative(pkg, f)),
+                  timeLeft()
+                );
+                runs++;
+                if (again.timedOut) {
+                  skipped = true;
+                  continue;
+                }
+                failing = failing.filter((id) => again.tests.get(id) !== true);
+              }
+              if (failing.length === 0) {
                 outcome = "earns";
                 break search;
               }
