@@ -13,7 +13,7 @@
 - [x] Task 4: Approval engine: item rules, approver check, labels, notifications
 - [x] Task 5: Pure core: request conflicts and row selection
 - [x] Task 6: Building blocks: submit, approve, reject, withdraw, resubmit, queue reads
-- [ ] Task 7: Service functions and the direct-save refusal
+- [x] Task 7: Service functions and the direct-save refusal
 - [ ] Task 8: Integration tests
 - [ ] Task 9: API routes and path helpers
 - [ ] Task 10: Settings: the method change rule card and the Item field

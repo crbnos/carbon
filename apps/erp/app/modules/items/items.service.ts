@@ -24,7 +24,13 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
-import { type Action, ITEM_TYPE_PAGES } from "@carbon/database/access";
+import {
+  type Action,
+  type AnyOfGate,
+  ITEM_PAGES,
+  ITEM_TYPE_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import {
   type ExpressionBuilder,
   type Kysely,
@@ -58,6 +64,8 @@ import {
   updateRowsById
 } from "@carbon/database/rows";
 import {
+  canApproveRequest,
+  getApproverUserIdsForRule,
   getMethodChangeRule,
   hasPendingApproval,
   pendingApprovalDocumentIds
@@ -13955,6 +13963,20 @@ export async function runMethodCommit(
     idempotencyKey?: string;
   }
 ) {
+  const covered = await methodApprovalRule(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    root,
+    ctx.company.id
+  );
+  if (covered) {
+    return new CarbonError(
+      "rule",
+      "This method needs approval. Submit the change for approval.",
+      undefined,
+      { details: { error: "approval_required" } }
+    );
+  }
   const result = await commitMethodChange(ctx.asSystem.pg, {
     root,
     baseRevision: input.baseRevision,
@@ -13988,6 +14010,117 @@ type MethodChangeRequestStatus =
 
 /** The roots a request can name: an item's make method, or a job's. */
 export type MethodRequestRoot = { type: "make" | "job"; id: string };
+
+/** The method a request names; an item request whose version was deleted names none. */
+export function methodRequestRootOf(request: {
+  makeMethodId: string | null;
+  jobMakeMethodId: string | null;
+}): MethodRequestRoot {
+  return request.jobMakeMethodId
+    ? { type: "job", id: request.jobMakeMethodId }
+    : { type: "make", id: request.makeMethodId ?? "" };
+}
+
+/**
+ * What an API key needs to propose or decide a method change: Edit on the
+ * method's page, or on any method page when the request is not read yet.
+ */
+export function methodRequestKeyGate(
+  type?: MethodRequestRoot["type"]
+): PageGate | AnyOfGate {
+  const items = ITEM_PAGES.map((page) => ({ [page]: "Edit" }) as PageGate);
+  if (type === "job") return { "production.jobs": "Edit" };
+  if (type === "make") return { anyOf: items };
+  return { anyOf: [...items, { "production.jobs": "Edit" }] };
+}
+
+/**
+ * Run request blocks in one transaction, joining the caller's. The refusal a
+ * block throws rolls it back and comes back as the result.
+ */
+export async function inMethodRequestTransaction<R>(
+  ctx: ServiceContext,
+  fn: (tx: Kysely<KyselyDatabase>) => Promise<R>
+): Promise<R | CarbonError> {
+  try {
+    return await withTransaction(ctx.asSystem.pg, fn);
+  } catch (error) {
+    if (error instanceof CarbonError) return error;
+    throw error;
+  }
+}
+
+/**
+ * Tell people about a request, after its transaction commits. The link opens
+ * the method, so the document id names the root as well as the request.
+ */
+export async function notifyMethodChangeRequest(input: {
+  event:
+    | NotificationEvent.ApprovalRequested
+    | NotificationEvent.ApprovalApproved
+    | NotificationEvent.ApprovalRejected;
+  companyId: string;
+  root: MethodRequestRoot;
+  requestId: string;
+  userIds: readonly string[];
+  from: string;
+}): Promise<void> {
+  const userIds = input.userIds.filter((id) => id !== input.from);
+  if (userIds.length === 0) return;
+  await trigger("notify", {
+    event: input.event,
+    companyId: input.companyId,
+    documentId: `${input.root.type}:${input.root.id}:${input.requestId}`,
+    documentType: "methodChangeRequest",
+    recipient: { type: "users", userIds },
+    from: input.from
+  }).catch((error) =>
+    logger.error("Failed to notify about a method change request", {
+      companyId: input.companyId,
+      requestId: input.requestId,
+      error
+    })
+  );
+}
+
+/** The approvers a request waits on, from the rule that covers its item. */
+export async function methodChangeApproverIds(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string
+): Promise<string[]> {
+  const rule = await getMethodChangeRule(client, companyId, itemId);
+  if (rule.error || !rule.data) {
+    if (rule.error) {
+      logger.error("Failed to read the method change rule", {
+        companyId,
+        itemId,
+        error: rule.error
+      });
+    }
+    return [];
+  }
+  return getApproverUserIdsForRule(client, rule.data);
+}
+
+/** Whether the user approves this request's item; one rule covers every request of an item. */
+export function canApproveMethodChange(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requestId: string,
+  userId: string
+) {
+  return canApproveRequest(
+    client,
+    {
+      amount: null,
+      documentType: "methodChangeRequest",
+      companyId,
+      documentId: requestId
+    },
+    userId
+  );
+}
 
 /** The item whose rule covers a method: a make method's own, a job's item for a job. */
 export async function methodRequestScope(
@@ -14358,7 +14491,7 @@ export async function rejectMethodChangeRequest(
     approverId: string;
     companyId: string;
   }
-): Promise<{ requestedBy: string }> {
+): Promise<{ requestedBy: string; root: MethodRequestRoot }> {
   const { requestId, companyId } = input;
   const request = await lockMethodChangeRequest(
     tx,
@@ -14389,7 +14522,7 @@ export async function rejectMethodChangeRequest(
     decision: "Rejected",
     notes: input.notes
   });
-  return { requestedBy: request.createdBy };
+  return { requestedBy: request.createdBy, root: methodRequestRootOf(request) };
 }
 
 /** The author takes their request back; its pending approval is cancelled. */
@@ -14435,7 +14568,11 @@ export async function resubmitMethodChangeRequest(
     userId: string;
     companyId: string;
   }
-): Promise<{ itemId: string; approvalRequestId: string }> {
+): Promise<{
+  itemId: string;
+  root: MethodRequestRoot;
+  approvalRequestId: string;
+}> {
   const { requestId, companyId, userId } = input;
   const request = await lockMethodChangeRequest(
     tx,
@@ -14467,7 +14604,11 @@ export async function resubmitMethodChangeRequest(
     userId,
     companyId
   });
-  return { itemId: request.itemId, approvalRequestId: approval.id };
+  return {
+    itemId: request.itemId,
+    root: methodRequestRootOf(request),
+    approvalRequestId: approval.id
+  };
 }
 
 /**
