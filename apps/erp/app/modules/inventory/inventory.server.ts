@@ -30,7 +30,7 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import { runLocationSchedule } from "@carbon/planning";
+import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
@@ -4673,7 +4673,7 @@ export const scanKanban = defineServiceFn({
           : await getCompanyTimeZone(client, companyId)
       );
       const dueDate = startDate
-        .add({ days: manufacturing.data?.leadTime ?? 7 })
+        .add({ days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS })
         .toString();
 
       const createdJob = await insertJob(
