@@ -22,7 +22,12 @@ import {
   sheetTitleClassName
 } from "./BottomSheet";
 import { ClientOnly } from "./ClientOnly";
-import { DialogRoot, useDialogDismissable } from "./DialogRoot";
+import {
+  DialogRoot,
+  useDialogDismissable,
+  useDialogInstant,
+  useDialogOpen
+} from "./DialogRoot";
 import { compactFooterClassName, DialogSheetContent } from "./Modal";
 import { ReportDialogExit } from "./RouteDialogScope";
 import { cn } from "./utils/cn";
@@ -41,12 +46,16 @@ const DrawerCloseButton = DialogPrimitive.Close;
 
 // Radix keeps a closing dialog mounted only while the element it wraps is
 // animating, and what the portal wraps is this positioning div, not the panel.
-// So the div runs a no-op exit animation for as long as its panel is closing
-// (`animate-out` with no modifiers animates to the element's own state);
-// without it the portal removes the panel before it can slide out. The
-// duration must match the panel's closing duration below.
+// So the div runs a no-op exit animation while the dialog closes (`animate-out`
+// with no modifiers animates to the element's own state); without it the
+// portal removes the panel before it can slide out. The duration must match
+// the panel's closing duration below.
+// It carries the dialog's own `data-state` and `data-instant`, so whatever
+// closes the panel with no animation (reduced motion, a hidden tab, a
+// shortcut) closes the div too. Keyed to the panel instead, the div lost its
+// exit when the panel left first and stayed over the page, taking every click.
 const portalVariants = cva(
-  "fixed inset-0 z-50 flex p-3 [&:has(>[role=dialog][data-state=closed])]:animate-out [&:has(>[role=dialog][data-state=closed])]:duration-200",
+  "fixed inset-0 z-50 flex p-3 data-[state=closed]:animate-out data-[state=closed]:duration-200 md:data-instant:!animate-none",
   {
     variants: {
       position: {
@@ -63,13 +72,34 @@ const portalVariants = cva(
 interface DrawerPortalProps
   extends
     DialogPrimitive.DialogPortalProps,
-    VariantProps<typeof portalVariants> {}
+    VariantProps<typeof portalVariants> {
+  backdrop: boolean;
+}
 
-const DrawerPortal = ({ position, children, ...props }: DrawerPortalProps) => (
-  <DialogPrimitive.Portal {...props}>
-    <div className={portalVariants({ position })}>{children}</div>
-  </DialogPrimitive.Portal>
-);
+const DrawerPortal = ({
+  position,
+  backdrop,
+  children,
+  ...props
+}: DrawerPortalProps) => {
+  const open = useDialogOpen();
+  const instant = useDialogInstant();
+  return (
+    <DialogPrimitive.Portal {...props}>
+      <div
+        // This wrapper, not the backdrop inside it, is the <body> child, so
+        // the stacked-backdrop rule in theme.css compares it with its
+        // siblings (`[data-backdrop-layer]`).
+        data-backdrop-layer={backdrop ? "" : undefined}
+        data-state={open ? "open" : "closed"}
+        data-instant={instant ? "" : undefined}
+        className={portalVariants({ position })}
+      >
+        {children}
+      </div>
+    </DialogPrimitive.Portal>
+  );
+};
 DrawerPortal.displayName = DialogPrimitive.Portal.displayName;
 
 const DrawerOverlay = forwardRef<
@@ -78,8 +108,11 @@ const DrawerOverlay = forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Overlay
     data-backdrop=""
+    data-instant={useDialogInstant() ? "" : undefined}
     className={cn(
       "fixed inset-0 z-50 bg-black/20 data-[state=closed]:!pointer-events-none data-[state=open]:duration-300 data-[state=closed]:duration-200 ease-drawer data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      // Opened by a keyboard shortcut: no fade, as its panel has no slide.
+      "md:data-instant:!animate-none",
       className
     )}
     {...props}
@@ -108,7 +141,8 @@ DrawerBody.displayName = "DrawerBody";
 // Phones show every drawer as a bottom sheet, so it also slides up from the
 // bottom whatever its desktop side.
 const sheetVariants = cva(
-  "data-[state=closed]:!pointer-events-none flex flex-col z-50 scale-100 bg-accent dark:bg-card opacity-100 shadow-button-base dark:shadow-[inset_0_0.5px_0_rgb(255_255_255_/_0.08),_inset_0_0_1px_rgb(255_255_255_/_0.24),_0_0_0_0.5px_rgb(0,0,0,1),0px_0px_4px_rgba(0,_0,_0,_0.08)] border border-border transition-[background-color,box-shadow,border-color] duration-100 focus-visible:outline-none focus-visible:ring-0 rounded-xl",
+  // Opened by a keyboard shortcut (`data-instant`): no slide, in or out.
+  "md:data-instant:!animate-none data-[state=closed]:!pointer-events-none flex flex-col z-50 scale-100 bg-accent dark:bg-card opacity-100 shadow-button-base dark:shadow-[inset_0_0.5px_0_rgb(255_255_255_/_0.08),_inset_0_0_1px_rgb(255_255_255_/_0.24),_0_0_0_0.5px_rgb(0,0,0,1),0px_0px_4px_rgba(0,_0,_0,_0.08)] border border-border transition-[background-color,box-shadow,border-color] duration-100 focus-visible:outline-none focus-visible:ring-0 rounded-xl",
   {
     variants: {
       position: {
@@ -226,6 +260,7 @@ const DrawerContent = forwardRef<
   ) => {
     useEffect(trackPageFocus, []);
     const dismissable = useDialogDismissable();
+    const instant = useDialogInstant();
     const { isPhone } = useViewport();
 
     // Phones: a bottom sheet, dragged down to close. A side drawer slides up
@@ -252,10 +287,15 @@ const DrawerContent = forwardRef<
     return (
       <ClientOnly fallback={null}>
         {() => (
-          <DrawerPortal position={position} container={container}>
+          <DrawerPortal
+            position={position}
+            backdrop={overlay}
+            container={container}
+          >
             {overlay && <DrawerOverlay />}
             <DialogPrimitive.Content
               ref={ref}
+              data-instant={instant ? "" : undefined}
               className={cn(sheetVariants({ position, size }), className)}
               {...props}
               onInteractOutside={keepOpenOnToast(onInteractOutside)}

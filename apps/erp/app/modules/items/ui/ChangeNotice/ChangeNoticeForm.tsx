@@ -27,6 +27,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FetcherWithComponents } from "react-router";
 import type { z } from "zod";
@@ -191,6 +192,7 @@ const ChangeNoticeForm = ({
         validator={changeNoticeValidator}
         defaultValues={initialValues}
         className="w-full"
+        data-testid={getTestId("form", "changeNotice")}
       >
         <CardHeader>
           <CardTitle aria-level={isEditing ? undefined : 1}>

@@ -428,10 +428,14 @@ overrides:
   zod@4: 4.6.6
 
 patchedDependencies:
+  '@react-pdf/layout@3.13.0': 0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4
   '@react-router/dev@7.18.5': 26f651e284eca5bd3bc5389f089a09f3ae8d2dbb58b8b3bee0321aebb2960a03
   '@vercel/react-router@1.2.6': fdc988df95f5639f888c552079014d0e615cb4c762f8c25a16d43e4498e21a6a
+  fontkit@2.0.4: 8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93
   kysely@0.28.17: fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a
   linguito@0.5.2: a4f48ab7d3686d147b32a91c023a84efdf93d222b8a57585ebb076b4694bc6d9
+  playwright-core@1.65.1: 83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880
+  react-router@7.18.5: a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5
   vite@8.3.3: bfbc624a57532fd1559f5580f0327f34a4ae87ee51b66aea3af0cbf740ad3064
   yoga-layout@2.0.1: 47865aab0855adbb4665818e697349154516c16a15d38e4ce354c60d88abd1b5
 
@@ -613,7 +617,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       remix-flat-routes:
         specifier: 'catalog:'
         version: 0.8.5
@@ -1056,7 +1060,7 @@ importers:
         version: 2.1.9(react-dom@18.3.1)(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       react-use-measure:
         specifier: 2.1.7
         version: 2.1.7(react-dom@18.3.1)(react@18.3.1)
@@ -1286,6 +1290,9 @@ importers:
       '@tanstack/react-query-devtools':
         specifier: 'catalog:'
         version: 5.104.0(@tanstack/react-query@5.104.0)(@types/react@18.3.28)(csstype@3.2.3)(react@18.3.1)
+      '@tanstack/react-virtual':
+        specifier: 3.13.23
+        version: 3.13.23(react-dom@18.3.1)(react@18.3.1)
       '@tiptap/core':
         specifier: 'catalog:'
         version: 2.27.3(@tiptap/pm@2.27.3)
@@ -1405,7 +1412,7 @@ importers:
         version: 2.1.9(react-dom@18.3.1)(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       remix-flat-routes:
         specifier: 'catalog:'
         version: 0.8.5
@@ -1549,7 +1556,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       remix-flat-routes:
         specifier: 'catalog:'
         version: 0.8.5
@@ -1728,7 +1735,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       sst:
         specifier: 'catalog:'
         version: 4.6.9
@@ -1807,7 +1814,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       sst:
         specifier: 'catalog:'
         version: 4.6.9
@@ -1999,7 +2006,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -2133,7 +2140,7 @@ importers:
         version: 6.11.3(react-dom@18.3.1)(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -2274,6 +2281,9 @@ importers:
       '@medicomind/rolldown-compression':
         specifier: 'catalog:'
         version: 2.5.3(rolldown@1.2.12)
+      better-all:
+        specifier: 0.0.10
+        version: 0.0.10
       citty:
         specifier: ^0.1.6
         version: 0.1.6
@@ -2521,7 +2531,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       zbsearch:
         specifier: 'catalog:'
         version: 4.0.0
@@ -2698,7 +2708,7 @@ importers:
         version: 3.4.16(react-dom@18.3.1)(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       remeda:
         specifier: 1.61.0
         version: 1.61.0
@@ -3121,7 +3131,7 @@ importers:
         version: 26.6.11
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       rimraf:
         specifier: 'catalog:'
         version: 6.1.4
@@ -3267,7 +3277,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -3329,7 +3339,7 @@ importers:
         version: 18.3.1
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
@@ -3560,7 +3570,7 @@ importers:
         version: 5.6.0(react@18.3.1)
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       react-shiki:
         specifier: 0.9.2
         version: 0.9.2(@types/react-dom@18.3.7)(@types/react@18.3.28)(react-dom@18.3.1)(react@18.3.1)
@@ -3678,7 +3688,7 @@ importers:
         version: 1.0.0
       react-router:
         specifier: 'catalog:'
-        version: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+        version: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
     devDependencies:
       '@carbon/config':
         specifier: workspace:*
@@ -11231,6 +11241,9 @@ packages:
 
   bcrypt-pbkdf@1.0.2:
     resolution: {integrity: sha512-qeFIXtP4MSoi6NLqO12WfqARWWuCKi2Rn/9hJLEmtB5yTNr9DqFWkJRCf2qShWzPeAMRnOgCrq0sg/KLv5ES9w==}
+
+  better-all@0.0.10:
+    resolution: {integrity: sha512-xjT8etIijc7026iD5bx7BDc1pbjzPu2cVi5Pf76i9PFnPS8hesw+vMlVTc3Edjije2Gjnsb+/3+TKLVKa5JOpQ==}
 
   bidi-js@1.0.3:
     resolution: {integrity: sha512-RKshQI1R3YQ+n9YJz2QQ147P66ELpa1FQEg20Dk8oW9t2KgLbpDLLp9aGZ7y8WHSshDknG0bknqGw5/tyCs5tw==}
@@ -21822,7 +21835,7 @@ snapshots:
       '@babel/runtime': 7.29.10
       '@react-pdf/types': 2.10.0
       cross-fetch: 3.2.0(encoding@0.1.13)
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       is-url: 1.2.4
     transitivePeerDependencies:
       - encoding
@@ -21831,7 +21844,7 @@ snapshots:
     dependencies:
       '@react-pdf/pdfkit': 5.0.0
       '@react-pdf/types': 2.10.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       is-url: 1.2.4
 
   '@react-pdf/image@2.3.6(encoding@0.1.13)':
@@ -21843,7 +21856,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@react-pdf/layout@3.13.0(encoding@0.1.13)':
+  '@react-pdf/layout@3.13.0(patch_hash=0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4)(encoding@0.1.13)':
     dependencies:
       '@babel/runtime': 7.29.10
       '@react-pdf/fns': 2.2.1
@@ -21866,7 +21879,7 @@ snapshots:
       '@react-pdf/png-js': 2.3.1
       browserify-zlib: 0.2.0
       crypto-js: 4.2.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       jay-peg: 1.1.1
       vite-compatible-readable-stream: 3.6.1
 
@@ -21877,7 +21890,7 @@ snapshots:
       '@noble/hashes': 1.8.0
       '@react-pdf/png-js': 3.0.0
       browserify-zlib: 0.2.0
-      fontkit: 2.0.4
+      fontkit: 2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93)
       jay-peg: 1.1.1
       js-md5: 0.8.3
       linebreak: 1.1.0
@@ -21912,7 +21925,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.10
       '@react-pdf/font': 2.5.2(encoding@0.1.13)
-      '@react-pdf/layout': 3.13.0(encoding@0.1.13)
+      '@react-pdf/layout': 3.13.0(patch_hash=0404cd5dca0d65be38439251648e606b58ba0a3646b8d03b991aa018f1ff66e4)(encoding@0.1.13)
       '@react-pdf/pdfkit': 3.2.0
       '@react-pdf/primitives': 3.1.1
       '@react-pdf/render': 3.5.0
@@ -21985,7 +21998,7 @@ snapshots:
       pkg-types: 2.3.0
       prettier: 3.8.1
       react-refresh: 0.14.2
-      react-router: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+      react-router: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       semver: 7.7.4
       tinyglobby: 0.2.17
       valibot: 1.4.2(typescript@7.1.0-beta)
@@ -22016,7 +22029,7 @@ snapshots:
   '@react-router/node@7.18.5(react-router@7.18.5)(typescript@7.1.0-beta)':
     dependencies:
       '@mjackson/node-fetch-server': 0.2.0
-      react-router: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+      react-router: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
     optionalDependencies:
       typescript: 7.1.0-beta
 
@@ -24840,6 +24853,8 @@ snapshots:
     dependencies:
       tweetnacl: 0.14.5
 
+  better-all@0.0.10: {}
+
   bidi-js@1.0.3:
     dependencies:
       require-from-string: 2.0.2
@@ -26240,7 +26255,7 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3
 
-  fontkit@2.0.4:
+  fontkit@2.0.4(patch_hash=8a319617d5dcde6b4b7e9c5ce6a09097456e0039de6f17bb5554d85f124dbc93):
     dependencies:
       '@swc/helpers': 0.5.23
       brotli: 1.3.3
@@ -26368,7 +26383,7 @@ snapshots:
       next: 16.4.6(@babel/core@7.29.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.65.1)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(react-dom@18.3.1)(react@18.3.1)
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
-      react-router: 7.18.5(react-dom@18.3.1)(react@18.3.1)
+      react-router: 7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1)
       zod: 4.6.6
 
   fumadocs-mdx@15.4.5(@types/mdast@4.0.4)(@types/mdx@2.0.14)(@types/react@18.3.28)(fumadocs-core@16.15.14)(next@16.4.6)(react@18.3.1)(rolldown@1.2.12)(vite@8.3.3):
@@ -28718,11 +28733,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.1(patch_hash=83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880): {}
 
   playwright@1.65.1:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.65.1(patch_hash=83aa73c1ca1893f761c5eb9ea88edacf748bcaf4957ce7f6cfba536774c98880)
 
   pofile-ts@4.0.3: {}
 
@@ -29339,7 +29354,7 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  react-router@7.18.5(react-dom@18.3.1)(react@18.3.1):
+  react-router@7.18.5(patch_hash=a8fe56c8f10d99f4edcc3a48574ef10730f508f44a1dec96c7da952e7f72d1e5)(react-dom@18.3.1)(react@18.3.1):
     dependencies:
       cookie: 1.1.1
       react: 18.3.1

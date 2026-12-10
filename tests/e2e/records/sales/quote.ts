@@ -5,9 +5,11 @@
 import {
   any,
   bindRecord,
-  defineRecord,
   faker,
   form,
+  type Made,
+  type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -17,104 +19,103 @@ import type {
 } from "~/modules/sales/sales.models";
 import { laterDate } from "../made-up.ts";
 import { type Price, priceOne } from "../pricing.ts";
-import { type Customer, salesOrder } from "./sales-order.ts";
+import { type Customer, SalesOrder } from "./sales-order.ts";
 
 const newQuote = form<TestFormInput<typeof quoteValidator>>("quote");
 const newLine = form<TestFormInput<typeof quoteLineValidator>>("quote.line");
 
-export const quote = defineRecord({
-  name: "quote",
+async function create(
+  { app, ui }: RecordContext,
+  { customer }: { customer: Customer }
+) {
+  await app.goto("/x/quote/new");
+  const entered = await ui.save(newQuote, {
+    customerId: customer.name,
+    customerReference: unique("RFQ").replace(" ", "-"),
+    customerContactId: customer.contact,
+    customerEngineeringContactId: customer.contact,
+    customerLocationId: customer.location,
+    salesPersonId: any,
+    estimatorId: any,
+    dueDate: laterDate(),
+    expirationDate: laterDate()
+  });
+  return { id: await ui.recordId("quote"), entered };
+}
 
-  async create({ app, ui }, { customer }: { customer: Customer }) {
-    await app.goto("/x/quote/new");
-    const entered = await ui.save(newQuote, {
-      customerId: customer.name,
-      customerReference: unique("RFQ").replace(" ", "-"),
-      customerContactId: customer.contact,
-      customerEngineeringContactId: customer.contact,
-      customerLocationId: customer.location,
-      salesPersonId: any,
-      estimatorId: any,
-      dueDate: laterDate(),
-      expirationDate: laterDate()
-    });
-    return { id: await ui.recordId("quote"), entered };
-  },
+export class Quote extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "quote";
+  static readonly create = create;
 
-  actions: (quote, context) => {
-    const { app, ui } = context;
-    const page = `/x/quote/${quote.id}/details`;
-    return {
-      /** A line of one `part`, at the price quoted for one. */
-      async addLine({
-        part,
-        ...price
-      }: Price & { part: { readableId: string } }) {
-        await app.goto(page);
-        await ui.press("Add Line Item");
-        await ui.save(newLine, {
-          itemId: part.readableId,
-          description: faker.commerce.productDescription()
-        });
-        await priceOne(ui, price);
-      },
-
-      /** Sends it to the customer. */
-      async finalize() {
-        await app.goto(page);
-        await ui.press("Finalize");
-        await ui.press("Finalize", { saves: true });
-      },
-
-      /** The customer ordered it, one of each line. */
-      async win({ poNumber }: { poNumber: string }) {
-        await app.goto(page);
-        await ui.press("Won");
-        await ui.type("Purchase Order Number", poNumber);
-        await ui.press("Next");
-        await ui.press("1");
-        await ui.press("Next");
-        await ui.press("Convert", { saves: true });
-        const id = await ui.recordId("sales-order");
-        const { customerId, customerContactId, salesPersonId } = quote.entered;
-        return bindRecord(
-          salesOrder,
-          {
-            id,
-            entered: {
-              customerId,
-              customerContactId,
-              salesPersonId,
-              customerReference: poNumber
-            }
-          },
-          context
-        );
-      },
-
-      /** What its pages must show. */
-      assert: {
-        async matchesEntered() {
-          await app.goto(page);
-          const { entered } = quote;
-          await ui
-            .properties()
-            .sees(
-              entered.customerId,
-              entered.customerReference,
-              entered.customerContactId,
-              entered.customerEngineeringContactId,
-              entered.salesPersonId,
-              entered.estimatorId,
-              entered.dueDate,
-              entered.expirationDate
-            );
-        },
-        async hasStatus(status: string) {
-          await app.goto(page);
-          await ui.status().sees(status);
-        }
-      }
-    };
+  private get page() {
+    return `/x/quote/${this.made.id}/details`;
   }
-});
+
+  /** A line of one `part`, at the price quoted for one. */
+  async addLine({ part, ...price }: Price & { part: { readableId: string } }) {
+    await this.app.goto(this.page);
+    await this.ui.press("Add Line Item");
+    await this.ui.save(newLine, {
+      itemId: part.readableId,
+      description: faker.commerce.productDescription()
+    });
+    await priceOne(this.ui, price);
+  }
+
+  /** Sends it to the customer. */
+  async finalize() {
+    await this.app.goto(this.page);
+    await this.ui.press("Finalize");
+    await this.ui.press("Finalize", { saves: true });
+  }
+
+  /** The customer ordered it, one of each line. */
+  async win({ poNumber }: { poNumber: string }) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await ui.press("Won");
+    await ui.type("Purchase Order Number", poNumber);
+    await ui.press("Next");
+    await ui.press("1");
+    await ui.press("Next");
+    await ui.press("Convert", { saves: true });
+    const id = await ui.recordId("sales-order");
+    const { customerId, customerContactId, salesPersonId } = this.made.entered;
+    return bindRecord(
+      SalesOrder,
+      {
+        id,
+        entered: {
+          customerId,
+          customerContactId,
+          salesPersonId,
+          customerReference: poNumber
+        }
+      },
+      this.context
+    );
+  }
+
+  readonly assert = {
+    matchesEntered: async () => {
+      await this.app.goto(this.page);
+      const { entered } = this.made;
+      await this.ui
+        .properties()
+        .sees(
+          entered.customerId,
+          entered.customerReference,
+          entered.customerContactId,
+          entered.customerEngineeringContactId,
+          entered.salesPersonId,
+          entered.estimatorId,
+          entered.dueDate,
+          entered.expirationDate
+        );
+    },
+    hasStatus: async (status: string) => {
+      await this.app.goto(this.page);
+      await this.ui.status().sees(status);
+    }
+  };
+}

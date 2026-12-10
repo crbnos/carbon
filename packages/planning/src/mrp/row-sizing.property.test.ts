@@ -6,9 +6,8 @@
 // so a run repeats; raise RUNS to search further.
 
 import { round } from "@carbon/database/precision";
-import { orderSizingRules } from "@carbon/utils/planning-sizing";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChangeCandidate, OpenSupplyOrder } from "./planning-action-types";
 import {
   addDays,
@@ -19,6 +18,10 @@ import {
 } from "./row-sizing";
 
 const RUNS = 500;
+
+// Each property runs hundreds of cases. A CI runner busy with every package's
+// tests runs them about 30 times slower than a laptop, past the 5s default.
+vi.setConfig({ testTimeout: 30_000 });
 const TODAY = "2026-10-07";
 const WEEKS = 8;
 const PERIODS = Array.from({ length: WEEKS }, (_, week) => ({
@@ -45,6 +48,29 @@ const policy: fc.Arbitrary<PlanningPolicyRow> = fc
   })
   // the item form refuses a maximum at or under the reorder point
   .map((row) => ({ ...row, maximumInventoryQuantity: row.reorderPoint + 20 }));
+
+/**
+ * What one order may hold under each policy, from the policy's own rule. The
+ * generated order multiple (5) divides every generated limit, so no limit is
+ * rounded down to a multiple. 0 is no limit.
+ */
+function mostOneOrderHolds(policy: PlanningPolicyRow): number {
+  switch (policy.reorderingPolicy) {
+    case "Demand-Based Reorder": {
+      // a batch, and the maximum order quantity, each cap one order
+      const limits = [policy.lotSize, policy.maximumOrderQuantity].filter(
+        (limit) => limit > 0
+      );
+      return limits.length > 0 ? Math.min(...limits) : 0;
+    }
+    case "Fixed Reorder Quantity":
+      return policy.reorderQuantity;
+    case "Maximum Quantity":
+      return policy.maximumOrderQuantity;
+    default:
+      return 0;
+  }
+}
 
 const item = fc.record({
   kind: fc.constantFrom("Order" as const, "Make" as const),
@@ -177,15 +203,19 @@ const holds = (law: (row: Item, openOrders: OpenSupplyOrder[]) => void) =>
   );
 
 describe("for any item, the planning suggestions", () => {
-  it("run out once a planner applies them", () => {
+  // An Overdue is chased on its order, never applied from planning, so it
+  // stays until the order arrives.
+  it("run out once a planner applies them, but for overdue orders to chase", () => {
+    const toApply = (row: Item, orders: OpenSupplyOrder[]) =>
+      suggestionsFor(row, orders).filter((action) => action.type !== "Overdue");
     holds((row, openOrders) => {
       let orders = openOrders;
       for (let run = 0; run < 12; run++) {
-        const suggestions = suggestionsFor(row, orders);
+        const suggestions = toApply(row, orders);
         if (suggestions.length === 0) return;
         orders = applyAll(row, orders, suggestions, `run${run}-`);
       }
-      expect(suggestionsFor(row, orders)).toEqual([]);
+      expect(toApply(row, orders)).toEqual([]);
     });
   });
 
@@ -198,7 +228,7 @@ describe("for any item, the planning suggestions", () => {
     });
   });
 
-  it("only ever cancel or defer an order it is too late to change", () => {
+  it("never pull in or resize an order it is too late to change", () => {
     holds((row, openOrders) => {
       const frozen = new Set(
         openOrders
@@ -210,7 +240,25 @@ describe("for any item, the planning suggestions", () => {
       const types = suggestionsFor(row, openOrders)
         .filter((action) => frozen.has(supplyTarget(action) ?? ""))
         .map((action) => action.type);
-      expect(["Cancel", "Defer"]).toEqual(expect.arrayContaining(types));
+      expect(["Cancel", "Defer", "Overdue"]).toEqual(
+        expect.arrayContaining(types)
+      );
+    });
+  });
+
+  it("flag only an order past its due date as overdue, for a person to chase", () => {
+    holds((row, openOrders) => {
+      const dueDateOf = new Map(
+        openOrders.map((order) => [supplyTarget(order), order.dueDate])
+      );
+      for (const action of suggestionsFor(row, openOrders)) {
+        if (action.type !== "Overdue") continue;
+        expect(dueDateOf.get(supplyTarget(action))! < TODAY).toBe(true);
+        expect(action).toMatchObject({
+          isASAP: true,
+          requiresManualAction: true
+        });
+      }
     });
   });
 
@@ -225,10 +273,7 @@ describe("for any item, the planning suggestions", () => {
 
   it("order a real quantity, never more than one order may hold", () => {
     holds((row, openOrders) => {
-      const { maximum } = orderSizingRules(
-        row.policy.reorderingPolicy,
-        row.policy
-      );
+      const maximum = mostOneOrderHolds(row.policy);
       for (const action of suggestionsFor(row, openOrders)) {
         if (!["Order", "Make", "Increase"].includes(action.type)) continue;
         expect(action.suggestedQuantity).toBeGreaterThan(0);

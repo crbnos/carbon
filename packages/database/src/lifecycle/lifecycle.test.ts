@@ -213,6 +213,10 @@ const columns = {
     "planningActionStatus"
   ],
   "procedure.status": [lifecycle.procedureStatus, "procedureStatus"],
+  "productionRecord.status": [
+    lifecycle.productionRecordStatus,
+    "productionRecordStatus"
+  ],
   "project.status": [lifecycle.projectStatus, "projectStatus"],
   "projectBillableItem.status": [
     lifecycle.projectBillableItemStatus,
@@ -246,6 +250,10 @@ const columns = {
   "purchaseOrderForceDeleteRequest.status": [
     lifecycle.purchaseOrderForceDeleteRequestStatus,
     "purchaseOrderForceDeleteStatus"
+  ],
+  "purchaseRequisition.status": [
+    lifecycle.purchaseRequisitionStatus,
+    "purchaseRequisitionStatus"
   ],
   "purchaseReturnOrder.status": [
     lifecycle.purchaseReturnOrderStatus,

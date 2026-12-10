@@ -453,6 +453,8 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

@@ -82,6 +82,7 @@ import {
 } from "react-router";
 import { AppSidebar } from "#/components";
 import { ConsolePill } from "#/components/ConsolePill";
+import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
 import { PinInOverlay } from "#/components/PinInOverlay";
 import RealtimeDataProvider from "#/components/RealtimeDataProvider";
@@ -97,8 +98,8 @@ import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
-  getActiveJobCount,
-  getLocationsByCompany
+  getLocationsByCompany,
+  getOpenEventSummary
 } from "#/services/operations.service";
 import { getOpenClockEntry } from "#/services/people.service";
 import { getOpenServiceJobsCount } from "#/services/service.service";
@@ -195,14 +196,14 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getActiveMaintenanceEventsCount(client, locationId),
     getStripeCustomerByCompanyId(companyId, userId),
     getLocationsByCompany(client, companyId),
-    getActiveJobCount(client, {
+    getOpenEventSummary(client, {
       employeeId: effectiveUserId,
       companyId
     }),
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes"
       )
       .eq("id", companyId)
       .single(),
@@ -247,6 +248,15 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // the ERP's /x routes (which would themselves bounce a no-company user,
     // i.e. a redirect loop).
     throw redirect(path.to.setupRequired);
+  }
+
+  // Shown as nothing open, and the idle check skips this screen; the idle
+  // sweep still ends abandoned time on the server.
+  if (activeEvents.error) {
+    log.error("Failed to read the operator's open events", {
+      companyId,
+      error: activeEvents.error
+    });
   }
 
   const locationEmployeeIds =
@@ -314,7 +324,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       expiresIn,
       expiresAt
     },
-    activeEvents: activeEvents.data ?? 0,
+    activeEvents: activeEvents.data?.activeJobs ?? 0,
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
@@ -337,6 +347,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     printerRoutes: printerRoutes.data ?? [],
     timeCardEnabled,
     useMetric: companySettings.data?.useMetric ?? false,
+    // The idle check (`IdleTimerCheck`): minutes without input before the
+    // screen asks whether the operator is still working; null when it is off.
+    idleCheck: {
+      timeoutMinutes: companySettings.data?.operationIdleTimeoutMinutes ?? null,
+      running: activeEvents.data?.ownTimerRunning ?? false
+    },
     user: user.data,
     itarCertification,
     // Server-decided, never client-inferred — same reason as the ITAR gate.
@@ -383,7 +399,8 @@ export default function AuthenticatedRoute() {
     user,
     itarCertification,
     mfaEnrollmentRequired,
-    sessionTimeout
+    sessionTimeout,
+    idleCheck
   } = loaderData;
   // During render, not in an effect: the first child reads it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
@@ -638,7 +655,7 @@ export default function AuthenticatedRoute() {
                   defaultOpen={false}
                   style={themeStyle?.frame[mode]}
                 >
-                  <TooltipProvider delayDuration={0}>
+                  <TooltipProvider>
                     <AppSidebar
                       activeEvents={activeEvents}
                       activeMaintenanceCount={activeMaintenanceCount}
@@ -716,6 +733,7 @@ export default function AuthenticatedRoute() {
                       </Suspense>
                     )}
                     {scanPending && <ScanPendingOverlay />}
+                    <IdleTimerCheck {...idleCheck} />
                     {consoleMode && !pinnedInUser && (
                       <PinInOverlay
                         companyId={company.companyId!}

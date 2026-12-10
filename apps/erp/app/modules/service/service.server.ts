@@ -39,6 +39,7 @@ import {
   serviceJobTimeValidator,
   serviceJobUpdateValidator,
   serviceJobValidator,
+  customerAssetTypes,
   warrantyStatuses
 } from "./service.models";
 import { renderServiceJobEstimatePdf } from "./service.pdf";
@@ -58,10 +59,14 @@ const childRowInput = z.object({
  * Get customer assets
  *
  * @remarks
- * The installed base: one row per shipped or registered serial. The warranty
+ * The units at customers: one row per shipped or registered serial
+ * (`assetType` Sale) and one per unit out on rent on a rental agreement
+ * (Rental). A rented unit has no warranty and no service jobs; once
+ * returned it leaves the list. The warranty
  * status is read on the company's today.
  *
  * @param search - Part of the serial number.
+ * @param assetType - Sale or Rental; left out, both.
  *
  * @mcp read
  */
@@ -76,6 +81,7 @@ export const getCustomerAssets = defineServiceFn({
     search: z.string().nullable().optional(),
     customerId: z.string().nullable().optional(),
     itemId: z.string().nullable().optional(),
+    assetType: z.enum(customerAssetTypes).nullable().optional(),
     warrantyStatus: z.enum(warrantyStatuses).nullable().optional()
   }),
   permission: { "service.customerAssets": "View" },
@@ -860,6 +866,14 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (job.estimateStatus === "Accepted") {
       return ctx.error("rule", "The estimate was already accepted");
     }
+    // A job's first estimate has no status yet: it is a Draft.
+    const estimate = job.estimateStatus ?? "Draft";
+    if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
+      return ctx.error(
+        "rule",
+        serviceJobEstimateStatus.refusal(estimate, "Sent")
+      );
+    }
     if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
       return ctx.error(
         "rule",
@@ -905,7 +919,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     if (filed instanceof CarbonError) return filed;
 
     const now = datetime.timestamp();
-    const update = await ctx.asCaller.supabase
+    const sending = ctx.asCaller.supabase
       .from("serviceJob")
       .update({
         estimateStatus: "Sent",
@@ -919,9 +933,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("id", jobId)
       .eq("companyId", ctx.company.id)
       .eq("status", job.status)
-      .in("status", serviceJobStatus.from("Awaiting Approval"))
-      .in("estimateStatus", serviceJobEstimateStatus.from("Sent"))
-      .select("id");
+      .in("status", serviceJobStatus.from("Awaiting Approval"));
+    // Only while the estimate is still as it was read.
+    const update = await (
+      job.estimateStatus === null
+        ? sending.is("estimateStatus", null)
+        : sending.eq("estimateStatus", job.estimateStatus)
+    ).select("id");
     if (update.error) {
       return ctx.error("internal", "Failed to send the estimate", update.error);
     }

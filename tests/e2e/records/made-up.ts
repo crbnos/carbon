@@ -86,6 +86,12 @@ export const usd = (amount: number) =>
     currency: "USD"
   }).format(amount);
 
+/** The month a date is in, written out: "December 2026". */
+export const fullMonthOf = (date: string) =>
+  new DateFormatter("en-US", { month: "long", year: "numeric" }).format(
+    parseDate(date).toDate(getLocalTimeZone())
+  );
+
 /** The month a date is in, as the app writes it: "Dec 2026". */
 export const monthOf = (date: string) =>
   new DateFormatter("en-US", { month: "short", year: "numeric" }).format(

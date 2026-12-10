@@ -3,7 +3,9 @@ name: "E2E: browser"
 # The browser tests (tests/e2e) on demand. A `/e2e` comment on a pull request
 # dispatches this workflow (e2e-command.yml) with the pull request and its
 # commit: the tests the change reaches (`areasFilter` in @carbon/testing), or
-# the folders the comment names. The result comes back as one comment on the
+# the folders the comment names. A later `/e2e` on the same pull request runs
+# only the tests the commits since the last run reach, and those that failed
+# in it. The result comes back as one comment on the
 # pull request, edited on each run, and as a commit status on the commit
 # tested.
 #
@@ -27,7 +29,7 @@ name: "E2E: browser"
 # (`crbn test --erp-image …`).
 #
 # A pull request that changes this workflow or the suite's settings runs it
-# too, to prove it.
+# too, to prove it, unless it comes from a fork.
 on:
   pull_request:
     branches: [main]
@@ -87,17 +89,25 @@ concurrency:
 jobs:
   start:
     name: Start
+    # A fork's pull request runs only when an owner, member or collaborator
+    # comments /e2e (e2e-command.yml), never on its own push.
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
       issues: write
       statuses: write
+      # The earlier run's report, for the files that failed in it.
+      actions: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       pr: ${{ steps.target.outputs.pr }}
       folders: ${{ steps.target.outputs.folders }}
       since: ${{ steps.target.outputs.since }}
+      base: ${{ steps.target.outputs.base }}
+      also: ${{ steps.target.outputs.also }}
+      scope: ${{ steps.target.outputs.scope }}
       comment: ${{ steps.say.outputs.comment }}
       marked: ${{ steps.say.outputs.marked }}
     env:
@@ -117,8 +127,10 @@ jobs:
             pull_request)
               pr="${{ github.event.pull_request.number }}"
               sha="${{ github.event.pull_request.head.sha }}"
+              # This workflow or the suite's settings changed: every test
+              # proves them.
               folders=""
-              since="origin/${{ github.base_ref }}"
+              since=""
               ;;
             *)
               pr="$INPUT_PR"
@@ -148,10 +160,51 @@ jobs:
               exit 1
             fi
           done
+          base="${since#origin/}"
+          scope="every test"
+          [ -n "$since" ] && scope="the tests the change reaches"
+          [ -n "$folders" ] && scope="\`$folders\`"
+
+          # A /e2e after an earlier run on this pull request tests only what
+          # changed since that run's commit, and the files that failed in it.
+          # The run before took the same step, so every test has passed on a
+          # commit since which nothing it reaches has changed. The earlier run
+          # is found by the commit status each run sets; one that tested some
+          # folders, ended before its report, or is not an ancestor (a force
+          # push) is passed over.
+          also=""
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ -n "$pr" ] && [ -n "$since" ]; then
+            for commit in $(gh api "repos/$GH_REPO/pulls/$pr/commits" --paginate --jq '.[].sha' | tac); do
+              [ "$commit" = "$sha" ] && continue
+              status=$(gh api "repos/$GH_REPO/commits/$commit/statuses" \
+                --jq '[.[] | select(.context == "E2E: browser")][0] // empty | "\(.description)|\(.target_url)"')
+              description="${status%%|*}"
+              run="${status##*/runs/}"
+              case "$description" in Passed | Failed) ;; *) continue ;; esac
+              [[ "$run" =~ ^[0-9]+$ ]] || continue
+              ahead=$(gh api "repos/$GH_REPO/compare/$commit...$sha" --jq .status)
+              case "$ahead" in ahead | identical) ;; *) continue ;; esac
+              rm -rf previous
+              gh run download "$run" --repo "$GH_REPO" --pattern 'browser-tests-*' --dir previous 2>/dev/null || continue
+              reports=(previous/browser-tests-*/report.json)
+              [ "${#reports[@]}" -eq 4 ] && [ -f "${reports[0]}" ] || continue
+              # Each report is data from a run of pull request code: only file
+              # names that look like test files are kept.
+              also=$(jq -r '.run.results[] | select(.status != "passed" and .status != "skipped") | .file' "${reports[@]}" \
+                | grep -E '^[a-z0-9][a-z0-9/._-]*\.e2e\.ts$' | grep -v '\.\.' | sort -u | paste -sd, -)
+              since="$commit"
+              scope="the tests the changes since \`${commit:0:10}\` reach"
+              [ -n "$also" ] && scope="$scope, and those that failed there"
+              break
+            done
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           echo "folders=$folders" >> "$GITHUB_OUTPUT"
           echo "since=$since" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "also=$also" >> "$GITHUB_OUTPUT"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
 
       # The run's state is one comment on the pull request, which the report
       # edits at the end: the one a /e2e comment was answered with, or, for a
@@ -164,8 +217,7 @@ jobs:
         env:
           SHA: ${{ steps.target.outputs.sha }}
           PR: ${{ steps.target.outputs.pr }}
-          FOLDERS: ${{ steps.target.outputs.folders }}
-          SINCE: ${{ steps.target.outputs.since }}
+          SCOPE: ${{ steps.target.outputs.scope }}
         run: |
           run_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
@@ -176,11 +228,8 @@ jobs:
             echo "::error::\"$INPUT_COMMENT\" is not a comment's id" >&2
             exit 1
           fi
-          scope="every test"
-          [ -n "$SINCE" ] && scope="the tests the change reaches"
-          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           body=$(printf '### ⏳ Browser tests running\nOn `%s`, for %s. [Follow the run](%s).\n' \
-            "${SHA:0:10}" "$scope" "$run_url")
+            "${SHA:0:10}" "$SCOPE" "$run_url")
           id="$INPUT_COMMENT"
           if [ -z "$id" ]; then
             # Found by its first line, which a /e2e answer does not have.
@@ -208,7 +257,9 @@ jobs:
     name: Build the apps
     needs: start
     if: ${{ !inputs.images }}
-    runs-on: ubuntu-latest
+    # Blacksmith (blacksmith.sh) bills by the minute; a pull request from a fork
+    # runs only on GitHub's free runners, so no stranger's code is billed.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -223,7 +274,7 @@ jobs:
       # (guides, tests). The push trigger's paths are these.
       - name: Key the build by its files
         id: key
-        run: echo "key=e2e-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=e2e-test-apps-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json', 'lingui.config.js', '.nvmrc', 'apps/erp/**', 'apps/mes/**', 'packages/**', 'patches/**', 'scripts/**', 'docs/content/**', '!**/AGENTS.md', '!**/CLAUDE.md', '!**/README.md', '!**/docs/*.md', '!**/*.test.ts', '!**/*.test.tsx', '!**/__tests__/**') }}" >> "$GITHUB_OUTPUT"
       - name: Look for the build in the cache
         id: cached
         uses: actions/cache/restore@v6
@@ -245,6 +296,9 @@ jobs:
         env:
           # What the image build gives it (build-images.sh).
           NODE_OPTIONS: --max-old-space-size=4096
+          # No brotli copies and no minifying: the tests serve it on localhost
+          # (packages/dev/vite.js). Its cache key says so.
+          CARBON_TEST_BUILD: "1"
         run: |
           pnpm exec turbo run build --filter=erp --filter=mes --output-logs=errors-only
           tar -cf - apps/erp/build apps/mes/build | zstd -T0 -3 -q -o "$RUNNER_TEMP/e2e-apps.tar.zst"
@@ -263,6 +317,22 @@ jobs:
           path: ${{ runner.temp }}/e2e-apps.tar.zst
           compression-level: 0
           retention-days: 1
+      # The test files' times the result job saved last: this branch's newest,
+      # or main's. Read once per run and kept with it, so a machine run again
+      # (/e2e failed) is dealt the same files.
+      - name: Restore the test files' times
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with:
+          path: e2e-times.json
+          key: e2e-times-${{ github.run_id }}
+          restore-keys: e2e-times-
+      - if: github.event_name != 'push' && hashFiles('e2e-times.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-times
+          path: e2e-times.json
+          retention-days: 14
 
   test:
     name: Browser tests
@@ -271,13 +341,16 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success'
       && needs.build.result != 'failure' }}
-    runs-on: ubuntu-latest
+    # 16 vCPUs on Blacksmith, a fork's on GitHub's free runners (see `build`).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 60
     permissions:
       contents: read
-    # Four machines, each with its own stack and a quarter of the tests
-    # (`playwright test --shard`): the tests take ten minutes on one, the setup under
-    # two.
+    # Four machines, each with its own stack and the test files dealt to it
+    # by their last times, so they end together (`dealFiles` in `crbn test`;
+    # a quarter of the tests, `--shard`, before there are times), and as
+    # many workers as the machine carries (`getWorkerConcurrency` in
+    # @carbon/config/machine).
     strategy:
       fail-fast: false
       matrix:
@@ -288,8 +361,10 @@ jobs:
       CARBON_TEST_MES_IMAGE: ${{ inputs.images && format('{0}/carbon/mes:{1}', vars.IMAGE_REGISTRY, needs.start.outputs.sha) || '' }}
       FOLDERS: ${{ needs.start.outputs.folders }}
       # The tests this change reaches, by the files it changed since the
-      # base's branch; empty runs every test.
+      # base's branch or the earlier run's commit; empty runs every test.
       CHANGED: ${{ needs.start.outputs.since && format('--changed-since {0}', needs.start.outputs.since) || '' }}
+      # The files that failed in the earlier run, run again beside them.
+      ALSO: ${{ needs.start.outputs.also && format('--also {0}', needs.start.outputs.also) || '' }}
     steps:
       # The pull request's code: the token is not left in .git/config for it.
       - uses: actions/checkout@v7
@@ -302,10 +377,10 @@ jobs:
       - name: Fetch the base branch's history
         if: needs.start.outputs.since != ''
         env:
-          SINCE: ${{ needs.start.outputs.since }}
+          BASE: ${{ needs.start.outputs.base }}
           TOKEN: ${{ github.token }}
         run: |
-          base="${SINCE#origin/}"
+          base="$BASE"
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags \
             --filter=blob:none --unshallow origin "+refs/heads/$base:refs/remotes/origin/$base"
@@ -380,17 +455,24 @@ jobs:
       # database, and the services the apps use), serves the build restored
       # above (`--built`: it does not build again), or the images, against it,
       # and runs the tests in Playwright's runner image, so nothing installs a
-      # browser. The setup onboards a new company. No retry: a test that fails
+      # browser. Each worker signs a person up and sets up a company. No retry: a test that fails
       # once has failed. A shard of a small selection can have no test.
+      # The run's test files' times (`build`); none before any run saved them.
+      - name: Take the test files' times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-times
+          merge-multiple: true
       - name: Run the tests
         id: run
         env:
+          CARBON_TEST_TIMES: ${{ github.workspace }}/e2e-times.json
           # Where the result's table links a failed line.
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ needs.start.outputs.sha }}/tests/e2e
         run: >-
           packages/dev/bin/crbn test --e2e
           ${{ inputs.images && '--erp-image "$CARBON_TEST_ERP_IMAGE" --mes-image "$CARBON_TEST_MES_IMAGE"' || '--built' }}
-          -- $FOLDERS $CHANGED --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
+          -- $FOLDERS $CHANGED $ALSO --retries 0 --shard ${{ matrix.shard }}/4 --pass-with-no-tests
 
       # One shard saves the snapshot it built. Never a run on main: that one
       # can be testing a fork's commit, and main's saved image is every pull
@@ -431,7 +513,9 @@ jobs:
     needs: [start, test]
     # A run whose start failed has no result; a push tests nothing.
     if: ${{ !cancelled() && github.event_name != 'push' && needs.start.result == 'success' }}
-    runs-on: ubuntu-latest
+    # On the test machines' kind: Blacksmith's machines keep a cache of their
+    # own, and the test files' times saved here are read there.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -461,6 +545,28 @@ jobs:
           mkdir report
           node packages/testing/src/merge-results.ts --machines 4 shards/*/report.json > report/results.md
           node packages/testing/src/merge-results.ts --summary --machines 4 shards/*/report.json > report/comment.md
+      - name: Take the test files' times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-times
+          merge-multiple: true
+      # This run's times over the ones it was dealt by: a file it did not run
+      # keeps its time (`fileTimes`). The next run's build reads them.
+      - name: Time the test files
+        id: times
+        run: |
+          shopt -s nullglob
+          reports=(shards/*/report.json)
+          [ "${#reports[@]}" -gt 0 ] || exit 0
+          node packages/testing/src/merge-results.ts --times e2e-times.json "${reports[@]}" > e2e-times.next.json
+          mv e2e-times.next.json e2e-times.json
+          echo "timed=true" >> "$GITHUB_OUTPUT"
+      - name: Save the test files' times
+        if: steps.times.outputs.timed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: e2e-times.json
+          key: e2e-times-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v7
         with:
           name: browser-tests
@@ -483,7 +589,7 @@ jobs:
       SHA: ${{ needs.start.outputs.sha }}
       PR: ${{ needs.start.outputs.pr }}
       FOLDERS: ${{ needs.start.outputs.folders }}
-      SINCE: ${{ needs.start.outputs.since }}
+      SCOPE: ${{ needs.start.outputs.scope }}
       RESULT: ${{ needs.test.result }}
       COMMENT: ${{ needs.start.outputs.comment }}
       MARKED: ${{ needs.start.outputs.marked }}
@@ -502,6 +608,9 @@ jobs:
             success) state=success; description="Passed" ;;
             *) state=failure; description="Failed" ;;
           esac
+          # A run of some folders proves nothing of the rest: a later run must
+          # not start from it (`Choose the commit and the folders`).
+          [ -n "$FOLDERS" ] && description="$description: some folders"
           gh api --method POST "repos/$GH_REPO/statuses/$SHA" \
             -f state="$state" -f context="E2E: browser" \
             -f description="$description" -f target_url="$run_url" > /dev/null
@@ -515,11 +624,8 @@ jobs:
           full="$missing"
           [ -s report/comment.md ] && result=$(cat report/comment.md)
           [ -s report/results.md ] && full=$(cat report/results.md)
-          scope="every test"
-          [ -n "$SINCE" ] && scope="the tests the change reaches"
-          [ -n "$FOLDERS" ] && scope="\`$FOLDERS\`"
           about=$(printf 'On `%s`, for %s · [every test, each failure'"'"'s trace and the apps'"'"' log](%s)' \
-            "${SHA:0:10}" "$scope" "$run_url")
+            "${SHA:0:10}" "$SCOPE" "$run_url")
           printf '%s\n\n<sub>%s</sub>\n' "$full" "$about" >> "$GITHUB_STEP_SUMMARY"
           [ -n "$PR" ] || exit 0
           body=$(printf '%s\n\n<sub>%s · `/e2e` runs the change'"'"'s tests, `/e2e all` every test, `/e2e failed` the failed ones again</sub>\n' \

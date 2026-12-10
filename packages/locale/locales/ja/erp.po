@@ -128,6 +128,10 @@ msgstr "{0, plural, one {# 日のスラック} other {# 日のスラック}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 日の不足} other {# 日の不足}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {# 日} other {# 日}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# 日} other {# 日}} {due} を超過"
@@ -180,6 +184,10 @@ msgstr "{0, plural, one {# リンク} other {# リンク}}"
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {# 件の確認が必要} other {# 件の確認が必要}}"
+
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {# 件のオープン購買依頼} other {# 件のオープン購買依頼}}"
 
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
@@ -268,6 +276,10 @@ msgstr "{0, plural, one {# 件の割当を複製しました} other {# 件の割
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {# 個の要素を作成} other {# 個の要素を作成}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {購買依頼 # 件を非表示にする} other {購買依頼 # 件を非表示にする}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -826,34 +838,17 @@ msgstr "{0}/{1}表示"
 msgid "{0}/h"
 msgstr "{0}/時間"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}日"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}日早い"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0} 日間（他所）"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}日遅い"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}日休み"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}h 余裕あり"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}時間が必要"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -902,6 +897,9 @@ msgstr "{assigned, plural, one {# 営業日割当済} other {# 営業日割当�
 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {# 営業日割当済} other {# 営業日割当済}}；{skipped, plural, one {# 日がすでに予約または休業のままでした} other {# 日がすでに予約または休業のままでした}}"
+
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
@@ -1057,8 +1055,14 @@ msgstr "{days}日"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {目標より # 日遅れ} other {目標より # 日遅れ}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "他部門で{daysElsewhere}日"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# 日} other {# 日}} {due} まで"
+
+msgid "{daysOff}d off"
+msgstr "休み{daysOff}日"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}がこれをあなたの台帳に転記するため、Carbonはそれをプッシュしません。変更があった場合に備えて、保存された選択肢は保持されます。"
@@ -1109,6 +1113,9 @@ msgstr "{fieldLabel} の16進値"
 msgid "{foundHere} found here"
 msgstr "{foundHere} がここで見つかりました"
 
+msgid "{freeHours}h free"
+msgstr "空き{freeHours}時間"
+
 msgid "{from} – {to}"
 msgstr "{from}–{to}"
 
@@ -1124,6 +1131,12 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# グループ} other {# グループ}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {購買依頼 # 件は処理済みです} other {購買依頼 # 件は処理済みです}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, one {#名} other {#名}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {他に # 件のレコード} other {他に # 件のレコード}}"
@@ -1253,11 +1266,17 @@ msgstr "{name}（{day}）"
 msgid "{name} path"
 msgstr "{name}パス"
 
+msgid "{name} removed for the week"
+msgstr "{name}を今週の配置から削除"
+
 msgid "{name} replaced"
 msgstr "{name} は交換されました"
 
 msgid "{name} returns!"
 msgstr "{name}が戻ってきました！"
+
+msgid "{name} unassigned"
+msgstr "{name}の割当を解除"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1345,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {期間} other {期間}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {#人日} other {#人日}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, one {該当する人員#名を配置し、ハイライト表示} other {該当する人員#名を配置し、ハイライト表示}}"
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -1420,6 +1445,12 @@ msgstr "{serialLabel} にはCarbonに記録されたコンポーネントがあ�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {スキップ済みの行 # 件} other {スキップ済みの行 # 件}}"
+
+msgid "{staffed}h staffed"
+msgstr "配置済み{staffed}時間"
+
+msgid "{staffedHours}h staffed"
+msgstr "配置済{staffedHours}時間"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale} はページが読み込まれてから変更されました"
@@ -1550,6 +1581,9 @@ msgstr "+{0}h"
 
 msgid "+{more} more"
 msgstr "+{more}件"
+
+msgid "+{quantity} on order"
+msgstr "発注残 +{quantity}"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>この商品の仕入先部品を追加</0>して、優先仕入先を設定してください。"
@@ -1879,6 +1913,9 @@ msgstr "完了した製造指図の出力で、その製造指図の実績累積
 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "消耗品は、部品を製造するために使用される物理的な品目で、複数の製造指図で使用できます。"
+
+msgid "A container of loose parts, scrapped one by one"
+msgstr "ばら部品を入れた容器。1個ずつスクラップ処理する"
 
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "契約明細のCLIN（契約明細番号）：0001などの4桁。プロジェクト請求発票はCLINごとに別の金額を表示します。"
@@ -2432,6 +2469,9 @@ msgstr "リリース済の製造指図上の工順ステップ。製造指図自
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "実行は期間がロックされるか、「期間の実行」で開始されます。各実行は実績率を計算し、プロジェクトに負担を付与し、Cost Plus 明細に負担を請求します。"
 
+msgid "A running timer runs until the operator stops it."
+msgstr "実行中のタイマーは、作業者が停止するまで動き続けます。"
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "販売文書で得意先に外注サービス品目を契約に基づいて請求します: 一回限りの手数料と定期的な料金、確定済みから終了またはキャンセル済みまでのスケジュールに従って請求されます。"
 
@@ -2591,8 +2631,8 @@ msgstr "作業区または作業者の予約で、1つの工程の配置され�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "SubCLIN：同じ契約上の親CLINの4桁に2文字または数字を加えたもの（例：0001AA）。"
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRPが実行ごとに作成する提案です。新規の供給（発注または内製）、または未完了の発注書明細、製造指図、計画オーダーに対する前倒し、延期、増加、減少、キャンセルのいずれかです。計画画面から適用するか、却下するか、割り当てます。"
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRPが各実行後に書き込む提案：新規の供給を発注または内製する。オープンな発注書明細、製造指図、計画オーダーを前倒し、繰り延べ、増量、減量、またはキャンセルする。必要とされているのに遅延しているオープンなオーダーを期限超過とする。計画済の文書をリリースする。責任者間で在庫を転送または借用する。計画画面から適用するか、却下するか、割り当てます。"
 
 msgid "A supplier contact and location are optional"
 msgstr "仕入先の担当者と拠点は任意です"
@@ -3142,6 +3182,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "追加"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0}を追加"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "{0} 工程を追加"
@@ -3221,6 +3265,9 @@ msgstr "ステップを追加"
 
 msgid "Add a step or question"
 msgstr "ステップまたは質問を追加"
+
+msgid "Add a supplier part"
+msgstr "仕入先部品を追加"
 
 msgid "Add Ability"
 msgstr "スキルを追加"
@@ -3647,6 +3694,9 @@ msgstr "に追加"
 msgid "Add to batch"
 msgstr "バッチに追加"
 
+msgid "Add to PO"
+msgstr "POに追加"
+
 msgid "Add to stock for future use"
 msgstr "将来の使用のためにストックに追加"
 
@@ -3728,6 +3778,9 @@ msgstr "住所 行2"
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "資産に計上されなかった原価を追加します。例えば、記録されていない製造指図の労務と材料などです。その価値は、支出元の勘定から資産に計上されます。前年度の利益剰余金、あるいは当年度の労務費または材料費から計上されます。"
 
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "{draftPurchaseOrderReadableId} に追加されます"
+
 msgid "Adds to an existing batch"
 msgstr "既存のバッチに追加"
 
@@ -3781,6 +3834,21 @@ msgstr "後"
 
 msgid "After (calculation method)"
 msgstr "後（計算方法）"
+
+msgid "After 1 hour"
+msgstr "1時間後"
+
+msgid "After 10 minutes"
+msgstr "10分後"
+
+msgid "After 15 minutes"
+msgstr "15分後"
+
+msgid "After 30 minutes"
+msgstr "30分後"
+
+msgid "After 5 minutes"
+msgstr "5分後"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "品質部門が保留を解除したら、製造指図を再度開いて対象のユニットを入庫してください。"
@@ -3887,6 +3955,9 @@ msgstr "すべてのアイテム"
 
 msgid "All Items"
 msgstr "すべてのアイテム"
+
+msgid "All locations"
+msgstr "すべての拠点"
 
 msgid "All Locations"
 msgstr "すべての場所"
@@ -5299,6 +5370,9 @@ msgstr "昇順"
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0}権限を持つ管理者に最初の{1}を追加するよう依頼してください。"
 
+msgid "Ask whether the operator is still working after"
+msgstr "次の時間が経過した後、作業者に作業継続の確認を行う"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "この期間の新しい実行が現在減価償却する内容を確認し、期間内で終了する下書き実行を確認します。実行を作成して転記し、期間に減価償却費と減価償却累計額が計上されるようにします。この期間に減価償却が適用されない場合は、理由を指定してスキップしてください。"
 
@@ -5398,11 +5472,23 @@ msgstr "資産"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "特定の日付時点での資産、負債および純資産"
 
+msgid "Assign"
+msgstr "割り当て"
+
+msgid "Assign {employee} to…"
+msgstr "{employee} を割り当て…"
+
+msgid "Assign {name}'s week to…"
+msgstr "{name}の週を割り当て…"
+
 msgid "Assign a Batch"
 msgstr "バッチを割り当て"
 
 msgid "Assign Batch"
 msgstr "バッチを割り当て"
+
+msgid "Assign for the week"
+msgstr "今週の割り当て"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "読み込まれた工程に割り当てられていない機械加工時間を正しい製造指図に割り当てるか、却下してください。"
@@ -5469,6 +5555,9 @@ msgstr "前提条件"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "{billRate}時間あたり（製造指図の請求単価）"
+
+msgid "at {elsewhereStationNames}"
+msgstr "{elsewhereStationNames}にて"
 
 msgid "At {locationName}"
 msgstr "{locationName}で"
@@ -5608,6 +5697,9 @@ msgstr "自動作成"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName}を自動作成"
 
+msgid "Auto-create jobs"
+msgstr "製造指図を自動作成"
+
 msgid "Auto-generated QR Code"
 msgstr "自動生成されたQRコード"
 
@@ -5675,6 +5767,9 @@ msgstr "利用可能なアクション（クリックして追加）"
 msgid "Available after {0}"
 msgstr "{0}の後に利用可能"
 
+msgid "Available all week"
+msgstr "週間を通して利用可能"
+
 msgid "Available hours"
 msgstr "利用可能時間"
 
@@ -5686,6 +5781,9 @@ msgstr "ビジネスプランで利用可能"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "利用可能または保留中のシリアル番号とバッチ。利用可能なものは、検査の処分が決まるまで保留中になります。"
+
+msgid "Available to promise"
+msgstr "約束可能数（ATP）"
 
 msgid "Avatar style"
 msgstr "アバターのスタイル"
@@ -5906,6 +6004,9 @@ msgstr "バッチ番号は手入力します"
 
 msgid "Batch numbers are generated"
 msgstr "バッチ番号は自動採番されます"
+
+msgid "Batch or Serial"
+msgstr "バッチまたはシリアル"
 
 msgid "Batch or Serial Number"
 msgstr "バッチまたはシリアル番号"
@@ -6291,6 +6392,9 @@ msgstr "Carbonとの通話を予約する"
 
 msgid "Book Depreciation"
 msgstr "減価償却の計上"
+
+msgid "Booked in other departments"
+msgstr "他部門で予約済み"
 
 msgid "Books lock date (manual)"
 msgstr "帳簿ロック日 (手動)"
@@ -7106,6 +7210,12 @@ msgstr "状態を変更"
 msgid "Change status"
 msgstr "ステータスを変更"
 
+msgid "Change status of {taskName}"
+msgstr "{taskName}のステータスを変更"
+
+msgid "Change supplier"
+msgstr "仕入先を変更"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "品目タイプを変更します（例：部品、材料、工具など）"
 
@@ -7348,6 +7458,9 @@ msgstr "バッチ番号を選択"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "バッチ可能な工法を選択して、一緒に実行できる工程を確認してください。"
+
+msgid "Choose a CSV file"
+msgstr "CSV ファイルを選択"
 
 msgid "Choose a customer"
 msgstr "得意先を選択"
@@ -7859,6 +7972,9 @@ msgstr "会社のデフォルト（{companyLabel}）"
 msgid "Company default updated"
 msgstr "会社デフォルトを更新"
 
+msgid "Company details"
+msgstr "会社情報"
+
 msgid "Company Email"
 msgstr "会社メール"
 
@@ -8201,6 +8317,9 @@ msgstr "削除を確認"
 msgid "Confirm disconnect"
 msgstr "切断を確認"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "確定すると、このバージョンは固定されます。その後は、誰も変更も削除もできません。"
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "会社の運営方法を確認し、範囲をロックします。"
 
@@ -8218,6 +8337,18 @@ msgstr "マッピングを確認"
 
 msgid "Confirm Skip"
 msgstr "スキップを確認"
+
+msgid "Confirm version {version}"
+msgstr "バージョン {version} を確定"
+
+msgid "Confirmation Date"
+msgstr "確定日"
+
+msgid "Confirmed"
+msgstr "確定済"
+
+msgid "Confirmed By"
+msgstr "確定者"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "確定済み入庫在庫—購買と生産受注（ゼロより上のバー）。"
@@ -8514,8 +8645,8 @@ msgstr "アイテムID（部品、材料、消耗品、工具、およびサー�
 msgid "Controller, Accountant"
 msgstr "コントローラー、会計士"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "計画が廃止品目をどのように処理するかを制御します：先に消費は在庫がなくなるまで消費してから後継品目に切り替え、新を優先は新しい所要量を即座に後継品目にリダイレクト、在庫のみは最小サービス在庫のみを保持、在庫なしは品目を計画から完全に除外します。"
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "廃止品目を計画でどのように扱うかを制御します：先に消費は手持在庫を使い切ってから後継品目に切り替え、新品を優先は発効後の新規所要量を後継品目へ振り替え、在庫のみは新規所要量を後継品目へ振り替えつつ旧品目の最低保有在庫を維持し、在庫なしは品目を計画から完全に除外します。"
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "リリース済み生産リビジョンの部品表と工程表が変更指示の外で編集できるかどうかを制御します。"
@@ -8880,6 +9011,9 @@ msgstr "修正"
 
 msgid "Correction {correctionNumber}"
 msgstr "訂正 {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "修正理由"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9288,6 +9422,9 @@ msgstr "問題を作成"
 msgid "Create and approve purchase orders"
 msgstr "発注書を作成して承認"
 
+msgid "Create and release"
+msgstr "作成してリリース"
+
 msgid "Create audit trail entries"
 msgstr "監査証跡エントリを作成"
 
@@ -9351,11 +9488,17 @@ msgstr "作業者を作成"
 msgid "Create picking lists on release"
 msgstr "リリース時にピッキングリストを作成"
 
+msgid "Create PO"
+msgstr "POを作成"
+
 msgid "Create PO Line"
 msgstr "発注書明細を作成"
 
 msgid "Create PO Revision"
 msgstr "発注書リビジョンを作成"
+
+msgid "Create POs"
+msgstr "POを作成"
 
 msgid "Create Production Event"
 msgstr "生産イベントを作成"
@@ -9439,6 +9582,9 @@ msgstr "作成者"
 
 msgid "Created By"
 msgstr "作成者"
+
+msgid "Created by mrp"
+msgstr "MRPにより作成"
 
 msgid "Created change notice action"
 msgstr "変更通知アクションを作成しました"
@@ -9665,6 +9811,9 @@ msgstr "切り抜き範囲: 左から {0}%、上から {1}%。矢印キーで移
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "切り抜きサイズ: 幅 {0}%、高さ {1}%。矢印キーでサイズを変更できます。"
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSVカラム"
@@ -10202,6 +10351,9 @@ msgstr "日数"
 msgid "Days After Entry"
 msgstr "エントリー後の日数"
 
+msgid "Days at this station this week"
+msgstr "今週このステーションでの稼働日数"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "リースの通知または終了日の何日前に責任者に通知するか。"
 
@@ -10216,6 +10368,9 @@ msgstr "部品を注文してから利用可能になるまでの日数。計画
 
 msgid "Days Off"
 msgstr "休日"
+
+msgid "Days off this week"
+msgstr "今週の休み日数"
 
 msgid "Days Past Due"
 msgstr "延滞日数"
@@ -11670,9 +11825,6 @@ msgstr "ステップをここにドラッグして個別に構築します。"
 msgid "Drag the red waypoints in the viewer"
 msgstr "ビューアーで赤いウェイポイントをドラッグ"
 
-msgid "Drag to assign"
-msgstr "ドラッグして割り当て"
-
 msgid "Drag to place on drawing"
 msgstr "図面上に配置するためにドラッグしてください"
 
@@ -12258,6 +12410,12 @@ msgstr "グループを編集"
 
 msgid "Edit Holiday"
 msgstr "休日を編集"
+
+msgid "Edit hours or split the day…"
+msgstr "時間を編集、または1日を分ける…"
+
+msgid "Edit hours…"
+msgstr "時間を編集…"
 
 msgid "Edit Inspection Plan"
 msgstr "検査計画を編集"
@@ -13020,6 +13178,9 @@ msgstr "エントリを更新"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "設備"
+
 msgid "Equity"
 msgstr "純資産"
 
@@ -13282,6 +13443,9 @@ msgstr "すべての個にレートが設定されています。"
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "一覧の絞り込み条件に一致するすべてのユーザーが対象です。このアクションの対象外のユーザーはスキップされます。"
+
+msgid "Everyone is assigned"
+msgstr "全員が割当済です"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "この会社を開く前に、誰もが認証器アプリをセットアップする必要があります。"
@@ -13698,37 +13862,18 @@ msgstr "バッチの製造指図を確認できませんでした"
 msgid "Failed to convert image"
 msgstr "画像の変換に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "資産クラスの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "消耗品の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "原価センターの作成に失敗しました: {0}"
+msgid "Failed to create asset class"
+msgstr "資産クラスの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "顧客ポータルの作成に失敗しました: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "得意先ステータスの作成に失敗しました: {0}"
+msgid "Failed to create customer status"
+msgstr "得意先ステータスの作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "得意先タイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "得意先の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "部門の作成に失敗しました: {0}"
+msgid "Failed to create customer type"
+msgstr "得意先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13739,73 +13884,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "測定器タイプの作成に失敗しました: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "アイテムグループの作成に失敗しました: {0}"
-
-msgid "Failed to create location"
-msgstr "拠点の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "マテリアルディメンションの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "表面処理の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "マテリアルフォームの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "材料グレードの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "素材の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "マテリアルタイプの作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "材料の作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "見積辞退理由を作成できませんでした: {0}"
-
-msgid "Failed to create part"
-msgstr "部品の作成に失敗"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "支払条件を作成できませんでした: {0}"
-
-msgid "Failed to create process"
-msgstr "工法の作成に失敗"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "返品理由 {0} を作成できませんでした"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "サービスの作成に失敗しました: {0}"
+msgid "Failed to create supplier contact"
+msgstr "仕入先の担当者の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "仕入先段階の作成に失敗しました: {0}"
+msgid "Failed to create supplier location"
+msgstr "仕入先拠点の作成に失敗しました"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "仕入先を作成できませんでした: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "税当局の作成に失敗しました：{0}"
+msgid "Failed to create supplier type"
+msgstr "仕入先タイプの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13818,15 +13911,8 @@ msgid "Failed to create the label"
 msgstr "ラベルの作成に失敗しました"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "ツール作成に失敗しました: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "Webhookを作成できませんでした: {0}"
-
-msgid "Failed to create work center"
-msgstr "作業区の作成に失敗"
 
 msgid "Failed to delete file from old location"
 msgstr "古い場所からファイルを削除できませんでした"
@@ -14349,6 +14435,9 @@ msgstr "確定"
 msgid "First {count}"
 msgstr "最初の {count} 件"
 
+msgid "First Date"
+msgstr "最初の日付"
+
 msgid "First invoice"
 msgstr "最初の請求書"
 
@@ -14529,6 +14618,9 @@ msgstr "例：拠点、発注者"
 msgid "For Form 6765 Section E"
 msgstr "フォーム6765セクションE用"
 
+msgid "For job {jobReadableId}"
+msgstr "製造指図 {jobReadableId} 向け"
+
 msgid "Force delete"
 msgstr "強制削除"
 
@@ -14607,6 +14699,9 @@ msgstr "四眼チェック制御を有効化"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} までの空き在庫は {free} のみです。"
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "実際の受注と製造指図のみを集計した、週ごとの新規受注に引き当て可能な利用可能在庫 — 破線のステップ線。"
 
 msgid "Freeze the old system, no new transactions"
 msgstr "古いシステムをフリーズし、新しいトランザクションを禁止"
@@ -15400,8 +15495,8 @@ msgstr "修正が必要な警告として仕訳を保留"
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "ホールド、リリース、償却、または品目を再価格設定 <0>プロジェクト → 承認</0>の請求タブで。"
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "組立済みキットを保管します。デフォルトの保管ユニットがキットラックの品目は、ライン供給のキットになります。キットラックはラインサイドに置くことはできません。"
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "組み立て済みキットを保管します。ステーションで必要になるまでここで待機します。キットラックはラインサイドに設定できません。"
 
 msgid "Holiday"
 msgstr "祝日"
@@ -15606,6 +15701,9 @@ msgstr "実際にはいくつ選ばれましたか？"
 msgid "How many, and the rate each one bills."
 msgstr "数量と請求料率"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "発注方針が「固定発注量」または「最大数量」の品目を、MRPがどのように計画するか。"
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "得意先がどのくらいの頻度で請求されるか、いつから。以下の請求書が続きます。"
 
@@ -15761,6 +15859,18 @@ msgstr "IDプロバイダー（IdP）"
 
 msgid "Idle"
 msgstr "待機中"
+
+msgid "Idle check disabled"
+msgstr "アイドルチェック無効"
+
+msgid "Idle check enabled"
+msgstr "アイドルチェック有効"
+
+msgid "Idle timers are stopped"
+msgstr "アイドルタイマーは停止しています"
+
+msgid "Idle timers keep running"
+msgstr "アイドルタイマーは動作を継続しています"
 
 msgid "IdP Metadata URL"
 msgstr "IdP メタデータURL"
@@ -17017,6 +17127,9 @@ msgstr "製造指図 · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId}の製造指図 {0}、{jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "製造指図 {target} は {date} が期限でしたが、まだ必要です"
+
 msgid "Job cancelled"
 msgstr "製造指図がキャンセル済になりました"
 
@@ -17101,6 +17214,9 @@ msgstr "{orderId}の製造指図: {jobCount}件, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "生産中の製造指図"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr "この品目についてMRPが提案から作成する製造指図をここに表示します。「作成してリリース」を選ぶと、それらを現場にもリリースします。"
+
 msgid "Jobs Required"
 msgstr "必要な製造指図"
 
@@ -17143,6 +17259,9 @@ msgstr "仕訳"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "この日付以前の仕訳はロック中として扱われます。両方が存在する場合、プロバイダーが報告したロック日付とマージされます。"
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "1つだけ"
@@ -18045,8 +18164,14 @@ msgstr "一覧表示"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "リストが{0}と{1}の両方に接続されています。そのため、このステップはどちらを繰り返すべきかを判断できません。リストはそのうちの1つにのみ残してください。"
 
+msgid "Live"
+msgstr "有効"
+
 msgid "Live on Carbon"
 msgstr "Carbonで稼働中"
+
+msgid "Live record"
+msgstr "有効なレコード"
 
 msgid "Live reloading"
 msgstr "ライブリロード中"
@@ -18217,6 +18342,12 @@ msgstr "先を見る(週)"
 msgid "Look back (weeks)"
 msgstr "遡る(週)"
 
+msgid "Loose kit"
+msgstr "ばらキット"
+
+msgid "Loose Kit"
+msgstr "ばらキット"
+
 msgid "Loss on Disposal"
 msgstr "除却損"
 
@@ -18346,6 +18477,9 @@ msgstr "MACRS資産クラス"
 
 msgid "Made"
 msgstr "製造数"
+
+msgid "Made by MRP"
+msgstr "MRPにより製造"
 
 msgid "Made parts are left off picking lists"
 msgstr "製造部品はピッキングリストから除外されます"
@@ -18820,6 +18954,9 @@ msgstr "材料の事前選択が有効化されました"
 msgid "Material Properties"
 msgstr "材料特性"
 
+msgid "Material Purchases"
+msgstr "材料の購買"
+
 msgid "Material Quantity"
 msgstr "材料数量"
 
@@ -19086,6 +19223,9 @@ msgstr "最小 {minimumBatchQuantity} — 不足"
 msgid "Min Qty"
 msgstr "最小数量"
 
+msgid "Min. order {minimum}"
+msgstr "最小発注数 {minimum}"
+
 msgid "Minimum"
 msgstr "最小"
 
@@ -19305,6 +19445,9 @@ msgstr "その他のオプション"
 msgid "More options for {0}"
 msgstr "{0} のその他のオプション"
 
+msgid "More options for {part}"
+msgstr "{part} のその他の操作"
+
 msgid "More options for {readableId}"
 msgstr "{readableId} のその他のオプション"
 
@@ -19343,6 +19486,9 @@ msgstr "移動 {0}"
 msgid "Move {accountName}"
 msgstr "{accountName} を移動"
 
+msgid "Move {employee} to…"
+msgstr "{employee}を移動…"
+
 msgid "Move {itemName} down"
 msgstr "{itemName}を下に移動"
 
@@ -19354,6 +19500,9 @@ msgstr "{itemName}を上に移動"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}内で{itemName}を上に移動"
+
+msgid "Move {name}'s week to…"
+msgstr "{name}の週を移動…"
 
 msgid "Move back to Planned"
 msgstr "計画済に戻す"
@@ -19413,6 +19562,9 @@ msgstr "移動先…"
 msgid "Move up"
 msgstr "上に移動"
 
+msgid "Move week to…"
+msgstr "週を移動…"
+
 msgid "Moved"
 msgstr "移動済み"
 
@@ -19421,11 +19573,11 @@ msgstr "移動済み"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0}を{1}バケットに移動しました"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName}を{targetName}に移動しました"
+msgid "Moved {employee} to {station}"
+msgstr "{employee}を{station}に移動しました"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "{employeeName}の週を{targetName}に移動しました"
+msgid "Moved {employee}'s week to {station}"
+msgstr "{employee}の週を{station}へ移動しました"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName}を位置{newPosition}に移動しました"
@@ -19451,6 +19603,9 @@ msgstr "移動"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "移動 {0} がキャンセル済になりました"
+
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "手持在庫の移動平均。入荷、仕入先請求書、製造指図の完了で更新されます。"
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -19506,6 +19661,9 @@ msgstr "相互に合意した許可されない"
 
 msgid "My Documents"
 msgstr "マイドキュメント"
+
+msgid "My Requisitions"
+msgstr "自分の購買依頼"
 
 msgid "My Saved View"
 msgstr "マイ保存ビュー"
@@ -19577,11 +19735,17 @@ msgstr "所要日目標"
 msgid "Needed {0}"
 msgstr "{0}が必要"
 
+msgid "Needed By"
+msgstr "必要日"
+
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "必要なのは、その日にステーションでスケジュールに記録された段取り時間と労務時間を {personDayHours} 時間で除算して切り上げたもの。フィルタしているシフト、またはこの拠点で最も一般的なシフト長を使用します。シフトを選択した場合、そのシフト内にブックされた時間のみがカウントされます。機械時間は作業者が不要であり、照明なしステーション（そのプロセスが適格な作業者を必要とする場合を除き）も同様です。"
 
 msgid "Needed when the date is before the entry window"
 msgstr "日付が入力ウィンドウより前の場合に必要"
+
+msgid "Needs {abilities}"
+msgstr "必要な能力: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "ビジネスプランまたはパートナープランが必要です。"
@@ -19934,6 +20098,9 @@ msgstr "新しいピッキングリスト"
 msgid "New Planning Group"
 msgstr "新しい計画グループ"
 
+msgid "New PO"
+msgstr "新規PO"
+
 msgid "New Pool"
 msgstr "新しいプール"
 
@@ -19990,6 +20157,9 @@ msgstr "新規レンタル契約"
 
 msgid "New Request"
 msgstr "新規リクエスト"
+
+msgid "New Requisition"
+msgstr "購買依頼の新規作成"
 
 msgid "New Revision"
 msgstr "新しいリビジョン"
@@ -20852,11 +21022,8 @@ msgstr "メモなし"
 msgid "No notes were given."
 msgstr "メモが提供されていません。"
 
-msgid "No one assigned"
-msgstr "クルーなし"
-
-msgid "No one to assign"
-msgstr "割り当てる人がいません"
+msgid "No one to assign matches"
+msgstr "割り当てに該当する人員がいません"
 
 msgid "No open change requests"
 msgstr "オープン変更要求がありません"
@@ -20887,6 +21054,9 @@ msgstr "オープン状態の工程がありません"
 
 msgid "No open orders for this item are available to link."
 msgstr "この品目のオープン注文はリンク可能なものがありません。"
+
+msgid "No open purchase requisitions"
+msgstr "オープンな購買依頼はありません"
 
 msgid "No open reimbursements"
 msgstr "オープンな払戻がありません"
@@ -21249,6 +21419,9 @@ msgstr "保管ユニットまたはトラッキング番号に一致するもの
 msgid "No Supplier"
 msgstr "仕入先なし"
 
+msgid "No supplier found."
+msgstr "仕入先が見つかりません。"
+
 msgid "No supplier parts have been added yet."
 msgstr "仕入先部品がまだ追加されていません。"
 
@@ -21400,6 +21573,15 @@ msgstr "{0} 向けの適格者がいません"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "適格者がいません。プロセスのスキルに誰かを追加してください。"
 
+msgid "Nobody staffed"
+msgstr "配置者なし"
+
+msgid "Nobody this week"
+msgstr "今週は担当者なし"
+
+msgid "Nobody yet"
+msgstr "まだ配置者なし"
+
 msgid "Nobody yet."
 msgstr "まだ誰もいません。"
 
@@ -21535,6 +21717,9 @@ msgstr "ページにありません"
 msgid "Not posted"
 msgstr "未転記"
 
+msgid "Not qualified"
+msgstr "資格不足"
+
 msgid "Not Qualified"
 msgstr "適格外"
 
@@ -21597,6 +21782,9 @@ msgstr "まだ"
 
 msgid "Note"
 msgstr "メモ"
+
+msgid "Note: {note}"
+msgstr "メモ: {note}"
 
 msgid "Notes"
 msgstr "メモ"
@@ -21677,6 +21865,9 @@ msgstr "在庫が必要なものはありません"
 
 msgid "Nothing owed"
 msgstr "何も負っていません"
+
+msgid "Nothing recorded."
+msgstr "記録はありません。"
 
 msgid "Nothing scheduled — add a station below."
 msgstr "スケジュールがありません。以下にステーションを追加してください。"
@@ -22120,6 +22311,9 @@ msgstr "シリアル化された個のうち、固定資産として資本化さ
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "グラフには直近の{RUN_LIMIT}件の実行のみを表示しています。"
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "発注点と最大量だけが新たな供給を発注します。受注、指図材料、親品目の所要量は表示されますが、計画はされません。独自のプロジェクト在庫を持つプロジェクトの所要量は、引き続き計画されます。"
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "これらの従業員のみDCAA給時で当プロジェクトに時間を請求できます。"
 
@@ -22210,6 +22404,9 @@ msgstr "{0} の詳細を開く"
 
 msgid "Open {appName} accounts"
 msgstr "{appName}アカウントを開く"
+
+msgid "Open {poNumber}"
+msgstr "{poNumber} を開く"
 
 msgid "Open a change notice"
 msgstr "変更通知を開く"
@@ -22334,6 +22531,9 @@ msgstr "NCRを開く"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "レビュアーが承認してから適用される下書きで計画を変更するために1つ開いてください。"
+
+msgid "Open orders"
+msgstr "未納発注"
 
 msgid "Open Orders"
 msgstr "オープン注文"
@@ -22678,6 +22878,9 @@ msgstr "注文合計"
 
 msgid "Ordered"
 msgstr "注文済み"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "{names} に発注済みの購買依頼 {count, plural, one {# 件} other {# 件}}"
 
 msgid "Ordered Quantity"
 msgstr "注文数量"
@@ -23101,6 +23304,12 @@ msgstr "一部合格"
 
 msgid "Partially Returned"
 msgstr "一部返却"
+
+msgid "Partly assigned"
+msgstr "一部割当済"
+
+msgid "Partly booked in other departments"
+msgstr "一部は他部門で予約済"
 
 msgid "Partly Recognized"
 msgstr "部分認識済"
@@ -23668,6 +23877,9 @@ msgstr "ピン"
 msgid "Pin {0}"
 msgstr "{0}をピン留"
 
+msgid "Pin {label}"
+msgstr "{label}をピン留め"
+
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"
 
@@ -23701,6 +23913,12 @@ msgstr "計画"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "品目と拠点ごとの所要量を予測して先行計画を立て、MRP とスケジューリングに直接フィードします。"
 
+msgid "Plan from stock levels and demand"
+msgstr "在庫数と所要量から計画"
+
+msgid "Plan from stock levels only"
+msgstr "在庫数のみから計画"
+
 msgid "Plan lock"
 msgstr "計画ロック"
 
@@ -23709,6 +23927,9 @@ msgstr "検査計画名"
 
 msgid "Plan order"
 msgstr "計画発注"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "発注点品目を在庫数のみから計画"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "複数のプロジェクトを1つとして計画し、すべて一度に購入し、各注文がどのプロジェクト用かを確認します。"
@@ -24054,6 +24275,9 @@ msgstr "工場の生産計画からリードタイムを予測"
 msgid "Predicting lead time…"
 msgstr "リードタイムを予測中…"
 
+msgid "Preferred"
+msgstr "優先"
+
 msgid "Preferred Supplier"
 msgstr "優先仕入先"
 
@@ -24104,6 +24328,9 @@ msgstr "任意のページで？キーを押すと、このリストが表示さ
 
 msgid "Press '/' for commands"
 msgstr "コマンドを実行するには「/」を押してください"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "'/' でコマンド、{mentionChar} で部品をメンション"
 
 msgid "Prev"
 msgstr "前へ"
@@ -24428,6 +24655,9 @@ msgstr "生産数量"
 msgid "Production Quantity"
 msgstr "生産数量"
 
+msgid "Production Record"
+msgstr "生産記録"
+
 msgid "Production settings updated"
 msgstr "生産設定が更新されました"
 
@@ -24499,6 +24729,9 @@ msgid "Project Control"
 msgstr "プロジェクト管理"
 
 msgid "Project element"
+msgstr "プロジェクト要素"
+
+msgid "Project Element"
 msgstr "プロジェクト要素"
 
 msgid "Project elements"
@@ -24786,6 +25019,9 @@ msgstr "発注書"
 msgid "Purchase Order"
 msgstr "発注書"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "発注書 {target} は {date} が期限でしたが、まだ必要です"
+
 msgid "Purchase Order Amount"
 msgstr "発注書金額"
 
@@ -25051,6 +25287,9 @@ msgstr "数量"
 msgid "Quantity ({0})"
 msgstr "数量（{0}）"
 
+msgid "Quantity ({unit})"
+msgstr "数量 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "数量 {0}"
@@ -25100,6 +25339,9 @@ msgstr "受注上の数量"
 
 msgid "Quantity Per Job"
 msgstr "ジョブあたりの数量"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "ジョブあたりの数量 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "員数"
@@ -25752,6 +25994,9 @@ msgstr "この校正中に測定器が調整されたことを記録した。校
 msgid "Recorded the customer's answer"
 msgstr "得意先の回答を記録しました"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "記録された値は記録どおりに印刷され、編集できません。"
+
 msgid "Records"
 msgstr "記録"
 
@@ -26180,6 +26425,9 @@ msgstr "フィルター{filterName}を削除: {valueLabel}"
 msgid "Remove Filters"
 msgstr "絞り込みを除去"
 
+msgid "Remove for the week"
+msgstr "今週分を除去"
+
 msgid "Remove from batch"
 msgstr "バッチから削除"
 
@@ -26396,6 +26644,9 @@ msgstr "{itemName}の順序を変更"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "{listLabel}内で{itemName}の順序を変更"
 
+msgid "Reorder {label}"
+msgstr "{label}の順序を変更"
+
 msgid "Reorder Group"
 msgstr "グループを並べ替え"
 
@@ -26428,6 +26679,15 @@ msgstr "再注文数量"
 
 msgid "Reorder Quantity:"
 msgstr "リオーダー数量:"
+
+msgid "Reorder-Point Items"
+msgstr "発注点品目"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "発注点品目は在庫数のみから計画"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "発注点品目は所要量から計画"
 
 msgid "Reordering"
 msgstr "再発注"
@@ -26488,6 +26748,9 @@ msgstr "交換注文"
 
 msgid "replacement parts"
 msgstr "交換部品"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "レビュー済みのスナップショットを、製造指図の現在のデータで置き換えます。"
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDFを置き換えると、このドキュメント上のすべてのバルーン配置が削除されます。特性行とその値は保持されます。新しい図面でバルーンを再度配置できます。"
@@ -26571,6 +26834,12 @@ msgstr "リクエストの強制削除"
 
 msgid "Request marked paid"
 msgstr "依頼を支払済にしました"
+
+msgid "Request purchase"
+msgstr "購買依頼"
+
+msgid "Request Purchase"
+msgstr "購買依頼"
 
 msgid "Request Quote"
 msgstr "見積を依頼"
@@ -26722,6 +26991,9 @@ msgstr "修理が必要"
 
 msgid "Requires staffing"
 msgstr "スタッフが必要"
+
+msgid "Requisitions"
+msgstr "購買依頼"
 
 msgid "Reschedule from today"
 msgstr "今日から再スケジュール"
@@ -26969,6 +27241,9 @@ msgstr "返品番号"
 
 msgid "Return Quantity"
 msgstr "返品数量"
+
+msgid "Return Quantity ({unit})"
+msgstr "返品数量 ({unit})"
 
 msgid "Return Reason"
 msgstr "返品理由"
@@ -27222,8 +27497,23 @@ msgstr "レビュー"
 msgid "Review & create"
 msgstr "確認と作成"
 
+msgid "Review a correction"
+msgstr "修正をレビュー"
+
+msgid "Review again"
+msgstr "再度レビュー"
+
+msgid "Review Date"
+msgstr "レビュー日"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "各アイテムの変更をレビューしてから確認してください。リリースは取り消せません。"
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "製造指図が完了すると、レビューが再び開き、次のバージョンで修正できます。"
+
+msgid "Review opens when the Job is completed."
+msgstr "レビューは、製造指図が完了すると開始されます。"
 
 msgid "Review Status"
 msgstr "レビューステータス"
@@ -27234,11 +27524,20 @@ msgstr "タイムシートの変更をまず確認してください"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "期間の貸借対照表と損益計算書をレビューして、数字が正しいことを確認してください。これは手動の承認です。レビュー後、完了にマークしてください。"
 
+msgid "Review the record to make a correction as the next version."
+msgstr "レコードをレビューし、修正を次のバージョンとして加えます。"
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "適用する前に提案されたマッチをレビューしてください。これらは最善の推測です。各項目が正しいことを確認してください。"
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "下の警告を確認してから、カウントを転記して調整を適用してください。"
+
+msgid "Reviewed"
+msgstr "レビュー済"
+
+msgid "Reviewed By"
+msgstr "レビュー者"
 
 msgid "Reviewer"
 msgstr "レビュー担当者"
@@ -27673,6 +27972,9 @@ msgstr "受注"
 msgid "Sales Orders"
 msgstr "受注"
 
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "受注、指図材料および親品目の所要量は在庫を減らし、発注点によってさらに発注します。"
+
 msgid "Sales Person"
 msgstr "営業担当者"
 
@@ -27874,6 +28176,9 @@ msgstr "保存済みビュー"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "保存済み。変更しない場合は空欄のままにしてください。"
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "レコードを、確定を待つバージョンとして保存します。"
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -28204,6 +28509,9 @@ msgstr "検索または作成..."
 
 msgid "Search parts..."
 msgstr "部品を検索..."
+
+msgid "Search people or skills"
+msgstr "人員またはスキルを検索"
 
 msgid "Search processes..."
 msgstr "プロセスを検索..."
@@ -28699,6 +29007,9 @@ msgstr "注文確認を送信"
 
 msgid "Send Reminder"
 msgstr "リマインダーを送信"
+
+msgid "Send Requisition"
+msgstr "購買依頼を送信"
 
 msgid "Send RFQ to Suppliers"
 msgstr "仕入先に見積依頼を送信"
@@ -29418,6 +29729,9 @@ msgstr "不足"
 msgid "short {0}"
 msgstr "不足 {0}"
 
+msgid "Short {shortBy}h"
+msgstr "{shortBy}時間不足"
+
 msgid "Short Description"
 msgstr "短い説明"
 
@@ -29453,6 +29767,9 @@ msgstr "あと{0}個表示"
 
 msgid "Show {count} results"
 msgstr "{count}件の結果を表示"
+
+msgid "Show {hidden} more"
+msgstr "さらに{hidden}件表示"
 
 msgid "Show {label}"
 msgstr "{label}を表示"
@@ -29506,6 +29823,9 @@ msgstr "図面を表示"
 msgid "Show Durations"
 msgstr "期間を表示"
 
+msgid "Show fewer"
+msgstr "表示を減らす"
+
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "部品表エクスプローラーの行に品目IDを表示"
 
@@ -29523,6 +29843,9 @@ msgstr "月別売上高を表示"
 
 msgid "Show more"
 msgstr "さらに表示"
+
+msgid "Show on this document"
+msgstr "この文書に表示"
 
 msgid "Show one inventory number the floor and office both trust"
 msgstr "床と事務所の両方が信頼できる1つの在庫番号を表示する"
@@ -29571,6 +29894,9 @@ msgstr "{total} 件中 {shown} 件を表示（{last} まで）"
 
 msgid "Showing in {parentCurrency}"
 msgstr "{parentCurrency}で表示"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "必要日が近い {limit} 件を表示しています。発注または却下すると、残りが表示されます。"
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "先頭の{limit}行を表示しています。残りを表示するには検索または絞り込みを行ってください。"
@@ -29640,6 +29966,9 @@ msgstr "サインインコード"
 
 msgid "Sign-in failed. Try again."
 msgstr "サインインに失敗しました。もう一度試してください。"
+
+msgid "Sign-off"
+msgstr "承認"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "次のステップに進む前のサインオフレビュー"
@@ -29803,6 +30132,9 @@ msgstr "ソリューションズエンジニア"
 
 msgid "Some balances have no Carbon account"
 msgstr "いくつかの残高にはCarbonアカウントがありません"
+
+msgid "Some days off"
+msgstr "一部休暇あり"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "一部の入力は別の単位を持っており、除外されています"
@@ -30127,6 +30459,9 @@ msgid "States"
 msgstr "状態"
 
 msgid "Station"
+msgstr "ステーション"
+
+msgid "Stations"
 msgstr "ステーション"
 
 #. placeholder {0}: lotEntities.length
@@ -30684,8 +31019,15 @@ msgstr "概要"
 msgid "Sunday"
 msgstr "日曜日"
 
+msgid "Superseded"
+msgstr "置換済"
+
 msgid "Superseded By"
 msgstr "置き換えられた"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn}にバージョン{0}で置換済"
 
 msgid "Supersedes"
 msgstr "置き換える"
@@ -30983,8 +31325,8 @@ msgstr "供給 / 所要量"
 msgid "Supply & Demand"
 msgstr "供給と所要量"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "需給グラフ（{weeks} 週間）: 予測在庫は {start} から始まり {end} で終わります。最低値は {lowest} です。"
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks} 週間の供給と所要量のチャート：手持在庫の予測は {start} で始まり、{end} で終わり、最低は {lowest} です。今週の約束可能数は {free} です。"
 
 msgid "Supply and demand chart: no data."
 msgstr "需給グラフ: データがありません。"
@@ -31877,6 +32219,9 @@ msgstr "請負業者の想定される週ごとの稼働可能時間（参考値
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "このロット/シリアル番号の修正された有効期限。変更後、既存のオンハンド在庫は棚寿命ポリシーに対して再評価されます。"
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "修正は次のバージョンになります。確定済みのバージョンはそのまま残ります。"
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "Engineer IIなどのプロジェクト時間の原価クラス。有効日付付きの時間当たり原価レートを持ち、転記時に時間の価格を決定します。"
 
@@ -32259,6 +32604,10 @@ msgstr "そのリストの品目には取得するフィールドがありませ
 msgid "The items in that list have no reading as text."
 msgstr "そのリストの項目はテキストとして読み取れません。"
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "バージョン {0} の確定後に製造指図が変更されました"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "製造指図は作業なくクローズします。時間エントリまたは発行部品を持つ製造指図はキャンセルできません。"
 
@@ -32615,6 +32964,9 @@ msgstr "計画提案が割り当てられる個人：その拠点での品目の
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "契約の計画請求書。契約の明細から請求頻度、調整、タイミングに基づいて作成されます。契約が下書きの間、各明細が全額を請求する限り、請求書を変更、追加、削除できます。"
+
+msgid "The planning data could not be loaded"
+msgstr "計画データを読み込めませんでした"
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "計画グループにはこの品目のオープンな発注書または製造指図がありません。"
@@ -33358,6 +33710,9 @@ msgstr "この部門は{locationName}に作業区がありません。別の部�
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "この部門はこの拠点に作業区がありません。別の部門または拠点を選択してください。"
 
+msgid "This document cannot print this layout."
+msgstr "この文書ではこのレイアウトを印刷できません。"
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "このダウンロードリンクは期限切れです。新しいリンクを依頼してください。"
 
@@ -33699,6 +34054,9 @@ msgstr "このバージョンは開くことができません"
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "このバージョンは下書きです。公開すると有効になり、有効なバージョンはアーカイブされます。"
 
+msgid "This version is kept for history. It is not the valid record."
+msgstr "このバージョンは履歴として保持されています。有効なレコードではありません。"
+
 msgid "This version is published"
 msgstr "このバージョンは公開済です"
 
@@ -33972,6 +34330,9 @@ msgstr "{0}へ"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate}に{sentTo}に送信"
 
+msgid "To assign"
+msgstr "割り当て待ち"
+
 msgid "To date"
 msgstr "終了日"
 
@@ -34040,9 +34401,6 @@ msgstr "切り替え"
 
 msgid "Toggle break active"
 msgstr "ブレークアクティブを切り替える"
-
-msgid "Toggle column"
-msgstr "列を切り替える"
 
 msgid "Toggle dark/light mode"
 msgstr "ダーク/ライトモードを切り替え"
@@ -34643,6 +35001,9 @@ msgstr "未充当の現金は、この文書の前受金として保持されま
 msgid "Unapproved Supplier"
 msgstr "未承認の仕入先"
 
+msgid "Unassign"
+msgstr "割り当て解除"
+
 msgid "Unassign rule"
 msgstr "ルールの割り当てを解除"
 
@@ -34708,6 +35069,9 @@ msgstr "今後の割引前支払額（会計年度ごと）から、残りの月
 
 msgid "Undo"
 msgstr "元に戻す"
+
+msgid "Undone"
+msgstr "未完了"
 
 msgid "Unfirm"
 msgstr "確定解除"
@@ -34829,8 +35193,8 @@ msgstr "工程で回復不可能として報告された単位数（理由付き
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "サンプルで不合格となったユニットは却下のままです。サンプリングされなかったユニットを含め、それ以外はすべて格納できます。"
 
-msgid "Units this customer owns show here once registered."
-msgstr "この顧客が所有する個体は、登録済になるとここに表示されます。"
+msgid "Units this customer bought or rents show here."
+msgstr "この得意先が購入またはレンタルしている個体がここに表示されます。"
 
 msgid "Units with an open issue are now on hold"
 msgstr "未解決の問題があるユニットは保留されるようになりました"
@@ -34928,6 +35292,9 @@ msgstr "ピック解除 {0}"
 #. placeholder {0}: view.name
 msgid "Unpin {0}"
 msgstr "{0}をピン留め解除"
+
+msgid "Unpin {label}"
+msgstr "{label}をピン留め解除"
 
 msgid "Unposted Documents"
 msgstr "未転記のドキュメント"
@@ -35558,6 +35925,9 @@ msgstr "バージョン {0}"
 msgid "Version {0} is published now and will be replaced."
 msgstr "バージョン {0} は現在公開済であり、置き換えられます。"
 
+msgid "Version {version} confirmed"
+msgstr "バージョン {version} 確定済"
+
 msgid "Version published"
 msgstr "バージョンを公開済にしました"
 
@@ -35765,6 +36135,9 @@ msgstr "領収書を表示"
 
 msgid "View Receivables"
 msgstr "売掛金を表示"
+
+msgid "View Rental Agreement"
+msgstr "レンタル契約を表示"
 
 msgid "View replacement purchase order"
 msgstr "交換発注書を表示"
@@ -36084,8 +36457,8 @@ msgstr "週は日曜日に始まります。第1週は1月1日を含む週です
 msgid "Weighted Average"
 msgstr "加重平均"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "過去1年間の加重平均原価は請求書が転記されるときに計算されます"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "過去1年間の加重平均購入原価。更新のタイミングは購買の設定で決まります。"
 
 msgid "Weighted-average discount rate"
 msgstr "加重平均割引率"
@@ -36387,6 +36760,9 @@ msgstr "入荷拠点が在庫到着を予想する日時。目的地でのMRP在
 msgid "When the rental starts, and whether it has an end."
 msgstr "レンタルが開始されるとき、そしてそれに終了があるかどうか。"
 
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "作業者のタイマーが動いている間に製造現場アプリが操作されていない場合、作業を継続しているかを確認します。1分以内に回答がなければ、段取り時間と労務時間は最後の入力時点で停止します。アプリが閉じられている場合は、数分後に時間が停止します。"
+
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "仕入先が配達を約束した日時。計画はこの日付を使用して入庫在庫到着の予測を行います。"
 
@@ -36678,6 +37054,9 @@ msgstr "この行が拒否されている理由。印刷可能な見積もりに
 msgid "Why this restore failed"
 msgstr "この復元が失敗した理由"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "この依頼が発注されない理由は何ですか？依頼者にもこの内容が表示されます。"
+
 msgid "Will remain as a comment line"
 msgstr "コメント行として残ります"
 
@@ -36821,9 +37200,6 @@ msgstr "ワークフロー実行"
 
 msgid "Workflows"
 msgstr "ワークフロー"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames}で作業中"
 
 msgid "Working sessions on configuration and data"
 msgstr "設定とデータに関するワーキングセッション"
@@ -36974,6 +37350,9 @@ msgstr "あなたは、PDFから抽出された{0}行を持っていますが、
 
 msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
+
+msgid "You haven't requested anything yet"
+msgstr "まだ依頼はありません"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"

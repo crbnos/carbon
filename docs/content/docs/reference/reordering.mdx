@@ -11,8 +11,12 @@ Each part has a **reordering policy** that determines when and how much to reple
 | --- | --- | --- |
 | Manual Reorder | never automatically | nothing: you order by hand |
 | Demand-Based Reorder | demand appears in an accumulation window | enough to cover that window's demand (plus any safety stock), grouped by the demand accumulation period |
-| Fixed Reorder Quantity | on-hand falls to the reorder point | a fixed reorder quantity |
-| Maximum Quantity | on-hand falls to the reorder point | enough to reach the maximum inventory quantity |
+| Fixed Reorder Quantity | on-hand falls to the reorder point | as many fixed reorder quantities as bring it back to the reorder point |
+| Maximum Quantity | on-hand falls to the reorder point | enough to reach the maximum inventory quantity, split into orders of at most the maximum order quantity |
+
+A week can need more than one order. Its orders are due one per working day, Monday to Friday, and a sixth order starts again on Monday. A week has no limit on its number of orders: a part with a maximum order quantity of 1 gets one order per unit it needs.
+
+MRP keeps the open orders that hold a part's stock up to its reorder point, or up to its maximum inventory quantity for Maximum Quantity. It never suggests cancelling, decreasing or deferring them.
 
 ## Fields
 
@@ -32,6 +36,12 @@ Each part has a **reordering policy** that determines when and how much to reple
 Policies are set per part, and planning can run per location — so the same part can use demand-based
 reorder at one site and simple min/max at another.
 </Callout>
+
+## Planning from stock levels only
+
+Fixed Reorder Quantity and Maximum Quantity normally plan from the part's demand: sales orders, job materials and the demand of the parts it goes into take projected stock down, and the reorder point orders more. A demand forecast never counts for these two policies.
+
+To run them from their stock levels alone, turn on **Settings → Planning → Reorder-Point Items**. Then every part with either policy plans from on hand plus open jobs and purchase orders, and nothing else: only the reorder point and the maximum order new supply. The part's demand stays on its planning chart for reference, and its own orders still create demand for the parts it is made from, which plan by their own policy. Demand for a project with its own [project stock](/docs/reference/planning#projects-with-project-stock) is still planned; a project without project stock draws on common stock, so its demand is not. Delivery date checks still count every order. Saving the setting queues an MRP run for the company, so planned orders and the planning worklist follow it within moments, not at the next scheduled run. Turn it off to plan from demand again.
 
 ## Related
 

@@ -17,6 +17,14 @@ export const columnValidator = z.object({
 
 export type Column = z.infer<typeof columnValidator>;
 
+/** The live state of one operation, from its production events. */
+export interface Progress {
+  totalDuration: number;
+  progress: number;
+  active: boolean;
+  employees?: Set<string>;
+}
+
 export interface ColumnDragData {
   type: "column";
   column: Column;

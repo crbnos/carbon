@@ -420,6 +420,7 @@ export const Constants = {
         "Post and Email",
         "Post and Send via Stripe"
       ],
+      itemAutoCreateJobs: ["Off", "Create", "Create and release"],
       itemCostingMethod: ["Standard", "Average", "LIFO", "FIFO"],
       itemLedgerDocumentType: [
         "Sales Shipment",
@@ -653,7 +654,7 @@ export const Constants = {
       ],
       maintenanceSource: ["Scheduled", "Reactive", "Non-Conformance"],
       makeMethodStatus: ["Draft", "Active", "Archived"],
-      materialRequestStatus: ["Open", "Resolved"],
+      materialRequestStatus: ["Open", "Resolved", "Dismissed", "Cancelled"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
       methodOperationOrder: ["After Previous", "With Previous"],
@@ -773,7 +774,8 @@ export const Constants = {
         "Decrease",
         "Release",
         "Transfer",
-        "Borrow"
+        "Borrow",
+        "Overdue"
       ],
       planningGroupExcessRule: ["Common Stock", "Exception Project"],
       planningGroupPriorityRule: ["Earliest Need", "Project Priority"],
@@ -794,6 +796,7 @@ export const Constants = {
       processAbilityPolicy: ["Warn", "Block"],
       productionEventType: ["Setup", "Labor", "Machine"],
       productionQuantityType: ["Rework", "Scrap", "Production"],
+      productionRecordStatus: ["Reviewed", "Confirmed", "Superseded"],
       projectBaselineSource: ["Manual", "Milestone", "Change Request"],
       projectBillableItemStatus: [
         "Unbilled",
@@ -929,6 +932,7 @@ export const Constants = {
         "Purchase Invoice Post",
         "Purchase Order Finalize"
       ],
+      purchaseRequisitionStatus: ["Open", "Dismissed", "Cancelled"],
       purchaseReturnOrderStatus: ["Draft", "To Ship", "Completed", "Cancelled"],
       purchasingRfqStatus: ["Draft", "Requested", "Closed"],
       qualityDocumentStatus: ["Draft", "Active", "Archived"],

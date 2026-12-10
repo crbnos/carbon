@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Kysely, PostgresDialect } from "kysely";
 import type { PoolClient } from "pg";
+import type { KyselyDatabase } from "../client.ts";
 import { sequences } from "../seed-data.ts";
-import type { Ctx } from "./types.ts";
+import type { Ctx, ItemRef, WorkInstructionSpec } from "./types.ts";
 
 export type Row = Record<string, unknown>;
 
@@ -207,6 +209,45 @@ export function RICH(text: string): string {
   });
 }
 
+// A copy of `partLinkLabel` (`@carbon/utils/items`), which this package cannot
+// import: the number with its revision, then the name when it adds something.
+function partLinkLabel(ref: ItemRef): string {
+  const number =
+    ref.revision && ref.revision !== "0"
+      ? `${ref.readableId}.${ref.revision}`
+      : ref.readableId;
+  const name = ref.name?.trim();
+  return name && name !== number ? `${number} · ${ref.name}` : number;
+}
+
+/**
+ * A TipTap document whose `{ item }` pieces are part mentions, the node the
+ * editor's `@` writes.
+ */
+export function richWithMentions(
+  paragraphs: WorkInstructionSpec,
+  item: (readableId: string) => ItemRef
+): string {
+  return JSON.stringify({
+    type: "doc",
+    content: paragraphs.map((pieces) => ({
+      type: "paragraph",
+      content: pieces.map((piece) => {
+        if (typeof piece === "string") return { type: "text", text: piece };
+        const ref = item(piece.item);
+        return {
+          type: "mention",
+          attrs: {
+            id: ref.id,
+            label: partLinkLabel(ref),
+            mentionSuggestionChar: "@"
+          }
+        };
+      })
+    }))
+  });
+}
+
 /**
  * Guard against duplicate satellite rows (the classic itemCost double-insert,
  * which fans out every view that joins it).
@@ -350,4 +391,21 @@ export async function printSummary(
     const count = byTable.get(table) ?? 0;
     console.log(`  ${table.padEnd(22)} ${String(count).padStart(6)}`);
   }
+}
+
+/** A Kysely handle on the apply's own connection, so a shared Kysely reader sees
+ *  the rows this transaction wrote. It never releases or ends the connection. */
+export function kyselyOn(client: PoolClient): Kysely<KyselyDatabase> {
+  const connection = {
+    query: (text: string, params: unknown[]) => client.query(text, params),
+    release: () => undefined
+  };
+  return new Kysely<KyselyDatabase>({
+    dialect: new PostgresDialect({
+      pool: {
+        connect: async () => connection,
+        end: async () => undefined
+      } as never
+    })
+  });
 }

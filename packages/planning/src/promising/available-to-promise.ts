@@ -7,12 +7,10 @@ import { fetchAll } from "@carbon/database/fetch-all";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   jobCompletionDate,
   purchaseOrderLineArrivalDate
 } from "../mrp/supply-date.ts";
-
-/** Same fallback MRP uses when an item has no itemReplenishment.leadTime. */
-const DEFAULT_LEAD_TIME_DAYS = 7;
 
 export type DatedQuantity = { date: string; quantity: number };
 

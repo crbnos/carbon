@@ -5,6 +5,7 @@
 import { useAction } from "@carbon/query";
 import {
   Button,
+  DisabledReason,
   DropdownMenuIcon,
   DropdownMenuItem,
   Modal,
@@ -14,9 +15,6 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   toast,
   useDisclosure
 } from "@carbon/react";
@@ -283,20 +281,15 @@ const ServiceJobHeader = () => {
         <Trans>Reopen</Trans>
       </DropdownMenuItem>
       {hasWork ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* A disabled item fires no pointer events: the span does. */}
-            <span tabIndex={0} className="block">
-              <DropdownMenuItem destructive disabled>
-                <DropdownMenuIcon icon={<LuCircleX />} />
-                <Trans>Cancel Job</Trans>
-              </DropdownMenuItem>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            <Trans>Remove the time entries and return the parts first.</Trans>
-          </TooltipContent>
-        </Tooltip>
+        <DisabledReason
+          className="block"
+          reason={t`Remove the time entries and return the parts first.`}
+        >
+          <DropdownMenuItem destructive disabled>
+            <DropdownMenuIcon icon={<LuCircleX />} />
+            <Trans>Cancel Job</Trans>
+          </DropdownMenuItem>
+        </DisabledReason>
       ) : (
         <DropdownMenuItem
           destructive

@@ -128,6 +128,10 @@ msgstr "{0, plural, one {여유 # 일} other {여유 # 일}}"
 msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 일 부족} other {# 일 부족}}"
 
+#. placeholder {0}: Number(value)
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr "{0, plural, one {#일} other {#일}}"
+
 #. placeholder {0}: -daysLeft
 msgid "{0, plural, one {# day} other {# days}} past {due}"
 msgstr "{0, plural, one {# 일} other {# 일}} {due} 초과"
@@ -180,6 +184,10 @@ msgstr "{0, plural, one {# 링크} other {# 링크}}"
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
 msgstr "{0, plural, one {#개 확인 필요} other {#개 확인 필요}}"
+
+#. placeholder {0}: rows.length
+msgid "{0, plural, one {# open requisition} other {# open requisitions}}"
+msgstr "{0, plural, one {미결 구매요청 #건} other {미결 구매요청 #건}}"
 
 #. placeholder {0}: forecast.zeroStandardOperationCount
 msgid "{0, plural, one {# operation has no time standards} other {# operations have no time standards}}"
@@ -268,6 +276,10 @@ msgstr "{0, plural, one {# 개의 할당 복사됨} other {# 개의 할당 복�
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Creates # element} other {Creates # elements}}"
 msgstr "{0, plural, one {# 요소를 생성합니다} other {# 요소를 생성합니다}}"
+
+#. placeholder {0}: dismissing?.length ?? 0
+msgid "{0, plural, one {Dismiss # requisition} other {Dismiss # requisitions}}"
+msgstr "{0, plural, one {구매요청 #건 무시} other {구매요청 #건 무시}}"
 
 #. placeholder {0}: Number(lease.assetCount)
 msgid "{0, plural, one {for # asset} other {for # assets}}"
@@ -826,34 +838,17 @@ msgstr "{0}/{1} 조회됨"
 msgid "{0}/h"
 msgstr "{0}/h"
 
-#. placeholder {0}: item.days
-msgid "{0}d"
-msgstr "{0}d"
-
 #. placeholder {0}: slack.absDays
 msgid "{0}d early"
 msgstr "{0}일 조기"
-
-#. placeholder {0}: item.daysElsewhere
-msgid "{0}d elsewhere"
-msgstr "{0}일 다른 곳에서"
 
 #. placeholder {0}: slack.absDays
 msgid "{0}d late"
 msgstr "{0}일 늦음"
 
-#. placeholder {0}: item.daysOff
-msgid "{0}d off"
-msgstr "{0}일 쉼"
-
 #. placeholder {0}: formatHours(-delta)
-#. placeholder {0}: item.freeHours
 msgid "{0}h free"
 msgstr "{0}시간 여유"
-
-#. placeholder {0}: formatHours(requiredHours)
-msgid "{0}h required"
-msgstr "{0}h 필요"
 
 #. placeholder {0}: formatHours(staffed)
 #. placeholder {0}: formatHours(staffedWeek)
@@ -902,6 +897,9 @@ msgstr "{assigned, plural, one {# 업무일에 할당됨} other {# 업무일에 
 
 msgid "{assigned, plural, one {Assigned for # working day} other {Assigned for # working days}}; {skipped, plural, one {# day already booked or off was kept} other {# days already booked or off were kept}}"
 msgstr "{assigned, plural, one {# 업무일에 할당됨} other {# 업무일에 할당됨}}; {skipped, plural, one {예약되었거나 쉬는 # 일은 유지됨} other {예약되었거나 쉬는 # 일은 유지됨}}"
+
+msgid "{behindDays, plural, one {behind target by # day} other {behind target by # days}}"
+msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
 
 msgid "{behindDays, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{behindDays, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
@@ -1057,8 +1055,14 @@ msgstr "{days}일"
 msgid "{daysBehindTarget, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{daysBehindTarget, plural, one {목표보다 # 일 뒤짐} other {목표보다 # 일 뒤짐}}"
 
+msgid "{daysElsewhere}d in other departments"
+msgstr "다른 부서에서 {daysElsewhere}일"
+
 msgid "{daysLeft, plural, one {# day} other {# days}} until {due}"
 msgstr "{daysLeft, plural, one {# 일} other {# 일}} {due}까지"
+
+msgid "{daysOff}d off"
+msgstr "휴무 {daysOff}일"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}가(이) 이를 귀사의 원장에 게시하므로 Carbon은 이를 푸시하지 않습니다. 변경되는 경우에 대비하여 저장된 선택 사항이 유지됩니다."
@@ -1109,6 +1113,9 @@ msgstr "{fieldLabel} 16진수 값"
 msgid "{foundHere} found here"
 msgstr "여기에서 {foundHere}를 찾았습니다"
 
+msgid "{freeHours}h free"
+msgstr "여유 {freeHours}시간"
+
 msgid "{from} – {to}"
 msgstr "{from} – {to}"
 
@@ -1124,6 +1131,12 @@ msgstr "{group} {number}"
 
 msgid "{groups, plural, one {# group} other {# groups}}"
 msgstr "{groups, plural, one {# 그룹} other {# 그룹}}"
+
+msgid "{handled, plural, one {# requisition was already handled} other {# requisitions were already handled}}"
+msgstr "{handled, plural, one {구매요청 #건은 이미 처리되었습니다} other {구매요청 #건은 이미 처리되었습니다}}"
+
+msgid "{headcount, plural, one {# person} other {# people}}"
+msgstr "{headcount, plural, other {#명}}"
 
 msgid "{hidden, plural, one {And # more record.} other {And # more records.}}"
 msgstr "{hidden, plural, one {그리고 # 개 이상의 기록.} other {그리고 # 개 이상의 기록.}}"
@@ -1253,11 +1266,17 @@ msgstr "{name} {day}에"
 msgid "{name} path"
 msgstr "{name} 경로"
 
+msgid "{name} removed for the week"
+msgstr "{name} 이번 주 제외됨"
+
 msgid "{name} replaced"
 msgstr "{name} 대체됨"
 
 msgid "{name} returns!"
 msgstr "{name}님 돌아오셨습니다!"
+
+msgid "{name} unassigned"
+msgstr "{name} 할당 해제됨"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1345,6 +1364,12 @@ msgstr "{percentage}%"
 msgid "{periods, plural, one {period} other {periods}}"
 msgstr "{periods, plural, one {기간} other {기간}}"
 
+msgid "{personDays, plural, one {# person-day} other {# person-days}}"
+msgstr "{personDays, plural, one {#인일} other {#인일}}"
+
+msgid "{placedMatches, plural, one {# matching person placed, highlighted} other {# matching people placed, highlighted}}"
+msgstr "{placedMatches, plural, other {일치하는 인원 #명 배치, 강조 표시}}"
+
 msgid "{position} of {total}"
 msgstr "{position}/{total}"
 
@@ -1420,6 +1445,12 @@ msgstr "{serialLabel}에 기록된 구성 요소가 없습니다. 대신 품목�
 
 msgid "{skipped, plural, one {# row skipped} other {# rows skipped}}"
 msgstr "{skipped, plural, one {# 행이 건너뜀} other {# 행이 건너뜀}}"
+
+msgid "{staffed}h staffed"
+msgstr "{staffed}시간 배정"
+
+msgid "{staffedHours}h staffed"
+msgstr "{staffedHours}시간 배치됨"
 
 msgid "{stale} changed since the page loaded"
 msgstr "{stale}은(는) 페이지를 로드한 이후 변경되었습니다"
@@ -1550,6 +1581,9 @@ msgstr "+{0}시간"
 
 msgid "+{more} more"
 msgstr "+{more} 더"
+
+msgid "+{quantity} on order"
+msgstr "+{quantity} 발주됨"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>이 품목에 공급업체 부품 추가</0>하여 우선 공급업체를 설정하세요."
@@ -1879,6 +1913,9 @@ msgstr "완료된 작업의 산출물로, 해당 작업에 누적된 실제 재�
 
 msgid "A consumable is a physical item used to make a part that can be used across multiple jobs"
 msgstr "소모품은 여러 작업 지시에 걸쳐 사용할 수 있는 부품을 만드는 데 사용되는 물리적 항목입니다."
+
+msgid "A container of loose parts, scrapped one by one"
+msgstr "낱개 부품이 담긴 용기, 하나씩 스크랩 처리"
 
 msgid "A contract line item number on a contract line: 4 digits, such as 0001. A project billing invoice shows a separate amount per CLIN."
 msgstr "계약 라인의 계약 라인 항목 번호: 0001과 같은 4자리 번호입니다. 프로젝트 청구 송장에는 CLIN당 별도의 금액이 표시됩니다."
@@ -2432,6 +2469,9 @@ msgstr "릴리스됨 작업 지시의 라우팅 단계로 공정의 작업 지�
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "기간이 잠기거나 실행 기간으로 실행이 시작됩니다. 각 실행은 실제 요금을 계산하고 프로젝트에 부담을 지우며 비용 가산 라인에서 부담을 청구합니다."
 
+msgid "A running timer runs until the operator stops it."
+msgstr "실행 중인 타이머는 작업자가 정지할 때까지 계속 실행됩니다."
+
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "계약에 따라 고객에게 서비스 품목에 대한 송장을 발행하는 영업 문서: 일회성 요금 및 반복 요금, 확정에서 끝나거나 취소될 때까지 계획된 일정에 따라 송장 발행됨."
 
@@ -2591,8 +2631,8 @@ msgstr "작업장 또는 작업자의 한 공정의 배치 시간 범위에 대�
 msgid "A SubCLIN: the 4 digits of its parent CLIN on the same contract, plus 2 letters or digits, such as 0001AA."
 msgstr "부분 CLIN: 동일한 계약의 상위 CLIN의 4자리 숫자에 2개의 문자 또는 숫자(예: 0001AA)를 더한 것입니다."
 
-msgid "A suggestion MRP writes after each run: Order or Make new supply, or Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order. Apply it from the planning page, dismiss it, or assign it."
-msgstr "MRP가 실행할 때마다 작성하는 제안입니다: 신규 공급을 발주 또는 사내 생산하거나, 미결 발주서 라인, 작업 지시 또는 계획 주문을 앞당기기, 연기, 증가, 감소 또는 취소합니다. 계획 페이지에서 적용하거나, 무시하거나, 할당할 수 있습니다."
+msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
+msgstr "MRP가 실행할 때마다 작성하는 제안입니다: 신규 공급을 발주 또는 사내 생산; 미결 발주서 라인, 작업 지시 또는 계획된 주문을 앞당김, 연기, 수량 증가, 수량 감소 또는 취소; 지연되었지만 여전히 필요한 미결 주문은 기한 초과; 계획됨 문서를 릴리스; 책임자 간 재고 이송 또는 차용. 계획 페이지에서 적용하거나, 무시하거나, 할당할 수 있습니다."
 
 msgid "A supplier contact and location are optional"
 msgstr "공급업체 담당자 및 사업장은 선택사항입니다"
@@ -3142,6 +3182,10 @@ msgstr "ACWP"
 msgid "Add"
 msgstr "추가"
 
+#. placeholder {0}: node.pluralName
+msgid "Add {0}"
+msgstr "{0} 추가"
+
 #. placeholder {0}: selected.length
 msgid "Add {0} operations"
 msgstr "{0}개 공정 추가"
@@ -3221,6 +3265,9 @@ msgstr "단계 추가"
 
 msgid "Add a step or question"
 msgstr "단계 또는 질문 추가"
+
+msgid "Add a supplier part"
+msgstr "공급업체 부품 추가"
 
 msgid "Add Ability"
 msgstr "역량 추가"
@@ -3647,6 +3694,9 @@ msgstr "추가"
 msgid "Add to batch"
 msgstr "배치에 추가"
 
+msgid "Add to PO"
+msgstr "발주서에 추가"
+
 msgid "Add to stock for future use"
 msgstr "향후 사용을 위해 재고에 추가"
 
@@ -3728,6 +3778,9 @@ msgstr "주소 라인2"
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "자산이 청구되지 않은 원가를 추가합니다. 예를 들어, 비용을 기록하지 않은 작업 지시의 노무와 자재입니다. 이 금액은 지출된 계정에서 자산으로 기입됩니다: 이전 연도의 이익잉여금 또는 올해의 노무 또는 자재 비용입니다."
 
+msgid "Adds to {draftPurchaseOrderReadableId}"
+msgstr "{draftPurchaseOrderReadableId}에 추가"
+
 msgid "Adds to an existing batch"
 msgstr "기존 배치에 추가"
 
@@ -3781,6 +3834,21 @@ msgstr "이후"
 
 msgid "After (calculation method)"
 msgstr "이후(계산 방법)"
+
+msgid "After 1 hour"
+msgstr "1시간 후"
+
+msgid "After 10 minutes"
+msgstr "10분 후"
+
+msgid "After 15 minutes"
+msgstr "15분 후"
+
+msgid "After 30 minutes"
+msgstr "30분 후"
+
+msgid "After 5 minutes"
+msgstr "5분 후"
 
 msgid "After Quality releases a unit, reopen the job to receive it."
 msgstr "품질 부서에서 보류를 해제하면 작업을 다시 열어 해당 단위를 입고하세요."
@@ -3887,6 +3955,9 @@ msgstr "모든 항목"
 
 msgid "All Items"
 msgstr "모든 품목"
+
+msgid "All locations"
+msgstr "모든 사업장"
 
 msgid "All Locations"
 msgstr "모든 위치"
@@ -5299,6 +5370,9 @@ msgstr "오름차순"
 msgid "Ask an admin with {0} permission to add the first {1}."
 msgstr "{0} 권한이 있는 관리자에게 첫 {1} 추가를 요청하세요."
 
+msgid "Ask whether the operator is still working after"
+msgstr "다음 시간이 지나면 작업자가 아직 작업 중인지 확인"
+
 msgid "Asks depreciation what a new run for this period would depreciate now, and checks for Draft runs ending in the period. Create the run and post it so the period has its depreciation expense and accumulated depreciation. Skip with a reason if depreciation doesn't apply this period."
 msgstr "이 기간에 새로운 실행이 지금 감가상각할 항목을 요청하고, 기간에서 종료되는 초안 실행을 확인합니다. 실행을 생성하고 전기하여 기간에 감가상각 비용과 감가상각누계액을 포함하도록 합니다. 이 기간에 감가상각이 적용되지 않으면 이유와 함께 건너뜁니다."
 
@@ -5398,11 +5472,23 @@ msgstr "자산"
 msgid "Assets, liabilities and equity as of a date"
 msgstr "특정 날짜 기준 자산, 부채 및 자본"
 
+msgid "Assign"
+msgstr "할당"
+
+msgid "Assign {employee} to…"
+msgstr "{employee} 할당…"
+
+msgid "Assign {name}'s week to…"
+msgstr "{name}의 주간 일정 할당…"
+
 msgid "Assign a Batch"
 msgstr "배치 할당"
 
 msgid "Assign Batch"
 msgstr "배치 할당"
+
+msgid "Assign for the week"
+msgstr "이번 주 할당"
 
 msgid "Assign machine run time that no loaded operation claimed to the right job, or dismiss it."
 msgstr "로드된 공정이 청구하지 않은 기계 시간을 올바른 작업 지시에 할당하거나 거부하세요."
@@ -5469,6 +5555,9 @@ msgstr "가정사항"
 
 msgid "At {billRate} per hour (the job's bill rate)"
 msgstr "시간당 {billRate} (작업 지시의 청구 요금)"
+
+msgid "at {elsewhereStationNames}"
+msgstr "{elsewhereStationNames}에서"
 
 msgid "At {locationName}"
 msgstr "{locationName}에서"
@@ -5608,6 +5697,9 @@ msgstr "자동 생성"
 msgid "Auto-create {dimensionName}"
 msgstr "{dimensionName} 자동 생성"
 
+msgid "Auto-create jobs"
+msgstr "작업 지시 자동 생성"
+
 msgid "Auto-generated QR Code"
 msgstr "자동 생성된 QR 코드"
 
@@ -5675,6 +5767,9 @@ msgstr "가용 작업 (클릭하여 추가)"
 msgid "Available after {0}"
 msgstr "{0} 이후 가용"
 
+msgid "Available all week"
+msgstr "주간 내내 가용"
+
 msgid "Available hours"
 msgstr "가용 시간"
 
@@ -5686,6 +5781,9 @@ msgstr "Business 플랜에서 사용 가능"
 
 msgid "Available or On Hold serials and batches. Available ones go On Hold until the inspection is dispositioned."
 msgstr "가용 또는 보류 상태의 시리얼 및 배치입니다. 가용 상태의 항목은 검사 처리가 끝날 때까지 보류 상태가 됩니다."
+
+msgid "Available to promise"
+msgstr "가용 약속량"
 
 msgid "Avatar style"
 msgstr "아바타 스타일"
@@ -5906,6 +6004,9 @@ msgstr "배치 번호 직접 입력"
 
 msgid "Batch numbers are generated"
 msgstr "배치 번호 자동 생성"
+
+msgid "Batch or Serial"
+msgstr "배치 또는 시리얼"
 
 msgid "Batch or Serial Number"
 msgstr "배치 또는 일련번호"
@@ -6291,6 +6392,9 @@ msgstr "Carbon과 상담 예약"
 
 msgid "Book Depreciation"
 msgstr "장부 감가상각"
+
+msgid "Booked in other departments"
+msgstr "다른 부서에 예약됨"
 
 msgid "Books lock date (manual)"
 msgstr "장부 잠금 날짜(수동)"
@@ -7106,6 +7210,12 @@ msgstr "상태 변경"
 msgid "Change status"
 msgstr "상태 변경"
 
+msgid "Change status of {taskName}"
+msgstr "{taskName} 상태 변경"
+
+msgid "Change supplier"
+msgstr "공급업체 변경"
+
 msgid "Change the item type (e.g. Part, Material, Tool, etc.)"
 msgstr "품목 유형을 변경하세요(예: 품목, 자재, 공구 등)"
 
@@ -7348,6 +7458,9 @@ msgstr "배치 번호를 선택하세요"
 
 msgid "Choose a batchable process to see the operations that can run together."
 msgstr "함께 실행할 수 있는 작업을 보려면 배치 가능한 공정을 선택하세요."
+
+msgid "Choose a CSV file"
+msgstr "CSV 파일 선택"
 
 msgid "Choose a customer"
 msgstr "고객 선택"
@@ -7859,6 +7972,9 @@ msgstr "회사 기본값({companyLabel})"
 msgid "Company default updated"
 msgstr "회사 기본값 업데이트"
 
+msgid "Company details"
+msgstr "회사 정보"
+
 msgid "Company Email"
 msgstr "회사 이메일"
 
@@ -8201,6 +8317,9 @@ msgstr "삭제 확인"
 msgid "Confirm disconnect"
 msgstr "연결 해제 확인"
 
+msgid "Confirm freezes this version. Nobody can change or delete it after that."
+msgstr "확정하면 이 버전이 고정됩니다. 그 이후에는 누구도 변경하거나 삭제할 수 없습니다."
+
 msgid "Confirm how your company runs and lock the scope."
 msgstr "회사 운영 방식을 확정하고 범위를 잠금."
 
@@ -8218,6 +8337,18 @@ msgstr "매핑 확인"
 
 msgid "Confirm Skip"
 msgstr "건너뛰기 확인"
+
+msgid "Confirm version {version}"
+msgstr "버전 {version} 확정"
+
+msgid "Confirmation Date"
+msgstr "확정일"
+
+msgid "Confirmed"
+msgstr "확정됨"
+
+msgid "Confirmed By"
+msgstr "확정자"
 
 msgid "Confirmed incoming stock — purchase & production orders (bars above zero)."
 msgstr "확정된 입고 재고 — 구매 및 생산 주문 (0 이상의 막대)"
@@ -8514,8 +8645,8 @@ msgstr "품목 ID(부품, 자재, 소모품, 공구, 서비스)에 소문자 포
 msgid "Controller, Accountant"
 msgstr "컨트롤러, 회계 담당자"
 
-msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor immediately, Stock Only keeps only a minimum service reserve, and No Stock drops the item from planning entirely."
-msgstr "계획이 단종 품목을 처리하는 방식을 제어합니다: 우선 소진은 후속 품목으로 전환하기 전에 현재고를 소진하고, 신규 우선은 새로운 소요량을 즉시 후속 품목으로 리디렉트하며, 재고만은 최소 서비스 예비만 유지하고, 재고 없음은 계획에서 품목을 완전히 제거합니다."
+msgid "Controls how planning handles a discontinued item: Consume First exhausts on-hand before switching to the successor, Prefer New redirects new demand to the successor once it is effective, Stock Only redirects new demand and keeps a minimum service reserve of the old item, and No Stock drops the item from planning entirely."
+msgstr "단종 품목을 계획에서 어떻게 처리할지 정합니다. 우선 소진은 후속 품목으로 전환하기 전에 보유 재고를 먼저 모두 소진하고, 신규 우선은 효력이 발생하면 신규 소요량을 후속 품목으로 돌리며, 재고만 사용은 신규 소요량을 후속 품목으로 돌리되 기존 품목의 최소 서비스 예비량은 유지하고, 재고 없음은 품목을 계획에서 완전히 제외합니다."
 
 msgid "Controls whether the bill of material and bill of process of a released (Production) revision can be edited outside a change order."
 msgstr "릴리스된 (생산) 리비전의 BOM 및 공정 목록을 변경 오더 외부에서 편집할 수 있는지 제어합니다."
@@ -8880,6 +9011,9 @@ msgstr "수정"
 
 msgid "Correction {correctionNumber}"
 msgstr "수정 {correctionNumber}"
+
+msgid "Correction reason"
+msgstr "정정 사유"
 
 #. placeholder {0}: entry.correctionReason
 msgid "Correction: {0}"
@@ -9288,6 +9422,9 @@ msgstr "문제 생성"
 msgid "Create and approve purchase orders"
 msgstr "발주서를 생성하고 승인합니다."
 
+msgid "Create and release"
+msgstr "생성 및 릴리스"
+
 msgid "Create audit trail entries"
 msgstr "감사 추적 항목 생성"
 
@@ -9351,11 +9488,17 @@ msgstr "작업자 생성"
 msgid "Create picking lists on release"
 msgstr "릴리스 시 피킹 리스트 생성"
 
+msgid "Create PO"
+msgstr "발주서 생성"
+
 msgid "Create PO Line"
 msgstr "발주서 라인 생성"
 
 msgid "Create PO Revision"
 msgstr "구매주문 리비전 생성"
+
+msgid "Create POs"
+msgstr "발주서 생성"
 
 msgid "Create Production Event"
 msgstr "생산 이벤트 생성"
@@ -9439,6 +9582,9 @@ msgstr "생성자"
 
 msgid "Created By"
 msgstr "생성자"
+
+msgid "Created by mrp"
+msgstr "MRP에서 생성됨"
 
 msgid "Created change notice action"
 msgstr "변경 통지 조치가 생성되었습니다."
@@ -9665,6 +9811,9 @@ msgstr "자르기 영역: 왼쪽에서 {0}%, 위에서 {1}%. 화살표 키로 �
 #. placeholder {1}: round(c.height * 100, 0)
 msgid "Crop size: {0}% wide, {1}% tall. Arrow keys resize it."
 msgstr "자르기 크기: 너비 {0}%, 높이 {1}%. 화살표 키로 크기를 조절합니다."
+
+msgid "CSV"
+msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV 열"
@@ -10202,6 +10351,9 @@ msgstr "일"
 msgid "Days After Entry"
 msgstr "기입 후 일 수"
 
+msgid "Days at this station this week"
+msgstr "이번 주 이 작업장 근무일"
+
 msgid "Days before a lease's notice or end date that its owner is reminded."
 msgstr "리스의 공지 또는 종료 날짜 전에 책임자가 알림을 받을 날 수입니다."
 
@@ -10216,6 +10368,9 @@ msgstr "부품 주문부터 가용까지의 일수이며, 계획 오프셋이 �
 
 msgid "Days Off"
 msgstr "휴무일"
+
+msgid "Days off this week"
+msgstr "이번 주 휴무일"
 
 msgid "Days Past Due"
 msgstr "지급 기한 경과 일수"
@@ -11670,9 +11825,6 @@ msgstr "단계를 여기로 드래그하여 독립적으로 빌드하세요."
 msgid "Drag the red waypoints in the viewer"
 msgstr "뷰어에서 빨간 경유점을 드래그합니다"
 
-msgid "Drag to assign"
-msgstr "드래그하여 할당"
-
 msgid "Drag to place on drawing"
 msgstr "드래그하여 도면에 배치"
 
@@ -12258,6 +12410,12 @@ msgstr "그룹 편집"
 
 msgid "Edit Holiday"
 msgstr "휴일 편집"
+
+msgid "Edit hours or split the day…"
+msgstr "시간 편집 또는 하루 나누기…"
+
+msgid "Edit hours…"
+msgstr "근무 시간 편집…"
 
 msgid "Edit Inspection Plan"
 msgstr "검사 계획 편집"
@@ -13020,6 +13178,9 @@ msgstr "항목 업데이트"
 msgid "EORI"
 msgstr "EORI"
 
+msgid "Equipment"
+msgstr "설비"
+
 msgid "Equity"
 msgstr "자본"
 
@@ -13282,6 +13443,9 @@ msgstr "모든 단위에 요율이 있습니다."
 
 msgid "Every user that matches the list's filters. Users this action does not apply to are skipped."
 msgstr "목록 필터와 일치하는 모든 사용자입니다. 이 작업이 적용되지 않는 사용자는 건너뜁니다."
+
+msgid "Everyone is assigned"
+msgstr "모두 할당됨"
 
 msgid "Everyone must set up an authenticator app before opening this company."
 msgstr "이 회사를 열기 전에 모든 사람이 인증기 앱을 설정해야 합니다."
@@ -13698,37 +13862,18 @@ msgstr "배치의 작업 지시를 확인하지 못했습니다"
 msgid "Failed to convert image"
 msgstr "이미지 전환 실패"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create asset class: {0}"
-msgstr "자산 클래스 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create consumable: {0}"
-msgstr "소모품 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create cost center: {0}"
-msgstr "원가 센터 생성 실패: {0}"
+msgid "Failed to create asset class"
+msgstr "자산 클래스 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create customer portal: {0}"
 msgstr "고객 포털 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer status: {0}"
-msgstr "고객 상태 생성 실패: {0}"
+msgid "Failed to create customer status"
+msgstr "고객 상태 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer type: {0}"
-msgstr "고객 유형 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create customer: {0}"
-msgstr "고객 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create department: {0}"
-msgstr "부서 생성 실패: {0}"
+msgid "Failed to create customer type"
+msgstr "고객 유형 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create failure mode: {0}"
@@ -13739,73 +13884,21 @@ msgid "Failed to create gauge type: {0}"
 msgstr "계측기 유형 생성 실패: {0}"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create item group: {0}"
-msgstr "품목 그룹 생성 실패: {0}"
-
-msgid "Failed to create location"
-msgstr "사업장 생성 실패"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material dimension: {0}"
-msgstr "자재 차원 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material finish: {0}"
-msgstr "표면 처리 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material form: {0}"
-msgstr "자재 형태 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material grade: {0}"
-msgstr "재질 등급 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material substance: {0}"
-msgstr "자재 재질 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material type: {0}"
-msgstr "자재 유형 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create material: {0}"
-msgstr "자재 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create no quote reason: {0}"
 msgstr "견적 거절 사유 생성 실패: {0}"
-
-msgid "Failed to create part"
-msgstr "부품 생성 실패"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create payment term: {0}"
-msgstr "지불 조건 생성 실패: {0}"
-
-msgid "Failed to create process"
-msgstr "공법 생성 실패"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create return reason: {0}"
 msgstr "반품 사유 생성 실패: {0}"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create service: {0}"
-msgstr "서비스 생성 실패: {0}"
+msgid "Failed to create supplier contact"
+msgstr "공급업체 담당자 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier stage: {0}"
-msgstr "공급업체 단계 생성에 실패했습니다: {0}"
+msgid "Failed to create supplier location"
+msgstr "공급업체 사업장 생성에 실패했습니다"
 
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create supplier: {0}"
-msgstr "공급업체 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tax authority: {0}"
-msgstr "세금 당국을 생성하지 못했습니다: {0}"
+msgid "Failed to create supplier type"
+msgstr "공급업체 유형 생성에 실패했습니다"
 
 #. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create tax registration: {0}"
@@ -13818,15 +13911,8 @@ msgid "Failed to create the label"
 msgstr "라벨 생성 실패"
 
 #. placeholder {0}: fetcher.data.error.message
-msgid "Failed to create tool: {0}"
-msgstr "공구 생성 실패: {0}"
-
-#. placeholder {0}: fetcher.data.error.message
 msgid "Failed to create webhook: {0}"
 msgstr "웹훅 생성 실패: {0}"
-
-msgid "Failed to create work center"
-msgstr "작업장 생성 실패"
 
 msgid "Failed to delete file from old location"
 msgstr "이전 위치에서 파일 삭제 실패"
@@ -14349,6 +14435,9 @@ msgstr "확정"
 msgid "First {count}"
 msgstr "처음 {count}"
 
+msgid "First Date"
+msgstr "첫 날짜"
+
 msgid "First invoice"
 msgstr "첫 번째 송장"
 
@@ -14529,6 +14618,9 @@ msgstr "예: 사이트 또는 주문자"
 msgid "For Form 6765 Section E"
 msgstr "양식 6765 섹션 E용"
 
+msgid "For job {jobReadableId}"
+msgstr "작업 지시 {jobReadableId}용"
+
 msgid "Force delete"
 msgstr "강제 삭제"
 
@@ -14607,6 +14699,9 @@ msgstr "이중 승인 강제 활성화"
 
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised}까지의 가용 재고는 {free}뿐입니다."
+
+msgid "Free stock each week that a new sales order could be promised, counting real orders and jobs only — the dashed step line."
+msgstr "신규 수주에 약속할 수 있는 주별 가용 재고 — 실제 수주와 작업 지시만 집계한 점선 계단형 선."
 
 msgid "Freeze the old system, no new transactions"
 msgstr "기존 시스템 동결, 신규 거래 없음"
@@ -15400,8 +15495,8 @@ msgstr "수정할 경고로 전표를 보류하세요."
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "항목을 <0>프로젝트 → 승인</0>의 청구 탭에서 보류, 릴리스, 제거 또는 재가격 설정합니다."
 
-msgid "Holds built kits. An item whose default storage unit is a kit rack is a kit on the line feed. A kit rack cannot be lineside."
-msgstr "조립된 키트를 보관합니다. 기본 보관 단위가 키트 랙인 품목은 라인 피드의 키트입니다. 키트 랙은 라인사이드로 지정할 수 없습니다."
+msgid "Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside."
+msgstr "완성된 키트를 보관하며, 스테이션에서 필요할 때까지 여기서 대기합니다. 키트 랙은 라인사이드가 될 수 없습니다."
 
 msgid "Holiday"
 msgstr "휴일"
@@ -15606,6 +15701,9 @@ msgstr "실제로 몇 개를 피킹했습니까?"
 msgid "How many, and the rate each one bills."
 msgstr "수량 및 각각의 청구 요금"
 
+msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
+msgstr "재주문 정책이 고정 재주문 수량 또는 최대 수량인 품목을 MRP가 계획하는 방식입니다."
+
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "고객이 송장을 받는 빈도 및 시기입니다. 아래 송장들을 참조하세요."
 
@@ -15761,6 +15859,18 @@ msgstr "자격 증명 공급자(IdP)"
 
 msgid "Idle"
 msgstr "유휴"
+
+msgid "Idle check disabled"
+msgstr "유휴 확인 꺼짐"
+
+msgid "Idle check enabled"
+msgstr "유휴 확인 활성화됨"
+
+msgid "Idle timers are stopped"
+msgstr "유휴 타이머가 정지됨"
+
+msgid "Idle timers keep running"
+msgstr "유휴 타이머가 계속 실행됨"
 
 msgid "IdP Metadata URL"
 msgstr "IdP 메타데이터 URL"
@@ -17017,6 +17127,9 @@ msgstr "작업 지시 · {itemReadableId}"
 msgid "Job {0} for {orderId}, {jobsStatusLabel}"
 msgstr "{orderId}의 작업 지시 {0}, {jobsStatusLabel}"
 
+msgid "Job {target} was due {date} and is still needed"
+msgstr "작업 지시 {target}: 납기일 {date} 경과, 여전히 필요함"
+
 msgid "Job cancelled"
 msgstr "작업 지시 취소됨"
 
@@ -17101,6 +17214,9 @@ msgstr "{orderId}의 작업 지시: {jobCount}, {jobsStatusLabel}"
 msgid "Jobs in Production"
 msgstr "생산 중인 작업 지시"
 
+msgid "Jobs MRP makes for this item here from its suggestions. Create and release also releases them to the floor."
+msgstr "MRP가 이 품목에 대해 제안으로부터 생성하는 작업 지시입니다. “생성 및 릴리스”는 작업 지시를 현장에도 릴리스합니다."
+
 msgid "Jobs Required"
 msgstr "필요한 작업 지시"
 
@@ -17143,6 +17259,9 @@ msgstr "전표"
 
 msgid "Journals dated on or before this date are treated as locked. Merged with the provider-reported lock date when both exist."
 msgstr "이 날짜 또는 이전 날짜의 전표는 잠김으로 처리됩니다. 둘 다 존재할 때 공급자 보고 잠금 날짜와 병합됩니다."
+
+msgid "JSON"
+msgstr "JSON"
 
 msgid "Just one"
 msgstr "정확히 하나"
@@ -18045,8 +18164,14 @@ msgstr "목록 보기"
 msgid "Lists are wired into both {0} and {1}, so this step cannot tell which one to repeat over. Leave a list on only one of them."
 msgstr "{0}과 {1} 모두에 목록이 연결되어 있어서 이 단계에서 어느 것을 반복할지 알 수 없습니다. 목록을 하나에만 남기세요."
 
+msgid "Live"
+msgstr "운영 중"
+
 msgid "Live on Carbon"
 msgstr "Carbon 도입 완료"
+
+msgid "Live record"
+msgstr "운영 중인 레코드"
 
 msgid "Live reloading"
 msgstr "실시간 새로고침"
@@ -18217,6 +18342,12 @@ msgstr "향후 조회 (주)"
 msgid "Look back (weeks)"
 msgstr "이전 조회 (주)"
 
+msgid "Loose kit"
+msgstr "낱개 키트"
+
+msgid "Loose Kit"
+msgstr "낱개 키트"
+
 msgid "Loss on Disposal"
 msgstr "처분 손실"
 
@@ -18346,6 +18477,9 @@ msgstr "MACRS 자산 분류"
 
 msgid "Made"
 msgstr "생산됨"
+
+msgid "Made by MRP"
+msgstr "MRP에서 사내 생산됨"
 
 msgid "Made parts are left off picking lists"
 msgstr "제작 부품은 피킹 리스트에서 제외됩니다"
@@ -18820,6 +18954,9 @@ msgstr "자재 사전 선택 활성화"
 msgid "Material Properties"
 msgstr "자재 속성"
 
+msgid "Material Purchases"
+msgstr "자재 구매"
+
 msgid "Material Quantity"
 msgstr "자재 수량"
 
@@ -19086,6 +19223,9 @@ msgstr "최소 {minimumBatchQuantity} — 부족"
 msgid "Min Qty"
 msgstr "최소 수량"
 
+msgid "Min. order {minimum}"
+msgstr "최소 발주량 {minimum}"
+
 msgid "Minimum"
 msgstr "최소"
 
@@ -19305,6 +19445,9 @@ msgstr "추가 옵션"
 msgid "More options for {0}"
 msgstr "{0}에 대한 추가 옵션"
 
+msgid "More options for {part}"
+msgstr "{part} 추가 옵션"
+
 msgid "More options for {readableId}"
 msgstr "{readableId}에 대한 추가 옵션"
 
@@ -19343,6 +19486,9 @@ msgstr "{0} 이동"
 msgid "Move {accountName}"
 msgstr "{accountName} 이동"
 
+msgid "Move {employee} to…"
+msgstr "{employee} 이동…"
+
 msgid "Move {itemName} down"
 msgstr "{itemName} 아래로 이동"
 
@@ -19354,6 +19500,9 @@ msgstr "{itemName} 위로 이동"
 
 msgid "Move {itemName} up in {listLabel}"
 msgstr "{listLabel}에서 {itemName} 위로 이동"
+
+msgid "Move {name}'s week to…"
+msgstr "{name}의 주간 일정 이동…"
 
 msgid "Move back to Planned"
 msgstr "계획됨으로 되돌리기"
@@ -19413,6 +19562,9 @@ msgstr "…로 이동"
 msgid "Move up"
 msgstr "위로 이동"
 
+msgid "Move week to…"
+msgstr "주간 일정 이동…"
+
 msgid "Moved"
 msgstr "이동됨"
 
@@ -19421,11 +19573,11 @@ msgstr "이동됨"
 msgid "Moved {0} to {1} bucket"
 msgstr "{0}을(를) {1} 버킷으로 이동함"
 
-msgid "Moved {employeeName} to {targetName}"
-msgstr "{employeeName}을(를) {targetName}으로 이동"
+msgid "Moved {employee} to {station}"
+msgstr "{employee}을(를) {station}(으)로 이동함"
 
-msgid "Moved {employeeName}'s week to {targetName}"
-msgstr "{employeeName}의 주간을 {targetName}으로 이동"
+msgid "Moved {employee}'s week to {station}"
+msgstr "{employee} 주간 일정 이동 완료: {station}"
 
 msgid "Moved {itemName} to position {newPosition}"
 msgstr "{itemName}을(를) {newPosition} 위치로 이동함"
@@ -19451,6 +19603,9 @@ msgstr "이동"
 #. placeholder {0}: chipName(active.id)
 msgid "Moving {0} was cancelled"
 msgstr "{0} 이동이 취소됨"
+
+msgid "Moving average of stock on hand. Receipts, purchase invoices and job completions update it."
+msgstr "보유 재고의 이동 평균입니다. 입고, 매입 송장, 작업 지시 완료 시 업데이트됩니다."
 
 #. placeholder {0}: plainTitle(active.id)
 msgid "Moving step {0} was cancelled"
@@ -19506,6 +19661,9 @@ msgstr "상호 동의된 불허용"
 
 msgid "My Documents"
 msgstr "내 문서"
+
+msgid "My Requisitions"
+msgstr "내 구매요청"
 
 msgid "My Saved View"
 msgstr "내 저장된 보기"
@@ -19577,11 +19735,17 @@ msgstr "소요 일자"
 msgid "Needed {0}"
 msgstr "필요한 {0}"
 
+msgid "Needed By"
+msgstr "필요일"
+
 msgid "Needed is the setup and labor hours the schedule books at the station that day, divided by {personDayHours}h and rounded up — the shift you're filtering by, or the most common shift length at this location. With a shift selected, only the hours booked inside that shift count. Machine time needs nobody, and neither does a lights-out station unless its process needs a qualified operator."
 msgstr "필요한 것은 그 날 그 작업장에서 일정이 책정한 셋업 및 노무 시간을 {personDayHours}시간으로 나누고 올림한 값입니다 — 필터링 중인 교대조 또는 이 사업장에서 가장 일반적인 교대조 길이. 교대조가 선택되면 해당 교대조 내에 책정된 시간만 계산됩니다. 기계 시간은 누구도 필요하지 않으며, 공법이 숙련된 작업자를 필요로 하지 않으면 무인 작업장도 필요하지 않습니다."
 
 msgid "Needed when the date is before the entry window"
 msgstr "날짜가 입력 윈도우보다 빠를 때 필요합니다"
+
+msgid "Needs {abilities}"
+msgstr "필요 역량: {abilities}"
 
 msgid "Needs a Business or Partner plan."
 msgstr "Business 또는 Partner 요금제가 필요합니다."
@@ -19934,6 +20098,9 @@ msgstr "새 피킹 리스트"
 msgid "New Planning Group"
 msgstr "새 계획 그룹"
 
+msgid "New PO"
+msgstr "새 발주서"
+
 msgid "New Pool"
 msgstr "새 풀"
 
@@ -19990,6 +20157,9 @@ msgstr "새 렌탈 계약"
 
 msgid "New Request"
 msgstr "새 요청"
+
+msgid "New Requisition"
+msgstr "새 구매요청"
 
 msgid "New Revision"
 msgstr "새 리비전"
@@ -20852,11 +21022,8 @@ msgstr "메모 없음"
 msgid "No notes were given."
 msgstr "메모가 제공되지 않았습니다."
 
-msgid "No one assigned"
-msgstr "배치된 사람이 없습니다"
-
-msgid "No one to assign"
-msgstr "할당할 사람이 없습니다"
+msgid "No one to assign matches"
+msgstr "할당할 수 있는 일치 인원 없음"
 
 msgid "No open change requests"
 msgstr "미결 변경 요청 없음"
@@ -20887,6 +21054,9 @@ msgstr "미결 공정 없음"
 
 msgid "No open orders for this item are available to link."
 msgstr "이 품목에 연결할 수 있는 미결 발주서가 없습니다."
+
+msgid "No open purchase requisitions"
+msgstr "미결 구매요청이 없습니다"
 
 msgid "No open reimbursements"
 msgstr "미결 환급금 없음"
@@ -21249,6 +21419,9 @@ msgstr "일치하는 보관 단위 또는 추적 번호가 없습니다."
 msgid "No Supplier"
 msgstr "공급업체 없음"
 
+msgid "No supplier found."
+msgstr "공급업체를 찾을 수 없습니다."
+
 msgid "No supplier parts have been added yet."
 msgstr "공급업체 부품이 아직 추가되지 않았습니다."
 
@@ -21400,6 +21573,15 @@ msgstr "{0}에 대해 숙련된 사람이 없습니다"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "숙련된 사람이 없습니다. 공법의 역량에 누군가를 추가하세요."
 
+msgid "Nobody staffed"
+msgstr "배정된 인원 없음"
+
+msgid "Nobody this week"
+msgstr "이번 주 인원 없음"
+
+msgid "Nobody yet"
+msgstr "아직 인원 없음"
+
 msgid "Nobody yet."
 msgstr "아직 없습니다."
 
@@ -21535,6 +21717,9 @@ msgstr "페이지에 없음"
 msgid "Not posted"
 msgstr "전기되지 않음"
 
+msgid "Not qualified"
+msgstr "자격 없음"
+
 msgid "Not Qualified"
 msgstr "부적격"
 
@@ -21597,6 +21782,9 @@ msgstr "아직 아님"
 
 msgid "Note"
 msgstr "메모"
+
+msgid "Note: {note}"
+msgstr "메모: {note}"
 
 msgid "Notes"
 msgstr "메모"
@@ -21677,6 +21865,9 @@ msgstr "재고가 필요한 항목이 없습니다."
 
 msgid "Nothing owed"
 msgstr "빚진 것 없음"
+
+msgid "Nothing recorded."
+msgstr "기록된 내용이 없습니다."
 
 msgid "Nothing scheduled — add a station below."
 msgstr "일정이 없습니다 — 아래에서 스테이션을 추가하세요."
@@ -22120,6 +22311,9 @@ msgstr "시리얼 번호가 있고 고정자산으로 계정처리된 개만 임
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "최근 {RUN_LIMIT}건의 실행만 표시됩니다."
 
+msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
+msgstr "재주문점과 최대 주문량만 신규 공급을 발주합니다. 수주, 작업 지시 자재 및 상위 품목의 소요량은 표시되지만 계획되지는 않습니다. 자체 프로젝트 재고가 있는 프로젝트의 소요량은 여전히 계획됩니다."
+
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "이 직원들만 DCAA 시간 추적에서 프로젝트에 시간을 청구할 수 있습니다."
 
@@ -22210,6 +22404,9 @@ msgstr "{0} 세부 정보 열기"
 
 msgid "Open {appName} accounts"
 msgstr "{appName} 계정 열기"
+
+msgid "Open {poNumber}"
+msgstr "{poNumber} 열기"
 
 msgid "Open a change notice"
 msgstr "변경 통지 열기"
@@ -22334,6 +22531,9 @@ msgstr "NCR 열기"
 
 msgid "Open one to change the plan in a draft that reviewers approve before it applies."
 msgstr "검토자가 승인한 초안에서 계획을 변경하기 위해 하나를 여세요."
+
+msgid "Open orders"
+msgstr "미결 주문"
 
 msgid "Open Orders"
 msgstr "미결 주문"
@@ -22678,6 +22878,9 @@ msgstr "주문 합계"
 
 msgid "Ordered"
 msgstr "주문됨"
+
+msgid "Ordered {count, plural, one {# requisition} other {# requisitions}} on {names}"
+msgstr "{count, plural, one {구매요청 #건} other {구매요청 #건}}이 {names}에 발주됨"
 
 msgid "Ordered Quantity"
 msgstr "주문 수량"
@@ -23101,6 +23304,12 @@ msgstr "부분 통과"
 
 msgid "Partially Returned"
 msgstr "부분 반품"
+
+msgid "Partly assigned"
+msgstr "일부 할당됨"
+
+msgid "Partly booked in other departments"
+msgstr "다른 부서에서 일부 예약됨"
 
 msgid "Partly Recognized"
 msgstr "부분 인식됨"
@@ -23668,6 +23877,9 @@ msgstr "핀"
 msgid "Pin {0}"
 msgstr "{0} 고정"
 
+msgid "Pin {label}"
+msgstr "{label} 고정"
+
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
 
@@ -23701,6 +23913,12 @@ msgstr "계획"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "품목 및 사업장별 소요량을 예측하여 미리 계획하고, 이를 직접 MRP 및 일정에 입력하세요."
 
+msgid "Plan from stock levels and demand"
+msgstr "재고 수준과 소요량으로 계획"
+
+msgid "Plan from stock levels only"
+msgstr "재고 수준만으로 계획"
+
 msgid "Plan lock"
 msgstr "계획 잠금"
 
@@ -23709,6 +23927,9 @@ msgstr "검사 계획 이름"
 
 msgid "Plan order"
 msgstr "계획 발주"
+
+msgid "Plan reorder-point items from stock levels only"
+msgstr "재주문점 품목을 재고 수준만으로 계획"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "여러 프로젝트를 하나로 계획하고, 한 번에 구매하며, 각 주문이 어느 프로젝트용인지 확인하세요."
@@ -24054,6 +24275,9 @@ msgstr "작업장 일정에서 리드타임 예측"
 msgid "Predicting lead time…"
 msgstr "리드타임 예측 중…"
 
+msgid "Preferred"
+msgstr "기본"
+
 msgid "Preferred Supplier"
 msgstr "우선 공급업체"
 
@@ -24104,6 +24328,9 @@ msgstr "모든 페이지에서 ? 를 누르면 이 목록이 열립니다. 입�
 
 msgid "Press '/' for commands"
 msgstr "'/'를 눌러 명령어 표시"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "명령은 '/', 부품 언급은 {mentionChar}를 누르세요"
 
 msgid "Prev"
 msgstr "이전"
@@ -24428,6 +24655,9 @@ msgstr "생산 수량"
 msgid "Production Quantity"
 msgstr "생산 수량"
 
+msgid "Production Record"
+msgstr "생산 기록"
+
 msgid "Production settings updated"
 msgstr "생산 설정 업데이트"
 
@@ -24499,6 +24729,9 @@ msgid "Project Control"
 msgstr "프로젝트 관리"
 
 msgid "Project element"
+msgstr "프로젝트 요소"
+
+msgid "Project Element"
 msgstr "프로젝트 요소"
 
 msgid "Project elements"
@@ -24786,6 +25019,9 @@ msgstr "발주서"
 msgid "Purchase Order"
 msgstr "발주서"
 
+msgid "Purchase order {target} was due {date} and is still needed"
+msgstr "발주서 {target}: 납기일 {date} 경과, 여전히 필요함"
+
 msgid "Purchase Order Amount"
 msgstr "발주서 금액"
 
@@ -25051,6 +25287,9 @@ msgstr "수량"
 msgid "Quantity ({0})"
 msgstr "수량 ({0})"
 
+msgid "Quantity ({unit})"
+msgstr "수량 ({unit})"
+
 #. placeholder {0}: price.quantity
 msgid "Quantity {0}"
 msgstr "수량 {0}"
@@ -25100,6 +25339,9 @@ msgstr "수주상 수량"
 
 msgid "Quantity Per Job"
 msgstr "작업당 수량"
+
+msgid "Quantity Per Job ({unit})"
+msgstr "작업당 수량 ({unit})"
 
 msgid "Quantity per Parent"
 msgstr "모품목당 수량"
@@ -25752,6 +25994,9 @@ msgstr "이 교정 중에 계측기가 조정되었다고 기록되었습니다.
 msgid "Recorded the customer's answer"
 msgstr "고객의 응답을 기록했습니다"
 
+msgid "Recorded values print as logged and can't be edited."
+msgstr "기록된 값은 기록된 그대로 인쇄되며 편집할 수 없습니다."
+
 msgid "Records"
 msgstr "레코드"
 
@@ -26180,6 +26425,9 @@ msgstr "{filterName} 필터 제거: {valueLabel}"
 msgid "Remove Filters"
 msgstr "필터 제거"
 
+msgid "Remove for the week"
+msgstr "이번 주 제거"
+
 msgid "Remove from batch"
 msgstr "배치에서 제거"
 
@@ -26396,6 +26644,9 @@ msgstr "{itemName} 순서 변경"
 msgid "Reorder {itemName} in {listLabel}"
 msgstr "{listLabel}에서 {itemName} 순서 변경"
 
+msgid "Reorder {label}"
+msgstr "{label} 순서 변경"
+
 msgid "Reorder Group"
 msgstr "재주문 그룹"
 
@@ -26428,6 +26679,15 @@ msgstr "재주문 수량"
 
 msgid "Reorder Quantity:"
 msgstr "재주문 수량:"
+
+msgid "Reorder-Point Items"
+msgstr "재주문점 품목"
+
+msgid "Reorder-point items plan from stock levels only"
+msgstr "재주문점 품목은 재고 수준만으로 계획됩니다"
+
+msgid "Reorder-point items plan from their demand"
+msgstr "재주문점 품목은 소요량으로 계획됩니다"
 
 msgid "Reordering"
 msgstr "재발주"
@@ -26488,6 +26748,9 @@ msgstr "대체 주문"
 
 msgid "replacement parts"
 msgstr "대체 부품"
+
+msgid "Replaces the reviewed snapshot with the current data of the Job."
+msgstr "검토된 스냅샷을 작업 지시의 현재 데이터로 바꿉니다."
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF를 교체하면 이 문서의 모든 풍선 배치가 제거됩니다. 특성 행과 해당 값은 유지되며, 새 도면에서 풍선을 다시 배치할 수 있습니다."
@@ -26571,6 +26834,12 @@ msgstr "요청 강제 삭제"
 
 msgid "Request marked paid"
 msgstr "요청이 지급 완료로 표시되었습니다"
+
+msgid "Request purchase"
+msgstr "구매 요청"
+
+msgid "Request Purchase"
+msgstr "구매 요청"
 
 msgid "Request Quote"
 msgstr "견적 요청"
@@ -26722,6 +26991,9 @@ msgstr "수리 필요"
 
 msgid "Requires staffing"
 msgstr "인력 필수"
+
+msgid "Requisitions"
+msgstr "구매요청"
 
 msgid "Reschedule from today"
 msgstr "오늘부터 일정 변경"
@@ -26969,6 +27241,9 @@ msgstr "반품 번호"
 
 msgid "Return Quantity"
 msgstr "반품 수량"
+
+msgid "Return Quantity ({unit})"
+msgstr "반품 수량 ({unit})"
 
 msgid "Return Reason"
 msgstr "반품 사유"
@@ -27222,8 +27497,23 @@ msgstr "검토"
 msgid "Review & create"
 msgstr "검토 및 생성"
 
+msgid "Review a correction"
+msgstr "정정 검토"
+
+msgid "Review again"
+msgstr "다시 검토"
+
+msgid "Review Date"
+msgstr "검토일"
+
 msgid "Review each item's changes, then confirm — releasing can't be undone."
 msgstr "각 항목의 변경 사항을 검토한 후 확인하세요 — 릴리스는 실행 취소할 수 없습니다."
+
+msgid "Review opens again when the Job is completed, to make a correction as the next version."
+msgstr "작업 지시가 완료되면 검토가 다시 열려, 다음 버전에서 수정할 수 있습니다."
+
+msgid "Review opens when the Job is completed."
+msgstr "작업 지시가 완료되면 검토가 시작됩니다."
 
 msgid "Review Status"
 msgstr "검토 상태"
@@ -27234,11 +27524,20 @@ msgstr "먼저 타임시트의 변경사항을 검토하세요"
 msgid "Review the period's balance sheet and income statement and confirm the figures look right. This is a manual sign-off — mark it done once you have reviewed them."
 msgstr "기간의 재무상태표 및 손익계산서를 검토하고 수치가 올바른지 확인합니다. 이는 수동 승인입니다 — 검토한 후 완료로 표시합니다."
 
+msgid "Review the record to make a correction as the next version."
+msgstr "기록을 검토하여 정정 사항을 다음 버전으로 만드세요."
+
 msgid "Review the suggested matches before applying. These are a best guess — confirm each is correct."
 msgstr "적용하기 전에 제안된 매칭을 검토하세요. 이는 최선의 추측입니다 — 각 항목이 올바른지 확인하세요."
 
 msgid "Review the warnings below, then post the count to apply the adjustments."
 msgstr "아래의 경고를 검토한 후 계산을 게시하여 조정을 적용하세요."
+
+msgid "Reviewed"
+msgstr "검토됨"
+
+msgid "Reviewed By"
+msgstr "검토자"
 
 msgid "Reviewer"
 msgstr "검토자"
@@ -27673,6 +27972,9 @@ msgstr "수주"
 msgid "Sales Orders"
 msgstr "수주"
 
+msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
+msgstr "수주, 작업 지시 자재, 상위 품목의 소요량은 재고를 줄이고, 재주문점은 더 많이 발주합니다."
+
 msgid "Sales Person"
 msgstr "영업 담당자"
 
@@ -27874,6 +28176,9 @@ msgstr "저장된 보기"
 
 msgid "Saved. Leave blank to keep it"
 msgstr "저장됨. 기존 값을 유지하려면 비워 두세요."
+
+msgid "Saves the record as a version that waits for confirmation."
+msgstr "확정을 기다리는 버전으로 기록을 저장합니다."
 
 #. placeholder {0}: bulkProgress.done
 #. placeholder {1}: bulkProgress.total
@@ -28204,6 +28509,9 @@ msgstr "검색 또는 생성..."
 
 msgid "Search parts..."
 msgstr "부품 검색..."
+
+msgid "Search people or skills"
+msgstr "인원 또는 역량 검색"
 
 msgid "Search processes..."
 msgstr "공정 검색..."
@@ -28699,6 +29007,9 @@ msgstr "주문 확인서 보내기"
 
 msgid "Send Reminder"
 msgstr "리마인더 보내기"
+
+msgid "Send Requisition"
+msgstr "구매요청 발송"
 
 msgid "Send RFQ to Suppliers"
 msgstr "공급업체에 RFQ 전송"
@@ -29418,6 +29729,9 @@ msgstr "짧게"
 msgid "short {0}"
 msgstr "{0} 부족"
 
+msgid "Short {shortBy}h"
+msgstr "{shortBy}시간 부족"
+
 msgid "Short Description"
 msgstr "간단 설명"
 
@@ -29453,6 +29767,9 @@ msgstr "{0}개 더 표시"
 
 msgid "Show {count} results"
 msgstr "{count}개 결과 표시"
+
+msgid "Show {hidden} more"
+msgstr "{hidden}개 더 보기"
 
 msgid "Show {label}"
 msgstr "{label} 표시"
@@ -29506,6 +29823,9 @@ msgstr "도면 표시"
 msgid "Show Durations"
 msgstr "소요 시간 표시"
 
+msgid "Show fewer"
+msgstr "간략히 보기"
+
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "BoM 탐색기 라인에 품목 ID 표시"
 
@@ -29523,6 +29843,9 @@ msgstr "월간 매출 표시"
 
 msgid "Show more"
 msgstr "더보기"
+
+msgid "Show on this document"
+msgstr "이 문서에 표시"
 
 msgid "Show one inventory number the floor and office both trust"
 msgstr "현장과 사무실이 모두 신뢰할 수 있는 하나의 재고 수치를 보여주세요"
@@ -29571,6 +29894,9 @@ msgstr "{total}개 중 {shown}개 표시, {last}까지"
 
 msgid "Showing in {parentCurrency}"
 msgstr "{parentCurrency}로 표시"
+
+msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
+msgstr "필요일이 가장 빠른 {limit}건을 표시합니다. 일부를 발주하거나 무시하면 나머지가 표시됩니다."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "처음 {limit}행을 표시하고 있습니다. 나머지를 보려면 검색하거나 필터를 적용하세요."
@@ -29640,6 +29966,9 @@ msgstr "로그인 코드"
 
 msgid "Sign-in failed. Try again."
 msgstr "로그인 실패. 다시 시도하세요."
+
+msgid "Sign-off"
+msgstr "서명 승인"
 
 msgid "Sign-off review before moving to the next step"
 msgstr "다음 단계로 넘어가기 전 서명 검토"
@@ -29803,6 +30132,9 @@ msgstr "솔루션 엔지니어"
 
 msgid "Some balances have no Carbon account"
 msgstr "일부 잔액에는 Carbon 계정이 없습니다"
+
+msgid "Some days off"
+msgstr "일부 휴무"
 
 msgid "Some inputs have another unit and are left out"
 msgstr "일부 입력은 다른 단위를 가지며 제외됩니다"
@@ -30128,6 +30460,9 @@ msgstr "상태"
 
 msgid "Station"
 msgstr "역"
+
+msgid "Stations"
+msgstr "스테이션"
 
 #. placeholder {0}: lotEntities.length
 #. placeholder {1}: Math.max(0, lotEntities.length - inspected)
@@ -30684,8 +31019,15 @@ msgstr "요약"
 msgid "Sunday"
 msgstr "일요일"
 
+msgid "Superseded"
+msgstr "대체됨"
+
 msgid "Superseded By"
 msgstr "대체 품목"
+
+#. placeholder {0}: supersededBy.version
+msgid "Superseded by version {0} on {supersededOn}"
+msgstr "{supersededOn}에 버전 {0}(으)로 대체됨"
 
 msgid "Supersedes"
 msgstr "대체 대상"
@@ -30983,8 +31325,8 @@ msgstr "공급 / 소요량"
 msgid "Supply & Demand"
 msgstr "공급 & 소요량"
 
-msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}."
-msgstr "공급 및 소요량 차트({weeks}주): 예상 재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다."
+msgid "Supply and demand chart over {weeks} weeks: projected on hand starts at {start}, ends at {end}, lowest {lowest}; {free} available to promise this week."
+msgstr "{weeks}주 공급·소요량 차트: 예상 현재고는 {start}에서 시작해 {end}에서 끝나며, 최저 {lowest}입니다. 이번 주 가용 약속량은 {free}입니다."
 
 msgid "Supply and demand chart: no data."
 msgstr "공급 및 소요량 차트: 데이터가 없습니다."
@@ -31877,6 +32219,9 @@ msgstr "계약자의 예상 주간 가용 시간(참고용)입니다. 스케줄�
 msgid "The corrected expiration for this lot/serial; existing on-hand stock is re-evaluated against shelf-life policy after the change."
 msgstr "이 로트/일련번호의 수정된 유효기한으로, 변경 후 기존 보유 재고가 유통기한 정책에 따라 재평가됩니다."
 
+msgid "The correction becomes the next version. The confirmed version stays as it is."
+msgstr "정정 사항이 다음 버전이 됩니다. 확정된 버전은 그대로 유지됩니다."
+
 msgid "The cost class of a project hour, such as Engineer II, with an effective-dated cost rate per hour that prices the time when it posts."
 msgstr "프로젝트 시간의 원가 등급(예: Engineer II)으로, 기록될 때 시간에 가격을 책정하는 유효 날짜 원가 시간당 요율이 있습니다."
 
@@ -32259,6 +32604,10 @@ msgstr "해당 목록의 항목에는 가져올 필드가 없습니다."
 msgid "The items in that list have no reading as text."
 msgstr "해당 목록의 항목은 텍스트로 읽을 수 없습니다."
 
+#. placeholder {0}: changedSince.version
+msgid "The Job changed after version {0} was confirmed"
+msgstr "버전 {0}이(가) 확정된 이후 작업 지시가 변경되었습니다"
+
 msgid "The job closes without work. A job with time entries or issued parts cannot be cancelled."
 msgstr "작업 지시가 시간 항목 없이 마감됩니다. 시간 항목이나 부품 지급이 있는 작업 지시는 취소될 수 없습니다."
 
@@ -32615,6 +32964,9 @@ msgstr "계획 조치가 할당되는 사람입니다: 해당 사업장의 품�
 
 msgid "The planned invoices of a contract, cut from its lines by the billing frequency, alignment, and timing; while the contract is a draft you can change, add, and delete invoices, as long as each line still bills its full amount."
 msgstr "계약의 계획된 송장으로, 청구 빈도, 정렬 및 타이밍에 따라 라인에서 분할됩니다. 계약이 초안인 동안 각 라인이 전체 금액을 청구하는 한, 송장을 변경, 추가, 삭제할 수 있습니다."
+
+msgid "The planning data could not be loaded"
+msgstr "계획 데이터를 불러올 수 없습니다."
 
 msgid "The planning group has no open purchase order or job for this item."
 msgstr "계획 그룹에는 이 품목에 대한 미결 발주서 또는 작업 지시가 없습니다."
@@ -33358,6 +33710,9 @@ msgstr "이 부서는 {locationName}에 작업장이 없습니다. 다른 부서
 msgid "This department has no work centers at this location. Pick another department or location."
 msgstr "이 부서는 이 사업장에 작업장이 없습니다. 다른 부서 또는 사업장을 선택하세요."
 
+msgid "This document cannot print this layout."
+msgstr "이 문서는 이 레이아웃을 인쇄할 수 없습니다."
+
 msgid "This download link has expired. Ask for a new one."
 msgstr "이 다운로드 링크는 만료되었습니다. 새 링크를 요청하세요."
 
@@ -33699,6 +34054,9 @@ msgstr "이 버전을 열 수 없습니다."
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "이 버전은 초안입니다. 게시하면 활성 상태가 되고 현재 활성 버전은 보관됩니다."
 
+msgid "This version is kept for history. It is not the valid record."
+msgstr "이 버전은 이력 보관용입니다. 유효한 레코드가 아닙니다."
+
 msgid "This version is published"
 msgstr "이 버전은 게시됨입니다."
 
@@ -33972,6 +34330,9 @@ msgstr "→ {0}"
 msgid "To {sentTo} on {sentDate}"
 msgstr "{sentDate}에 {sentTo}로"
 
+msgid "To assign"
+msgstr "할당 대기"
+
 msgid "To date"
 msgstr "종료일"
 
@@ -34040,9 +34401,6 @@ msgstr "전환"
 
 msgid "Toggle break active"
 msgstr "휴식 활성 전환"
-
-msgid "Toggle column"
-msgstr "열 전환"
 
 msgid "Toggle dark/light mode"
 msgstr "다크/라이트 모드 전환"
@@ -34643,6 +35001,9 @@ msgstr "미적용 현금은 이 문서의 선수금으로 보유됩니다."
 msgid "Unapproved Supplier"
 msgstr "미승인 공급업체"
 
+msgid "Unassign"
+msgstr "할당 해제"
+
 msgid "Unassign rule"
 msgstr "규칙 할당 해제"
 
@@ -34708,6 +35069,9 @@ msgstr "남은 개월이 부과할 이자를 제외한, 아직 올 할인되지 
 
 msgid "Undo"
 msgstr "실행 취소"
+
+msgid "Undone"
+msgstr "미완료"
 
 msgid "Unfirm"
 msgstr "확정 해제"
@@ -34829,8 +35193,8 @@ msgstr "공정작업에서 사유와 함께 회복 불가로 보고된 수량으
 msgid "Units that failed a sample stay Rejected. Every other unit, including units never sampled, is ready for putaway."
 msgstr "샘플에서 불합격한 단위는 반려 상태로 유지됩니다. 샘플링되지 않은 단위를 포함한 나머지는 모두 적치할 수 있습니다."
 
-msgid "Units this customer owns show here once registered."
-msgstr "이 고객이 보유한 개(단위)는 등록되면 여기에 표시됩니다."
+msgid "Units this customer bought or rents show here."
+msgstr "이 고객이 구매하거나 임대 중인 개 단위 자산이 여기에 표시됩니다."
 
 msgid "Units with an open issue are now on hold"
 msgstr "이제 미결 이슈가 있는 유닛은 보류됩니다"
@@ -34928,6 +35292,9 @@ msgstr "{0} 피킹 취소"
 #. placeholder {0}: view.name
 msgid "Unpin {0}"
 msgstr "{0} 고정 해제"
+
+msgid "Unpin {label}"
+msgstr "{label} 고정 해제"
 
 msgid "Unposted Documents"
 msgstr "미전기 문서"
@@ -35558,6 +35925,9 @@ msgstr "버전 {0}"
 msgid "Version {0} is published now and will be replaced."
 msgstr "버전 {0}이 지금 게시되었으며 교체될 예정입니다."
 
+msgid "Version {version} confirmed"
+msgstr "버전 {version} 확정됨"
+
 msgid "Version published"
 msgstr "버전이 게시되었습니다"
 
@@ -35765,6 +36135,9 @@ msgstr "입고 보기"
 
 msgid "View Receivables"
 msgstr "매출채권 보기"
+
+msgid "View Rental Agreement"
+msgstr "임대 계약 보기"
 
 msgid "View replacement purchase order"
 msgstr "대체 발주서 보기"
@@ -36084,8 +36457,8 @@ msgstr "주는 일요일에 시작합니다. 1주차는 1월 1일이 속한 주�
 msgid "Weighted Average"
 msgstr "가중평균"
 
-msgid "Weighted average cost over last year calculated when the invoice is posted"
-msgstr "송장이 전기될 때 계산되는 지난 1년 가중평균 원가"
+msgid "Weighted average purchase cost over the last year. Purchasing settings decide when it updates."
+msgstr "지난 1년간의 가중 평균 구매 원가입니다. 업데이트 시점은 구매 설정에서 정합니다."
 
 msgid "Weighted-average discount rate"
 msgstr "가중 평균 할인율"
@@ -36387,6 +36760,9 @@ msgstr "입고 사업장이 재고가 도착할 것으로 예상할 때; 목적�
 msgid "When the rental starts, and whether it has an end."
 msgstr "렌탈이 시작할 때와 종료가 있는지 여부입니다."
 
+msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
+msgstr "작업자의 타이머가 실행 중인 동안 현장 앱을 사용하지 않으면, 작업자가 아직 작업 중인지 묻습니다. 1분 안에 응답이 없으면 셋업 시간과 노무 시간은 마지막으로 입력된 시점에서 멈춥니다. 앱을 닫았다면 시간은 몇 분 뒤에 멈춥니다."
+
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "공급업체가 납품을 약속한 시점으로, 계획에서는 이 날짜를 입고 재고 도착 예측에 사용합니다."
 
@@ -36678,6 +37054,9 @@ msgstr "이 라인이 거절되는 이유로, 인쇄용 견적서에 표시되�
 msgid "Why this restore failed"
 msgstr "이 복원이 실패한 이유"
 
+msgid "Why won't this be ordered? The requester sees this."
+msgstr "왜 발주되지 않나요? 요청자에게 이 내용이 표시됩니다."
+
 msgid "Will remain as a comment line"
 msgstr "댓글 라인으로 유지됩니다"
 
@@ -36821,9 +37200,6 @@ msgstr "워크플로우 실행"
 
 msgid "Workflows"
 msgstr "워크플로우"
-
-msgid "working at {elsewhereStationNames}"
-msgstr "{elsewhereStationNames}에서 작업 중"
 
 msgid "Working sessions on configuration and data"
 msgstr "설정 및 데이터에 대한 작업 세션"
@@ -36974,6 +37350,9 @@ msgstr "PDF에서 추출된 라인 중 {0}개가 재고 품목에 매핑되지 �
 
 msgid "You haven't created any contacts yet."
 msgstr "아직 담당자를 생성하지 않았습니다."
+
+msgid "You haven't requested anything yet"
+msgstr "아직 요청한 항목이 없습니다"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "단위를 장부에 보관하고 감가상각합니다. 임차료는 발생할 때 매출입니다."

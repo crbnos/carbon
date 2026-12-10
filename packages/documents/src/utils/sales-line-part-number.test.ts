@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { describe, expect, it } from "vitest";
+import { getSalesOrderLinePartNumber, PART_NUMBER_DISPLAYS } from "./index";
 import { getLineDescription as getQuoteLineDescription } from "./quote";
 import { getLineDescription as getInvoiceLineDescription } from "./sales-invoice";
 import {
@@ -62,6 +63,46 @@ describe("sales order line part numbers", () => {
     );
     expect(details).toBe("Bracket");
     expect(details).not.toContain("C-10");
+  });
+});
+
+describe("sales order screen part numbers", () => {
+  it.each(PART_NUMBER_DISPLAYS)(
+    "show what the order PDF prints for %s",
+    (partNumberDisplay) => {
+      const line = orderLine({
+        customerPartId: "C-100",
+        customerPartRevision: "3",
+        partNumberDisplay
+      });
+      expect(getSalesOrderLinePartNumber(line)).toBe(
+        getOrderLineDescription(line)
+      );
+    }
+  );
+
+  it("show the customer's number first when the line chose it", () => {
+    expect(
+      getSalesOrderLinePartNumber(
+        orderLine({
+          customerPartId: "C-100",
+          customerPartRevision: "3",
+          partNumberDisplay: "Theirs First"
+        })
+      )
+    ).toBe("C-100 Rev 3 (P000123.B)");
+  });
+
+  it("show our part number alone when the customer has none", () => {
+    expect(
+      getSalesOrderLinePartNumber(
+        orderLine({
+          customerPartId: null,
+          customerPartIdFromCustomer: null,
+          partNumberDisplay: "Theirs Only"
+        })
+      )
+    ).toBe("P000123.B");
   });
 });
 

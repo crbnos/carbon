@@ -1021,7 +1021,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     mpn: { kind: "primitive", of: "string" },
     revisionStatus: { kind: "primitive", of: "string" },
     changeOrderId: { kind: "primitive", of: "string" },
-    taxable: { kind: "primitive", of: "boolean" }
+    taxable: { kind: "primitive", of: "boolean" },
+    looseKit: { kind: "primitive", of: "boolean" }
   },
   job: {
     id: { kind: "primitive", of: "string" },
@@ -1068,7 +1069,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     consumeToProject: { kind: "primitive", of: "boolean" },
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
-    customerContractLineId: { kind: "primitive", of: "string" }
+    customerContractLineId: { kind: "primitive", of: "string" },
+    createdByMrp: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },

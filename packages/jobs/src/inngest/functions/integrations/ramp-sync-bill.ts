@@ -12,13 +12,13 @@ import {
 import { round } from "@carbon/database/precision";
 import {
   codeSelections,
-  confirmSyncs,
   type RampBill,
   type RampClient,
   resolveRampSupplier
 } from "@carbon/ee/ramp.server";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
+import { stripSpecialCharacters } from "@carbon/utils/string";
 import {
   isPostedRampBill,
   type RampBillLine,
@@ -27,10 +27,13 @@ import {
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
   finishedRampBillPayment,
+  groupRampBillsByPayment,
   loadRampBillPaymentPageState,
   type RampBillPaymentDependencies,
   type RampCardPaymentAccount,
+  type RampPaidBill,
   rampBillPaymentRoute,
+  syncRampBatchPayment,
   syncRampBillPayment,
   syncRampRequestPayment
 } from "./ramp-sync-payment";
@@ -39,6 +42,7 @@ import {
   isRampInboundFamilyEnabled
 } from "./ramp-sync-policy";
 import {
+  confirmRampSyncs,
   documentTypeForFile,
   type FailItem,
   type FamilyResult,
@@ -51,7 +55,6 @@ import {
   recordRampSyncFailures,
   resolveRampSyncOperations,
   type SyncItem,
-  stripSpecialCharacters,
   verifyCostCenters,
   verifyProjects
 } from "./ramp-sync-shared";
@@ -506,7 +509,7 @@ export async function syncRampBills(
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled("bills", metadata)) return result;
 
@@ -545,23 +548,11 @@ export async function syncRampBills(
     recordRampFamilyError(result, familyError);
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "BILL_SYNC",
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp bill sync confirm failed", {
-      companyId,
-      syncType: "BILL_SYNC",
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "BILL_SYNC",
+    successful,
+    failed
+  });
 
   result.created = successful.length - reconfirmed;
   result.reconfirmed = reconfirmed;
@@ -621,7 +612,7 @@ export async function syncRampBillPayments(
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<RampBillPaymentsResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   // Bill payments ride the same gate as bills (no separate flag). With them
   // off, a card-paid bill's transaction is booked as a charge.
@@ -634,8 +625,14 @@ export async function syncRampBillPayments(
     metadata.cardLiabilityAccountId
   );
 
+  // `successful`/`failed` are keyed by the Ramp payment, as the Sync Activity
+  // ledger is. Ramp's BILL_PAYMENT_SYNC is keyed by the BILL (a batch payment
+  // is one payment id shared by many bills), so each outcome is also fanned
+  // out to every bill it settles for the confirm.
   const successful: SyncItem[] = [];
   const failed: FailItem[] = [];
+  const confirmSuccessful: SyncItem[] = [];
+  const confirmFailed: FailItem[] = [];
   let reconfirmed = 0;
   const unconfigured = new Set<"bank" | "card">();
   const requestWarnings: FailItem[] = [];
@@ -655,45 +652,24 @@ export async function syncRampBillPayments(
   };
 
   try {
+    // Drain first: one Ramp payment can pay bills on different pages.
+    const pending: RampBill[] = [];
     for await (const page of ramp.listBills({
       sync_ready: true,
-      // TODO(task-1): confirm the BILL_SYNCED sync_status string.
       sync_status: "BILL_SYNCED"
     })) {
-      const bills = (page as RampBill[]).filter((bill) =>
-        isRampEntityInScope(entityId, bill.entity_id)
-      );
-      const paid = bills.filter(
-        (bill) => bill.status === BILL_PAID_STATUS && bill.payment
-      );
-      const [requests, pageState] = await Promise.all([
-        findBillPaymentRequests(ctx, paid),
-        loadRampBillPaymentPageState(ctx.db, ctx.companyId, {
-          billIds: paid.map((bill) => bill.id),
-          paymentIds: paid.flatMap((bill) =>
-            bill.payment?.id ? [bill.payment.id] : []
-          )
-        })
-      ]);
-      // The page's bills were all looked up above, so a miss means unmapped.
-      const deps: RampBillPaymentDependencies = {
-        ...baseDeps,
-        getMappedInvoiceId: async (billRemoteId) =>
-          pageState.invoiceIds.get(billRemoteId) ?? null
-      };
-      for (const bill of bills) {
-        if (rampBillPaymentRoute(bill.payment?.payment_method) === "card") {
+      for (const bill of page as RampBill[]) {
+        if (!isRampEntityInScope(entityId, bill.entity_id)) continue;
+        const route = rampBillPaymentRoute(bill.payment?.payment_method);
+        if (route === "card") {
           for (const id of bill.payment?.details?.transaction_ids ?? []) {
             cardTransactionIds.add(id);
           }
         }
         // TODO(task-1): confirm bill.status vs payment.status for PAID.
-        if (bill.status !== BILL_PAID_STATUS) continue;
-        const payment = bill.payment;
-        if (!payment) continue;
+        if (bill.status !== BILL_PAID_STATUS || !bill.payment) continue;
         // A rail whose account the integration does not name is left for a
         // later run, as before: neither confirmed nor failed to Ramp.
-        const route = rampBillPaymentRoute(payment.payment_method);
         if (
           (route === "bank" && !metadata.statementBankAccountId) ||
           (route === "card" && !metadata.cardLiabilityAccountId)
@@ -701,39 +677,78 @@ export async function syncRampBillPayments(
           unconfigured.add(route);
           continue;
         }
+        pending.push(bill);
+      }
+    }
 
+    const [requests, state] = await Promise.all([
+      findBillPaymentRequests(ctx, pending),
+      loadRampBillPaymentPageState(ctx.db, ctx.companyId, {
+        billIds: pending.map((bill) => bill.id),
+        paymentIds: pending.flatMap((bill) =>
+          bill.payment?.id ? [bill.payment.id] : []
+        )
+      })
+    ]);
+    // Every pending bill was looked up above, so a miss means unmapped.
+    const deps: RampBillPaymentDependencies = {
+      ...baseDeps,
+      getMappedInvoiceId: async (billRemoteId) =>
+        state.invoiceIds.get(billRemoteId) ?? null
+    };
+    const groups = groupRampBillsByPayment(
+      pending.map((bill) => ({
+        bill,
         // A bill made from a payment request pays that request; bills
         // pushed before requests existed keep their invoice mapping.
-        const request = bill.remote_id
-          ? requests.get(bill.remote_id)
-          : undefined;
-        // Already in Carbon: confirm again without staging or posting.
-        const finished = finishedRampBillPayment(deps, {
+        request: bill.remote_id ? requests.get(bill.remote_id) : undefined
+      }))
+    );
+
+    for (const group of groups) {
+      const [{ bill, request }] = group as [RampPaidBill];
+      const perBill = <T extends { id: string }>(item: T) =>
+        group.map((member) => ({ ...item, id: member.bill.id }));
+      const payment = bill.payment!;
+      // Already in Carbon: confirm again without staging or posting. A batch
+      // always re-checks that its payment settles every bill.
+      const finished =
+        group.length === 1 &&
+        finishedRampBillPayment(deps, {
           paymentRampId: payment.id,
           postedPaymentId: payment.id
-            ? pageState.postedPaymentIds.get(payment.id)
+            ? state.postedPaymentIds.get(payment.id)
             : undefined,
-          invoiceId: pageState.invoiceIds.get(bill.id),
+          invoiceId: state.invoiceIds.get(bill.id),
           request
         });
-        if (finished) {
-          successful.push(finished);
-          reconfirmed += 1;
-          continue;
-        }
-        const outcome = request
-          ? await syncRampRequestPayment(deps, bill, payment, request)
-          : await syncRampBillPayment(deps, bill, payment);
-        const warning = (outcome as { warning?: FailItem }).warning;
-        if (warning) requestWarnings.push(warning);
-        if ("ok" in outcome) {
-          successful.push(outcome.ok);
-        } else if ("skip" in outcome) {
-          successful.push(outcome.skip);
-          reconfirmed += 1;
-        } else {
-          failed.push(outcome.fail);
-        }
+      if (finished) {
+        successful.push(finished);
+        confirmSuccessful.push(...perBill(finished));
+        reconfirmed += 1;
+        continue;
+      }
+
+      const outcome =
+        group.length > 1
+          ? await syncRampBatchPayment(deps, group)
+          : request
+            ? await syncRampRequestPayment(deps, bill, payment, request)
+            : await syncRampBillPayment(deps, bill, payment);
+      const { warning, warnings } = outcome as {
+        warning?: FailItem;
+        warnings?: FailItem[];
+      };
+      if (warning) requestWarnings.push(warning);
+      if (warnings) requestWarnings.push(...warnings);
+      if ("ok" in outcome || "skip" in outcome) {
+        const item = "ok" in outcome ? outcome.ok : outcome.skip;
+        if ("skip" in outcome) reconfirmed += 1;
+        successful.push(item);
+        confirmSuccessful.push(...perBill(item));
+      } else {
+        failed.push(outcome.fail);
+        confirmFailed.push(...perBill(outcome.fail));
       }
     }
   } catch (familyError) {
@@ -753,23 +768,11 @@ export async function syncRampBillPayments(
     );
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "BILL_PAYMENT_SYNC",
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp bill payment sync confirm failed", {
-      companyId,
-      syncType: "BILL_PAYMENT_SYNC",
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "BILL_PAYMENT_SYNC",
+    successful: confirmSuccessful,
+    failed: confirmFailed
+  });
 
   result.created = successful.length - reconfirmed;
   result.reconfirmed = reconfirmed;

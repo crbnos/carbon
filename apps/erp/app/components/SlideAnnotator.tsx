@@ -252,7 +252,7 @@ export function SlideAnnotator({
                         aria-label={`Color ${color}`}
                         onClick={() => updateSelected({ color })}
                         className={cn(
-                          "size-6 rounded-full border-2 transition-transform active:scale-[0.9]",
+                          "size-6 rounded-full border-2 transition-transform active:scale-[0.96]",
                           (selected.color ?? PIN_COLORS[0]) === color
                             ? "border-foreground"
                             : "border-transparent"

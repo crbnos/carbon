@@ -12,6 +12,7 @@ import {
 } from "@carbon/ee/accounting";
 import {
   buildRampIdempotencyKey,
+  confirmSyncs,
   parseVerifiedRampMinorAmount,
   type RampIntegrationMetadata,
   rampMinorAmountToMajor,
@@ -80,6 +81,7 @@ export async function recordRampSyncFailures(
     entityType: string;
     direction: SyncOperationDirection;
     failures: FailItem[];
+    errorCode?: string;
   }
 ): Promise<void> {
   for (const failure of args.failures) {
@@ -94,7 +96,7 @@ export async function recordRampSyncFailures(
         direction: args.direction,
         trigger: ctx.trigger,
         status: "Warning",
-        errorCode: "RAMP_SYNC_FAILED",
+        errorCode: args.errorCode ?? "RAMP_SYNC_FAILED",
         errorMessage: failure.message,
         idempotencyKey: buildRampIdempotencyKey({
           companyId: ctx.companyId,
@@ -170,6 +172,63 @@ export async function resolveRampSyncOperations(
       companyId: ctx.companyId,
       entityType: args.entityType,
       error: resolveError
+    });
+  }
+}
+
+/** Sync Activity entity type for a family's confirm, keyed by Ramp sync type. */
+export const RAMP_SYNC_CONFIRM_ENTITY = "syncConfirm";
+
+/**
+ * Report a family's outcomes to Ramp (`POST /accounting/syncs`) and keep one
+ * Sync Activity row per sync type in step with the result. A rejected confirm
+ * leaves every item unsynced in Ramp even though Carbon recorded it, and used
+ * to surface only in the logs and the run output (`confirmError`), so a clean
+ * Sync Activity tab proved nothing. Now a rejected or partly rejected confirm
+ * records a Warning, and the next clean confirm clears it. Never throws.
+ */
+export async function confirmRampSyncs(
+  ctx: RampSyncContext,
+  result: FamilyResult,
+  args: { syncType: string; successful: SyncItem[]; failed: FailItem[] }
+): Promise<void> {
+  const ledger = {
+    entityType: RAMP_SYNC_CONFIRM_ENTITY,
+    direction: "pull-from-accounting" as const
+  };
+  let problem: { errorCode: string; message: string } | null = null;
+  try {
+    const { missing } = await confirmSyncs(ctx.client, ctx.companyId, args);
+    if (missing.length > 0) {
+      problem = {
+        errorCode: "RAMP_CONFIRM_PARTIAL",
+        message: `Ramp could not find ${missing.length} of the records Carbon confirmed, so they stay unsynced in Ramp: ${missing.join(", ")}`
+      };
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error("Ramp sync confirm failed", {
+      companyId: ctx.companyId,
+      syncType: args.syncType,
+      error
+    });
+    result.confirmError = message;
+    problem = {
+      errorCode: "RAMP_CONFIRM_FAILED",
+      message: `Ramp rejected the confirmation, so every record in it stays unsynced in Ramp: ${message}`
+    };
+  }
+
+  if (problem) {
+    await recordRampSyncFailures(ctx, {
+      ...ledger,
+      errorCode: problem.errorCode,
+      failures: [{ id: args.syncType, message: problem.message }]
+    });
+  } else {
+    await resolveRampSyncOperations(ctx, {
+      ...ledger,
+      entityIds: [args.syncType]
     });
   }
 }
@@ -340,11 +399,4 @@ export function documentTypeForFile(
     return "Image";
   }
   return "Other";
-}
-
-/**
- * Mirror of ~/utils/string stripSpecialCharacters (app-only, not importable).
- */
-export function stripSpecialCharacters(input: string): string {
-  return input.replace(/[^a-zA-Z0-9/!_\-.*'() &$@=;:+,?]/g, "");
 }

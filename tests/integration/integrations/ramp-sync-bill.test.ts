@@ -379,6 +379,36 @@ describe("Ramp bill staging (Postgres)", () => {
     expect(await bill.invoices()).toEqual([{ id, status: "Open" }]);
   });
 
+  test("resumes a bill Carbon pushed without a supplier reference, which Ramp names by Carbon's invoice number", async ({
+    db,
+    client
+  }) => {
+    const bill = await createBill(db, client);
+    const staged = await stageOrResumeRampBill(bill.db, bill.args);
+    const invoice = await seed(bill, (trx) =>
+      trx
+        .updateTable("purchaseInvoice")
+        .set({ supplierReference: null })
+        .where("companyId", "=", bill.companyId)
+        .where("id", "=", staged.invoiceRowId)
+        .returning("invoiceId")
+        .executeTakeFirstOrThrow()
+    );
+
+    const resumed = await stageOrResumeRampBill(bill.db, {
+      ...bill.args,
+      supplierReference: invoice.invoiceId
+    });
+
+    expect(resumed.invoiceRowId).toBe(staged.invoiceRowId);
+    await expect(
+      stageOrResumeRampBill(bill.db, {
+        ...bill.args,
+        supplierReference: "Another invoice"
+      })
+    ).rejects.toThrow("identity or currency does not match");
+  });
+
   test("does not adopt an unrelated Draft just because it references the same PO", async ({
     db,
     client

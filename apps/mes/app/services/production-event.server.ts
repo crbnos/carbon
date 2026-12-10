@@ -12,8 +12,10 @@ import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { endOperatorIdleTime } from "@carbon/database/idle-time";
 import { validationError, validator } from "@carbon/form";
 import {
+  autoStartOperationTimer,
   endOperationTimer,
   startOperationTimer,
   type TimerDeps,
@@ -35,6 +37,90 @@ export type ProductionEventDeps = {
   /** Numbers a unit on its first touch (`assignSerialNumberOnFirstTouch`). */
   numberUnit: typeof assignSerialNumberOnFirstTouch;
 };
+
+function timerDeps(
+  deps: ProductionEventDeps,
+  { companyId, userId }: { companyId: string; userId: string }
+): TimerDeps {
+  return {
+    ...deps,
+    postEnded: (ids) =>
+      postEndedProductionEvents(deps.client, { companyId, userId, ids })
+  };
+}
+
+/**
+ * The first open of an operation starts the operator's timer
+ * (`autoStartOperationTimer`). Quiet when nothing starts, or a Start check
+ * refuses: the operator can still press Start and see why.
+ */
+export async function autoStartTimerAction(
+  deps: ProductionEventDeps,
+  {
+    request,
+    companyId,
+    userId,
+    jobOperationId
+  }: {
+    request: Request;
+    companyId: string;
+    userId: string;
+    jobOperationId: string;
+  }
+) {
+  const started = await autoStartOperationTimer(
+    timerDeps(deps, { companyId, userId }),
+    { companyId, employeeId: userId, jobOperationId }
+  );
+  if (!started.ok || !started.started) return data({ started: false });
+  return data(
+    { started: true },
+    await flash(
+      request,
+      success(`Started ${started.type.toLowerCase()} automatically`)
+    )
+  );
+}
+
+/**
+ * The operator did not answer "Are you still working?", or said no
+ * (`IdleTimerCheck`): end their own Setup and Labor time when they were last
+ * seen (`endOperatorIdleTime`). The screen sends nothing to trust: the time
+ * comes from the server's own record of their activity. Repeating it ends
+ * nothing more.
+ */
+export async function idleStopTimerAction(
+  deps: Pick<ProductionEventDeps, "client" | "db">,
+  {
+    request,
+    companyId,
+    userId
+  }: { request: Request; companyId: string; userId: string }
+) {
+  let ended: { id: string }[];
+  try {
+    ended = await endOperatorIdleTime(deps.db(), {
+      companyId,
+      employeeId: userId
+    });
+  } catch (cause) {
+    return data(
+      { ended: 0 },
+      await flash(request, error(cause, "Failed to stop your timer"))
+    );
+  }
+  if (ended.length === 0) return data({ ended: 0 });
+  // Batch time posts when the batch completes: this skips it.
+  await postEndedProductionEvents(deps.client, {
+    companyId,
+    userId,
+    ids: ended.map((e) => e.id)
+  });
+  return data(
+    { ended: ended.length },
+    await flash(request, success("Your timer was stopped while you were away"))
+  );
+}
 
 export async function productionEventAction(
   deps: ProductionEventDeps,
@@ -73,11 +159,7 @@ export async function productionEventAction(
   // event on the work center, from any operator or the sensor, in the same
   // transaction as the write it belongs to: the new event on a Start, the
   // end of this event on an End. Every event it ended is posted.
-  const timer: TimerDeps = {
-    ...deps,
-    postEnded: (ids) =>
-      postEndedProductionEvents(deps.client, { companyId, userId, ids })
-  };
+  const timer = timerDeps(deps, { companyId, userId });
 
   if (productionAction === "Start") {
     const started = await startOperationTimer(timer, {

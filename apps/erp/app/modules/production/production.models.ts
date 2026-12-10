@@ -98,6 +98,8 @@ export const planningActionType = [
   "Cancel",
   "Increase",
   "Decrease",
+  // an overdue open order that is still required: reviewed on the order
+  "Overdue",
   "Release",
   // Projects Phase 2b: move stock between owners (common and project stock).
   "Transfer",
@@ -1988,6 +1990,32 @@ export const peopleAssignmentValidator = z.object({
   hours: zfd.numeric(z.number().gt(0).max(24).optional())
 });
 
+/**
+ * Rows an unassign removed, sent back verbatim to undo it. Same ids, so a
+ * retried undo is a no-op rather than a duplicate.
+ */
+export const peopleRestoreValidator = z.object({
+  rows: zfd.json(
+    z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          workCenterId: z.string().min(1),
+          employeeId: z.string().min(1),
+          locationId: z.string().min(1),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          shiftId: z.string().min(1).nullable(),
+          hours: z.coerce.number().gt(0).max(24).nullable(),
+          note: z.string().nullable(),
+          overtimeHours: z.coerce.number().min(0).max(24)
+        })
+      )
+      .min(1)
+      // a week at one station, with room for split shifts
+      .max(62)
+  )
+});
+
 export const peopleAbsenceValidator = z.object({
   id: zfd.text(z.string().optional()),
   employeeId: z.string().min(1, { message: "Employee is required" }),
@@ -2266,3 +2294,44 @@ export const timeTypes = ["Setup", "Labor", "Machine"] as const;
 
 /** The most runs the time analysis plots: the latest ones. */
 export const timeAnalysisRunLimit = 2000;
+
+/** A Closed job cannot be reopened, so its record must stay reviewable too. */
+export const PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES = [
+  "Completed",
+  "Closed"
+] as const;
+
+export function isProductionRecordReviewable(
+  status: string | null | undefined
+): boolean {
+  return PRODUCTION_RECORD_REVIEWABLE_JOB_STATUSES.some(
+    (reviewable) => reviewable === status
+  );
+}
+
+export const productionRecordActionValidator = z
+  .discriminatedUnion("intent", [
+    z.object({
+      intent: z.literal("review"),
+      requiresReason: zfd.text(z.enum(["true", "false"]).optional()),
+      correctionReason: zfd.text(z.string().trim().max(2000).optional())
+    }),
+    z.object({
+      intent: z.literal("confirm"),
+      recordId: z.string().min(1),
+      snapshotHash: z.string().min(1)
+    })
+  ])
+  .superRefine((data, ctx) => {
+    if (
+      data.intent === "review" &&
+      data.requiresReason === "true" &&
+      !data.correctionReason
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A correction needs a reason.",
+        path: ["correctionReason"]
+      });
+    }
+  });

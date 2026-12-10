@@ -58,8 +58,10 @@ import {
   LuCircleStop,
   LuClipboardList,
   LuClock,
+  LuFileCheck,
   LuFolderKanban,
   LuList,
+  LuListChecks,
   LuLoaderCircle,
   LuQrCode,
   LuSettings,
@@ -141,6 +143,8 @@ const JobHeader = () => {
         return t`Production Events`;
       case "quantities":
         return t`Production Quantities`;
+      case "record":
+        return t`Production Record`;
       default:
         return t`Job`;
     }
@@ -170,6 +174,7 @@ const JobHeader = () => {
     job: Job;
     receiptHolds: JobReceiptSnapshot["holds"];
     projectCharge?: JobProjectCharge | null;
+    pickingLists?: { id: string; pickingListId: string }[];
     unbatchedBatchableOperations?: number;
   }>(path.to.job(jobId));
   const projectCharge = routeData?.projectCharge;
@@ -212,6 +217,8 @@ const JobHeader = () => {
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
       return "quantities";
+    if (location.pathname.includes(path.to.jobProductionRecord(jobId)))
+      return "record";
     if (location.pathname.includes(path.to.jobDag(jobId))) return "dag";
     return "details";
   };
@@ -462,6 +469,15 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
+                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                    routeData?.pickingLists?.map((list) => (
+                      <DropdownMenuItem asChild key={list.id}>
+                        <Link to={path.to.pickingList(list.id)}>
+                          <DropdownMenuIcon icon={<LuListChecks />} />
+                          <Trans>Pick List</Trans> {list.pickingListId}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
                   {documentEdit.canEdit && (
                     <EditDocumentMenuItem onSelect={documentEdit.openEditor} />
                   )}
@@ -489,12 +505,14 @@ const JobHeader = () => {
                       </DropdownMenuRadioItem>
                     ))}
                     <DropdownMenuSeparator />
-                    {["events", "quantities", "step-records"].map((i) => (
-                      <DropdownMenuRadioItem value={i} key={i}>
-                        <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
-                        {getExplorerLabel(i)}
-                      </DropdownMenuRadioItem>
-                    ))}
+                    {["events", "quantities", "step-records", "record"].map(
+                      (i) => (
+                        <DropdownMenuRadioItem value={i} key={i}>
+                          <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
+                          {getExplorerLabel(i)}
+                        </DropdownMenuRadioItem>
+                      )
+                    )}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -699,6 +717,8 @@ function getExplorerMenuIcon(type: string) {
       return <LuClock />;
     case "quantities":
       return <LuSquareSigma />;
+    case "record":
+      return <LuFileCheck />;
     default:
       return <LuCirclePlay />;
   }
@@ -718,6 +738,8 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobProductionEvents(jobId);
     case "quantities":
       return path.to.jobProductionQuantities(jobId);
+    case "record":
+      return path.to.jobProductionRecord(jobId);
     default:
       return path.to.jobDetails(jobId);
   }

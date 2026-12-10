@@ -128,7 +128,8 @@ export type DeriveChangeActionsInput = {
   /** all planning periods, chronological (for mapping a date to a period) */
   periods: { id: string; startDate: string }[];
   /**
-   * The reorder policy's terminal stock target (safety stock / reorder point).
+   * The reorder policy's terminal stock target (safety stock, reorder point,
+   * or for Maximum Quantity the maximum).
    * The floor is needed now, so it is claimed first: from on-hand, then the
    * earliest orders. An order holding part of it is never Cancelled, Decreased
    * or Deferred. The floor has no date of its own and never Expedites an order
@@ -311,6 +312,10 @@ export function firstNeedPeriodByOrder(
  *                                          the due date and needed the first
  *                                          need's week start, each no earlier
  *                                          than today
+ *   overdue, still required, no action above → Overdue: the planner chases
+ *                                          it on the order; never applied. An
+ *                                          unreleased document keeps its
+ *                                          Release instead
  *   leftover quantity (no date action)  → Decrease, to what the order will
  *                                          hold (`quantityAfterApply`)
  */
@@ -407,6 +412,33 @@ export function deriveChangeActions(
         });
         continue;
       }
+    }
+
+    // An overdue order that is still required: frozen, so MRP cannot pull it
+    // in, and nothing above fired. The planner chases it on the order, so it
+    // always requires manual action. A planned order is never frozen and gets
+    // an Expedite instead; an unreleased document (`release` set) is not
+    // being made or shipped, and its ASAP Release is the action. The reason
+    // names no day count: a count changes daily and would rewrite the row
+    // every run.
+    if (
+      !isPlannedOrder &&
+      !order.release &&
+      daysBetween(order.dueDate, todayDate) < 0
+    ) {
+      const period = periodFor(order.dueDate);
+      actions.push({
+        ...target,
+        type: "Overdue",
+        periodId: period.id,
+        suggestedQuantity: order.quantity,
+        suggestedDate: order.dueDate,
+        horizonDate: order.dueDate,
+        isASAP: true,
+        requiresManualAction: true,
+        reason: "Overdue and still required"
+      });
+      continue;
     }
 
     // Round at the compare: `consumed` is a running float sum, so the raw
@@ -609,6 +641,7 @@ function policyFloorFor(row: {
   reorderingPolicy: string;
   demandAccumulationSafetyStock: number;
   reorderPoint: number;
+  maximumInventoryQuantity: number;
   supersessionMode: string | null;
   minimumReserveQuantity: number;
 }): number {
@@ -619,8 +652,14 @@ function policyFloorFor(row: {
     case "Demand-Based Reorder":
       return Number(row.demandAccumulationSafetyStock) || 0;
     case "Fixed Reorder Quantity":
-    case "Maximum Quantity":
       return Number(row.reorderPoint) || 0;
+    // Maximum Quantity orders up to the maximum, so every order up to it is
+    // wanted: holding only the reorder point offered the rest for Cancel.
+    case "Maximum Quantity":
+      return Math.max(
+        Number(row.reorderPoint) || 0,
+        Number(row.maximumInventoryQuantity) || 0
+      );
     default:
       return 0;
   }

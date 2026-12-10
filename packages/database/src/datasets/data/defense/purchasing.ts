@@ -342,6 +342,76 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
   },
   {
     source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Vanguard ISR build kit)",
+    ref: "po:genealogy",
+    supplier: "Vanguard Electronics Supply",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-AL7075-PLT", purchaseQuantity: 4.5, supplierUnitPrice: 12 },
+      { item: "BAT-SMART-11AH", purchaseQuantity: 1, supplierUnitPrice: 1850 },
+      { item: "ESC-80A-NDAA", purchaseQuantity: 4, supplierUnitPrice: 640 },
+      { item: "MAT-CONFCOAT", purchaseQuantity: 2, supplierUnitPrice: 62 }
+    ],
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-AL7075-PLT",
+          orderQuantity: 4.5,
+          outstandingQuantity: 0,
+          receivedQuantity: 4.5,
+          unitPrice: 12,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-AL7075-2607"
+        },
+        {
+          item: "BAT-SMART-11AH",
+          orderQuantity: 1,
+          outstandingQuantity: 0,
+          receivedQuantity: 1,
+          unitPrice: 1850,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-BAT-2606",
+          lotExpiresOffset: 135
+        },
+        {
+          item: "ESC-80A-NDAA",
+          orderQuantity: 4,
+          outstandingQuantity: 0,
+          receivedQuantity: 4,
+          unitPrice: 640,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "ESC80-SN-0041", quantity: 1 },
+            { readableId: "ESC80-SN-0042", quantity: 1 },
+            { readableId: "ESC80-SN-0043", quantity: 1 },
+            { readableId: "ESC80-SN-0044", quantity: 1 }
+          ]
+        },
+        {
+          item: "MAT-CONFCOAT",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 62,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-CONFCOAT-2606"
+        }
+      ]
+    }
+  },
+  {
+    source: "direct",
     log: "purchase order — Closed short after a partial receipt (Sentry carbon arms)",
     ref: "po:closed-short",
     supplier: "Sentry Propulsion Systems",

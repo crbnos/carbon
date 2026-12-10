@@ -19,6 +19,7 @@ import {
   getJob,
   getJobFiles,
   getJobMakeMethod,
+  getMethodVersion,
   getJobMaterialsByOperationId,
   getJobMethodBomIdMap,
   getJobOperationBatch,
@@ -36,6 +37,7 @@ import {
   getWorkCenter,
   isFirstOpenOperationOfMakeMethod
 } from "#/services/operations.service";
+import { getPickingListsForJob } from "#/services/picking.service";
 import type { OperationWithDetails } from "#/services/types";
 import { readScreenUnitHolds } from "#/services/unit-hold.server";
 import { isFirstOperationOfMakeMethod } from "#/services/work-unit.server";
@@ -110,6 +112,14 @@ export const handle: Handle = {
         const itemIds: string[] = data?.materialItemIds ?? [];
         return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
       }
+    },
+    {
+      // A replacement the water spider brings clears the material's marker.
+      table: "materialRequest",
+      filter: ({ data, params }) =>
+        data?.batch || !data?.job?.id
+          ? undefined
+          : `jobOperationId=eq.${params.operationId}`
     },
     operationMaintenanceRealtime
   ]
@@ -225,6 +235,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     correctionName,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     kanban,
     bomIdMap,
     companySettings,
@@ -233,7 +244,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     isFirstOpenOperation,
     materialItems,
     unitHolds,
-    workCenterRead
+    workCenterRead,
+    pickingLists
   ] = await Promise.all([
     getProductionEventsForJobOperation(serviceRole, {
       operationId,
@@ -264,6 +276,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ),
     unitsPromise,
     makeMethodPromise,
+    makeMethodPromise?.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ) ?? null,
     getKanbanByJobId(serviceRole, jobId),
     getJobMethodBomIdMap(serviceRole, jobId),
     getCompanySettings(serviceRole, companyId),
@@ -306,7 +321,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       return workCenterId
         ? getWorkCenter(serviceRole, workCenterId, companyId)
         : null;
-    })
+    }),
+    // The lists the Pick List menu item opens. A failed read only hides it.
+    getPickingListsForJob(serviceRole, { jobId, companyId })
   ]);
   // A failed read is not blocked, as the timer Start's own read (`maintenanceBlock`).
   if (workCenterRead?.error) {
@@ -314,6 +331,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       companyId,
       operationId,
       error: workCenterRead.error
+    });
+  }
+  if (pickingLists.error) {
+    logger.warning("Could not read the job's picking lists", {
+      companyId,
+      jobId,
+      error: pickingLists.error
     });
   }
   const workCenterRow = workCenterRead?.data;
@@ -485,7 +509,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ...new Set((materialItems.data ?? []).map((row) => row.itemId))
     ],
     jobMakeMethod: jobMakeMethod?.data ?? null,
+    methodVersion,
     kanban: kanban.data,
+    pickingLists: (pickingLists.data ?? []).map(({ id, pickingListId }) => ({
+      id,
+      pickingListId
+    })),
     files: getJobFiles(serviceRole, companyId, job.data, operation.data),
     // Batch mode: the combined per-item requirement across every member, so
     // the materials panel can show the one shared pick.
@@ -553,9 +582,11 @@ export default function OperationRoute() {
     files,
     job,
     jobMakeMethod,
+    methodVersion,
     kanban,
     materials,
     operation,
+    pickingLists,
     procedure,
     thumbnailPath,
     correctionName,
@@ -583,8 +614,10 @@ export default function OperationRoute() {
       }
       files={files}
       kanban={kanban}
+      pickingLists={pickingLists}
       materials={materials}
       method={jobMakeMethod}
+      methodVersion={methodVersion}
       trackedEntities={trackedEntities}
       unitHolds={unitHolds}
       isFirstOperation={isFirstOperation}

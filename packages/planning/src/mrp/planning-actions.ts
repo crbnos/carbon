@@ -9,6 +9,8 @@
 //   Expedite / Defer      — move an existing open PO line / job (date)
 //   Increase / Decrease   — change an existing order's quantity
 //   Cancel                — an existing order has no remaining requirement
+//   Overdue              — an existing order is overdue and still required;
+//                           reviewed on the order, never applied from planning
 //   Transfer              — move common stock a project segment needs into
 //                           the project (from the common segment's true surplus),
 //                           or a planning group member's permanent excess to a
@@ -45,9 +47,13 @@ import type {
 } from "@carbon/ee/pegging";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import {
+  FORECAST_IGNORING_POLICIES,
+  planDemandForecast
+} from "@carbon/utils/planning-sizing";
 import { parseDate, startOfWeek } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { toIsoDate } from "../scheduling/date-utils.ts";
 import {
   buildOpenSupplyOrders,
@@ -419,7 +425,7 @@ export async function generatePlanningActions(
   const [settings, locations, periodRows] = await Promise.all([
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays"])
+      .select(["rescheduleToleranceDays", "planReorderPointItemsFromStock"])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     db
@@ -514,16 +520,31 @@ export async function generatePlanningActions(
       ])
       .where("companyId", "=", companyId)
       .execute(),
+    // An item whose reordering policy ignores forecasts has no forecast
+    // demand (`planDemandForecast`), as in the run and the planning RPCs.
     db
-      .selectFrom("demandProjection")
+      .selectFrom("demandProjection as dp")
       .select([
-        "itemId",
-        "locationId",
-        "periodId",
-        "forecastQuantity",
-        "consumedQuantity"
+        "dp.itemId",
+        "dp.locationId",
+        "dp.periodId",
+        "dp.forecastQuantity",
+        "dp.consumedQuantity"
       ])
-      .where("companyId", "=", companyId)
+      .where("dp.companyId", "=", companyId)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("itemPlanning as ip")
+              .select(sql.lit(1).as("one"))
+              .whereRef("ip.itemId", "=", "dp.itemId")
+              .whereRef("ip.locationId", "=", "dp.locationId")
+              .where("ip.reorderingPolicy", "in", [
+                ...FORECAST_IGNORING_POLICIES
+              ])
+          )
+        )
+      )
       .execute(),
     loadSegmentOnHand(db, companyId, groupByProjectOf(args.planningGroups)),
     loadOpenSupplyDetails(db, companyId)
@@ -654,12 +675,19 @@ export async function generatePlanningActions(
         location.id,
         row.planningSegmentId || COMMON_SEGMENT
       );
+      // A reorder-point item planned from stock alone has no demand in the
+      // common segment, as in the run (`demandExcluded`) and the RPC row.
+      const stockOnly =
+        !!settings?.planReorderPointItemsFromStock &&
+        !row.planningSegmentId &&
+        !planDemandForecast(row.reorderingPolicy);
       const actions = deriveRowActions({
         row,
         kind,
         periods,
-        demandByPeriod:
-          demandByItemLocation.get(key) ?? new Map<string, number>(),
+        demandByPeriod: stockOnly
+          ? new Map<string, number>()
+          : (demandByItemLocation.get(key) ?? new Map<string, number>()),
         openOrders: openOrdersByItemLocation.get(key) ?? [],
         onHand: onHandByItemLocation.get(key) ?? 0,
         draws: drawsByItemLocation.get(key) ?? [],

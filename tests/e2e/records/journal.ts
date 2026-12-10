@@ -16,6 +16,14 @@ export async function expectJournal(
   const document = await ui.title();
   await app.goto(`/x/accounting/journals?search=${document}`);
   await ui.named("JE-").click();
+  await expectLines({ app, ui }, accounts);
+}
+
+/** The lines of the journal entry open on the page, by account number. */
+export async function expectLines(
+  { ui }: RecordContext,
+  accounts: Record<string, Amounts>
+) {
   for (const [account, amounts] of Object.entries(accounts)) {
     await ui.line(account).shows(amounts);
   }

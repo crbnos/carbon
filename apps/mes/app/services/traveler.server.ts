@@ -4,11 +4,7 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import {
-  fetchAllByIds,
-  fetchAllRecords,
-  getLocationTimeZone
-} from "@carbon/database";
+import { fetchAllByIds, getLocationTimeZone } from "@carbon/database";
 import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/shop-floor";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -36,6 +32,7 @@ import {
   pickTravelerClaims,
   pickTravelerMaterial,
   pickTravelerOperation,
+  pickTravelerStart,
   type TravelerClaim,
   type TravelerConsumption,
   travelerIssueCandidates
@@ -520,7 +517,21 @@ export type TravelerResolution =
       message: string;
       pickUnit?: boolean;
     }
+  /** A free serial unit no unit of a job is waiting for: the scan starts one. */
+  | {
+      kind: "start";
+      unit: TravelerUnit;
+      operationId: string;
+      materialId: string;
+    }
   | { kind: "info"; unit: TravelerUnit; storageUnitName: string | null };
+
+/** A unit a scan started on a job, and the operation it opens at. */
+export type TravelerStarted = {
+  operationId: string;
+  trackedEntityId: string;
+  readableId: string | null;
+};
 
 const MAX_CLAIM_OPTIONS = 10;
 
@@ -685,6 +696,21 @@ export async function resolveTravelerScan(
             : `This job already has all its ${name}`
       };
     }
+    // Nothing is waiting for the kit: a released job may start a unit for it.
+    if (itemId && item?.itemTrackingType === "Serial") {
+      const start = await getStartOption(client, {
+        companyId,
+        operations: scope,
+        workCenterId,
+        itemId
+      });
+      if (start.error) {
+        return { kind: "refuse", unit, message: LOOKUP_FAILED };
+      }
+      if (start.option) {
+        return { kind: "start", unit, ...start.option };
+      }
+    }
     return {
       kind: "info",
       unit,
@@ -747,6 +773,7 @@ export async function scanTraveler(
   | {
       resolution: TravelerResolution;
       claimed: TravelerClaimOption | null;
+      started: TravelerStarted | null;
       error: null;
     }
   | { resolution: null; claimed: null; error: string; pickUnit?: boolean }
@@ -755,8 +782,32 @@ export async function scanTraveler(
   let pickUnit = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const resolution = await resolveTravelerScan(client, args);
+    if (resolution.kind === "start") {
+      const started = await startTravelerUnit(client, {
+        companyId: args.companyId,
+        userId: args.userId,
+        trackedEntityId: resolution.unit.id,
+        operationId: resolution.operationId,
+        materialId: resolution.materialId
+      });
+      if (started.error === null) {
+        return {
+          resolution,
+          claimed: null,
+          started: {
+            operationId: resolution.operationId,
+            trackedEntityId: started.trackedEntityId,
+            readableId: started.readableId
+          },
+          error: null
+        };
+      }
+      lastError = started.error;
+      if (!started.retryable) break;
+      continue;
+    }
     if (resolution.kind !== "claim" || !resolution.auto) {
-      return { resolution, claimed: null, error: null };
+      return { resolution, claimed: null, started: null, error: null };
     }
     const claim = resolution.options[0]!;
     // Step attribution belongs to the unit on screen only.
@@ -774,7 +825,9 @@ export async function scanTraveler(
       jobOperationStepId: sameUnit ? args.at?.jobOperationStepId : undefined,
       unitNumber: sameUnit ? args.at?.unitNumber : undefined
     });
-    if (!issued.error) return { resolution, claimed: claim, error: null };
+    if (!issued.error) {
+      return { resolution, claimed: claim, started: null, error: null };
+    }
     lastError = issued.error;
     pickUnit = !!issued.pickUnit;
     if (!issued.retryable) break;
@@ -868,6 +921,65 @@ export async function issueTravelerUnit(
   return { error: null };
 }
 
+/** One ERP posting creates, numbers and consumes the unit, or none of it. A retry after a lost response opens the unit the kit went into. */
+async function startTravelerUnit(
+  client: ServiceRole,
+  args: {
+    companyId: string;
+    userId: string;
+    trackedEntityId: string;
+    operationId: string;
+    materialId: string;
+  },
+  post: typeof erpPosting = erpPosting
+): Promise<
+  | { error: null; trackedEntityId: string; readableId: string | null }
+  | { error: string; retryable: boolean }
+> {
+  const { companyId, userId, operationId } = args;
+  const refusal = await abilityBlockRefusal(client, {
+    operationId,
+    employeeId: userId,
+    companyId
+  });
+  if (refusal) return { error: refusal, retryable: false };
+
+  const started = await post(
+    "issue",
+    { companyId, userId },
+    {
+      type: "trackedEntityToNewUnit",
+      jobOperationId: operationId,
+      materialId: args.materialId,
+      trackedEntityId: args.trackedEntityId
+    }
+  );
+  if (started.error) {
+    log.error("Could not start a unit for a scanned unit", {
+      companyId,
+      trackedEntityId: args.trackedEntityId,
+      operationId,
+      error: started.error
+    });
+    return {
+      error: started.error.message || "Could not start a unit for this unit",
+      retryable: true
+    };
+  }
+  const data = started.data as {
+    trackedEntityId?: unknown;
+    readableId?: unknown;
+  };
+  if (typeof data.trackedEntityId !== "string") {
+    return { error: "Could not start a unit for this unit", retryable: true };
+  }
+  return {
+    error: null,
+    trackedEntityId: data.trackedEntityId,
+    readableId: typeof data.readableId === "string" ? data.readableId : null
+  };
+}
+
 /** The operator's station today, from the people assignment. */
 async function getOperatorWorkCenter(
   client: ServiceRole,
@@ -922,20 +1034,28 @@ async function getClaimOptions(
   const makeMethodIds = [...new Set(operations.map((r) => r.jobMakeMethodId))];
   if (!itemId || makeMethodIds.length === 0) return none;
 
+  // In groups of ids: off an operation page these are every active job at
+  // the location, too many for one `.in()`.
   const [materialsRead, makeMethodsRead] = await Promise.all([
-    client
-      .from("jobMaterial")
-      .select(
-        "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
-      )
-      .eq("itemId", itemId)
-      .in("jobMakeMethodId", makeMethodIds)
-      .eq("companyId", companyId),
-    client
-      .from("jobMakeMethod")
-      .select("id, requiresSerialTracking")
-      .in("id", makeMethodIds)
-      .eq("companyId", companyId)
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMaterial")
+        .select(
+          "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
+        )
+        .eq("itemId", itemId)
+        .in("jobMakeMethodId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMakeMethod")
+        .select("id, requiresSerialTracking")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
   ]);
   if (materialsRead.error || makeMethodsRead.error) {
     log.error("Could not read the job materials for a traveler", {
@@ -972,12 +1092,13 @@ async function getClaimOptions(
     ...new Set(candidates.map((r) => r.jobMakeMethodId))
   ];
 
-  // Live units only: a consumed or scrapped unit is never a parent.
-  const units = await fetchAllRecords(() =>
+  // Live units only: a consumed or scrapped unit is never a parent. A make
+  // method's units all come in one group, so each keeps its axis order.
+  const units = await fetchAllByIds(candidateMakeMethodIds, (batch) =>
     client
       .from("trackedEntity")
       .select("id, readableId, status, attributes")
-      .in("attributes->>Job Make Method", candidateMakeMethodIds)
+      .in("attributes->>Job Make Method", batch)
       .eq("companyId", companyId)
       .not("status", "in", "(Consumed,Scrapped)")
       .order("createdAt", { ascending: true })
@@ -1054,6 +1175,123 @@ async function getClaimOptions(
       laterSerial: isLaterSerial(claim.operationId)
     }));
   return { ...found, options };
+}
+
+/** The first operation a free serial unit can start at, if a job has room; `error` on a failed read. */
+async function getStartOption(
+  client: ServiceRole,
+  args: {
+    companyId: string;
+    operations: ActiveOperation[];
+    workCenterId: string | null;
+    itemId: string;
+  }
+): Promise<
+  | { error: true }
+  | { error: false; option: { operationId: string; materialId: string } | null }
+> {
+  const { companyId, operations, workCenterId, itemId } = args;
+  const facts = await readOperationUnitFacts(client, {
+    companyId,
+    operationIds: operations.map((o) => o.id)
+  });
+  if (!facts) return { error: true };
+  const firsts = operations.filter((o) => {
+    const fact = facts.get(o.id);
+    return !!fact?.serial && fact.isFirstOperation;
+  });
+  const makeMethodIds = [...new Set(firsts.map((o) => o.jobMakeMethodId))];
+  if (makeMethodIds.length === 0) return { error: false, option: null };
+
+  const [materialsRead, makeMethodsRead] = await Promise.all([
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMaterial")
+        .select(
+          "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
+        )
+        .eq("itemId", itemId)
+        .in("jobMakeMethodId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(makeMethodIds, (batch) =>
+      client
+        .from("jobMakeMethod")
+        .select("id, parentMaterialId, job(quantity)")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
+  ]);
+  if (materialsRead.error || makeMethodsRead.error) {
+    log.error("Could not read the jobs for a free unit", {
+      companyId,
+      itemId,
+      error: materialsRead.error ?? makeMethodsRead.error
+    });
+    return { error: true };
+  }
+
+  // A sub-assembly's make method starts no units: only the job's own does.
+  const jobQuantity = new Map<string, number>();
+  for (const row of makeMethodsRead.data) {
+    if (!row.parentMaterialId) {
+      jobQuantity.set(row.id, Number(row.job?.quantity ?? 0));
+    }
+  }
+  const rootFirsts = firsts.filter((o) => jobQuantity.has(o.jobMakeMethodId));
+  if (rootFirsts.length === 0) return { error: false, option: null };
+
+  const rootIds = [...jobQuantity.keys()];
+  // Ordered by id, so each page continues where the last ended.
+  const units = await fetchAllByIds(rootIds, (batch) =>
+    client
+      .from("trackedEntity")
+      .select("quantity, attributes")
+      .in("attributes->>Job Make Method", batch)
+      .eq("companyId", companyId)
+      .neq("status", "Scrapped")
+      .order("id")
+  );
+  if (units.error) {
+    log.error("Could not count the units of a job", {
+      companyId,
+      error: units.error
+    });
+    return { error: true };
+  }
+  // Scrapped units are replaced, so they do not count.
+  const built = new Map<string, number>();
+  for (const unit of units.data) {
+    const makeMethodId = (unit.attributes as Record<string, unknown> | null)?.[
+      "Job Make Method"
+    ];
+    if (typeof makeMethodId !== "string") continue;
+    built.set(
+      makeMethodId,
+      (built.get(makeMethodId) ?? 0) + Number(unit.quantity)
+    );
+  }
+  const roomMakeMethodIds = new Set(
+    rootIds.filter((id) => (built.get(id) ?? 0) < (jobQuantity.get(id) ?? 0))
+  );
+
+  const materials = materialsRead.data.flatMap((m) =>
+    m.jobMakeMethodId && m.quantity !== null
+      ? [{ ...m, jobMakeMethodId: m.jobMakeMethodId, quantity: m.quantity }]
+      : []
+  );
+  return {
+    error: false,
+    option: pickTravelerStart({
+      operations: rootFirsts,
+      materials,
+      workCenterId,
+      roomMakeMethodIds,
+      itemId
+    })
+  };
 }
 
 /** The storage unit a unit sits in, for the "nothing needs it" card. */

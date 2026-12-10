@@ -7,6 +7,10 @@ import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
+import {
+  loadProductionRecord,
+  productionRecordChanged
+} from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
 import * as timer from "@carbon/lib/production/timer";
@@ -41,12 +45,7 @@ import {
   unreleasedChangeOrderItemsMessage,
   withLockNotice
 } from "~/modules/items/items.service";
-import {
-  pegMovesForSettledActions,
-  applyTransferPlanningActions,
-  getPlanningSegmentOwners,
-  moveActionPegsToSupply
-} from "~/modules/projects/projects.service";
+import { applyTransferPlanningActions } from "~/modules/projects/projects.service";
 import { isSalesOrderClosed } from "~/modules/sales/sales.models";
 import { resolveJobConfiguration } from "~/modules/sales/sales.utils";
 import {
@@ -59,7 +58,6 @@ import {
 } from "~/modules/shared/shared.models";
 import {
   getCompanyTimeZone,
-  getLocationTimeZone,
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
@@ -74,13 +72,11 @@ import {
   baseJobOperationValidator,
   bulkJobValidator,
   CANCELLABLE_JOB_STATUSES,
-  classifyPlanningOrders,
   copyPeopleBoardValidator,
   copyPeopleWeekValidator,
   deadlineTypes,
   getAssemblyModelState,
   getDueDateForColumn,
-  invalidOrderDateMessage,
   isAssemblyPlanRunning,
   isBatchDissolvable,
   isJobBulkReleasable,
@@ -93,9 +89,7 @@ import {
   jobStatus,
   jobValidator,
   makeToAssetItemError,
-  nothingOrderedMessage,
   PLANNING_EDITABLE_JOB_STATUSES,
-  pastStartRefusalMessages,
   peopleAbsenceRangeValidator,
   peopleAbsenceValidator,
   peopleAssignmentValidator,
@@ -106,14 +100,13 @@ import {
   peopleOvertimeBulkValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
+  peopleRestoreValidator,
   peopleWeekUnassignValidator,
   plannedOrderIdValidator,
-  planningOrderStart,
   procedureStatus,
   productionEventValidator,
   productionOrderValidator,
   productionQuantityValidator,
-  type RefusedPlanningOrder,
   SCHEDULED_JOB_STATUSES,
   salesOrderToJobValidator,
   scheduleJobUpdateValidator,
@@ -269,7 +262,7 @@ export const releaseCheckedJobs = defineServiceFn({
   input: z.object({
     jobIds: z.array(z.string()),
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()),
-    source: z.enum(["erp", "kanban"]).default("erp")
+    source: z.enum(["erp", "kanban", "mrp"]).default("erp")
   }),
   permission: { "production.jobs": "Edit" },
 
@@ -1737,8 +1730,9 @@ const jobIdsInput = z.array(z.string()).min(1);
  * @remarks
  * Deletes the Draft and Planned jobs (and old Due Today and Overdue ones) and
  * skips the rest. The status is part of the DELETE, so a job released since
- * it was selected stays. Refused when none of the jobs could be deleted. The
- * jobs' methods, materials and operations go with them.
+ * it was selected stays. A job with a production record is skipped too: the
+ * record keeps it. Refused when none of the jobs could be deleted. The jobs'
+ * methods, materials and operations go with them.
  *
  * @returns `ids`, the jobs deleted, and `skipped`, how many were not.
  *
@@ -1751,12 +1745,22 @@ export const deleteJobs = defineServiceFn({
   async run(ctx, { ids }) {
     const unique = [...new Set(ids)];
     const deleted: string[] = [];
+    let recorded = 0;
     // An `in` filter rides in the request URL, so ids go in groups.
     for (const chunk of chunkArray(unique, 100)) {
+      // Left in, one such job's foreign key would fail the whole DELETE.
+      const withRecord = await service.getJobIdsWithProductionRecord(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        chunk
+      );
+      recorded += withRecord.size;
+      const deletable = chunk.filter((id) => !withRecord.has(id));
+      if (deletable.length === 0) continue;
       const result = await ctx.asCaller.supabase
         .from("job")
         .delete()
-        .in("id", chunk)
+        .in("id", deletable)
         .eq("companyId", ctx.company.id)
         .in("status", [...JOB_DELETABLE_STATUSES])
         .select("id");
@@ -1766,7 +1770,12 @@ export const deleteJobs = defineServiceFn({
       deleted.push(...result.data.map((job) => job.id));
     }
     if (deleted.length === 0) {
-      return ctx.error("rule", "Only Draft and Planned jobs can be deleted");
+      return ctx.error(
+        "rule",
+        recorded === unique.length
+          ? "A job with a production record cannot be deleted"
+          : "Only Draft and Planned jobs can be deleted"
+      );
     }
     return { ids: deleted, skipped: unique.length - deleted.length };
   }
@@ -3100,7 +3109,10 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -4081,7 +4093,55 @@ export const unassignPerson = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People assignment removed", [
       removed.data.workCenterId
     ]);
-    return { id };
+    // what was removed, so the caller can offer to put it back
+    return { id, removed: [removed.data] };
+  }
+});
+
+/**
+ * Put back assignments an unassign removed (its `removed` rows), as an undo.
+ *
+ * @remarks
+ * All or nothing. The rows keep their ids, so repeating it changes nothing.
+ * Refused when a day has been booked since. The work centers are rescheduled.
+ *
+ * @mcp
+ */
+export const restorePersonAssignments = defineServiceFn({
+  input: peopleRestoreValidator,
+  permission: { "production.resourcePlanning": "Edit" },
+
+  async run(ctx, { rows }) {
+    const refused = await service.requireBoardReferences(ctx, {
+      employee: rows.map((row) => row.employeeId),
+      location: rows.map((row) => row.locationId),
+      shift: rows.map((row) => row.shiftId),
+      workCenter: rows.map((row) => row.workCenterId)
+    });
+    if (refused) return refused;
+
+    const written = await service.catchInternal(
+      ctx,
+      "Failed to restore people assignments",
+      () =>
+        service.restorePeopleAssignments(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          rows
+        )
+    );
+    if (written instanceof CarbonError) return written;
+    if ("conflict" in written) {
+      return ctx.error(
+        "conflict",
+        "Can't undo: that day has been booked since. Assign them again instead."
+      );
+    }
+    await service.notifyPeopleChange(ctx, "People assignment restored", [
+      ...new Set(rows.map((row) => row.workCenterId))
+    ]);
+    return { restored: written.restored };
   }
 });
 
@@ -4491,7 +4551,7 @@ export const unassignPersonWeek = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People week unassignment", [
       week.workCenterId
     ]);
-    return { employeeId: week.employeeId };
+    return { employeeId: week.employeeId, removed: written };
   }
 });
 
@@ -4653,383 +4713,14 @@ export const orderPlannedJobs = defineServiceFn({
   permission: { "production.jobs": "Create" },
 
   async run(ctx, { locationId, items }) {
-    const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
-    const client = ctx.asSystem.supabase;
-    const db = ctx.asSystem.pg;
-
-    if (items.some((item) => item.orders.some((o) => o.existingId))) {
-      return ctx.error(
-        "validation",
-        "Existing jobs are changed from the Open Jobs list"
-      );
-    }
-
-    // Every id comes from the caller and the writes use the service role.
-    const itemIds = [...new Set(items.map((item) => item.id))];
-    const [ownedLocation, ownedItems] = await Promise.all([
-      client
-        .from("location")
-        .select("id")
-        .eq("id", locationId)
-        .eq("companyId", companyId)
-        .maybeSingle(),
-      client
-        .from("item")
-        .select("id, readableId, readableIdWithRevision")
-        .in("id", itemIds)
-        .eq("companyId", companyId)
-    ]);
-    if (
-      ownedLocation.error ||
-      !ownedLocation.data ||
-      ownedItems.error ||
-      ownedItems.data.length !== itemIds.length
-    ) {
-      logger.error("Planning order references records outside the company", {
-        companyId,
-        locationId,
-        itemIds,
-        error: ownedLocation.error ?? ownedItems.error
-      });
-      return ctx.error("notFound", "Not found");
-    }
-    const readableIdByItem = new Map(
-      ownedItems.data.map((item) => [
-        item.id,
-        item.readableIdWithRevision ?? item.readableId
-      ])
-    );
-    const readableIdOf = (itemId: string) =>
-      readableIdByItem.get(itemId) ?? itemId;
-    const today = datetime
-      .today(await getLocationTimeZone(client, locationId, companyId))
-      .toString();
-    const refusedOrders: RefusedPlanningOrder[] = [];
-
-    // A job in a project segment is charged to that project and receives
-    // its output into the project's stock. A job in a planning group
-    // segment is the group's: it carries the group and no project, and its
-    // output splits by the pegs. The segment must be a project of this
-    // company with project stock, or a planning group of this company.
-    const segments = await getPlanningSegmentOwners(
-      client,
-      companyId,
-      items.map((item) => item.planningSegmentId)
-    );
-    if (segments.error || segments.unknownIds.length > 0) {
-      logger.error("Planning order names an unknown segment", {
-        companyId,
-        locationId,
-        segmentIds: segments.unknownIds,
-        error: segments.error
-      });
-      return ctx.error("notFound", "Project not found");
-    }
-
-    const createdJobs: { itemId: string; id: string; readableId: string }[] =
-      [];
-    const itemsWithoutOrders: string[] = [];
-    const supplyByKey = new Map<
-      string,
-      {
-        itemId: string;
-        locationId: string;
-        sourceType: "Production Order";
-        forecastQuantity: number;
-        periodId: string;
-        planningSegmentId: string;
-        companyId: string;
-        createdBy: string;
-        updatedBy: string;
-      }
-    >();
-    // The (item, week, segment) of every order that became a job, so the
-    // Make suggestions it answers leave the worklist now, not at the next run.
-    const ordered: {
-      itemId: string;
-      periodId: string;
-      planningSegmentId: string;
-      jobId: string;
-      quantity: number;
-      dueDate: string | null;
-      planningActionId?: string;
-      plannedOrderId?: string;
-    }[] = [];
-    const errors: string[] = [];
-    // A job kept without its method: the planner must Get Method on it.
-    const warnings: string[] = [];
-
-    const manufacturingRows = await client
-      .from("itemReplenishment")
-      .select("itemId, manufacturingBlocked, requiresConfiguration, leadTime")
-      .in(
-        "itemId",
-        items.flatMap((item) => (item.orders.length > 0 ? [item.id] : []))
-      )
-      .eq("companyId", companyId);
-    const manufacturingByItem = new Map(
-      (manufacturingRows.data ?? []).map((row) => [row.itemId, row])
-    );
-
-    const unreleased = await getUnreleasedChangeOrderItems(client, {
-      itemIds: items.flatMap((item) =>
-        item.orders.length > 0 ? [item.id] : []
-      ),
-      companyId
-    });
-    if (unreleased.error) return ctx.error("internal", unreleased.error);
-    const heldByChangeNotice = new Map(
-      unreleased.data.map((held) => [held.itemId, held])
-    );
-
-    for (const item of items) {
-      if (item.orders.length === 0) {
-        // Nothing to make: existing supply already covers demand.
-        itemsWithoutOrders.push(item.id);
-        continue;
-      }
-
-      const held = heldByChangeNotice.get(item.id);
-      if (held) {
-        errors.push(
-          `${unreleasedChangeOrderItemsMessage([held])} A job cannot be made for it.`
-        );
-        continue;
-      }
-
-      const manufacturing = manufacturingByItem.get(item.id);
-      if (manufacturingRows.error || !manufacturing) {
-        errors.push(
-          `Failed to retrieve manufacturing data for ${readableIdOf(item.id)}: ${
-            manufacturingRows.error?.message ?? "No replenishment record"
-          }`
-        );
-        continue;
-      }
-      if (manufacturing.manufacturingBlocked) {
-        errors.push(`Manufacturing is blocked for ${readableIdOf(item.id)}`);
-        continue;
-      }
-      if (manufacturing.requiresConfiguration) {
-        errors.push(
-          `Manufacturing requires configuration for ${readableIdOf(item.id)}`
-        );
-        continue;
-      }
-
-      const leadTime = manufacturing.leadTime;
-      const { invalid, past, placeable } = classifyPlanningOrders(
-        item.orders,
-        today,
-        leadTime
-      );
-      const readableId = readableIdOf(item.id);
-      if (invalid.length > 0) {
-        errors.push(invalidOrderDateMessage(readableId, invalid.length));
-      }
-      if (past.length > 0) {
-        refusedOrders.push(
-          ...past.map((index) => ({
-            itemId: item.id,
-            planningSegmentId: item.planningSegmentId,
-            index
-          }))
-        );
-      }
-
-      for (const index of placeable) {
-        const order = item.orders[index]!;
-        const created = await service.insertJob(
-          client,
-          db,
-          {
-            itemId: item.id,
-            quantity: order.quantity,
-            startDate: planningOrderStart(order, leadTime) ?? undefined,
-            dueDate: order.dueDate ?? undefined,
-            deadlineType: order.isASAP ? "ASAP" : "Soft Deadline",
-            status: "Planned",
-            locationId,
-            companyId,
-            createdBy: userId,
-            unitOfMeasureCode: "EA",
-            ...(segments.planningGroupIds.has(item.planningSegmentId)
-              ? { planningGroupId: item.planningSegmentId }
-              : item.planningSegmentId
-                ? {
-                    projectId: item.planningSegmentId,
-                    receiveToProjectStock: true
-                  }
-                : {})
-          },
-          { skipMethod: true, skipRecalculate: true, source: "mrp" }
-        );
-        if (created.error || !created.data?.id) {
-          errors.push(
-            created.error
-              ? `Failed to create job for ${readableIdOf(item.id)}: ${created.error.message}`
-              : `Job was not returned after creation for ${readableIdOf(item.id)}`
-          );
-          continue;
-        }
-        const id = created.data.id;
-        const readableId = created.data.jobId ?? "";
-        createdJobs.push({ itemId: item.id, id, readableId });
-        // the job is supply from here on, with or without its method
-        ordered.push({
-          itemId: item.id,
-          periodId: order.periodId,
-          planningSegmentId: item.planningSegmentId,
-          jobId: id,
-          quantity: order.quantity,
-          dueDate: order.dueDate ?? null,
-          planningActionId: order.planningActionId,
-          plannedOrderId: order.plannedOrderId
-        });
-        const key = [item.id, order.periodId, item.planningSegmentId].join(
-          "\u001f"
-        );
-        const supply = supplyByKey.get(key);
-        if (supply) supply.forecastQuantity += order.quantity;
-        else {
-          supplyByKey.set(key, {
-            itemId: item.id,
-            locationId,
-            sourceType: "Production Order",
-            forecastQuantity: order.quantity,
-            periodId: order.periodId,
-            planningSegmentId: item.planningSegmentId,
-            companyId,
-            createdBy: userId,
-            updatedBy: userId
-          });
-        }
-      }
-    }
-
-    // Settled as soon as the jobs exist, before their methods, to keep short
-    // the window in which an MRP run could net a job and the settle then take
-    // it off the suggestion a second time. The same transaction converts the
-    // settled actions' planned orders to these jobs (`jobId` in `ordered`).
-    const settled = await service.settleNewSupplyPlanningActions(db, {
-      companyId,
+    return service.createPlannedJobs(ctx, {
       locationId,
-      userId,
-      type: "Make",
-      asOf: today,
-      ordered
+      items,
+      createdByMrp: false
     });
-    if (settled.error) {
-      // The jobs stand; the suggestions clear on the next MRP run.
-      logger.error("Failed to settle ordered planning actions", {
-        companyId,
-        locationId,
-        error: settled.error
-      });
-      warnings.push(
-        "The jobs were created, but their suggestions and planned orders were not updated. Recalculate before making them again, and unfirm any Firm planned order a new job replaces: MRP keeps Firm orders as supply."
-      );
-    } else if (segments.planningGroupIds.size > 0) {
-      // A grouped Make's pegs move to the jobs that answered it. A failure
-      // leaves them on the action; the next MRP run re-pegs.
-      await moveActionPegsToSupply(db, {
-        companyId,
-        userId,
-        moves: pegMovesForSettledActions(
-          settled.data ?? [],
-          ordered.map((entry) => ({
-            supplyId: entry.jobId,
-            quantity: entry.quantity,
-            dueDate: entry.dueDate
-          })),
-          "Job",
-          segments.planningGroupIds
-        )
-      });
-    }
-
-    // A job is made once it exists: one whose method fails stays, named in
-    // `warnings`, so a retry cannot make it a second time. This also
-    // recalculates each job's requirements.
-    for (const job of createdJobs) {
-      const method = await service.upsertJobMethod(client, db, "itemToJob", {
-        sourceId: job.itemId,
-        targetId: job.id,
-        companyId,
-        userId
-      });
-      if (method.error) {
-        logger.error("Failed to create a planned job's method", {
-          companyId,
-          jobId: job.id,
-          error: method.error
-        });
-        warnings.push(
-          `${job.readableId} was created, but its method or requirements could not be completed. Open it and use Get Method.`
-        );
-      }
-    }
-    const processedItems = new Set(createdJobs.map((job) => job.itemId)).size;
-    for (const reason of errors)
-      logger.error("Planning could not create a job: {reason}", {
-        reason,
-        companyId,
-        locationId
-      });
-
-    if (supplyByKey.size > 0) {
-      const forecasts = await client
-        .from("supplyForecast")
-        .upsert([...supplyByKey.values()], {
-          onConflict: "itemId,locationId,periodId,planningSegmentId",
-          ignoreDuplicates: false
-        });
-      if (forecasts.error) {
-        warnings.push(
-          `Failed to insert supply forecasts: ${forecasts.error.message}`
-        );
-      }
-    }
-
-    // A skipped item: a job already covers it, or there is nothing to make.
-    const alreadyPlannedItemIds = new Set<string>();
-    if (itemsWithoutOrders.length > 0) {
-      const openJobs = await client
-        .from("job")
-        .select("itemId")
-        .eq("companyId", companyId)
-        .eq("locationId", locationId)
-        .in("itemId", itemsWithoutOrders)
-        .in("status", ["Draft", "Planned", "Ready", "In Progress", "Paused"]);
-      for (const job of openJobs.data ?? []) {
-        if (job.itemId) alreadyPlannedItemIds.add(job.itemId);
-      }
-    }
-
-    const problems = [
-      ...errors,
-      ...pastStartRefusalMessages(refusedOrders, readableIdOf, today)
-    ];
-    if (problems.length > 0 && processedItems === 0) {
-      return ctx.error(
-        "rule",
-        nothingOrderedMessage("jobs", problems, errors.length === 0)
-      );
-    }
-
-    return {
-      jobs: createdJobs.map(({ id, readableId }) => ({ id, readableId })),
-      alreadyPlannedItemCount: alreadyPlannedItemIds.size,
-      noDemandItemCount: itemsWithoutOrders.length - alreadyPlannedItemIds.size,
-      processedItems,
-      totalItems: items.length,
-      refusedOrders,
-      warnings,
-      errors
-    };
   }
 });
+
 const notEditableFromPlanning =
   "This job is no longer Draft or Planned. Change it on the job.";
 
@@ -6963,19 +6654,22 @@ export const deleteProductionEvent = defineServiceFn({
 /**
  * Delete production quantity
  *
+ * @remarks
+ * Undoes a recorded good, scrap or rework quantity, in one transaction. When the operation's good and reworked quantity drops below its target, a Done operation goes back to In Progress, and the operations its Done released (Ready, not started) go back to Waiting. A good quantity a serial unit completed also clears that unit's completion at the operation, so the shop floor can complete it again. Material the completion backflushed is not returned. It refuses in these cases:
+ * - The job is Completed, Closed or Cancelled: "Cannot modify a locked job. Reopen it first."
+ * - The unit it completed is already received to inventory.
+ *
  * @mcp destructive
  */
 export const deleteProductionQuantity = defineServiceFn({
   input: z.looseObject({ productionQuantityId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteProductionQuantity(
-        ctx.asCaller.supabase,
-        input.productionQuantityId as never
-      )
+    const result = await ctx.transaction((tx) =>
+      service.deleteProductionQuantity(tx, input.productionQuantityId)
     );
+    if (result.error) return result.error;
+    return result.data;
   }
 });
 
@@ -8349,6 +8043,173 @@ export const getJobReceiptSnapshot = defineServiceFn({
       input.jobId as never,
       ctx.company.id
     );
+  }
+});
+
+/**
+ * Get the Production Record of a job
+ *
+ * @remarks
+ * Returns the record to show: a saved version's snapshot, or the record built live from the job's data. It also returns `purchaseLinks`, the ids of the receipts and purchase orders the record names, by their readable ids; every saved version with its `snapshotHash` and `factsHash`, the selected version (`selected`, null for the live record), the job's readable id and status, `supersededBy` and `changedSinceConfirmed`. `supersededBy` is the version that replaced a selected Superseded version, with the time it was confirmed; it is null for any other version. `changedSinceConfirmed` is true when no version is Reviewed and something the Job owns changed since the Confirmed version (a quantity, a person or work center on an event, a material, a lot, a scrap, an output, a custom field value): its `factsHash` differs from the live one. A rename elsewhere (a person, an item, a work center, the company's address) or a new company time zone does not count. It is computed only when the live record or the Confirmed version is shown, and is false otherwise. The live record is built only for those two cases.
+ *
+ * It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - `version` names no saved version: "This version of the production record does not exist."
+ *
+ * @param version - A saved version number (a number or its digits as text), or `"live"` for the live record. With none, the Reviewed version when one exists, else the live record.
+ *
+ * @mcp
+ */
+export const getProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    version: z
+      .union([z.literal("live"), z.coerce.number().int().positive()])
+      .optional()
+  }),
+  permission: { "production.jobs": "View" },
+  async run(ctx, { jobId, version }) {
+    const db = ctx.asSystem.pg;
+    const companyId = ctx.company.id;
+    const [job, versions, timeZone] = await Promise.all([
+      service.getProductionRecordJob(db, companyId, jobId),
+      service.getProductionRecordVersions(db, companyId, jobId),
+      getCompanyTimeZone(db, companyId)
+    ]);
+    if (!job) return ctx.error("notFound", "The job could not be found.");
+    const reviewed = versions.find((v) => v.status === "Reviewed") ?? null;
+    const confirmed = versions.find((v) => v.status === "Confirmed") ?? null;
+    const selected =
+      version === "live"
+        ? null
+        : version === undefined
+          ? reviewed
+          : (versions.find((v) => v.version === version) ?? undefined);
+    if (selected === undefined) {
+      return ctx.error(
+        "notFound",
+        "This version of the production record does not exist."
+      );
+    }
+
+    // The banner compares the Confirmed version with the live data, so the
+    // live record is built only when it is shown or that version is.
+    const comparesConfirmed =
+      !reviewed && confirmed && (!selected || selected.id === confirmed.id)
+        ? confirmed
+        : null;
+    let live: Awaited<ReturnType<typeof loadProductionRecord>> = null;
+    if (!selected || comparesConfirmed) {
+      live = await loadProductionRecord(db, companyId, jobId, { timeZone });
+      if (!live) return ctx.error("notFound", "The job could not be found.");
+    }
+    const record = selected
+      ? await service.getProductionRecordSnapshot(db, companyId, selected.id)
+      : (live?.record ?? null);
+    if (!record) {
+      return ctx.error(
+        "notFound",
+        "This version of the production record does not exist."
+      );
+    }
+    return {
+      record,
+      purchaseLinks: await service.getProductionRecordPurchaseLinks(
+        db,
+        companyId,
+        record
+      ),
+      versions,
+      selected,
+      jobReadableId: job.jobId,
+      jobStatus: job.status,
+      supersededBy: service.supersedingVersion(versions, selected),
+      changedSinceConfirmed:
+        !!comparesConfirmed &&
+        !!live &&
+        productionRecordChanged(comparesConfirmed, live)
+    };
+  }
+});
+
+/**
+ * Review the Production Record of a completed job
+ *
+ * @remarks
+ * Opens only when the job is Completed or Closed. It builds the record from the job's data, stores it as a snapshot and sets the version to Reviewed. When a Confirmed version exists, it makes the next version and needs a correction reason. On a version that is already Reviewed, it replaces the snapshot with the current data and resets the reviewer.
+ *
+ * It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - The job is not Completed or Closed: "Review opens when the Job is completed."
+ * - A Confirmed version exists, none is Reviewed, and `correctionReason` is empty: "A correction needs a reason."
+ * - The Reviewed version changed between the read and the write: "The production record changed. Reload the page."
+ *
+ * @param correctionReason - Why the Confirmed version is corrected. Needed when a Confirmed version exists and none is Reviewed.
+ *
+ * @mcp
+ */
+export const reviewProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    correctionReason: z.string().trim().max(2000).optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+  async run(ctx, { jobId, correctionReason }) {
+    const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
+    const result = await ctx.transaction((tx) =>
+      service.reviewProductionRecordVersion(tx, {
+        jobId,
+        correctionReason: correctionReason || null,
+        timeZone,
+        now: datetime.timestamp()
+      })
+    );
+    if (result.error) return result.error;
+    return result.data;
+  }
+});
+
+/**
+ * Confirm a reviewed Production Record
+ *
+ * @remarks
+ * Locks the job, then the record, and builds the record from the job's data once. The job lock stops a status change or a second confirm, not a shop-floor write: a write committed after this read lands after the confirm, and the page then shows the Job changed since that version. It refuses in these cases:
+ * - The job is not one of the company's: "The job could not be found."
+ * - The job is no longer Completed or Closed (it was reopened since the review): "Confirm opens when the Job is completed."
+ * - The record is not one of this job's versions: "The production record could not be found."
+ * - The record is not Reviewed: "Only a reviewed production record can be confirmed."
+ * - The record no longer has the `snapshotHash` the caller saw, because someone reviewed it again: "The production record changed since you opened it. Reload the page."
+ * - The Job's facts, read again under the locks, have another `factsHash` than the reviewed version: "The Job changed since the review. Review it again."
+ * - The record changed between the checks and the write: "The production record changed. Reload the page."
+ *
+ * Otherwise it sets the version to Confirmed and the previous Confirmed version to Superseded, in one transaction.
+ *
+ * @param jobId - The job the record belongs to.
+ * @param recordId - The id of the Reviewed version to confirm.
+ * @param snapshotHash - The `snapshotHash` of that version as `getProductionRecord` returned it.
+ *
+ * @mcp
+ */
+export const confirmProductionRecord = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    recordId: z.string().min(1),
+    snapshotHash: z.string().min(1)
+  }),
+  permission: { "production.jobs": "Full" },
+  async run(ctx, { jobId, recordId, snapshotHash }) {
+    const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
+    const result = await ctx.transaction((tx) =>
+      service.confirmProductionRecordVersion(tx, {
+        jobId,
+        recordId,
+        expectedHash: snapshotHash,
+        timeZone,
+        now: datetime.timestamp()
+      })
+    );
+    if (result.error) return result.error;
+    return result.data;
   }
 });
 

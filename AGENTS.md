@@ -35,7 +35,7 @@ Carbon is a manufacturing ERP/MES/QMS. Apps: `erp`, `mes`, `academy`, `starter`,
 - Write each new file's SPDX header with `pnpm --filter @carbon/checks license-headers`; rerun it after a move across `packages/ee/` or `.ee.`.
 - Resolve conflicts with the `resolving-merge-conflicts` skill; then scoped typecheck, tests, oxlint, `@carbon/checks clobbers` for migrations.
 - Write every PR body with the `pr` skill, loaded before `gh pr create` or `gh pr edit --body`.
-- Before you open a PR that changes app or package code, run the e2e tests: `pnpm --filter @carbon/tests e2e`, which brings its own stack (about 3 minutes), or pass the paths the change reaches (`sales/`). Put the result in the PR's Evidence. CI runs them only when someone comments `/e2e` on the PR.
+- Before you open a PR that changes app or package code, run the e2e tests it reaches: `pnpm --filter @carbon/tests e2e --changed-since origin/main`, or name folders (`sales/`). A change outside any module runs every test: comment `/e2e` on the PR instead. Put the result in the PR's Evidence.
 - Never claim work is done before running the verification and reading its output.
 - After a correction, make the mistake impossible: a check in `@carbon/checks`, a test, or a comment saying why.
 - Knowledge no check can see goes beside the code: the `AGENTS.md` or a feature guide. A convention for all code is a rule.
@@ -94,7 +94,7 @@ Rules, by area:
 - Code and docs: coding-conventions, write-time-checklist, write-time-checklist-server, write-time-checklist-ui, testing, keep-sources-in-sync, writing-ste, commercial-licensing
 - Database: conventions-database, database-patterns, database-migration-patterns, workflow-database-migration, authz-manifest, user-employee-job-relationships
 - Server: conventions-services, module-files, concurrency, lifecycle, authentication-system, environment-configuration, audit-log-system, event-system, workflow-event-system, workflow-edge-function, numeric-precision, date-handling
-- UI: conventions-ui, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
+- UI: conventions-ui, react-patterns, react-composition, conventions-routes, conventions-forms, flash-system, i18n-lingui-system, table-infinite-scroll, table-csv-export, clientAction-patterns, realtime-system, service-workers
 - Platform: mcp-tools-reference, agent-knowledge-base, changelog-authoring, pdf-generation-patterns, email-design, csv-import-system, sst-deployment-infrastructure
 
 Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.

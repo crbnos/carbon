@@ -13,6 +13,8 @@ import {
   type NonNettableUnit,
   nonNettableSource,
   shippableEntityStatuses,
+  trackedEntityItemFilter,
+  trackedEntityItemId,
   writeOffRestoreQuantity
 } from "./inventory.utils";
 
@@ -282,5 +284,40 @@ describe("batch property columns", () => {
     expect(batchPropertyFilter(column, "between", "2026-01-01,")).toBe(
       'and(attributes->>bp1.gte."2026-01-01")'
     );
+  });
+});
+
+// A unit started on a job names the job as its source document; one written
+// before `itemId` names its item only as its source document.
+describe("trackedEntityItemId", () => {
+  it.each([
+    ["Job", "job-1", "item-1", "item-1"],
+    ["Item", "item-1", null, "item-1"],
+    ["Job", "job-1", null, null]
+  ])(
+    "a unit with source document %s %s and itemId %s is of item %s",
+    (sourceDocument, sourceDocumentId, itemId, expected) => {
+      expect(
+        trackedEntityItemId({ sourceDocument, sourceDocumentId, itemId })
+      ).toBe(expected);
+    }
+  );
+});
+
+describe("trackedEntityItemFilter", () => {
+  it("finds a unit by its itemId or by its Item source document", () => {
+    expect(trackedEntityItemFilter("eq", "item-1")).toBe(
+      'itemId.in.("item-1"),and(itemId.is.null,sourceDocument.eq.Item,sourceDocumentId.in.("item-1"))'
+    );
+  });
+
+  it("quotes each item of an in filter", () => {
+    expect(trackedEntityItemFilter("in", 'A,B "2"')).toBe(
+      'itemId.in.("A","B \\"2\\""),and(itemId.is.null,sourceDocument.eq.Item,sourceDocumentId.in.("A","B \\"2\\""))'
+    );
+  });
+
+  it("leaves another operator to the column filter", () => {
+    expect(trackedEntityItemFilter("neq", "item-1")).toBeNull();
   });
 });

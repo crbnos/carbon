@@ -3,9 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  defineRecord,
   faker,
   form,
+  type Made,
+  type RecordContext,
+  TestRecord,
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
@@ -14,63 +16,63 @@ import { expectJournal } from "../journal.ts";
 
 const newMemo = form<TestFormInput<typeof memoValidator>>("memo");
 
-/** A credit or debit with a customer, or with a supplier. */
-export const memo = defineRecord({
-  name: "memo",
-
-  async create(
-    { app, ui },
-    {
-      customer,
-      supplier,
-      ...input
-    }: {
-      customer?: { name: string };
-      supplier?: { name: string };
-      direction: "Credit" | "Debit";
-      netAmount: number;
-    }
-  ) {
-    await app.goto(
-      `/x/credits/new?party=${supplier ? "supplier" : "customer"}`
-    );
-    const entered = await ui.save(newMemo, {
-      customerId: customer?.name,
-      supplierId: supplier?.name,
-      ...input,
-      reference: unique("REF").replace(" ", "-"),
-      notes: faker.lorem.sentence()
-    });
-    return { id: await ui.recordId("credits"), entered };
-  },
-
-  actions: (memo, context) => {
-    const { app, ui } = context;
-    const page = `/x/credits/${memo.id}`;
-    return {
-      async post() {
-        await app.goto(page);
-        await ui.press("Post", { saves: true });
-      },
-      async void() {
-        await app.goto(page);
-        await ui.press("More options");
-        await ui.press("Void");
-        await ui.press("Void", { saves: true });
-      },
-      assert: {
-        async matchesEntered() {
-          await app.goto(page);
-          await ui.form("memo").shows(memo.entered);
-        },
-        async hasStatus(status: string) {
-          await app.goto(page);
-          await ui.status().sees(status);
-        },
-        /** What it put in the general ledger, by account number. */
-        hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
-          expectJournal(context, page, accounts)
-      }
-    };
+async function create(
+  { app, ui }: RecordContext,
+  {
+    customer,
+    supplier,
+    ...input
+  }: {
+    customer?: { name: string };
+    supplier?: { name: string };
+    direction: "Credit" | "Debit";
+    netAmount: number;
   }
-});
+) {
+  await app.goto(`/x/credits/new?party=${supplier ? "supplier" : "customer"}`);
+  const entered = await ui.save(newMemo, {
+    customerId: customer?.name,
+    supplierId: supplier?.name,
+    ...input,
+    reference: unique("REF").replace(" ", "-"),
+    notes: faker.lorem.sentence()
+  });
+  return { id: await ui.recordId("credits"), entered };
+}
+
+/** A credit or debit with a customer, or with a supplier. */
+export class Memo extends TestRecord<Made<typeof create>> {
+  static readonly recordName = "memo";
+  static readonly create = create;
+
+  private get page() {
+    return `/x/credits/${this.made.id}`;
+  }
+
+  async post() {
+    await this.app.goto(this.page);
+    await this.ui.press("Post", { saves: true });
+  }
+
+  async void() {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await ui.press("More options");
+    await ui.press("Void");
+    await ui.press("Void", { saves: true });
+  }
+
+  readonly assert = {
+    matchesEntered: async () => {
+      await this.app.goto(this.page);
+      await this.ui.form("memo").shows(this.made.entered);
+    },
+    hasStatus: async (status: string) => {
+      await this.app.goto(this.page);
+      await this.ui.status().sees(status);
+    },
+    /** What it put in the general ledger, by account number. */
+    hasJournal: (accounts: Parameters<typeof expectJournal>[2]) =>
+      expectJournal(this.context, this.page, accounts)
+  };
+}
