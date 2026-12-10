@@ -2221,6 +2221,30 @@ function namedRefs(change: MethodChange): string[] {
 }
 
 /**
+ * PURE. Point the changes left on a request at the rows an approval already
+ * created. A `{ ref }` resolves only among creates in its own changeset, so a
+ * row whose parent was approved without it would otherwise be orphaned.
+ */
+export function resolveCreatedRefs(
+  changes: readonly MethodChange[],
+  created: Readonly<Record<string, { lineageId: string }>>
+): MethodChange[] {
+  const swap = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(swap);
+    if (value === null || typeof value !== "object") return value;
+    const ref = (value as { ref?: unknown }).ref;
+    if (typeof ref === "string" && Object.keys(value).length === 1) {
+      const row = created[ref];
+      return row ? { lineageId: row.lineageId } : value;
+    }
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [key, swap(v)])
+    );
+  };
+  return changes.map((change) => swap(change) as MethodChange);
+}
+
+/**
  * PURE. Split a request into the rows an approver ticked, with every change
  * they need to commit on their own, and the rest. A ticked row brings the
  * creates it names (its parent, the row it goes after, a link's target). A

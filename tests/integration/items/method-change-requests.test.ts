@@ -273,6 +273,29 @@ test("with a rule on the item, a direct save is refused as approval required", a
   expect(await f.revisions("makeMethodId", f.draft)).toEqual([]);
 });
 
+// The per-row operations (the API, MCP) commit too: one skipping the rule
+// would let any change past the approver.
+test("with a rule on the item, a per-row change is refused as approval required", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const { id } = await company.db
+    .selectFrom("methodOperation")
+    .select("id")
+    .where("makeMethodId", "=", f.draft)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+
+  const result = await items.deleteMethodOperation(as.system(), { id });
+
+  expect(result.error).toMatchObject({
+    category: "rule",
+    details: { error: "approval_required" }
+  });
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut" }]);
+});
+
 test("an item with no rule and no fallback saves directly", async ({
   as,
   company
@@ -515,7 +538,7 @@ test("approve all stops at a conflict and returns that request with base, theirs
   expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
 });
 
-test("approving some rows returns the request with the rows not approved", async ({
+test("approving some rows returns the rest pointing at the rows it made, so they can be resubmitted", async ({
   as,
   company
 }) => {
@@ -550,6 +573,29 @@ test("approving some rows returns the request with the rows not approved", async
   expect(result.data).toEqual({
     approved: [{ requestId, revision: f.head + 1 }]
   });
+  const steps = () =>
+    company.db
+      .selectFrom("methodOperationStep as s")
+      .innerJoin("methodOperation as o", "o.id", "s.operationId")
+      .select(["o.description", "s.name"])
+      .where("o.makeMethodId", "=", f.draft)
+      .where("o.companyId", "=", company.companyId)
+      .orderBy("o.description")
+      .orderBy("s.name")
+      .execute();
+  expect(await steps()).toEqual([
+    { description: "Cut", name: "Saw" },
+    { description: "Weld", name: "Tack" }
+  ]);
+  // The step left on the request now names the operation the approval made.
+  const { lineageId: weldLineage } = await company.db
+    .selectFrom("methodOperation")
+    .select("lineageId")
+    .where("makeMethodId", "=", f.draft)
+    .where("description", "=", "Weld")
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const left = { ...seam, parent: { lineageId: weldLineage } };
   expect(
     await company.db
       .selectFrom("methodChangeRequest")
@@ -559,21 +605,103 @@ test("approving some rows returns the request with the rows not approved", async
       .executeTakeFirstOrThrow()
   ).toEqual({
     status: "Returned",
-    changes: { changes: [seam], baseValues: {} }
+    changes: { changes: [left], baseValues: {} }
   });
+
+  // Sent back as it is, the rest is approved under that operation.
+  const resubmitted = await items.resubmitMethodChange(f.employee(f.author), {
+    requestId,
+    baseRevision: f.head + 1,
+    changes: [left],
+    baseValues: {},
+    message: "The rest"
+  });
+  expect(resubmitted.error).toBeNull();
+  expect((await f.approve([requestId])).error).toBeNull();
+  expect(await steps()).toEqual([
+    { description: "Cut", name: "Saw" },
+    { description: "Weld", name: "Seam" },
+    { description: "Weld", name: "Tack" }
+  ]);
+});
+
+// Revisions of one part share its readable id, and request numbers are
+// unique per readable id: counting per item would hand out a taken number.
+test("requests on two revisions of a part take the next number of that part", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const { db, companyId, prefix } = company;
+  const { readableId } = await db
+    .selectFrom("item")
+    .select("readableId")
+    .where("id", "=", company.assemblyId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const revisionB = `${prefix}-rev-b`;
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values({
+        id: revisionB,
+        readableId,
+        revision: "B",
+        name: "Assembly B",
+        type: "Part",
+        itemTrackingType: "Inventory",
+        replenishmentSystem: "Make",
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("approvalRule")
+      .values({
+        documentType: "methodChangeRequest",
+        itemId: revisionB,
+        defaultApproverId: f.approver,
+        approverGroupIds: [f.approver],
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const { id: methodB } = await db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("itemId", "=", revisionB)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+
+  const first = await f.submit(f.describe("Cut fast"));
+  const second = await items.submitMethodChange(f.employee(f.author), {
+    root: { type: "make", id: methodB },
+    baseRevision: 0,
+    message: "Revision B",
+    changes: [
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op",
+        fields: { description: "Weld", processId: f.processId }
+      }
+    ],
+    baseValues: {}
+  });
+
+  expect(second.error).toBeNull();
   expect(
-    await company.db
-      .selectFrom("methodOperationStep as s")
-      .innerJoin("methodOperation as o", "o.id", "s.operationId")
-      .select(["o.description", "s.name"])
-      .where("o.makeMethodId", "=", f.draft)
-      .where("o.companyId", "=", company.companyId)
-      .orderBy("o.description")
-      .orderBy("s.name")
+    await db
+      .selectFrom("methodChangeRequest")
+      .select("readableId")
+      .where("id", "in", [first, second.data?.id ?? ""])
+      .where("companyId", "=", companyId)
+      .orderBy("readableId")
       .execute()
   ).toEqual([
-    { description: "Cut", name: "Saw" },
-    { description: "Weld", name: "Tack" }
+    { readableId: `${readableId}-CR-1` },
+    { readableId: `${readableId}-CR-2` }
   ]);
 });
 

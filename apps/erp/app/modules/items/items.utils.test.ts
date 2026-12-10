@@ -16,6 +16,7 @@ import {
   planMethodChange,
   materialItemIds,
   requestConflicts,
+  resolveCreatedRefs,
   selectRequestRows,
   withItemDefaults,
   selectableUnitsOfMeasure
@@ -1741,3 +1742,31 @@ describe("diffMethod — attributes", () => {
 });
 
 // A read that did not answer says nothing about the item.
+
+describe("resolveCreatedRefs", () => {
+  // An approver ticks a new operation and leaves its new step: the step's
+  // parent was a ref in the request, and is a committed row now.
+  it("points a left row at the row an approval created", () => {
+    const step: MethodChange = {
+      op: "create",
+      entity: "step",
+      ref: "seam",
+      parent: { ref: "op" },
+      position: { after: { ref: "prep" } },
+      fields: { name: "Seam" }
+    } as MethodChange;
+
+    expect(resolveCreatedRefs([step], { op: { lineageId: "lin_op" } })).toEqual(
+      [
+        {
+          op: "create",
+          entity: "step",
+          ref: "seam",
+          parent: { lineageId: "lin_op" },
+          position: { after: { ref: "prep" } },
+          fields: { name: "Seam" }
+        }
+      ]
+    );
+  });
+});

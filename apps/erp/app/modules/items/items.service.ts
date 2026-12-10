@@ -230,6 +230,7 @@ import {
   type RequestConflict,
   requestConflicts,
   type Row,
+  resolveCreatedRefs,
   selectRequestRows
 } from "./items.utils";
 
@@ -13952,6 +13953,31 @@ export async function previewMethodCommit(
         .execute(read);
 }
 
+/**
+ * The refusal of a direct commit to a method an approval rule covers: every
+ * path that commits on a caller's behalf asks this first, so no change skips
+ * the request.
+ */
+async function approvalRequiredRefusal(
+  ctx: ServiceContext,
+  root: MethodRoot
+): Promise<CarbonError | null> {
+  const covered = await methodApprovalRule(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    root,
+    ctx.company.id
+  );
+  return covered
+    ? new CarbonError(
+        "rule",
+        "This method needs approval. Submit the change for approval.",
+        undefined,
+        { details: { error: "approval_required" } }
+      )
+    : null;
+}
+
 /** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */
 export async function runMethodCommit(
   ctx: ServiceContext,
@@ -13964,20 +13990,8 @@ export async function runMethodCommit(
     idempotencyKey?: string;
   }
 ) {
-  const covered = await methodApprovalRule(
-    ctx.asSystem.supabase,
-    ctx.asSystem.pg,
-    root,
-    ctx.company.id
-  );
-  if (covered) {
-    return new CarbonError(
-      "rule",
-      "This method needs approval. Submit the change for approval.",
-      undefined,
-      { details: { error: "approval_required" } }
-    );
-  }
+  const refused = await approvalRequiredRefusal(ctx, root);
+  if (refused) return refused;
   const result = await commitMethodChange(ctx.asSystem.pg, {
     root,
     baseRevision: input.baseRevision,
@@ -14169,8 +14183,10 @@ export async function methodApprovalRule(
 }
 
 /**
- * Insert an Open request and its Pending approval request. The item's
- * advisory lock serializes the readable id `<item>-CR-<n>`.
+ * Insert an Open request and its Pending approval request. The readable id
+ * `<item>-CR-<n>` counts across every item that shares the item's readable id
+ * (its revisions, another type), as the unique index does, under a lock on
+ * that readable id.
  */
 export async function insertMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
@@ -14185,7 +14201,7 @@ export async function insertMethodChangeRequest(
   }
 ): Promise<{ id: string; readableId: string; approvalRequestId: string }> {
   const { scope, companyId } = input;
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcr:${companyId}:${scope.itemId}`}, 0))`.execute(
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcr:${companyId}:${scope.itemReadableId}`}, 0))`.execute(
     tx
   );
   const last = await tx
@@ -14196,7 +14212,13 @@ export async function insertMethodChangeRequest(
       )
     )
     .where("companyId", "=", companyId)
-    .where("itemId", "=", scope.itemId)
+    .where("itemId", "in", (eb) =>
+      eb
+        .selectFrom("item")
+        .select("id")
+        .where("readableId", "=", scope.itemReadableId)
+        .where("companyId", "=", companyId)
+    )
     .executeTakeFirstOrThrow();
   const request = await tx
     .insertInto("methodChangeRequest")
@@ -14417,7 +14439,11 @@ export async function approveMethodChangeRequest(
       .execute();
     await tx
       .updateTable("approvalRequest")
-      .set({ status: "Cancelled", updatedBy: input.approverId })
+      .set({
+        status: "Cancelled",
+        updatedBy: input.approverId,
+        updatedAt: sql`now()`
+      })
       .where("id", "=", approvalRequestId)
       .where("companyId", "=", companyId)
       .where("status", "in", approvalRequestStatus.from("Cancelled"))
@@ -14461,7 +14487,12 @@ export async function approveMethodChangeRequest(
     .set({
       status: to,
       ...(remaining.length > 0
-        ? { changes: toJson({ changes: remaining, baseValues }) }
+        ? {
+            changes: toJson({
+              changes: resolveCreatedRefs(remaining, result.created),
+              baseValues
+            })
+          }
         : {}),
       conflicts: null,
       decidedBy: input.approverId,
@@ -14554,7 +14585,7 @@ export async function withdrawMethodChangeRequest(
     .execute();
   await tx
     .updateTable("approvalRequest")
-    .set({ status: "Cancelled", updatedBy: userId })
+    .set({ status: "Cancelled", updatedBy: userId, updatedAt: sql`now()` })
     .where("documentType", "=", "methodChangeRequest")
     .where("documentId", "=", requestId)
     .where("companyId", "=", companyId)
@@ -15243,6 +15274,8 @@ export async function commitMethodRows(
     id: level.level,
     ...(level.correctionId && { correctionId: level.correctionId })
   };
+  const refused = await approvalRequiredRefusal(ctx, root);
+  if (refused) return refused;
   const changes = rowChanges.map((c) => toLineageChange(c, lineageOf));
   const idempotencyKey = `api:${nanoid()}`;
   let result: MethodCommitResult = { ok: false, error: "not_found" };

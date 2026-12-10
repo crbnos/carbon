@@ -51,9 +51,9 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 ## Change requests
 
 - An approval rule with `documentType` `methodChangeRequest` covers a method: the rule of its item (`approvalRule.itemId`), else the company's rule with no item. A job's method takes the rule of the job's item. A quote's method needs no approval.
-- Under a rule, `commitItemMethod` and `commitJobMethod` refuse with `details.error` `approval_required`. The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
+- Under a rule, `commitItemMethod`, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
 - An approver approves a request, some of its rows, or several requests of one item, oldest first. An item's change merges into a Draft version, never the Active one. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
-- A field the target changed since the request's base returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request.
+- A field the target changed since the request's base returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
 - An approver's own save is a request approved at once ("Self-approved" in history).
 - Caller idempotency keys are stored as `user:<key>`; an approval's key is `approval:<request>:<approvalRequest>`, so a caller key never replays an approval.
 
@@ -63,7 +63,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - No row from the conditional update is a conflict: the response names the later commits and the fields that overlap. The editor rebases on them.
 - An idempotency key returns its first commit to a retry for the same method and user, so a retry never commits twice. The key on another method or user is refused (`idempotency_key_reused`).
 - An approval locks the request `FOR UPDATE`, then its Pending `approvalRequest`. A second approver waits, then is refused: the request is decided. A request never moves to the state it is in.
-- Request numbers (`<item>-CR-<n>`) are taken under `pg_advisory_xact_lock` on the company and item.
+- Request numbers (`<item>-CR-<n>`) are taken under `pg_advisory_xact_lock` on the company and the item's readable id, and count across every item that shares it (revisions, other types), as the unique index does.
 - Every row id a change names (item, process, work center, tool, storage unit…) must be the company's (`foreign_reference`): the engine writes without row-level security, and those foreign keys do not carry `companyId`.
 
 ## Never
