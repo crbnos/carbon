@@ -1,0 +1,83 @@
+---
+title: Help calls
+description: An operator calls for help from any MES screen in two taps, and the right people are told and answer from the Help calls board.
+---
+
+An operator who needs a supervisor, or does not know what to do next, taps the **Call for help** button on any MES screen and then a reason tile. That makes a **help call**. Carbon fills in the location, and on an operation screen also the operation, its job and its work center. The operator types nothing. The reason's notify groups get a notification, and the call shows on the **Help calls** board with a live wait time.
+
+<Screenshot label="MES, the Call for help sheet open over an operation, with reason tiles and the caller's active call waiting 2:14" />
+
+<StatusFlow>
+  <Status name="Open">Raised by an operator; the wait time runs.</Status>
+  <Status name="Acknowledged">A responder is on the way.</Status>
+  <Status name="Resolved" accent>The operator got help. A responder can resolve straight from Open.</Status>
+  <Status name="Cancelled" terminal>The caller no longer needs help.</Status>
+</StatusFlow>
+
+## Who answers
+
+A **responder** is anyone with Edit on **Help Calls**, or a member of one of the reason's notify groups. Only a responder can **Acknowledge** or **Resolve** a call. Only the operator who made a call can cancel it, from **Your calls** in the help sheet.
+
+<Callout type="info" title="One call per reason and station">
+A second tap on the same reason at the same station returns the call that is already active, and shows "Already called". No one is told twice. After the call is resolved or cancelled, the same tap makes a new call.
+</Callout>
+
+When two responders press **Acknowledge** at the same time, one moves the call and the other is told who came first.
+
+A help call never stops a timer and never marks a work center down.
+
+## The Help calls board
+
+Open **Help calls** in the MES navigation. The **Active** tab lists the open and acknowledged calls at your location, oldest first. Each card shows the reason in its colour, the caller, the work center, the job, the wait time and who acknowledged it. New calls appear without a reload. The **Resolved** and **Cancelled** tabs show the 50 most recent closed calls.
+
+<Screenshot label="MES, Help calls board, Active tab with two calls, one Open with Acknowledge and Resolve buttons and one acknowledged" />
+
+## Set up reasons
+
+You need permission to create help call reasons.
+
+<Steps>
+  <Step>
+    Open **Production → Help Call Reasons** in the ERP. A new company starts with five reasons: Need a tool, Don't know what to do, Need a supervisor, Machine problem and Quality problem.
+  </Step>
+  <Step>
+    Press **New** and enter a **Name**. Choose an **Action**: **Call** makes a help call. **Material**, **Maintenance** and **Quality** open Need material, Maintenance or Quality issue instead, and show only on screens that can serve them.
+  </Step>
+  <Step>
+    Pick an **Icon** and a **Colour** for the tile, and a **Sort order**.
+  </Step>
+  <Step>
+    For a Call reason, choose the **Notify groups** to tell. With none, the form warns that calls show on the board only.
+  </Step>
+</Steps>
+
+A reason that has calls cannot be deleted. Turn **Active** off to hide its tile.
+
+## Related
+
+<Cards>
+  <Card title="MES" href="/docs/reference/mes">
+    The shop floor screens the Help button sits on.
+  </Card>
+  <Card title="Notifications" href="/docs/reference/notifications">
+    Where a help call notification goes.
+  </Card>
+  <Card title="Maintenance" href="/docs/reference/maintenance">
+    What a Maintenance reason opens.
+  </Card>
+</Cards>
+
+<AgentContext>
+## Troubleshooting
+
+The tables are `helpCall` and `helpCallReason`. The page keys are `production.helpCalls` and `production.helpCallReasons`. The API operations are `createHelpCall`, `acknowledgeHelpCall`, `resolveHelpCall`, `cancelHelpCall` and the reason CRUD in the production module. The keyboard shortcut Alt+H opens the help sheet.
+
+### "You are not a responder for this reason"
+The user has no Edit on Help Calls and is in none of the reason's notify groups. Add them to a notify group of the reason.
+
+### "This reason opens another form"
+A Material, Maintenance or Quality reason was sent to create a help call. Those reasons open their own flows.
+
+### "The help call is saved, but nobody was told. Try again."
+The notification failed to send after the call was made. Tapping again returns the same call and sends the notification once.
+</AgentContext>

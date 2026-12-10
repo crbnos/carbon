@@ -1,6 +1,6 @@
 # MES Job Operation
 
-The operator's screens for one job operation (operation, assembly and inspection views), its timers, unit selection, barcode scans, batch mode, required scans, and the line feed board.
+The operator's screens for one job operation (operation, assembly and inspection views), its timers, unit selection, barcode scans, batch mode, required scans, the line feed board, and calls for help.
 
 ## The rules are the test titles
 
@@ -28,6 +28,9 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
 - Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one, from Need material (`apps/mes/app/routes/x+/line-feed.$materialRequestId.resolve.tsx`, `line-feed.$materialRequestId.dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). These routes are the only check: they close a request as the service role, because no API caller may update one (RLS refuses it, `tests/integration/sql/authz-fixes.test.sql`). The board keeps closed requests under its Resolved, Dismissed and Cancelled tabs (`material-requests.tsx`).
 
+- A help call tells its reason's notify groups once: a retry after a failed send sends the same Inngest event id, `help-call-created:<id>` (`notifyHelpCallCreated`, `packages/lib/src/help-call.ts`). A send that fails returns an error to the operator; the call stays and shows on the board.
+- Every employee may read the Help calls board (`x+/help-calls.tsx`). The move routes run as the service role and hold the responder rule in the UPDATE, so they are the only check.
+
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
@@ -37,6 +40,8 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
 - The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard` (`apps/mes/app/services/line-feed.ts`), `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
+
+- Calls for help: `createHelpCall` and `moveHelpCall` (`packages/database/src/help-call.ts`). The MES routes are `x+/help-call.new.tsx` and `x+/help-call.$helpCallId.{acknowledge,resolve,cancel}.tsx`; the ERP's API runs the same building blocks (`production.server.ts`). The Help button and its sheet: `apps/mes/app/components/HelpCall/`. The board: `x+/help-calls.tsx`.
 
 ## Domain terms
 
@@ -50,6 +55,9 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
+
+- Help call — an operator's call for help: Open → Acknowledged → Resolved, or Cancelled by its caller (`helpCallStatus`). One reason and station has at most one active call; a second tap returns it. A reason whose action is not Call opens Need material, Maintenance or Quality issue instead.
+- Responder — who may acknowledge and resolve a help call: a holder of `production.helpCalls` Edit, or a member of one of the reason's notify groups.
 
 ## Never
 
@@ -78,6 +86,7 @@ pnpm exec turbo run typecheck --filter=mes
 - Scrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
 - Picked material return: `.ai/specs/2026-08-04-picked-material-return-timing.md`
 - Line feed lanes: `.ai/specs/2026-11-16-line-feed-lanes.md`
+- Calls for help: `.ai/specs/2026-12-10-mes-call-for-help.md`
 - The production module: `apps/erp/app/modules/production/AGENTS.md`
 
 ## Code outside this folder
