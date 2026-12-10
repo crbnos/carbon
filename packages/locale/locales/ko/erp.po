@@ -2154,6 +2154,18 @@ msgstr "수동 고정은 이 프로젝트를 위한 계획 그룹의 발주를 �
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "자재는 부품을 만드는 데 사용되는 물리적 품목으로 여러 작업 지시에서 사용할 수 있습니다."
 
+msgid "A material request is created"
+msgstr "자재 요청이 생성됨"
+
+msgid "A material request is deleted"
+msgstr "자재 요청이 삭제됨"
+
+msgid "A material request's location changes"
+msgstr "자재 요청의 사업장이 변경됨"
+
+msgid "A material request's status changes"
+msgstr "자재 요청의 상태가 변경됨"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "계측기(캘리퍼, 마이크로미터, 핀 게이지, CMM)로 기록으로 추적되며 반복되는 교정 일정을 유지합니다."
 
@@ -11174,6 +11186,9 @@ msgstr "배송됨"
 msgid "Delivered on"
 msgstr "배송일"
 
+msgid "Delivered quantity"
+msgstr "납품 수량"
+
 msgid "Deliveries"
 msgstr "배송"
 
@@ -11588,6 +11603,9 @@ msgstr "{changed}개 계획 작업 거절됨"
 
 msgid "Dismissed 1 planning action"
 msgstr "1개 계획 조치 무시"
+
+msgid "Dismissed reason"
+msgstr "기각 사유"
 
 msgid "Dispatch"
 msgstr "유지보수 지시"
@@ -17157,6 +17175,9 @@ msgstr "작업 잠김"
 msgid "Job make method"
 msgstr "작업 지시 생산 방법"
 
+msgid "Job material"
+msgstr "작업 지시 자재"
+
 msgid "Job material issues"
 msgstr "작업 지시 자재 불출"
 
@@ -18959,6 +18980,9 @@ msgstr "자재 구매"
 
 msgid "Material Quantity"
 msgstr "자재 수량"
+
+msgid "Material request"
+msgstr "자재 요청"
 
 msgid "Material return timing updated"
 msgstr "자재 반납 시간 업데이트"
@@ -23209,6 +23233,9 @@ msgstr "상위 품목. (아래의 상위 부품 중 하나를 클릭하면, 이 
 msgid "Parent Storage Unit"
 msgstr "상위 보관 단위"
 
+msgid "Parent tracked entity"
+msgstr "상위 추적 대상"
+
 msgid "Pareto by Type"
 msgstr "유형별 파레토"
 
@@ -27091,6 +27118,12 @@ msgstr "NCR을 완료하기 전에 이를 해결합니다: 모든 행에는 대�
 
 msgid "Resolved"
 msgstr "해결됨"
+
+msgid "Resolved at"
+msgstr "처리 일시"
+
+msgid "Resolved by"
+msgstr "처리자"
 
 msgid "Resolved Price"
 msgstr "확정 가격"
