@@ -200,6 +200,16 @@ The archetype is the record detail workspace of `carbon-design` (`references/pag
 | Where-used matrix (tab) | Rows are parts and tools. Columns are operations. A cell shows the quantity and the steps. Drag a cell to another column to move the use. |
 | Commands | Drag and drop with `@dnd-kit` (already a dependency) inside and across operations. Multi-select. "Move to op…". Cut and paste. Cmd+Enter opens the review (ENG-297). A browser prompt blocks navigation with unsaved changes. |
 
+**As built (December 2026).** The build differs from this section in 5 ways:
+
+| Spec | As built |
+|---|---|
+| The editor replaces the cards on the item, quote and job pages. | The editor has its own route, `/x/method/{make\|quote\|job}/{id}`. The pages show a read-only summary with an "Edit method" link. |
+| Outline and detail panel side by side. | A tree of operations and steps beside an inspector for the selected row. A handle resizes the two panes, and each pane collapses to a slice or hides. |
+| The review uses the change notice diff viewer. | A full-screen review sheet shows each field before and after, from `previewMethodCommit`. |
+| Where Used is a tab. | Where Used is a second view of the list pane (`?view=where-used`). |
+| No preview for the shop floor. | A shop floor preview shows the operator screen with a sample job. |
+
 The page reads one document per root: `GET …/document` returns the tree, the revision and the drafts of other users, in one loader. The page does not revalidate other loaders after a draft save. A commit replaces the document in the store from the response.
 
 ### Design Decisions

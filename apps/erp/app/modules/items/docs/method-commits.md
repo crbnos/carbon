@@ -29,7 +29,10 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans in a read-only transaction and writes nothing.
 - Released versions: `buildMethodSnapshot` (`items.utils.ts`) runs when a version is made Active; one `methodVersionSnapshot` per version.
 - Job upgrades: `mergeMethodUpgrade` and `methodRolloutState` (`items.utils.ts`), `getMethodRollout` and `upgradeJobMethod` (`items.service.ts`), queued by `upgradeJobMethods` (`production.server.ts`) and run by `methodUpgradeFunction` (`apps/erp/app/utils/method-upgrade.server.ts`).
-- The editor: `apps/erp/app/modules/items/ui/MethodEditor/` (`MethodEditor.tsx`, `store.ts`, `ReviewDialog.tsx`, `RolloutDialog.tsx`).
+- The editor: the route `apps/erp/app/routes/x+/method+/$rootType.$rootId.tsx` (`/x/method/{make|quote|job}/{id}`) renders `ui/MethodEditor/Workspace.tsx`. Its state is in `ui/MethodEditor/state/` (`store.ts`, `model.ts`); it saves through `ReviewSheet.tsx`. `HistorySheet.tsx` lists the commits, and `WhereUsed.tsx` is the list pane's second view.
+- Job-only panels in the editor (status, events, chat, procedure sync, step records): the `panels` slot (`state/panels.tsx`), filled by `jobMethodPanels` (`production/ui/Jobs/JobMethodPanels.tsx`) from `getJobMethodLive` (`production.server.ts`).
+- The read-only method card on item, quote and job pages: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary` (`items.server.ts`) in one statement.
+- Job upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.
 
 ## Domain terms

@@ -34,6 +34,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Change notice stages and release: `setChangeNoticeStatus` (`items.server.ts`), then `applyChangeNotice` (`items.service.ts`).
 - What a change notice changes: `diffMethod` (`items.utils.ts`).
 - A change to any method row: `commitMethodChange` (`items.service.ts`); see `docs/method-commits.md`.
+- Editing a method in the app: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`.
 
 ## Domain terms
 
