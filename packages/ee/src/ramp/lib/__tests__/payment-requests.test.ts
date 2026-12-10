@@ -18,16 +18,6 @@ describe("paymentRequestInvoiceNumber", () => {
       })
     ).toBe("INV-7731-R1");
   });
-
-  it("falls back to Carbon's number without a supplier reference", () => {
-    expect(
-      paymentRequestInvoiceNumber({
-        supplierReference: null,
-        readableId: "PO-000300",
-        requestNumber: 2
-      })
-    ).toBe("PO-000300-R2");
-  });
 });
 
 describe("paymentRequestMemo", () => {

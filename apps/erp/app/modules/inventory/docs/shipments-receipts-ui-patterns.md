@@ -15,7 +15,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
   app/modules/inventory/inventory.models
 ```
 
-- What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests are run by hand, not in CI.
+- What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request.
 - Rentals: `tests/integration/sales/create-rental-agreement.test.ts`. Inspection on receipt: `tests/integration/quality/inspection-hold-edges.test.ts`.
 
 ## Rules no test proves yet
@@ -75,7 +75,7 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Rentals and contracts: `apps/erp/app/modules/sales/AGENTS.md`
-- Contract deliveries: `.ai/specs/2026-10-21-project-contracts.md`
+- Contract deliveries: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Tracked units: `apps/erp/app/modules/inventory/docs/traceability-model.md`
 
 ## Code outside this folder

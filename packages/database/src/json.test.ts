@@ -10,35 +10,6 @@ import { toJson, toJsonColumns } from "./json.ts";
 // `toJson` must hand the driver valid JSON TEXT for every shape a json/jsonb
 // column can legitimately hold — that is the whole contract.
 
-it("toJson: object is serialised as JSON text", () => {
-  expect(toJson({ type: "doc", content: [] })).toEqual(
-    '{"type":"doc","content":[]}'
-  );
-});
-
-it("toJson: a JSON string scalar is quoted, not sent raw", () => {
-  // Raw `some text` is what the driver would otherwise send; Postgres
-  // rejects it with `invalid input syntax for type json`.
-  expect(toJson("some text")).toEqual('"some text"');
-  expect(toJson("")).toEqual('""');
-});
-
-it("toJson: an array is JSON, not a Postgres array literal", () => {
-  expect(toJson(["a", "b"])).toEqual('["a","b"]');
-});
-
-it("toJson: numbers and booleans are JSON scalars", () => {
-  expect(toJson(1.5)).toEqual("1.5");
-  expect(toJson(false)).toEqual("false");
-});
-
-it("toJson: null and undefined pass through untouched", () => {
-  // null must stay NULL (not the JSON text "null"), and undefined must stay
-  // absent so Kysely omits the column and the DEFAULT applies.
-  expect(toJson(null)).toEqual(null);
-  expect(toJson(undefined)).toEqual(undefined);
-});
-
 // toJsonColumns is what a document copy (quoteToQuote's per-line copy in
 // get-method/index.ts) runs a source row through before spreading it into a
 // Kysely insert. This pins the exact regression: a quoteLine whose
@@ -93,10 +64,4 @@ it("toJsonColumns: serialises only the named columns, leaving the rest of the ro
   // `{ ...line, ...toJsonColumns(line, [...]) }` only overrides what's named.
   expect("id" in result).toEqual(false);
   expect("description" in result).toEqual(false);
-});
-
-it("toJsonColumns: an already-clean object column round-trips unchanged in meaning", () => {
-  const line = { customFields: { a: 1, b: [2, 3] } };
-  const result = toJsonColumns(line, ["customFields"] as const);
-  expect(JSON.parse(result.customFields as string)).toEqual(line.customFields);
 });

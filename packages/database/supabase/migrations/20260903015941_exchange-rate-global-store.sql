@@ -1,6 +1,6 @@
 -- Currency & exchange rate refactor, part 1 of 3: the global market-rate store,
 -- per-company overrides, and the resolver functions.
--- Spec: .ai/specs/2026-09-02-currency-exchange-rate-refactor.md
+-- Spec: .ai/specs/implemented/2026-09-02-currency-exchange-rate-refactor.md
 
 -- Global market-rate store. Deliberately NOT tenant-scoped: market data, same class
 -- as "currencyCode". rate = units of "currencyCode" per 1 USD.

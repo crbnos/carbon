@@ -1,6 +1,6 @@
 -- Remove the old field-service module: service orders, visits, installed components,
 -- Service projects, the By Coverage treatment and coverage on charges.
--- Service jobs replace it (.ai/specs/2026-10-22-service-jobs-and-returns.md).
+-- Service jobs replace it (.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md).
 -- The RLS rules left in 20261023065359_remove-service-order-rls.sql.
 --
 -- Kept: customerAsset, customerAssetStatus, projectBillableItem(Status), projectExpenseEntry,

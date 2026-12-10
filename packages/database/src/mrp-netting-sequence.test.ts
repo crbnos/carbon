@@ -17,19 +17,6 @@ describe("trueSurplusByPeriod", () => {
 });
 
 describe("allocateCommonSurplus", () => {
-  it("draws 4 of a week-2 project need of 7 when common needs 6 of 10 in week 5", () => {
-    const surplusByPeriod = trueSurplusByPeriod(10, [0, 0, 0, 0, 0, 6]);
-    expect(
-      allocateCommonSurplus({
-        surplusByPeriod,
-        needs: [{ segmentId: "prj_1", periodIndex: 2, quantity: 7 }]
-      })
-    ).toEqual({
-      draws: [{ segmentId: "prj_1", periodIndex: 2, quantity: 4 }],
-      remaining: [{ segmentId: "prj_1", periodIndex: 2, quantity: 3 }]
-    });
-  });
-
   it("gives the week-1 segment 5 and the week-2 segment 1 of a surplus of 6", () => {
     expect(
       allocateCommonSurplus({

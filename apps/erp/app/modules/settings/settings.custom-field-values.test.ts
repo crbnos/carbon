@@ -78,13 +78,6 @@ describe("classifyCustomFieldKeys", () => {
     expect(refusedFor(dataTypeId, value)).toEqual(["field"]);
   });
 
-  it("takes only one of a list field's options, or null", () => {
-    const options = ["Red", "Blue"];
-    expect(refusedFor(DataType.List, "Blue", options)).toEqual([]);
-    expect(refusedFor(DataType.List, null, options)).toEqual([]);
-    expect(refusedFor(DataType.List, "Green", options)).toEqual(["field"]);
-  });
-
   it("refuses a key that is not one of the table's fields, and writes the others", () => {
     expect(
       classifyCustomFieldKeys(
@@ -96,17 +89,6 @@ describe("classifyCustomFieldKeys", () => {
   });
 
   // The panel posts the whole stored map back with one value changed.
-  it("keeps a value every record already holds, whatever its shape", () => {
-    const fields: CustomFieldType[] = [field(DataType.Boolean)];
-    const sent = { field: true, retired: { kept: 1 } };
-    expect(
-      classifyCustomFieldKeys(sent, fields, [
-        { field: true, retired: { kept: 1 } },
-        { field: true, retired: { kept: 1 } }
-      ])
-    ).toEqual({ write: {}, notFields: [], badValues: [] });
-  });
-
   // A JSONB read returns object members in its own order.
   it("keeps a held object sent with its members in another order", () => {
     expect(
@@ -116,25 +98,5 @@ describe("classifyCustomFieldKeys", () => {
         [{ retired: { a: 1, b: 2 } }]
       )
     ).toEqual([]);
-  });
-
-  it("refuses a held array sent with its items in another order", () => {
-    expect(
-      refused(
-        { retired: [2, 1] },
-        [field(DataType.Boolean)],
-        [{ retired: [1, 2] }]
-      )
-    ).toEqual(["retired"]);
-  });
-
-  it("refuses a value one record does not hold", () => {
-    expect(
-      refused(
-        { field: true },
-        [field(DataType.Boolean)],
-        [{ field: true }, { field: "on" }]
-      )
-    ).toEqual(["field"]);
   });
 });

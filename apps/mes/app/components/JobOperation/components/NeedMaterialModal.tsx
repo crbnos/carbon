@@ -111,6 +111,7 @@ function NeedMaterialBody({
         jobOperationId: operationId,
         itemId: "",
         jobMaterialId: "",
+        quantity: 1,
         note: ""
       }}
       fetcher={fetcher}

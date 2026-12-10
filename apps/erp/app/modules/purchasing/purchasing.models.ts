@@ -2322,7 +2322,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/2026-10-11-lessee-leases.md`. Every enum value comes from
+// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
 // these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [

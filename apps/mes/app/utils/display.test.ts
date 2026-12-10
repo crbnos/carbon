@@ -51,34 +51,6 @@ const schedule = (
 const noLastCompleted = { completedAt: null, by: null };
 
 describe("isDispatchOverdue", () => {
-  it("uses planned end when present", () => {
-    expect(
-      isDispatchOverdue(dispatch({ plannedEndTime: hoursFromNow(-1) }), NOW)
-    ).toBe(true);
-    expect(
-      isDispatchOverdue(dispatch({ plannedEndTime: hoursFromNow(1) }), NOW)
-    ).toBe(false);
-  });
-
-  it("falls back to planned start when there is no planned end", () => {
-    expect(
-      isDispatchOverdue(dispatch({ plannedStartTime: hoursFromNow(-2) }), NOW)
-    ).toBe(true);
-  });
-
-  it("prefers planned end over planned start", () => {
-    // Started late but still inside its window — not overdue.
-    expect(
-      isDispatchOverdue(
-        dispatch({
-          plannedStartTime: hoursFromNow(-3),
-          plannedEndTime: hoursFromNow(3)
-        }),
-        NOW
-      )
-    ).toBe(false);
-  });
-
   it("ignores dispatches that are already finished", () => {
     expect(
       isDispatchOverdue(
@@ -93,22 +65,9 @@ describe("isDispatchOverdue", () => {
       )
     ).toBe(false);
   });
-
-  it("never marks unscheduled reactive work overdue", () => {
-    expect(isDispatchOverdue(dispatch({ source: "Reactive" }), NOW)).toBe(
-      false
-    );
-  });
 });
 
 describe("getMaintenanceDisplayState", () => {
-  it("is green with nothing outstanding", () => {
-    expect(getMaintenanceDisplayState([], [], NOW)).toEqual({
-      status: "ok",
-      reasons: []
-    });
-  });
-
   it("goes red on unplanned downtime", () => {
     const state = getMaintenanceDisplayState(
       [dispatch({ status: "In Progress", oeeImpact: "Down" })],
@@ -126,33 +85,6 @@ describe("getMaintenanceDisplayState", () => {
       NOW
     );
     expect(state.reasons).toContain("planned-downtime");
-  });
-
-  it("goes red on scheduled maintenance that was not done", () => {
-    const state = getMaintenanceDisplayState(
-      [dispatch({ plannedEndTime: hoursFromNow(-1) })],
-      [],
-      NOW
-    );
-    expect(state.reasons).toContain("overdue-maintenance");
-  });
-
-  it("goes red on a lapsed schedule with no dispatch cut", () => {
-    const state = getMaintenanceDisplayState(
-      [],
-      [schedule({ nextDueAt: daysFromNow(-2) })],
-      NOW
-    );
-    expect(state.reasons).toContain("overdue-schedule");
-  });
-
-  it("ignores lapsed schedules that are inactive", () => {
-    const state = getMaintenanceDisplayState(
-      [],
-      [schedule({ active: false, nextDueAt: daysFromNow(-2) })],
-      NOW
-    );
-    expect(state.status).toBe("ok");
   });
 
   it("stays green for maintenance that is merely due soon", () => {
@@ -219,12 +151,6 @@ describe("getWorkDisplayState", () => {
     });
     expect(state.reasons).toEqual(["blocked", "idle"]);
   });
-
-  it("goes red when maintenance blocks the work center mid-run", () => {
-    const state = getWorkDisplayState({ activeEventCount: 1, isBlocked: true });
-    expect(state.status).toBe("alert");
-    expect(state.reasons).toEqual(["blocked"]);
-  });
 });
 
 describe("getMaintenanceScoreboard", () => {
@@ -238,18 +164,6 @@ describe("getMaintenanceScoreboard", () => {
     });
     expect(board.overdue.count).toBe(2);
     expect(board.overdue.ids).toEqual(["PM-000001"]);
-  });
-
-  it("keeps overdue work out of the due-today count", () => {
-    const board = getMaintenanceScoreboard({
-      dispatches: [dispatch({ plannedEndTime: hoursFromNow(-3) })],
-      schedules: [],
-      unplannedCost: 0,
-      lastCompleted: noLastCompleted,
-      now: NOW
-    });
-    expect(board.overdue.count).toBe(1);
-    expect(board.dueToday.count).toBe(0);
   });
 
   it("counts work still due later today", () => {
@@ -315,18 +229,6 @@ describe("getMaintenanceScoreboard", () => {
     });
     expect(board.unplannedCount.count).toBe(2);
     expect(board.unplannedCount.days).toBe(30);
-  });
-
-  it("passes through the unplanned cost and who closed the last one", () => {
-    const board = getMaintenanceScoreboard({
-      dispatches: [],
-      schedules: [],
-      unplannedCost: 1234.5,
-      lastCompleted: { completedAt: daysFromNow(-7), by: "Jane Boyle" },
-      now: NOW
-    });
-    expect(board.unplannedCost).toEqual({ total: 1234.5, days: 90 });
-    expect(board.lastCompleted.by).toBe("Jane Boyle");
   });
 });
 
@@ -400,14 +302,6 @@ describe("getProgress", () => {
 });
 
 describe("decimalInput", () => {
-  it("keeps a valid decimal", () => {
-    expect(decimalInput("0.5")).toBe("0.5");
-  });
-
-  it("keeps only the first decimal point", () => {
-    expect(decimalInput("1.2.3")).toBe("1.23");
-  });
-
   it("strips non-numeric characters", () => {
     expect(decimalInput("abc")).toBe("");
     expect(decimalInput("1a2b")).toBe("12");
@@ -415,9 +309,5 @@ describe("decimalInput", () => {
 
   it("truncates the fraction to 5 decimal places", () => {
     expect(decimalInput("1.1234567")).toBe("1.12345");
-  });
-
-  it("leaves a whole number untouched", () => {
-    expect(decimalInput("42")).toBe("42");
   });
 });

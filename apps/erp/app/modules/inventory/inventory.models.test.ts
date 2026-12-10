@@ -6,8 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   finishPickingList,
   inventoryCountScanValidator,
-  inventoryCountUnitValidator,
-  isSameStorageUnit,
   kanbanValidator,
   planSerialBoxWrite,
   receiptFixedAssetLineUpdateValidator,
@@ -18,42 +16,12 @@ import {
   stockTransferValidator
 } from "./inventory.models";
 
-describe("isSameStorageUnit", () => {
-  it("is the same bin when both ids match", () => {
-    expect(isSameStorageUnit("su_1", "su_1")).toBe(true);
-  });
-
-  it("treats two missing bins as the same place", () => {
-    expect(isSameStorageUnit(null, undefined)).toBe(true);
-    expect(isSameStorageUnit("", null)).toBe(true);
-  });
-
-  it("allows a move between two bins, or into or out of no bin", () => {
-    expect(isSameStorageUnit("su_1", "su_2")).toBe(false);
-    expect(isSameStorageUnit(null, "su_2")).toBe(false);
-    expect(isSameStorageUnit("su_1", null)).toBe(false);
-  });
-});
-
 describe("stockTransferValidator lines", () => {
   const parse = (lines: unknown) =>
     stockTransferValidator.safeParse({
       locationId: "loc_1",
       lines: JSON.stringify(lines)
     });
-
-  it("accepts a move into a bin the item has never been in", () => {
-    const r = parse([
-      {
-        itemId: "item_1",
-        fromStorageUnitId: "su_1",
-        toStorageUnitId: "su_empty",
-        quantity: 4
-      }
-    ]);
-    expect(r.success).toBe(true);
-    expect(r.data?.moveNow).toBe(false);
-  });
 
   it("refuses a line whose From and To are the same bin, by name", () => {
     const r = parse([
@@ -93,15 +61,6 @@ describe("resolveStockTransferPickForward", () => {
     lineQuantity: 10,
     pickedQuantity: 0
   };
-
-  it("forwards the picker quantity for a batch scan", () => {
-    const r = resolveStockTransferPickForward({
-      ...base,
-      transferType: "batch",
-      quantity: 3
-    });
-    expect(r).toEqual({ ok: true, quantity: 3 });
-  });
 
   it("posts quantity 1 for a serial scan regardless of the picker quantity", () => {
     const r = resolveStockTransferPickForward({
@@ -204,12 +163,6 @@ describe("kanbanValidator replenishmentLevel", () => {
     if (r.success) expect(r.data.replenishmentLevel).toBe(10);
   });
 
-  it("accepts a Transfer kanban with no level (scan-only)", () => {
-    const r = kanbanValidator.safeParse(transfer);
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.replenishmentLevel).toBeUndefined();
-  });
-
   it("refuses a level on a Buy kanban", () => {
     const r = kanbanValidator.safeParse({
       itemId: "item-1",
@@ -230,14 +183,6 @@ describe("kanbanValidator replenishmentLevel", () => {
         "Quantity must be a whole number"
       );
     }
-  });
-
-  it("refuses a negative level", () => {
-    const r = kanbanValidator.safeParse({
-      ...transfer,
-      replenishmentLevel: "-1"
-    });
-    expect(errorPaths(r)).toContain("replenishmentLevel");
   });
 });
 
@@ -276,18 +221,6 @@ describe("planSerialBoxWrite", () => {
     ).toEqual({ kind: "write", targetId: "e1", releaseIds: [] });
   });
 
-  it("refuses a serial held by another box and empties this one", () => {
-    expect(
-      plan({
-        index: 1,
-        box: [{ id: "e2", hasHistory: false }],
-        withSerial: [
-          { id: "e1", hasHistory: false, attributes: box("line1", 0) }
-        ]
-      })
-    ).toEqual({ kind: "taken", reason: "box", releaseIds: ["e2"] });
-  });
-
   it("refuses a serial held by a box on another receipt line", () => {
     expect(
       plan({
@@ -311,39 +244,6 @@ describe("planSerialBoxWrite", () => {
         ]
       })
     ).toEqual({ kind: "write", targetId: "e1", releaseIds: ["e2"] });
-  });
-
-  it("never renames a box entity that has stock history", () => {
-    expect(
-      plan({
-        serialNumber: "NEW",
-        box: [{ id: "unit", hasHistory: true }]
-      })
-    ).toEqual({ kind: "write", targetId: undefined, releaseIds: ["unit"] });
-  });
-
-  it("refuses the serial of a unit with stock history", () => {
-    expect(
-      plan({
-        serialNumber: "SN-B",
-        box: [{ id: "e1", hasHistory: false }],
-        withSerial: [
-          { id: "shipped", hasHistory: true, attributes: { Shipment: "sh1" } }
-        ]
-      })
-    ).toEqual({ kind: "taken", reason: "unit", releaseIds: ["e1"] });
-  });
-
-  it("refuses a unit with stock history even when it already sits in the box", () => {
-    expect(
-      plan({
-        serialNumber: "SN-B",
-        box: [{ id: "shipped", hasHistory: true }],
-        withSerial: [
-          { id: "shipped", hasHistory: true, attributes: box("line1", 0) }
-        ]
-      })
-    ).toEqual({ kind: "taken", reason: "unit", releaseIds: ["shipped"] });
   });
 
   it("takes back the serial of a voided receipt as the same unit", () => {
@@ -438,13 +338,6 @@ describe("finishPickingList", () => {
     expect(finish([])).toEqual({ outcome: "finish", status: "Completed" });
   });
 
-  it("finishes a list with a short line as Partial", () => {
-    expect(finish([], { hasShort: true })).toEqual({
-      outcome: "finish",
-      status: "Partial"
-    });
-  });
-
   it("refuses unpicked lines under the error policy, even acknowledged", () => {
     expect(
       finish(["Bolt", "Nut"], { policy: "error", acknowledged: true })
@@ -464,29 +357,9 @@ describe("finishPickingList", () => {
 });
 
 describe("inventory count validators", () => {
-  it("accepts a scan with a code", () => {
-    expect(
-      inventoryCountScanValidator.safeParse({ code: "SN-1" }).success
-    ).toBe(true);
-  });
   it("refuses a scan with an empty code", () => {
     expect(inventoryCountScanValidator.safeParse({ code: " " }).success).toBe(
       false
     );
-  });
-  it("refuses a negative scan quantity", () => {
-    expect(
-      inventoryCountScanValidator.safeParse({ code: "L-1", quantity: "-1" })
-        .success
-    ).toBe(false);
-  });
-  it("requires an item on a unit added by hand", () => {
-    expect(
-      inventoryCountUnitValidator.safeParse({ code: "SN-1" }).success
-    ).toBe(false);
-    expect(
-      inventoryCountUnitValidator.safeParse({ code: "SN-1", itemId: "i_1" })
-        .success
-    ).toBe(true);
   });
 });

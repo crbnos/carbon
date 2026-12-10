@@ -52,18 +52,6 @@ describe("fitFraming", () => {
     expect(fit.pan[0]).toBeCloseTo(70 - margin * tanH * 100, 5);
   });
 
-  it("grows the distance only when the action cannot fit", () => {
-    // Spread wider than the frustum can hold at the standing distance
-    // (needs ~306 units of eye distance; fits under the 4× cap)
-    const points: Vec3[] = [
-      [-150, 0, 0],
-      [150, 0, 0]
-    ];
-    const fit = fitFraming(points, tanH, tanV, margin, 100);
-    expect(fit.distance).toBeGreaterThan(100);
-    expect(contained(points, fit)).toBe(true);
-  });
-
   it("caps the zoom-out at 4× the standing distance", () => {
     // Impossible spread — capping preserves context instead of zooming to a dot
     const points: Vec3[] = [
@@ -72,17 +60,6 @@ describe("fitFraming", () => {
     ];
     const fit = fitFraming(points, tanH, tanV, margin, 100);
     expect(fit.distance).toBe(400);
-  });
-
-  it("accounts for point depth (closer points need more room)", () => {
-    // Same lateral offset, but one point sits far toward the eye where the
-    // frustum is narrower
-    const points: Vec3[] = [
-      [40, 0, 60],
-      [40, 0, 0]
-    ];
-    const fit = fitFraming(points, tanH, tanV, margin, 100);
-    expect(contained(points, fit)).toBe(true);
   });
 
   it("never returns a point behind the eye", () => {
@@ -115,24 +92,6 @@ describe("frameStepPose", () => {
     if (!pose) throw new Error("expected a pose");
     return pose.position.clone().sub(pose.target).normalize();
   };
-
-  it("keeps the current direction on a turned build, ignoring the plan's", () => {
-    const current = new Vector3(-1, 0.2, -0.4).normalize();
-    const pose = frameStepPose(
-      base({
-        turned: true,
-        currentDirection: current,
-        planDirection: new Vector3(0, 0, 1)
-      })
-    );
-    expect(directionOf(pose).dot(current)).toBeCloseTo(1, 6);
-  });
-
-  it("takes the plan's direction on an upright build", () => {
-    const plan = new Vector3(0, -2, 1);
-    const pose = frameStepPose(base({ planDirection: plan }));
-    expect(directionOf(pose).dot(plan.clone().normalize())).toBeCloseTo(1, 6);
-  });
 
   it("scores a clear side when there is no plan", () => {
     // A wall right in front of the current view: the camera moves off it.

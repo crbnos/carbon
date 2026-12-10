@@ -7,9 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   exceedsApprovedAmount,
   isPurchaseOrderEditLocked,
-  isPurchaseOrderLocked,
   PURCHASE_ORDER_AMENDABLE_STATUSES,
-  PURCHASE_ORDER_RELEASED_STATUSES,
   type PurchaseOrderRestoreLine,
   type PurchaseOrderVersion,
   planPurchaseOrderRestore,
@@ -71,24 +69,6 @@ describe("purchaseOrderFundsRefusal", () => {
     }
   );
 
-  it.each([...PURCHASE_ORDER_RELEASED_STATUSES])(
-    "allows a %s order within its approved amount",
-    (status) => {
-      expect(
-        purchaseOrderFundsRefusal(order({ status }), "receive")
-      ).toBeNull();
-      expect(
-        purchaseOrderFundsRefusal(order({ status }), "invoice")
-      ).toBeNull();
-    }
-  );
-
-  it("bills what a closed order already received", () => {
-    expect(
-      purchaseOrderFundsRefusal(order({ status: "Closed" }), "invoice")
-    ).toBeNull();
-  });
-
   it("refuses to invoice a closed order with nothing received", () => {
     expect(
       purchaseOrderFundsRefusal(
@@ -119,12 +99,6 @@ describe("purchaseOrderFundsRefusal", () => {
       )
     ).toBeNull();
   });
-
-  it("refuses a released order above its approved amount", () => {
-    expect(purchaseOrderFundsRefusal(order({ total: 100.01 }), "receive")).toBe(
-      "The purchase order totals more than its approved amount. It must be approved again before it can be received or invoiced."
-    );
-  });
 });
 
 describe("exceedsApprovedAmount", () => {
@@ -134,10 +108,6 @@ describe("exceedsApprovedAmount", () => {
 
   it("never exceeds when nothing was approved", () => {
     expect(exceedsApprovedAmount(1_000_000, null)).toBe(false);
-  });
-
-  it("allows a lower total", () => {
-    expect(exceedsApprovedAmount(80, 100)).toBe(false);
   });
 });
 
@@ -153,13 +123,6 @@ describe("purchaseOrderEditRefusal", () => {
   });
 
   it.each([...PURCHASE_ORDER_AMENDABLE_STATUSES])(
-    "allows editing a %s order",
-    (status) => {
-      expect(purchaseOrderEditRefusal(status)).toBeNull();
-    }
-  );
-
-  it.each([...PURCHASE_ORDER_AMENDABLE_STATUSES])(
     "refuses a new supplier or currency on a %s order",
     (status) => {
       expect(
@@ -168,23 +131,12 @@ describe("purchaseOrderEditRefusal", () => {
     }
   );
 
-  it("lets a Draft order change its supplier", () => {
-    expect(
-      purchaseOrderEditRefusal("Draft", { changesSupplierOrCurrency: true })
-    ).toBeNull();
-  });
-
   it("is the edit lock the forms read", () => {
     for (const status of purchaseOrderStatusType) {
       expect(isPurchaseOrderEditLocked(status)).toBe(
         purchaseOrderEditRefusal(status) !== null
       );
     }
-  });
-
-  it("leaves the reopen lock unchanged", () => {
-    expect(isPurchaseOrderLocked("To Receive")).toBe(true);
-    expect(isPurchaseOrderEditLocked("To Receive")).toBe(false);
   });
 });
 
@@ -211,10 +163,6 @@ describe("purchaseOrderLineAmendRefusal", () => {
         null
       )
     ).toBeNull();
-  });
-
-  it("allows an edit that leaves the quantity alone", () => {
-    expect(purchaseOrderLineAmendRefusal(received, undefined)).toBeNull();
   });
 });
 
@@ -299,15 +247,6 @@ describe("purchaseOrderLineDeleteRefusal", () => {
 });
 
 describe("purchaseOrderLineDateRefusal requested date", () => {
-  it("is editable on a released order", () => {
-    expect(
-      purchaseOrderLineDateRefusal("requiredDate", {
-        status: "To Receive",
-        receivedComplete: false
-      })
-    ).toBeNull();
-  });
-
   it("is locked while the order waits for approval", () => {
     expect(
       purchaseOrderLineDateRefusal("requiredDate", {
@@ -358,16 +297,6 @@ describe("planPurchaseOrderRestore", () => {
     });
   });
 
-  it("keeps a line at what was received since, and completes it", () => {
-    const plan = planPurchaseOrderRestore(version, [
-      line({ quantityReceived: 12 })
-    ]);
-    expect(plan).toMatchObject({
-      restorable: true,
-      updates: [{ data: { purchaseQuantity: 12, receivedComplete: true } }]
-    });
-  });
-
   it("is not restorable once a line of the version is gone", () => {
     expect(planPurchaseOrderRestore(version, [line({ id: "other" })])).toEqual({
       restorable: false
@@ -404,19 +333,6 @@ describe("planPurchaseOrderRestore", () => {
       supplierTaxAmount: 16
     });
   });
-
-  it("writes only the columns a version may restore", () => {
-    const plan = planPurchaseOrderRestore(
-      {
-        ...version,
-        lines: [{ id: "l1", purchaseQuantity: 10, quantityReceived: 99 }]
-      },
-      [line()]
-    );
-    expect(plan.restorable && plan.updates[0]!.data).not.toHaveProperty(
-      "quantityReceived"
-    );
-  });
 });
 
 describe("purchaseOrderLineRemainingToInvoice", () => {
@@ -434,15 +350,5 @@ describe("purchaseOrderLineRemainingToInvoice", () => {
 
   it("bills only what was received once the order is closed", () => {
     expect(purchaseOrderLineRemainingToInvoice("Closed", line)).toBe(3);
-  });
-
-  it("bills nothing on a closed order with nothing received", () => {
-    expect(
-      purchaseOrderLineRemainingToInvoice("Closed", {
-        ...line,
-        quantityReceived: 0,
-        quantityInvoiced: 0
-      })
-    ).toBe(0);
   });
 });

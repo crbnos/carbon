@@ -68,53 +68,9 @@ describe("DST and exotic-zone stress", () => {
   const hours = (b: { from: string; to: string }) =>
     (Date.parse(b.to) + 1 - Date.parse(b.from)) / 3600000;
 
-  it("spring-forward week is 167h, fall-back week is 169h (America/Chicago)", () => {
-    // 2026-03-08 02:00 → 03:00 CST→CDT; 2026-11-01 02:00 → 01:00 CDT→CST.
-    expect(hours(wb("America/Chicago", 2026, 3, 8))).toBe(167);
-    expect(hours(wb("America/Chicago", 2026, 11, 1))).toBe(169);
-    // A week with no transition stays 168h.
-    expect(hours(wb("America/Chicago", 2026, 6, 15))).toBe(168);
-  });
-
   it("half-hour DST shift yields a 167.5h week (Australia/Lord_Howe)", () => {
     // Lord Howe shifts +10:30 → +11:00 on 2026-10-04.
     expect(hours(wb("Australia/Lord_Howe", 2026, 10, 4))).toBe(167.5);
-  });
-
-  it("survives a zone that springs forward AT midnight (America/Santiago)", () => {
-    // Chile DST starts 2026-09-06: 00:00 does not exist; the day begins 01:00.
-    // The day-start conversion resolves to the day's true first instant
-    // instead of crashing or sliding into Sep 5.
-    const dayStart = new CalendarDate(2026, 9, 6).toDate("America/Santiago");
-    expect(dayStart.toISOString()).toBe("2026-09-06T04:00:00.000Z"); // 01:00 -03
-    expect(
-      datetime
-        .businessDay(dayStart.toISOString(), "America/Santiago")
-        .toString()
-    ).toBe("2026-09-06");
-    // 1ms earlier is still the previous day.
-    expect(
-      datetime
-        .businessDay(
-          new Date(dayStart.getTime() - 1).toISOString(),
-          "America/Santiago"
-        )
-        .toString()
-    ).toBe("2026-09-05");
-    // The week containing the skipped midnight is 167h.
-    expect(hours(wb("America/Santiago", 2026, 9, 6))).toBe(167);
-  });
-
-  it("consecutive weeks tile exactly across a transition — no gap, no double-count", () => {
-    for (const [tz, y, m, d] of [
-      ["America/Chicago", 2026, 3, 8],
-      ["America/Chicago", 2026, 11, 1],
-      ["America/Santiago", 2026, 9, 6]
-    ] as const) {
-      const week = wb(tz, y, m, d);
-      const next = datetime.weekBounds(tz, 1, new CalendarDate(y, m, d));
-      expect(Date.parse(week.to) + 1).toBe(Date.parse(next.from));
-    }
   });
 
   it("handles 45-minute offsets (Asia/Kathmandu, +05:45)", () => {

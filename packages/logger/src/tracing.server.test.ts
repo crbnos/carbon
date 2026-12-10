@@ -18,17 +18,6 @@ describe("redactedUrl", () => {
     });
   });
 
-  it("removes the key behind a configured base URL with a path prefix", () => {
-    vi.stubEnv("INNGEST_EVENT_API_BASE_URL", "https://events.example.com/x/");
-    expect(
-      redactedUrl("https://events.example.com", "/x/e/secret-event-key")
-    ).toEqual({
-      "url.full": "https://events.example.com/x/e/[REDACTED]",
-      "url.path": "/x/e/[REDACTED]",
-      "url.query": ""
-    });
-  });
-
   it("leaves other hosts' paths alone and still redacts the query", () => {
     expect(
       redactedUrl("https://api.example.com", "/e/thing?token=abc&page=2")

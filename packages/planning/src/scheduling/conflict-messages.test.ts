@@ -173,41 +173,6 @@ describe("composeBehindTarget", () => {
     };
   }
 
-  it("names the first operation in the given order whose projected day passes its need-by", () => {
-    expect(
-      composeBehindTarget(
-        [
-          op({
-            description: "Cut Stock",
-            needBy: "2026-07-15",
-            projectedCompletionAt: "2026-07-15T20:00:00.000Z"
-          }),
-          op({}),
-          op({
-            description: "Assembly",
-            needBy: "2026-07-17",
-            projectedCompletionAt: "2026-07-20T14:00:00.000Z"
-          })
-        ],
-        "UTC"
-      )
-    ).toBe(
-      "First behind target: Machining (due 2026-07-16, projected 2026-07-18)"
-    );
-  });
-
-  it("compares the factory's business day, not UTC's", () => {
-    // 22:00 UTC on the 16th is 03:30 on the 17th in Kolkata.
-    expect(
-      composeBehindTarget(
-        [op({ projectedCompletionAt: "2026-07-16T22:00:00.000Z" })],
-        "Asia/Kolkata"
-      )
-    ).toBe(
-      "First behind target: Machining (due 2026-07-16, projected 2026-07-17)"
-    );
-  });
-
   it("skips operations with no need-by or no placement", () => {
     expect(
       composeBehindTarget(

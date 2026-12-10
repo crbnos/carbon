@@ -1,9 +1,9 @@
 # Assembler Model Pipeline — formats, optimize gates, storage, viewer
 
-> Status: design (open questions resolved 2026-07-15)
+> Status: in-progress: slice 1 core, slice 2 foundation and GLB-always F1–F2 are built (see Changelog); the rest of slices 1–2 and slices 3–6 are open
 > Author: Claude (with Sid Rathi)
 > Date: 2026-07-15
-> Related: PR #1092 (Onshape asset sync — to consolidate), `.ai/rules/workflow-edge-function.md`
+> Related: PR #1092 (Onshape asset sync — to consolidate), `.claude/rules/workflow-edge-function.md`
 
 ## TLDR
 

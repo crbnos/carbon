@@ -13,7 +13,7 @@ import { groupBy } from "@carbon/utils/object";
 import { z } from "zod";
 /**
  * SYNC event handler — v5 reconciler shape
- * (.ai/specs/2026-08-12-accounting-sync-reconciler-unification.md, D3).
+ * (.ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md, D3).
  *
  * Events are HINTS, not decisions: a DB write on a subscribed table means
  * "reconcile this entity now". The handler maps table → entity type,

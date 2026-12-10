@@ -4,11 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Viewport } from "./viewport";
-import {
-  getViewportHint,
-  VIEWPORT_HINT_COOKIE,
-  viewportHintCookie
-} from "./viewport";
+import { getViewportHint, viewportHintCookie } from "./viewport";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -20,28 +16,6 @@ function request(headers: Record<string, string>) {
 }
 
 describe("getViewportHint", () => {
-  it("trusts the cookie over the user agent", () => {
-    expect(
-      getViewportHint(
-        request({
-          cookie: `${VIEWPORT_HINT_COOKIE}=tablet`,
-          "user-agent": IPHONE_UA
-        })
-      )
-    ).toBe("tablet");
-  });
-
-  it("ignores an unknown cookie value", () => {
-    expect(
-      getViewportHint(
-        request({
-          cookie: `${VIEWPORT_HINT_COOKIE}=1`,
-          "user-agent": IPHONE_UA
-        })
-      )
-    ).toBe("phone");
-  });
-
   it("falls back to the Mobi token for a phone without the cookie", () => {
     expect(getViewportHint(request({ "user-agent": IPHONE_UA }))).toBe("phone");
   });

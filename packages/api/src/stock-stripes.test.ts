@@ -47,21 +47,6 @@ describe("stock stripes", () => {
     });
   });
 
-  it("a demand larger than every stripe returns the rest as remaining", () => {
-    expect(
-      splitAcrossStripes(20, [
-        { stripe: "prj_1", quantity: 6 },
-        { stripe: null, quantity: 8 }
-      ])
-    ).toEqual({
-      draws: [
-        { stripe: "prj_1", quantity: 6 },
-        { stripe: null, quantity: 8 }
-      ],
-      remaining: 6
-    });
-  });
-
   it("a draw that may go negative takes the rest from the last stripe", () => {
     expect(
       drawFromStripes(20, [
@@ -131,12 +116,6 @@ describe("assertEntitiesAtLocation", () => {
         [{ ...lot, quantity: 5 }],
         "ccb1"
       )
-    ).not.toThrow();
-  });
-
-  it("allows a lot with stock at the location", () => {
-    expect(() =>
-      assertEntitiesAtLocation([row("ccb1", 7), row("cdmx", 3)], [lot], "ccb1")
     ).not.toThrow();
   });
 

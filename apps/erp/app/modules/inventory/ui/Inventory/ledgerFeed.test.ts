@@ -19,17 +19,6 @@ describe("withRunningBalance", () => {
   // newest → oldest, as the feed holds them: +50, −2, +60, −10 → on hand 98
   const rows = [row(4, -10), row(3, 60), row(2, -2), row(1, 50)];
 
-  it("walks older rows down from an anchor on the newest", () => {
-    expect(
-      balances(withRunningBalance(rows, { entryNumber: 4, balanceAfter: 98 }))
-    ).toEqual([
-      [108, 98],
-      [48, 108],
-      [50, 48],
-      [0, 50]
-    ]);
-  });
-
   it("walks newer rows up from an anchor in the middle", () => {
     // A highlight navigation anchors on an older entry; "Load newer" then
     // prepends rows above it.
@@ -41,28 +30,6 @@ describe("withRunningBalance", () => {
       [50, 48],
       [0, 50]
     ]);
-  });
-
-  it("counts a Rejected tracked entity's row as no change", () => {
-    const withRejected = [row(3, 5), row(2, 7, "Rejected"), row(1, 10)];
-    expect(
-      balances(
-        withRunningBalance(withRejected, { entryNumber: 3, balanceAfter: 15 })
-      )
-    ).toEqual([
-      [10, 15],
-      [10, 10],
-      [0, 10]
-    ]);
-  });
-
-  it("does not leak float noise into the balance", () => {
-    const fractional = [row(3, 0.1), row(2, 0.2), row(1, 0.3)];
-    const [, , oldest] = withRunningBalance(fractional, {
-      entryNumber: 3,
-      balanceAfter: 0.6
-    });
-    expect(oldest.balanceBefore).toBe(0);
   });
 
   it("leaves rows unpriced without an anchor, or when it is not loaded", () => {

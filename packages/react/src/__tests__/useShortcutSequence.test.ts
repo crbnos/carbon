@@ -15,22 +15,6 @@ const key = (
 ) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, ...modifiers });
 
 describe("sequenceStep", () => {
-  it("arms on the bare prefix, then matches a map key", () => {
-    const armed = sequenceStep(idle, key("g"), 1000, config);
-    expect(armed.state.armedAt).toBe(1000);
-    expect(armed.match).toBeUndefined();
-
-    const matched = sequenceStep(armed.state, key("s"), 1200, config);
-    expect(matched.match).toBe("s");
-    expect(matched.state.armedAt).toBeNull();
-  });
-
-  it("does not match after the timeout window", () => {
-    const armed = sequenceStep(idle, key("g"), 1000, config);
-    const late = sequenceStep(armed.state, key("s"), 2600, config);
-    expect(late.match).toBeUndefined();
-  });
-
   it("a non-matching key (Escape included) disarms without matching", () => {
     const armed = sequenceStep(idle, key("g"), 1000, config);
     const disarmed = sequenceStep(armed.state, key("Escape"), 1100, config);

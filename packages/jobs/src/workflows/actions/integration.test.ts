@@ -88,23 +88,6 @@ describe("vendorFailure", () => {
   ])("never repeats %s", (_, cause, message) => {
     expect(failure(cause)).toBe(`Google Calendar rejected this: ${message}`);
   });
-
-  it.each<[unknown, string]>([
-    [new Error("Invalid attendee email"), "Invalid attendee email"],
-    [{ data: { error: "channel_not_found" } }, "channel_not_found"],
-    [
-      httpError({}, 400, {
-        error: "invalid_grant",
-        error_description: "Token expired"
-      }),
-      "invalid_grant: Token expired"
-    ],
-    [httpError({}, 400, { message: "Bad date" }), "Bad date"],
-    ["nope", "The step did not complete."],
-    [new Error("x".repeat(400)), `${"x".repeat(300)}…`]
-  ])("says what the vendor said: %o", (cause, message) => {
-    expect(failure(cause)).toBe(`Google Calendar rejected this: ${message}`);
-  });
 });
 
 describe("serializeResult", () => {

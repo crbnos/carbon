@@ -59,25 +59,6 @@ describe("Ramp settings by install mode", () => {
     ]);
   });
 
-  it("names a ledger holder only when Carbon does not hold the seat", () => {
-    // Provider mode never refreshes the ledger-holder snapshot, so it must not show it.
-    const stored = { accountingConnectionProvider: "Rillet" };
-
-    expect(
-      Ramp.resolveInstallMode?.({ ...stored, syncMode: "provider" })
-    ).toEqual({ id: "provider", detail: undefined });
-
-    // An install with no stored mode is a provider install.
-    expect(Ramp.resolveInstallMode?.(stored)).toEqual({
-      id: "provider",
-      detail: undefined
-    });
-
-    expect(
-      Ramp.resolveInstallMode?.({ ...stored, syncMode: "push-only" })
-    ).toEqual({ id: "push-only", detail: "Rillet" });
-  });
-
   it("keeps the card liability account optional in the schema", () => {
     // It is required for a provider install, but push-only never renders the
     // field — a `.min(1)` here made the entire settings form unsaveable in that

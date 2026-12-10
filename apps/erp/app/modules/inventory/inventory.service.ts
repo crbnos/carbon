@@ -29099,7 +29099,7 @@ export function resolveMaintenanceReturnCost(
 /**
  * Reopen + capacity top-up after scrapping units of a make method, so the
  * replacement units can run the FULL routing (spec
- * .ai/specs/2026-08-06-scrap-unscrap-flow.md §1.6).
+ * .ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md §1.6).
  *
  * - Done operations reopen to Ready (never Canceled); the quantity-sync
  *   interceptor re-flips them once good quantity reaches targetQuantity —
@@ -39398,7 +39398,7 @@ export async function loadReceiptProjectRoutes(
 // Shipment customer assets
 
 // A shipped serial is a customer asset: whose it is, where it is, and its
-// warranty. Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (decision 15).
+// warranty. Spec: .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md (decision 15).
 
 /**
  * Creates one customer asset per shipped serial, in one statement. The
@@ -39753,7 +39753,7 @@ export async function voidContractShipment(
 // layer and no journal. Its serial, Available while it was at the depot, is
 // Consumed again. Its asset goes back In Service at the RMA's site. A sales order line that replaces a Return for
 // Warranty line is shipped to warranty expense, not cost of goods sold.
-// Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (The RMA, Postings).
+// Spec: .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md (The RMA, Postings).
 
 /** A unit shipped back on a Service or Warranty line. */
 export type ServiceUnit = {
@@ -40251,7 +40251,7 @@ export function splitConsumeFirstPick(args: {
 // Consumed again when it ships back. Each received line gets one Open service
 // job at the receiving location (the depot), and its customer asset goes At
 // Depot.
-// Spec: .ai/specs/2026-10-22-service-jobs-and-returns.md (The RMA, item 4).
+// Spec: .ai/specs/implemented/2026-10-22-service-jobs-and-returns.md (The RMA, item 4).
 
 type ReturnLineType = Database["public"]["Enums"]["returnType"];
 

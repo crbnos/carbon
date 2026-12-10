@@ -1,8 +1,6 @@
 # MRP Planning Actions (Phase 1) — implementation plan
 
 **Spec:** .ai/specs/2026-08-22-mrp-v2-planned-order-generation.md (§P1 — Phase 1)
-**Research:** .ai/research/mrp-planning-actions.md
-**Run record:** .ai/runs/2026-09-08-mrp-planning-actions.md
 **Branch:** mrp-action-suggestions
 
 Scope = **Phase 1 only**: emit and persist assignable, dismissible planning actions

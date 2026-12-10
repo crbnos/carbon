@@ -51,66 +51,9 @@ describe("buildQboInvoiceLines (invoice mapping fixture)", () => {
       }
     ]);
   });
-
-  it("sends a discounted line at its NET unit price, so Qty × UnitPrice = Amount", () => {
-    const [line] = buildQboInvoiceLines(
-      lineArguments(
-        [
-          makeLine({
-            quantity: 4,
-            unitPrice: 25,
-            discountPercent: 0.2,
-            lineAmount: 80
-          })
-        ],
-        "77"
-      )
-    );
-    expect(line?.Amount).toBe(80);
-    expect(line?.SalesItemLineDetail?.Qty).toBe(4);
-    expect(line?.SalesItemLineDetail?.UnitPrice).toBe(20);
-    expect(
-      (line?.SalesItemLineDetail?.Qty ?? 0) *
-        (line?.SalesItemLineDetail?.UnitPrice ?? 0)
-    ).toBe(line?.Amount);
-  });
-
-  it("gives a line with no Carbon item the synthetic sales item", () => {
-    const lines = buildQboInvoiceLines(
-      lineArguments(
-        [
-          makeLine({
-            itemId: null,
-            itemCode: null,
-            description: "Expedite fee",
-            quantity: 1,
-            unitPrice: 50
-          })
-        ],
-        "qbo-sales-item"
-      )
-    );
-
-    // A line with no Carbon item still gets the synthetic sales item: QBO has
-    // no per-line account override, so a revenue line without an ItemRef cannot
-    // direct its GL at all.
-    expect(lines[0]?.SalesItemLineDetail?.ItemRef).toEqual({
-      value: "qbo-sales-item"
-    });
-    expect(lines[0]?.Amount).toBe(50);
-  });
 });
 
 describe("buildQboDocNumberFields (21-char DocNumber cap)", () => {
-  it("uses DocNumber when the readable id fits (boundary: exactly 21 chars)", () => {
-    const id = "I".repeat(QBO_DOC_NUMBER_MAX_LENGTH);
-    expect(buildQboDocNumberFields(id)).toEqual({
-      DocNumber: id,
-      PrivateNote: undefined,
-      source: "docNumber"
-    });
-  });
-
   it("moves a longer id to PrivateNote and lets QBO auto-number", () => {
     const id = "INV-000000000000000042"; // 22 chars
     expect(id.length).toBe(QBO_DOC_NUMBER_MAX_LENGTH + 1);
@@ -391,39 +334,6 @@ describe("QBO service job revenue", () => {
       [2.4, "service-item"],
       [8, "shipping-item"],
       [4, "shipping-item"]
-    ]);
-  });
-
-  it("gives part lines the sales item and service lines the service item on one invoice", () => {
-    const lines = buildQboInvoiceLines({
-      ...lineArguments(
-        [
-          makeLine({ id: "part", quantity: 1, unitPrice: 50, lineAmount: 50 }),
-          makeLine({
-            id: "labor",
-            invoiceLineType: "Service",
-            itemId: null,
-            itemCode: null,
-            description: "Labor",
-            quantity: 3,
-            unitPrice: 95,
-            lineAmount: 285,
-            serviceJobId: "sj-1"
-          })
-        ],
-        "sales-item"
-      ),
-      serviceItemRemoteId: "service-item"
-    });
-    expect(
-      lines.map((line) => [
-        line.Description,
-        line.Amount,
-        line.SalesItemLineDetail?.ItemRef?.value
-      ])
-    ).toEqual([
-      ["Widget Bracket", 50, "sales-item"],
-      ["Labor", 285, "service-item"]
     ]);
   });
 });

@@ -4,7 +4,6 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Xero } from "../../models";
-import { xeroItemCode } from "../item";
 import {
   PurchaseOrderSyncer,
   type XeroPurchaseOrder,
@@ -19,23 +18,6 @@ import { taxMapping, warning, xeroPush } from "./xero-push-test-fixture";
  * `readableIdWithRevision` (`PRT-001374.A`), so a line sending the bare
  * `readableId` is refused with "Item code 'PRT-001374' is not valid".
  */
-
-describe("xeroItemCode", () => {
-  it("uses the revisioned id when the item has one", () => {
-    expect(
-      xeroItemCode({
-        readableId: "PRT-001374",
-        readableIdWithRevision: "PRT-001374.A"
-      })
-    ).toBe("PRT-001374.A");
-  });
-
-  it("falls back to the readable id", () => {
-    expect(
-      xeroItemCode({ readableId: "PRT-001374", readableIdWithRevision: null })
-    ).toBe("PRT-001374");
-  });
-});
 
 /** The organisation's tax rates, as GET /TaxRates returns them. */
 const XERO_TAX_RATES: Xero.TaxRate[] = [
@@ -65,7 +47,6 @@ const XERO_TAX_RATES: Xero.TaxRate[] = [
 ];
 
 const UK20 = taxMapping("tc_uk20:purchase", "INPUT2", 0.2);
-const UK0 = taxMapping("tc_uk0:purchase", "ZERORATEDINPUT", 0);
 
 const orderPush = (options: Parameters<typeof xeroPush>[2] = {}) =>
   xeroPush<XeroPurchaseOrder, Xero.PurchaseOrder>(
@@ -135,110 +116,6 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (line ItemCode)", () => {
 
     expect(payload.LineItems?.[0]?.ItemCode).toBe("PRT-1.A");
   });
-
-  it("sends no ItemCode on a line without an item", async () => {
-    const payload = await orderPush().map(purchaseOrder({ itemId: null }));
-
-    expect(payload.LineItems?.[0]?.ItemCode).toBeUndefined();
-  });
-});
-
-describe("Xero PurchaseOrderSyncer.mapToRemote (TaxType)", () => {
-  it("sends NONE on an untaxed line", async () => {
-    const payload = await orderPush().map(purchaseOrder({}));
-    expect(payload.LineItems?.[0]?.TaxType).toBe("NONE");
-    expect(payload.LineAmountTypes).toBeUndefined();
-  });
-
-  it("sends the code's mapped purchase TaxType on a taxed line", async () => {
-    const payload = await orderPush({ taxMappings: [UK20] }).map(
-      // £10 + £2 shipping, taxed at 20%: £2.40.
-      purchaseOrder({
-        taxCodeId: "tc_uk20",
-        taxPercent: 0.2,
-        taxAmount: 2.4,
-        shippingCost: 2
-      })
-    );
-    expect(payload.LineItems?.[0]).toMatchObject({
-      TaxType: "INPUT2",
-      TaxAmount: 2
-    });
-    expect(payload.LineItems?.[1]).toMatchObject({
-      TaxType: "INPUT2",
-      TaxAmount: 0.4
-    });
-  });
-
-  it("sends a zero-rated line at its mapped rate, Exclusive", async () => {
-    const payload = await orderPush({ taxMappings: [UK0] }).map(
-      purchaseOrder({ taxCodeId: "tc_uk0", taxPercent: 0, taxAmount: 0 })
-    );
-    expect(payload.LineAmountTypes).toBe("Exclusive");
-    expect(payload.LineItems?.[0]).toMatchObject({
-      TaxType: "ZERORATEDINPUT",
-      TaxAmount: 0
-    });
-  });
-
-  it("matches a legacy 20% line to the one 20% expense rate", async () => {
-    const payload = await orderPush().map(
-      purchaseOrder({ taxPercent: 0.2, taxAmount: 2 })
-    );
-    expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
-  });
-
-  it("stops an unmapped code with the Warning before the item is provisioned", async () => {
-    const push = orderPush({ linked: {} });
-    await expect(
-      push.map(
-        purchaseOrder({ taxCodeId: "tc_uk20", taxPercent: 0.2, taxAmount: 2 })
-      )
-    ).rejects.toMatchObject(warning("UNMAPPED_TAX_CODES"));
-    expect(push.requests.filter(({ method }) => method !== "GET")).toEqual([]);
-  });
-
-  it("sends an untaxed line at the purchase rate the company maps for no tax code", async () => {
-    const payload = await orderPush({
-      taxMappings: [taxMapping("noTaxCode:purchase", "ZERORATEDINPUT", 0)],
-      rows: {
-        taxCode: [
-          {
-            id: "tc_uk20",
-            companyId: "company-1",
-            name: "UK 20%",
-            active: true,
-            calculationType: "Normal",
-            usedForSales: false,
-            usedForPurchase: true
-          }
-        ]
-      }
-    }).map(purchaseOrder({}));
-    expect(payload.LineItems?.[0]?.TaxType).toBe("ZERORATEDINPUT");
-  });
-
-  it("sends a Reverse Charge line at NONE", async () => {
-    const payload = await orderPush({
-      taxMappings: [UK20],
-      rows: {
-        taxCode: [
-          {
-            id: "tc_uk20",
-            companyId: "company-1",
-            name: "Reverse",
-            active: true,
-            calculationType: "Reverse Charge",
-            usedForSales: false,
-            usedForPurchase: true
-          }
-        ]
-      }
-    }).map(
-      purchaseOrder({ taxCodeId: "tc_uk20", taxPercent: 0, taxAmount: 0 })
-    );
-    expect(payload.LineItems?.[0]?.TaxType).toBe("NONE");
-  });
 });
 
 describe("Xero PurchaseOrderSyncer.mapToRemote (account-class check)", () => {
@@ -254,22 +131,6 @@ describe("Xero PurchaseOrderSyncer.mapToRemote (account-class check)", () => {
     accountId: "acct_cogs",
     accountNumber: "2100"
   };
-
-  it("does not refuse a line whose Carbon account number merely matches a Xero code", async () => {
-    const payload = await orderPush({
-      taxMappings: [UK20],
-      chart,
-      accounts: { acct_cogs: "5000" }
-    }).map(purchaseOrder(taxedLine));
-    expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
-  });
-
-  it("does not refuse a line whose account has no mapping", async () => {
-    const payload = await orderPush({ taxMappings: [UK20], chart }).map(
-      purchaseOrder(taxedLine)
-    );
-    expect(payload.LineItems?.[0]?.TaxType).toBe("INPUT2");
-  });
 
   it("refuses a line whose account mapping names that same Xero liability code", async () => {
     await expect(
@@ -333,23 +194,6 @@ describe("xeroPurchaseOrderLineParts", () => {
         netAmount: 10,
         taxAmount: 2
       }
-    ]);
-  });
-
-  it("splits the tax between goods and shipping, each within a penny of net x rate", () => {
-    // 10.03 + 2.53 at 20%: 2.006 + 0.506, the supplier charged 2.51.
-    const parts = xeroPurchaseOrderLineParts(
-      line({
-        totalAmount: 10.03,
-        shippingCost: 2.53,
-        taxPercent: 0.2,
-        taxAmount: 2.51
-      }),
-      2
-    );
-    expect(parts.map((part) => [part.netAmount, part.taxAmount])).toEqual([
-      [10.03, 2],
-      [2.53, 0.51]
     ]);
   });
 

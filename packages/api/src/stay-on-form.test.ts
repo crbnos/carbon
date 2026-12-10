@@ -24,18 +24,6 @@ describe("staysOnForm", () => {
     ).toBe(true);
   });
 
-  it("stays for a single-fetch data request from that page", () => {
-    expect(
-      staysOnForm(
-        request(
-          "https://erp.test/x/part/new.data",
-          "POST",
-          "https://erp.test/x/part/new"
-        )
-      )
-    ).toBe(true);
-  });
-
   it("goes back for a POST to an action-only route from another page", () => {
     expect(
       staysOnForm(

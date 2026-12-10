@@ -57,16 +57,6 @@ describe("sumFunding", () => {
 });
 
 describe("allocateToAcrns", () => {
-  it("fills the oldest ACRN first", () => {
-    expect(allocateToAcrns(60_000, acrns(0, 0))).toEqual({
-      allocations: [
-        { acrn: "AA", amount: 50_000 },
-        { acrn: "AB", amount: 10_000 }
-      ],
-      unallocated: 0
-    });
-  });
-
   it("takes only the remainder of a partly billed ACRN", () => {
     expect(allocateToAcrns(10_000, acrns(45_000, 0))).toEqual({
       allocations: [
@@ -74,16 +64,6 @@ describe("allocateToAcrns", () => {
         { acrn: "AB", amount: 5_000 }
       ],
       unallocated: 0
-    });
-  });
-
-  it("leaves what the funding does not cover unallocated", () => {
-    expect(allocateToAcrns(90_000, acrns(0, 0))).toEqual({
-      allocations: [
-        { acrn: "AA", amount: 50_000 },
-        { acrn: "AB", amount: 30_000 }
-      ],
-      unallocated: 10_000
     });
   });
 

@@ -2,7 +2,9 @@
 description: SST + AWS ECS production deployment path (sst.config.ts, ECR-built Docker images, CI workspace fan-out). The managed/cloud alternative to the self-hosted Swarm stack.
 paths:
   - "sst.config.ts"
-  - "ci/**"
+  - "ci/src/**"
+  - "ci/package.json"
+  - "ci/sst-env.d.ts"
   - ".github/workflows/deploy.yml"
   - ".github/workflows/build-images.yml"
   - ".github/workflows/post-deploy.yml"

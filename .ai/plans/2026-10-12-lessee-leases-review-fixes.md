@@ -6,7 +6,7 @@ all". Work is split into packages that own DISJOINT files so they can run in
 parallel. Phase 2 starts after Phase 1 is merged into the working tree.
 
 Shared rules for every package:
-- Read root `AGENTS.md`, `.ai/lessons.md`, and the AGENTS.md / `.claude/rules` for
+- Read root `AGENTS.md` and the AGENTS.md / `.claude/rules` for
   the files you touch. No JS `Date`; no raw rounding; companyId on every query;
   Kysely for multi-row writes; log before throw; SPDX header on new files.
 - Touch ONLY the files your package owns. Other agents edit other areas at the

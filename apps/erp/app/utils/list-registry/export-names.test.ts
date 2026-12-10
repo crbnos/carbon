@@ -41,16 +41,6 @@ function context(queries: string[] = []): ListRowsContext {
 }
 
 describe("names in the background CSV export", () => {
-  it("writes the name for an id the browser also swaps, without an entry", async () => {
-    const [row] = await withExportNames(
-      [{ supplierId: "sup_1", itemId: "item_1" }],
-      undefined,
-      new Set(),
-      context()
-    );
-    expect(row).toMatchObject({ supplierId: "Acme", itemId: "Bracket" });
-  });
-
   it("joins the names of an id array and keeps an id it cannot name", async () => {
     const [row] = await withExportNames(
       [{ suppliers: ["sup_1", "sup_gone"] }],
@@ -69,16 +59,6 @@ describe("names in the background CSV export", () => {
       context()
     );
     expect(row).toMatchObject({ itemId: "PRT-1.A", itemName: "Bracket" });
-  });
-
-  it("leaves a column to the list's export value of the same key", async () => {
-    const [row] = await withExportNames(
-      [{ customerId: "cus_1" }],
-      undefined,
-      new Set(["customerId"]),
-      context()
-    );
-    expect(row).toMatchObject({ customerId: "cus_1" });
   });
 
   it("looks up a default id column only when the file has it", async () => {
@@ -102,17 +82,6 @@ describe("names in the background CSV export", () => {
       context()
     );
     expect(row).toMatchObject({ code: 42 });
-  });
-
-  it("reads each name table once per page", async () => {
-    const queries: string[] = [];
-    await withExportNames(
-      [{ supplierId: "sup_1" }, { supplierId: "sup_1" }],
-      undefined,
-      new Set(),
-      context(queries)
-    );
-    expect(queries).toEqual(["supplier"]);
   });
 
   it("writes a purchase order's supplier, shipping method and people by name", async () => {

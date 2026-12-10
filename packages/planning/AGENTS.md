@@ -71,7 +71,7 @@ pnpm exec turbo run typecheck --filter=@carbon/planning
 - MRP run, planned orders, segments, pegging: `packages/planning/docs/mrp-system.md`
 - Scheduling data model: `packages/planning/docs/scheduling-data-structures.md`
 - Supersession in MRP: `apps/erp/app/modules/items/docs/supersession-system.md`
-- Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

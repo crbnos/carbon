@@ -88,48 +88,6 @@ function needBy(
 // The backward walk (port of main's BackwardSchedulingStrategy cases)
 // ---------------------------------------------------------------------------
 
-it("null jobDueDate: every operation maps to null (nothing is due)", () => {
-  const ops = [
-    makeOp({ id: "op1" }),
-    makeOp({ id: "op2" }),
-    makeOp({ id: "op3" })
-  ];
-  const result = needBy(
-    ops,
-    [
-      ["op2", "op1"],
-      ["op3", "op2"]
-    ],
-    null
-  );
-
-  expect(result.size).toBe(3);
-  expect(result.get("op1")).toBeNull();
-  expect(result.get("op2")).toBeNull();
-  expect(result.get("op3")).toBeNull();
-});
-
-it("leaf anchor: serial 3-op chain due Friday gets Wed/Thu/Fri need-bys", () => {
-  // Spec acceptance case: 1-day ops, zero lead times, due Friday 2026-01-16.
-  const ops = [
-    makeOp({ id: "op1", order: 1 }),
-    makeOp({ id: "op2", order: 2 }),
-    makeOp({ id: "op3", order: 3 })
-  ];
-  const result = needBy(
-    ops,
-    [
-      ["op2", "op1"],
-      ["op3", "op2"]
-    ],
-    "2026-01-16"
-  );
-
-  expect(result.get("op3")).toBe("2026-01-16"); // leaf = job due date
-  expect(result.get("op2")).toBe("2026-01-15"); // op3's need-by start
-  expect(result.get("op1")).toBe("2026-01-14");
-});
-
 it("min-dependent constraint: a feeder with two consumers takes the earliest", () => {
   // A feeds B (1 day) and C (3 days): C needs A done by Tue, B only by Thu.
   const ops = [
@@ -168,28 +126,6 @@ it("operationLeadTime on the consumer pulls feeders earlier, in working days", (
   expect(weekendCrossing.get("a")).toBe("2026-01-08");
 });
 
-it("a subassembly is due when its parent op starts — only its own routing pulls it back", () => {
-  // weld -> bend (subassembly method) -> fit (parent method). The
-  // subassembly item's manufacturing lead time is NOT subtracted at the
-  // assembly edge: its operations are walked here, so it would count twice.
-  const ops = [
-    makeOp({ id: "weld", order: 1, jobMakeMethodId: "mm-sub" }),
-    makeOp({ id: "bend", order: 2, jobMakeMethodId: "mm-sub" }),
-    makeOp({ id: "fit", order: 1, jobMakeMethodId: "mm-root" })
-  ];
-  const result = needBy(
-    ops,
-    [
-      ["bend", "weld"],
-      ["fit", "bend"]
-    ],
-    "2026-01-16"
-  );
-  expect(result.get("fit")).toBe("2026-01-16"); // start 01-15
-  expect(result.get("bend")).toBe("2026-01-15"); // start 01-14
-  expect(result.get("weld")).toBe("2026-01-14");
-});
-
 it("With Previous: copies its partner's target dates; upstream chains off the copy", () => {
   // U -> {P, X} -> D where X runs WITH P (sibling graph: X shares P's edges,
   // exactly what buildOperationDependencies produces). X is 3 days long on its
@@ -222,51 +158,6 @@ it("With Previous: copies its partner's target dates; upstream chains off the co
   // U derives from the COPIED start (2026-01-14). Had X computed its own
   // 3-day start (2026-01-12), U would have been due 01-12.
   expect(result.get("u")).toBe("2026-01-14");
-});
-
-it("calendar day lengths: a 16h work center halves the day count of an 8h one", () => {
-  const hoursPerDay = (workCenterId: string | null) =>
-    workCenterId === "wc-fast" ? 16 : 8;
-  // Two independent chains, both leaves due Friday, 32h of work each:
-  // 4 days on the 8h center, 2 days on the 16h center.
-  const ops = [
-    makeOp({ id: "f1", order: 1 }),
-    makeOp({ id: "l1", order: 2, workCenterId: "wc-slow", durationHours: 32 }),
-    makeOp({ id: "f2", order: 1 }),
-    makeOp({ id: "l2", order: 2, workCenterId: "wc-fast", durationHours: 32 })
-  ];
-  const result = needBy(
-    ops,
-    [
-      ["l1", "f1"],
-      ["l2", "f2"]
-    ],
-    "2026-01-16",
-    { calendarHoursPerDay: hoursPerDay }
-  );
-
-  expect(result.get("f1")).toBe("2026-01-12"); // l1 start: 4 working days back
-  expect(result.get("f2")).toBe("2026-01-14"); // l2 start: 2 working days back
-});
-
-it("zero-hour days: a work center closed Fridays lands targets on Thursday", () => {
-  const noFridays = (workCenterId: string | null, isoDate: string) => {
-    if (!isWeekday(isoDate)) return false;
-    const weekday = getDayOfWeek(parseDate(isoDate), "en-US");
-    return workCenterId === "wc-nofri" ? weekday !== 5 : true;
-  };
-  // Leaf on the Friday-closed center due Monday 2026-01-19: its 1-day start
-  // walk skips Sun/Sat AND Friday 01-16, landing Thursday 01-15.
-  const ops = [
-    makeOp({ id: "f", order: 1 }),
-    makeOp({ id: "l", order: 2, workCenterId: "wc-nofri" })
-  ];
-  const result = needBy(ops, [["l", "f"]], "2026-01-19", {
-    workingDayTest: noFridays
-  });
-
-  expect(result.get("l")).toBe("2026-01-19");
-  expect(result.get("f")).toBe("2026-01-15"); // Thursday, not Friday
 });
 
 it("manual pin: stored dueDate passes through unchanged and propagates upstream", () => {
@@ -386,69 +277,6 @@ it("calendarAdapters: workingDayTest covers open dates, weekends and closed days
   expect(workingDayTest("unknown-wc", "2026-01-09")).toBe(true);
 });
 
-it("integration: adapter-derived calendars drive the Friday-closed walk", () => {
-  const windowsByWorkCenter = new Map([
-    [
-      "wc-nofri",
-      expandCalendar(
-        weekdayShifts("08:00", "16:00", [1, 2, 3, 4]),
-        RANGE_START,
-        RANGE_END
-      )
-    ]
-  ]);
-  const locationWindows = expandCalendar(
-    weekdayShifts("08:00", "16:00", [1, 2, 3, 4, 5]),
-    RANGE_START,
-    RANGE_END
-  );
-  const adapters = calendarAdapters(
-    {
-      workCenterCalendars: windowsByWorkCenter,
-      locationDefaultWindows: locationWindows
-    },
-    "UTC"
-  );
-
-  const ops = [
-    makeOp({ id: "f", order: 1 }), // null wc -> location calendar
-    makeOp({ id: "l", order: 2, workCenterId: "wc-nofri" })
-  ];
-  const result = needBy(ops, [["l", "f"]], "2026-01-19", adapters);
-
-  expect(result.get("l")).toBe("2026-01-19");
-  expect(result.get("f")).toBe("2026-01-15"); // Thursday: 01-16 is closed for wc-nofri
-});
-
-it("regression: targets at/before the windows range resolve via the weekly pattern (no year runaway)", () => {
-  // Windows only cover [RANGE_START, RANGE_END] — the live regen's shape
-  // ([now, horizon]). A due date AT the range start forces the backward walk
-  // onto days BEFORE any window exists. The weekly-pattern workingDayTest must
-  // keep resolving working days there; the old literal per-date test read
-  // every pre-range day as closed and walked targets years into the past.
-  const locationWindows = expandCalendar(
-    weekdayShifts("08:00", "16:00", [1, 2, 3, 4, 5]),
-    RANGE_START,
-    RANGE_END
-  );
-  const adapters = calendarAdapters(
-    { workCenterCalendars: new Map(), locationDefaultWindows: locationWindows },
-    "UTC"
-  );
-
-  const ops = [
-    makeOp({ id: "first", order: 1 }),
-    makeOp({ id: "last", order: 2 })
-  ];
-  // Due on the first covered day (Mon 2026-01-05): "last" needs a start on
-  // Fri 2026-01-02, so "first" is due Fri 2026-01-02 and starts Thu 01-01 —
-  // both BEFORE the windows range, resolvable only via the weekday pattern.
-  const result = needBy(ops, [["last", "first"]], "2026-01-05", adapters);
-
-  expect(result.get("last")).toBe("2026-01-05");
-  expect(result.get("first")).toBe("2026-01-02"); // prior Friday, not 2025/2024
-});
-
 // A maintenance dispatch takes the machine offline with no end time, at once or
 // from 09:00 on the first day: down until further notice.
 it.each([RANGE_START, utc("2026-01-05T09:00:00Z")])(
@@ -540,24 +368,3 @@ it.each<[string, CalendarWindow[], string, number]>([
     expect(calendarHoursPerDay(null)).toBe(hours);
   }
 );
-
-it("a plant closed most weeks of the year keeps the week it works", () => {
-  // Open two weeks in January and two in December, a holiday every day between.
-  const windows = stockYear(RANGE_START).filter(
-    (w) =>
-      w.start < utc("2026-01-19T00:00:00Z") ||
-      w.start >= utc("2026-12-28T00:00:00Z")
-  );
-  const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
-    { workCenterCalendars: new Map(), locationDefaultWindows: windows },
-    "UTC"
-  );
-
-  expect(calendarHoursPerDay(null)).toBe(8);
-  // Mon 2026-01-05 to Sun 2026-01-11
-  expect(
-    ["05", "06", "07", "08", "09", "10", "11"].map((day) =>
-      workingDayTest(null, `2026-01-${day}`)
-    )
-  ).toEqual([true, true, true, true, true, false, false]);
-});

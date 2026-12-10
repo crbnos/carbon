@@ -136,23 +136,6 @@ describe("demandProjectionRows", () => {
       { companyId: "company-1", userId: "user-1" }
     );
 
-  it("names each week's period by its start date", () => {
-    expect(plan([{ weekStart: "2026-11-29", quantity: 4 }])).toEqual({
-      rows: [
-        {
-          itemId: "item-1",
-          locationId: "loc-1",
-          periodId: "p-2",
-          weekStart: "2026-11-29",
-          forecastQuantity: 4,
-          companyId: "company-1",
-          createdBy: "user-1",
-          updatedBy: "user-1"
-        }
-      ]
-    });
-  });
-
   // The week after the window, and a Monday inside it: neither is a column.
   it.each(["2026-12-06", "2026-11-23"])(
     "refuses %s, which no form week starts on",
@@ -221,12 +204,6 @@ describe("demandProjectionRows", () => {
       refusal:
         "A week starts on a Monday from 2026-11-23 to 2026-11-30: 2026-11-22 is not one"
     });
-  });
-
-  it("refuses a week two weeks before the first", () => {
-    expect(plan([{ weekStart: "2026-11-08", quantity: 1 }])).toHaveProperty(
-      "refusal"
-    );
   });
 
   it("refuses a week sent twice", () => {

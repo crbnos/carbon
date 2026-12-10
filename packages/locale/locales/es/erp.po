@@ -2154,6 +2154,18 @@ msgstr "Una clavija manual reserva una orden del grupo de planificación para es
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Un material es un artículo físico utilizado para hacer una pieza que se puede utilizar en múltiples órdenes de trabajo"
 
+msgid "A material request is created"
+msgstr "Se crea una solicitud de material"
+
+msgid "A material request is deleted"
+msgstr "Se elimina una solicitud de material"
+
+msgid "A material request's location changes"
+msgstr "Cambia la ubicación de una solicitud de material"
+
+msgid "A material request's status changes"
+msgstr "Cambia el estado de una solicitud de material"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Un instrumento de medición (calibrador, micrómetro, calibrador de pasadores, MMC) rastreado como un registro y sujeto a un cronograma de calibración recurrente."
 
@@ -11174,6 +11186,9 @@ msgstr "Entregado"
 msgid "Delivered on"
 msgstr "Entregado el"
 
+msgid "Delivered quantity"
+msgstr "Cantidad entregada"
+
 msgid "Deliveries"
 msgstr "Entregas"
 
@@ -11591,6 +11606,9 @@ msgstr "Se descartaron {changed} acciones de planificación"
 
 msgid "Dismissed 1 planning action"
 msgstr "Se descartó 1 acción de planificación"
+
+msgid "Dismissed reason"
+msgstr "Motivo de descarte"
 
 msgid "Dispatch"
 msgstr "Orden de mantenimiento"
@@ -17160,6 +17178,9 @@ msgstr "Trabajo bloqueado"
 msgid "Job make method"
 msgstr "Método de fabricación de la Orden de trabajo"
 
+msgid "Job material"
+msgstr "Material de la orden"
+
 msgid "Job material issues"
 msgstr "Salidas de material de la orden"
 
@@ -18962,6 +18983,9 @@ msgstr "Compras de materiales"
 
 msgid "Material Quantity"
 msgstr "Cantidad de Material"
+
+msgid "Material request"
+msgstr "Solicitud de material"
 
 msgid "Material return timing updated"
 msgstr "Tiempo de devolución de material actualizado"
@@ -23212,6 +23236,9 @@ msgstr "Artículos padres. (Si hace clic en una de las piezas padres abajo, ver�
 msgid "Parent Storage Unit"
 msgstr "Unidad de Almacenamiento Principal"
 
+msgid "Parent tracked entity"
+msgstr "Entidad rastreada padre"
+
 msgid "Pareto by Type"
 msgstr "Pareto por Tipo"
 
@@ -27103,6 +27130,12 @@ msgstr "Resuelve estos antes de completar la NCR: cada fila debe tener una dispo
 
 msgid "Resolved"
 msgstr "Resuelto"
+
+msgid "Resolved at"
+msgstr "Fecha de resolución"
+
+msgid "Resolved by"
+msgstr "Resuelto por"
 
 msgid "Resolved Price"
 msgstr "Precio Resuelto"

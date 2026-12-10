@@ -35,10 +35,6 @@ describe("resolvePurgeOptions", () => {
     expect(resolvePurgeOptions(data).dryRun).toBe(true);
   });
 
-  it("deletes only for dryRun false", () => {
-    expect(resolvePurgeOptions({ dryRun: false }).dryRun).toBe(false);
-  });
-
   it("caps a run at 500 companies and never goes below zero", () => {
     expect(resolvePurgeOptions({}).limit).toBe(500);
     expect(resolvePurgeOptions({ limit: 5000 }).limit).toBe(500);

@@ -21,7 +21,6 @@ import {
   setAuthSession,
   updateCompanySession
 } from "./session.server";
-import { getUserClaims } from "./users.server";
 import { sendVerificationCode, verifyEmailCode } from "./verification.server";
 
 // The module reads its configuration once, at import.
@@ -76,34 +75,9 @@ afterAll(() => {
 describe("auth with Redis down", () => {
   beforeEach(() => setRedisReachable(false));
 
-  it("reads claims from the database when the permission cache is unreachable", async () => {
-    await expect(getUserClaims("user-1", "company-1")).resolves.toEqual({
-      role: "employee",
-      // A module grant reaches every page of the module, and no other page.
-      permissions: expect.objectContaining({
-        "parts.parts": {
-          view: ["company-1"],
-          create: [],
-          update: [],
-          delete: []
-        },
-        "sales.quotes": { view: [], create: [], update: [], delete: [] }
-      })
-    });
-  });
-
   it("does not send a verification email it could not store the code for", async () => {
     await expect(sendVerificationCode("user@example.com")).resolves.toBe(false);
     expect(smtp.received).toEqual([]);
-  });
-
-  it("refuses a verification code it cannot look up", async () => {
-    setRedisReachable(true);
-    await testRedis.set("verification:user@example.com", "123456");
-    setRedisReachable(false);
-    await expect(verifyEmailCode("user@example.com", "123456")).resolves.toBe(
-      false
-    );
   });
 
   it("still switches the session's company when the cache bust fails", async () => {

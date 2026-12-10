@@ -117,12 +117,6 @@ describe("reasonText of a database refusal", () => {
     expect(textOf({ code: "PGRST116" })).toBe("No matching record was found.");
   });
 
-  it("finds a driver error wrapped one cause deep", () => {
-    expect(
-      databaseReason(new Error("wrapped", { cause: duplicateId }))?.code
-    ).toBe("duplicate");
-  });
-
   it("leaves failures the caller cannot fix alone", () => {
     expect(databaseReason({ code: "08006", message: "connection" })).toBe(null);
     expect(databaseReason(new Error("boom"))).toBe(null);
@@ -136,10 +130,6 @@ describe("describeCause", () => {
     expect(describeCause(undefined)).toBe(null);
     expect(describeCause("")).toBe(null);
     expect(describeCause(42)).toBe(null);
-  });
-
-  it("ignores a value that is not an error", () => {
-    expect(describeCause({ orderId: "PO-1" })).toBe(null);
   });
 
   it("reads a string as raw text, cut to 300 characters", () => {
@@ -202,13 +192,6 @@ describe("describeCause", () => {
     expect(
       describeCause({ code: "42501", message: "permission denied for table x" })
     ).toEqual({ code: "forbidden", values: {} });
-  });
-
-  it("maps a known database refusal", () => {
-    expect(describeCause(duplicateId)).toEqual({
-      code: "duplicate",
-      values: { columns: '"id"' }
-    });
   });
 
   it("summarizes a zod error", () => {

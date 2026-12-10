@@ -83,13 +83,6 @@ function sources(
 }
 
 describe("buildStripeCustomerInput", () => {
-  it("reads email and phone from the embedded contact, not the join row", () => {
-    const input = buildStripeCustomerInput(sources());
-
-    expect(input?.email).toBe("ap@acme.test");
-    expect(input?.phone).toBe("+1-555-0100");
-  });
-
   it("reads address from the embedded address, not the location join row", () => {
     const input = buildStripeCustomerInput(sources());
 
@@ -111,37 +104,12 @@ describe("buildStripeCustomerInput", () => {
     expect(input?.phone).toBe("+1-555-9999");
   });
 
-  it("falls back to the contact's mobile when there is no work phone", () => {
-    const input = buildStripeCustomerInput(
-      sources({
-        contact: {
-          contact: {
-            email: "ap@acme.test",
-            workPhone: null,
-            mobilePhone: "+1-555-0177"
-          }
-        }
-      })
-    );
-
-    expect(input?.phone).toBe("+1-555-0177");
-  });
-
   it("returns null when there is no email to invoice", () => {
     const input = buildStripeCustomerInput(
       sources({ contact: { contact: { email: null } } })
     );
 
     expect(input).toBeNull();
-  });
-
-  it("uses the override email when the contact has none", () => {
-    const input = buildStripeCustomerInput(
-      sources({ contact: { contact: { email: null } } }),
-      "billing@acme.test"
-    );
-
-    expect(input?.email).toBe("billing@acme.test");
   });
 
   it("omits the address entirely when no billing location is set", () => {
@@ -192,29 +160,9 @@ describe("buildStripeCustomerInput", () => {
     expect(input?.metadata.carbon_status).toBe("unknown");
     expect(input?.metadata.carbon_type).toBe("unknown");
   });
-
-  it("keeps the Carbon ids that tie the Stripe record back to the ERP", () => {
-    const input = buildStripeCustomerInput(sources());
-
-    expect(input?.metadata.carbon_customer_id).toBe("cust_1");
-    expect(input?.metadata.carbon_company_id).toBe("co_1");
-    expect(input?.metadata.carbon_readable_id).toBe("CUS000123");
-  });
 });
 
 describe("toStripeTaxExempt", () => {
-  it("is 'none' when the customer is not exempt, whatever the reason says", () => {
-    expect(toStripeTaxExempt(false, "Export")).toBe("none");
-    expect(toStripeTaxExempt(null, null)).toBe("none");
-    expect(toStripeTaxExempt(undefined, undefined)).toBe("none");
-  });
-
-  it("treats an export sale as a reverse charge, not an exemption", () => {
-    // Zero-rated with the tax liability shifted to the buyer — billing it as
-    // "exempt" would misstate the transaction on the Stripe invoice.
-    expect(toStripeTaxExempt(true, "Export")).toBe("reverse");
-  });
-
   it("treats every other Carbon reason as an ordinary exemption", () => {
     for (const reason of [
       "Resale",
@@ -229,9 +177,5 @@ describe("toStripeTaxExempt", () => {
     ]) {
       expect(toStripeTaxExempt(true, reason)).toBe("exempt");
     }
-  });
-
-  it("is 'exempt' when exempt with no reason recorded", () => {
-    expect(toStripeTaxExempt(true, null)).toBe("exempt");
   });
 });

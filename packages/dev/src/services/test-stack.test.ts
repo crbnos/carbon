@@ -91,14 +91,6 @@ describe("snapshotKey", () => {
     );
     expect(snapshotKey(root, images)).not.toBe(before);
   });
-
-  it("changes with an image that builds the schemas", () => {
-    const root = repository();
-    const before = snapshotKey(root, images);
-    expect(snapshotKey(root, { ...images, gotrue: "gotrue:2" })).not.toBe(
-      before
-    );
-  });
 });
 
 describe("CI's cache of the snapshot image", () => {

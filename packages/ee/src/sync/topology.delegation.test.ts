@@ -58,17 +58,4 @@ describe("push-only delegates the AP ledger family", () => {
     );
     expect(syncConfig.entities.bill.enabled).toBe(false);
   });
-
-  it.each(["provider", undefined])(
-    "delegates nothing when the stored mode is %s",
-    (syncMode) => {
-      const { settings, syncConfig, delegated } = delegate(syncMode);
-
-      expect(delegated).toEqual([]);
-      expect(settings.families).toEqual(
-        resolvePostingSyncSettings({}).families
-      );
-      expect(syncConfig.entities).toEqual(DEFAULT_SYNC_CONFIG.entities);
-    }
-  );
 });

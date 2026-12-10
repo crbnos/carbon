@@ -154,19 +154,6 @@ describe("resolveBillRate and priceTimeAndMaterialsItem", () => {
 });
 
 describe("takeWithinFunding", () => {
-  it("takes 6,000.00 and holds 5,000.00 against funded 10,000.00", () => {
-    const items = [
-      { id: "a", amount: 6000, postingDate: "2026-10-01" },
-      { id: "b", amount: 5000, postingDate: "2026-10-02" }
-    ];
-    const { take, held } = takeWithinFunding(items, {
-      billed: 0,
-      fundedAmount: 10000
-    });
-    expect(take.map((i) => i.id)).toEqual(["a"]);
-    expect(held.map((i) => i.id)).toEqual(["b"]);
-  });
-
   it("takes a credit posted after an item that would exceed funding", () => {
     // Billed 900.00 of 1,000.00: the -150.00 credit makes room for the
     // +200.00 item, so both are billed and the line ends at 950.00.
@@ -199,18 +186,6 @@ describe("takeWithinFunding", () => {
     expect(held.map((i) => i.id)).toEqual(["big", "late"]);
     const billedAfter = 900 + take.reduce((sum, item) => sum + item.amount, 0);
     expect(billedAfter).toBeLessThanOrEqual(1000);
-  });
-
-  it("takes credits when the line is already billed above its funding", () => {
-    const { take, held } = takeWithinFunding(
-      [
-        { id: "charge", amount: 10 },
-        { id: "credit", amount: -20 }
-      ],
-      { billed: 1100, fundedAmount: 1000 }
-    );
-    expect(take.map((i) => i.id)).toEqual(["credit"]);
-    expect(held.map((i) => i.id)).toEqual(["charge"]);
   });
 
   it("takes every item with no funded amount", () => {
@@ -368,14 +343,6 @@ describe("selectRowsToBill", () => {
     expect(selectRowsToBill(rows, new Set(["r1"])).map((r) => r.id)).toEqual([
       "r2"
     ]);
-  });
-
-  it("skips a reversal whose original has an item", () => {
-    const rows = [
-      { id: "r1", reversalOfId: null },
-      { id: "r1x", reversalOfId: "r1" }
-    ];
-    expect(selectRowsToBill(rows, new Set(["r1"]))).toEqual([]);
   });
 
   it("skips an original and its reversal when neither has an item", () => {

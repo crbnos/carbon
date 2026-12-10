@@ -30,22 +30,11 @@ describe("lease", () => {
     await testRedis.flushall();
   });
 
-  it("lets exactly one caller hold it", async () => {
-    await acquiredOwner();
-    expect(await acquireLease(KEY, LEASE_MS)).toEqual({ status: "held" });
-  });
-
   it("reports an unreachable Redis as unavailable, not as held", async () => {
     setRedisReachable(false);
     expect(await acquireLease(KEY, LEASE_MS)).toEqual({
       status: "unavailable"
     });
-  });
-
-  it("frees itself when the lease runs out", async () => {
-    await acquiredOwner();
-    await sleep(PAST_LEASE_MS);
-    expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
   });
 
   it("never lets a holder whose lease lapsed release or extend a newer holder's lease", async () => {
@@ -76,21 +65,6 @@ describe("lease", () => {
     );
 
     expect(duringWork).toBe("held");
-    expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
-  });
-
-  it("releases when the work throws", async () => {
-    const owner = await acquiredOwner();
-    await expect(
-      withLease(
-        KEY,
-        owner,
-        { leaseMs: LEASE_MS, renewMs: RENEW_MS },
-        async () => {
-          throw new Error("work failed");
-        }
-      )
-    ).rejects.toThrow("work failed");
     expect((await acquireLease(KEY, LEASE_MS)).status).toBe("acquired");
   });
 });

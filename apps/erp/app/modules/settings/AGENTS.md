@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/settings
 cd apps/erp && pnpm exec vitest list app/modules/settings
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/settings/`; what a test can make and do: `tests/e2e/records/settings/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The database guards of a base-currency change and of document edits: `tests/integration/sql/base-currency-change.test.sql`, `tests/integration/sql/document-edit-authz.test.sql`.
 - What a backup covers and what a purge removes: `tests/integration/platform/backup-scope.test.ts`, `tests/integration/platform/purge-company.test.ts`.
 
@@ -79,4 +79,4 @@ pnpm exec turbo run typecheck --filter=erp
 - Backups: `packages/jobs/src/backups/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
-- Base currency: `.ai/specs/2026-11-21-base-currency-change.md`
+- Base currency: `.ai/specs/implemented/2026-11-21-base-currency-change.md`

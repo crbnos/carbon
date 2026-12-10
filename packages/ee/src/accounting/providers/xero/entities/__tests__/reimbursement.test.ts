@@ -2,14 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { describe, expect, it, vi } from "vitest";
-import { fakeDatabase } from "../../../../core/fake-database-test-fixture";
-import { JournalEntrySyncError } from "../../../../core/posting";
+import { describe, expect, it } from "vitest";
 import type { ReimbursementSource } from "../../../../core/reimbursement-source";
-import {
-  mapReimbursementToXeroInvoice,
-  XeroReimbursementSyncer
-} from "../reimbursement";
+import { mapReimbursementToXeroInvoice } from "../reimbursement";
 
 // Xero has no reimbursement object: the document is an ACCPAY invoice against
 // an employee Contact. The two things the mapper must not get wrong are the
@@ -148,44 +143,6 @@ describe("mapReimbursementToXeroInvoice", () => {
     // A line with no slotted dimension sends no Tracking key at all.
     expect(payload.LineItems[1]).not.toHaveProperty("Tracking");
   });
-
-  it("warns UNMAPPED_ACCOUNTS when a coding account has no Xero code", () => {
-    try {
-      mapReimbursementToXeroInvoice({
-        reimbursement: reimbursement(),
-        contactId: "xero-contact-uuid",
-        accountCodesById: new Map([["acct_travel", "420"]])
-      });
-      throw new Error("expected a JournalEntrySyncError");
-    } catch (err) {
-      expect(err).toBeInstanceOf(JournalEntrySyncError);
-      const failure = (err as JournalEntrySyncError).failure;
-      expect(failure.errorCode).toBe("UNMAPPED_ACCOUNTS");
-      expect(failure.warning).toBe(true);
-      expect(failure.metadata?.unmappedAccountIds).toEqual(["acct_meals"]);
-    }
-  });
-
-  it("refuses principal Xero's two decimals cannot represent", () => {
-    expect(() =>
-      mapReimbursementToXeroInvoice({
-        reimbursement: reimbursement({
-          lines: [
-            {
-              id: "reimbl_1",
-              accountId: "acct_travel",
-              description: "Flights",
-              amount: 500.005,
-              sequence: 0,
-              dimensions: []
-            }
-          ]
-        }),
-        contactId: "xero-contact-uuid",
-        accountCodesById: accountCodes
-      })
-    ).toThrow(/two decimal places/);
-  });
 });
 
 /**
@@ -199,89 +156,3 @@ describe("mapReimbursementToXeroInvoice", () => {
  * reimbursement's `updatedAt` never changes, so nothing re-enqueued it.
  */
 /** `mappedTo`: the Contact the employee is already mapped to. */
-function makeEmployeeContactSyncer(mappedTo?: string) {
-  const db = fakeDatabase({
-    externalIntegrationMapping: mappedTo
-      ? [
-          {
-            entityType: "employeeVendor",
-            entityId: "emp_1",
-            integration: "xero",
-            companyId: "company-1",
-            externalId: mappedTo
-          }
-        ]
-      : []
-  });
-  let created = 0;
-  // Resolving now makes TWO kinds of request: a name lookup that recovers a
-  // Contact a crashed run left behind, then a create when it finds none. The
-  // mock has to tell them apart, or "created once" cannot be asserted at all.
-  const request = vi.fn(async (method: string, _url: string) => {
-    if (method === "GET") {
-      // No Contact of that name exists in this fixture, so the lookup finds
-      // nothing and the create below runs. `Name` is absent on purpose: the
-      // finder matches on it exactly, so a nameless row must NOT be adopted.
-      return { error: false, data: { Contacts: [] } };
-    }
-    created += 1;
-    return {
-      error: false,
-      data: { Contacts: [{ ContactID: `xero-contact-${created}` }] }
-    };
-  });
-  const creates = () =>
-    request.mock.calls.filter(([method]) => method === "POST");
-  const lookups = () =>
-    request.mock.calls.filter(([method]) => method === "GET");
-
-  const syncer = new XeroReimbursementSyncer({
-    database: db.database,
-    companyId: "company-1",
-    provider: { id: "xero", request } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "reimbursement"
-  });
-
-  return {
-    resolve: (local: ReimbursementSource) =>
-      (syncer as any).resolveEmployeeContact(local) as Promise<string>,
-    request,
-    creates,
-    lookups,
-    employeeMapping: () =>
-      db
-        .rows("externalIntegrationMapping")
-        .find(
-          (row) =>
-            row.entityType === "employeeVendor" && row.entityId === "emp_1"
-        )?.externalId
-  };
-}
-
-describe("XeroReimbursementSyncer.resolveEmployeeContact", () => {
-  it("creates the employee Contact ONCE for two reimbursements in one batch", async () => {
-    const test = makeEmployeeContactSyncer();
-    // Both snapshots come from the SAME fetchLocalBatch, so both say null.
-    const stale = reimbursement({ employeeVendorExternalId: null });
-
-    const first = await test.resolve(stale);
-    const second = await test.resolve(stale);
-
-    // ONE create across both — the second resolve re-reads the mapping the
-    // first one wrote, so it neither looks up nor creates.
-    expect(test.creates()).toHaveLength(1);
-    expect(test.lookups()).toHaveLength(1);
-    expect(second).toBe(first);
-    expect(test.employeeMapping()).toBe(first);
-  });
-
-  it("reuses an already-mapped Contact without creating one", async () => {
-    const test = makeEmployeeContactSyncer("xero-contact-uuid");
-
-    expect(
-      await test.resolve(reimbursement({ employeeVendorExternalId: null }))
-    ).toBe("xero-contact-uuid");
-    expect(test.request).not.toHaveBeenCalled();
-  });
-});

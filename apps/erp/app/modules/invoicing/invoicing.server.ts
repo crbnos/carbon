@@ -4900,7 +4900,7 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
 });
 
 // --- Payment requests -----------------------------------------------------------
-// Spec: .ai/specs/2026-11-23-supplier-payment-requests.md. The rules live in
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md. The rules live in
 // @carbon/database/payment-requests (building blocks); these operations set the transaction
 // boundary and turn a refusal into a `rule` error.
 

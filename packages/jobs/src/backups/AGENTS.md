@@ -29,7 +29,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings/ui/Backups
 ## Where to start reading
 
 - The catalog and compatibility: `getCompanyTableCatalog`, `reportBackupCompatibility`, `assertBackupImportable` (`packages/jobs/src/backups/schema.ts`).
-- Export: `buildCompanyBackup`, `writeBackupManifest` (`company-backup.ts`).
+- Export: `buildCompanyBackup` (`company-export.ts`), `writeBackupManifest` (`company-backup.ts`).
 - Restore: `wipeAndLoad`, `resolveRestoreScope` (`company-restore.ts`). It has two more callers: `company-template.ts` and `purgeCompany`.
 - Id remapping: `buildIdMaps`, `buildRowTransforms` (`company-backup.transforms.ts`).
 - The tenant-leak guard: `findExportScopeViolations` (`src/backups/scope.ts`).
@@ -74,8 +74,8 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/2026-08-25-backup-durability.md`
-- `.ai/specs/2026-09-01-skip-corrupted-rows-in-backups.md`
+- `.ai/specs/implemented/2026-08-25-backup-durability.md`
+- `.ai/specs/implemented/2026-09-01-skip-corrupted-rows-in-backups.md`
 - Baseline contract: `packages/jobs/manifests/README.md`
 - Module guides: `packages/jobs/AGENTS.md`, `apps/erp/app/modules/settings/AGENTS.md`
 - A migration's backup steps: `.claude/rules/workflow-database-migration.md`
