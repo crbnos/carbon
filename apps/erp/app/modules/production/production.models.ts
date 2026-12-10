@@ -1315,7 +1315,8 @@ export const productionEventValidator = z
     workCenterId: zfd.text(z.string().optional()),
     startTime: z.string().min(1, { message: "Start time is required" }),
     endTime: zfd.text(z.string().optional()),
-    notes: zfd.text(z.string().optional())
+    notes: zfd.text(z.string().optional()),
+    pauseReasonId: zfd.text(z.string().optional())
   })
   .refine(
     (data) => {
@@ -1483,6 +1484,11 @@ export const updateJobOperationBatchValidator = z.object({
 });
 
 export const scrapReasonValidator = z.object({
+  id: zfd.text(z.string().optional()),
+  name: z.string().trim().min(1, { message: "Name is required" })
+});
+
+export const pauseReasonValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" })
 });

@@ -53,6 +53,7 @@ import {
   groups,
   nonConformanceRequiredActions,
   nonConformanceTypes,
+  pauseReasons,
   paymentTerms,
   periodCloseTaskDefinitions,
   projectStates,
@@ -4737,6 +4738,18 @@ export async function seedCompany(
         .insertInto("scrapReason")
         .values(
           scrapReasons.map((name) => ({
+            name,
+            companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+
+      // pause reason codes
+      await trx
+        .insertInto("pauseReason")
+        .values(
+          pauseReasons.map((name) => ({
             name,
             companyId,
             createdBy: "system"

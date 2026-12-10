@@ -143,9 +143,15 @@ export function ItemCard({
           cardVariants({
             status: status
           }),
+          item.locked && "opacity-50",
           urgency && DUE_URGENCY_BORDER[urgency]
         )}
       >
+        {item.locked && (
+          <span className="sr-only">
+            <Trans>Not the next job. Start is blocked.</Trans>
+          </span>
+        )}
         <CardHeader className="flex flex-col justify-between relative gap-2 max-md:pb-1">
           <div className="flex w-full max-w-full justify-between items-start gap-2">
             {showThumbnail && item.thumbnailPath && (
@@ -181,6 +187,11 @@ export function ItemCard({
                     {item.conflictReason ?? t`Scheduling conflict`}
                   </TooltipContent>
                 </Tooltip>
+              )}
+              {item.isNextUp && (
+                <Badge variant="green">
+                  <Trans>Next up</Trans>
+                </Badge>
               )}
               <QuantityStat className="text-foreground">
                 {isBatch

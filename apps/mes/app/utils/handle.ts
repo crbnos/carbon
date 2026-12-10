@@ -25,3 +25,12 @@ export const operationMaintenanceRealtime: RouteRealtimeTable = {
       ? `workCenterId=eq.${data.operation.workCenterId}`
       : false
 };
+
+/** Another job's machine time on a one-job work center: the busy banner and Machine Start. */
+export const machineOccupancyRealtime: RouteRealtimeTable = {
+  table: "productionEvent",
+  filter: ({ data }) =>
+    data?.oneJobAtATime && data?.operation?.workCenterId
+      ? `workCenterId=eq.${data.operation.workCenterId}`
+      : false
+};

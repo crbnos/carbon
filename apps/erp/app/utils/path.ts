@@ -428,6 +428,7 @@ export const path = {
         generatePath(
           `${api}/schedule${locationId ? `?location=${locationId}` : ""}`
         ),
+      pauseReasons: `${api}/production/pause-reasons`,
       scrapReasons: `${api}/production/scrap-reasons`,
       search: `${api}/search`,
       seedQualityDocuments: `${api}/quality/documents/seed`,
@@ -1160,6 +1161,8 @@ export const path = {
       generatePath(`${x}/sales/sales-rules/${id}/delete`),
     deleteSavedView: (id: string) =>
       generatePath(`${x}/shared/views/delete/${id}`),
+    deletePauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/delete/${id}`),
     deleteScrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/delete/${id}`),
     deleteSerialNumberSequence: (id: string) =>
@@ -2120,6 +2123,7 @@ export const path = {
     newSalesRFQ: `${x}/sales-rfq/new`,
     newSalesRFQLine: (id: string) => generatePath(`${x}/sales-rfq/${id}/new`),
     newSalesRule: `${x}/sales/sales-rules/new`,
+    newPauseReason: `${x}/production/pause-reasons/new`,
     newScrapReason: `${x}/production/scrap-reasons/new`,
     newSerialNumberSequence: `${x}/settings/serial-numbers/new`,
     newService: `${x}/service/new`,
@@ -2770,6 +2774,9 @@ export const path = {
     saveViews: `${x}/shared/views`,
     scheduleForecast: `${x}/scheduling/forecast`,
     scheduleOutbound: `${x}/scheduling/outbound`,
+    pauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/${id}`),
+    pauseReasons: `${x}/production/pause-reasons`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,

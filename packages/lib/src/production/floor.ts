@@ -11,6 +11,11 @@ import type { Database } from "@carbon/database";
 import { activeJobStatuses } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  type MachineOccupant,
+  occupantFromRow,
+  otherOccupants
+} from "./occupancy";
 
 const log = getLogger("lib", "production-timer");
 
@@ -181,6 +186,45 @@ export async function maintenanceBlock(
   return workCenter.data?.isBlocked
     ? { dispatchReadableId: workCenter.data.blockingDispatchReadableId }
     : null;
+}
+
+/**
+ * Who holds a one-job work center against this operation (the caller read it
+ * as one job at a time), for the screens and the timer's early refusal. A
+ * failed read is free: the guard under the press lock
+ * (`startMachineProductionEvent`) is the authority.
+ */
+export async function machineOccupantFor(
+  client: Client,
+  args: {
+    companyId: string;
+    workCenterId: string;
+    jobOperationId: string;
+    jobOperationBatchId: string | null;
+  }
+): Promise<MachineOccupant | null> {
+  const occupancy = await client
+    .from("workCenterOccupancy")
+    .select(
+      "productionEventId, jobOperationId, jobOperationBatchId, jobReadableId, operationDescription, employeeName, isSensor"
+    )
+    .eq("workCenterId", args.workCenterId)
+    .eq("companyId", args.companyId)
+    .order("startTime");
+  if (occupancy.error) {
+    log.warning("Could not read the work center's machine occupancy", {
+      companyId: args.companyId,
+      workCenterId: args.workCenterId,
+      error: occupancy.error
+    });
+    return null;
+  }
+  return (
+    otherOccupants(
+      occupancy.data.flatMap((row) => occupantFromRow(row) ?? []),
+      args
+    )[0] ?? null
+  );
 }
 
 /** The refusal text for a blocked work center. */

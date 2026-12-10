@@ -2592,6 +2592,9 @@ msgstr "Une étape peut contenir au maximum {MAX_PHOTO_CAPTURES} photos"
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "Une étape peut comporter jusqu'à {MAX_PHOTO_CAPTURES} photos."
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr ""
+
 msgid "A step needs a name."
 msgstr "Une étape doit avoir un nom."
 
@@ -3175,6 +3178,9 @@ msgstr "Ajouter {phrase}"
 
 msgid "Add & Issue"
 msgstr "Ajouter et émettre"
+
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr ""
 
 msgid "Add a charge number to start logging time."
 msgstr "Ajoutez un numéro de charge pour commencer à enregistrer le temps."
@@ -4432,6 +4438,9 @@ msgstr "N'importe lequel de ces administrateurs"
 msgid "Any of these Admins can approve it: {names}."
 msgstr "N'importe lequel de ces administrateurs peut l'approuver : {names}."
 
+msgid "Any order"
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "Toute date promise est enregistrée sans avertissement."
 
@@ -4989,6 +4998,10 @@ msgstr "Êtes-vous sûr de vouloir supprimer le motif de refus de devis : {0} ? 
 
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le partenaire : {name} ? Cette action ne peut pas être annulée."
+
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr ""
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6513,6 +6526,9 @@ msgstr "Moment métier"
 
 msgid "Business moments"
 msgstr "Moments métier"
+
+msgid "Busy"
+msgstr ""
 
 msgid "Buy"
 msgstr "Acheter"
@@ -9571,6 +9587,9 @@ msgstr "Type de non-conformité créé"
 
 msgid "Created part"
 msgstr "Pièce créée"
+
+msgid "Created pause reason"
+msgstr ""
 
 msgid "Created payment term"
 msgstr "Conditions de paiement créées"
@@ -14592,6 +14611,9 @@ msgstr "Approbation à quatre yeux désactivée"
 msgid "Four-eyes enforcement enabled"
 msgstr "Contrôle par quatre yeux activé"
 
+msgid "Free"
+msgstr ""
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "Le stock disponible au {promised} n'est que de {free}."
 
@@ -18325,6 +18347,9 @@ msgstr "Taux machine"
 msgid "Machine Rate (Hourly)"
 msgstr "Taux Machine (Horaire)"
 
+msgid "Machine sensor"
+msgstr ""
+
 msgid "machine state changes"
 msgstr "changements d'état de machine"
 
@@ -22013,6 +22038,9 @@ msgstr "Une exécution d'un workflow, enregistrée étape par étape avec les va
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Un article de l'arborescence du projet, typé Système, Exigence, Fonction, Tâche, Cas de test ou Paramètre, avec un identifiant lisible tel que ST-12 : l'identifiant du projet et un numéro de séquence."
 
+msgid "One job at a time"
+msgstr ""
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "Une ligne par CLIN. Les lignes Temps & Matériaux et Coût Plus facturent à partir du coût du projet ; une ligne Prix fixe facture son prix. Cliquez sur une cellule pour la modifier."
 
@@ -22588,8 +22616,20 @@ msgstr "L'opérateur voit les articles manquants, peut reconnaître et terminer.
 msgid "Operators"
 msgstr "Opérateurs"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr ""
+
+msgid "Operators can start any step."
+msgstr ""
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr ""
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "Les opérateurs peuvent utiliser des postes de travail partagés avec authentification par PIN."
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr ""
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Les opérateurs doivent prendre chaque photo obligatoire avant de pouvoir enregistrer l'étape."
@@ -23210,8 +23250,20 @@ msgstr "Chemin"
 msgid "Pause"
 msgstr "Mettre en pause"
 
+msgid "Pause Reason"
+msgstr ""
+
+msgid "Pause Reasons"
+msgstr ""
+
 msgid "Paused"
 msgstr "Suspendu"
+
+msgid "Pausing asks for a reason"
+msgstr ""
+
+msgid "Pausing needs no reason"
+msgstr ""
 
 msgid "Pay"
 msgstr "Payer"
@@ -25912,6 +25964,9 @@ msgstr "Rembourser l’acompte pour"
 msgid "Refund to Customer"
 msgstr "Remboursement au client"
 
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr ""
+
 msgid "Regenerate"
 msgstr "Régénérer"
 
@@ -26672,6 +26727,9 @@ msgstr "Exiger un code à 6 chiffres d'une application d'authentification lors d
 
 msgid "Require a Customer Contact and Location"
 msgstr "Exiger un Contact Client et un Site"
+
+msgid "Require a pause reason"
+msgstr ""
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "Exiger une date promise pour finaliser les bons de commande"
@@ -30212,6 +30270,12 @@ msgstr "Démarrage"
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "Le démarrage d’une liste de prélèvement imprime une fiche suiveuse par unité. La première opération n’imprime aucune étiquette."
 
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr ""
+
+msgid "Starting out of order asks for a confirmation"
+msgstr ""
+
 msgid "Starting…"
 msgstr "Démarrage…"
 
@@ -30304,6 +30368,9 @@ msgstr "Nom de l'étape"
 msgid "Step Name"
 msgstr "Nom de l'étape"
 
+msgid "Step order"
+msgstr ""
+
 msgid "Step Records"
 msgstr "Enregistrements d'étapes"
 
@@ -30330,6 +30397,12 @@ msgstr "Les étapes sont héritées du plan de contrôle."
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "Les étapes sont construites indépendamment, puis assemblées en une seule pièce : dans l'étape qui les utilise, ou, si rien ne les utilise, immédiatement après ses propres étapes."
+
+msgid "Steps can start in any order"
+msgstr ""
+
+msgid "Steps must start in order"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "Toujours sombre à l'atelier."
@@ -36280,6 +36353,9 @@ msgstr "Ce qui se passe aux unités quand la durée se termine, et le taux auque
 msgid "What happens when a journal is dated in a locked period."
 msgstr "Ce qui se passe quand une écriture est datée dans une période verrouillée."
 
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr ""
+
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "Ce qui a été réellement prélevé au bord de ligne pour cette matière, par pièce. Un prélèvement peut apporter une pièce différente de celle nommée par la matière (un fractionnement Consommer d'abord, une substitution Préférer le nouveau) — c'est où vous voyez quelles pièces sont à la machine."
 
@@ -36945,6 +37021,12 @@ msgstr "Le suivi de l'équipe est actif."
 
 msgid "Work Site"
 msgstr "Chantier"
+
+msgid "Workers may pick any job"
+msgstr ""
+
+msgid "Workers must take the next job"
+msgstr ""
 
 msgid "Workflow"
 msgstr "Flux de travail"

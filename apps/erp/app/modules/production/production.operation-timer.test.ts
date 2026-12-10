@@ -194,6 +194,30 @@ describe("the API's shop-floor timer", () => {
     expect((insert?.values as Row).jobOperationBatchId).toBe(tag);
   });
 
+  it("starts an out-of-order operation under Warn and returns the warning", async () => {
+    const tables = released();
+    tables.jobOperation.push({
+      id: "op0",
+      companyId: "c1",
+      description: "Deburr",
+      order: 1,
+      status: "Ready"
+    } as never);
+    const { client } = rowsClient({
+      ...tables,
+      companySettings: [{ id: "c1", stepOrderPolicy: "Warn" }],
+      jobOperationDependency: [
+        { operationId: "op1", dependsOnId: "op0", companyId: "c1" }
+      ]
+    });
+    const result = await startOperationTimer(contextAs(user, client), {
+      jobOperationId: "op1",
+      type: "Labor"
+    });
+    expect(result.error).toBeNull();
+    expect(result.data?.warning).toBe('Started before "Deburr" was finished');
+  });
+
   it("leaves a Start on an unbatched operation untagged", async () => {
     const { client, writes } = rowsClient(released());
     await startOperationTimer(contextAs(user, client), {

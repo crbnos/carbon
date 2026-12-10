@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { MachineOccupant } from "@carbon/lib/production/occupancy";
+import { occupantFromRow } from "@carbon/lib/production/occupancy";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ABILITIES_PAGING,
@@ -19,6 +21,7 @@ import {
   getProcesses,
   getSuggestions,
   getTrainings,
+  getWorkCenterOccupancy,
   getWorkCenters,
   LOCATIONS_PAGING,
   MAINTENANCE_DISPATCHES_PAGING,
@@ -32,7 +35,11 @@ import type {
   MaintenanceDispatch,
   MaintenanceDispatchByLocation
 } from "~/modules/resources/types";
-import type { ListDefinition, ListQueryResult } from "./index.server";
+import type {
+  ListDefinition,
+  ListQueryResult,
+  ListRowsContext
+} from "./index.server";
 import { searchList } from "./index.server";
 
 /**
@@ -166,11 +173,43 @@ export const trainingsList = searchList({
   service: getTrainings
 });
 
+/** Each work center with the open Machine time on it, for the Status column. */
+async function withWorkCenterOccupancy<T extends { id: string | null }>(
+  rows: T[],
+  { client, companyId }: ListRowsContext
+): Promise<(T & { occupants: MachineOccupant[] })[]> {
+  const workCenterIds = rows.flatMap((row) => (row.id ? [row.id] : []));
+  if (!workCenterIds.length)
+    return rows.map((row) => ({ ...row, occupants: [] }));
+
+  const { data, error } = await getWorkCenterOccupancy(
+    client,
+    companyId,
+    workCenterIds
+  );
+  if (error) throw error;
+
+  const occupants = new Map<string, MachineOccupant[]>();
+  for (const row of data ?? []) {
+    const occupant = occupantFromRow(row);
+    if (!occupant || !row.workCenterId) continue;
+    occupants.set(row.workCenterId, [
+      ...(occupants.get(row.workCenterId) ?? []),
+      occupant
+    ]);
+  }
+  return rows.map((row) => ({
+    ...row,
+    occupants: (row.id && occupants.get(row.id)) || []
+  }));
+}
+
 export const workCentersList = searchList({
   key: "work-centers",
   gate: { "resources.workCenters": "View" },
   paging: WORK_CENTERS_PAGING,
-  service: getWorkCenters
+  service: getWorkCenters,
+  rows: withWorkCenterOccupancy
 });
 
 export const contractorsList = searchList({

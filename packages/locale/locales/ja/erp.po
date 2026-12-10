@@ -2592,6 +2592,9 @@ msgstr "1つのステップに登録できる写真は最大{MAX_PHOTO_CAPTURES}
 msgid "A step can have up to {MAX_PHOTO_CAPTURES} photos."
 msgstr "1つのステップに追加できる写真は最大{MAX_PHOTO_CAPTURES}枚です。"
 
+msgid "A step can start only when the steps it depends on are done or canceled."
+msgstr ""
+
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
 
@@ -3175,6 +3178,9 @@ msgstr "{phrase} を追加"
 
 msgid "Add & Issue"
 msgstr "追加して発行"
+
+msgid "Add <0>pause reasons</0> for this to take effect"
+msgstr ""
 
 msgid "Add a charge number to start logging time."
 msgstr "時間記録を開始するためにチャージ番号を追加してください。"
@@ -4432,6 +4438,9 @@ msgstr "これらの管理者のいずれか"
 msgid "Any of these Admins can approve it: {names}."
 msgstr "これを承認できるのは次の管理者のいずれかです：{names}。"
 
+msgid "Any order"
+msgstr ""
+
 msgid "Any promised date saves without a warning."
 msgstr "約束日はすべて警告なしで保存されます。"
 
@@ -4989,6 +4998,10 @@ msgstr "見積辞退理由: {0} を削除してもよろしいですか?これ�
 
 msgid "Are you sure you want to delete the partner: {name}? This cannot be undone."
 msgstr "パートナー「{name}」を削除してもよろしいですか？この操作は取り消せません。"
+
+#. placeholder {0}: pauseReason.name
+msgid "Are you sure you want to delete the pause reason: {0}? This cannot be undone."
+msgstr ""
 
 #. placeholder {0}: paymentTerm.name
 msgid "Are you sure you want to delete the payment term: {0}? This cannot be undone."
@@ -6513,6 +6526,9 @@ msgstr "ビジネスモーメント"
 
 msgid "Business moments"
 msgstr "ビジネスモーメント"
+
+msgid "Busy"
+msgstr ""
 
 msgid "Buy"
 msgstr "購入"
@@ -9571,6 +9587,9 @@ msgstr "不適合タイプを作成しました"
 
 msgid "Created part"
 msgstr "パーツを作成しました"
+
+msgid "Created pause reason"
+msgstr ""
 
 msgid "Created payment term"
 msgstr "支払条件を作成しました"
@@ -14592,6 +14611,9 @@ msgstr "牽制機能が無効にされました"
 msgid "Four-eyes enforcement enabled"
 msgstr "四眼チェック制御を有効化"
 
+msgid "Free"
+msgstr ""
+
 msgid "Free stock by {promised} is only {free}."
 msgstr "{promised} までの空き在庫は {free} のみです。"
 
@@ -18325,6 +18347,9 @@ msgstr "機械レート"
 msgid "Machine Rate (Hourly)"
 msgstr "機械レート（時間単位）"
 
+msgid "Machine sensor"
+msgstr ""
+
 msgid "machine state changes"
 msgstr "機械状態の変更"
 
@@ -22013,6 +22038,9 @@ msgstr "ワークフローの1回の実行。各ステップが使用および�
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "プロジェクトツリーの1つの項目で、System、Requirement、Function、Task、Test Case、またはParameterのタイプを持ち、ST-12のような表示IDを持ちます: プロジェクト識別子とシーケンス番号です。"
 
+msgid "One job at a time"
+msgstr ""
+
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLINごとに1明細。時間・材料および原価加算明細はプロジェクト原価から請求します。定額明細はその価格を請求します。セルをクリックして変更します。"
 
@@ -22588,8 +22616,20 @@ msgstr "作業者は欠落している品目を確認して完了できます。
 msgid "Operators"
 msgstr "作業者"
 
+msgid "Operators can open and start any job on the schedule."
+msgstr ""
+
+msgid "Operators can start any step."
+msgstr ""
+
+msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
+msgstr ""
+
 msgid "Operators can use shared workstations with PIN authentication."
 msgstr "作業者は PIN 認証で共有ワークステーションを使用できます。"
+
+msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
+msgstr ""
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
@@ -23210,8 +23250,20 @@ msgstr "パス"
 msgid "Pause"
 msgstr "一時停止"
 
+msgid "Pause Reason"
+msgstr ""
+
+msgid "Pause Reasons"
+msgstr ""
+
 msgid "Paused"
 msgstr "一時停止"
+
+msgid "Pausing asks for a reason"
+msgstr ""
+
+msgid "Pausing needs no reason"
+msgstr ""
 
 msgid "Pay"
 msgstr "支払う"
@@ -25912,6 +25964,9 @@ msgstr "前払金の返金："
 msgid "Refund to Customer"
 msgstr "得意先への返金"
 
+msgid "Refuse a Machine start while another job's machine time runs here."
+msgstr ""
+
 msgid "Regenerate"
 msgstr "再生成"
 
@@ -26672,6 +26727,9 @@ msgstr "サインイン時に認証器アプリから6桁のコードが必要�
 
 msgid "Require a Customer Contact and Location"
 msgstr "得意先の担当者と拠点が必須"
+
+msgid "Require a pause reason"
+msgstr ""
 
 msgid "Require a Promised Date to Finalize Purchase Orders"
 msgstr "発注書の確定には回答納期を必須にする"
@@ -30212,6 +30270,12 @@ msgstr "開始中"
 msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
 msgstr "ピッキングリストを開始すると、個数ごとに1枚の現品票が印刷されます。最初の工程ではラベルは印刷されません。"
 
+msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
+msgstr ""
+
+msgid "Starting out of order asks for a confirmation"
+msgstr ""
+
 msgid "Starting…"
 msgstr "開始中…"
 
@@ -30304,6 +30368,9 @@ msgstr "ステップ名"
 msgid "Step Name"
 msgstr "ステップ名"
 
+msgid "Step order"
+msgstr ""
+
 msgid "Step Records"
 msgstr "ステップレコード"
 
@@ -30330,6 +30397,12 @@ msgstr "ステップは検査計画から継承されます。"
 
 msgid "Steps built on their own, then fitted as one piece: in the step that uses it, or, when nothing uses it, right after its own steps."
 msgstr "ステップは独立して構築された後、1つのピースとして適合されます。使用されるステップ内、または使用されない場合は独自のステップの直後に表示されます。"
+
+msgid "Steps can start in any order"
+msgstr ""
+
+msgid "Steps must start in order"
+msgstr ""
 
 msgid "Still dark out on the floor."
 msgstr "まだフロアは暗い。"
@@ -36280,6 +36353,9 @@ msgstr "条件が終了したときに個に何が起こるか、そしてレン
 msgid "What happens when a journal is dated in a locked period."
 msgstr "仕訳をロック中の期間に付けたときの処理"
 
+msgid "What happens when an operator starts a step before the steps it depends on are done."
+msgstr ""
+
 msgid "What has actually been picked to lineside for this material, per part. A pick can bring a different part than the material names (a Consume First split, a Prefer New fallback) — this is where you see which parts are at the machine."
 msgstr "この材料用にラインサイドに実際にピッキングされたもの（部品別）。ピッキングは材料の名前と異なる部品をもたらすことができます（先に消費による分割、新しい方を優先するフォールバック）— ここはマシンにある部品を確認できる場所です。"
 
@@ -36945,6 +37021,12 @@ msgstr "勤務シフト追跡がアクティブです。"
 
 msgid "Work Site"
 msgstr "作業現場"
+
+msgid "Workers may pick any job"
+msgstr ""
+
+msgid "Workers must take the next job"
+msgstr ""
 
 msgid "Workflow"
 msgstr "ワークフロー"

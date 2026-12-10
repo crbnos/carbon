@@ -107,7 +107,7 @@ const JobEstimatesVsActuals = ({
 }: {
   operations: Operation[];
   materials: Material[];
-  productionEvents: ProductionEvent[];
+  productionEvents: Omit<ProductionEvent, "pauseReason">[];
   productionQuantities: ProductionQuantity[];
   notes: Database["public"]["Tables"]["jobOperationNote"]["Row"][];
 }) => {

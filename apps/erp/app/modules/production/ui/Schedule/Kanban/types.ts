@@ -133,6 +133,7 @@ export type BatchItem = Pick<
   // draggable); Active is displayed as "Released"; Completing is read-only.
   batchStatus: "Planned" | "Active" | "Completing";
   members: OperationItem[];
+  sortId: string;
 };
 
 export function isBatchItem(item: Item): item is BatchItem {

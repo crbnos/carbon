@@ -237,6 +237,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ve {moreParts} daha"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} içinde {numerator}"
 
@@ -459,6 +462,12 @@ msgstr "Birimleri tahsis et"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Kamerayı başka bir uygulama kullanıyor. Uygulamayı kapatıp tekrar deneyin veya bunun yerine bir dosya seçin."
 
+msgid "another job"
+msgstr ""
+
+msgid "another operator"
+msgstr ""
+
 msgid "Any part"
 msgstr "Herhangi bir parça"
 
@@ -647,6 +656,9 @@ msgstr "Seti getir"
 
 msgid "Build kit"
 msgstr "Seti oluştur"
+
+msgid "Busy"
+msgstr ""
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Ama endişelenmeyin. Yeni bir sihirli bağlantı talep etmek için şifremi unuttum akışını kullanabilirsiniz."
@@ -979,6 +991,9 @@ msgstr "Tarih"
 msgid "Date range"
 msgstr "Tarih aralığı"
 
+msgid "Dates"
+msgstr ""
+
 msgid "Deadline"
 msgstr "Son Teslim Tarihi"
 
@@ -1135,6 +1150,9 @@ msgstr "Her iş emrinin çıktısı kendi Lotu — her iş emrinin parçaların�
 
 msgid "Earlier photos"
 msgstr "Önceki fotoğraflar"
+
+msgid "Earlier steps are not finished"
+msgstr ""
 
 msgid "Edit"
 msgstr "Düzenle"
@@ -1338,6 +1356,9 @@ msgstr "Seti tamamla"
 msgid "Finish setting up your account"
 msgstr "Hesabınızı ayarlamayı tamamlayın"
 
+msgid "Finish these first: {steps}"
+msgstr ""
+
 msgid "Finish with material unpicked?"
 msgstr "Malzeme seçilmeden bitir?"
 
@@ -1365,6 +1386,9 @@ msgstr "Akış şeması görünümü"
 
 msgid "Forgot to Clock Out?"
 msgstr "İş bitişini unutmuş musunuz?"
+
+msgid "Free"
+msgstr ""
 
 msgid "Gauge"
 msgstr "Ölçüm aleti"
@@ -1493,9 +1517,6 @@ msgstr "Uygulama içi bildirimler her zaman teslim edilir. Hangi konuların size
 
 msgid "In-app notifications are always delivered. Choose which topics also reach you by email."
 msgstr "Uygulama içi bildirimler her zaman teslim edilir. Hangi konuların size e-posta aracılığıyla ulaşacağını seçin."
-
-msgid "Inactive"
-msgstr "Pasif"
 
 msgid "Incomplete"
 msgstr "Eksik"
@@ -1794,8 +1815,17 @@ msgstr "Düşük · {kitsReady} hazır"
 msgid "Machine"
 msgstr "Makine"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr ""
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr ""
+
 msgid "Machine down for maintenance now?"
 msgstr "Makine şu anda bakım için kapalı mı?"
+
+msgid "Machine sensor"
+msgstr ""
 
 msgid "Machine, timer running"
 msgstr "Makine, zamanlayıcı çalışıyor"
@@ -1964,6 +1994,9 @@ msgstr "Sonraki"
 
 msgid "Next step"
 msgstr "Sonraki adım"
+
+msgid "Next up"
+msgstr ""
 
 msgid "Next up at your station"
 msgstr "İstasyonunuzda sırada"
@@ -2215,6 +2248,9 @@ msgstr "Rafta hiç yok"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr ""
+
 msgid "Not in this operation"
 msgstr "Bu operasyonda yok"
 
@@ -2226,6 +2262,9 @@ msgstr "Planlanmamış"
 
 msgid "Not set"
 msgstr "Ayarlanmamış"
+
+msgid "Not the next job. Start is blocked."
+msgstr ""
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kullanılabilir stok değil. MRP ve planlama bunu saymaz, toplama da buradan almaz."
@@ -2419,6 +2458,9 @@ msgstr "Çıktı Lotu"
 msgid "Overall result"
 msgstr "Genel sonuç"
 
+msgid "Overdue"
+msgstr ""
+
 msgid "Overdue PMs?"
 msgstr "Gecikmiş PM'ler?"
 
@@ -2469,10 +2511,6 @@ msgstr "Geçiş anahtarları devre dışı"
 msgid "Pause"
 msgstr "Duraklat"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} zamanlayıcısını duraklat"
-
 msgid "Pause {workType}"
 msgstr "{workType} duraklat"
 
@@ -2481,6 +2519,9 @@ msgstr "{workTypeLabel} zamanlayıcısını duraklat"
 
 msgid "Pause maintenance"
 msgstr "Bakımı duraklat"
+
+msgid "Pause reason"
+msgstr ""
 
 msgid "Pending"
 msgstr "Beklemede"
@@ -3377,10 +3418,6 @@ msgstr "Başlat"
 msgid "Start {0}"
 msgstr "Başlat {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} zamanlayıcısını başlat"
-
 msgid "Start {workType}"
 msgstr "{workType} başlat"
 
@@ -3389,6 +3426,12 @@ msgstr "{workTypeLabel} zamanlayıcısını başlat"
 
 msgid "Start a correction?"
 msgstr "Düzeltme başlatılsın mı?"
+
+msgid "Start anyway"
+msgstr ""
+
+msgid "Start before earlier steps are finished?"
+msgstr ""
 
 msgid "Start clock"
 msgstr "Saati Başlat"
@@ -3628,6 +3671,9 @@ msgstr "Malzeme listesindeki seri veya parti takipli malzemeler tam olarak veril
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "Bu öğelerin hala seçilecek malzemesi var. Şimdi bitirmek listeyi Kısmi olarak işaretler."
 
+msgid "These steps are not finished yet:"
+msgstr ""
+
 msgid "This batch has no work instructions."
 msgstr "Bu partinin iş talimatı yok."
 
@@ -3642,6 +3688,9 @@ msgstr "Bu kontrol planında iş talimatı yok."
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "Bu bir geçti / kaldı kontrolüdür. P veya F tuşuna basın."
+
+msgid "This isn't the next job"
+msgstr ""
 
 msgid "This job"
 msgstr "Bu iş emri"
@@ -4003,6 +4052,9 @@ msgstr "Ne zaman"
 
 msgid "Whole batch"
 msgstr "Tüm Parti"
+
+msgid "Why are you pausing?"
+msgstr ""
 
 msgid "Winding"
 msgstr "Kıvrımlı"

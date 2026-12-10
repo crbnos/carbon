@@ -27,7 +27,21 @@ A shared station is meant to hand off. **"Switch Operator"** re-prompts for a PI
 
 Released work appears on the **Schedule** board, with one column per <Term>work center</Term>. Each column lists queued <Term id="job-operation">operations</Term> by dispatch priority; the first card is the next scheduled operation.
 
-The board is **display and filter only**. A Display popover lets each station tune its own view, toggling **"Empty work centers"** on or off and showing or hiding **"Customer"**, **"Description"**, **"Due Date"**, **"Duration"**, **"Progress"**, **"Status"**, **"Sales Order"**, and **"Thumbnail"** on each card. Filters narrow the queue by **"Work Center"**, **"Process"**, **"Tag"**, or **"Assignee"**.
+The board is **display and filter only**. A Display popover lets each station tune its own view, toggling **"Empty work centers"** on or off and showing or hiding **"Customer"**, **"Description"**, **"Due Date"**, **"Duration"**, **"Progress"**, **"Status"**, **"Sales Order"**, and **"Thumbnail"** on each card. Filters narrow the queue by **"Work Center"**, **"Process"**, **"Tag"**, **"Assignee"**, or **"Date"**. The device remembers the filters.
+
+The **"Date"** filter narrows it by when the work is due to start:
+
+- **"Today"**: cards scheduled to start today or earlier.
+- **"This week"**: cards scheduled to start by the end of this week.
+- **"Overdue"**: the cards marked late, past their due date or projected by the scheduler to finish after it.
+
+A card with no scheduled start shows under Today and This week. With more than one date chosen, the board shows the cards that match any of them. With none chosen, it shows every card.
+
+The first card in each column that is ready to start and has no time on it carries a **"Next up"** badge. A batch counts as one card. Filters never change which card is next up.
+
+### Taking the next job
+
+When **"Workers must take the next job"** is on (ERP **Settings → Production**, Shop Floor), an operator starts only their work center's Next up card, or an operation that already has time on it. The other cards are dimmed, but they still open, so the operator can read the instructions and materials. On such a job a banner says **"This isn't the next job"** and names the job that is (for example **"J000014 is next on PCB Lab"**), and Start is disabled. A kanban Start scan is refused with the same message. People who can edit Priorities can pick any job, and pausing is never blocked.
 
 <Callout type="warn" title="The floor shows the plan; it doesn't reshuffle it.">
 Operators can filter and focus, but they cannot drag a card to reschedule it. Rebalancing the plan, moving an operation to a different work center or shifting a job's dates, happens on the [ERP scheduling boards](/docs/reference/scheduling), where a planner owns the sequence. What reaches the floor is the result.
@@ -153,6 +167,22 @@ A process can require an ability (see [requiring an ability](/docs/reference/wor
 
 The same applies in the guided assembly view and the inspection view.
 
+### When steps must run in order
+
+The **"Step order"** setting (ERP **Settings → Production**, Shop Floor) decides what happens when you start an operation before the operations it depends on are done:
+
+- **"Any order"**: you can start any step.
+- **"Warn"**: a yellow banner, **"Earlier steps are not finished"**, lists them. Start asks **"Start before earlier steps are finished?"**, and **"Start anyway"** starts the timer.
+- **"Block"**: a red banner says **"Finish these first: …"** and Start is disabled until each earlier step is done or canceled.
+
+A step that already has time on it can always be started again, so a paused step is never held up. The check covers the operation, guided assembly and inspection views and the kanban Start scan; under Warn a scan starts the timer and shows the warning, since there is nothing to confirm on.
+
+### Pausing with a reason
+
+When **"Require a pause reason"** is on (ERP **Settings → Production**, Shop Floor), **"Pause"** opens a dialog that asks **"Why are you pausing?"**. Pick a **"Pause reason"**, add a **"Note"** if it helps, and confirm with **"Pause"**. On the operation screen, Space opens the same dialog. The reasons are the company's list under ERP **Production → Pause Reasons**, and the reason shows on the job's events in the ERP.
+
+While a reason is required, the guided assembly view no longer stops your labor time by itself when the last step is recorded: pause with a reason, or finish the operation.
+
 ### Clocking in and out
 
 When the `timeCardEnabled` company setting is on, the sidebar carries a time card: **"Clock In"** and **"Clock Out"**, a **"My Hours"** view (a table of **Date**, **Clock In**, **Clock Out**, **Duration**), and a **"Clocked in since"** badge with the start time while a shift is open. Leave a shift open too long and Carbon nudges: after twelve hours it asks **"Forgot to Clock Out?"** with **"I'm Still Working"** or **"Set Clock Out"**. Time cards are labor time for payroll and presence; they are separate from the per-operation production events that drive job costing.
@@ -231,6 +261,15 @@ A time card was left open for twelve hours or more. Choose **"I'm Still Working"
 
 ### The Console Mode toggle or the time card isn't there
 Both are company-setting gated. **"Console Mode"** only appears when `consoleEnabled` is on and the plan includes it, and then only to an account with `settings_update` (or on a station already in console mode, so it can leave); the **"Clock In"/"Clock Out"** time card (and the 12-hour prompt) only appear when `timeCardEnabled` is on. If a floor needs either, an admin enables it in company settings.
+
+### "Finish "…" first"
+Step order is set to **Block** and an operation this one depends on is not done or canceled (`getStepOrderShortfall`, `packages/lib/src/production/step-order.ts`, setting `companySettings.stepOrderPolicy`). Finish the earlier steps, or a planner cancels them. A step that already has time on it is never refused. Under **Warn** the same check asks for confirmation instead, and a kanban scan starts with the warning **"Started before … was finished"**.
+
+### "Choose why you are pausing"
+The company requires a pause reason (`companySettings.requirePauseReason`) and the pause was sent without one, for example through the API. Pause from the MES and pick a reason. The setting takes effect only once the company has at least one reason under **Production → Pause Reasons**; with none, a Pause needs no reason.
+
+### "… is next on …" or "This isn't the next job"
+**"Workers must take the next job"** is on (`companySettings.requireNextJob`) and the operation is not its work center's Next up card (`nextJobRefusal`, `packages/lib/src/production/next-job.ts`). Take the named job, or ask someone who can edit Priorities to start it or reorder the queue. An operation that already has time, a Done or Canceled one and one with no work center are never refused, and a failed read lets the operator through.
 
 ### I can't drag a card to reschedule on the floor
 The MES **"Schedule"** board is display and filter only — it never reschedules. Rebalancing the plan (moving an operation to another work center, or shifting a job's dates) happens on the [ERP scheduling boards](/docs/reference/scheduling), where a planner owns the sequence.

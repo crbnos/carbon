@@ -6,6 +6,13 @@ import { useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLocationTimeZone } from "@carbon/database";
+import { holdsGate } from "@carbon/database/access";
+import {
+  nextJobAllows,
+  nextUpByWorkCenter,
+  startedOperationIds
+} from "@carbon/lib/production/next-job";
+import { compareQueueCards } from "@carbon/lib/production/queue-order";
 import { getLogger } from "@carbon/logger";
 import { useChangedRows } from "@carbon/query";
 import {
@@ -48,6 +55,7 @@ import { MesEmptyState } from "#/components/MesEmptyState";
 import SearchFilter from "#/components/SearchFilter";
 import { userContext } from "#/context";
 import { useUrlParams, useUser } from "#/hooks";
+import { getCompanySettings } from "#/services/inventory.service";
 import { getFilters, setFilters } from "#/services/operation.server";
 import {
   getActiveJobOperationsByLocation,
@@ -60,38 +68,29 @@ import {
 } from "#/services/operations.service";
 import { getPeopleOverride } from "#/services/people.server";
 import { usePeople } from "#/stores";
+import { type BatchTotals, collapseBatches } from "#/utils/collapseBatches";
 import { makeDurations } from "#/utils/durations";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import {
+  matchesDates,
+  parseDates,
+  type ScheduleDate
+} from "#/utils/scheduleFilters";
 
 export const handle: Handle = {
-  realtime: ["job", "jobOperation"]
+  realtime: ["job", "jobOperation", "productionEvent"]
 };
 
 const log = getLogger("mes");
 
-type BatchTotals = {
-  size: number;
-  quantity: number;
-  targetQuantity: number;
-  jobReadableIds: string[];
-};
-
-/**
- * The board's dispatch order, as on the ERP operations board: priority, then id
- * so equal priorities keep a stable order. The RPC orders by start date first,
- * so a reorder on the ERP board, which writes only priority, would not show.
- */
+/** A batch card ties by its smallest member id, as Next up does. */
 function comparePriorityThenId(a: Item, b: Item): number {
-  const aPriority = Number.isFinite(a.priority)
-    ? a.priority
-    : Number.POSITIVE_INFINITY;
-  const bPriority = Number.isFinite(b.priority)
-    ? b.priority
-    : Number.POSITIVE_INFINITY;
-  if (aPriority !== bPriority) return aPriority - bPriority;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  return compareQueueCards(
+    { priority: a.priority, sortId: a.sortId ?? a.id },
+    { priority: b.priority, sortId: b.sortId ?? b.id }
+  );
 }
 
 /**
@@ -122,78 +121,16 @@ function getBatchTotals(
   return totals;
 }
 
-/**
- * Collapse operations sharing a jobOperationBatchId into one card: keep the
- * first as the card, tag it with the member count and summed quantities.
- */
-function collapseBatches(
-  items: Item[],
-  batchTotals: Map<string, BatchTotals>
-): Item[] {
-  const byBatch = new Map<string, Item[]>();
-  const result: Item[] = [];
-  for (const item of items) {
-    // Require a resolvable batch (readableId comes from the join to
-    // jobOperationBatch): a stale batchId whose header is gone must not suppress
-    // the op — render it as an individual card, mirroring the ERP board.
-    if (item.batchId && item.batchReadableId) {
-      const arr = byBatch.get(item.batchId);
-      if (arr) arr.push(item);
-      else byBatch.set(item.batchId, [item]);
-    } else {
-      result.push(item);
-    }
-  }
-  for (const [batchId, members] of byBatch) {
-    const total = batchTotals.get(batchId);
-    // The batch runs as one, so any member projected late makes the run late.
-    const conflicted = members.filter((m) => m.hasConflict);
-    // The earliest dated member deadline is the batch's binding constraint.
-    // Only Hard and Soft Deadline carry a due date; an ASAP job can still hold
-    // a stale one.
-    const earliest = members.reduce<Item | undefined>((acc, m) => {
-      if (
-        !m.dueDate ||
-        m.deadlineType === "ASAP" ||
-        m.deadlineType === "No Deadline"
-      )
-        return acc;
-      if (!acc?.dueDate || m.dueDate < acc.dueDate) return m;
-      return acc;
-    }, undefined);
-    result.push({
-      ...members[0],
-      // The batch runs at its most urgent member's place, as on the ERP board.
-      priority: Math.min(...members.map((m) => m.priority)),
-      dueDate: earliest?.dueDate ?? members[0].dueDate,
-      deadlineType: earliest?.deadlineType ?? members[0].deadlineType,
-      hasConflict: conflicted.length > 0 || undefined,
-      conflictReason: conflicted.length
-        ? conflicted
-            .map((m) =>
-              m.conflictReason ? `${m.title}: ${m.conflictReason}` : m.title
-            )
-            .join("\n")
-        : undefined,
-      batchSize: total?.size ?? members.length,
-      batchJobReadableIds:
-        total?.jobReadableIds ?? members.map((m) => m.title).filter(Boolean),
-      quantity:
-        total?.quantity ??
-        members.reduce((sum, m) => sum + (m.quantity ?? 0), 0),
-      targetQuantity:
-        total?.targetQuantity ??
-        members.reduce((sum, m) => sum + (m.targetQuantity ?? 0), 0)
-    });
-  }
-  return result;
-}
-
 export const meta: MetaFunction = () => pageMeta("Schedule");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
+  const { companyId, permissions } = await authorize(request, {});
   const serviceRole = getCarbonServiceRole();
+  const canPickAnyJob = holdsGate(
+    permissions,
+    { "production.priorities": "Edit" },
+    companyId
+  );
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);
@@ -238,6 +175,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   let selectedSalesOrderIds: string[] = [];
   let selectedTags: string[] = [];
   let selectedAssignee: string[] = [];
+  let selectedDates: ScheduleDate[] = [];
 
   if (filterParam) {
     for (const filter of filterParam) {
@@ -272,6 +210,8 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         } else if (operator === "eq") {
           selectedAssignee = [value];
         }
+      } else if (key === "date") {
+        selectedDates = parseDates(value);
       }
     }
   }
@@ -284,9 +224,13 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const effectiveUserId = context.get(userContext)?.effectiveUserId;
   // The factory's calendar day: card urgency and the people assignment both
   // read it, never the operator device's day.
-  const today = locationId
+  const timeZone = locationId
+    ? await getLocationTimeZone(serviceRole, locationId, companyId)
+    : null;
+  const today = timeZone ? datetime.today(timeZone).toString() : null;
+  const weekEnd = timeZone
     ? datetime
-        .today(await getLocationTimeZone(serviceRole, locationId, companyId))
+        .businessDay(datetime.weekBounds(timeZone).to, timeZone)
         .toString()
     : null;
   let peopleStation: { workCenterId: string; name: string } | null = null;
@@ -308,26 +252,37 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     }
   }
 
-  const [workCenters, processes, operations] = await Promise.all([
-    getWorkCentersByLocation(serviceRole, locationId),
+  const [workCenters, processes, operations, settings] = await Promise.all([
+    getWorkCentersByLocation(serviceRole, locationId, companyId),
     getProcessesList(serviceRole, companyId),
     getActiveJobOperationsByLocation(
       serviceRole,
       locationId,
       selectedWorkCenterIds
-    )
+    ),
+    getCompanySettings(serviceRole, companyId)
   ]);
+  const requireNextJob = settings.data?.requireNextJob ?? false;
 
   if (operations.error) {
     log.error("Failed to load operations", { error: operations.error });
   }
 
-  const activeWorkCenters = new Set();
-  operations.data?.forEach((op) => {
-    if (op.operationStatus === "In Progress") {
-      activeWorkCenters.add(op.workCenterId);
-    }
-  });
+  // Next up from the full queue, before any filter, so filtering the board
+  // never changes which job is next.
+  const allOperations = operations.data ?? [];
+  const started = await startedOperationIds(
+    serviceRole,
+    companyId,
+    allOperations
+      .filter((op) => op.operationStatus === "Ready")
+      .map((op) => op.id)
+  );
+  const nextUp = nextUpByWorkCenter(allOperations, started);
+  const queueMembersByBatch = Map.groupBy(
+    allOperations.filter((op) => op.jobOperationBatchId),
+    (op) => op.jobOperationBatchId!
+  );
 
   let filteredOperations = selectedWorkCenterIds.length
     ? (operations.data?.filter((op) =>
@@ -437,7 +392,15 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
           id: wc.id!,
           title: wc.name!,
           type: wc.processes ?? [],
-          active: activeWorkCenters.has(wc.id),
+          // Busy / Free: open Machine time on the work center.
+          active: !!wc.occupants?.length,
+          occupant: wc.occupants?.[0]
+            ? {
+                jobReadableId: wc.occupants[0].jobReadableId,
+                employeeName: wc.occupants[0].employeeName,
+                isSensor: wc.occupants[0].isSensor
+              }
+            : null,
           isBlocked: wc.isBlocked ?? false,
           blockingDispatchId: wc.blockingDispatchId ?? undefined,
           blockingDispatchReadableId: wc.blockingDispatchReadableId ?? undefined
@@ -486,11 +449,38 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
             batchId: op.jobOperationBatchId,
             batchReadableId: op.batchReadableId,
             hasConflict: op.hasConflict ?? undefined,
-            conflictReason: op.conflictReason ?? undefined
+            conflictReason: op.conflictReason ?? undefined,
+            startDate: op.startDate ?? undefined
           };
         }) ?? []) satisfies Item[],
-        batchTotals
-      ).sort(comparePriorityThenId),
+        batchTotals,
+        queueMembersByBatch
+      )
+        .sort(comparePriorityThenId)
+        .map((item) => {
+          const next = nextUp.get(item.columnId);
+          // A hint only: the board reads events for Ready operations alone, so
+          // an In Progress or Paused card counts as resumable. The gate decides.
+          const hasTime =
+            started.has(item.id) ||
+            item.status === "In Progress" ||
+            item.status === "Paused";
+          return {
+            ...item,
+            isNextUp: !!next?.operationIds.includes(item.id),
+            locked:
+              requireNextJob &&
+              !canPickAnyJob &&
+              !nextJobAllows(next, item.id, hasTime)
+          };
+        })
+        .filter((item) =>
+          matchesDates(
+            item,
+            selectedDates,
+            today && weekEnd ? { today, weekEnd } : null
+          )
+        ),
       processes: processes.data ?? [],
       workCenters: workCenters.data ?? [],
       customers: customers.data ?? [],
@@ -644,6 +634,19 @@ function KanbanSchedule() {
             label: person.name,
             value: person.id
           }))
+        }
+      },
+      {
+        accessorKey: "date",
+        header: t`Date`,
+        pluralHeader: t`Dates`,
+        filter: {
+          type: "static",
+          options: [
+            { label: t`Today`, value: "today" },
+            { label: t`This week`, value: "week" },
+            { label: t`Overdue`, value: "overdue" }
+          ]
         }
       }
     ];

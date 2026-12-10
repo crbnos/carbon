@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { weekNumberings } from "@carbon/database/sequence-tokens";
 import { serialNumberTimings } from "@carbon/database/serial-number-timing";
+import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
   documentSectionPlacementSchema,
@@ -540,6 +541,16 @@ export {
 
 export const serialNumberTimingValidator = z.object({
   serialNumberTiming: z.enum(serialNumberTimings).default("jobCreation")
+});
+
+export {
+  asStepOrderPolicy,
+  type StepOrderPolicy,
+  stepOrderPolicies
+} from "@carbon/database/step-order-policy";
+
+export const stepOrderPolicyValidator = z.object({
+  stepOrderPolicy: z.enum(stepOrderPolicies).default("Off")
 });
 
 export {

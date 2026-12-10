@@ -237,6 +237,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} ほか {moreParts} 件"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
 
@@ -459,6 +462,12 @@ msgstr "ユニットを割り当てる"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
+msgid "another job"
+msgstr ""
+
+msgid "another operator"
+msgstr ""
+
 msgid "Any part"
 msgstr "任意の部品"
 
@@ -647,6 +656,9 @@ msgstr "キットを運ぶ"
 
 msgid "Build kit"
 msgstr "キットを組み立てる"
+
+msgid "Busy"
+msgstr ""
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "ご心配なく。パスワード忘却フローを使用して新しいマジックリンクをリクエストできます。"
@@ -979,6 +991,9 @@ msgstr "日付"
 msgid "Date range"
 msgstr "期間"
 
+msgid "Dates"
+msgstr ""
+
 msgid "Deadline"
 msgstr "期限"
 
@@ -1135,6 +1150,9 @@ msgstr "各製造指図の出力はそれぞれのロット — 各製造指図�
 
 msgid "Earlier photos"
 msgstr "以前の写真"
+
+msgid "Earlier steps are not finished"
+msgstr ""
 
 msgid "Edit"
 msgstr "編集"
@@ -1338,6 +1356,9 @@ msgstr "キットを完了"
 msgid "Finish setting up your account"
 msgstr "アカウントのセットアップを完了する"
 
+msgid "Finish these first: {steps}"
+msgstr ""
+
 msgid "Finish with material unpicked?"
 msgstr "材料がピッキングされていない状態で終了しますか?"
 
@@ -1365,6 +1386,9 @@ msgstr "フローチャート表示"
 
 msgid "Forgot to Clock Out?"
 msgstr "作業終了を忘れていませんか？"
+
+msgid "Free"
+msgstr ""
 
 msgid "Gauge"
 msgstr "測定器"
@@ -1493,9 +1517,6 @@ msgstr "アプリ内通知は常に配信されます。メールと Slack で�
 
 msgid "In-app notifications are always delivered. Choose which topics also reach you by email."
 msgstr "アプリ内通知は常に配信されます。メールでも受け取るトピックを選択してください。"
-
-msgid "Inactive"
-msgstr "無効"
 
 msgid "Incomplete"
 msgstr "未完了"
@@ -1794,8 +1815,17 @@ msgstr "低 · {kitsReady} 準備完了"
 msgid "Machine"
 msgstr "機械"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr ""
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr ""
+
 msgid "Machine down for maintenance now?"
 msgstr "機械が今保全中ですか？"
+
+msgid "Machine sensor"
+msgstr ""
 
 msgid "Machine, timer running"
 msgstr "機械、タイマー実行中"
@@ -1964,6 +1994,9 @@ msgstr "次へ"
 
 msgid "Next step"
 msgstr "次のステップ"
+
+msgid "Next up"
+msgstr ""
 
 msgid "Next up at your station"
 msgstr "この工程で次に行うこと"
@@ -2215,6 +2248,9 @@ msgstr "棚にありません"
 msgid "Normal"
 msgstr "通常検査"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr ""
+
 msgid "Not in this operation"
 msgstr "この工程にはありません"
 
@@ -2226,6 +2262,9 @@ msgstr "スケジュール未設定"
 
 msgid "Not set"
 msgstr "未設定"
+
+msgid "Not the next job. Start is blocked."
+msgstr ""
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -2419,6 +2458,9 @@ msgstr "出力ロット"
 msgid "Overall result"
 msgstr "全体的な結果"
 
+msgid "Overdue"
+msgstr ""
+
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
 
@@ -2469,10 +2511,6 @@ msgstr "パスキーが無効です"
 msgid "Pause"
 msgstr "一時停止"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "{0} タイマーを一時停止"
-
 msgid "Pause {workType}"
 msgstr "{workType} を一時停止"
 
@@ -2481,6 +2519,9 @@ msgstr "{workTypeLabel} タイマーを一時停止"
 
 msgid "Pause maintenance"
 msgstr "保全を一時停止"
+
+msgid "Pause reason"
+msgstr ""
 
 msgid "Pending"
 msgstr "待機中"
@@ -3377,10 +3418,6 @@ msgstr "開始"
 msgid "Start {0}"
 msgstr "{0}を開始"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "{0} タイマーを開始"
-
 msgid "Start {workType}"
 msgstr "{workType} を開始"
 
@@ -3389,6 +3426,12 @@ msgstr "{workTypeLabel} タイマーを開始"
 
 msgid "Start a correction?"
 msgstr "修正を開始しますか？"
+
+msgid "Start anyway"
+msgstr ""
+
+msgid "Start before earlier steps are finished?"
+msgstr ""
 
 msgid "Start clock"
 msgstr "クロック開始"
@@ -3628,6 +3671,9 @@ msgstr "部品表にシリアルまたはバッチ追跡対象の材料が完全
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "これらの品目にはまだピッキングする材料があります。今、完了するとリストが一部としてマークされます。"
 
+msgid "These steps are not finished yet:"
+msgstr ""
+
 msgid "This batch has no work instructions."
 msgstr "このバッチには作業手順書がありません。"
 
@@ -3642,6 +3688,9 @@ msgstr "この検査計画には作業手順書がありません。"
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "これは合否判定の項目です。P または F を押してください。"
+
+msgid "This isn't the next job"
+msgstr ""
 
 msgid "This job"
 msgstr "この製造指図"
@@ -4003,6 +4052,9 @@ msgstr "いつ"
 
 msgid "Whole batch"
 msgstr "バッチ全体"
+
+msgid "Why are you pausing?"
+msgstr ""
 
 msgid "Winding"
 msgstr "蛇行"

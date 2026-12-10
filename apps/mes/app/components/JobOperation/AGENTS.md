@@ -9,7 +9,7 @@ The operator's screens for one job operation (operation, assembly and inspection
 cd tests && pnpm exec vitest list integration/mes
 # Unit tests beside the MES code
 cd apps/mes && pnpm exec vitest list
-# The timer and the floor rule, shared with the ERP's API
+# The timer, the floor rule, step order, machine occupancy and the next-job gate, shared with the ERP's API
 cd packages/lib && pnpm exec vitest list src/production
 # The scan reader
 cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.ts
@@ -27,11 +27,15 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
 - Only the requester or an inventory editor resolves a material request (`resolveMaterialRequest`).
+- A one-job work center held by another occupant shows `MachineBusyWarning` (`machineOccupantFor`); the guard under the press lock (`startMachineProductionEvent`) decides. A job not next shows `NextJobWarning`. Both render in `StartGateBanners`.
+- Another person's press that stops this screen's machine time shows a toast (`machineTimeStoppedBy` in `useOperation`).
+- With a pause reason required, the assembly view does not end the Labor timer when every step is recorded.
 
 ## Where to start reading
 
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
 - Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`).
+- What disables a Start: the loaders' `gates`, `startBlocked`, `autoStartAllowed` (`utils/startGates.ts`). The step order confirm and pause reason dialog: `useTimerGate`.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`apps/mes/app/components/JobOperation/hooks/useWorkUnit.ts`) on the screen.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
@@ -48,6 +52,9 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Traveler — a unit label's QR holds `/x/traveler/<id>`. Scans compare the path only, because a label keeps the origin it was printed from.
 - Required scans — `requireTrackedMaterialsIssued`: a unit is not completed while its serial or batch materials are short.
 - Ability gate — the process's `abilityPolicy`. Warn shows a banner; Block disables production work.
+- Step order — `companySettings.stepOrderPolicy` (Off, Warn, Block). Block disables and refuses Start (`stepOrderShortfallFor`); Warn asks in `StepOrderConfirm` and resubmits with `allowOutOfOrder`. An operation with time is never gated; a Canceled step counts as finished.
+- Pause reason — `pauseReasonRequiredFor` (the setting, once a reason exists): Pause opens `PauseReasonModal`, and `endOperationTimer` refuses an End without one. Written on the paused event only.
+- Next job — with `requireNextJob` on, any job opens; only the Next up card, one with time, or a user with Priorities Edit starts (`nextJobBlockFor`). End is never gated.
 - Line feed need — a station's colour: short (no stock at this location), bring, waiting (made upstream), ready, idle. Stock at another location is never counted.
 
 ## Never

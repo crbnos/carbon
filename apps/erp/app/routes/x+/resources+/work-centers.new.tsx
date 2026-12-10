@@ -35,6 +35,7 @@ export default function NewWorkCenterRoute() {
 
   const initialValues = {
     alwaysOn: false,
+    oneJobAtATime: false,
     defaultStandardFactor: "Minutes/Piece" as "Minutes/Piece",
     departmentId: undefined as string | undefined,
     description: "",

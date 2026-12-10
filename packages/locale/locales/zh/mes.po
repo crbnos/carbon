@@ -237,6 +237,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} 及其他 {moreParts} 项"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator}/{denominator}"
 
@@ -459,6 +462,12 @@ msgstr "分配单位"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "其他应用正在使用摄像头。请关闭该应用后重试，或改为选择文件。"
 
+msgid "another job"
+msgstr ""
+
+msgid "another operator"
+msgstr ""
+
 msgid "Any part"
 msgstr "任意零件"
 
@@ -647,6 +656,9 @@ msgstr "配送套件"
 
 msgid "Build kit"
 msgstr "组装套件"
+
+msgid "Busy"
+msgstr ""
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "但别担心。您可以使用忘记密码流程来请求新的魔法链接。"
@@ -979,6 +991,9 @@ msgstr "日期"
 msgid "Date range"
 msgstr "日期范围"
 
+msgid "Dates"
+msgstr ""
+
 msgid "Deadline"
 msgstr "截止日期"
 
@@ -1135,6 +1150,9 @@ msgstr "每个工单的产出是其自己的批次 — 保持每个工单的零�
 
 msgid "Earlier photos"
 msgstr "早期照片"
+
+msgid "Earlier steps are not finished"
+msgstr ""
 
 msgid "Edit"
 msgstr "编辑"
@@ -1338,6 +1356,9 @@ msgstr "完成套件"
 msgid "Finish setting up your account"
 msgstr "完成账户设置"
 
+msgid "Finish these first: {steps}"
+msgstr ""
+
 msgid "Finish with material unpicked?"
 msgstr "物料未拣货的情况下要完成吗？"
 
@@ -1365,6 +1386,9 @@ msgstr "流程图视图"
 
 msgid "Forgot to Clock Out?"
 msgstr "忘记收工了吗？"
+
+msgid "Free"
+msgstr ""
 
 msgid "Gauge"
 msgstr "量具"
@@ -1493,9 +1517,6 @@ msgstr "应用内通知始终会发送。选择哪些主题还会通过电子邮
 
 msgid "In-app notifications are always delivered. Choose which topics also reach you by email."
 msgstr "应用内通知始终会发送。选择哪些主题还会通过电子邮件发送给您。"
-
-msgid "Inactive"
-msgstr "已停用"
 
 msgid "Incomplete"
 msgstr "未完成"
@@ -1794,8 +1815,17 @@ msgstr "低 · {kitsReady} 已就绪"
 msgid "Machine"
 msgstr "机器"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr ""
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr ""
+
 msgid "Machine down for maintenance now?"
 msgstr "机器现在正在维护吗？"
+
+msgid "Machine sensor"
+msgstr ""
 
 msgid "Machine, timer running"
 msgstr "机器，计时器运行中"
@@ -1964,6 +1994,9 @@ msgstr "下一个"
 
 msgid "Next step"
 msgstr "下一步骤"
+
+msgid "Next up"
+msgstr ""
 
 msgid "Next up at your station"
 msgstr "本工位下一个任务"
@@ -2215,6 +2248,9 @@ msgstr "货架上没有"
 msgid "Normal"
 msgstr "正常检验"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr ""
+
 msgid "Not in this operation"
 msgstr "不在此工序中"
 
@@ -2226,6 +2262,9 @@ msgstr "未安排"
 
 msgid "Not set"
 msgstr "未设置"
+
+msgid "Not the next job. Start is blocked."
+msgstr ""
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "不可用库存。MRP 和计划不计入此库存，拣货也不会从中取货。"
@@ -2419,6 +2458,9 @@ msgstr "输出批次"
 msgid "Overall result"
 msgstr "总体结果"
 
+msgid "Overdue"
+msgstr ""
+
 msgid "Overdue PMs?"
 msgstr "已逾期的PM？"
 
@@ -2469,10 +2511,6 @@ msgstr "通行密钥已禁用"
 msgid "Pause"
 msgstr "暂停"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "暂停{0}计时器"
-
 msgid "Pause {workType}"
 msgstr "暂停{workType}"
 
@@ -2481,6 +2519,9 @@ msgstr "暂停{workTypeLabel}计时器"
 
 msgid "Pause maintenance"
 msgstr "暂停维护"
+
+msgid "Pause reason"
+msgstr ""
 
 msgid "Pending"
 msgstr "待处理"
@@ -3377,10 +3418,6 @@ msgstr "开始"
 msgid "Start {0}"
 msgstr "开始 {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "开始{0}计时器"
-
 msgid "Start {workType}"
 msgstr "开始{workType}"
 
@@ -3389,6 +3426,12 @@ msgstr "开始{workTypeLabel}计时器"
 
 msgid "Start a correction?"
 msgstr "开始纠正？"
+
+msgid "Start anyway"
+msgstr ""
+
+msgid "Start before earlier steps are finished?"
+msgstr ""
 
 msgid "Start clock"
 msgstr "开始计时"
@@ -3628,6 +3671,9 @@ msgstr "物料清单中有序列号或生产批次追踪的物料尚未完全领
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "这些物料仍有原材料需要拣货。现在完成将标记列表为部分。"
 
+msgid "These steps are not finished yet:"
+msgstr ""
+
 msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
 
@@ -3642,6 +3688,9 @@ msgstr "此检验计划没有作业指导书。"
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "这是合格 / 不合格检查。请按 P 或 F。"
+
+msgid "This isn't the next job"
+msgstr ""
 
 msgid "This job"
 msgstr "本工单"
@@ -4003,6 +4052,9 @@ msgstr "何时"
 
 msgid "Whole batch"
 msgstr "整个生产批次"
+
+msgid "Why are you pausing?"
+msgstr ""
 
 msgid "Winding"
 msgstr "蛇形"

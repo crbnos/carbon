@@ -29,7 +29,7 @@ Once created, a document's number never changes. Retuning a sequence only affect
 
 ### Date tokens
 
-Prefix and suffix can embed the current date — how payments and journal entries get their year/month partitioning. Tokens are interpolated in the company's timezone when the number is generated, not when you save: `%{yyyy}` (2026), `%{yy}` (26), `%{mm}` (01–12), `%{ww}` (the week, 01–53, or 54 under US weeks), `%{dd}` (01–31), plus `%{hh}` and `%{ss}` for hour and second. Item serial and batch numbers (**Settings → Serial Numbers**) take the same tokens, plus `%{location}`.
+Prefix and suffix can embed the current date — how payments and journal entries get their year/month partitioning. Tokens are interpolated in the company's timezone when the number is generated, not when you save: `%{yyyy}` (2026), `%{yy}` (26), `%{mm}` (01–12), `%{ww}` (the week, 01–53, or 54 under US weeks), `%{dd}` (01–31), plus `%{hh}` and `%{ss}` for hour and second. Item serial and batch numbers (**Settings → Serial Numbers**) take the same tokens, plus `%{location}`. A Batch-tracked item with no serial sequence of its own gets its lot number from the company's **Batch Number** sequence when its job is created.
 
 **Settings → Company → Week Numbering** decides how `%{ww}` counts weeks:
 
@@ -83,6 +83,7 @@ A new company is seeded with a sequence for every numbered document type:
 | Payment | `payment` | `PAY-%{yyyy}-%{mm}-` | `PAY-2026-07-000001` |
 | Credit memo | `creditMemo` | `CR-%{yyyy}-%{mm}-` | `CR-2026-07-000001` |
 | Debit memo | `debitMemo` | `DR-%{yyyy}-%{mm}-` | `DR-2026-07-000001` |
+| Batch number (lot) | `batchNumber` | `LOT` | `LOT000001` |
 
 A prefix on an older company may differ: a few sequences added after launch were backfilled with different defaults (jobs as `WO`, change notices re-prefixed from `ECO-` without renumbering existing records). Either way, change it under **Settings → Sequences**.
 

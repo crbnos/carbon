@@ -237,6 +237,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} e altri {moreParts}"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} di {denominator}"
 
@@ -459,6 +462,12 @@ msgstr "Assegna unità"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Un’altra app sta usando la fotocamera. Chiudila e riprova, oppure scegli invece un file."
 
+msgid "another job"
+msgstr ""
+
+msgid "another operator"
+msgstr ""
+
 msgid "Any part"
 msgstr "Qualsiasi componente"
 
@@ -647,6 +656,9 @@ msgstr "Porta kit"
 
 msgid "Build kit"
 msgstr "Assembla kit"
+
+msgid "Busy"
+msgstr ""
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Ma non preoccuparti. Puoi utilizzare il flusso password dimenticata per richiedere un nuovo magic link."
@@ -979,6 +991,9 @@ msgstr "Data"
 msgid "Date range"
 msgstr "Intervallo di date"
 
+msgid "Dates"
+msgstr ""
+
 msgid "Deadline"
 msgstr "Scadenza"
 
@@ -1135,6 +1150,9 @@ msgstr "L'output di ogni ordine di produzione è un suo lotto — tieni i compon
 
 msgid "Earlier photos"
 msgstr "Foto precedenti"
+
+msgid "Earlier steps are not finished"
+msgstr ""
 
 msgid "Edit"
 msgstr "Modifica"
@@ -1338,6 +1356,9 @@ msgstr "Completa kit"
 msgid "Finish setting up your account"
 msgstr "Completa la configurazione del tuo account"
 
+msgid "Finish these first: {steps}"
+msgstr ""
+
 msgid "Finish with material unpicked?"
 msgstr "Terminare con il materiale non prelevato?"
 
@@ -1365,6 +1386,9 @@ msgstr "Vista diagramma di flusso"
 
 msgid "Forgot to Clock Out?"
 msgstr "Hai dimenticato il timbra fine?"
+
+msgid "Free"
+msgstr ""
 
 msgid "Gauge"
 msgstr "Strumento di misura"
@@ -1493,9 +1517,6 @@ msgstr "Le notifiche in-app vengono sempre consegnate. Scegli quali argomenti de
 
 msgid "In-app notifications are always delivered. Choose which topics also reach you by email."
 msgstr "Le notifiche in-app vengono sempre consegnate. Scegli quali argomenti desideri ricevere anche per email."
-
-msgid "Inactive"
-msgstr "Inattivo"
 
 msgid "Incomplete"
 msgstr "Incompleto"
@@ -1794,8 +1815,17 @@ msgstr "Basso · {kitsReady} pronti"
 msgid "Machine"
 msgstr "Macchina"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr ""
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr ""
+
 msgid "Machine down for maintenance now?"
 msgstr "Macchina in manutenzione adesso?"
+
+msgid "Machine sensor"
+msgstr ""
 
 msgid "Machine, timer running"
 msgstr "Macchina, timer in corso"
@@ -1964,6 +1994,9 @@ msgstr "Successivo"
 
 msgid "Next step"
 msgstr "Passo successivo"
+
+msgid "Next up"
+msgstr ""
 
 msgid "Next up at your station"
 msgstr "Prossimo nella tua postazione"
@@ -2215,6 +2248,9 @@ msgstr "Nessuno sullo scaffale"
 msgid "Normal"
 msgstr "Normale"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr ""
+
 msgid "Not in this operation"
 msgstr "Non in questa operazione"
 
@@ -2226,6 +2262,9 @@ msgstr "Non programmato"
 
 msgid "Not set"
 msgstr "Non impostato"
+
+msgid "Not the next job. Start is blocked."
+msgstr ""
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Scorta non utilizzabile. MRP e pianificazione non la conteggiano e il prelievo non la utilizza."
@@ -2419,6 +2458,9 @@ msgstr "Lotto di output"
 msgid "Overall result"
 msgstr "Risultato complessivo"
 
+msgid "Overdue"
+msgstr ""
+
 msgid "Overdue PMs?"
 msgstr "Manutenzioni preventive in ritardo?"
 
@@ -2469,10 +2511,6 @@ msgstr "Passkey disabilitati"
 msgid "Pause"
 msgstr "Sospendi"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Sospendi il timer {0}"
-
 msgid "Pause {workType}"
 msgstr "Sospendi {workType}"
 
@@ -2481,6 +2519,9 @@ msgstr "Sospendi il timer {workTypeLabel}"
 
 msgid "Pause maintenance"
 msgstr "Sospendi manutenzione"
+
+msgid "Pause reason"
+msgstr ""
 
 msgid "Pending"
 msgstr "In attesa"
@@ -3377,10 +3418,6 @@ msgstr "Avvia"
 msgid "Start {0}"
 msgstr "Avvia {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Avvia il timer {0}"
-
 msgid "Start {workType}"
 msgstr "Avvia {workType}"
 
@@ -3389,6 +3426,12 @@ msgstr "Avvia il timer {workTypeLabel}"
 
 msgid "Start a correction?"
 msgstr "Avviare una correzione?"
+
+msgid "Start anyway"
+msgstr ""
+
+msgid "Start before earlier steps are finished?"
+msgstr ""
 
 msgid "Start clock"
 msgstr "Avvia cronometro"
@@ -3628,6 +3671,9 @@ msgstr "Ci sono materiali tracciati per numero di serie o lotto nella distinta b
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "Questi articoli hanno ancora materiale da prelevare. Il completamento ora contrassegna l'elenco come Parziale."
 
+msgid "These steps are not finished yet:"
+msgstr ""
+
 msgid "This batch has no work instructions."
 msgstr "Questo lotto di produzione non ha istruzioni di lavoro."
 
@@ -3642,6 +3688,9 @@ msgstr "Questo piano di controllo non ha istruzioni di lavoro."
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "Questo è un controllo passa / non passa. Premi P o F."
+
+msgid "This isn't the next job"
+msgstr ""
 
 msgid "This job"
 msgstr "Questo ordine di produzione"
@@ -4003,6 +4052,9 @@ msgstr "Quando"
 
 msgid "Whole batch"
 msgstr "Intero Lotto di produzione"
+
+msgid "Why are you pausing?"
+msgstr ""
 
 msgid "Winding"
 msgstr "Serpeggiante"

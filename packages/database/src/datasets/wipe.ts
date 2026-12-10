@@ -36,6 +36,7 @@ const PRESERVED_TABLES = new Set([
   "maintenanceFailureMode",
   "nonConformanceRequiredAction",
   "nonConformanceType",
+  "pauseReason",
   "paymentTerm",
   "periodCloseTaskDefinition",
   // Company-wide project states and labels (Settings → Projects, seeded by

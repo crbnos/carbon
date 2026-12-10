@@ -18,6 +18,10 @@ import { round } from "@carbon/database/precision";
 import { findStoredContentTypes } from "@carbon/database/storage-objects";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { notFoundResponse } from "@carbon/lib/production/event-writes";
+import {
+  type MachineOccupant,
+  occupantFromRow
+} from "@carbon/lib/production/occupancy";
 import type { WorkSource } from "@carbon/lib/telemetry";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -2445,6 +2449,17 @@ export async function getScrapReasonsList(
     .order("name");
 }
 
+export async function getPauseReasonsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
+}
+
 /**
  * The tracked entities of a make method in UNIT-AXIS order — position `i` here is
  * the `index` every `jobOperationStepRecord` (and inspection result) for unit `i`
@@ -2860,7 +2875,8 @@ export async function getWorkCenter(
 
 export async function getWorkCentersByLocation(
   client: SupabaseClient<Database>,
-  locationId: string
+  locationId: string,
+  companyId: string
 ) {
   // Query both views and merge - workCenters has processes, workCentersWithBlockingStatus has blocking info
   const [workCentersResult, blockingStatusResult] = await Promise.all([
@@ -2876,6 +2892,20 @@ export async function getWorkCentersByLocation(
       .eq("locationId", locationId)
       .eq("active", true)
   ]);
+  // Who holds each work center's machine time: its open Machine events.
+  const workCenterIds = (workCentersResult.data ?? []).flatMap((wc) =>
+    wc.id ? [wc.id] : []
+  );
+  const occupancyResult = workCenterIds.length
+    ? await client
+        .from("workCenterOccupancy")
+        .select(
+          "workCenterId, productionEventId, jobOperationId, jobOperationBatchId, jobReadableId, operationDescription, employeeName, isSensor"
+        )
+        .eq("companyId", companyId)
+        .in("workCenterId", workCenterIds)
+        .order("startTime")
+    : { data: [], error: null };
 
   if (workCentersResult.error) {
     return workCentersResult;
@@ -2886,6 +2916,21 @@ export async function getWorkCentersByLocation(
     blockingStatusResult.data?.map((wc) => [wc.id, wc]) ?? []
   );
 
+  if (occupancyResult.error) {
+    log.warning("Could not read the work centers' machine occupancy", {
+      locationId,
+      error: occupancyResult.error
+    });
+  }
+  const occupantsByWorkCenter = new Map<string, MachineOccupant[]>();
+  for (const row of occupancyResult.data ?? []) {
+    const occupant = occupantFromRow(row);
+    if (!occupant || !row.workCenterId) continue;
+    const occupants = occupantsByWorkCenter.get(row.workCenterId) ?? [];
+    occupants.push(occupant);
+    occupantsByWorkCenter.set(row.workCenterId, occupants);
+  }
+
   // Merge the data
   const mergedData = workCentersResult.data?.map((wc) => {
     const blockingStatus = blockingStatusMap.get(wc.id);
@@ -2894,7 +2939,8 @@ export async function getWorkCentersByLocation(
       isBlocked: blockingStatus?.isBlocked ?? false,
       blockingDispatchId: blockingStatus?.blockingDispatchId ?? null,
       blockingDispatchReadableId:
-        blockingStatus?.blockingDispatchReadableId ?? null
+        blockingStatus?.blockingDispatchReadableId ?? null,
+      occupants: (wc.id && occupantsByWorkCenter.get(wc.id)) || []
     };
   });
 

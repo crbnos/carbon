@@ -40,13 +40,16 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import {
+  asStepOrderPolicy,
   jobCompletedValidator,
   type SerialNumberTiming,
   serialNumberTimingValidator,
-  settingsToggle
+  settingsToggle,
+  stepOrderPolicyValidator
 } from "~/modules/settings/settings.models";
 import type { updateProductionSettings } from "~/modules/settings/settings.server";
 import { useSerialNumberTimingLabels } from "~/modules/settings/ui/SerialNumbers/useSerialNumberTimingLabels";
+import { ShopFloorSettings } from "~/modules/settings/ui/ShopFloor/ShopFloorSettings";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -60,13 +63,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     "settings.production": "View"
   });
 
-  const [companySettings, locations] = await Promise.all([
+  const [companySettings, locations, pauseReasons] = await Promise.all([
     api.settings.getCompanySettings({}),
     client
       .from("location")
       .select("id, name, requiresStaffing")
       .eq("companyId", companyId)
-      .order("name")
+      .order("name"),
+    client.from("pauseReason").select("id").eq("companyId", companyId).limit(1)
   ]);
 
   if (!companySettings.data)
@@ -79,7 +83,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   return {
     companySettings: companySettings.data,
-    locations: locations.data ?? []
+    locations: locations.data ?? [],
+    hasPauseReasons: (pauseReasons.data?.length ?? 0) > 0
   };
 }
 
@@ -106,6 +111,9 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssuedToggle",
     "requireTrackedMaterialsIssued"
   ),
+  settingsToggle("requireNextJobToggle", "requireNextJob"),
+  stepOrderPolicyValidator.extend({ intent: z.literal("stepOrderPolicy") }),
+  settingsToggle("requirePauseReasonToggle", "requirePauseReason"),
   settingsToggle("autoPickingListOnReleaseToggle", "autoPickingListOnRelease"),
   settingsToggle("pickMadePartsOnReleaseToggle", "pickMadePartsOnRelease"),
   serialNumberTimingValidator.extend({
@@ -133,7 +141,8 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function ProductionSettingsRoute() {
   const { t } = useLingui();
-  const { companySettings, locations } = useLoaderData<typeof loader>();
+  const { companySettings, locations, hasPauseReasons } =
+    useLoaderData<typeof loader>();
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (data) toast.success(productionSettingsMessage(data));
@@ -202,6 +211,22 @@ export default function ProductionSettingsRoute() {
         ? t`Staffing requirement enabled`
         : t`Staffing requirement disabled`;
     }
+    if (data.requireNextJob !== undefined) {
+      return data.requireNextJob
+        ? t`Workers must take the next job`
+        : t`Workers may pick any job`;
+    }
+    if (data.stepOrderPolicy !== undefined) {
+      if (data.stepOrderPolicy === "Block") return t`Steps must start in order`;
+      return data.stepOrderPolicy === "Warn"
+        ? t`Starting out of order asks for a confirmation`
+        : t`Steps can start in any order`;
+    }
+    if (data.requirePauseReason !== undefined) {
+      return data.requirePauseReason
+        ? t`Pausing asks for a reason`
+        : t`Pausing needs no reason`;
+    }
     return t`Production settings updated`;
   }
 
@@ -224,6 +249,9 @@ export default function ProductionSettingsRoute() {
     companySettings.autoPickingListOnRelease ?? false;
   const pickMadePartsOnRelease =
     companySettings.pickMadePartsOnRelease ?? false;
+  const requireNextJob = companySettings.requireNextJob ?? false;
+  const stepOrderPolicy = asStepOrderPolicy(companySettings.stepOrderPolicy);
+  const requirePauseReason = companySettings.requirePauseReason ?? false;
 
   const handleTravelerMaterialsToggle = useCallback(
     (checked: boolean) => {
@@ -487,6 +515,15 @@ export default function ProductionSettingsRoute() {
                   disabled={isToggling}
                 />
               </HStack>
+
+              <ShopFloorSettings
+                requireNextJob={requireNextJob}
+                stepOrderPolicy={stepOrderPolicy}
+                requirePauseReason={requirePauseReason}
+                hasPauseReasons={hasPauseReasons}
+                disabled={isToggling}
+                submit={fetcher.submit}
+              />
             </VStack>
           </CardContent>
         </Card>

@@ -114,6 +114,28 @@ describe("a settings page", () => {
         .executeTakeFirstOrThrow()
     ).not.toEqual({ invoiceAutomation: "Post and Send via Stripe" });
   });
+
+  const requirePauseReasonStored = async (company: Company) =>
+    (
+      await company.db
+        .selectFrom("companySettings")
+        .select("requirePauseReason")
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).requirePauseReason;
+
+  test("saves Require a pause reason even before the company has any", async ({
+    as,
+    company
+  }) => {
+    const result = await settings.updateProductionSettings(
+      as.employee({ "settings.production": "all" }),
+      { requirePauseReason: true }
+    );
+
+    expect(result.error).toBeNull();
+    expect(await requirePauseReasonStored(company)).toBe(true);
+  });
 });
 
 describe("a location's staffing requirement", () => {

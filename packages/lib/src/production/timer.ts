@@ -11,9 +11,11 @@
 // Not named `.server`: MES service files sit in the client graph (components
 // import their types), and a `.server` specifier fails the React Router build.
 
+import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { datetime } from "@carbon/utils/datetime";
-import { abilityBlockRefusal } from "./ability";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { abilityBlockMessage } from "./ability";
 import {
   endMachineProductionEvent,
   endProductionEvent,
@@ -22,13 +24,12 @@ import {
   startMachineProductionEvent,
   startProductionEvent
 } from "./event-writes";
-import {
-  floorCheck,
-  maintenanceBlock,
-  maintenanceRefusal,
-  workCenterRefusal
-} from "./floor";
+import { floorCheck, maintenanceRefusal, workCenterRefusal } from "./floor";
+import { nextJobMessage } from "./next-job";
+import { machineBusyMessage } from "./occupancy";
 import { OUTSIDE_PROCESSING_REFUSAL } from "./shop-floor";
+import { loadStartGates, pauseReasonRequiredFor } from "./start-gates";
+import { stepOrderRefusal, stepOrderWarning } from "./step-order";
 import { resolveWorkUnit } from "./work-unit-resolve";
 
 export type TimerRefusal = {
@@ -39,6 +40,8 @@ export type TimerRefusal = {
   /** The write's own reason, when it is written for the user (an API reply). */
   reason?: string;
   cause?: unknown;
+  /** Warn: the unfinished earlier steps. Send `allowOutOfOrder` to start anyway. */
+  outOfOrder?: string[];
 };
 
 const refuse = (
@@ -46,6 +49,53 @@ const refuse = (
   message: string,
   extra: Pick<TimerRefusal, "reason" | "cause"> = {}
 ): TimerRefusal => ({ ok: false, category, message, ...extra });
+
+export const PAUSE_REASON_REQUIRED = "Choose why you are pausing";
+
+/** A Pause names a reason of the company's own; when the company requires one, a Pause without it is refused. */
+async function pauseReasonRefusal(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; pauseReasonId?: string }
+): Promise<TimerRefusal | null> {
+  const { companyId, pauseReasonId } = args;
+  if (pauseReasonId) {
+    const reason = await client
+      .from("pauseReason")
+      .select("id")
+      .eq("id", pauseReasonId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (reason.error) {
+      return refuse("internal", "Failed to end event", { cause: reason.error });
+    }
+    return reason.data ? null : refuse("notFound", "Pause reason not found");
+  }
+  const required = await pauseReasonRequired(client, companyId);
+  if (required.error) {
+    return refuse("internal", "Failed to end event", {
+      cause: required.error
+    });
+  }
+  return required.data ? refuse("rule", PAUSE_REASON_REQUIRED) : null;
+}
+
+/** `pauseReasonRequiredFor` on the company's setting, read here. */
+async function pauseReasonRequired(
+  client: SupabaseClient<Database>,
+  companyId: string
+): Promise<{ data: boolean; error: unknown }> {
+  const settings = await client
+    .from("companySettings")
+    .select("requirePauseReason")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (settings.error) return { data: false, error: settings.error };
+  return pauseReasonRequiredFor(
+    client,
+    companyId,
+    settings.data?.requirePauseReason === true
+  );
+}
 
 /** A failed timer write as a refusal: a foreign id, or a timer for another unit. */
 function writeRefusal(message: string, error: unknown): TimerRefusal {
@@ -90,6 +140,8 @@ export type StartTimerInput = {
   unitIndex?: number;
   /** Assembly screen: end the caller's other open types on the operation first. */
   exclusive?: boolean;
+  /** Warn: the operator confirmed starting before earlier steps finished. */
+  allowOutOfOrder?: boolean;
 };
 
 /**
@@ -98,7 +150,11 @@ export type StartTimerInput = {
  * `production.jobs` Create, Outside Processing, an
  * operation not on the floor, a work center that does not run the
  * operation's process, a work center blocked for maintenance, a missing
- * required ability (Block policy) or a unit the operation cannot run.
+ * required ability (Block policy), an operator who must take the work
+ * center's next job, an operation whose earlier steps are not
+ * finished (step order Block; under Warn unless `allowOutOfOrder`), a work
+ * center set to one job at a time that another job's machine time holds, or
+ * a unit the operation cannot run.
  */
 export async function startOperationTimer(
   deps: TimerDeps,
@@ -110,7 +166,7 @@ export async function startOperationTimer(
   const operation = await serviceRole
     .from("jobOperation")
     .select(
-      "operationType, jobId, jobOperationBatchId, workCenterId, processId"
+      "operationType, status, jobId, jobOperationBatchId, workCenterId, processId"
     )
     .eq("id", jobOperationId)
     .eq("companyId", companyId)
@@ -141,13 +197,15 @@ export async function startOperationTimer(
   }
 
   // The screens disable Start where these refuse; an API Start has no screen
-  // in front of it. Independent reads, refused in this order.
-  const [floor, wrongWorkCenter, blocked, abilityRefusal] = await Promise.all([
-    floorCheck(serviceRole, {
-      companyId,
-      jobId: operation.data.jobId,
-      jobOperationBatchId: operation.data.jobOperationBatchId
-    }),
+  // in front of it. A job off the floor reads nothing else; then independent
+  // reads, refused in this order.
+  const floor = await floorCheck(serviceRole, {
+    companyId,
+    jobId: operation.data.jobId,
+    jobOperationBatchId: operation.data.jobOperationBatchId
+  });
+  if (floor.refusal) return refuse("rule", floor.refusal);
+  const [wrongWorkCenter, { gates, stepOrderError }] = await Promise.all([
     workCenterId
       ? workCenterRefusal(serviceRole, {
           companyId,
@@ -155,20 +213,35 @@ export async function startOperationTimer(
           operation: operation.data
         })
       : null,
-    workCenterId
-      ? maintenanceBlock(serviceRole, { companyId, workCenterId })
-      : null,
-    abilityBlockRefusal(serviceRole, {
-      operationId: jobOperationId,
+    loadStartGates(serviceRole, {
+      companyId,
       employeeId,
-      companyId
+      operation: { id: jobOperationId, ...operation.data },
+      workCenterId: workCenterId ?? null,
+      permitted: deps.permitted
     })
   ]);
-  if (floor.refusal) return refuse("rule", floor.refusal);
   if (wrongWorkCenter) return refuse("rule", wrongWorkCenter);
-  if (blocked) return refuse("rule", maintenanceRefusal(blocked));
+  if (gates.maintenance) {
+    return refuse("rule", maintenanceRefusal(gates.maintenance));
+  }
+  const abilityRefusal = abilityBlockMessage(gates.ability);
   if (abilityRefusal) return refuse("rule", abilityRefusal);
-
+  if (gates.nextJob) return refuse("rule", nextJobMessage(gates.nextJob));
+  if (stepOrderError) {
+    return refuse(
+      "internal",
+      "Could not check this operation's earlier steps",
+      { cause: stepOrderError }
+    );
+  }
+  const outOfOrder = gates.stepOrder;
+  if (outOfOrder?.policy === "Block") {
+    return refuse("rule", stepOrderRefusal(outOfOrder.steps));
+  }
+  if (machineWorkCenterId && gates.machineBusy) {
+    return refuse("conflict", machineBusyMessage(gates.machineBusy));
+  }
   // A timer names a unit only when the screen held one open here. With
   // none, or one done here, a first operation runs on the next open unit
   // and a later operation names none.
@@ -180,6 +253,14 @@ export async function startOperationTimer(
     mode: "optional"
   });
   if (work.kind === "refuse") return refuse("rule", work.message);
+  // The last check before any write, so confirming it leads to no other
+  // refusal; only losing the machine to a concurrent Start still can.
+  if (outOfOrder?.policy === "Warn" && !input.allowOutOfOrder) {
+    return {
+      ...refuse("rule", stepOrderRefusal(outOfOrder.steps)),
+      outOfOrder: outOfOrder.steps
+    };
+  }
   // Not serial: a batch lot passes through (`lotId`).
   const unitId = work.kind === "unit" ? work.unitId : work.lotId;
   const unitAt = work.kind === "unit" ? work.unitIndex : input.unitIndex;
@@ -228,24 +309,30 @@ export async function startOperationTimer(
     companyId,
     createdBy: employeeId
   };
-  const startEvent = machineWorkCenterId
+  // Kept apart: a union of the two results drops the Machine one's fields
+  // (subtype reduction), so its own fields are read from `machineStart`.
+  const machineStart = machineWorkCenterId
     ? await startMachineProductionEvent(
         deps,
         { ...event, workCenterId: machineWorkCenterId },
         unitId,
         unitAt
       )
-    : // The caller's own time: its owner is `employeeId`, never an input,
-      // so no page grant is asked of the operator, and a console operator's
-      // time does not hang on the terminal account's grants.
-      await startProductionEvent(
-        { ...deps, client: serviceRole },
-        event,
-        unitId,
-        unitAt
-      );
+    : null;
+  const startEvent =
+    machineStart ??
+    // The caller's own time: its owner is `employeeId`, never an input,
+    // so no page grant is asked of the operator, and a console operator's
+    // time does not hang on the terminal account's grants.
+    (await startProductionEvent(
+      { ...deps, client: serviceRole },
+      event,
+      unitId,
+      unitAt
+    ));
 
   if (startEvent.error) {
+    if (machineStart?.busy) return refuse("conflict", machineStart.busy);
     // The ended timers stay ended: they are not in the Start's transaction.
     return writeRefusal(
       endedOthers
@@ -254,8 +341,8 @@ export async function startOperationTimer(
       startEvent.error
     );
   }
-  if (startEvent.data && "endedEventIds" in startEvent.data) {
-    await deps.postEnded(startEvent.data.endedEventIds);
+  if (machineStart?.data) {
+    await deps.postEnded(machineStart.data.endedEventIds);
   }
 
   if (unitId) {
@@ -274,7 +361,11 @@ export async function startOperationTimer(
     event: started,
     eventId: eventId ?? null,
     unitId: unitId ?? null,
-    dropped
+    dropped,
+    /** The other jobs' machine time this Machine start stopped. */
+    endedMachineTime: machineStart?.data?.endedMachineTime ?? [],
+    /** Warn: started before earlier steps finished. */
+    warning: outOfOrder ? stepOrderWarning(outOfOrder.steps) : null
   };
 }
 
@@ -285,6 +376,7 @@ export async function startOperationTimer(
  * (the batch owns its timer).
  * The type is the first the operation plans: Setup, then Labor, then Machine;
  * Labor when none is planned. Every Start check still runs.
+ * Never starts an operation out of step order (Warn or Block).
  *
  * Two operators opening a fresh operation together each start their own
  * timer, as two Start presses would; one operator's repeat is absorbed by the
@@ -345,14 +437,24 @@ export async function autoStartOperationTimer(
  * so whoever may start their own time may always stop it. A Machine End is a
  * press (`production.jobs` Edit), by anyone: it ends every open Machine event
  * on the work center. Never blocked by the floor rule: time already running
- * must always stop.
+ * must always stop. Refused without a pause reason when the company requires
+ * one; the reason and note are written on this event only.
  */
 export async function endOperationTimer(
   deps: TimerDeps,
-  input: { companyId: string; userId: string; eventId: string }
+  input: {
+    companyId: string;
+    userId: string;
+    eventId: string;
+    /** Why the timer is paused: one of the company's pause reasons. */
+    pauseReasonId?: string;
+    notes?: string;
+  }
 ) {
   const { client, serviceRole } = deps;
   const { companyId, userId, eventId } = input;
+  const pauseReasonId = input.pauseReasonId || undefined;
+  const notes = input.notes?.trim() || undefined;
   const event = await serviceRole
     .from("productionEvent")
     .select("workCenterId, type, endTime, employeeId")
@@ -377,6 +479,11 @@ export async function endOperationTimer(
   if (type !== "Machine" && event.data.employeeId !== userId) {
     return refuse("forbidden", "This timer belongs to another operator");
   }
+  const noReason = await pauseReasonRefusal(serviceRole, {
+    companyId,
+    pauseReasonId
+  });
+  if (noReason) return noReason;
 
   if (type === "Machine" && event.data.workCenterId) {
     if (!(await deps.permitted({ "production.jobs": "Edit" }))) {
@@ -391,7 +498,9 @@ export async function endOperationTimer(
         id: eventId,
         workCenterId: event.data.workCenterId,
         companyId,
-        userId
+        userId,
+        pauseReasonId,
+        notes
       });
     } catch (error) {
       return refuse("internal", "Failed to end event", { cause: error });
@@ -419,7 +528,9 @@ export async function endOperationTimer(
       id: eventId,
       endTime: datetime.timestamp(),
       employeeId: userId,
-      companyId
+      companyId,
+      pauseReasonId,
+      notes
     }
   );
   if (endEvent.error) {

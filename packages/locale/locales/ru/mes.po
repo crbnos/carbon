@@ -237,6 +237,9 @@ msgstr "{name}: {value}"
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} и еще {moreParts}"
 
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr ""
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} из {denominator}"
 
@@ -459,6 +462,12 @@ msgstr "Распределить единицы"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Камера используется другим приложением. Закройте его и повторите попытку или выберите файл."
 
+msgid "another job"
+msgstr ""
+
+msgid "another operator"
+msgstr ""
+
 msgid "Any part"
 msgstr "Любая деталь"
 
@@ -647,6 +656,9 @@ msgstr "Подать комплект"
 
 msgid "Build kit"
 msgstr "Собрать комплект"
+
+msgid "Busy"
+msgstr ""
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Но не волнуйтесь. Вы можете использовать функцию восстановления пароля, чтобы запросить новую волшебную ссылку."
@@ -979,6 +991,9 @@ msgstr "Дата"
 msgid "Date range"
 msgstr "Диапазон дат"
 
+msgid "Dates"
+msgstr ""
+
 msgid "Deadline"
 msgstr "Срок"
 
@@ -1135,6 +1150,9 @@ msgstr "Выход каждого производственного заказ�
 
 msgid "Earlier photos"
 msgstr "Предыдущие фото"
+
+msgid "Earlier steps are not finished"
+msgstr ""
 
 msgid "Edit"
 msgstr "Изменить"
@@ -1338,6 +1356,9 @@ msgstr "Завершить комплект"
 msgid "Finish setting up your account"
 msgstr "Завершите настройку вашего аккаунта"
 
+msgid "Finish these first: {steps}"
+msgstr ""
+
 msgid "Finish with material unpicked?"
 msgstr "Завершить с неподобранным материалом?"
 
@@ -1365,6 +1386,9 @@ msgstr "Вид блок-схемы"
 
 msgid "Forgot to Clock Out?"
 msgstr "Забыли отметить окончание работы?"
+
+msgid "Free"
+msgstr ""
 
 msgid "Gauge"
 msgstr "Средство измерения"
@@ -1493,9 +1517,6 @@ msgstr "Уведомления в приложении всегда достав
 
 msgid "In-app notifications are always delivered. Choose which topics also reach you by email."
 msgstr "Уведомления в приложении всегда доставляются. Выберите, какие темы также должны поступать вам по электронной почте."
-
-msgid "Inactive"
-msgstr "Неактивный"
 
 msgid "Incomplete"
 msgstr "Не завершено"
@@ -1794,8 +1815,17 @@ msgstr "Низкий · {kitsReady} готово"
 msgid "Machine"
 msgstr "Станок"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr ""
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr ""
+
 msgid "Machine down for maintenance now?"
 msgstr "Станок на техобслуживание сейчас?"
+
+msgid "Machine sensor"
+msgstr ""
 
 msgid "Machine, timer running"
 msgstr "Станок, таймер запущен"
@@ -1964,6 +1994,9 @@ msgstr "Далее"
 
 msgid "Next step"
 msgstr "Следующий шаг"
+
+msgid "Next up"
+msgstr ""
 
 msgid "Next up at your station"
 msgstr "Следующее на вашем посту"
@@ -2215,6 +2248,9 @@ msgstr "Нет на полке"
 msgid "Normal"
 msgstr "Нормальный"
 
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr ""
+
 msgid "Not in this operation"
 msgstr "Нет в этой операции"
 
@@ -2226,6 +2262,9 @@ msgstr "Не запланировано"
 
 msgid "Not set"
 msgstr "Не установлено"
+
+msgid "Not the next job. Start is blocked."
+msgstr ""
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Непригодный к использованию запас. MRP и планирование его не учитывают, а комплектация из него не берёт."
@@ -2419,6 +2458,9 @@ msgstr "Партия выпуска"
 msgid "Overall result"
 msgstr "Общий результат"
 
+msgid "Overdue"
+msgstr ""
+
 msgid "Overdue PMs?"
 msgstr "Просроченное ПМ?"
 
@@ -2469,10 +2511,6 @@ msgstr "Ключи доступа отключены"
 msgid "Pause"
 msgstr "Приостановить"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Приостановить таймер ({0})"
-
 msgid "Pause {workType}"
 msgstr "Приостановить {workType}"
 
@@ -2481,6 +2519,9 @@ msgstr "Приостановить таймер: {workTypeLabel}"
 
 msgid "Pause maintenance"
 msgstr "Приостановить техобслуживание"
+
+msgid "Pause reason"
+msgstr ""
 
 msgid "Pending"
 msgstr "В ожидании"
@@ -3377,10 +3418,6 @@ msgstr "Старт"
 msgid "Start {0}"
 msgstr "Начать {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Запустить таймер ({0})"
-
 msgid "Start {workType}"
 msgstr "Запустить {workType}"
 
@@ -3389,6 +3426,12 @@ msgstr "Запустить таймер: {workTypeLabel}"
 
 msgid "Start a correction?"
 msgstr "Начать доработку?"
+
+msgid "Start anyway"
+msgstr ""
+
+msgid "Start before earlier steps are finished?"
+msgstr ""
 
 msgid "Start clock"
 msgstr "Начать отсчет времени"
@@ -3628,6 +3671,9 @@ msgstr "В спецификации есть материалы с серийн�
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "Эти позиции еще содержат материал для отбора. Завершение сейчас отметит список как частичный."
 
+msgid "These steps are not finished yet:"
+msgstr ""
+
 msgid "This batch has no work instructions."
 msgstr "Эта серия не имеет рабочих инструкций."
 
@@ -3642,6 +3688,9 @@ msgstr "В этом плане контроля нет рабочих инстр
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "Это проверка «годен / не годен». Нажмите P или F."
+
+msgid "This isn't the next job"
+msgstr ""
 
 msgid "This job"
 msgstr "Этот производственный заказ"
@@ -4003,6 +4052,9 @@ msgstr "Когда"
 
 msgid "Whole batch"
 msgstr "Вся серия"
+
+msgid "Why are you pausing?"
+msgstr ""
 
 msgid "Winding"
 msgstr "Змейкой"
