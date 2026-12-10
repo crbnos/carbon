@@ -24,7 +24,7 @@ import type { itemInspectionDocumentAssignmentValidator } from "~/modules/qualit
 import type { Context } from "../../context.ts";
 import { StockTransfer } from "../inventory/stock-transfer.ts";
 import { inDays } from "../made-up.ts";
-import { addMethodPart } from "./method.ts";
+import { addMethodPart, type MethodPart } from "./method.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -171,7 +171,7 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
 
   /** Adds `quantity` of `component` to its bill of material. */
   async addMaterial(input: {
-    part: { readableId: string };
+    part: MethodPart;
     quantity: number;
     /** The storage unit, at the user's location, it is taken from. */
     storageUnit?: string;

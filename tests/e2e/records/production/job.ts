@@ -15,7 +15,13 @@ import type {
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
-import { addMethodPart, saveMethod } from "../items/method.ts";
+import {
+  addMethodPart,
+  type MethodPart,
+  openMethod,
+  saveMethod,
+  selectRow
+} from "../items/method.ts";
 import { laterDate } from "../made-up.ts";
 
 export const newJob = form<TestFormInput<typeof jobValidator>>("job");
@@ -58,7 +64,7 @@ export class Job extends TestRecord<Made<typeof create>> {
    *  used at the one operation described `operation`, or at none: the job
    *  issues those at its first. */
   async addMaterial(input: {
-    part: { readableId: string };
+    part: MethodPart;
     quantity: number;
     operation?: string;
   }) {
@@ -76,10 +82,10 @@ export class Job extends TestRecord<Made<typeof create>> {
   ) {
     const { ui } = this;
     await this.app.goto(this.page);
+    await openMethod(ui);
     for (const { operation, laborTime } of times) {
-      const { description } = operation.entered;
-      await ui.named(description).click();
-      await ui.line(description).type("Labor Time", laborTime);
+      await selectRow(ui, operation.entered.description);
+      await ui.type("Labor", laborTime);
     }
     await saveMethod(ui);
   }
