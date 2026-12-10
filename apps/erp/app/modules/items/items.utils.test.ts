@@ -11,8 +11,10 @@ import {
   type MethodRecorded,
   mergeMethodUpgrade,
   methodConflictValues,
+  createdMaterialItemIds,
   partFieldsOf,
   planMethodChange,
+  withDefaultStorageUnits,
   selectableUnitsOfMeasure
 } from "./items.utils";
 
@@ -130,6 +132,33 @@ describe("partFieldsOf", () => {
       itemId: "item_1",
       itemType: "Part"
     });
+  });
+});
+
+describe("withDefaultStorageUnits", () => {
+  const material = (ref: string, fields: Record<string, unknown>) =>
+    ({ op: "create", entity: "material", ref, fields }) as MethodChange;
+  const changes = [
+    material("m1", { itemId: "item_kept" }),
+    material("m2", { itemId: "item_chosen", storageUnitId: "su_chosen" }),
+    material("m3", { itemId: "item_none" })
+  ];
+  const defaults = new Map([
+    ["item_kept", "su_default"],
+    ["item_chosen", "su_other"]
+  ]);
+
+  // A job is released only when each material has a storage unit to pick from.
+  it("gives a new material its item's storage unit, and keeps one already chosen", () => {
+    expect(withDefaultStorageUnits(changes, defaults)).toEqual([
+      material("m1", { itemId: "item_kept", storageUnitId: "su_default" }),
+      material("m2", { itemId: "item_chosen", storageUnitId: "su_chosen" }),
+      material("m3", { itemId: "item_none" })
+    ]);
+  });
+
+  it("reads defaults only for new materials with no storage unit", () => {
+    expect(createdMaterialItemIds(changes)).toEqual(["item_kept", "item_none"]);
   });
 });
 

@@ -203,6 +203,8 @@ import {
   type MethodTableName,
   planMethodChange,
   type RevisionChange,
+  createdMaterialItemIds,
+  withDefaultStorageUnits,
   type UpgradeConflict,
   CHILD_SOURCE_KEY,
   type ChildrenByOperationId,
@@ -13399,6 +13401,35 @@ async function insertByShape(
 }
 
 /** Write a plan: inserts parents first, then updates, then deletes children first. */
+/**
+ * The storage unit each item keeps at a job's location, for the items new
+ * job materials name. One read; items with no default are left out.
+ */
+async function jobStorageUnitDefaults(
+  tx: Kysely<KyselyDatabase>,
+  jobId: string | undefined,
+  itemIds: string[],
+  companyId: string
+): Promise<Map<string, string>> {
+  if (!jobId || itemIds.length === 0) return new Map();
+  const rows = await tx
+    .selectFrom("pickMethod")
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.locationId", "=", "pickMethod.locationId")
+        .onRef("job.companyId", "=", "pickMethod.companyId")
+    )
+    .select(["pickMethod.itemId", "pickMethod.defaultStorageUnitId"])
+    .where("job.id", "=", jobId)
+    .where("job.companyId", "=", companyId)
+    .where("pickMethod.itemId", "in", itemIds)
+    .where("pickMethod.defaultStorageUnitId", "is not", null)
+    .execute();
+  return new Map(
+    rows.map((row) => [row.itemId, row.defaultStorageUnitId as string])
+  );
+}
+
 async function applyMethodWrites(
   tx: Kysely<KyselyDatabase>,
   type: MethodRootType,
@@ -13723,7 +13754,19 @@ export async function commitMethodChange(
       if (!doc)
         throw new MethodCommitRefused({ ok: false, error: "not_found" });
 
-      const plan = planMethodChange(doc, input.changes, {
+      const changes =
+        root.type === "job"
+          ? withDefaultStorageUnits(
+              input.changes,
+              await jobStorageUnitDefaults(
+                tx,
+                doc.root.scope.jobId,
+                createdMaterialItemIds(input.changes),
+                companyId
+              )
+            )
+          : input.changes;
+      const plan = planMethodChange(doc, changes, {
         newId: (prefix) => `${prefix}_${nanoid(22)}`
       });
       if (plan.refusals.length > 0) {
@@ -13744,7 +13787,7 @@ export async function commitMethodChange(
         ...(root.id !== revisionRootId && { methodId: root.id }),
         ...(root.correctionId && { correctionId: root.correctionId })
       };
-      const changes =
+      const recorded =
         Object.keys(level).length === 0
           ? plan.changes
           : plan.changes.map((c) => ({ ...c, ...level }));
@@ -13755,7 +13798,7 @@ export async function commitMethodChange(
         baseRevision: input.baseRevision,
         source: input.source,
         message: input.message,
-        changes,
+        changes: recorded,
         idempotencyKey: input.idempotencyKey,
         userId: input.userId,
         companyId,
@@ -13776,7 +13819,7 @@ export async function commitMethodChange(
       return {
         ok: true,
         revision,
-        changes,
+        changes: recorded,
         created: plan.created,
         replayed: false,
         warning: editable.warning

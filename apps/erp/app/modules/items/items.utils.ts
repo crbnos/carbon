@@ -930,6 +930,43 @@ export function partFieldsOf(
   };
 }
 
+/**
+ * A new job material with no storage unit takes the one its item keeps at
+ * the job's location, so a job can be released and picked without a manual
+ * pick. `defaults` maps an item id to that storage unit.
+ */
+export function withDefaultStorageUnits(
+  changes: readonly MethodChange[],
+  defaults: ReadonlyMap<string, string>
+): MethodChange[] {
+  return changes.map((change) => {
+    if (change.op !== "create" || change.entity !== "material") return change;
+    const itemId = change.fields.itemId;
+    if (change.fields.storageUnitId || typeof itemId !== "string")
+      return change;
+    const storageUnitId = defaults.get(itemId);
+    return storageUnitId
+      ? { ...change, fields: { ...change.fields, storageUnitId } }
+      : change;
+  });
+}
+
+/** The items new materials name, for reading their defaults in one query. */
+export function createdMaterialItemIds(
+  changes: readonly MethodChange[]
+): string[] {
+  const ids = new Set<string>();
+  for (const change of changes) {
+    if (change.op !== "create" || change.entity !== "material") continue;
+    if (
+      !change.fields.storageUnitId &&
+      typeof change.fields.itemId === "string"
+    )
+      ids.add(change.fields.itemId);
+  }
+  return [...ids];
+}
+
 const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
 /** A step link's quantity: absent or null is the line's whole quantity. */
 const linkQuantity = (value: unknown) =>
