@@ -1,16 +1,18 @@
 name: Checks
 
-# Pull requests, and pushes to main for Typecheck and Test alone: a merge to
-# main already passed these on its PR, so main runs them only to save
-# Turborepo's cache. A pull request can restore a cache saved on its own branch
-# or on main, and none other, so without main's a new pull request starts empty.
+# Pull requests, each checking what its change affects (`--affected`). A merge
+# to main runs nothing: its pull request passed these. Each night main runs
+# Typecheck and Test in full, unless main has not changed since the night
+# before. That catches what `--affected` missed, and saves Turborepo's cache
+# for main, the one cache besides its own a pull request can restore.
 on:
   pull_request:
     branches: [main]
     # ready_for_review: "Working files" below only runs on a ready pull request.
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +38,29 @@ env:
 # fresh runner, and its setup (about a minute) cost more than most checks.
 # Test is the longest, so nothing waits in front of it.
 jobs:
+  # The night's run, when main has not changed since the last one tested it,
+  # has nothing to check: every job below is skipped.
+  nightly:
+    name: Anything to check tonight
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/nightly-changed.sh check.yml >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
     if: github.event_name == 'pull_request'
@@ -129,6 +154,8 @@ jobs:
 
   typecheck:
     name: Typecheck
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -136,7 +163,7 @@ jobs:
       - *install
       - run: pnpm run typegen
       # The docs site is the Docs workflow's (docs.yml); the ERP has its own job.
-      # On main, everything: the cache it saves is what pull requests restore.
+      # Nightly, everything: the cache it saves is what pull requests restore.
       - run: pnpm run typecheck --filter='!docs' --filter='!erp' ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
   # The ERP's typecheck on a runner of its own: beside the tests typecheck the
@@ -144,6 +171,8 @@ jobs:
   # take turns, does nothing in CI.
   typecheck-erp:
     name: Typecheck (ERP)
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout
@@ -154,6 +183,8 @@ jobs:
 
   test:
     name: Test
+    needs: nightly
+    if: ${{ !cancelled() && needs.nightly.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - *checkout

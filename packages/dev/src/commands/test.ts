@@ -31,12 +31,12 @@ import { dockerCpuCount, ensureDockerRunning } from "../services/compose.js";
 import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
+import { TEST_USER_EMAIL } from "../services/test-snapshot.js";
 import {
   appEnv,
   stackProject,
   startTestStack,
   suiteEnv,
-  TEST_USER_EMAIL,
   type TestStack
 } from "../services/test-stack.js";
 import {

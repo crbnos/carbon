@@ -128,6 +128,14 @@ describe("reachedTests", () => {
     });
   });
 
+  it("reaches no test for a translation the tests do not read", () => {
+    expect(run(["packages/locale/locales/de/erp.po"])).toEqual({
+      files: [],
+      note: "modules changed: none"
+    });
+    expect(run(["packages/locale/locales/en/erp.po"]).files).toBeUndefined();
+  });
+
   it("reaches no test for a change to CI's workflows, the browser tests' own included", () => {
     expect(
       run([
