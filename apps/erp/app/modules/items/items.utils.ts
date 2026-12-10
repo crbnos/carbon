@@ -2229,7 +2229,9 @@ const ITEM_IGNORED_FIELDS = [
   // v2: base and draft rows live on different real methods/operations, so these
   // linkage columns always differ and must never count as a business change.
   "makeMethodId",
-  "operationId"
+  "operationId",
+  // The key rows pair on, never a change of their own.
+  "lineageId"
 ];
 
 const ITEM_COMPARE_IGNORED: ReadonlySet<string> = new Set([

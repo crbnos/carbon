@@ -14651,6 +14651,9 @@ msgstr "für alles. Sie werden die richtige Person hinzuziehen."
 msgid "For example Site or Ordered by"
 msgstr "Zum Beispiel Standort oder Sortierung nach"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "Für Formular 6765 Abschnitt E"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName} auf Position {newPosition} verschoben"
 
 msgid "Moved account"
 msgstr "Konto verschoben"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

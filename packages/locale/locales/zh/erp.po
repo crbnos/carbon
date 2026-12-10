@@ -14651,6 +14651,9 @@ msgstr "用于任何事项。他们会调配合适的人员。"
 msgid "For example Site or Ordered by"
 msgstr "例如：站点或下单人"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
 
@@ -19641,9 +19644,6 @@ msgstr "已将{itemName}移至位置{newPosition}"
 
 msgid "Moved account"
 msgstr "已移动账户"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

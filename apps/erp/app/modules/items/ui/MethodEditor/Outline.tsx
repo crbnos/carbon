@@ -627,7 +627,7 @@ function LeafRow({
       refusals={refusals.get(row.row.lineageId)}
       title={
         entity === "tool"
-          ? (tool?.readableIdWithRevision ?? String(row.row.toolId ?? ""))
+          ? (tool?.readableIdWithRevision ?? "…")
           : String(row.row.key ?? "")
       }
       subtitle={entity === "tool" ? tool?.name : String(row.row.value ?? "")}
@@ -665,7 +665,7 @@ function PartRow({
       isOpen={open.has(part.key)}
       onToggle={() => toggle(part.key)}
       refusals={refusals.get(part.row.lineageId)}
-      title={item?.readableIdWithRevision ?? String(part.row.itemId ?? "")}
+      title={item?.readableIdWithRevision ?? "…"}
       subtitle={item?.name}
       badges={
         <>

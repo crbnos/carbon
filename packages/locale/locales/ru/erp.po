@@ -14651,6 +14651,9 @@ msgstr "для чего угодно. Они привлекут нужного �
 msgid "For example Site or Ordered by"
 msgstr "Например, Площадка или Заказал"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "Для формы 6765 раздел E"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName} перемещен на позицию {newPosition}"
 
 msgid "Moved account"
 msgstr "Перемещённый счёт"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

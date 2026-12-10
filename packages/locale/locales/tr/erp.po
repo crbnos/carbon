@@ -14651,6 +14651,9 @@ msgstr "herhangi bir şey için. Doğru kişiyi çekerler."
 msgid "For example Site or Ordered by"
 msgstr "Örneğin Tesis veya Sıralama ölçütü"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "Form 6765 Bölüm E için"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName} öğesi {newPosition} konumuna taşındı"
 
 msgid "Moved account"
 msgstr "Taşınan hesap"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

@@ -164,6 +164,20 @@ function CommitRow({
   );
 }
 
+// Where a row sits and how it pairs: the change's entity already says it.
+const STRUCTURAL_FIELDS = new Set([
+  "id",
+  "lineageId",
+  "companyId",
+  "makeMethodId",
+  "quoteMakeMethodId",
+  "jobMakeMethodId",
+  "operationId",
+  "methodOperationId",
+  "quoteOperationId",
+  "jobOperationId"
+]);
+
 const show = (value: unknown) =>
   value === null || value === undefined || value === ""
     ? "—"
@@ -205,11 +219,13 @@ function CommitChanges({ revision }: { revision: number }) {
           <span className="font-medium">
             {ops[change.op]} {change.entity}
           </span>
-          {Object.entries(change.fields ?? {}).map(([field, value]) => (
-            <span key={field} className="truncate">
-              {field}: {show(value.before)} → {show(value.after)}
-            </span>
-          ))}
+          {Object.entries(change.fields ?? {})
+            .filter(([field]) => !STRUCTURAL_FIELDS.has(field))
+            .map(([field, value]) => (
+              <span key={field} className="truncate">
+                {field}: {show(value.before)} → {show(value.after)}
+              </span>
+            ))}
         </li>
       ))}
     </ul>

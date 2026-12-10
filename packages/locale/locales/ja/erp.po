@@ -14651,6 +14651,9 @@ msgstr "何でも構いません。彼らが適切な人を連れてきます。
 msgid "For example Site or Ordered by"
 msgstr "例：拠点、発注者"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "フォーム6765セクションE用"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName}を位置{newPosition}に移動しました"
 
 msgid "Moved account"
 msgstr "移動されたアカウント"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

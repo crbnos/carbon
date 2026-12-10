@@ -14651,6 +14651,9 @@ msgstr "무엇이든지요. 적임자를 연결해 드립니다."
 msgid "For example Site or Ordered by"
 msgstr "예: 사이트 또는 주문자"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "양식 6765 섹션 E용"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName}을(를) {newPosition} 위치로 이동함"
 
 msgid "Moved account"
 msgstr "이동된 계정"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

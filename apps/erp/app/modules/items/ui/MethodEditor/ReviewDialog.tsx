@@ -209,7 +209,7 @@ export function ReviewDialog({
               <TextArea
                 name="message"
                 label={t`What changed and why`}
-                placeholder={t`Moved deburr ahead of inspection`}
+                placeholder={t`For example: inspect edges before welding`}
               />
             </div>
           </ModalBody>

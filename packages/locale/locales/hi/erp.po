@@ -14651,6 +14651,9 @@ msgstr "किसी भी चीज़ के लिए। वे सही �
 msgid "For example Site or Ordered by"
 msgstr "उदाहरण के लिए साइट या ऑर्डर देने वाला"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "फॉर्म 6765 खंड E के लिए"
 
@@ -19641,9 +19644,6 @@ msgstr "{itemName} को स्थिति {newPosition} पर ले जा�
 
 msgid "Moved account"
 msgstr "खाता स्थानांतरित किया गया"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"

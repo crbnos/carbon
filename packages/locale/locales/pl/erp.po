@@ -14651,6 +14651,9 @@ msgstr "w sprawie czegokolwiek. Zaangażują odpowiednią osobę."
 msgid "For example Site or Ordered by"
 msgstr "Na przykład Oddział lub Zamówione przez"
 
+msgid "For example: inspect edges before welding"
+msgstr ""
+
 msgid "For Form 6765 Section E"
 msgstr "Na potrzeby formularza 6765 sekcja E"
 
@@ -19641,9 +19644,6 @@ msgstr "Przeniesiono {itemName} na pozycję {newPosition}"
 
 msgid "Moved account"
 msgstr "Przeniesione konto"
-
-msgid "Moved deburr ahead of inspection"
-msgstr ""
 
 #. placeholder {0}: line.otherBinName
 msgid "moved from {0}"
