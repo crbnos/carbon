@@ -142,10 +142,10 @@ test("two taps at once for one reason and station make one call, and both get it
 test("a second call with no work center is the same call", async ({
   company
 }) => {
-  const { call, rows } = await helpCallSetup(company);
+  const { call, id, rows } = await helpCallSetup(company);
   const first = idOf(await call({ workCenterId: null }));
   expect(await call({ workCenterId: null })).toEqual({
-    data: { id: first, created: false },
+    data: { id: first, created: false, notifyGroupIds: [id("leads")] },
     error: null
   });
   expect(await rows()).toHaveLength(1);

@@ -41,6 +41,7 @@ import {
   transpileRule
 } from "@carbon/database/configuration-rule";
 import { fetchAll } from "@carbon/database/fetch-all";
+import * as helpCalls from "@carbon/database/help-call";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -246,6 +247,7 @@ import {
   getOrCreatePeriods,
   getStorageUnitId,
   PLANNING_WEEKS,
+  refuseKeyWithout,
   refuseUnlessOwned,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   invokePosting,
@@ -308,6 +310,7 @@ import {
   type productionEventValidator,
   type productionQuantityValidator,
   SCHEDULED_JOB_STATUSES,
+  type helpCallReasonValidator,
   type scrapReasonValidator,
   WEEKDAYS_MONDAY_FIRST,
   type timeTypes,
@@ -1317,6 +1320,22 @@ export async function deleteScrapReason(
 ) {
   return requireAffected(
     client.from("scrapReason").delete().eq("id", scrapReasonId).select("id")
+  );
+}
+
+/** Deletes a help call reason. One with help calls is kept by its foreign key. */
+export async function deleteHelpCallReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  helpCallReasonId: string
+) {
+  return requireAffected(
+    client
+      .from("helpCallReason")
+      .delete()
+      .eq("id", helpCallReasonId)
+      .eq("companyId", companyId)
+      .select("id")
   );
 }
 
@@ -3377,6 +3396,81 @@ export async function getScrapReasons(
 
   if (args) {
     query = setGenericQueryFilters(query, args, SCRAP_REASONS_PAGING);
+  }
+
+  return query;
+}
+
+export async function getHelpCallReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  helpCallReasonId: string
+) {
+  return client
+    .from("helpCallReason")
+    .select("*")
+    .eq("id", helpCallReasonId)
+    .eq("companyId", companyId)
+    .single();
+}
+
+export const HELP_CALL_REASONS_PAGING: Paging = {
+  defaultSorts: [
+    { column: "sortOrder", ascending: true },
+    { column: "name", ascending: true }
+  ]
+};
+
+export async function getHelpCallReasons(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  let query = client
+    .from("helpCallReason")
+    // Later pages (`cursor`) skip the count: the first page already has it.
+    .select(
+      "id, name, action, icon, color, notifyGroupIds, sortOrder, active",
+      {
+        count: listCount(args)
+      }
+    )
+    .eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.ilike("name", `%${args.search}%`);
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, HELP_CALL_REASONS_PAGING);
+  }
+
+  return query;
+}
+
+export const HELP_CALLS_PAGING: Paging = {
+  defaultSorts: [
+    { column: "createdAt", ascending: false },
+    { column: "id", ascending: false }
+  ]
+};
+
+/** Every help call, newest first, for the history and the API. */
+export async function getHelpCalls(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters
+) {
+  let query = client
+    .from("helpCall")
+    .select(
+      "id, reasonId, locationId, workCenterId, jobOperationId, note, status, createdBy, createdAt, acknowledgedBy, acknowledgedAt, resolvedBy, resolvedAt",
+      { count: listCount(args) }
+    )
+    .eq("companyId", companyId);
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, HELP_CALLS_PAGING);
   }
 
   return query;
@@ -6635,6 +6729,65 @@ export async function upsertProcedureParameter(
     .insert([procedureParameter])
     .select("id")
     .single();
+}
+
+export async function insertHelpCallReason(
+  client: SupabaseClient<Database>,
+  reason: Omit<z.infer<typeof helpCallReasonValidator>, "id"> & {
+    companyId: string;
+    createdBy: string;
+  }
+) {
+  return client.from("helpCallReason").insert([reason]).select("id").single();
+}
+
+export async function updateHelpCallReason(
+  client: SupabaseClient<Database>,
+  reason: Omit<z.infer<typeof helpCallReasonValidator>, "id"> & {
+    id: string;
+    companyId: string;
+    updatedBy: string;
+    updatedAt: string;
+  }
+) {
+  const { id, companyId, ...fields } = reason;
+  return requireAffected(
+    client
+      .from("helpCallReason")
+      .update(sanitize(fields))
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+}
+
+/**
+ * Moves a help call for the caller. `helpCalls.moveHelpCall` holds the
+ * responder and caller rules; edit rights on help calls skip the group check.
+ */
+export async function moveHelpCall(
+  ctx: ServiceContext,
+  helpCallId: string,
+  to: helpCalls.HelpCallMove
+) {
+  const keyRefused = refuseKeyWithout(ctx, { "production.helpCalls": "Edit" });
+  if (keyRefused) return keyRefused;
+  // The table has no API write: the UPDATE holds the company and the rule.
+  const moved = await helpCalls.moveHelpCall(ctx.asSystem.pg, {
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
+    helpCallId,
+    to,
+    canEdit: ctx.can({ "production.helpCalls": "Edit" }),
+    at: datetime.timestamp()
+  });
+  if (!moved.data) {
+    return ctx.error(
+      moved.error === helpCalls.HELP_CALL_NOT_FOUND ? "notFound" : "rule",
+      moved.error
+    );
+  }
+  return { helpCallId: moved.data.id };
 }
 
 export async function upsertScrapReason(

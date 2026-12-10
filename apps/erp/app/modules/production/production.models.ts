@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { type Database, Constants } from "@carbon/database";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import * as lifecycle from "@carbon/database/lifecycle";
 import { groupBy } from "@carbon/utils/object";
@@ -1486,6 +1486,35 @@ export const scrapReasonValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" })
 });
+
+export const helpCallReasonActions =
+  Constants.public.Enums.helpCallReasonAction;
+
+export const helpCallReasonValidator = z.object({
+  id: zfd.text(z.string().optional()),
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: "Name is required" })
+    .max(100, { message: "Use 100 characters or fewer" }),
+  action: z.enum(helpCallReasonActions),
+  icon: zfd.text(z.string().optional()),
+  color: zfd.text(z.string().optional()),
+  notifyGroupIds: z
+    .array(z.string().min(1, { message: "Invalid selection" }))
+    .optional(),
+  sortOrder: zfd.numeric(z.number().int().min(0)),
+  active: zfd.checkbox()
+});
+
+/** A help call reason as the API takes it: JSON types, not form fields. */
+export const helpCallReasonInputValidator = helpCallReasonValidator
+  .omit({ id: true })
+  .extend({
+    notifyGroupIds: z.array(z.string().min(1)).default([]),
+    sortOrder: z.number().int().min(0),
+    active: z.boolean().default(true)
+  });
 
 export const demandProjectionValidator = z.object({
   itemId: z.string().min(1, { message: "Item is required" }),

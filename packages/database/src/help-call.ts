@@ -34,7 +34,8 @@ const errorMessage = (error: unknown) =>
 
 /**
  * Raises a help call for a `Call` reason, or returns the caller's active one
- * for the same reason and work center. `created` says which.
+ * for the same reason and work center. `created` says which. `notifyGroupIds`
+ * are the reason's groups, for the caller's notification.
  */
 export async function createHelpCall(
   db: Kysely<KyselyDatabase>,
@@ -47,14 +48,14 @@ export async function createHelpCall(
     jobOperationId?: string | null;
     note?: string | null;
   }
-): Promise<Result<{ id: string; created: boolean }>> {
+): Promise<Result<{ id: string; created: boolean; notifyGroupIds: string[] }>> {
   const { companyId, userId, reasonId } = args;
   const jobOperationId = args.jobOperationId || null;
   try {
     const [reason, operation] = await Promise.all([
       db
         .selectFrom("helpCallReason")
-        .select(["action", "active"])
+        .select(["action", "active", "notifyGroupIds"])
         .where("id", "=", reasonId)
         .where("companyId", "=", companyId)
         .executeTakeFirst(),
@@ -87,6 +88,7 @@ export async function createHelpCall(
     const workCenterId = operation?.workCenterId ?? (args.workCenterId || null);
     const locationId = operation?.locationId ?? args.locationId;
     const note = args.note?.trim() || null;
+    const notifyGroupIds = reason.notifyGroupIds ?? [];
 
     // Two passes: the active call can close between the insert and the read.
     for (let pass = 0; pass < 2; pass++) {
@@ -100,7 +102,10 @@ export async function createHelpCall(
         createdBy: userId
       }).executeTakeFirst();
       if (inserted)
-        return { data: { id: inserted.id, created: true }, error: null };
+        return {
+          data: { id: inserted.id, created: true, notifyGroupIds },
+          error: null
+        };
 
       // The index matched an active call: hand that one back.
       const active = await db
@@ -115,7 +120,10 @@ export async function createHelpCall(
         .where("status", "in", helpCallStatus.sets.active)
         .executeTakeFirst();
       if (active)
-        return { data: { id: active.id, created: false }, error: null };
+        return {
+          data: { id: active.id, created: false, notifyGroupIds },
+          error: null
+        };
     }
     return {
       data: null,
