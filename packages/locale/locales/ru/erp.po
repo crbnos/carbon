@@ -4992,7 +4992,7 @@ msgstr "Вы уверены, что хотите удалить группу: {0
 
 #. placeholder {0}: helpCallReason.name
 msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "Вы действительно хотите удалить причину вызова помощи: {0}? Это действие нельзя отменить."
 
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Вы уверены, что хотите удалить праздник: {name}? Это действие невозможно отменить."
@@ -7844,7 +7844,7 @@ msgid "Colors"
 msgstr "Цвета"
 
 msgid "Colour"
-msgstr ""
+msgstr "Цвет"
 
 msgid "Column"
 msgstr "Столбец"
@@ -10840,7 +10840,7 @@ msgid "Delete Group"
 msgstr "Удалить группу"
 
 msgid "Delete Help Call Reason"
-msgstr ""
+msgstr "Удалить причину вызова помощи"
 
 msgid "Delete Holiday"
 msgstr "Удалить праздник"
@@ -12419,7 +12419,7 @@ msgid "Edit Group"
 msgstr "Изменить группу"
 
 msgid "Edit Help Call Reason"
-msgstr ""
+msgstr "Изменить причину вызова помощи"
 
 msgid "Edit Holiday"
 msgstr "Изменить праздник"
@@ -15407,10 +15407,10 @@ msgid "Help"
 msgstr "Справка"
 
 msgid "Help Call Reason"
-msgstr ""
+msgstr "Причина вызова помощи"
 
 msgid "Help Call Reasons"
-msgstr ""
+msgstr "Причины вызовов помощи"
 
 msgid "Hex value"
 msgstr "Шестнадцатеричное значение"
@@ -15847,7 +15847,7 @@ msgid "ICE Export, FY{fiscalYear}"
 msgstr "Экспорт ICE, ФГ{fiscalYear}"
 
 msgid "Icon"
-msgstr ""
+msgstr "Значок"
 
 msgid "Icon Emoji"
 msgstr "Значок Emoji"
@@ -20016,7 +20016,7 @@ msgid "New Group"
 msgstr "Новая группа"
 
 msgid "New Help Call Reason"
-msgstr ""
+msgstr "Новая причина вызова помощи"
 
 msgid "New Holiday"
 msgstr "Новый праздник"
@@ -21586,7 +21586,7 @@ msgid "No-charge Replacement"
 msgstr "Бесплатная замена"
 
 msgid "Nobody gets a notification for this reason. Calls show on the board only."
-msgstr ""
+msgstr "По этой причине никто не получает уведомление. Вызовы отображаются только на доске."
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Никто в этой учётной записи не может утвердить принудительное удаление, поэтому запросить его нельзя. Сотрудники Carbon их не утверждают: запросить его должен один из собственных администраторов организации."
@@ -21959,7 +21959,7 @@ msgid "Notify"
 msgstr "Уведомить"
 
 msgid "Notify groups"
-msgstr ""
+msgstr "Уведомлять группы"
 
 msgid "Notify someone"
 msgstr "Уведомить кого-то"
@@ -30234,7 +30234,7 @@ msgid "Sort latest first"
 msgstr "Сортировать сначала последние"
 
 msgid "Sort order"
-msgstr ""
+msgstr "Порядок сортировки"
 
 msgid "Sorted by activity date, newest first"
 msgstr "Сортировка по дате активности: сначала новые"

@@ -4992,7 +4992,7 @@ msgstr "Êtes-vous sûr de vouloir supprimer le groupe : {0}? Cette action ne pe
 
 #. placeholder {0}: helpCallReason.name
 msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "Êtes-vous sûr de vouloir supprimer le motif d'appel d'aide : {0} ? Cette action est irréversible."
 
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le jour férié : {name} ? Cette action ne peut pas être annulée."
@@ -7844,7 +7844,7 @@ msgid "Colors"
 msgstr "Couleurs"
 
 msgid "Colour"
-msgstr ""
+msgstr "Couleur"
 
 msgid "Column"
 msgstr "Colonne"
@@ -10840,7 +10840,7 @@ msgid "Delete Group"
 msgstr "Supprimer le groupe"
 
 msgid "Delete Help Call Reason"
-msgstr ""
+msgstr "Supprimer le motif d'appel d'aide"
 
 msgid "Delete Holiday"
 msgstr "Supprimer le jour férié"
@@ -12419,7 +12419,7 @@ msgid "Edit Group"
 msgstr "Modifier le groupe"
 
 msgid "Edit Help Call Reason"
-msgstr ""
+msgstr "Modifier le motif d'appel d'aide"
 
 msgid "Edit Holiday"
 msgstr "Modifier le congé"
@@ -15407,10 +15407,10 @@ msgid "Help"
 msgstr "Aide"
 
 msgid "Help Call Reason"
-msgstr ""
+msgstr "Motif d'appel d'aide"
 
 msgid "Help Call Reasons"
-msgstr ""
+msgstr "Motifs d'appel d'aide"
 
 msgid "Hex value"
 msgstr "Valeur hexadécimale"
@@ -15847,7 +15847,7 @@ msgid "ICE Export, FY{fiscalYear}"
 msgstr "Exportation ICE, EF{fiscalYear}"
 
 msgid "Icon"
-msgstr ""
+msgstr "Icône"
 
 msgid "Icon Emoji"
 msgstr "Emoji d'icône"
@@ -20016,7 +20016,7 @@ msgid "New Group"
 msgstr "Nouveau Groupe"
 
 msgid "New Help Call Reason"
-msgstr ""
+msgstr "Nouveau motif d'appel d'aide"
 
 msgid "New Holiday"
 msgstr "Nouveau Congé"
@@ -21586,7 +21586,7 @@ msgid "No-charge Replacement"
 msgstr "Remplacement gratuit"
 
 msgid "Nobody gets a notification for this reason. Calls show on the board only."
-msgstr ""
+msgstr "Personne ne reçoit de notification pour ce motif. Les appels apparaissent uniquement sur le tableau."
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Personne dans ce compte ne peut approuver une suppression forcée, elle ne peut donc pas être demandée. L'équipe Carbon ne les approuve pas : un administrateur propre à la société doit en faire la demande."
@@ -21959,7 +21959,7 @@ msgid "Notify"
 msgstr "Notifier"
 
 msgid "Notify groups"
-msgstr ""
+msgstr "Notifier les groupes"
 
 msgid "Notify someone"
 msgstr "Notifier quelqu'un"
@@ -30234,7 +30234,7 @@ msgid "Sort latest first"
 msgstr "Trier du plus récent au plus ancien"
 
 msgid "Sort order"
-msgstr ""
+msgstr "Ordre de tri"
 
 msgid "Sorted by activity date, newest first"
 msgstr "Trié par date d’activité, les plus récentes en premier"

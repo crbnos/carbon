@@ -4992,7 +4992,7 @@ msgstr "グループ「{0}」を削除してもよろしいですか？この操
 
 #. placeholder {0}: helpCallReason.name
 msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "ヘルプコールの理由「{0}」を削除してもよろしいですか？この操作は取り消せません。"
 
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "本当に休日「{name}」を削除してもよろしいですか？この操作は取り消せません。"
@@ -7844,7 +7844,7 @@ msgid "Colors"
 msgstr "色"
 
 msgid "Colour"
-msgstr ""
+msgstr "色"
 
 msgid "Column"
 msgstr "列"
@@ -10840,7 +10840,7 @@ msgid "Delete Group"
 msgstr "グループを削除"
 
 msgid "Delete Help Call Reason"
-msgstr ""
+msgstr "ヘルプコールの理由を削除"
 
 msgid "Delete Holiday"
 msgstr "休日を削除"
@@ -12419,7 +12419,7 @@ msgid "Edit Group"
 msgstr "グループを編集"
 
 msgid "Edit Help Call Reason"
-msgstr ""
+msgstr "ヘルプコールの理由を編集"
 
 msgid "Edit Holiday"
 msgstr "休日を編集"
@@ -15407,10 +15407,10 @@ msgid "Help"
 msgstr "ヘルプ"
 
 msgid "Help Call Reason"
-msgstr ""
+msgstr "ヘルプコールの理由"
 
 msgid "Help Call Reasons"
-msgstr ""
+msgstr "ヘルプコールの理由"
 
 msgid "Hex value"
 msgstr "16進値"
@@ -15847,7 +15847,7 @@ msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICEエクスポート、FY{fiscalYear}"
 
 msgid "Icon"
-msgstr ""
+msgstr "アイコン"
 
 msgid "Icon Emoji"
 msgstr "アイコン絵文字"
@@ -20016,7 +20016,7 @@ msgid "New Group"
 msgstr "新しいグループ"
 
 msgid "New Help Call Reason"
-msgstr ""
+msgstr "ヘルプコールの理由を新規作成"
 
 msgid "New Holiday"
 msgstr "新しい休日"
@@ -21586,7 +21586,7 @@ msgid "No-charge Replacement"
 msgstr "無償交換"
 
 msgid "Nobody gets a notification for this reason. Calls show on the board only."
-msgstr ""
+msgstr "この理由では誰にも通知されません。呼び出しはボードにのみ表示されます。"
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "このアカウントの誰も強制削除を承認できないため、依頼できません。Carbonのスタッフは承認しません。会社自身の管理者が依頼する必要があります。"
@@ -21959,7 +21959,7 @@ msgid "Notify"
 msgstr "通知"
 
 msgid "Notify groups"
-msgstr ""
+msgstr "通知先グループ"
 
 msgid "Notify someone"
 msgstr "誰かに通知"
@@ -30234,7 +30234,7 @@ msgid "Sort latest first"
 msgstr "最初に最新で並べ替え"
 
 msgid "Sort order"
-msgstr ""
+msgstr "並び順"
 
 msgid "Sorted by activity date, newest first"
 msgstr "アクティビティ日付で並べ替え（新しい順）"

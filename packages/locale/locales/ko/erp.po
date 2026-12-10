@@ -4992,7 +4992,7 @@ msgstr "그룹 {0}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수
 
 #. placeholder {0}: helpCallReason.name
 msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
-msgstr ""
+msgstr "도움 요청 사유 {0}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
 
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "휴일 {name}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
@@ -7844,7 +7844,7 @@ msgid "Colors"
 msgstr "색상"
 
 msgid "Colour"
-msgstr ""
+msgstr "색상"
 
 msgid "Column"
 msgstr "열"
@@ -10840,7 +10840,7 @@ msgid "Delete Group"
 msgstr "그룹 삭제"
 
 msgid "Delete Help Call Reason"
-msgstr ""
+msgstr "도움 요청 사유 삭제"
 
 msgid "Delete Holiday"
 msgstr "휴일 삭제"
@@ -12419,7 +12419,7 @@ msgid "Edit Group"
 msgstr "그룹 편집"
 
 msgid "Edit Help Call Reason"
-msgstr ""
+msgstr "도움 요청 사유 편집"
 
 msgid "Edit Holiday"
 msgstr "휴일 편집"
@@ -15407,10 +15407,10 @@ msgid "Help"
 msgstr "도움말"
 
 msgid "Help Call Reason"
-msgstr ""
+msgstr "도움 요청 사유"
 
 msgid "Help Call Reasons"
-msgstr ""
+msgstr "도움 요청 사유"
 
 msgid "Hex value"
 msgstr "16진수 값"
@@ -15847,7 +15847,7 @@ msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE 내보내기, FY{fiscalYear}"
 
 msgid "Icon"
-msgstr ""
+msgstr "아이콘"
 
 msgid "Icon Emoji"
 msgstr "아이콘 이모지"
@@ -20016,7 +20016,7 @@ msgid "New Group"
 msgstr "신규 그룹"
 
 msgid "New Help Call Reason"
-msgstr ""
+msgstr "새 도움 요청 사유"
 
 msgid "New Holiday"
 msgstr "신규 휴일"
@@ -21586,7 +21586,7 @@ msgid "No-charge Replacement"
 msgstr "무상 교체"
 
 msgid "Nobody gets a notification for this reason. Calls show on the board only."
-msgstr ""
+msgstr "이 사유에 대해서는 아무도 알림을 받지 않습니다. 요청은 보드에만 표시됩니다."
 
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "이 계정의 누구도 강제 삭제를 승인할 수 없어 요청할 수 없습니다. Carbon 직원은 승인하지 않습니다. 회사 자체 관리자 중 한 명이 요청해야 합니다."
@@ -21959,7 +21959,7 @@ msgid "Notify"
 msgstr "알림"
 
 msgid "Notify groups"
-msgstr ""
+msgstr "알림 그룹"
 
 msgid "Notify someone"
 msgstr "누군가에게 알림"
@@ -30234,7 +30234,7 @@ msgid "Sort latest first"
 msgstr "가장 최근 순서로 정렬"
 
 msgid "Sort order"
-msgstr ""
+msgstr "정렬 순서"
 
 msgid "Sorted by activity date, newest first"
 msgstr "활동 날짜순 정렬, 최신순"

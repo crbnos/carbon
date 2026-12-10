@@ -92,7 +92,7 @@ msgstr "{0}은 마감되었습니다. 시간을 변경할 수 없습니다."
 
 #. placeholder {0}: acknowledger.fullName
 msgid "{0} is on the way"
-msgstr ""
+msgstr "{0} 가는 중"
 
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
@@ -236,7 +236,7 @@ msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 제한"
 
 msgid "{name} is coming"
-msgstr ""
+msgstr "{name} 도착 중"
 
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
@@ -283,7 +283,7 @@ msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
 
 msgid "{waiting} waiting"
-msgstr ""
+msgstr "{waiting} 대기 중"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel} 타이머 시작됨"
@@ -364,14 +364,14 @@ msgid "Account: {0}"
 msgstr "계정: {0}"
 
 msgid "Acknowledge"
-msgstr ""
+msgstr "확인"
 
 msgid "Acknowledge & finish"
 msgstr "확인 및 완료"
 
 #. placeholder {0}: acknowledger.fullName
 msgid "Acknowledged by {0}"
-msgstr ""
+msgstr "{0} 확인함"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -737,7 +737,7 @@ msgid "By?"
 msgstr "누가?"
 
 msgid "Call for help"
-msgstr ""
+msgstr "도움 요청"
 
 msgid "Cancel"
 msgstr "취소"
@@ -746,7 +746,7 @@ msgid "Cancel request"
 msgstr "요청 취소"
 
 msgid "Cancel the help call for {reason}"
-msgstr ""
+msgstr "{reason}에 대한 도움 요청 취소"
 
 msgid "Cancel the request for {what}"
 msgstr "{what} 요청을 취소"
@@ -1014,7 +1014,7 @@ msgid "Could not load the line feed"
 msgstr "라인 피드를 불러올 수 없습니다"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "부품 상세 정보를 불러올 수 없습니다."
 
 msgid "Could not look up this label. Try again."
 msgstr "이 라벨을 조회할 수 없습니다. 다시 시도하세요."
@@ -1361,10 +1361,10 @@ msgid "Failed to add the stock"
 msgstr "재고를 추가하지 못했습니다"
 
 msgid "Failed to call for help"
-msgstr ""
+msgstr "도움 요청에 실패했습니다"
 
 msgid "Failed to cancel the help call"
-msgstr ""
+msgstr "도움 요청 취소에 실패했습니다"
 
 msgid "Failed to cancel the request"
 msgstr "요청을 취소하지 못했습니다"
@@ -1397,7 +1397,7 @@ msgid "Failed to get options"
 msgstr "옵션을 불러올 수 없습니다."
 
 msgid "Failed to load help calls"
-msgstr ""
+msgstr "도움 요청을 불러오지 못했습니다"
 
 msgid "Failed to load material requests"
 msgstr "자재 요청을 불러오지 못했습니다"
@@ -1406,7 +1406,7 @@ msgid "Failed to load the bins. Close this and try again."
 msgstr "빈을 불러오지 못했습니다. 닫고 다시 시도하세요."
 
 msgid "Failed to load the reasons"
-msgstr ""
+msgstr "사유를 불러오지 못했습니다"
 
 msgid "Failed to process image"
 msgstr "이미지 처리 실패"
@@ -1568,7 +1568,7 @@ msgid "Heading {level}"
 msgstr "{level} 제목"
 
 msgid "Help calls"
-msgstr ""
+msgstr "도움 요청"
 
 msgid "Hex value"
 msgstr "16진수 값"
@@ -2098,7 +2098,7 @@ msgstr "자재 필요"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "{0} 필요"
 
 msgid "New"
 msgstr "신규"
@@ -2155,7 +2155,7 @@ msgid "No available tracked entities found"
 msgstr "가용 추적 항목을 찾을 수 없습니다"
 
 msgid "No bin"
-msgstr ""
+msgstr "빈 없음"
 
 msgid "No bin at this location holds this part."
 msgstr "이 사업장의 빈 중 이 부품을 보관하는 빈이 없습니다."
@@ -2164,7 +2164,7 @@ msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
 
 msgid "No cancelled help calls"
-msgstr ""
+msgstr "취소된 도움 요청이 없습니다"
 
 msgid "No cancelled material requests"
 msgstr "취소된 자재 요청이 없습니다"
@@ -2288,7 +2288,7 @@ msgid "No printer configured"
 msgstr "설정된 프린터가 없습니다"
 
 msgid "No reasons are set up for this screen."
-msgstr ""
+msgstr "이 화면에 설정된 사유가 없습니다."
 
 msgid "No reasons match."
 msgstr "일치하는 사유가 없습니다."
@@ -2306,7 +2306,7 @@ msgid "No resolution"
 msgstr "해결 결과 없음"
 
 msgid "No resolved help calls"
-msgstr ""
+msgstr "해결된 도움 요청이 없습니다"
 
 msgid "No resolved material requests"
 msgstr "처리된 자재 요청이 없습니다"
@@ -2387,7 +2387,7 @@ msgid "No, stop my timer"
 msgstr "아니요, 타이머 멈추기"
 
 msgid "Nobody needs help right now"
-msgstr ""
+msgstr "현재 도움이 필요한 사람이 없습니다"
 
 msgid "Non-nettable"
 msgstr "MRP 제외"
@@ -2402,7 +2402,7 @@ msgid "None in stock · On order"
 msgstr "재고 없음 · 발주 중"
 
 msgid "None on hand"
-msgstr ""
+msgstr "보유 재고 없음"
 
 msgid "None on the shelf"
 msgstr "선반에 없음"
@@ -2537,7 +2537,7 @@ msgid "Open ERP"
 msgstr "ERP 열기"
 
 msgid "Open item"
-msgstr ""
+msgstr "열린 품목"
 
 msgid "Open item image"
 msgstr "품목 이미지 열기"
@@ -3124,7 +3124,7 @@ msgstr "처리됨"
 
 #. placeholder {0}: resolver.fullName
 msgid "Resolved by {0}"
-msgstr ""
+msgstr "{0} 해결함"
 
 msgid "Result"
 msgstr "결과"
@@ -3376,7 +3376,7 @@ msgid "Select a customer"
 msgstr "고객 선택"
 
 msgid "Select a location to see its help calls"
-msgstr ""
+msgstr "사업장을 선택하면 도움 요청을 볼 수 있습니다"
 
 msgid "Select a location to see its material requests"
 msgstr "자재 요청을 보려면 사업장을 선택하세요"
@@ -3519,7 +3519,7 @@ msgid "Setup, timer running"
 msgstr "셋업, 타이머 실행 중"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "선반 부족"
 
 msgid "short"
 msgstr "부족"
@@ -3622,7 +3622,7 @@ msgid "Solid"
 msgstr "단색"
 
 msgid "Someone is coming"
-msgstr ""
+msgstr "누군가 가는 중입니다"
 
 msgid "Something else"
 msgstr "기타"
@@ -3688,7 +3688,7 @@ msgid "Station: {stationName}"
 msgstr "스테이션: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "라인의 작업 스테이션"
 
 msgid "stations short"
 msgstr "스테이션 부족"
@@ -3719,7 +3719,7 @@ msgid "Stock added"
 msgstr "재고 추가됨"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "이 사업장의 재고"
 
 msgid "Stock at:"
 msgstr "재고 위치:"
@@ -4182,7 +4182,7 @@ msgid "Unknown"
 msgstr "알 수 없음"
 
 msgid "Unknown caller"
-msgstr ""
+msgstr "알 수 없는 요청자"
 
 msgid "Unknown gauge"
 msgstr "알 수 없는 계측기"
@@ -4320,7 +4320,7 @@ msgid "Waiting"
 msgstr "대기 중"
 
 msgid "Waiting {wait}"
-msgstr ""
+msgstr "{wait} 대기 중"
 
 msgid "Waiting on"
 msgstr "대기 중"
@@ -4410,7 +4410,7 @@ msgid "Your account isn't part of a company yet. Complete onboarding in the Carb
 msgstr "아직 회사에 속하지 않은 계정입니다. Carbon ERP에서 온보딩을 완료해 주시기 바랍니다."
 
 msgid "Your calls"
-msgstr ""
+msgstr "내 요청"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "조직에서 인증 앱을 요구하고 있습니다. Carbon에서 설정한 후 여기로 돌아오세요."
