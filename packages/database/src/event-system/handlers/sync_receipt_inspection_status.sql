@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.sync_receipt_inspection_status(p_table text, p
  SET search_path TO 'public', 'extensions'
 AS $function$
 -- Keeps receipt."inspectionStatus" in step with the receipt's inspection lots
--- and its putaway transfers (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md).
+-- and its putaway transfers (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md).
 -- An NCR that closes or reopens, and a lot linked to or unlinked from a closed
 -- NCR, change a lot's Use As Is part (inspection_use_as_is), which Put Away
 -- counts.

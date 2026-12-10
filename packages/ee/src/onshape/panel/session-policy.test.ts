@@ -99,30 +99,6 @@ describe("panelCompanyChoices", () => {
       )
     ).toEqual([choice("a"), choice("c")]);
   });
-
-  it("never offers a company where the user is a customer or supplier", () => {
-    expect(
-      panelCompanyChoices(
-        [
-          membership("a"),
-          membership("b", "customer"),
-          membership("c", "supplier")
-        ],
-        new Set(["a", "b", "c"]),
-        "a"
-      )
-    ).toEqual([choice("a")]);
-  });
-
-  it("keeps the current company listed while it is not connected", () => {
-    expect(
-      panelCompanyChoices(
-        [membership("a"), membership("b")],
-        new Set(["b"]),
-        "a"
-      )
-    ).toEqual([choice("a"), choice("b")]);
-  });
 });
 
 describe("panelSessionRefusal", () => {

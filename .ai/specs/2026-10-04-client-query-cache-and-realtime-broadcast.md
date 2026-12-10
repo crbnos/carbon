@@ -1,6 +1,6 @@
 # Client query cache and realtime broadcast
 
-> Status: in-progress
+> Status: implemented (on main, #1843); the multi-branch mutation effects wait for a follow-up (Changelog 2026-10-05)
 > Author: Sidwebworks
 > Date: 2026-10-04
 
@@ -14,8 +14,6 @@ shows, so operational pages update live in both apps. The four realtime lists
 (items, customers, suppliers, people) move into the query cache. A change log
 tells the client which rows changed since its stored copy. `useLoaderQuery` and `useAction` replace
 hand-written fetcher effects. nanostores leaves the repo.
-
-Research: `.ai/research/2026-10-01-client-cache-on-react-router.md`.
 
 ## Overview diagram
 
@@ -233,7 +231,7 @@ to a route action. A `fetcher.load` of a page route stays on `useFetcher`.
 | Change log retention | 7 days, purged hourly by `pg_cron` | A cursor older than 6 days gets `reset`. The 1-day margin covers a purge that runs between the check and the read. |
 | Reader security | `SECURITY DEFINER` with a company check | The table has no API access. The reader reveals row ids only, as a broadcast does. The client re-reads the rows under table RLS. |
 | A renamed user | `log_user_changes` logs it as an `employee` change for each company of that user | The `user` row has no `companyId`. Each company shows the name in its people list. |
-| IndexedDB | Keep localforage, keys `<list>:<companyId>` | `.ai/lessons.md` line 254: a cache without `companyId` in its key leaks across tenants. |
+| IndexedDB | Keep localforage, keys `<list>:<companyId>` | A cache without `companyId` in its key leaks across tenants. |
 | `useAction` scope (user, 2026-10-04) | Pending state and callbacks only | Mutations stay plain router actions. Optimistic cache writes are out of scope. |
 | Shared code | `useRouteRealtime`, `useLiveList`, `useRealtime` live in `@carbon/react` | Both apps need them. The `no-duplicated-app-file` check forbids a copy in each app. `@carbon/react` already depends on `react-router`. |
 | MES cache | The MES root adopts `window.clientCache` and the same middleware | `useLiveList` and the invalidation need one client that code outside React can reach. |
@@ -366,7 +364,6 @@ Rules for the migration:
 | `packages/checks/src/conformance/` | New `realtime-table-has-trigger` check with its test. |
 | `apps/mes/app/root.tsx` | Set `window.clientCache`, as the ERP root does. |
 | `.claude/rules/clientAction-patterns.md`, `coding-conventions.md` | Rewrite the cache and state sections. Add a `realtime-system.md` rule. |
-| `.ai/lessons.md` | Add the job-page lesson: a subscription to an unpublished table fails silently. |
 
 `fetchQuery` waits for the refetch when an entry is stale. A component that
 needs the old value at once reads through `useLoaderQuery`.

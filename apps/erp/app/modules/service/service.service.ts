@@ -3314,8 +3314,8 @@ export async function emailServiceJobEstimate(
 // - Fixed Price: one line, the job's fixed price.
 // Every line is a Service line. The labor and fixed price lines have no item;
 // their description names them.
-// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` → Postings, rule 4;
-// `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md` → 4.
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings, rule 4;
+// `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md` → 4.
 
 export type ServiceInvoiceJob = {
   /** The readable job id, for the refusals. */
@@ -3451,7 +3451,7 @@ export function planServiceJobInvoiceLines(args: {
 // change writes for the parts already issued. `postServiceJob` and the `serviceJob*`
 // issue types (`service.service.ts`, `inventory.service.ts`) read the
 // database and write what this returns.
-// Spec: `.ai/specs/2026-10-22-service-jobs-and-returns.md` → Postings.
+// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` → Postings.
 
 /** The account defaults a service job posting reads. */
 export type ServiceJobAccountDefaults = {

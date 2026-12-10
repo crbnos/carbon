@@ -5228,7 +5228,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/2026-10-12-chart-of-accounts-import.md).
+      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.

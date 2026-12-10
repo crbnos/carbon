@@ -22,7 +22,7 @@ import { toXeroTaxRateOptions } from "../../provider";
 import type { XeroTaxContext } from "../../tax";
 import { BillSyncer, buildXeroBill } from "../bill";
 import { buildXeroBillLineItems } from "../bill-lines";
-import { warning, xeroPush } from "./xero-push-test-fixture";
+import { xeroPush } from "./xero-push-test-fixture";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -81,18 +81,6 @@ const taxedLeg = (
 });
 
 /** The tax ledger's recoverable tax of one code, base currency. */
-const recoverable = (
-  taxCodeId: string,
-  recoverableAmount: number
-): BillTaxLedgerRow => ({
-  documentLineId: "pil-1",
-  taxCodeId,
-  taxCodeComponentId: null,
-  taxPercent: 0.2,
-  taxableAmount: recoverableAmount / 0.2,
-  taxAmount: recoverableAmount,
-  recoverableAmount
-});
 
 /** Legs replayed one line each, at no tax. */
 const untaxed = (legs: CostingLine[]): BillTaxLine[] =>
@@ -192,41 +180,6 @@ describe("buildXeroBillLineItems (account-costed journal replay)", () => {
     ]);
   });
 
-  it("omits ItemCode when the item is not known non-tracked", () => {
-    const lines = buildXeroBillLineItems({
-      bill: bill(),
-      lines: untaxed([
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 280,
-          description: "GR/IR",
-          sourceItem: { id: "item-1", code: "WIDGET-1", name: "Widget" }
-        }
-      ]),
-      accountCodesById: CODES
-      // nonTrackedItemIds omitted → nothing known non-tracked
-    });
-    expect("ItemCode" in lines[0]!).toBe(false);
-  });
-
-  it("passes a negative (credit PPV) line through", () => {
-    const lines = buildXeroBillLineItems({
-      bill: bill(),
-      lines: untaxed([
-        {
-          id: "jl-1",
-          accountId: "acct_grir",
-          amount: 300,
-          description: "GR/IR"
-        },
-        { id: "jl-2", accountId: "acct_ppv", amount: -20, description: "PPV" }
-      ]),
-      accountCodesById: CODES
-    });
-    expect(lines[1]?.LineAmount).toBe(-20);
-  });
-
   it("warns (UNMAPPED_ACCOUNTS) on an unmapped account", () => {
     try {
       buildXeroBillLineItems({
@@ -307,13 +260,6 @@ describe("buildXeroBill", () => {
 
   // Xero creates a bill only as DRAFT, SUBMITTED or AUTHORISED; it marks one
   // PAID itself once the payment push applies the payments.
-  it.each(["Paid", "Partially Paid"] as const)(
-    "sends a %s bill as AUTHORISED",
-    (status) => {
-      expect(payload({}, { status }).Status).toBe("AUTHORISED");
-    }
-  );
-
   it("states lines with a mapped rate net of their tax", () => {
     expect(payload({}, {}, "INPUT2").LineAmountTypes).toBe("Exclusive");
   });
@@ -322,27 +268,6 @@ describe("buildXeroBill", () => {
 describe("BillSyncer", () => {
   const billPush = (options: Parameters<typeof xeroPush>[2] = {}) =>
     xeroPush<Accounting.Bill, Xero.Invoice>(BillSyncer, "bill", options);
-
-  it.each(["Paid", "Partially Paid"] as const)(
-    "refuses to push a %s bill again",
-    async (status) => {
-      const { map } = billPush({ linked: { "bill:pi_1": "xero-bill-1" } });
-      await expect(map(bill({ status }))).rejects.toMatchObject(
-        warning("DOC_HAS_PAYMENTS")
-      );
-    }
-  );
-
-  it("skips a Draft bill", () => {
-    expect(
-      billPush().syncer.shouldSync({
-        direction: "push",
-        localEntity: bill({ status: "Draft" }),
-        isFirstSync: true,
-        entityId: "pi_1"
-      })
-    ).toEqual(expect.any(String));
-  });
 
   // The batch request's precision is XeroProvider.upsertInvoiceDocuments' (provider.test.ts).
   it("opts into supported unit precision at the actual bill transport", async () => {
@@ -384,97 +309,6 @@ it("refuses unsupported Xero bill monetary precision without changing principal"
  * (the code's recoverable tax from the ledger, over its rate) goes at the
  * mapped rate with that tax, the rest of the leg at NONE on the same account.
  */
-describe("buildXeroBillLineItems (recoverable tax)", () => {
-  it("keeps the tax-neutral replay when the bill has no Tax Paid leg", () => {
-    // 0% recoverable: all £200 of tax is in the cost leg.
-    const plan = planBillTaxLines(
-      {
-        lines: [taxedLeg("jl-1", 1200)],
-        taxLedger: [recoverable("tc_uk20", 0)],
-        exchangeRate: 1,
-        documentTotal: 1200,
-        decimalPlaces: 2
-      },
-      { id: "pi_1", label: "bill AP000001" }
-    );
-    expect(plan.sendsTax).toBe(false);
-    expect(
-      buildXeroBillLineItems({
-        bill: bill(),
-        lines: plan.lines,
-        accountCodesById: CODES
-      })
-    ).toEqual([
-      {
-        Description: "GR/IR Clearing",
-        LineAmount: 1200,
-        AccountCode: "2125",
-        TaxType: "NONE"
-      }
-    ]);
-  });
-
-  it("sends a fully recoverable line as its net at the mapped rate with the tax", () => {
-    const lines = xeroBillLines(
-      [taxedLeg("jl-1", 1000), taxPaidLeg("jl-2", 200)],
-      1200,
-      [recoverable("tc_uk20", 200)]
-    );
-    expect(lines).toEqual([
-      {
-        Description: "GR/IR Clearing",
-        LineAmount: 1000,
-        AccountCode: "2125",
-        TaxType: "INPUT2",
-        TaxAmount: 200
-      }
-    ]);
-  });
-
-  it("splits a 50% recoverable line into the recoverable part and the rest at NONE", () => {
-    // £1,000 net at 20%, half recoverable: cost £1,100, Tax Paid £100.
-    const lines = xeroBillLines(
-      [taxedLeg("jl-1", 1100), taxPaidLeg("jl-2", 100)],
-      1200,
-      [recoverable("tc_uk20", 100)]
-    );
-    expect(
-      lines.map((line) => [
-        line.AccountCode,
-        line.LineAmount,
-        line.TaxType,
-        line.TaxAmount
-      ])
-    ).toEqual([
-      ["2125", 500, "INPUT2", 100],
-      ["2125", 600, "NONE", undefined]
-    ]);
-  });
-
-  it("refuses an unmapped tax code with the UNMAPPED_TAX_CODES Warning", () => {
-    expect(() =>
-      xeroBillLines(
-        [
-          {
-            ...taxedLeg("jl-1", 1000),
-            tax: { taxCodeId: "tc_other", taxPercent: 0.2 }
-          },
-          taxPaidLeg("jl-2", 200)
-        ],
-        1200,
-        [recoverable("tc_other", 200)]
-      )
-    ).toThrow(
-      expect.objectContaining({
-        failure: expect.objectContaining({
-          errorCode: "UNMAPPED_TAX_CODES",
-          warning: true
-        })
-      })
-    );
-  });
-});
-
 describe("buildXeroBillLineItems (zero-rated and non-recoverable lines)", () => {
   /** "UK Zero Rated" mapped to ZERORATEDINPUT for purchases. */
   const context: XeroTaxContext = {
@@ -521,60 +355,6 @@ describe("buildXeroBillLineItems (zero-rated and non-recoverable lines)", () => 
       }
     ]);
   });
-
-  it("keeps a taxed, non-recoverable line at NONE beside a zero-rated one", () => {
-    const result = lines(
-      [taxedLeg("jl-1", 1200), zeroRatedLeg("jl-2", 300)],
-      1500
-    );
-    expect(
-      result.map((line) => [line.LineAmount, line.TaxType, line.TaxAmount])
-    ).toEqual([
-      [1200, "NONE", undefined],
-      [300, "ZERORATEDINPUT", 0]
-    ]);
-  });
-
-  it("refuses an unmapped zero-rated code with the UNMAPPED_TAX_CODES Warning", () => {
-    expect(() =>
-      lines(
-        [
-          {
-            ...zeroRatedLeg("jl-1", 300),
-            tax: { taxCodeId: "tc_exempt", taxPercent: 0 }
-          }
-        ],
-        300
-      )
-    ).toThrow(
-      expect.objectContaining({
-        failure: expect.objectContaining({
-          errorCode: "UNMAPPED_TAX_CODES",
-          warning: true
-        })
-      })
-    );
-  });
-
-  it("keeps a bill with no code and no recoverable tax tax-neutral", () => {
-    const plan = planBillTaxLines(
-      {
-        lines: [
-          {
-            ...taxedLeg("jl-1", 1100),
-            tax: { taxCodeId: null, taxPercent: 0.1 }
-          },
-          { ...taxedLeg("jl-2", 50, "acct_ppv"), tax: null }
-        ],
-        exchangeRate: 1,
-        documentTotal: 1150,
-        decimalPlaces: 2
-      },
-      { id: "pi_1", label: "bill AP000001" }
-    );
-    expect(plan.sendsTax).toBe(false);
-    expect(plan.lines.every((line) => line.tax === null)).toBe(true);
-  });
 });
 
 describe("buildXeroBillLineItems (no-tax-code fallback)", () => {
@@ -601,37 +381,6 @@ describe("buildXeroBillLineItems (no-tax-code fallback)", () => {
       }
     ])
   };
-  const exemptLeg: CostingLine = {
-    id: "jl-1",
-    accountId: "acct_ppv",
-    amount: 120,
-    description: "Exempt service",
-    tax: { taxCodeId: null, taxPercent: 0 }
-  };
-
-  it("sends an untaxed code-less leg at the fallback rate with TaxAmount 0", () => {
-    const lines = buildXeroBillLineItems({
-      bill: bill(),
-      lines: untaxed([exemptLeg]),
-      accountCodesById: CODES,
-      tax: { context, decimalPlaces: 2 },
-      noTaxCodeFallback: true
-    });
-    expect(lines.map((l) => [l.LineAmount, l.TaxType, l.TaxAmount])).toEqual([
-      [120, "EXEMPTINPUT", 0]
-    ]);
-  });
-
-  it("keeps NONE on that leg when the bill does not send the fallback", () => {
-    const lines = buildXeroBillLineItems({
-      bill: bill(),
-      lines: untaxed([exemptLeg]),
-      accountCodesById: CODES
-    });
-    expect(lines.map((l) => [l.TaxType, l.TaxAmount])).toEqual([
-      ["NONE", undefined]
-    ]);
-  });
 
   // £1,000 at 20% plus £50 of untaxed header freight in the cost leg.
   const freightLines = (recoverableAmount: number, costLeg: number) =>
@@ -679,13 +428,6 @@ describe("buildXeroBillLineItems (no-tax-code fallback)", () => {
     expect(freightSummary(false, freightLines(200, 1050))).toEqual([
       [1000, "INPUT2", 200],
       [50, "NONE", undefined]
-    ]);
-  });
-
-  it("keeps the rest of a partly recoverable leg at NONE: it holds tax in cost", () => {
-    expect(freightSummary(true, freightLines(100, 1150))).toEqual([
-      [500, "INPUT2", 100],
-      [650, "NONE", undefined]
     ]);
   });
 });

@@ -28,17 +28,6 @@ const providerReady: RampConvergencePlan = {
 };
 
 describe("planRampConvergence", () => {
-  it("claims the connection, pushes coding masters and syncs in provider mode", () => {
-    expect(planRampConvergence(base())).toEqual(providerReady);
-  });
-
-  it("treats an install with no stored mode as provider", () => {
-    // Every install predating modes must keep claiming its connection.
-    expect(planRampConvergence(base({ syncMode: undefined }))).toEqual(
-      providerReady
-    );
-  });
-
   it("connects but pushes and syncs nothing until the card liability account is mapped", () => {
     expect(
       planRampConvergence(

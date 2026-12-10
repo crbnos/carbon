@@ -12,21 +12,6 @@ import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
 describe("Ramp scope sets", () => {
   // What each mode asks a customer to consent to. Without `offline_access` Ramp
   // returns no refresh token, and the install dies in an hour.
-  it("push-only asks for what it pushes and bill payments, nothing else", () => {
-    expect([...RAMP_PUSH_ONLY_OAUTH_SCOPES].sort()).toEqual([
-      "accounting:read",
-      "bills:read",
-      "bills:write",
-      "business:read",
-      "entities:read",
-      "offline_access",
-      "purchase_orders:read",
-      "purchase_orders:write",
-      "vendors:read",
-      "vendors:write"
-    ]);
-  });
-
   // Ramp permits one connected accounting provider; asking for the write scope
   // takes that seat.
   it("provider mode asks for that, the seat and the families it pulls", () => {

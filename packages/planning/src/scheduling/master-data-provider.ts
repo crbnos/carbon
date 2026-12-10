@@ -93,24 +93,14 @@ export type ActiveWorkCenter = {
   locationId: string | null;
 };
 
+/** What the dispatch order reads of an operation (`sortOperationsByPriority`). */
 export type CrossJobOperation = {
   id: string | null;
-  dueDate: string | null;
   startDate: string | null;
-  priority: number | null;
   deadlineType: Database["public"]["Enums"]["deadlineType"] | null;
   jobPriority: number | null;
   workCenterId: string | null;
-  createdAt: Date | string | null;
   projectedCompletionAt: Date | string | null;
-  setupTime: number | null;
-  setupUnit: Database["public"]["Enums"]["factor"] | null;
-  laborTime: number | null;
-  laborUnit: Database["public"]["Enums"]["factor"] | null;
-  machineTime: number | null;
-  machineUnit: Database["public"]["Enums"]["factor"] | null;
-  operationQuantity: number | null;
-  operationLeadTime: number | null;
   operationType?: Database["public"]["Enums"]["operationType"] | null;
 };
 
@@ -732,22 +722,11 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       .innerJoin("job as j", "j.id", "jo.jobId")
       .select([
         "jo.id",
-        "jo.dueDate",
         "jo.startDate",
-        "jo.priority",
         "j.deadlineType",
         "j.priority as jobPriority",
         "jo.workCenterId",
-        "jo.createdAt",
         "jo.projectedCompletionAt",
-        "jo.setupTime",
-        "jo.setupUnit",
-        "jo.laborTime",
-        "jo.laborUnit",
-        "jo.machineTime",
-        "jo.machineUnit",
-        "jo.operationQuantity",
-        "jo.operationLeadTime",
         "jo.operationType"
       ])
       .where("jo.companyId", "=", this.companyId)
@@ -918,28 +897,11 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
       if (!op) continue;
       run.placedOperations.set(id, {
         id,
-        dueDate:
-          placement.dueDate !== undefined
-            ? (placement.dueDate as string | null)
-            : (op.dueDate as string | null),
         startDate: placement.startDate as string | null,
-        priority:
-          placement.priority !== undefined
-            ? (placement.priority as number)
-            : op.priority,
         deadlineType: job.deadlineType ?? null,
         jobPriority: job.priority ?? null,
         workCenterId: placement.workCenterId as string | null,
-        createdAt: op.createdAt,
         projectedCompletionAt: placement.projectedCompletionAt as string | null,
-        setupTime: op.setupTime,
-        setupUnit: op.setupUnit,
-        laborTime: op.laborTime,
-        laborUnit: op.laborUnit,
-        machineTime: op.machineTime,
-        machineUnit: op.machineUnit,
-        operationQuantity: op.operationQuantity,
-        operationLeadTime: op.operationLeadTime,
         operationType: op.operationType
       });
     }
@@ -1081,23 +1043,20 @@ export class KyselyMasterDataProvider implements MasterDataProvider {
     });
   }
 
-  getAlwaysOnWorkCenterIds(workCenterIds: string[]): Promise<Set<string>> {
-    return this.cached(
-      `alwaysOnWorkCenters:${[...workCenterIds].sort().join(",")}`,
-      async () => {
-        const result = new Set<string>();
-        if (workCenterIds.length === 0) return result;
-        const rows = await this.db
-          .selectFrom("workCenter")
-          .select("id")
-          .where("id", "in", workCenterIds)
-          .where("companyId", "=", this.companyId)
-          .where("alwaysOn", "=", true)
-          .execute();
-        for (const r of rows) result.add(r.id);
-        return result;
-      }
-    );
+  async getAlwaysOnWorkCenterIds(
+    workCenterIds: string[]
+  ): Promise<Set<string>> {
+    // One read for the company: each job of a run asks about another set.
+    const alwaysOn = await this.cached("alwaysOnWorkCenters", async () => {
+      const rows = await this.db
+        .selectFrom("workCenter")
+        .select("id")
+        .where("companyId", "=", this.companyId)
+        .where("alwaysOn", "=", true)
+        .execute();
+      return new Set(rows.map((row) => row.id));
+    });
+    return new Set(workCenterIds.filter((id) => alwaysOn.has(id)));
   }
 
   async getProcessRequirements(

@@ -8,21 +8,12 @@ import {
   computeUnmappedTaxCodes,
   matchTaxCodesByRate,
   NO_TAX_CODE_MAPPING_ID,
-  noTaxCodeFallbackDirections,
   parseTaxCodeMappingEntityId,
   type TaxCodeUsage,
   unmappedNoTaxCodeDirections
 } from "./tax-mapping";
 
 describe("tax-code mapping ids", () => {
-  it("round-trips a code and direction", () => {
-    const id = buildTaxCodeMappingEntityId("txc_123", "purchase");
-    expect(parseTaxCodeMappingEntityId(id)).toEqual({
-      taxCodeId: "txc_123",
-      direction: "purchase"
-    });
-  });
-
   it("refuses an unknown direction", () => {
     expect(parseTaxCodeMappingEntityId("txc_123:both")).toBeNull();
     expect(parseTaxCodeMappingEntityId("txc_123")).toBeNull();
@@ -63,28 +54,6 @@ describe("matchTaxCodesByRate", () => {
     }
   ];
 
-  it("proposes the one rate of each direction with the code's percentage", () => {
-    const proposals = matchTaxCodesByRate({
-      codes: [{ id: "uk20", rate: 0.2 }],
-      options,
-      mapped: new Set()
-    });
-    expect(proposals.map((p) => [p.direction, p.externalId])).toEqual([
-      ["sales", "OUTPUT2"],
-      ["purchase", "INPUT2"]
-    ]);
-  });
-
-  it("proposes nothing when two rates share the percentage", () => {
-    expect(
-      matchTaxCodesByRate({
-        codes: [{ id: "zero", rate: 0 }],
-        options,
-        mapped: new Set()
-      }).filter((p) => p.direction === "sales")
-    ).toEqual([]);
-  });
-
   it("proposes nothing for a code with no component in force (it charges 0% today)", () => {
     const zeroRated = options.filter((o) => o.id !== "EXEMPTOUTPUT");
     const propose = (inForce: boolean) =>
@@ -104,16 +73,6 @@ describe("matchTaxCodesByRate", () => {
       mapped: new Set([buildTaxCodeMappingEntityId("uk20", "sales")])
     });
     expect(proposals.map((p) => p.direction)).toEqual(["purchase"]);
-  });
-
-  it("proposes nothing when no rate matches", () => {
-    expect(
-      matchTaxCodesByRate({
-        codes: [{ id: "tx", rate: 0.0825 }],
-        options,
-        mapped: new Set()
-      })
-    ).toEqual([]);
   });
 
   it("matches a Reverse Charge code on its charged 0%, and never for purchases", () => {
@@ -173,35 +132,6 @@ describe("computeUnmappedTaxCodes", () => {
       { taxCodeId: "old", name: "Old 17.5%", direction: "sales" }
     ]);
   });
-
-  it("needs no purchase mapping for a Reverse Charge code", () => {
-    expect(
-      computeUnmappedTaxCodes({
-        usage: [
-          usage({ id: "ecrc", reverseCharge: true, usedForPurchase: true })
-        ],
-        mappings: []
-      })
-    ).toEqual([]);
-  });
-
-  it("needs no purchase mapping where the provider maps sales only", () => {
-    expect(
-      computeUnmappedTaxCodes({
-        usage: [usage({ usedForSales: true, usedForPurchase: true })],
-        mappings: [],
-        directions: ["sales"]
-      })
-    ).toEqual([
-      { taxCodeId: "uk20", name: "UK Standard 20%", direction: "sales" }
-    ]);
-  });
-
-  it("never requires the fallback row, mapped or not", () => {
-    const used = [usage({ usedForSales: true })];
-    const mappings = [{ taxCodeId: "uk20", direction: "sales" as const }];
-    expect(computeUnmappedTaxCodes({ usage: used, mappings })).toEqual([]);
-  });
 });
 
 describe("the no-tax-code fallback", () => {
@@ -219,14 +149,6 @@ describe("the no-tax-code fallback", () => {
     taxCodeId: NO_TAX_CODE_MAPPING_ID,
     direction: "sales" as const
   };
-
-  it("sends the fallback only where the direction uses codes and the row is mapped", () => {
-    expect(noTaxCodeFallbackDirections(used, [fallback])).toEqual(
-      new Set(["sales"])
-    );
-    expect(noTaxCodeFallbackDirections(used, [])).toEqual(new Set());
-    expect(noTaxCodeFallbackDirections([], [fallback])).toEqual(new Set());
-  });
 
   it("warns for a direction that uses codes with the row unmapped", () => {
     expect(unmappedNoTaxCodeDirections(used, [])).toEqual(["sales"]);

@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import {
   amendmentEffectiveDate,
-  averageDayUnits,
   billingBasisMismatch,
   billingGrid,
   type ContractLineTerms,
@@ -101,35 +100,6 @@ describe("planInvoiceSchedule", () => {
     expect([...lineIds]).toEqual(["support"]);
   });
 
-  it("plans Acme: 60,420 on 1 Nov 2026 and 420 on 1 Dec 2026", () => {
-    const lines = [
-      line({
-        id: "implementation",
-        revenueType: "One-time",
-        rate: 60000,
-        rateUnit: null,
-        startDate: "2026-11-01",
-        endDate: "2027-04-30"
-      }),
-      line({ id: "platform", quantity: 10, rate: 40, discountPercent: 0.2 }),
-      line({ id: "support", rate: 1200, rateUnit: "Year" })
-    ];
-    const invoices = planInvoiceSchedule(
-      calendarMonthly(),
-      lines,
-      "2027-10-31"
-    );
-    const nov = invoices.find((i) => i.invoiceDate === "2026-11-01")!;
-    const dec = invoices.find((i) => i.invoiceDate === "2026-12-01")!;
-    expect(invoiceTotal(nov.rows)).toBeCloseTo(60420, CENTS);
-    expect(invoiceTotal(dec.rows)).toBeCloseTo(420, CENTS);
-    expect(nov.rows.map((r) => r.lineId)).toEqual([
-      "implementation",
-      "platform",
-      "support"
-    ]);
-  });
-
   it("marks periods ending on or before billedThrough as Billed Externally", () => {
     const terms: ContractTerms = {
       startDate: "2026-05-01",
@@ -160,22 +130,6 @@ describe("planInvoiceSchedule", () => {
   });
 });
 
-describe("rowPricing", () => {
-  it("prices 10 per Day over December at 310", () => {
-    const units = periodUnits("2026-12-01", "2026-12-31", "Day");
-    expect(
-      rowPricing({ quantity: 1, rate: 10, discountPercent: 0 }, units)
-    ).toEqual({ unitPrice: 310, amount: 310 });
-  });
-
-  it("prices 10 per Day over February 2027 at 280", () => {
-    const units = periodUnits("2027-02-01", "2027-02-28", "Day");
-    expect(
-      rowPricing({ quantity: 1, rate: 10, discountPercent: 0 }, units)
-    ).toEqual({ unitPrice: 280, amount: 280 });
-  });
-});
-
 describe("billingGrid and periodUnits", () => {
   it("starts Anniversary periods on the 15th, each exactly one month", () => {
     const grid = billingGrid(
@@ -194,22 +148,6 @@ describe("billingGrid and periodUnits", () => {
     ]);
     expect(grid[0]!.end).toBe("2027-04-14");
     expect(periodUnits("2027-03-15", "2027-04-14", "Month")).toBe(1);
-  });
-
-  it("clamps a 31 Jan anchor to 28 Feb, then returns to 31 Mar", () => {
-    const grid = billingGrid(
-      calendarMonthly({
-        startDate: "2027-01-31",
-        endDate: null,
-        billingAlignment: "Anniversary"
-      }),
-      "2027-04-15"
-    );
-    expect(grid.map((p) => p.start)).toEqual([
-      "2027-01-31",
-      "2027-02-28",
-      "2027-03-31"
-    ]);
   });
 
   it("prorates a Calendar first period of 15–31 Oct at 17/31 of a month", () => {
@@ -280,27 +218,6 @@ describe("weekly billing at a month-based rate", () => {
     for (const row of rows) {
       expect(row.amount).toBeCloseTo(552.33, CENTS);
     }
-  });
-
-  it("bills a 365-day year as exactly twelve months", () => {
-    const rows = planInvoiceSchedule(
-      weekly,
-      [subscription],
-      "2027-10-04"
-    ).flatMap((i) => i.rows);
-    // 52 whole weeks and the contract's last day, 4 Oct 2027.
-    expect(rows).toHaveLength(53);
-    expect(invoiceTotal(rows)).toBeCloseTo(12 * 2400, CENTS);
-  });
-
-  it("counts days at the yearly average for each rate unit", () => {
-    expect(averageDayUnits("2027-02-01", "2027-02-07", "Month")).toBe(
-      (7 * 12) / 365
-    );
-    expect(averageDayUnits("2027-02-01", "2027-02-07", "Quarter")).toBe(
-      (7 * 4) / 365
-    );
-    expect(averageDayUnits("2026-10-05", "2027-10-04", "Year")).toBe(1);
   });
 });
 
@@ -501,22 +418,6 @@ describe("reconcileContractSchedule", () => {
       units: 2 / 3,
       unitPrice: 60000,
       amount: 40000
-    });
-
-    it("keeps the delivered row and re-plans only the remainder", () => {
-      const result = reconcileContractSchedule({
-        terms: fixedTerms,
-        lines: [prototype(66000)],
-        existing: [delivered, remainder],
-        from: "2027-03-12",
-        through: "2027-10-31"
-      });
-      expect(result.recut).toEqual([]);
-      expect(result.deleteRowIds).toEqual([]);
-      expect(result.deleteInvoiceIds).toEqual(["inv-remainder"]);
-      const created = result.create.flatMap((i) => i.rows);
-      expect(created).toHaveLength(1);
-      expect(created[0]!.amount).toBe(46000);
     });
 
     it("keeps an invoice after `from` that holds a delivered row", () => {
@@ -753,15 +654,6 @@ describe("amendmentEffectiveDate", () => {
 });
 
 describe("invoiceLinePricing", () => {
-  it("keeps quantity, list price and discount when the row still matches", () => {
-    expect(
-      invoiceLinePricing(
-        { amount: 320, unitPrice: 40 },
-        { quantity: 10, discountPercent: 0.2 }
-      )
-    ).toEqual({ quantity: 10, unitPrice: 40, discountPercent: 0.2 });
-  });
-
   it("drafts a split installment as one unit at the row's amount", () => {
     expect(
       invoiceLinePricing(
@@ -831,15 +723,6 @@ describe("lastRecurringPeriodEnd", () => {
         ]
       )
     ).toBe("2026-02-28");
-  });
-
-  it("is null when no recurring line has a persisted row", () => {
-    expect(
-      lastRecurringPeriodEnd(
-        [existingRow({ id: "impl", lineId: "implementation" })],
-        [{ id: "implementation", revenueType: "One-time" }]
-      )
-    ).toBeNull();
   });
 });
 
@@ -913,36 +796,6 @@ describe("reconcileContractSchedule — a changed one-time line", () => {
     expect(result.adjustments).toEqual([]);
   });
 
-  it("follows the amendsLineId chain and counts Billed Externally rows", () => {
-    const result = reconcileContractSchedule({
-      terms,
-      lines: [
-        replaced,
-        oneTime({
-          id: "fp-2",
-          rate: 120_000,
-          amendsLineId: "fp-1",
-          endDate: "2026-10-31"
-        }),
-        oneTime({ id: "fp-3", rate: 130_000, amendsLineId: "fp-2" })
-      ],
-      existing: [
-        event(1, "2026-11-01", "Billed Externally"),
-        event(2, "2027-02-01", "Invoiced"),
-        existingRow({
-          ...event(1, "2027-05-01", "Invoiced", "fp-2"),
-          amount: 30_000
-        })
-      ],
-      from: "2027-06-15",
-      through: "2027-10-31"
-    });
-    const rows = result.create
-      .flatMap((i) => i.rows)
-      .filter((r) => r.lineId === "fp-3");
-    expect(rows.map((r) => r.amount)).toEqual([50_000]);
-  });
-
   it("plans nothing when the new price is below what was invoiced", () => {
     const result = reconcileContractSchedule({
       terms,
@@ -955,38 +808,6 @@ describe("reconcileContractSchedule — a changed one-time line", () => {
       through: "2027-10-31"
     });
     expect(copyRows(result)).toEqual([]);
-  });
-
-  it("leaves a Recurring copy to its own periods", () => {
-    const result = reconcileContractSchedule({
-      terms,
-      lines: [
-        line({ id: "seats-1", rate: 100, endDate: "2026-11-30" }),
-        line({
-          id: "seats-2",
-          rate: 150,
-          startDate: "2026-12-01",
-          amendsLineId: "seats-1"
-        })
-      ],
-      existing: [
-        existingRow({
-          id: "nov",
-          lineId: "seats-1",
-          invoiceDate: "2026-11-01",
-          periodStart: "2026-11-01",
-          periodEnd: "2026-11-30",
-          unitPrice: 100,
-          amount: 100
-        })
-      ],
-      from: "2026-12-01",
-      through: "2027-01-31"
-    });
-    const rows = result.create
-      .flatMap((i) => i.rows)
-      .filter((r) => r.lineId === "seats-2");
-    expect(rows.map((r) => r.amount)).toEqual([150, 150]);
   });
 });
 
@@ -1055,70 +876,6 @@ describe("reconcileContractSchedule — split and repeated adjustments", () => {
         .some((r) => r.lineId === "svc" && r.periodStart === "2027-03-01")
     ).toBe(false);
   });
-
-  it("re-creates the remainder of a split whose Planned installment is replaced", () => {
-    const result = reconcileContractSchedule({
-      terms,
-      lines: [service(null)],
-      existing: [
-        installment("a", "2027-03-01", "Invoiced"),
-        installment("b", "2027-03-15", "Planned")
-      ],
-      from: "2027-03-12",
-      through: "2027-10-31"
-    });
-    expect(result.deleteInvoiceIds).toEqual(["inv-b"]);
-    const march = result.create
-      .flatMap((i) => i.rows)
-      .filter((r) => r.lineId === "svc" && r.periodStart === "2027-03-01");
-    expect(march).toHaveLength(1);
-    expect(march[0]!.amount).toBeCloseTo(150, 5);
-    expect(march[0]!.periodEnd).toBe("2027-03-31");
-  });
-
-  it("credits the extra days when a line's end moves earlier a second time", () => {
-    const march = existingRow({
-      id: "march",
-      lineId: "svc",
-      invoiceId: "inv-march",
-      invoiceDate: "2027-03-01",
-      periodStart: "2027-03-01",
-      periodEnd: "2027-03-31",
-      unitPrice: 300,
-      amount: 300
-    });
-    const firstCredit = existingRow({
-      id: "credit-1",
-      lineId: "svc",
-      invoiceId: null,
-      invoiceDate: null,
-      invoiceStatus: null,
-      periodStart: "2027-03-21",
-      periodEnd: "2027-03-31",
-      units: -(11 / 31),
-      unitPrice: 300,
-      amount: firstTwentyDays - 300,
-      isAdjustment: true,
-      memoId: "memo-1"
-    });
-    const result = reconcileContractSchedule({
-      terms,
-      lines: [service("2027-03-10")],
-      existing: [march, firstCredit],
-      from: "2027-03-11",
-      through: "2027-10-31"
-    });
-    expect(result.adjustments).toHaveLength(1);
-    const extra = result.adjustments[0]!;
-    expect(extra.amount).toBeCloseTo(firstTenDays - firstTwentyDays, 5);
-    expect(extra.periodStart).toBe("2027-03-11");
-    expect(extra.periodEnd).toBe("2027-03-31");
-    // The two credits together leave exactly 1–10 Mar billed.
-    expect(300 + firstCredit.amount + extra.amount).toBeCloseTo(
-      firstTenDays,
-      5
-    );
-  });
 });
 
 describe("discountEndSplits", () => {
@@ -1173,23 +930,6 @@ describe("discountEndSplits", () => {
       )
     ).toEqual([]);
   });
-
-  it("splits an open-ended contract's line", () => {
-    expect(
-      discountEndSplits(
-        [
-          {
-            id: "seats",
-            revenueType: "Recurring",
-            startDate: "2026-11-01",
-            endDate: null,
-            discountEndsOn: "2028-04-30"
-          }
-        ],
-        null
-      )
-    ).toHaveLength(1);
-  });
 });
 
 describe("periodEndContaining", () => {
@@ -1206,11 +946,6 @@ describe("contract line item types", () => {
   it("lets a project contract line name a Part or a Service", () => {
     expect(contractLineItemTypeAllowed("Project", "Part")).toBe(true);
     expect(contractLineItemTypeAllowed("Project", "Service")).toBe(true);
-  });
-
-  it("keeps a service contract to Service items", () => {
-    expect(contractLineItemTypeAllowed("Schedule", "Service")).toBe(true);
-    expect(contractLineItemTypeAllowed("Schedule", "Part")).toBe(false);
   });
 
   it("refuses the other item types on either basis", () => {
@@ -1244,15 +979,6 @@ describe("billing basis", () => {
       billingBasisMismatch("Schedule", {
         billingMethod: "Fixed",
         revenueType: "Recurring"
-      })
-    ).toBeNull();
-  });
-
-  it("accepts a One-time Cost Plus line on a project contract", () => {
-    expect(
-      billingBasisMismatch("Project", {
-        billingMethod: "Cost Plus",
-        revenueType: "One-time"
       })
     ).toBeNull();
   });

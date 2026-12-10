@@ -62,6 +62,6 @@ A changed response type also needs the apps that mount it: `erp`, `mes`, `starte
 
 ## Design records
 
-- Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
-- Signatures on approvals: `.ai/specs/2026-10-28-approval-signatures.md`
+- Theme colors: `.ai/specs/implemented/2026-11-03-theme-colors.md`
+- Signatures on approvals: `.ai/specs/implemented/2026-10-28-approval-signatures.md`
 - MFA enrollment: `.claude/rules/authentication-system.md` (MFA / TOTP)

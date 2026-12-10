@@ -21514,7 +21514,7 @@ async function readItemName(
 // Journal entry import
 
 // Journal entries from another accounting system, one row per journal line.
-// Spec: .ai/specs/2026-11-14-journal-entry-import.md
+// Spec: .ai/specs/implemented/2026-11-14-journal-entry-import.md
 
 const journalImportLogger = getLogger("erp", "shared", "journal-entry-import");
 

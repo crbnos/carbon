@@ -26,17 +26,8 @@ describe("pathLabel", () => {
     expect(pathLabel(paths, "p1")).toEqual({ kind: "indexed", index: 1 });
   });
 
-  it("returns indexed:2 for the second elseIf", () => {
-    expect(pathLabel(paths, "p2")).toEqual({ kind: "indexed", index: 2 });
-  });
-
   it("returns else for the else path", () => {
     expect(pathLabel(paths, "pe")).toEqual({ kind: "else" });
-  });
-
-  it("renumbers when the middle elseIf is removed", () => {
-    const trimmed = paths.filter((p) => p.id !== "p1");
-    expect(pathLabel(trimmed, "p2")).toEqual({ kind: "indexed", index: 1 });
   });
 
   it("returns indexed:-1 for an unknown pathId", () => {

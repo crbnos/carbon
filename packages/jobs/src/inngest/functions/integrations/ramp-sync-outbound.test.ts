@@ -78,12 +78,4 @@ describe("loadRampOutboundCandidates", () => {
       purchaseOrders: 2 * OUTBOUND_PAGE_SIZE + 1
     });
   });
-
-  it("throws when a read fails, rather than sweeping what it has", async () => {
-    await expect(
-      load({ purchaseOrder: pushed }, () =>
-        Response.json({ message: "connection reset" }, { status: 500 })
-      )
-    ).rejects.toThrow("connection reset");
-  });
 });

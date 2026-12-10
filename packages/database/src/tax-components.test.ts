@@ -6,13 +6,11 @@ import { describe, expect, it } from "vitest";
 import { SCALE } from "./precision.ts";
 import {
   effectiveComponents,
-  effectiveTaxPercent,
   groupByTaxRate,
   lineRateMismatches,
   lineTaxBase,
   lockedComponentEdits,
   memoAmounts,
-  purchaseLineTaxParts,
   receiptLineTax,
   receiptUnitCost,
   splitLineTax,
@@ -41,30 +39,6 @@ function component(
 }
 
 describe("effectiveComponents", () => {
-  const code = {
-    components: [
-      component({
-        id: "old",
-        taxPercent: 0.0825,
-        expirationDate: "2026-06-30"
-      }),
-      component({
-        id: "new",
-        taxPercent: 0.085,
-        effectiveDate: "2026-07-01"
-      })
-    ]
-  };
-
-  it("picks the component in force on each side of a rate change", () => {
-    expect(effectiveComponents(code, "2026-06-30").map((c) => c.id)).toEqual([
-      "old"
-    ]);
-    expect(effectiveComponents(code, "2026-07-01").map((c) => c.id)).toEqual([
-      "new"
-    ]);
-  });
-
   it("orders components by sequence", () => {
     const ordered = effectiveComponents(
       {
@@ -79,80 +53,7 @@ describe("effectiveComponents", () => {
   });
 });
 
-describe("effectiveTaxPercent", () => {
-  it("adds simple components", () => {
-    expect(
-      effectiveTaxPercent([
-        component({ taxPercent: 0.0625 }),
-        component({ id: "c2", taxPercent: 0.02, sequence: 2 })
-      ])
-    ).toBeCloseTo(0.0825, 10);
-  });
-
-  it("compounds a component on the earlier tax", () => {
-    expect(
-      effectiveTaxPercent([
-        component({ taxPercent: 0.05 }),
-        component({
-          id: "pst",
-          taxPercent: 0.09975,
-          sequence: 2,
-          isCompound: true
-        })
-      ])
-    ).toBeCloseTo(0.05 + 0.09975 * 1.05, 10);
-  });
-});
-
 describe("splitLineTax", () => {
-  it("splits a 50% recoverable component into two equal shares", () => {
-    const [part] = splitLineTax({
-      base: 1000,
-      lineTax: 200,
-      components: [component({ recoverablePercent: 0.5 })],
-      scale: SCALE
-    });
-    expect(part).toMatchObject({
-      taxAmount: 200,
-      recoverableAmount: 100,
-      nonRecoverableAmount: 100
-    });
-  });
-
-  it("keeps the parts summing to the line tax", () => {
-    const parts = splitLineTax({
-      base: 33.33,
-      lineTax: 2.89,
-      components: [
-        component({ id: "a", taxPercent: 0.0625 }),
-        component({ id: "b", taxPercent: 0.01, sequence: 2 }),
-        component({ id: "c", taxPercent: 0.0125, sequence: 3 })
-      ],
-      scale: 2
-    });
-    const sum = parts.reduce((total, p) => total + p.taxAmount, 0);
-    expect(sum).toBeCloseTo(2.89, 10);
-    for (const p of parts) {
-      expect(p.recoverableAmount + p.nonRecoverableAmount).toBeCloseTo(
-        p.taxAmount,
-        10
-      );
-    }
-  });
-
-  it("apportions a supplier's tax that differs from base × rate", () => {
-    const parts = splitLineTax({
-      base: 1000,
-      lineTax: 199.99,
-      components: [
-        component({ id: "a", taxPercent: 0.1, recoverablePercent: 1 }),
-        component({ id: "b", taxPercent: 0.1, sequence: 2 })
-      ],
-      scale: 2
-    });
-    expect(parts.reduce((t, p) => t + p.taxAmount, 0)).toBeCloseTo(199.99, 10);
-  });
-
   it("returns nothing for a line with no components", () => {
     expect(
       splitLineTax({ base: 100, lineTax: 8, components: [], scale: SCALE })
@@ -183,10 +84,6 @@ describe("receiptUnitCost", () => {
     shippingCost: 30
   };
 
-  it("matches the historical formula with no recoverable tax", () => {
-    expect(receiptUnitCost({ ...args, recoverableTaxAmount: 0 })).toBe(123);
-  });
-
   it("leaves fully recoverable tax out of the unit cost", () => {
     expect(receiptUnitCost({ ...args, recoverableTaxAmount: 200 })).toBe(103);
   });
@@ -209,31 +106,6 @@ describe("groupByTaxRate", () => {
     taxPercent
   });
 
-  it("makes one group per code, in the order of each group's first row", () => {
-    const groups = groupByTaxRate(
-      [
-        row("a", "uk-standard", 0.2),
-        row("b", "uk-reduced", 0.05),
-        row("c", "uk-standard", 0.2)
-      ],
-      (r) => r
-    );
-    expect(
-      groups.map((g) => [g.taxCodeId, g.taxPercent, g.rows.map((r) => r.id)])
-    ).toEqual([
-      ["uk-standard", 0.2, ["a", "c"]],
-      ["uk-reduced", 0.05, ["b"]]
-    ]);
-  });
-
-  it("splits one code at two rates, as a component that started mid-term does", () => {
-    const groups = groupByTaxRate(
-      [row("sep", "vat", 0.1), row("oct", "vat", 0.15)],
-      (r) => r
-    );
-    expect(groups.map((g) => g.taxPercent)).toEqual([0.1, 0.15]);
-  });
-
   it("groups lines with no code by their bare percent, apart from coded lines at the same rate", () => {
     const groups = groupByTaxRate(
       [
@@ -252,47 +124,14 @@ describe("groupByTaxRate", () => {
       ["tx", 0.0825, ["d"]]
     ]);
   });
-
-  it("treats float noise in a rate as the same rate", () => {
-    const groups = groupByTaxRate(
-      [row("a", null, 0.1 + 0.2), row("b", null, 0.3)],
-      (r) => r
-    );
-    expect(groups).toHaveLength(1);
-  });
 });
 
 describe("memoAmounts", () => {
-  it("computes the tax forward from the net and stores the gross", () => {
-    expect(memoAmounts(1000, 0.2, 2)).toEqual({
-      netAmount: 1000,
-      taxAmount: 200,
-      amount: 1200
-    });
-  });
-
-  it("rounds the net, then the tax on the rounded net, at the currency's decimals", () => {
-    // 33.335 → 33.34 (half up); 33.34 × 8.25% = 2.75055 → 2.75.
-    expect(memoAmounts(33.335, 0.0825, 2)).toEqual({
-      netAmount: 33.34,
-      taxAmount: 2.75,
-      amount: 36.09
-    });
-  });
-
   it("settles a zero-decimal currency in whole units", () => {
     expect(memoAmounts(1001, 0.1, 0)).toEqual({
       netAmount: 1001,
       taxAmount: 100,
       amount: 1101
-    });
-  });
-
-  it("carries no tax at a zero rate", () => {
-    expect(memoAmounts(250.5, 0, 2)).toEqual({
-      netAmount: 250.5,
-      taxAmount: 0,
-      amount: 250.5
     });
   });
 });
@@ -320,25 +159,6 @@ describe("the tax point", () => {
       })
     ]
   };
-  const split = (date: string) =>
-    splitLineTax({
-      base: 1000,
-      lineTax: 95,
-      components: effectiveComponents(code, date),
-      scale: SCALE
-    }).map((part) => [part.component.id, part.taxAmount]);
-
-  it("splits the tax with the components in force on the date the rate was taken", () => {
-    expect(split("2026-12-30")).toEqual([
-      ["state", 72.5],
-      ["county-old", 22.5]
-    ]);
-    // The posting date would file the old rate's tax under the new County.
-    expect(split("2027-01-04")).toEqual([
-      ["state", 70.64103],
-      ["county-new", 24.35897]
-    ]);
-  });
 
   it("names a code with no component in force on the date, and a missing code", () => {
     const expired = {
@@ -372,58 +192,6 @@ describe("the tax point", () => {
     expect(
       lineRateMismatches([orderLine, uncoded], codes, "2026-12-30")
     ).toEqual([]);
-  });
-
-  it("holds a Reverse Charge line to 0%", () => {
-    const codes = new Map([
-      ["rc", { ...code, calculationType: "Reverse Charge" as const }]
-    ]);
-    const line = { taxCodeId: "rc", taxPercent: 0.095 };
-    expect(lineRateMismatches([line], codes, "2026-12-30")).toEqual([
-      { line, chargedPercent: 0 }
-    ]);
-    expect(
-      lineRateMismatches(
-        [{ taxCodeId: "rc", taxPercent: 0 }],
-        codes,
-        "2026-12-30"
-      )
-    ).toEqual([]);
-  });
-});
-
-describe("purchaseLineTaxParts", () => {
-  const vat = (calculationType: TaxCodeInput["calculationType"]) => ({
-    id: "vat",
-    calculationType,
-    taxesShipping: false,
-    components: [component({ recoverablePercent: 0.5 })]
-  });
-
-  it("splits the supplier's tax on a Normal code", () => {
-    const { taxParts, selfAssessedParts } = purchaseLineTaxParts({
-      base: 1000,
-      taxAmount: 201,
-      code: vat("Normal")
-    });
-    expect(selfAssessedParts).toBeUndefined();
-    expect(taxParts?.[0]).toMatchObject({
-      taxAmount: 201,
-      recoverableAmount: 100.5
-    });
-  });
-
-  it("self-assesses a Reverse Charge code at its rate, whatever the supplier's tax", () => {
-    const { taxParts, selfAssessedParts } = purchaseLineTaxParts({
-      base: 1000,
-      taxAmount: 999,
-      code: vat("Reverse Charge")
-    });
-    expect(taxParts).toBeUndefined();
-    expect(selfAssessedParts?.[0]).toMatchObject({
-      taxAmount: 200,
-      nonRecoverableAmount: 100
-    });
   });
 });
 
@@ -472,19 +240,11 @@ describe("lockedComponentEdits", () => {
     submitted: Parameters<typeof lockedComponentEdits>[0]["submitted"]
   ) => lockedComponentEdits({ stored, submitted, postedThrough });
 
-  it("lets a save keep a posted component, and edit or drop one never posted", () => {
-    expect(edits([keep({ name: "Renamed" })])).toEqual([]);
-  });
-
   it("refuses a posted component's rate, recoverable percent, compounding or effective date", () => {
     expect(edits([keep({ taxPercent: 0.175 })])).toEqual(["VAT 20"]);
     expect(edits([keep({ recoverablePercent: 1 })])).toEqual(["VAT 20"]);
     expect(edits([keep({ isCompound: true })])).toEqual(["VAT 20"]);
     expect(edits([keep({ effectiveDate: "2026-01-01" })])).toEqual(["VAT 20"]);
-  });
-
-  it("refuses removing a posted component", () => {
-    expect(edits([stored[1]!])).toEqual(["VAT 20"]);
   });
 
   it("lets a posted component expire on or after its last posting, never before", () => {

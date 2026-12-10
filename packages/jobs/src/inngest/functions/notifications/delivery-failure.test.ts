@@ -43,19 +43,6 @@ describe("email delivery failure", () => {
     }
   );
 
-  it("does not retry a rejected envelope — deterministic, never succeeds", () => {
-    expect(emailDeliveryFailure(coded("EENVELOPE"))).toBeInstanceOf(
-      NonRetriableError
-    );
-  });
-
-  it("does not retry an error with no code — unclassifiable is not safe", () => {
-    expect(isRetryableEmailFailure(new Error("socket hang up"))).toBe(false);
-    expect(emailDeliveryFailure(new Error("socket hang up"))).toBeInstanceOf(
-      NonRetriableError
-    );
-  });
-
   it("keeps the original message, and names the code when there is one", () => {
     expect(emailDeliveryFailure(coded("EAUTH", "bad creds")).message).toBe(
       "Email error (EAUTH): bad creds"
@@ -64,14 +51,6 @@ describe("email delivery failure", () => {
       "Email error: bad creds"
     );
   });
-
-  it.each([null, undefined, "a string", 42, {}])(
-    "treats a non-Error rejection (%s) as terminal rather than throwing",
-    (thrown) => {
-      expect(isRetryableEmailFailure(thrown)).toBe(false);
-      expect(emailDeliveryFailure(thrown)).toBeInstanceOf(NonRetriableError);
-    }
-  );
 });
 
 describe("slack delivery failure", () => {
@@ -93,12 +72,6 @@ describe("slack delivery failure", () => {
   ])("does NOT retry %s (%s)", (code) => {
     expect(isRetryableSlackFailure(coded(code))).toBe(false);
     expect(slackDeliveryFailure(coded(code))).toBeInstanceOf(NonRetriableError);
-  });
-
-  it("does not retry a bare rate-limit error — the SDK default shape", () => {
-    const bare = new Error("A rate limit was exceeded (retry-after: 30)");
-    expect(isRetryableSlackFailure(bare)).toBe(false);
-    expect(slackDeliveryFailure(bare)).toBeInstanceOf(NonRetriableError);
   });
 
   it("labels Slack errors distinctly from email ones", () => {

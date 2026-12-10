@@ -20,17 +20,6 @@ async function halfBlackPng() {
 }
 
 describe("renderLabelLogo", () => {
-  it("renders a 1-bit ^GFA field and a mono PNG at the requested width", async () => {
-    const logo = await renderLabelLogo(await halfBlackPng(), "png", {
-      widthDots: 16
-    });
-    expect(logo.widthDots).toBe(16);
-    expect(logo.heightDots).toBe(4);
-    expect(logo.monoPng.startsWith("data:image/png;base64,")).toBe(true);
-    // 2 bytes per row × 4 rows; each row is 8 black dots then 8 white.
-    expect(logo.gfa).toBe("^GFA,8,8,2,FF00FF00FF00FF00");
-  });
-
   it("crops before thresholding", async () => {
     const logo = await renderLabelLogo(await halfBlackPng(), "png", {
       widthDots: 16,

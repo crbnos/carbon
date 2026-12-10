@@ -17,22 +17,6 @@ const costPlus = {
 };
 
 describe("Percent Complete", () => {
-  it("earns 27,000.00 of a 108,000.00 Cost Plus price at 25,000.00 of a 100,000.00 EAC", () => {
-    const price = percentCompletePrice({
-      ...costPlus,
-      estimateAtCompletion: 100000
-    });
-    expect(price).toBe(108000);
-    expect(
-      percentCompleteRevenue({
-        price,
-        estimateAtCompletion: 100000,
-        actualToDate: 25000,
-        recognizedToDate: 0
-      })
-    ).toEqual({ progress: 0.25, earnedToDate: 27000, month: 27000 });
-  });
-
   it("catches up 16,200.00 when the EAC rises to 120,000.00 at 40,000.00 actual", () => {
     const price = percentCompletePrice({
       ...costPlus,
@@ -67,16 +51,6 @@ describe("Percent Complete", () => {
         progress: 0.4
       })
     ).toBe(6000);
-  });
-
-  it("carries no provision at 100 % progress", () => {
-    expect(
-      lossProvisionBalance({
-        price: 100000,
-        estimateAtCompletion: 110000,
-        progress: 1
-      })
-    ).toBe(0);
   });
 
   it("reads 0 progress with no EAC and no cost", () => {

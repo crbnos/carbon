@@ -2154,6 +2154,18 @@ msgstr "A manual peg reserves an order of the planning group for this project. M
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "A material is a physical item used to make a part that can be used across multiple jobs"
 
+msgid "A material request is created"
+msgstr "A material request is created"
+
+msgid "A material request is deleted"
+msgstr "A material request is deleted"
+
+msgid "A material request's location changes"
+msgstr "A material request's location changes"
+
+msgid "A material request's status changes"
+msgstr "A material request's status changes"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 
@@ -11180,6 +11192,9 @@ msgstr "Delivered"
 msgid "Delivered on"
 msgstr "Delivered on"
 
+msgid "Delivered quantity"
+msgstr "Delivered quantity"
+
 msgid "Deliveries"
 msgstr "Deliveries"
 
@@ -11594,6 +11609,9 @@ msgstr "Dismissed {changed} planning actions"
 
 msgid "Dismissed 1 planning action"
 msgstr "Dismissed 1 planning action"
+
+msgid "Dismissed reason"
+msgstr "Dismissed reason"
 
 msgid "Dispatch"
 msgstr "Dispatch"
@@ -17163,6 +17181,9 @@ msgstr "Job locked"
 msgid "Job make method"
 msgstr "Job make method"
 
+msgid "Job material"
+msgstr "Job material"
+
 msgid "Job material issues"
 msgstr "Job material issues"
 
@@ -18965,6 +18986,9 @@ msgstr "Material Purchases"
 
 msgid "Material Quantity"
 msgstr "Material Quantity"
+
+msgid "Material request"
+msgstr "Material request"
 
 msgid "Material return timing updated"
 msgstr "Material return timing updated"
@@ -23218,6 +23242,9 @@ msgstr "Parent items. (If you click into one of the parent parts below, you'll s
 msgid "Parent Storage Unit"
 msgstr "Parent Storage Unit"
 
+msgid "Parent tracked entity"
+msgstr "Parent tracked entity"
+
 msgid "Pareto by Type"
 msgstr "Pareto by Type"
 
@@ -27100,6 +27127,12 @@ msgstr "Resolve these before completing the NCR: every row must have a non-Pendi
 
 msgid "Resolved"
 msgstr "Resolved"
+
+msgid "Resolved at"
+msgstr "Resolved at"
+
+msgid "Resolved by"
+msgstr "Resolved by"
 
 msgid "Resolved Price"
 msgstr "Resolved Price"

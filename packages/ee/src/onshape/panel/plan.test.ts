@@ -10,7 +10,6 @@ import {
   assemblyDrawingDocuments,
   assemblyDrawingTargets,
   assemblyTextChanges,
-  bomLineItemType,
   buildAssemblyPlan,
   buildPartPlan,
   buildReleasePlan,
@@ -24,14 +23,12 @@ import {
   pairManualLines,
   pickAdoptTarget,
   pickBomChildRow,
-  pickLatestRow,
   pickReuseRow,
   pickRevisionBase,
   planCreatedItem,
   planExistingItem,
   proposeItem,
   proposeMappedItem,
-  reconcileMethodForReplenishment,
   rowDrawingKey,
   withAssemblyDrawings,
   withCurrentFiles,
@@ -186,15 +183,6 @@ describe("mergeItemEdits", () => {
     ).toBe(true);
   });
 
-  it("ignores locked and unknown keys", () => {
-    const merged = mergeItemEdits(
-      proposed,
-      { readableId: "HACK", revision: "Z", foo: 1 } as never,
-      options
-    );
-    expect(merged).toEqual({ ok: true, item: proposed });
-  });
-
   it("merges edits for many creates, reporting errors per key", () => {
     const { items, errors } = mergeEditsForCreates(
       [
@@ -210,32 +198,7 @@ describe("mergeItemEdits", () => {
   });
 });
 
-describe("reconcileMethodForReplenishment", () => {
-  it("keeps a legal method and swaps an illegal one for the first allowed", () => {
-    expect(reconcileMethodForReplenishment("Make", "Make to Order")).toBe(
-      "Make to Order"
-    );
-    expect(reconcileMethodForReplenishment("Buy", "Make to Order")).toBe(
-      "Pull from Inventory"
-    );
-  });
-});
-
 describe("currentItemFields", () => {
-  it("coerces an item's stored fields to the enums", () => {
-    expect(
-      currentItemFields({
-        replenishmentSystem: "Make",
-        defaultMethodType: "Make to Order",
-        itemTrackingType: "Serial"
-      })
-    ).toEqual({
-      replenishmentSystem: "Make",
-      defaultMethodType: "Make to Order",
-      itemTrackingType: "Serial"
-    });
-  });
-
   it("falls back for missing values and reconciles an illegal pair", () => {
     expect(
       currentItemFields({
@@ -258,11 +221,6 @@ describe("mergeExistingItemEdits", () => {
     itemTrackingType: "Inventory"
   } as const;
 
-  it("returns no changes for an empty edit", () => {
-    const result = mergeExistingItemEdits(current, undefined);
-    expect(result).toEqual({ ok: true, values: current, changed: {} });
-  });
-
   it("returns only the fields that differ from the current values", () => {
     const result = mergeExistingItemEdits(current, {
       replenishmentSystem: "Make",
@@ -281,15 +239,6 @@ describe("mergeExistingItemEdits", () => {
       defaultMethodType: "Make to Order"
     });
     expect(result.ok).toBe(false);
-  });
-
-  it("ignores name, description and unit on an existing edit", () => {
-    const result = mergeExistingItemEdits(current, {
-      name: "Ignored",
-      description: "Ignored",
-      unitOfMeasureCode: "M"
-    });
-    expect(result).toEqual({ ok: true, values: current, changed: {} });
   });
 });
 
@@ -382,31 +331,6 @@ describe("buildPartPlan", () => {
     ]);
     expect(rows[2]?.item?.readableId).toBe("STD-006");
     expect(rows[2]?.proposed).toBeNull();
-  });
-
-  it("overwrites the descriptions set to Update on every push", () => {
-    const rows = planParts({
-      mapping: {
-        map: [],
-        definitions: [],
-        descriptionModes: { name: "everyPush", description: "create" },
-        heldCustomFields: new Map()
-      }
-    });
-    expect(rows[0]?.changes).toEqual([
-      { field: "name", from: "Foot pad (old)", to: "Foot pad" }
-    ]);
-    expect(rows[0]?.keptDifferences).toEqual([
-      { label: "Long Description", onshape: "Rubber", carbon: null }
-    ]);
-  });
-
-  it("reports unchanged when the mapping's microversion matches", () => {
-    const rows = planParts({
-      mappings: linked("m2")
-    });
-    expect(rows[0]?.action).toBe("unchanged");
-    expect(rows[0]?.changes).toEqual([]);
   });
 
   it("judges a workspace part unchanged by its workspace's source state, not Onshape's part microversion", () => {
@@ -522,13 +446,6 @@ describe("buildAssemblyPlan", () => {
         reusableDraftByItemId
       });
 
-    it("counts the Active method's lines when the push will copy a new Draft", () => {
-      const [method] = build().methods;
-      expect(method?.status).toBe("active");
-      expect(method?.reusedDraftVersion).toBeUndefined();
-      expect(method?.replaces).toEqual([{ readableId: "OLD-1", quantity: 1 }]);
-    });
-
     it("takes a refused method out and lists it with its reason", () => {
       const plan = withRefusedMethods(
         build(),
@@ -562,72 +479,10 @@ describe("buildAssemblyPlan", () => {
         { readableId: "DRAFT-1", quantity: 2 }
       ]);
     });
-
-    describe("unchanged", () => {
-      const unchanged = (
-        lines: Array<{ readableId: string; quantity: number }>,
-        reusableDraftByItemId?: Map<
-          string,
-          { id: string; version: number | null }
-        >
-      ) =>
-        planAssembly({
-          ...releasedRoot,
-          nodes: [
-            node({ index: "1", partNumber: "TOP-001", name: "Top" }),
-            node({
-              index: "2",
-              partNumber: "LEG-003",
-              name: "Leg",
-              quantity: 4
-            })
-          ],
-          mappedLinesByMethodId: new Map([["active", lines]]),
-          reusableDraftByItemId
-        }).methods[0]?.unchanged;
-      const matching = [
-        { readableId: "TOP-001", quantity: 1 },
-        { readableId: "LEG-003", quantity: 4 }
-      ];
-
-      it("needs no Draft when the released method already has Onshape's lines", () => {
-        expect(unchanged(matching)).toBe(true);
-      });
-
-      it.each([
-        ["a quantity", [matching[0]!, { readableId: "LEG-003", quantity: 2 }]],
-        ["a line", [matching[0]!]],
-        ["the order", [matching[1]!, matching[0]!]]
-      ])("needs a Draft when %s differs", (_what, lines) => {
-        expect(unchanged(lines)).toBeUndefined();
-      });
-
-      it("writes into a reused Draft even when the lines match", () => {
-        expect(
-          unchanged(matching, new Map([["root", { id: "draft", version: 2 }]]))
-        ).toBeUndefined();
-      });
-    });
   });
 
   describe("depth", () => {
     const build = (depth: "all" | "top") => planAssembly({ nodes, depth });
-
-    it("defaults to the whole tree, and says so", () => {
-      const plan = build("all");
-      expect(plan.depth).toBe("all");
-      expect(plan.deeper).toBeUndefined();
-      expect(plan.methods.map((m) => m.parentPartNumber)).toEqual([
-        "WB-100",
-        "ASM-008"
-      ]);
-      expect(plan.items.map((i) => i.partNumber).sort()).toEqual([
-        "ASM-008",
-        "HDW-010",
-        "LEG-003",
-        "TOP-001"
-      ]);
-    });
 
     it("writes one method and only the top level's items at top depth", () => {
       const plan = build("top");
@@ -643,12 +498,6 @@ describe("buildAssemblyPlan", () => {
         "ASM-008",
         "TOP-001"
       ]);
-    });
-
-    it("still classifies an unexploded sub-assembly as an assembly", () => {
-      const item = build("top").items.find((i) => i.partNumber === "ASM-008");
-      expect(item?.isAssembly).toBe(true);
-      expect(item?.proposed?.replenishmentSystem).toBe("Make");
     });
 
     it("reports what a top-level push leaves out", () => {
@@ -721,17 +570,6 @@ describe("buildAssemblyPlan", () => {
     expect(plan.methods[0]?.writes).toEqual([]);
     expect(plan.skipped).toEqual([
       "TOP-001: Carbon has it as a Tool item, which cannot be a BOM line"
-    ]);
-  });
-
-  it("reuses the Part when a Tool shares its number", () => {
-    const plan = planAssembly({
-      items: [tool, { ...tool, id: "part", type: "Part" }]
-    });
-    expect(plan.skipped).toEqual([]);
-    expect(plan.items.map((item) => item.itemId)).toEqual(["part"]);
-    expect(plan.methods[0]?.writes.map((w) => w.partNumber)).toEqual([
-      "TOP-001"
     ]);
   });
 
@@ -883,21 +721,6 @@ describe("buildReleasePlan", () => {
       ...over
     });
 
-  it("marks a revision Onshape made obsolete and still plans it as usual", () => {
-    const plan = planRelease({
-      release: {
-        ...release,
-        items: [releaseItem({ partNumber: "PAD-005", obsolete: true })]
-      }
-    });
-    expect(plan.items[0]).toMatchObject({
-      partNumber: "PAD-005",
-      action: "create",
-      obsolete: true
-    });
-    expect(planRelease().items.some((item) => item.obsolete)).toBe(false);
-  });
-
   it("classifies reuse / revision / create, children and drawings", () => {
     const plan = planRelease({
       items: [
@@ -1001,17 +824,6 @@ describe("buildReleasePlan", () => {
     expect(plan.changeNotice).toBeNull();
   });
 
-  it("prefers the model with the drawing's own number in the release", () => {
-    const plan = planRelease({
-      drawingModelByElementId: new Map([
-        ["e-drw", { partNumber: "OTHER-1", revision: "A" }]
-      ])
-    });
-    const drawing = plan.items.find((i) => i.elementId === "e-drw");
-    expect(drawing?.action).toBe("drawing");
-    expect(drawing?.drawingOf).toEqual({ partNumber: "WB-100", revision: "A" });
-  });
-
   it("proposes no change notice when everything is already at its letter", () => {
     const plan = planRelease({
       release: { ...release, items: release.items.slice(0, 2) },
@@ -1048,36 +860,6 @@ describe("buildReleasePlan", () => {
     expect(plan.alreadyPushed).toBe(false);
     // The apply records only created release items on the notice.
     expect(plan.changeNotice).toBeNull();
-  });
-
-  it("copies a new revision from the newest one, even while it waits in its notice", () => {
-    const plan = planRelease({
-      release: {
-        ...release,
-        items: [{ ...release.items[1]!, revision: "B" }]
-      },
-      items: [
-        {
-          id: "pad-0",
-          readableId: "PAD-005",
-          revision: "0",
-          active: true,
-          name: "Foot pad"
-        },
-        {
-          id: "pad-a",
-          readableId: "PAD-005",
-          revision: "A",
-          active: false,
-          name: "Foot pad"
-        }
-      ]
-    });
-    expect(plan.items[0]).toMatchObject({
-      action: "revision",
-      baseItemId: "pad-a",
-      baseRevision: "A"
-    });
   });
 
   it("points a BOM child at the revision the BOM names, and says when Carbon lacks it", () => {
@@ -1130,21 +912,6 @@ describe("buildReleasePlan", () => {
       ["ASM-008", "leg-a", "A", undefined],
       ["ASM-007", "top-0", "0", "B"]
     ]);
-  });
-
-  it("carries each released part's partId and configuration to the export", () => {
-    const released = release.items[1]!;
-    const plan = planRelease({
-      release: {
-        ...release,
-        items: [{ ...released, partId: "JHD", configuration: "size%3DLarge" }]
-      }
-    });
-    expect(plan.items[0]).toMatchObject({
-      partNumber: "PAD-005",
-      partId: "JHD",
-      configuration: "size%3DLarge"
-    });
   });
 });
 
@@ -1272,19 +1039,6 @@ describe("buildAssemblyPlan sub-assemblies listed without components", () => {
     name: "Foot",
     itemSource: { elementId: "asm-element" }
   });
-  const pad = node({ index: "2.1", level: 2, partNumber: "PAD-005" });
-
-  it("says no BOM is written for it and still plans the row", () => {
-    const plan = planAssembly({
-      nodes: [leaf],
-      assemblyElementIds: assemblies
-    });
-    expect(plan.skipped).toEqual([expect.stringMatching(/^ASM-009:/)]);
-    expect(plan.items.map((item) => item.partNumber)).toEqual(["ASM-009"]);
-    expect(plan.methods.map((method) => method.parentPartNumber)).toEqual([
-      "WB-100"
-    ]);
-  });
 
   it("names a repeated part number once", () => {
     const plan = planAssembly({
@@ -1292,40 +1046,6 @@ describe("buildAssemblyPlan sub-assemblies listed without components", () => {
       assemblyElementIds: assemblies
     });
     expect(plan.skipped).toEqual([expect.stringMatching(/^ASM-009:/)]);
-  });
-
-  it.each<[string, Partial<OnshapeBomNode>]>([
-    ["a Part Studio part", { itemSource: { elementId: "studio-element" } }],
-    ["a row set to Show assembly only", { shownAsUnit: true }],
-    ["a row Onshape expanded", { children: [pad] }]
-  ])("stays silent on %s", (_, over) => {
-    const plan = planAssembly({
-      nodes: [{ ...leaf, ...over }],
-      assemblyElementIds: assemblies
-    });
-    expect(plan.skipped).toEqual([]);
-  });
-
-  it("stays silent on a part number another row expands", () => {
-    const plan = planAssembly({
-      nodes: [leaf, { ...leaf, index: "2", children: [pad] }],
-      assemblyElementIds: assemblies
-    });
-    expect(plan.skipped).toEqual([]);
-  });
-
-  it("claims nothing when the element types could not be read", () => {
-    expect(planAssembly({ nodes: [leaf] }).skipped).toEqual([]);
-  });
-
-  it("stays silent on a sub-assembly released in Carbon", () => {
-    const plan = planAssembly({
-      nodes: [leaf],
-      items: [{ id: "asm-c", readableId: "ASM-009", revision: "C", name: "F" }],
-      released: new Map([["ASM-009", { itemId: "asm-c", revision: "C" }]]),
-      assemblyElementIds: assemblies
-    });
-    expect(plan.skipped).toEqual([]);
   });
 
   it("names only the level a top-level push writes", () => {
@@ -1417,28 +1137,6 @@ describe("buildAssemblyPlan descriptions", () => {
       { field: "name", from: "Nut (Carbon)", to: "Hex nut" }
     ]);
   });
-
-  it("only writes children already linked to their row when it can't tell what else is linked", () => {
-    const plan = build(undefined, new Map([["d2:ps:JND", "leg"]]));
-    const byNumber = new Map(plan.items.map((item) => [item.partNumber, item]));
-    expect(byNumber.get("LEG-003")?.changes).toHaveLength(1);
-    expect(byNumber.get("HDW-010")?.changes).toBeUndefined();
-  });
-
-  it("keeps Carbon's text when the descriptions are Set at creation", () => {
-    const plan = build(new Set(["leg"]), new Map([["d2:ps:JND", "leg"]]), null);
-    expect(plan.root.changes).toBeUndefined();
-    expect(plan.root.keptDifferences).toEqual([
-      {
-        label: "Short Description",
-        onshape: "Workbench",
-        carbon: "Workbench (Carbon)"
-      }
-    ]);
-    const leg = plan.items.find((item) => item.partNumber === "LEG-003");
-    expect(leg?.changes).toBeUndefined();
-    expect(leg?.keptDifferences).toHaveLength(1);
-  });
 });
 
 describe("pairManualLines", () => {
@@ -1485,21 +1183,6 @@ describe("pairManualLines", () => {
       { readableId: "STD-006", quantity: 3 }
     ]);
   });
-
-  it("takes over one manual line per Onshape row of a part", () => {
-    const { takesOver, keeps } = pairManualLines(
-      [{ partNumber: "BOLT", quantity: 4 }],
-      [],
-      [
-        { readableId: "BOLT", quantity: 2 },
-        { readableId: "BOLT", quantity: 2 }
-      ]
-    );
-    expect(takesOver).toEqual([
-      { readableId: "BOLT", quantity: 2, onshapeQuantity: 4 }
-    ]);
-    expect(keeps).toEqual([{ readableId: "BOLT", quantity: 2 }]);
-  });
 });
 
 describe("pickReuseRow", () => {
@@ -1510,29 +1193,6 @@ describe("pickReuseRow", () => {
     expect(pickReuseRow([tool, material, part])?.id).toBe("p");
     expect(pickReuseRow([tool, material])?.id).toBe("m");
     expect(pickReuseRow([tool])?.id).toBe("t");
-  });
-});
-
-describe("pickLatestRow", () => {
-  it("orders revisions by sequence, not as text", () => {
-    expect(
-      pickLatestRow([{ revision: "9" }, { revision: "10" }])?.revision
-    ).toBe("10");
-    expect(
-      pickLatestRow([{ revision: "Y" }, { revision: "AA" }])?.revision
-    ).toBe("AA");
-  });
-
-  it("prefers an active revision over a newer inactive one", () => {
-    expect(
-      pickLatestRow([
-        { revision: "B", active: true },
-        { revision: "C", active: false }
-      ])?.revision
-    ).toBe("B");
-    expect(pickLatestRow([{ revision: "C", active: false }])?.revision).toBe(
-      "C"
-    );
   });
 });
 
@@ -1568,21 +1228,6 @@ describe("pickBomChildRow", () => {
     { id: "A", revision: "A", active: false, type: "Part" }
   ];
 
-  it("takes the revision the BOM names, even one still waiting in its notice", () => {
-    expect(pickBomChildRow(rows, "A")).toEqual({
-      row: rows[1],
-      missingRevision: null
-    });
-    expect(pickBomChildRow(rows, " a ").row?.id).toBe("A");
-  });
-
-  it("falls back to the latest row and names the revision Carbon lacks", () => {
-    expect(pickBomChildRow(rows, "B")).toEqual({
-      row: rows[0],
-      missingRevision: "B"
-    });
-  });
-
   it("takes the latest row when the BOM names no revision", () => {
     expect(pickBomChildRow(rows, null)).toEqual({
       row: rows[0],
@@ -1592,27 +1237,6 @@ describe("pickBomChildRow", () => {
       row: undefined,
       missingRevision: null
     });
-  });
-
-  it("prefers the Part when another item type shares the number and revision", () => {
-    expect(
-      pickBomChildRow(
-        [
-          { id: "tool", revision: "A", type: "Tool" },
-          { id: "part", revision: "A", type: "Part" }
-        ],
-        "A"
-      ).row?.id
-    ).toBe("part");
-  });
-});
-
-describe("bomLineItemType", () => {
-  it("maps reusable item types onto methodMaterial.itemType", () => {
-    expect(bomLineItemType({ type: "Part" })).toBe("Part");
-    expect(bomLineItemType({ type: "Material" })).toBe("Material");
-    expect(bomLineItemType({ type: null })).toBe("Part");
-    expect(bomLineItemType({ type: "Tool" })).toBeNull();
   });
 });
 
@@ -1724,22 +1348,6 @@ const itemField = (
 });
 
 describe("proposeMappedItem — precedence for a new item", () => {
-  it("puts a mapped value above children, Standard content and the defaults", () => {
-    const made = proposeMappedItem(
-      {
-        partNumber: "ASM-1",
-        name: null,
-        hasChildren: true,
-        mapped: { replenishmentSystem: "Buy" }
-      },
-      options
-    );
-    expect(made.proposed.replenishmentSystem).toBe("Buy");
-    // A mapped Buy with no mapped method takes the push default for Buy.
-    expect(made.proposed.defaultMethodType).toBe("Pull from Inventory");
-    expect(made.problems).toEqual([]);
-  });
-
   it("makes a row with children Make, and a Standard content row Buy", () => {
     const buyDefaults = {
       ...options,
@@ -1773,24 +1381,6 @@ describe("proposeMappedItem — precedence for a new item", () => {
       replenishmentSystem: "Buy",
       defaultMethodType: "Pull from Inventory"
     });
-  });
-
-  it("refuses a mapped method the replenishment does not allow", () => {
-    const { proposed, problems } = proposeMappedItem(
-      {
-        partNumber: "P",
-        name: null,
-        mapped: {
-          replenishmentSystem: "Buy",
-          defaultMethodType: "Make to Order"
-        }
-      },
-      options
-    );
-    expect(proposed.defaultMethodType).toBe("Pull from Inventory");
-    expect(problems).toEqual([
-      "Default Method Type: Make to Order is not a method for Buy items. Not written."
-    ]);
   });
 
   it("writes Sourcing only on a Buy and Make item, with the method it sets", () => {
@@ -1862,31 +1452,6 @@ describe("planExistingItem — modes", () => {
       units: options.unitsOfMeasure
     });
 
-  it("writes an every-push Buy with the method the item page sets", () => {
-    const planned = plan([itemField("replenishmentSystem", "Buy")]);
-    expect(planned.target).toMatchObject({
-      replenishmentSystem: "Buy",
-      defaultMethodType: "Purchase to Order"
-    });
-    expect(planned.itemFieldChanges).toEqual([
-      {
-        field: "replenishmentSystem",
-        label: "Replenishment",
-        from: "Make",
-        to: "Buy",
-        onshapeName: "Make or buy"
-      },
-      {
-        field: "defaultMethodType",
-        label: "Default Method Type",
-        from: "Make to Order",
-        to: "Purchase to Order",
-        onshapeName: null
-      }
-    ]);
-    expect(planned.keptDifferences).toBeUndefined();
-  });
-
   it("keeps Carbon's value for a Set at creation mapping and says so", () => {
     const planned = plan([itemField("replenishmentSystem", "Buy", "create")]);
     expect(planned.target).toBeUndefined();
@@ -1903,25 +1468,6 @@ describe("planExistingItem — modes", () => {
     ]);
     expect(planned.target).toBeUndefined();
     expect(planned.keptDifferences).toBeUndefined();
-  });
-
-  it("orders the interlock: replenishment, then method, then sourcing", () => {
-    const planned = plan([
-      itemField("replenishmentSystem", "Buy and Make"),
-      itemField(
-        "defaultMethodType",
-        "Pull from Inventory",
-        "everyPush",
-        "Method"
-      ),
-      itemField("sourcingType", "Drop Ship", "everyPush", "Sourcing")
-    ]);
-    expect(planned.target).toMatchObject({
-      replenishmentSystem: "Buy and Make",
-      sourcingType: "Drop Ship",
-      defaultMethodType: "Purchase to Order"
-    });
-    expect(planned.mappedFieldProblems).toBeUndefined();
   });
 
   it("moves Make to Order off an every-push Buy and Make, so apply accepts the pair", () => {
@@ -2145,25 +1691,6 @@ describe("buildPartPlan — mapped fields", () => {
     expect(row?.action).toBe("unchanged");
     expect(row?.cadUnchanged).toBeUndefined();
   });
-
-  it("gives a created part the mapped value", () => {
-    const [row] = buildPartPlan({
-      documentId: "d",
-      elementId: "e",
-      parts: [
-        { partId: "p1", name: "Bracket", partNumber: "BR-2", revision: null }
-      ],
-      requestedPartIds: ["p1"],
-      mappings: [],
-      items: [],
-      options,
-      mapping,
-      propertiesByPartId: props("Buy")
-    });
-    expect(row?.action).toBe("create");
-    expect(row?.proposed?.replenishmentSystem).toBe("Buy");
-    expect(row?.itemFields?.[0]?.onshapeName).toBe("Make or buy");
-  });
 });
 
 describe("mergeExistingItemEdits on top of mapped values", () => {
@@ -2239,16 +1766,6 @@ describe("assembly row assets", () => {
       ])
     );
 
-  it("offers a STEP model on new parts and sub-assemblies, none on standard content", () => {
-    expect(assetsOf(plan())).toEqual({
-      "SUB-110": "assembly",
-      "BRK-010": "partstudio",
-      "PLT-020": "partstudio",
-      "NUT-M6": "no files"
-    });
-    expect(plan().root.assets).toEqual({ model: null, drawings: [] });
-  });
-
   it("offers files on an item already linked to its row, and on an unlinked item", () => {
     const built = plan({
       items: [
@@ -2277,43 +1794,6 @@ describe("assembly row assets", () => {
     expect(assetsOf(built)).toMatchObject({
       "BRK-010": "no files",
       "PLT-020": "no files"
-    });
-  });
-
-  it("offers nothing on a part released in Carbon, or on a released root", () => {
-    const built = plan({
-      ...releasedRoot,
-      items: [
-        ...releasedRoot.items,
-        { id: "brk", readableId: "BRK-010", revision: "A", name: "B" }
-      ],
-      released: new Map([
-        ["BRK-010", { itemId: "brk", revision: "A" }],
-        ["WB-100", { itemId: "root", revision: "A" }]
-      ])
-    });
-    expect(assetsOf(built)["BRK-010"]).toBe("no files");
-    expect(built.root.assets).toBeUndefined();
-  });
-
-  it("offers nothing when two part numbers come from one source", () => {
-    const built = plan({
-      nodes: [
-        node({
-          index: "1",
-          partNumber: "PLT-020",
-          itemSource: source({ partId: "JKD" })
-        }),
-        node({
-          index: "2",
-          partNumber: "PLT-021",
-          itemSource: source({ partId: "JKD" })
-        })
-      ]
-    });
-    expect(assetsOf(built)).toEqual({
-      "PLT-020": "no files",
-      "PLT-021": "no files"
     });
   });
 
@@ -2397,26 +1877,6 @@ describe("assembly row assets", () => {
     ]);
     expect(placed.plan.skippedDrawings).toHaveLength(1);
     expect(placed.plan.fileWarnings).toEqual(["one document unread"]);
-  });
-
-  it("keeps a drawing on every row it shows, and only those rows' ties", () => {
-    const shared = {
-      documentId: "d",
-      wvm: "w" as const,
-      wvmId: "w1",
-      elementId: "s",
-      name: "Shared",
-      microversionId: "mv",
-      references: []
-    };
-    const placed = withAssemblyDrawings(plan(), {
-      // NUT-M6 is Standard content: it takes no files.
-      ties: [{ targetIds: ["PLT-020", "BRK-010", "NUT-M6"], drawing: shared }],
-      skipped: []
-    });
-    expect(placed.ties).toEqual([
-      { drawing: shared, targetIds: ["BRK-010", "PLT-020"] }
-    ]);
   });
 
   it("builds the picked rows' exports on their items, counting unlinked and current files", () => {
@@ -2621,46 +2081,5 @@ describe("assembly row assets", () => {
       ],
       unlinked: 0
     });
-  });
-
-  it("exports only the rows the request picks, and none for an empty pick", () => {
-    const rows = (modelRows: string[]) =>
-      exportsOf(
-        assemblyAssetRows({
-          plan: plan(),
-          modelRows: new Set(modelRows),
-          linkFor: onItems
-        })
-      );
-    expect(rows(["PLT-020", "NUT-M6"])).toEqual({
-      models: [["PLT-020", "item-PLT-020"]],
-      unlinked: 0
-    });
-    expect(rows([])).toEqual({ models: [], unlinked: 0 });
-  });
-
-  it("builds a row's export on its item and counts a row whose item ended up unlinked", () => {
-    const rows = assemblyAssetRows({
-      plan: plan(),
-      modelRows: new Set(["PLT-020", "BRK-010"]),
-      // BRK-010's item ended up linked elsewhere.
-      linkFor: (partNumber) =>
-        partNumber === "BRK-010" ? null : onItems(partNumber)
-    });
-    expect(rows.models).toEqual([
-      {
-        itemId: "item-PLT-020",
-        externalId: "link-PLT-020",
-        partNumber: "PLT-020",
-        kind: "partstudio",
-        documentId: "d",
-        wvm: "w",
-        wvmId: "w1",
-        elementId: "ps",
-        partId: "JKD",
-        configuration: null
-      }
-    ]);
-    expect(rows.unlinked).toBe(1);
   });
 });

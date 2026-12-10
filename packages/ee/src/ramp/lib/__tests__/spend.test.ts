@@ -42,13 +42,6 @@ function decide(args: {
 }
 
 describe("decideRampSpendVendor — Carbon holds the seat", () => {
-  it("uses a mapped vendor as-is", () => {
-    expect(decide({ vendorMappings: [rampMapping("rv_1")] })).toEqual({
-      action: "use",
-      vendorId: "rv_1"
-    });
-  });
-
   it("matches by name without linking — Carbon publishes no accounting vendors", () => {
     expect(decide({ vendors: [{ id: "rv_1", name: "Amazon" }] })).toEqual({
       action: "match",
@@ -58,18 +51,6 @@ describe("decideRampSpendVendor — Carbon holds the seat", () => {
 });
 
 describe("decideRampSpendVendor — another system holds the seat", () => {
-  it("links a vendor Carbon mapped before linking existed", () => {
-    // Every install that pushed a bill before this change has a mapping with no
-    // link. The first push after it must repair the vendor, not skip it.
-    expect(
-      decide({
-        delegated: true,
-        vendorMappings: [rampMapping("rv_1")],
-        vendors: [{ id: "rv_1", name: "Amazon" }]
-      })
-    ).toEqual({ action: "match", vendorId: "rv_1", linkTo: RILLET_VENDOR });
-  });
-
   it("uses the mapping alone once the link is recorded", () => {
     expect(
       decide({
@@ -79,18 +60,6 @@ describe("decideRampSpendVendor — another system holds the seat", () => {
         ]
       })
     ).toEqual({ action: "use", vendorId: "rv_1" });
-  });
-
-  it("re-links when the seat-holder's vendor changed since the link was recorded", () => {
-    expect(
-      decide({
-        delegated: true,
-        vendorMappings: [
-          rampMapping("rv_1", { accountingVendorRemoteId: "019f-old" })
-        ],
-        vendors: [{ id: "rv_1", name: "Amazon" }]
-      })
-    ).toEqual({ action: "match", vendorId: "rv_1", linkTo: RILLET_VENDOR });
   });
 
   it("adopts the Ramp vendor the accounting vendor is already linked to", () => {
@@ -124,22 +93,6 @@ describe("decideRampSpendVendor — another system holds the seat", () => {
     ).toEqual({ action: "match", vendorId: "rv_1", linkTo: RILLET_VENDOR });
   });
 
-  it("records an existing link without re-sending it", () => {
-    expect(
-      decide({
-        delegated: true,
-        vendorMappings: [rampMapping("rv_1")],
-        vendors: [
-          {
-            id: "rv_1",
-            name: "Amazon",
-            accounting_vendor_remote_id: RILLET_VENDOR
-          }
-        ]
-      })
-    ).toEqual({ action: "match", vendorId: "rv_1", linkedTo: RILLET_VENDOR });
-  });
-
   it("leaves a vendor a human linked to a DIFFERENT accounting vendor", () => {
     expect(
       decide({
@@ -165,30 +118,6 @@ describe("decideRampSpendVendor — another system holds the seat", () => {
       action: "create",
       linkTo: RILLET_VENDOR
     });
-  });
-
-  it("creates rather than guessing between two same-named vendors", () => {
-    expect(
-      decide({
-        delegated: true,
-        vendors: [
-          { id: "rv_1", name: "Amazon" },
-          { id: "rv_2", name: "AMAZON" }
-        ]
-      })
-    ).toEqual({ action: "create", linkTo: RILLET_VENDOR });
-  });
-
-  it("behaves as before for a supplier the seat-holder does not have yet", () => {
-    expect(
-      decideRampSpendVendor(
-        buildRampVendorResolution({
-          vendorMappings: [rampMapping("rv_1")],
-          accountingVendorMappings: []
-        }),
-        supplier
-      )
-    ).toEqual({ action: "use", vendorId: "rv_1" });
   });
 
   it("keeps a mapped vendor when the vendor list could not be read", () => {

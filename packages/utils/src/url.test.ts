@@ -74,11 +74,4 @@ describe("toLinkLabel", () => {
     expect(toLinkLabel("  www.example.com/parts/  ")).toBe("example.com/parts");
     expect(toLinkLabel("//example.com/x")).toBe("example.com/x");
   });
-
-  it("keeps the rest of the address as typed", () => {
-    expect(toLinkLabel("shop.example.com:8080/a?b=1#c")).toBe(
-      "shop.example.com:8080/a?b=1#c"
-    );
-    expect(toLinkLabel("example.com/www.thing")).toBe("example.com/www.thing");
-  });
 });

@@ -60,7 +60,6 @@
     "!apps/**/docs/*.md",
     "!packages/**/docs/*.md",
     "!.claude/skills/**/*.md",
-    "!.ai/README.md",
     "!.ai/docs/**/*.md",
     "/.vscode/",
     "docs/lib/*.generated.ts",

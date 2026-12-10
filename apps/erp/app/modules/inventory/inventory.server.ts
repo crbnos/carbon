@@ -12,6 +12,7 @@ import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
 import { anyOf, type PageId, writersOf } from "@carbon/database/access";
 import {
+  materialRequestStatus,
   pickingListStatus,
   receiptStatus,
   shipmentStatus,
@@ -30,7 +31,7 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import { runLocationSchedule } from "@carbon/planning";
+import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
@@ -4296,6 +4297,100 @@ export const resolveMaterialRequest = defineServiceFn({
 });
 
 /**
+ * List material requests: what the line asked for, and what became of it.
+ *
+ * @remarks
+ * One row per request, of every status, newest first. A row names who asked
+ * and when; the item, quantity and unit, or the note of a request for
+ * something not on file; the job, the part it builds, the operation, work
+ * center and location; and how it ended: delivered quantity, who resolved it,
+ * the dismissal reason, and the minutes from request to resolve. `onBom` is
+ * false for an item the job's bill of materials does not list: a part the
+ * line needs that the BOM may be missing. A request with no item (a note
+ * only) has no `onBom`. Filter and sort on any returned field, such as
+ * `createdAt`, `status`, `jobItemId` or `onBom`.
+ *
+ * @param search - Words to match in the item, the note, the job or the part it builds.
+ *
+ * @mcp
+ */
+export const getMaterialRequests = defineServiceFn({
+  input: z.looseObject({
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0),
+    search: z.string().nullable().optional()
+  }),
+  permission: { "inventory.pickingLists": "View" },
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getMaterialRequests(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        payload(ctx, input).build() as never
+      )
+    );
+  }
+});
+
+/**
+ * Count material requests by the part being built and the item asked for.
+ *
+ * @remarks
+ * Groups the requests raised in a date range by the part the job builds and
+ * the item requested, most requested first. Each row gives the request
+ * count, the total quantity requested and delivered, how many jobs asked,
+ * when it was last asked for, and `offBomCount`: the requests for an item the
+ * job's bill of materials does not list. A part asked for again and again
+ * off the BOM is one the BOM may need. Requests for something not on file
+ * (a note only) group into a row with no item for their part. Quantities are
+ * in the item's unit of measure.
+ *
+ * @param from - The first day, `YYYY-MM-DD`, in the company's time zone.
+ * @param to - The last day, `YYYY-MM-DD`, in the company's time zone; included.
+ * @param locationId - Only requests raised at this location.
+ * @param statuses - Only requests in these statuses. Leave out to count every request; leave out `Dismissed` and `Cancelled` to drop ones raised by mistake.
+ *
+ * @mcp
+ */
+export const getMaterialRequestSummary = defineServiceFn({
+  input: z.object({
+    from: z.iso.date("Use a real date in YYYY-MM-DD form"),
+    to: z.iso.date("Use a real date in YYYY-MM-DD form"),
+    locationId: z.string().min(1).optional(),
+    statuses: z.array(z.enum(materialRequestStatus.states)).min(1).optional(),
+    limit: z
+      .number()
+      .int()
+      .positive()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().min(0).default(0)
+  }),
+  permission: { "inventory.pickingLists": "View" },
+  async run(ctx, input) {
+    if (parseDate(input.from).compare(parseDate(input.to)) > 0) {
+      return ctx.error(
+        "validation",
+        "The range must start on or before its end"
+      );
+    }
+    return paged(
+      ctx,
+      await service.getMaterialRequestSummary(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input
+      )
+    );
+  }
+});
+
+/**
  * Update a Draft picking list's details.
  *
  * @remarks
@@ -4673,7 +4768,7 @@ export const scanKanban = defineServiceFn({
           : await getCompanyTimeZone(client, companyId)
       );
       const dueDate = startDate
-        .add({ days: manufacturing.data?.leadTime ?? 7 })
+        .add({ days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS })
         .toString();
 
       const createdJob = await insertJob(

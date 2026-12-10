@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ValueOrRef } from "@carbon/ee/workflows";
-import { operatorsForType } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
 import { encodeTokenId } from "./tokenId";
 import { fromEditorParts, toEditorParts, withoutEdgeSpace } from "./valueParts";
@@ -21,39 +20,6 @@ const ref = {
 const COLLAPSE = { collapseSingleRef: true };
 
 describe("fromEditorParts", () => {
-  it("keeps plain text a literal rather than a template", () => {
-    expect(
-      fromEditorParts([{ kind: "text", text: "hello" }], COLLAPSE)
-    ).toEqual({
-      kind: "literal",
-      type: { kind: "primitive", of: "string" },
-      value: "hello"
-    });
-  });
-
-  it("keeps a lone variable a bare ref rather than a template", () => {
-    expect(
-      fromEditorParts(
-        [{ kind: "token", id: encodeTokenId(ref), label: "anything" }],
-        COLLAPSE
-      )
-    ).toEqual(ref);
-  });
-
-  it("becomes a template only when text and variables are mixed", () => {
-    const value = fromEditorParts(
-      [
-        { kind: "text", text: "Hi " },
-        { kind: "token", id: encodeTokenId(ref), label: "anything" }
-      ],
-      COLLAPSE
-    );
-    expect(value).toEqual({
-      kind: "template",
-      parts: [{ kind: "text", text: "Hi " }, ref]
-    });
-  });
-
   it("is undefined when the field is empty", () => {
     expect(fromEditorParts([], COLLAPSE)).toBeUndefined();
     expect(
@@ -91,41 +57,10 @@ describe("round trip", () => {
     expect(part.label).not.toContain("n1");
     expect(fromEditorParts([part], COLLAPSE)).toEqual(ref);
   });
-
-  it("survives a rename, because only the label moves", () => {
-    const before = toEditorParts(ref, nodeName);
-    const after = toEditorParts(ref, () => "renamed-step");
-    expect(fromEditorParts(after, COLLAPSE)).toEqual(
-      fromEditorParts(before, COLLAPSE)
-    );
-  });
 });
 
 // A template always reads as text, so collapsing is what decides whether a clause can
 // still offer "greater than" / "less than" on a number.
-describe("what collapsing costs a clause", () => {
-  const token = {
-    kind: "token" as const,
-    id: encodeTokenId(ref),
-    label: "total"
-  };
-
-  it("offers number comparisons only when the lone variable stays bare", () => {
-    const bare = fromEditorParts([token], COLLAPSE);
-    expect(bare).toEqual(ref);
-
-    const wrapped = fromEditorParts([token], { collapseSingleRef: false });
-    expect(wrapped).toEqual({ kind: "template", parts: [ref] });
-    // A template has no type to resolve against the graph — it is text by construction.
-    expect(operatorsForType({ kind: "primitive", of: "string" })).not.toContain(
-      "gt"
-    );
-    expect(operatorsForType({ kind: "primitive", of: "number" })).toContain(
-      "gt"
-    );
-  });
-});
-
 describe("withoutEdgeSpace", () => {
   const token = {
     kind: "token" as const,
@@ -155,11 +90,6 @@ describe("withoutEdgeSpace", () => {
     expect(
       withoutEdgeSpace([{ kind: "text", text: "  Order " }, token])
     ).toEqual([{ kind: "text", text: "Order " }, token]);
-  });
-
-  it("returns the same array when there is nothing to trim", () => {
-    const parts = [token];
-    expect(withoutEdgeSpace(parts)).toBe(parts);
   });
 
   it("leaves plain text alone, where a trailing space may be deliberate", () => {

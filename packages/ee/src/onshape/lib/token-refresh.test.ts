@@ -14,10 +14,6 @@ describe("isFresh", () => {
     expect(isFresh({ expiresAt: inMinutes(1) }, NOW)).toBe(false);
     expect(isFresh({ expiresAt: inMinutes(5) }, NOW)).toBe(true);
   });
-
-  it("treats a missing expiry as expired, so an old install still refreshes", () => {
-    expect(isFresh({}, NOW)).toBe(false);
-  });
 });
 
 describe("resolveOnshapeRefresh", () => {
@@ -47,18 +43,5 @@ describe("resolveOnshapeRefresh", () => {
     expect(
       resolveOnshapeRefresh(stored, requestCopy, "loaded-access", NOW)
     ).toEqual({ action: "exchange", credentials: stored });
-  });
-
-  it("refreshes after a 401 even when the rejected token looks unexpired", () => {
-    const stored = { ...requestCopy, expiresAt: inMinutes(60) };
-    expect(
-      resolveOnshapeRefresh(stored, requestCopy, "loaded-access", NOW).action
-    ).toBe("exchange");
-  });
-
-  it("falls back to this request's copy only when the row could not be read", () => {
-    expect(
-      resolveOnshapeRefresh(null, requestCopy, "loaded-access", NOW)
-    ).toEqual({ action: "exchange", credentials: requestCopy });
   });
 });

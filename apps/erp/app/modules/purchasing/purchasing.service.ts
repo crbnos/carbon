@@ -7846,7 +7846,7 @@ export async function createSupplierInteractionLineDocumentUploadUrl(
 }
 
 // ----------------------------------------------------------------------
-// Leases (lessee, ASC 842; spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// Leases (lessee, ASC 842; spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // Lifecycle changes — activate, modify, terminate, purchase, cancel — go
 // through the `post-lease` server function; invoices are drafted by
 // `create-lease-invoices`. These are the plain reads and the Draft writes.
@@ -13714,7 +13714,7 @@ export async function purchase(
 }
 /**
  * Payload contract and pure blockers for `post-lease` (a lessee lease, spec
- * `.ai/specs/2026-10-11-lessee-leases.md`). No I/O, so the server function's
+ * `.ai/specs/implemented/2026-10-11-lessee-leases.md`). No I/O, so the server function's
  * decisions can be pinned without a database.
  */
 
@@ -13834,7 +13834,7 @@ export function activateBlocker(args: {
   }
   return null;
 }
-// The lifecycle of a lessee lease (spec `.ai/specs/2026-10-11-lessee-leases.md`).
+// The lifecycle of a lessee lease (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
 // A lease holds one or more assets (`leaseLine`); each asset is a separate
 // lease component (ASC 842-10-15-28) with its own classification,
 // measurement, payment rows and schedule. Each action is ONE transaction that

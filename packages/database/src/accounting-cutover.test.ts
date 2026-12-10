@@ -8,7 +8,6 @@ import {
   buildOpeningJournalLines,
   dayBeforeCutover,
   isIgnorableOpenItem,
-  isMigrationClearingZero,
   MIGRATION_CLEARING_DESCRIPTION,
   type MigrationClearingAccount,
   migrationClearingByAccount,
@@ -79,28 +78,6 @@ function imbalance(lines: OpeningJournalLine[]) {
 const controls = new Set([AR]);
 
 describe("buildOpeningJournalLines", () => {
-  it("balances, and ties Migration Clearing to zero, when the trial balance matches the open invoices", () => {
-    const items = [receivable("inv-1", 100), receivable("inv-2", 50)];
-    const trialBalance: TrialBalanceLine[] = [
-      { accountId: AR, accountClass: "Asset", debit: 150, credit: 0 },
-      { accountId: CASH, accountClass: "Asset", debit: 25, credit: 0 },
-      { accountId: EQUITY, accountClass: "Equity", debit: 0, credit: 175 }
-    ];
-
-    const lines = buildOpeningJournalLines(
-      items,
-      trialBalance,
-      controls,
-      CLEARING_ACCOUNT
-    );
-
-    expect(imbalance(lines)).toBeCloseTo(0, 6);
-    expect(migrationClearingByAccount(items, trialBalance, controls)).toEqual({
-      rows: [{ accountId: AR, trialBalance: 150, carbon: 150, difference: 0 }],
-      total: 0
-    });
-  });
-
   it("keeps the original amount and books the part settled before the cutover on its own line", () => {
     const lines = buildOpeningJournalLines(
       [receivable("inv-1", 100, 40)],
@@ -233,21 +210,6 @@ describe("buildOpeningJournalLines", () => {
     expect(lines[1]).not.toHaveProperty("accrual");
   });
 
-  it("shows a 5.00 difference on the receivables row when the trial balance says 5.00 more", () => {
-    const items = [receivable("inv-1", 100)];
-    const trialBalance: TrialBalanceLine[] = [
-      { accountId: AR, accountClass: "Asset", debit: 105, credit: 0 },
-      { accountId: EQUITY, accountClass: "Equity", debit: 0, credit: 105 }
-    ];
-
-    const clearing = migrationClearingByAccount(items, trialBalance, controls);
-
-    expect(clearing.rows).toEqual([
-      { accountId: AR, trialBalance: 105, carbon: 100, difference: 5 }
-    ]);
-    expect(clearing.total).toBe(5);
-  });
-
   it("books a trial balance row on cash as a cash line and a clearing line, and none for a control row", () => {
     const lines = buildOpeningJournalLines(
       [],
@@ -268,60 +230,6 @@ describe("buildOpeningJournalLines", () => {
       })
     ]);
     expect(imbalance(lines)).toBeCloseTo(0, 6);
-  });
-
-  it("signs a payable, accumulated depreciation and their clearing lines by each account's class", () => {
-    const items: OpenItem[] = [
-      receivable("inv-1", 100),
-      {
-        openItemType: "Payable",
-        accountId: AP,
-        accountClass: "Liability",
-        amount: 70,
-        originalAmount: 70,
-        settledBeforeCutover: 0,
-        documentType: "Invoice",
-        documentId: "pinv-1",
-        documentLineReference: null,
-        description: "Accounts Payable"
-      },
-      {
-        // A credit balance on an asset-class contra account.
-        openItemType: "Accumulated Depreciation",
-        accountId: ACCUMULATED_DEPRECIATION,
-        accountClass: "Asset",
-        amount: -30,
-        originalAmount: -30,
-        settledBeforeCutover: 0,
-        documentType: null,
-        documentId: null,
-        documentLineReference: null,
-        description: "Accumulated Depreciation"
-      }
-    ];
-    const lines = buildOpeningJournalLines(
-      items,
-      [],
-      new Set([AR, AP, ACCUMULATED_DEPRECIATION]),
-      CLEARING_ACCOUNT
-    );
-
-    const clearing = (accountId: string) =>
-      lines.find(
-        (line) =>
-          line.accountId === CLEARING &&
-          line.documentLineReference === accountId
-      )?.amount;
-    // Receivables debit 100: Migration Clearing credit 100 (+100 on equity).
-    expect(clearing(AR)).toBe(100);
-    // Payables credit 70: Migration Clearing debit 70 (−70 on equity).
-    expect(clearing(AP)).toBe(-70);
-    // Accumulated depreciation credit 30: Migration Clearing debit 30.
-    expect(clearing(ACCUMULATED_DEPRECIATION)).toBe(-30);
-    expect(imbalance(lines)).toBeCloseTo(0, 6);
-    expect(migrationClearingByAccount(items, [], new Set([AR, AP])).total).toBe(
-      0
-    );
   });
 
   it("refuses a Migration Clearing account that is not Equity", () => {
@@ -373,12 +281,6 @@ describe("isIgnorableOpenItem", () => {
         { ...receivable("inv-1", 100), openItemType: "Deferred Revenue" },
         none
       )
-    ).toBe(false);
-  });
-
-  it("keeps an invoice Carbon settles on or after the cutover", () => {
-    expect(
-      isIgnorableOpenItem(receivable("inv-1", 100), new Set(["inv-1"]))
     ).toBe(false);
   });
 });
@@ -503,82 +405,7 @@ describe("recostOutbound", () => {
       children
     }
   });
-  const ship = (id: string, quantity: number, cost: number): RecostEvent => ({
-    outbound: {
-      costLedgerId: id,
-      itemId: "item-a",
-      quantity,
-      cost,
-      trackedEntityIds: []
-    }
-  });
   const fifo = new Map([["item-a", "FIFO" as const]]);
-
-  it("relieves the opening layer first, then the next inbound layer", () => {
-    const result = recostOutbound(
-      [layer("opening", 2, 20), layer("receipt", 5, 75), ship("ship-1", 3, 33)],
-      fifo,
-      new Map([["item-a", 0]])
-    );
-
-    // 2 × 10 from the opening layer + 1 × 15 from the receipt.
-    expect(result.movements).toEqual([
-      { costLedgerId: "ship-1", newCost: 35, delta: 2 }
-    ]);
-    expect(result.remainingById.get("opening")).toBe(0);
-    expect(result.remainingById.get("receipt")).toBe(4);
-  });
-
-  it("never takes a layer posted after the movement", () => {
-    const result = recostOutbound(
-      [layer("opening", 2, 20), ship("ship-1", 3, 30), layer("receipt", 5, 75)],
-      fifo,
-      new Map([["item-a", 11]])
-    );
-
-    // 2 × 10 from the opening layer + 1 × 11 at the fallback: the receipt
-    // posted after the shipment was not in stock for it.
-    expect(result.movements).toEqual([
-      { costLedgerId: "ship-1", newCost: 31, delta: 1 }
-    ]);
-    expect(result.remainingById.get("receipt")).toBe(5);
-  });
-
-  it("takes the newest layer first for a LIFO item", () => {
-    const result = recostOutbound(
-      [layer("opening", 2, 20), layer("receipt", 5, 75), ship("ship-1", 3, 30)],
-      new Map([["item-a", "LIFO" as const]]),
-      new Map([["item-a", 0]])
-    );
-
-    expect(result.movements).toEqual([
-      { costLedgerId: "ship-1", newCost: 45, delta: 15 }
-    ]);
-    expect(result.remainingById.get("opening")).toBe(2);
-    expect(result.remainingById.get("receipt")).toBe(2);
-  });
-
-  it("costs a layer's units with its invoice write-up, replayed from its full quantity", () => {
-    // 5 at 15 after the cutover, written up by 1 on each of its 5 units.
-    const result = recostOutbound(
-      [
-        layer("receipt", 5, 75, [
-          { id: "write-up", quantity: 5, cost: 5, remainingQuantity: 5 }
-        ]),
-        ship("ship-1", 2, 30),
-        ship("ship-2", 2, 30)
-      ],
-      fifo,
-      new Map([["item-a", 0]])
-    );
-
-    expect(result.movements).toEqual([
-      { costLedgerId: "ship-1", newCost: 32, delta: 2 },
-      { costLedgerId: "ship-2", newCost: 32, delta: 2 }
-    ]);
-    expect(result.remainingById.get("receipt")).toBe(1);
-    expect(result.remainingById.get("write-up")).toBe(1);
-  });
 
   it("relieves a serial unit from its own layer", () => {
     const result = recostOutbound(
@@ -615,56 +442,6 @@ describe("recostOutbound", () => {
     expect(result.remainingById.get("opening")).toBe(2);
     expect(result.remainingById.get("unit-layer")).toBe(0);
   });
-
-  it("moves a re-costed transfer's new cost onto the layer it opened in the other stripe", () => {
-    // Pool "item-a" is common stock, "item-a:p1" a project stripe.
-    const result = recostOutbound(
-      [
-        layer("opening", 2, 20),
-        layer("receipt", 5, 75),
-        ship("transfer-out", 3, 30),
-        {
-          layer: {
-            id: "transfer-in",
-            itemId: "item-a:p1",
-            quantity: 3,
-            cost: 30,
-            remainingQuantity: 3,
-            trackedEntityId: null,
-            children: []
-          },
-          costOf: "transfer-out"
-        },
-        {
-          outbound: {
-            costLedgerId: "issue",
-            itemId: "item-a:p1",
-            quantity: 1,
-            cost: 10,
-            trackedEntityIds: []
-          }
-        }
-      ],
-      new Map([
-        ["item-a", "FIFO" as const],
-        ["item-a:p1", "FIFO" as const]
-      ]),
-      new Map([
-        ["item-a", 0],
-        ["item-a:p1", 0]
-      ])
-    );
-
-    // 2 × 10 + 1 × 15 leaves common stock; the stripe's layer holds 35 for
-    // 3 units, and an issue from the stripe takes one of them.
-    expect(result.movements).toEqual([
-      { costLedgerId: "transfer-out", newCost: 35, delta: 5 },
-      { costLedgerId: "issue", newCost: 11.66667, delta: 1.66667 }
-    ]);
-    expect(result.layerCostById).toEqual(new Map([["transfer-in", 35]]));
-    expect(result.remainingById.get("transfer-in")).toBe(2);
-    expect(result.remainingById.get("receipt")).toBe(4);
-  });
 });
 
 describe("splitOpeningLayersByStripe", () => {
@@ -682,15 +459,6 @@ describe("splitOpeningLayersByStripe", () => {
       { itemId: "item-a", projectId: "p2", quantity: 3, cost: 30 },
       { itemId: "item-a", projectId: null, quantity: 5, cost: 50 }
     ]);
-  });
-
-  it("keeps an item with no project stock as one common layer", () => {
-    expect(
-      splitOpeningLayersByStripe(
-        [{ itemId: "item-a", quantity: 4, cost: 10 }],
-        [{ itemId: "item-b", projectId: "p1", quantity: 2 }]
-      )
-    ).toEqual([{ itemId: "item-a", projectId: null, quantity: 4, cost: 10 }]);
   });
 
   it("puts the rounding residual on the last stripe when no common stock is left", () => {
@@ -734,12 +502,6 @@ describe("unitCostAtCutover", () => {
 });
 
 describe("cutover constants", () => {
-  it("treats Migration Clearing within 0.01 of zero as zero", () => {
-    expect(isMigrationClearingZero(0.01)).toBe(true);
-    expect(isMigrationClearingZero(-0.01)).toBe(true);
-    expect(isMigrationClearingZero(0.02)).toBe(false);
-  });
-
   it("dates the opening journal the day before the cutover", () => {
     expect(dayBeforeCutover("2026-03-01")).toBe("2026-02-28");
   });

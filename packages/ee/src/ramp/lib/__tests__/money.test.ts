@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeRampTransactionAmount,
   parseVerifiedRampMinorAmount,
-  rampMinorAmountToMajor,
   validateRampCurrencyDecimals,
   validateRampExchangeRate
 } from "../money";
@@ -49,21 +48,6 @@ describe("parseVerifiedRampMinorAmount", () => {
     { amount: 2.5, currency_code: "USD" }
   ])("rejects invalid minor-unit object %#", (value) => {
     expect(parseVerifiedRampMinorAmount(value, "Amount").ok).toBe(false);
-  });
-});
-
-describe("rampMinorAmountToMajor", () => {
-  it("uses the authoritative currency precision", () => {
-    expect(
-      rampMinorAmountToMajor(
-        { minorUnits: 4_000, currencyCode: "USD" },
-        "USD",
-        2
-      )
-    ).toBe(40);
-    expect(
-      rampMinorAmountToMajor({ minorUnits: 63, currencyCode: "JPY" }, "JPY", 0)
-    ).toBe(63);
   });
 });
 

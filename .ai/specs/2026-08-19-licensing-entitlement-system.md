@@ -3,7 +3,6 @@
 > Status: draft
 > Author: Sid
 > Date: 2026-08-19
-> Research: [`.ai/research/2026-08-19-licensing-entitlement-models.md`](../research/2026-08-19-licensing-entitlement-models.md)
 
 ## TLDR
 

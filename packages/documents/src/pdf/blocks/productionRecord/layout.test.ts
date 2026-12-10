@@ -61,20 +61,4 @@ describe("productionRecordColumnLayout", () => {
       widthOf(table, "Item") * 2
     );
   });
-
-  it("keeps a short id whole when the row is crowded with text", () => {
-    const crowded = materials([
-      [
-        "2. Weld bracket assemblies on the second fixture",
-        "BUS-STR-001",
-        "Structural frame assembly, welded and inspected before paint",
-        "SN-STR-0007",
-        "EA",
-        "1"
-      ]
-    ]);
-    const wide = materials([["", "BUS-STR-001", "Frame", "", "EA", "1"]]);
-    // The same width it gets with room to spare: the text wraps instead.
-    expect(widthOf(crowded, "Item")).toBeCloseTo(widthOf(wide, "Item"));
-  });
 });

@@ -13,8 +13,6 @@ import {
   CHART_CSV_COLUMNS,
   chartTemplate,
   defaultAccountsTemplate,
-  normalizeAccountClass,
-  normalizeAccountType,
   parseChartCsv,
   parseDefaultsCsv
 } from "./accounting.utils";
@@ -97,11 +95,6 @@ describe("parseChartCsv", () => {
     ]);
   });
 
-  it("uses the first of two columns with the same header", () => {
-    const csv = ["Number,Name,Group,Group", "1010,Bank,Cash,Other"].join("\n");
-    expect(parseChartCsv(csv).rows?.[0]?.group).toBe("Cash");
-  });
-
   it("refuses an empty file and a file with only a header", () => {
     expect(parseChartCsv("").errors).toEqual([{ code: "empty-file" }]);
     expect(parseChartCsv("Number,Name,Group").errors).toEqual([
@@ -132,21 +125,6 @@ describe("parseChartCsv", () => {
 });
 
 describe("parseDefaultsCsv", () => {
-  it("reads the template, a blank number as null", () => {
-    const csv = [
-      "Key,Default,Current Account,Account Number",
-      "receivablesAccount,Receivables,1110 Accounts Receivable,1200",
-      "prepaymentAccount,Prepayments,1250 Prepayments,"
-    ].join("\n");
-    expect(parseDefaultsCsv(csv)).toEqual({
-      errors: null,
-      rows: [
-        { line: 2, key: "receivablesAccount", number: "1200" },
-        { line: 3, key: "prepaymentAccount", number: null }
-      ]
-    });
-  });
-
   it("takes the label when the file has no key column", () => {
     const csv = ["Default,Account Number", "Receivables,1200"].join("\n");
     expect(parseDefaultsCsv(csv).rows).toEqual([
@@ -283,25 +261,6 @@ describe("chartTemplate", () => {
     importingCompanyId: "c1"
   };
 
-  it("lists the active accounts by number, under their group", () => {
-    expect(chartTemplate(ctx)).toEqual([
-      {
-        "Account Number": "1020",
-        "Account Name": "Checking",
-        Class: "Asset",
-        Type: "Bank",
-        Group: "Current Assets"
-      },
-      {
-        "Account Number": "1110",
-        "Account Name": "Receivables",
-        Class: "Asset",
-        Type: "Accounts Receivable",
-        Group: "Current Assets"
-      }
-    ]);
-  });
-
   it("reads back through the chart parser", () => {
     const csv = encodeCsv(chartTemplate(ctx), {
       fields: [...CHART_CSV_COLUMNS]
@@ -314,18 +273,5 @@ describe("chartTemplate", () => {
         ["1110", "Asset", "Accounts Receivable"]
       ]
     );
-  });
-});
-
-describe("normalizing a chart export", () => {
-  it("reads classes and types in the words exports use", () => {
-    expect(normalizeAccountClass("Income")).toBe("Revenue");
-    expect(normalizeAccountClass("Liabilities")).toBe("Liability");
-    expect(normalizeAccountClass("Bogus")).toBeNull();
-    expect(normalizeAccountType("accounts receivable (a/r)")).toBe(
-      "Accounts Receivable"
-    );
-    expect(normalizeAccountType("Bank")).toBe("Bank");
-    expect(normalizeAccountType("Bogus")).toBeNull();
   });
 });

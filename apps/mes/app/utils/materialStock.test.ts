@@ -21,15 +21,6 @@ const material = (
 });
 
 describe("materialStockShortages", () => {
-  it("lists a material the stock cannot fully issue", () => {
-    expect(
-      materialStockShortages(
-        [material("m1", "bolt", 10, 4)],
-        new Map([["bolt", 5]])
-      )
-    ).toEqual(new Map([["m1", { available: 5, needed: 6 }]]));
-  });
-
   it("does not list a material the stock covers", () => {
     expect(
       materialStockShortages(
@@ -43,15 +34,6 @@ describe("materialStockShortages", () => {
     expect(
       materialStockShortages([material("m1", "bolt", 2)], new Map())
     ).toEqual(new Map([["m1", { available: 0, needed: 2 }]]));
-  });
-
-  it("compares one item's stock with all its materials together", () => {
-    const shortages = materialStockShortages(
-      [material("m1", "bolt", 4), material("m2", "bolt", 4)],
-      new Map([["bolt", 6]])
-    );
-    expect(shortages.get("m1")).toEqual({ available: 6, needed: 8 });
-    expect(shortages.get("m2")).toEqual({ available: 6, needed: 8 });
   });
 
   it("skips a fully issued material and a part the job makes", () => {

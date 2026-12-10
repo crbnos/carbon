@@ -4,7 +4,7 @@
 
 // The colors a theme can carry: the frame, the rail, the module
 // sidebar and a light page tint. Pure color math; `themes.ts` turns presets and
-// `custom:` values into themes. Spec: `.ai/specs/2026-11-03-theme-colors.md`.
+// `custom:` values into themes. Spec: `.ai/specs/implemented/2026-11-03-theme-colors.md`.
 
 export type ThemeColors = {
   /** The frame color ("Background"). Six-digit lowercase hex, no `#`. */

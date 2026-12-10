@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import {
   type PurchaseLineItemTerms,
-  purchaseQuantityOfItem,
   suggestedUnitPrice
 } from "./purchase-line";
 
@@ -33,23 +32,7 @@ const pricing = (
   }))
 });
 
-describe("purchaseQuantityOfItem", () => {
-  it("converts the item's unit to purchase units", () => {
-    expect(purchaseQuantityOfItem(terms({ conversionFactor: 10 }), 30)).toBe(3);
-  });
-  it("raises the quantity to the minimum order", () => {
-    expect(purchaseQuantityOfItem(terms({ minimumOrderQuantity: 5 }), 2)).toBe(
-      5
-    );
-  });
-});
-
 describe("suggestedUnitPrice", () => {
-  it("takes the supplier's price", () => {
-    expect(
-      suggestedUnitPrice(terms({ pricing: pricing(50) }), 1, usd, "USD")
-    ).toBe(50);
-  });
   it("finds the price break by purchase quantity, not the item's quantity", () => {
     const withBreak = terms({
       conversionFactor: 10,

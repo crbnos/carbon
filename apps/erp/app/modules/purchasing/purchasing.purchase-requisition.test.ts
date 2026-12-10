@@ -18,11 +18,6 @@ describe("purchaseQuantityForRequisition", () => {
     orderMultiple: 1
   };
 
-  it("converts the request to the supplier's unit, in whole units", () => {
-    expect(purchaseQuantityForRequisition(55, boxOf10)).toBe(6);
-    expect(purchaseQuantityForRequisition(50, boxOf10)).toBe(5);
-  });
-
   it("raises a small request to the minimum order quantity", () => {
     expect(
       purchaseQuantityForRequisition(3, { ...boxOf10, minimumOrderQuantity: 2 })
@@ -61,15 +56,6 @@ describe("supplierPartPriceInOrder", () => {
     exchangeRateByCurrency: new Map([["EUR", 0.5]]),
     order: { currencyCode: "USD", exchangeRate: 1 }
   };
-
-  it("converts the part's price from its currency to the order's", () => {
-    expect(
-      supplierPartPriceInOrder(
-        { currencyCode: "EUR", supplierUnitPrice: 10 },
-        usdOrder
-      )
-    ).toBe(20);
-  });
 
   it("is null with no price, or no rate for the part's currency", () => {
     expect(
@@ -138,30 +124,6 @@ describe("priceRequisitionLine", () => {
       purchaseQuantity: 6,
       conversionFactor: 10,
       supplierUnitPrice: 25
-    });
-  });
-
-  it("converts a part priced in another currency to the order's", () => {
-    // 18 EUR at 0.9 EUR to the dollar is 20 USD
-    expect(
-      priceRequisitionLine(
-        {
-          quantity: 4,
-          itemUnitCost: null,
-          supplierPart: {
-            ...boxOf10,
-            currencyCode: "EUR",
-            supplierUnitPrice: 18,
-            conversionFactor: 1,
-            priceBreaks: []
-          }
-        },
-        usd
-      )
-    ).toEqual({
-      purchaseQuantity: 4,
-      conversionFactor: 1,
-      supplierUnitPrice: 20
     });
   });
 

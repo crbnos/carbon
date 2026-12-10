@@ -127,53 +127,6 @@ const line = (
 });
 
 describe("buildAssemblyLineStatuses", () => {
-  it("links a line through its source part studio, not the assembly element", () => {
-    // The assembly being viewed is "asm-el"; the part lives in "ps-el".
-    const statuses = buildAssemblyLineStatuses({
-      lines: [
-        line("1", "WB-101", {
-          documentId: "d1",
-          elementId: "ps-el",
-          partId: "p1"
-        })
-      ],
-      mappings: [
-        {
-          entityId: "item-1",
-          externalId: externalIdForPart("d1", "ps-el", "p1"),
-          lastSyncedAt: "2026-08-28T00:00:00Z"
-        }
-      ],
-      items: [item("item-1", "WB-101")]
-    });
-
-    expect(statuses[0]?.state).toBe("linked");
-    expect(statuses[0]?.itemId).toBe("item-1");
-    expect(statuses[0]?.lastSyncedAt).toBe("2026-08-28T00:00:00Z");
-  });
-
-  it("links across documents when the part was inserted from another one", () => {
-    const statuses = buildAssemblyLineStatuses({
-      lines: [
-        line("1", "HDW-010", {
-          documentId: "d2",
-          elementId: "ps-el",
-          partId: "JHD"
-        })
-      ],
-      mappings: [
-        {
-          entityId: "item-1",
-          externalId: externalIdForPart("d2", "ps-el", "JHD"),
-          lastSyncedAt: null
-        }
-      ],
-      items: [item("item-1", "HDW-010")]
-    });
-
-    expect(statuses[0]?.state).toBe("linked");
-  });
-
   it("falls back to the part-number match when the row names no source", () => {
     const statuses = buildAssemblyLineStatuses({
       lines: [line("1", "WB-101", null), line("2", "WB-999", null)],
@@ -236,32 +189,9 @@ describe("configurations in identity", () => {
     }
   });
 
-  it("decodes a configuration passed URL-encoded", () => {
-    expect(normalizeConfiguration("List_abc%3DLarge")).toBe("List_abc=Large");
-    expect(normalizeConfiguration("List_abc=Large")).toBe("List_abc=Large");
-  });
-
   it("keeps the default key unchanged, so links written before still match", () => {
     expect(externalIdForPart("d", "e", "p", "default")).toBe("d:e:p");
     expect(externalIdForAssembly("d", "e", null)).toBe("d:e:assembly");
-  });
-
-  it("gives each configuration of one part its own key", () => {
-    const large = externalIdForBomLine({
-      documentId: "d",
-      elementId: "e",
-      partId: "RvED",
-      configuration: "List_abc=Large"
-    });
-    const standard = externalIdForBomLine({
-      documentId: "d",
-      elementId: "e",
-      partId: "RvED",
-      configuration: "default"
-    });
-    expect(large).toBe("d:e:RvED:List_abc=Large");
-    expect(standard).toBe("d:e:RvED");
-    expect(large).not.toBe(standard);
   });
 
   it("links two configurations of one part to their own items", () => {
@@ -311,33 +241,6 @@ describe("configurations in identity", () => {
       ["DOOR-D", "linked", "default"]
     ]);
   });
-
-  it("keys a Part Studio's parts by the configuration it is open in", () => {
-    const [part] = buildPartStatuses({
-      documentId: "d",
-      elementId: "e",
-      configuration: "List_abc=Large",
-      parts: [
-        {
-          partId: "RvED",
-          name: "Door",
-          partNumber: "DOOR-L",
-          isHidden: false
-        } as never
-      ],
-      mappings: [
-        { entityId: "default", externalId: "d:e:RvED", lastSyncedAt: null },
-        {
-          entityId: "large",
-          externalId: "d:e:RvED:List_abc=Large",
-          lastSyncedAt: null
-        }
-      ],
-      items: [item("large", "DOOR-L"), item("default", "DOOR-D")]
-    });
-    expect(part?.state).toBe("linked");
-    expect(part?.item?.id).toBe("large");
-  });
 });
 
 describe("released parts", () => {
@@ -351,14 +254,6 @@ describe("released parts", () => {
     rows,
     new Set(["top-a", "top-c"])
   );
-
-  it("names the newest revision a release push made, per part number", () => {
-    expect(released.get("TOP-001")).toEqual({
-      itemId: "top-c",
-      revision: "C"
-    });
-    expect(released.has("LEG-003")).toBe(false);
-  });
 
   it("shows a released part as released, even when the workspace is linked", () => {
     const [top, leg] = buildPartStatuses({

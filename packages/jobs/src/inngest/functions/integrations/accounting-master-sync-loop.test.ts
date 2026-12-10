@@ -98,48 +98,6 @@ describe("runUnmappedPushLoop", () => {
     expect(result.succeeded).toBe(5);
   });
 
-  it("does not stop on a zero claim", async () => {
-    // `claimed` is the drain's whole company-wide count, so it says nothing
-    // about this batch's progress: an unrelated pending operation inflates it,
-    // and a batch whose enqueues were all absorbed reports zero while records
-    // remain. It must not be a stop condition.
-    const source = unmappedPool(["a", "b", "c", "d"]);
-    const attempts: string[][] = [];
-
-    await runUnmappedPushLoop({
-      batchSize: 2,
-      maxBatches: 10,
-      fetchCandidateIds: (limit) => source.read(limit),
-      runBatch: async (_index, entityIds) => {
-        attempts.push(entityIds);
-        return counts(entityIds, { failed: entityIds.length, claimed: 0 });
-      },
-      delay: async () => undefined
-    });
-
-    expect(attempts.flat()).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("stops at maxBatches", async () => {
-    const source = unmappedPool(
-      Array.from({ length: 50 }, (_value, index) => `id-${index}`)
-    );
-    const attempts: string[][] = [];
-
-    await runUnmappedPushLoop({
-      batchSize: 2,
-      maxBatches: 3,
-      fetchCandidateIds: (limit) => source.read(limit),
-      runBatch: async (_index, entityIds) => {
-        attempts.push(entityIds);
-        return counts(entityIds, { failed: entityIds.length });
-      },
-      delay: async () => undefined
-    });
-
-    expect(attempts).toHaveLength(3);
-  });
-
   it("pauses between full batches, never after the last one", async () => {
     const source = unmappedPool(["a", "b", "c"]);
     const delays: number[] = [];

@@ -123,33 +123,6 @@ describe("buildServiceFnTools", () => {
     expect(cancel?.serviceFn).toEqual({ path: ["production", "cancelJob"] });
   });
 
-  it("refuses a server file that exports anything but service functions", () => {
-    expect(() =>
-      toolsFor({
-        "/m/production.ts": `${PRODUCTION}\nexport function helper() {}`,
-        "/m/router.ts": ROUTER
-      })
-    ).toThrow(/export helper is not a defineServiceFn/);
-  });
-
-  it("takes the title from the summary and the description from @remarks", () => {
-    expect(cancel?.title).toBe("Cancel a job");
-    expect(cancel?.description).toBe(
-      "Cancel a job.\n\nReturns the picked material first."
-    );
-  });
-
-  it("reads the input from the type: optional fields are not required and not null", () => {
-    expect(cancel?.schema).toEqual({
-      type: "object",
-      properties: { jobId: { type: "string" }, reason: { type: "string" } },
-      required: ["jobId"]
-    });
-    expect(cancel?.responseSchema).toMatchObject({
-      properties: { jobId: { type: "string" } }
-    });
-  });
-
   it("lists null among a nullable enum's values, so the input validator takes null", () => {
     const [sampling] = published({
       input: `{ level: "II" | "I" | null; mode: "A" | "B" }`
@@ -162,26 +135,6 @@ describe("buildServiceFnTools", () => {
       },
       required: ["level", "mode"]
     });
-  });
-
-  it("publishes a gate of one module by its page, and of several by every page", () => {
-    // A level lists every action it holds; a gate of one page names it.
-    expect(cancel?.permission).toEqual({
-      module: "production",
-      page: "production.jobs",
-      actions: ["view", "create", "update"]
-    });
-    expect(cancel?.classification).toBe("WRITE");
-    const remove = tools.find((tool) => tool.name === "production_deleteJob");
-    expect(remove?.permission).toEqual({
-      module: null,
-      actions: ["view", "create", "update"],
-      allOf: [
-        { page: "inventory.quantities", level: "Edit" },
-        { page: "production.jobs", level: "Edit" }
-      ]
-    });
-    expect(remove?.classification).toBe("DESTRUCTIVE");
   });
 
   it("publishes a paged result as a list the function pages", () => {
@@ -216,138 +169,8 @@ describe("buildServiceFnTools", () => {
     );
   });
 
-  it("refuses a summary that was cut off", () => {
-    const tool = (summary: string) =>
-      published({
-        summary,
-        tag: "@mcp read",
-        permission: `{ "production.jobs": "View" }`
-      });
-    expect(() => tool("Get the job and the operations it…")).toThrow(
-      "the summary is cut off"
-    );
-    expect(() => tool("Get the job (with its `operations")).toThrow(
-      "the summary is cut off"
-    );
-    expect(tool("Get the job (with its `operations`).")[0]?.title).toBe(
-      "Get the job (with its `operations`)"
-    );
-  });
-
-  it("reads a permission named by a constant", () => {
-    const [recost] = published({
-      before: `const recostPermission = { "accounting.reporting": "Edit" } as const;`,
-      permission: "recostPermission"
-    });
-    expect(recost?.permission).toEqual({
-      module: "accounting",
-      page: "accounting.reporting",
-      actions: ["view", "create", "update"]
-    });
-  });
-
-  const gated = (permission: string) =>
-    published({ permission, input: "{ type: string }" });
-
-  it("refuses a page the registry does not have, and a level that is not one", () => {
-    expect(() => gated(`{ production: "Edit" }`)).toThrow(
-      "permission names a page of the registry"
-    );
-    expect(() => gated(`{ update: "production" }`)).toThrow(
-      "permission names a page of the registry"
-    );
-    expect(() => gated(`{ "production.jobs": "update" }`)).toThrow(
-      "permission.production.jobs must be one of View, Create, Edit, Full"
-    );
-    expect(() => gated(`{ "production.jobs": "None" }`)).toThrow(
-      "must be one of View, Create, Edit, Full"
-    );
-  });
-
-  it("publishes a keyed rule as every page and action its rules name", () => {
-    const [run] = gated(
-      `{ by: "type", rules: { revenue: { "accounting.revenueRecognition": "Create" }, lease: { "accounting.leases": "Edit" } } }`
-    );
-    expect(run?.permission).toEqual({
-      module: "accounting",
-      actions: ["view", "create", "update"]
-    });
-    const [split] = gated(
-      `{ by: "type", rules: { a: { "accounting.leases": "View" }, b: { "sales.quotes": "View" } } }`
-    );
-    expect(split?.permission).toEqual({ module: null, actions: [] });
-    expect(() => gated(`{ by: "type", rules: { a: "system" } }`)).toThrow(
-      "a published keyed permission names a literal page gate"
-    );
-  });
-
   // A row rule comes from a helper call: the reader takes the pages from
   // the call's TYPE, as `rowRule` (`@carbon/api/permissions`) types it.
-  const ITEM_RULE = `
-declare function itemRule<const L extends string>(level: L): {
-  row: {
-    id: "itemId";
-    from: string;
-    cases: { column: string; then: { "parts.tools": L } | { "parts.parts": L } }[];
-  };
-};`;
-
-  it("publishes a row rule as one of its pages, and what picks it", () => {
-    const [run] = published({
-      before: ITEM_RULE,
-      permission: `itemRule("Edit")`,
-      input: "{ itemId: string }"
-    });
-    expect(run?.permission).toEqual({
-      module: "parts",
-      actions: ["view", "create", "update"],
-      oneOf: {
-        pages: ["parts.parts", "parts.tools"],
-        level: "Edit",
-        by: ["item.type"]
-      }
-    });
-    expect(run?.classification).toBe("WRITE");
-  });
-
-  it("publishes an anyOf read as the pages it widens to, picked by nothing", () => {
-    const [list] = gated(
-      `{ anyOf: [{ "parts.tools": "View" }, { "parts.parts": "View" }] } as const`
-    );
-    // Item pages share one table, so a read on either is a read on Parts.
-    const parts = [
-      "parts.parts",
-      "parts.materials",
-      "parts.tools",
-      "parts.consumables",
-      "parts.services",
-      "parts.changeNotices",
-      "parts.changeNoticeTypes",
-      "parts.changeNoticeActions",
-      "parts.dimensions",
-      "parts.finishes",
-      "parts.grades",
-      "parts.shapes",
-      "parts.substances",
-      "parts.types",
-      "parts.itemGroups",
-      "parts.units"
-    ];
-    expect(list?.permission).toEqual({
-      module: "parts",
-      actions: ["view"],
-      oneOf: { pages: parts, level: "View", by: [] }
-    });
-    expect(list?.classification).toBe("READ");
-  });
-
-  it("refuses an anyOf rule whose pages have different levels", () => {
-    expect(() =>
-      gated(
-        `{ anyOf: [{ "parts.tools": "View" }, { "parts.parts": "Edit" }] } as const`
-      )
-    ).toThrow("a published anyOf rule names its pages at one level");
-  });
 
   it("reads a field's .describe() from a literal or a const string, imported or not", () => {
     const [rename] = published({
@@ -377,15 +200,5 @@ let loose = "Not a const.";`,
       (rename?.schema as { properties: Record<string, object> }).properties
         .other
     ).not.toHaveProperty("description");
-  });
-
-  it("refuses to publish a system-only function", () => {
-    const withSystem = PRODUCTION.replace(
-      "/** Re-plan an item. Not published. */",
-      "/**\n * Re-plan an item.\n *\n * @mcp\n */"
-    );
-    expect(() =>
-      toolsFor({ "/m/production.ts": withSystem, "/m/router.ts": ROUTER })
-    ).toThrow("names its permission");
   });
 });

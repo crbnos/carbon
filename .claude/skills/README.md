@@ -43,6 +43,7 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 | `inngest` | Inngest v3 platform reference (steps, events, flow control, errors) as Carbon runs it | knowledge (no artifact) |
 | `rust` | Rust reference for the cargo workspace (tokio+FFI discipline, state choices, perf) | knowledge (no artifact) |
 | `carbon-docs` | Author reader-facing docs in the docs app | `docs/content/**` |
+| `changelog-entry` | Write a changelog entry and its thumbnail, then check the feed | `docs/content/changelog/*.mdx` + thumbnail |
 | `translate` | Fill missing i18n .po translations via cheap Haiku subagents | `packages/locale/locales/*/*.po` |
 | `test-driven-development` | The red→green loop with vitest: agree the seams, prove first, commit a test only when it earns it (`.claude/rules/testing.md`). Parts adapted from mattpocock/skills `tdd` (MIT) | tests-first code |
 | `resolving-merge-conflicts` | External (mattpocock/skills, MIT, `3216582`; since removed upstream): THE default for any in-progress merge or rebase conflict — find each side's intent, resolve every hunk, run the checks, finish | a finished merge/rebase |
@@ -64,3 +65,21 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 - Commits only through `/check-and-commit` (explicit file staging, conventional messages); push only when the branch tracks a remote or the user asked.
 - Ephemeral output (screenshots, debug logs) goes to gitignored `.ai/scratch/`, never into tracked trees.
 - A skill linked by pnpm (a symlink into `node_modules`) is never edited here: change its commit in `.claude/package.json` and its approval in `pnpm-workspace.yaml`, then read the new text before you approve it. It is absent until `pnpm install` has run.
+
+## Attribution
+
+The `root-cause`, `fix`, `check-and-commit`, `create-agents-md` and `spec-writing` skills, and the Task Router pattern of the root `AGENTS.md`, are adapted from [Open Mercato](https://github.com/open-mercato/open-mercato).
+
+Copyright (c) 2025-2026 Open Mercato contributors. MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+### mattpocock/skills
+
+The `resolving-merge-conflicts` skill under `.claude/skills/` is taken, and parts of `test-driven-development` are adapted (from its `tdd` skill), from [mattpocock/skills](https://github.com/mattpocock/skills) (commits `d81f3a1` and `3216582`).
+
+**License:** MIT License (text above) **Copyright:** (c) 2026 Matt Pocock

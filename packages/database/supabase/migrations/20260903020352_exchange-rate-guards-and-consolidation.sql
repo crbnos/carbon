@@ -3,7 +3,7 @@
 -- table, and translateTrialBalance re-pointed at the global "exchangeRate"
 -- store (which resolves its multiply-direction contradiction: the rate is now
 -- a true target-per-source pair ratio).
--- Spec: .ai/specs/2026-09-02-currency-exchange-rate-refactor.md
+-- Spec: .ai/specs/implemented/2026-09-02-currency-exchange-rate-refactor.md
 
 -- 1) salesInvoice header->line propagation. Forked from the purchaseInvoice
 --    pair (20241210214820:325 + 20260616061244), which every sibling document

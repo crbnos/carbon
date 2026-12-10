@@ -25,6 +25,8 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   job: path.to.job,
   location: path.to.location,
   maintenanceDispatch: path.to.maintenanceDispatch,
+  // The ERP has no page for one: the line feeder works it on the MES board.
+  materialRequest: () => path.to.external.mesMaterialRequests,
   nonConformance: path.to.issue,
   purchaseInvoice: path.to.purchaseInvoice,
   purchaseOrder: path.to.purchaseOrder,
@@ -48,6 +50,7 @@ const ENTITY_BY_ID_PREFIX: Record<string, string> = {
   item: "item",
   job: "job",
   main: "maintenanceDispatch",
+  mreq: "materialRequest",
   nc: "nonConformance",
   pi: "purchaseInvoice",
   po: "purchaseOrder",

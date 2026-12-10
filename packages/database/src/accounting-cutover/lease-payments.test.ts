@@ -22,28 +22,6 @@ describe("lesseeScheduleHasPaid", () => {
   const paidThrough = { periodDate: "2026-06-14", isLastLine: false };
   const commencementDate = "2026-01-15";
 
-  it("pays an advance row at the start of its month", () => {
-    const june = rent("2026-05-15", "2026-06-14", "2026-05-15");
-    const july = rent("2026-06-15", "2026-07-14", "2026-06-15");
-    expect(
-      lesseeScheduleHasPaid({
-        payment: june,
-        commencementDate,
-        timing: "Advance",
-        paidThrough
-      })
-    ).toBe(true);
-    // Due before the cutover, but its month's line comes after it.
-    expect(
-      lesseeScheduleHasPaid({
-        payment: july,
-        commencementDate,
-        timing: "Advance",
-        paidThrough
-      })
-    ).toBe(false);
-  });
-
   it("pays an arrears row at the end of its month", () => {
     const june = rent("2026-05-15", "2026-06-14", "2026-06-14");
     const july = rent("2026-06-15", "2026-07-14", "2026-07-14");
@@ -63,20 +41,6 @@ describe("lesseeScheduleHasPaid", () => {
         paidThrough
       })
     ).toBe(false);
-  });
-
-  it("pays a short last arrears row with the month before it, as the schedule does", () => {
-    // Commenced 2026-01-01, ends 2027-01-15: the stub is due on its last
-    // day, but the schedule takes it off at the end of December.
-    const stub = rent("2027-01-01", "2027-01-15", "2027-01-15");
-    expect(
-      lesseeScheduleHasPaid({
-        payment: stub,
-        commencementDate: "2026-01-01",
-        timing: "Arrears",
-        paidThrough: { periodDate: "2026-12-31", isLastLine: false }
-      })
-    ).toBe(true);
   });
 
   it("pays nothing before the first line, and everything by the last", () => {

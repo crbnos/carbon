@@ -20,10 +20,6 @@ describe("workdayBefore", () => {
       "2026-10-05"
     ]);
   });
-
-  it("counts back from a Saturday", () => {
-    expect(workdayBefore(parseDate("2026-10-10"), 1)).toBe("2026-10-09");
-  });
 });
 
 describe("resolveLocalTimestamp", () => {

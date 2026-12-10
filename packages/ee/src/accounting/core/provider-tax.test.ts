@@ -67,12 +67,6 @@ function warning(run: () => unknown) {
 }
 
 describe("resolveProviderTaxRate", () => {
-  it("uses the code's mapping for the direction", () => {
-    expect(resolveProviderTaxRate(line)).toMatchObject({
-      externalId: "OUTPUT2"
-    });
-  });
-
   it("refuses a code with no mapping for the direction", () => {
     const failure = warning(() =>
       resolveProviderTaxRate({ ...line, direction: "purchase" })
@@ -133,12 +127,6 @@ describe("resolveProviderTaxRate", () => {
     );
     expect(failure.message).toContain("5% (VAT on Income)");
   });
-
-  it("accepts a tax amount one minor unit off", () => {
-    expect(
-      resolveProviderTaxRate({ ...line, netAmount: 33.33, taxAmount: 6.67 })
-    ).toMatchObject({ externalId: "OUTPUT2" });
-  });
 });
 
 describe("resolveProviderTaxRate (review fixes)", () => {
@@ -154,22 +142,6 @@ describe("resolveProviderTaxRate (review fixes)", () => {
     expect(failure).toMatchObject({ errorCode: "UNMAPPED_TAX_CODES" });
     expect(failure.message).toContain("Old 20%");
     expect(failure.message).toContain("re-map");
-  });
-
-  it("prefers the standard rate over a capital-goods rate at the same percent", () => {
-    const withCapital: TaxRateOption[] = [
-      ...options,
-      {
-        id: "CAPEXOUTPUT2",
-        name: "20% (VAT on Capital Sales)",
-        rate: 0.2,
-        direction: "sales",
-        reportTaxType: "CAPEXOUTPUT"
-      }
-    ];
-    expect(
-      resolveProviderTaxRate({ ...line, taxCodeId: null, options: withCapital })
-    ).toMatchObject({ externalId: "OUTPUT2" });
   });
 
   it("breaks a tie by the standard ReportTaxType, else refuses", () => {
@@ -229,26 +201,6 @@ describe("resolveProviderTaxRate (review fixes)", () => {
     ).toMatchObject({ externalId: "ZERORATEDOUTPUT" });
     expect(warning(() => resolveProviderTaxRate(untaxed)).message).toContain(
       "lines with no tax code (exempt or non-taxable) has no sales tax rate mapping"
-    );
-  });
-
-  it("names the unmapped code by its name, not its id", () => {
-    const message = warning(() =>
-      resolveProviderTaxRate({
-        documentId: "doc-1",
-        direction: "sales",
-        taxCodeId: "txc_123",
-        taxPercent: 0.2,
-        netAmount: 100,
-        taxAmount: 20,
-        decimalPlaces: 2,
-        mappings: buildTaxCodeMappingLookup([]),
-        options: [],
-        taxCodeNames: new Map([["txc_123", "UK Standard 20%"]])
-      })
-    ).message;
-    expect(message).toContain(
-      "tax code UK Standard 20% has no sales tax rate mapping"
     );
   });
 

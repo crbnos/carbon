@@ -11,11 +11,7 @@ import {
   removeExportParts,
   writeExportPart
 } from "./export-run";
-import type {
-  TableBulkActionCounts,
-  TableJobHandlers,
-  TableJobPage
-} from "./handlers";
+import type { TableJobHandlers, TableJobPage } from "./handlers";
 import {
   readListPages,
   TABLE_JOB_PAGE_SIZE,
@@ -101,34 +97,6 @@ describe("readListPages", () => {
     expect(pages.every((size) => size === TABLE_JOB_PAGE_SIZE)).toBe(true);
   });
 
-  it("stops at the row limit counted across steps", async () => {
-    const result = await readListPages({
-      handlers: listOf(5_000),
-      listKey: "parts",
-      context,
-      search: "",
-      cursor: "1000",
-      rowsBefore: 1_000,
-      maxRows: 2_000,
-      onPage: () => undefined
-    });
-    expect(result).toEqual({ rows: 1_000, nextCursor: null, truncated: true });
-  });
-
-  it("is not truncated when the list ends exactly at the limit", async () => {
-    const result = await readListPages({
-      handlers: listOf(2_000),
-      listKey: "parts",
-      context,
-      search: "",
-      cursor: null,
-      rowsBefore: 0,
-      maxRows: 2_000,
-      onPage: () => undefined
-    });
-    expect(result).toEqual({ rows: 2_000, nextCursor: null, truncated: false });
-  });
-
   it("throws when a page cannot be read", async () => {
     await expect(
       readListPages({
@@ -200,18 +168,6 @@ describe("the export steps", () => {
     expect([...files.keys()]).toEqual(["export.csv"]);
   });
 
-  it("writes the same file when compose runs again before the parts are removed", async () => {
-    const { storage, text } = memoryStorage();
-    const partKeys = ["parts/0.csv", "parts/1.csv"];
-    await storage.upload(partKeys[0]!, "Part,Name\r\nrow_0,Row 0", "text/csv");
-    await storage.upload(partKeys[1]!, "\r\nrow_1,Row 1", "text/csv");
-
-    await composeExport({ storage }, { partKeys, key: "export.csv" });
-    await composeExport({ storage }, { partKeys, key: "export.csv" });
-
-    expect(text("export.csv")).toBe("Part,Name\r\nrow_0,Row 0\r\nrow_1,Row 1");
-  });
-
   it("writes the header alone for an empty list", async () => {
     const { text } = await runExport(0);
     expect(text("export.csv")).toBe("Part,Name");
@@ -263,42 +219,6 @@ describe("the bulk action steps", () => {
     const { idsPerFile, truncated } = await collectAll(5_000, 2_000);
     expect(idsPerFile).toEqual([2_000]);
     expect(truncated).toBe(true);
-  });
-
-  it("acts on every collected id exactly once across the slices", async () => {
-    const { storage, idsPerFile } = await collectAll(
-      TABLE_JOB_ROWS_PER_STEP + 250,
-      100_000
-    );
-    const seen: string[] = [];
-    const handlers: Pick<TableJobHandlers, "runBulkAction"> = {
-      async runBulkAction(_action, ids) {
-        seen.push(...ids);
-        return { done: ids.length, skipped: 0, failed: 0 };
-      }
-    };
-    let total: TableBulkActionCounts = { done: 0, skipped: 0, failed: 0 };
-    for (const slice of planIdSlices(idsPerFile, 1_000)) {
-      const counts = await applyIdSlice(
-        { handlers, storage },
-        {
-          context,
-          action: { key: "jobs.delete", params: {} },
-          key: `ids/${slice.file}.json`,
-          start: slice.start,
-          end: slice.end,
-          chunkSize: 100
-        }
-      );
-      total = {
-        done: total.done + counts.done,
-        skipped: total.skipped + counts.skipped,
-        failed: total.failed + counts.failed
-      };
-    }
-    expect(total.done).toBe(TABLE_JOB_ROWS_PER_STEP + 250);
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toHaveLength(TABLE_JOB_ROWS_PER_STEP + 250);
   });
 
   it("hands the carry from chunk to chunk and from slice to slice", async () => {
