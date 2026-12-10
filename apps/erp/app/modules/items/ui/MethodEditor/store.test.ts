@@ -15,6 +15,9 @@ const headAt = (revision: number): MethodDocument => ({
     revision,
     status: "Draft",
     itemId: "ASSY",
+    readableId: "ASSY",
+    version: 1,
+    itemType: "Part",
     scope: {}
   },
   rows: {

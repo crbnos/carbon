@@ -422,6 +422,12 @@ export type MethodDocument = {
     /** The status that decides if the method takes commits: the make method's, the quote's or the job's. */
     status: string;
     itemId: string;
+    /** The record a person knows the method by: the item's readable id and revision, the quote's or the job's id. */
+    readableId: string;
+    /** An item method's version; null for a quote or job. */
+    version: number | null;
+    /** An item method's item type, for links back to the item; null for a quote or job. */
+    itemType: string | null;
     /** The ids every new operation and material of the level carries: `jobId`, or `quoteId` and `quoteLineId`. */
     scope: Record<string, string>;
   };

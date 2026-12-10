@@ -53,6 +53,9 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
       revision: 3,
       status: "Draft",
       itemId: "ASSY",
+      readableId: "ASSY",
+      version: 1,
+      itemType: "Part",
       scope: {}
     },
     rows: {
@@ -475,6 +478,9 @@ describe("planMethodChange", () => {
           revision: 0,
           status: "In Progress",
           itemId: "ASSY",
+          readableId: "ASSY",
+          version: 1,
+          itemType: "Part",
           scope: { jobId: "J1" }
         },
         recorded: {

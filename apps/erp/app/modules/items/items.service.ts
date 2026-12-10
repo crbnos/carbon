@@ -12275,12 +12275,15 @@ const ROOT_QUERIES: Record<
   // A correction must be one of this method's.
   make: (ids, correctionId, companyId) => sql`
     SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
+      i."readableIdWithRevision" AS "readableId", m.version::float8 AS version, i.type::text AS "itemType",
       ${correctionId ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
     FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
     ${correctionId ? sql`JOIN "methodCorrection" c ON c.id = ${correctionId} AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
     WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
   quote: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
+      q."quoteId" AS "readableId", NULL::float8 AS version, NULL::text AS "itemType",
       jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
     FROM "quoteMakeMethod" m
     JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
@@ -12289,6 +12292,7 @@ const ROOT_QUERIES: Record<
     WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
   job: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
+      j."jobId" AS "readableId", NULL::float8 AS version, NULL::text AS "itemType",
       jsonb_build_object('jobId', m."jobId") AS scope
     FROM "jobMakeMethod" m
     JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
@@ -14130,6 +14134,65 @@ export async function getMethodDraft(
       .filter((row) => row.userId !== userId)
       .map(({ userId, name, updatedAt }) => ({ userId, name, updatedAt }))
   };
+}
+
+/** One method level at a glance: what a summary card shows, not the document. */
+export type MethodSummary = {
+  /** The status that locks the method: the make method's, the quote's or the job's. */
+  status: string;
+  itemId: string;
+  operations: {
+    id: string;
+    order: number;
+    description: string | null;
+    processName: string | null;
+    workCenterName: string | null;
+    stepCount: number;
+  }[];
+  materialCount: number;
+  /** Changes in the user's unsaved draft of this level; 0 without one. */
+  draftChangeCount: number;
+};
+
+/**
+ * One method level's operations with their step counts, its material count
+ * and the size of the user's draft, in one statement. Null when the level is
+ * not in the company, or the correction is not one of its method's.
+ */
+export async function getMethodSummary(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<MethodSummary | null> {
+  const t = METHOD_ROOT_TABLES[root.type];
+  const { rows } = await sql<MethodSummary>`
+    WITH head AS (${ROOT_QUERIES[root.type]([root.id], root.correctionId, companyId)})
+    SELECT head.status, head."itemId",
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', o.id, 'order', o."order", 'description', o.description,
+          'processName', p.name, 'workCenterName', w.name,
+          'stepCount', (
+            SELECT count(*)::int FROM ${sql.table(t.rows.step)} s
+            WHERE s."operationId" = o.id AND s."companyId" = o."companyId")
+        ) ORDER BY o."order", o.id)
+        FROM ${sql.table(t.rows.operation)} o
+        LEFT JOIN "process" p ON p.id = o."processId" AND p."companyId" = o."companyId"
+        LEFT JOIN "workCenter" w ON w.id = o."workCenterId" AND w."companyId" = o."companyId"
+        WHERE ${sql.ref(`o.${t.level}`)} = head.id AND o."companyId" = ${companyId}
+          ${correctionFilter(root, "o.")}
+      ), '[]'::jsonb) AS operations,
+      (SELECT count(*)::int FROM ${sql.table(t.rows.material)} r
+        WHERE ${sql.ref(`r.${t.level}`)} = head.id AND r."companyId" = ${companyId}
+          ${correctionFilter(root, "r.")}) AS "materialCount",
+      COALESCE((
+        SELECT jsonb_array_length(d.changes->'changes') FROM "methodDraft" d
+        WHERE ${sql.ref(`d.${ROOT_COLUMN[root.type]}`)} = head.id
+          AND d."userId" = ${userId} AND d."companyId" = ${companyId}
+      ), 0) AS "draftChangeCount"
+    FROM head`.execute(db);
+  return rows[0] ?? null;
 }
 
 /** A commit's result as a service function returns it: the revision, or a refusal whose cause holds the details. */

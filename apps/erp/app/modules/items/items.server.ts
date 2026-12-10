@@ -7857,6 +7857,39 @@ export const previewMethodCommit = defineServiceFn({
 });
 
 /**
+ * Get a summary of a method level
+ *
+ * @remarks
+ * One level of a method at a glance: its operations in order, each with its
+ * process, work center and number of steps, the number of materials, and how
+ * many changes your unsaved draft holds. `status` is the status that locks
+ * the method: the make method's, the quote's or the job's.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodSummary = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const summary = await service.getMethodSummary(
+      ctx.asSystem.pg,
+      root,
+      ctx.auditUserId,
+      ctx.company.id
+    );
+    return summary ?? ctx.error("notFound", "Method not found");
+  }
+});
+
+/**
  * Get your unsaved draft of a method, and who else is editing it
  *
  * @remarks
