@@ -121,7 +121,7 @@ export async function signUserAccessToken(
   claims?: Record<string, string>
 ): Promise<string> {
   if (!SUPABASE_JWT_SECRET) {
-    throw new Error("SUPABASE_JWT_SECRET is required for user-scoped tokens");
+    throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
   }
   const secret = new TextEncoder().encode(SUPABASE_JWT_SECRET);
   return new SignJWT({
