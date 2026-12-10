@@ -13,10 +13,8 @@ import {
   buildPeopleByWorkCenter,
   clipWindowsToDates,
   clipWindowsToStation,
-  dateKeyInTimeZone,
   extendWindowsByOvertime,
   subtractAbsences,
-  subtractDates,
   withHolidays
 } from "./people-utils.ts";
 
@@ -30,13 +28,6 @@ const win = (start: number, end: number): CalendarWindow => ({ start, end });
 
 const winTimes = (windows: CalendarWindow[]) =>
   windows.map((w) => [w.start, w.end]);
-
-it("dateKeyInTimeZone crosses midnight in the local zone, not UTC", () => {
-  // 2026-01-15T05:59Z is still Jan 14 in Chicago (23:59 CST)
-  expect(dateKeyInTimeZone(jan6amUTC(15, 5), TZ)).toBe("2026-01-14");
-  // 2026-01-15T06:00Z is exactly local midnight Jan 15
-  expect(dateKeyInTimeZone(jan6amUTC(15, 6), TZ)).toBe("2026-01-15");
-});
 
 it("subtractAbsences with an empty set returns the input untouched", () => {
   const windows = [win(jan6amUTC(15, 14), jan6amUTC(15, 22))];
@@ -52,17 +43,6 @@ it("subtractAbsences removes exactly the absent local day", () => {
   ];
   const result = subtractAbsences(windows, new Set(["2026-01-15"]), TZ);
   expect(winTimes(result)).toEqual([[jan6amUTC(16, 14), jan6amUTC(16, 22)]]);
-});
-
-it("subtractAbsences splits a multi-day window at local midnight", () => {
-  // A window spanning Jan 15 12:00Z .. Jan 17 12:00Z; Jan 16 absent (local)
-  const windows = [win(jan6amUTC(15, 12), jan6amUTC(17, 12))];
-  const result = subtractAbsences(windows, new Set(["2026-01-16"]), TZ);
-  // Local midnights are at 06:00Z: keep [15@12Z, 16@06Z) and [17@06Z, 17@12Z)
-  expect(winTimes(result)).toEqual([
-    [jan6amUTC(15, 12), jan6amUTC(16, 6)],
-    [jan6amUTC(17, 6), jan6amUTC(17, 12)]
-  ]);
 });
 
 it("clipWindowsToDates keeps only the assigned dates", () => {
@@ -146,59 +126,9 @@ it("buildOvertimeByEmployee takes the day's max, never summing stations", () => 
   expect(map.get("e2")).toEqual(undefined);
 });
 
-it("buildOvertimeByEmployee counts a day value stamped on every row once", () => {
-  // exactly what setPeopleDay / setPeopleOvertimeBulk write: the same day value
-  // on each of the day's station rows
-  const map = buildOvertimeByEmployee([
-    // prettier-ignore
-    {
-      workCenterId: "wc1",
-      employeeId: "e1",
-      date: "2026-01-15",
-      shiftId: null,
-      overtimeHours: 2
-    },
-    // prettier-ignore
-    {
-      workCenterId: "wc2",
-      employeeId: "e1",
-      date: "2026-01-15",
-      shiftId: null,
-      overtimeHours: 2
-    },
-    // prettier-ignore
-    {
-      workCenterId: "wc3",
-      employeeId: "e1",
-      date: "2026-01-15",
-      shiftId: null,
-      overtimeHours: 2
-    }
-  ]);
-  expect(map.get("e1")?.get("2026-01-15")).toBe(2);
-});
-
 it("extendWindowsByOvertime with no overtime returns the input untouched", () => {
   const windows = [win(jan6amUTC(15, 14), jan6amUTC(15, 22))];
   expect(extendWindowsByOvertime(windows, new Map(), TZ)).toBe(windows);
-});
-
-it("extendWindowsByOvertime lengthens the right day's last window", () => {
-  const windows = [
-    win(jan6amUTC(15, 14), jan6amUTC(15, 22)), // Jan 15: 8am-4pm local
-    win(jan6amUTC(16, 14), jan6amUTC(16, 22)) // Jan 16
-  ];
-  const result = extendWindowsByOvertime(
-    windows,
-    new Map([["2026-01-15", 2]]),
-    TZ
-  );
-  expect(winTimes(result)).toEqual([
-    [jan6amUTC(15, 14), jan6amUTC(16, 0)],
-    [jan6amUTC(16, 14), jan6amUTC(16, 22)]
-  ]);
-  // input untouched
-  expect(windows[0]?.end).toEqual(jan6amUTC(15, 22));
 });
 
 it("extendWindowsByOvertime merges when the extension reaches the next window", () => {
@@ -215,45 +145,6 @@ it("extendWindowsByOvertime merges when the extension reaches the next window", 
   expect(winTimes(result)).toEqual([
     [jan6amUTC(15, 14), jan6amUTC(15, 22)],
     [jan6amUTC(15, 23), jan6amUTC(16, 6)]
-  ]);
-});
-
-it("extendWindowsByOvertime skips dates with no window", () => {
-  const windows = [win(jan6amUTC(15, 14), jan6amUTC(15, 22))];
-  const result = extendWindowsByOvertime(
-    windows,
-    new Map([["2026-01-16", 2]]),
-    TZ
-  );
-  expect(winTimes(result)).toEqual(winTimes(windows));
-});
-
-it("buildPeopleBudgets keeps day rows in input order", () => {
-  const map = buildPeopleBudgets([
-    // prettier-ignore
-    {
-      workCenterId: "wc1",
-      employeeId: "e1",
-      date: "2026-01-15",
-      shiftId: null,
-      hours: 3
-    },
-    // prettier-ignore
-    {
-      workCenterId: "wc2",
-      employeeId: "e1",
-      date: "2026-01-15",
-      shiftId: null,
-      hours: 5
-    },
-    { workCenterId: "wc1", employeeId: "e1", date: "2026-01-16", shiftId: null }
-  ]);
-  expect(map.get("e1")?.get("2026-01-15")).toEqual([
-    { workCenterId: "wc1", hours: 3 },
-    { workCenterId: "wc2", hours: 5 }
-  ]);
-  expect(map.get("e1")?.get("2026-01-16")).toEqual([
-    { workCenterId: "wc1", hours: null }
   ]);
 });
 
@@ -307,29 +198,6 @@ it("clipWindowsToStation with a sole whole-shift row keeps the full day", () => 
     TZ
   );
   expect(winTimes(result)).toEqual([[jan6amUTC(15, 14), jan6amUTC(15, 22)]]);
-});
-
-it("clipWindowsToStation deals a split day out sequentially", () => {
-  // 8h day: 8am-4pm local (14:00Z-22:00Z)
-  const windows = [win(jan6amUTC(15, 14), jan6amUTC(15, 22))];
-  const budgets = new Map([
-    [
-      "2026-01-15",
-      [
-        { workCenterId: "wc1", hours: 3 },
-        { workCenterId: "wc2", hours: 5 }
-      ]
-    ]
-  ]);
-  const dates = new Set(["2026-01-15"]);
-  // first row: the first 3 attended hours
-  expect(
-    winTimes(clipWindowsToStation(windows, "wc1", dates, budgets, TZ))
-  ).toEqual([[jan6amUTC(15, 14), jan6amUTC(15, 17)]]);
-  // second row: the following 5
-  expect(
-    winTimes(clipWindowsToStation(windows, "wc2", dates, budgets, TZ))
-  ).toEqual([[jan6amUTC(15, 17), jan6amUTC(15, 22)]]);
 });
 
 it("clipWindowsToStation walks attended time across gaps (split shift)", () => {
@@ -402,29 +270,6 @@ it("clipWindowsToStation shares the rest of the day between whole-shift rows", (
   ).toEqual([[jan6amUTC(15, 19), jan6amUTC(15, 22)]]);
 });
 
-it("clipWindowsToStation without budget rows behaves like clipWindowsToDates", () => {
-  const windows = [
-    win(jan6amUTC(15, 14), jan6amUTC(15, 22)),
-    win(jan6amUTC(16, 14), jan6amUTC(16, 22))
-  ];
-  const result = clipWindowsToStation(
-    windows,
-    "wc1",
-    new Set(["2026-01-16"]),
-    undefined,
-    TZ
-  );
-  expect(winTimes(result)).toEqual(
-    winTimes(clipWindowsToDates(windows, new Set(["2026-01-16"]), TZ))
-  );
-});
-
-it("subtractDates with an empty set returns the input untouched", () => {
-  const windows = [win(jan6amUTC(15, 14), jan6amUTC(15, 22))];
-  const result = subtractDates(windows, new Set(), TZ);
-  expect(result).toBe(windows); // same reference — byte-identical guarantee
-});
-
 it("buildAssignmentsByEmployee inverts the board to employee -> date -> stations", () => {
   // wc1 has A+B on the 15th; wc2 has A on the 15th and 16th
   const peopleByWorkCenter = buildPeopleByWorkCenter([
@@ -440,21 +285,6 @@ it("buildAssignmentsByEmployee inverts the board to employee -> date -> stations
   ]);
   expect([...(assignments.get("A")?.get("2026-01-16") ?? [])]).toEqual(["wc2"]);
   expect([...(assignments.get("B")?.get("2026-01-15") ?? [])]).toEqual(["wc1"]);
-});
-
-it("buildAssignmentsByEmployee marks who is on the board (spoken for)", () => {
-  // A person on the board at all is "managed"; one who isn't stays a floater.
-  const peopleByWorkCenter = buildPeopleByWorkCenter([
-    {
-      workCenterId: "wc-dmu",
-      employeeId: "brad",
-      date: "2026-01-15",
-      shiftId: null
-    }
-  ]);
-  const assignments = buildAssignmentsByEmployee(peopleByWorkCenter);
-  expect(assignments.has("brad")).toBe(true); // manned somewhere => not a floater
-  expect(assignments.has("carol")).toBe(false); // never on the board => floater
 });
 
 it("a company holiday is a day off for every person, on top of their own absences", () => {

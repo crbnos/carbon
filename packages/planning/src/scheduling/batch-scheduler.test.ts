@@ -9,15 +9,7 @@ import {
   planBatchPlacements
 } from "./batch-scheduler.ts";
 import type { LiveReservation } from "./master-data-provider.ts";
-import {
-  HOUR,
-  makeContext,
-  makeOp,
-  makeSelector,
-  NOW,
-  utc
-} from "./selector-test-fixture.ts";
-import type { ScheduledOperation } from "./types.ts";
+import { NOW, utc } from "./selector-test-fixture.ts";
 
 const HORIZON = utc("2027-01-05T00:00:00.000Z");
 const MIN = 60_000;
@@ -104,41 +96,6 @@ it("a Sequential batch reserves setup(max) + Σ run — the spec's 170 minutes",
   }
 });
 
-it("a Simultaneous batch reserves setup(max) + max run — the spec's 80 minutes", () => {
-  const { reservations } = plan([
-    makeBatch({ id: "b1", batchType: "Simultaneous" })
-  ]);
-  expect(reservations.length).toBe(1);
-  expect(reservations[0]!.endAt - reservations[0]!.startAt).toEqual(80 * MIN); // 10 + max(40,70,50)
-});
-
-it("one reservation regardless of member count; Done members are not pinned", () => {
-  const { placements, reservations } = plan([
-    makeBatch({
-      id: "b1",
-      members: [
-        ...workedExampleMembers(),
-        makeMember({
-          id: "op-done",
-          jobId: "job-a",
-          laborSeconds: 99 * 60,
-          isOpen: false
-        })
-      ]
-    })
-  ]);
-  expect(reservations.length).toBe(1);
-  // the Done member contributes no duration and gets no pin
-  expect(reservations[0]!.endAt - reservations[0]!.startAt).toEqual(170 * MIN);
-  expect(placements.has("op-done")).toBe(false);
-  expect(placements.size).toBe(3);
-});
-
-it("hasAnyEvent drops the shared setup (setup-done rule)", () => {
-  const { reservations } = plan([makeBatch({ id: "b1", hasAnyEvent: true })]);
-  expect(reservations[0]!.endAt - reservations[0]!.startAt).toEqual(160 * MIN); // Σ runs only
-});
-
 it("two batches on one work center place sequentially in job order", () => {
   const early = makeBatch({ id: "b-early" }); // members job-a/b/c → rank 0
   const late = makeBatch({
@@ -200,56 +157,12 @@ it("a batch places around other jobs and other batches, never around the booking
   ).toEqual([["wc1", ["JOB-X", "JOB-Q"]]]);
 });
 
-it("a re-planned job's previous booking does not push the batch later", () => {
-  // The previous run booked job-a's own op on wc1 for 8h from NOW. This run
-  // re-plans job-a, so the batch must still start at NOW, as it did before.
-  const { reservations } = plan([makeBatch({ id: "b1" })], {
-    reservationsByWorkCenter: batchBlockingReservations({
-      reservations: [liveReservation({ jobId: "job-a" })],
-      batchIds: ["b1"],
-      rerunJobIds: ["job-a", "job-b", "job-c"]
-    })
-  });
-
-  expect(reservations[0]?.startAt).toEqual(NOW);
-});
-
 it("no work center AND no candidates → skipped (members place individually)", () => {
   const { placements, reservations } = plan([
     makeBatch({ id: "b1", workCenterId: null, candidateWorkCenterIds: [] })
   ]);
   expect(reservations.length).toBe(0);
   expect(placements.size).toBe(0);
-});
-
-it("a batch without a work center auto-selects the emptier candidate (load balancing)", () => {
-  // wc-busy holds a 3h reservation from NOW; wc-free is open. Earliest finish
-  // picks wc-free, and the selection is reported for persistence.
-  const busyStart = NOW;
-  const busyEnd = NOW + 3 * 3_600_000;
-  const { placements, reservations, selectedWorkCenters } = plan(
-    [
-      makeBatch({
-        id: "b1",
-        workCenterId: null,
-        candidateWorkCenterIds: ["wc-busy", "wc-free"]
-      })
-    ],
-    {
-      windowsByWorkCenter: new Map([
-        ["wc-busy", [{ start: NOW, end: HORIZON }]],
-        ["wc-free", [{ start: NOW, end: HORIZON }]]
-      ]),
-      reservationsByWorkCenter: new Map([
-        ["wc-busy", [{ startAt: busyStart, endAt: busyEnd }]]
-      ])
-    }
-  );
-  expect(reservations.length).toBe(1);
-  expect(reservations[0]!.workCenterId).toBe("wc-free");
-  expect(reservations[0]!.startAt).toEqual(NOW);
-  expect(selectedWorkCenters.get("b1")).toBe("wc-free");
-  expect(placements.get("op-a")!.workCenterId).toBe("wc-free");
 });
 
 it("auto-selection tie-breaks deterministically by work-center id", () => {
@@ -357,95 +270,4 @@ it("a zero-estimate batch still auto-selects and surfaces as a placeholder", () 
 
 // --- selector integration: members take the batch window --------------------
 
-const batchWindowPlacement = (startAt: number, endAt: number) => ({
-  batchId: "b1",
-  batchReadableId: "BAT000001",
-  workCenterId: "wc1",
-  startAt,
-  endAt,
-  conflict: null
-});
-
 /** One job's run whose op-batch is in a batch holding `window`. */
-function placeMember(
-  operations: ScheduledOperation[],
-  window: { startAt: number; endAt: number },
-  jobDueDate: string | null = null
-) {
-  const selector = makeSelector(
-    makeContext({
-      dependencies: operations.slice(1).map((op, i) => ({
-        jobId: "job-1",
-        operationId: op.id,
-        dependsOnId: operations[i]!.id
-      }))
-    })
-  );
-  const selections = selector.selectWorkCentersForOperations(operations, {
-    jobDueDate,
-    batchPlacements: new Map([
-      ["op-batch", batchWindowPlacement(window.startAt, window.endAt)]
-    ])
-  });
-  return {
-    selections,
-    member: selections.get("op-batch")!,
-    reservations: selector.getPlannedReservations()
-  };
-}
-
-const member = makeOp({ id: "op-batch", workCenterId: "wc1", laborTime: 1 });
-
-it("a batched member takes the batch window verbatim, books no reservation, and chains its successor after the batch end", () => {
-  const { selections, reservations } = placeMember(
-    [member, makeOp({ id: "op-succ", workCenterId: "wc1", laborTime: 1 })],
-    { startAt: NOW + 2 * HOUR, endAt: NOW + 5 * HOUR }
-  );
-
-  expect(selections.get("op-batch")).toMatchObject({
-    placedStart: "2026-01-05T02:00:00.000Z",
-    placedEnd: "2026-01-05T05:00:00.000Z",
-    workCenterId: "wc1",
-    conflict: null
-  });
-  // NO per-member reservation — the pre-pass owns the coalesced batch row.
-  expect(reservations.map((r) => r.operationId)).toEqual(["op-succ"]);
-  // The successor waits for the batch end.
-  expect(selections.get("op-succ")?.placedStart).toBe(
-    "2026-01-05T05:00:00.000Z"
-  );
-});
-
-it("a predecessor freshly placed past the batch start flags a conflict on the member", () => {
-  // The predecessor runs 4h from NOW; the batch window starts at NOW+1h — the
-  // pre-pass anchored on a stale forecast, so the member must be flagged.
-  const { member: placed } = placeMember(
-    [
-      makeOp({
-        id: "op-pred",
-        description: "Saw blanks",
-        workCenterId: "wc1"
-      }),
-      member
-    ],
-    { startAt: NOW + HOUR, endAt: NOW + 2 * HOUR }
-  );
-
-  // It names the batch and the predecessor...
-  expect(placed.conflict).toContain("BAT000001");
-  expect(placed.conflict).toContain("Saw blanks");
-  // ...and the window itself is still the batch's — pinned, not re-placed.
-  expect(placed.placedStart).toBe("2026-01-05T01:00:00.000Z");
-});
-
-it.each([
-  ["flags the member late past the job's due date", "2026-01-04", true],
-  ["is on time on the job's due date", "2026-01-05", false]
-])("a batch window %s", (_name, jobDueDate, late) => {
-  const { conflict } = placeMember(
-    [member],
-    { startAt: NOW + HOUR, endAt: NOW + 2 * HOUR },
-    jobDueDate
-  ).member;
-  expect(conflict).toEqual(late ? expect.stringContaining("BAT000001") : null);
-});

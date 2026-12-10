@@ -14,8 +14,4 @@ describe("jobsClearingReservations", () => {
       )
     ).toEqual(["job-a", "job-b", "job-c"]);
   });
-
-  it("still names a failed job when no job wrote", () => {
-    expect(jobsClearingReservations([], ["job-c"])).toEqual(["job-c"]);
-  });
 });

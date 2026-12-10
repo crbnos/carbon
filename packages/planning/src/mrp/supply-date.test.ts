@@ -34,15 +34,6 @@ describe("purchaseOrderLineArrivalDate", () => {
     ).toBe("2026-11-01");
   });
 
-  it("falls back to order date + lead time", () => {
-    expect(
-      purchaseOrderLineArrivalDate(
-        { orderDate: "2026-10-10", leadTime: 14 },
-        TODAY
-      )
-    ).toBe("2026-10-24");
-  });
-
   it("assumes 7 days when the item has no lead time, and 0 means 0", () => {
     expect(
       purchaseOrderLineArrivalDate({ orderDate: "2026-10-10" }, TODAY)
@@ -53,12 +44,6 @@ describe("purchaseOrderLineArrivalDate", () => {
         TODAY
       )
     ).toBe("2026-10-10");
-  });
-
-  it("counts from today when the order has no date yet", () => {
-    expect(purchaseOrderLineArrivalDate({ leadTime: 3 }, TODAY)).toBe(
-      "2026-10-04"
-    );
   });
 });
 

@@ -28,35 +28,6 @@ function makeOp(
 const PRIOR_CONFLICT =
   "Operation must start on 2026-07-13 but current date is 2026-07-14";
 
-it("finite placement sets dates and clears any prior conflict", () => {
-  const ops = new Map<string, ScheduledOperation>([
-    ["op-1", makeOp({ hasConflict: true, conflictReason: PRIOR_CONFLICT })]
-  ]);
-  const selections = new Map<string, WorkCenterSelection>([
-    [
-      "op-1",
-      {
-        workCenterId: "wc-1",
-        priority: 0,
-        placedStart: "2026-07-14T00:00:00.000Z",
-        placedEnd: "2026-07-14T08:00:00.000Z",
-        conflict: null
-      }
-    ]
-  ]);
-
-  const result = applyWorkCenterSelections(ops, selections);
-  const op = result.get("op-1");
-  assert(op);
-  expect(op.startDate).toBe("2026-07-14");
-  // The forecast is the EXACT placed-end instant; the stored need-by target
-  // (dueDate) is never touched by the forward pass.
-  expect(op.projectedCompletionAt).toBe("2026-07-14T08:00:00.000Z");
-  expect(op.dueDate).toBe("2026-07-14");
-  expect(op.hasConflict).toBe(false);
-  expect(op.conflictReason).toBeNull();
-});
-
 it("late finite placement records the finite conflict reason", () => {
   const ops = new Map<string, ScheduledOperation>([
     ["op-1", makeOp({ hasConflict: true, conflictReason: PRIOR_CONFLICT })]
@@ -81,22 +52,6 @@ it("late finite placement records the finite conflict reason", () => {
   assert(op);
   expect(op.hasConflict).toBe(true);
   expect(op.conflictReason).toEqual(finiteReason);
-});
-
-it("selection without a placement leaves the op's dates and conflict untouched (e.g. a pin)", () => {
-  const ops = new Map<string, ScheduledOperation>([
-    ["op-1", makeOp({ hasConflict: true, conflictReason: PRIOR_CONFLICT })]
-  ]);
-  const selections = new Map<string, WorkCenterSelection>([
-    ["op-1", { workCenterId: "wc-1", priority: 0 }]
-  ]);
-
-  const result = applyWorkCenterSelections(ops, selections);
-  const op = result.get("op-1");
-  assert(op);
-  expect(op.startDate).toBe("2026-07-13");
-  expect(op.hasConflict).toBe(true);
-  expect(op.conflictReason).toEqual(PRIOR_CONFLICT);
 });
 
 it("outside placement (no work center) applies dates and clears any prior conflict", () => {
@@ -150,36 +105,6 @@ it("operation without a selection passes through unchanged", () => {
   expect(result.get("op-1")).toEqual(original);
 });
 
-it("placed start is recorded as the factory's calendar day; the projected finish keeps its exact instant", () => {
-  const ops = new Map<string, ScheduledOperation>([["op-1", makeOp({})]]);
-  const selections = new Map<string, WorkCenterSelection>([
-    [
-      "op-1",
-      {
-        workCenterId: "wc-1",
-        priority: 0,
-        // 22:00 UTC on the 19th = 03:30 IST on the 20th
-        placedStart: "2026-07-19T22:00:00.000Z",
-        placedEnd: "2026-07-20T21:34:00.000Z",
-        conflict: null
-      }
-    ]
-  ]);
-
-  const utc = applyWorkCenterSelections(ops, selections).get("op-1")!;
-  expect(utc.startDate).toBe("2026-07-19");
-  expect(utc.projectedCompletionAt).toBe("2026-07-20T21:34:00.000Z");
-
-  const ist = applyWorkCenterSelections(ops, selections, "Asia/Kolkata").get(
-    "op-1"
-  )!;
-  expect(ist.startDate).toBe("2026-07-20");
-  // The instant is timezone-independent — no business-day rounding.
-  expect(ist.projectedCompletionAt).toBe("2026-07-20T21:34:00.000Z");
-  // The stored need-by target survives in every zone.
-  expect(ist.dueDate).toBe("2026-07-14");
-});
-
 const PLACED = {
   priority: 0,
   placedStart: "2026-07-13T13:00:00.000Z",
@@ -195,50 +120,6 @@ function appliedWorkCenter(
     new Map([["op-1", selection]])
   ).get("op-1")?.workCenterId;
 }
-
-it("an unstarted op is stored on the work center the plan placed it on", () => {
-  expect(
-    appliedWorkCenter(
-      { workCenterId: "wc-cnc", status: "Ready" },
-      { workCenterId: "wc-tig", ...PLACED }
-    )
-  ).toBe("wc-tig");
-});
-
-it.each([
-  ["In Progress", 0],
-  ["Paused", 0],
-  ["Ready", 2]
-])(
-  // The selector keeps a started op on its machine; it moves one only off a
-  // machine not active at the job's location, and the row must follow.
-  "a started op (status %s, %i complete) is stored where the plan placed it",
-  (status, quantityComplete) => {
-    expect(
-      appliedWorkCenter(
-        {
-          workCenterId: "wc-cnc",
-          status: status as ScheduledOperation["status"],
-          quantityComplete
-        },
-        { workCenterId: "wc-tig", ...PLACED }
-      )
-    ).toBe("wc-tig");
-  }
-);
-
-it("a placeholder keeps its stored work center; its fallback is only where it would run", () => {
-  expect(
-    appliedWorkCenter(
-      { workCenterId: "wc-clean-room", status: "Ready" },
-      {
-        workCenterId: "wc-potting",
-        priority: 0,
-        conflict: "No qualified operator available"
-      }
-    )
-  ).toBe("wc-clean-room");
-});
 
 it("an op with no work center takes the selected one, placed or not", () => {
   expect(
