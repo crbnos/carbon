@@ -7,15 +7,20 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
-import { Menubar, VStack } from "@carbon/react";
+import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
+import { LuLock } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { DeferredFiles } from "~/components";
 import { usePermissions } from "~/hooks";
 import { getMethodCorrectionsData } from "~/modules/items/items.service";
+import {
+  ChangeNoticeDraftLockReason,
+  getChangeNoticeDraftLock
+} from "~/modules/items/ui/ChangeNotice";
 import {
   ItemDocuments,
   MakeMethodTools,
@@ -123,6 +128,9 @@ export default function ServiceMakeMethodPage() {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
+  // A hint only: the commit refuses a notice-owned method.
+  const draftLock = getChangeNoticeDraftLock(makeMethod.changeOrderId, null);
+
   return (
     <VStack spacing={4} className="p-4">
       <Suspense fallback={<Menubar />}>
@@ -138,13 +146,22 @@ export default function ServiceMakeMethodPage() {
         </Await>
       </Suspense>
 
+      {draftLock && (
+        <Alert variant="warning">
+          <LuLock />
+          <AlertDescription>
+            <ChangeNoticeDraftLockReason lock={draftLock} />
+          </AlertDescription>
+        </Alert>
+      )}
       <MethodEditor
         root={{ type: "make", id: makeMethodId }}
         document={loaderData.methodDocument}
         draft={loaderData.methodDraft}
         isDisabled={
           !permissions.has({ "parts.services": "Edit" }) ||
-          makeMethod.status !== "Draft"
+          makeMethod.status !== "Draft" ||
+          !!draftLock
         }
         title={t`Method`}
       />

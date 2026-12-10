@@ -13,6 +13,8 @@ import {
   ModalTitle
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { METHOD_ROOT_TABLES } from "../../items.utils";
+import { markKey } from "./apply-changes";
 import { useMethodEditor, useMethodEditorApi } from "./context";
 
 /**
@@ -29,7 +31,8 @@ export function MoveToOperationDialog({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorApi();
-  const operations = useMethodEditor((s) => s.working.doc.rows.operation);
+  const working = useMethodEditor((s) => s.working);
+  const rootType = useMethodEditor((s) => s.root.type);
   const entity = rowKey?.slice(0, rowKey.indexOf(":")) as
     | "step"
     | "material"
@@ -53,12 +56,28 @@ export function MoveToOperationDialog({
     onClose();
   };
 
-  const choices = operations
+  // The row's own operation and a deleted one are no place to move to.
+  const row = entity
+    ? working.doc.rows[entity].find((r) => r.lineageId === lineageId)
+    : undefined;
+  const currentOperationId =
+    row?.[
+      entity === "step"
+        ? "operationId"
+        : METHOD_ROOT_TABLES[rootType].materialOperation
+    ];
+  const choices = working.doc.rows.operation
+    .filter(
+      (op) =>
+        working.marks.get(markKey("operation", op.lineageId)) !== "deleted"
+    )
     .toSorted((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
     .map((op, index) => ({
+      id: op.id,
       lineageId: op.lineageId,
       label: `${index + 1}. ${(op.description as string) || t`Untitled operation`}`
-    }));
+    }))
+    .filter((choice) => choice.id !== currentOperationId);
 
   return (
     <Modal

@@ -71,10 +71,39 @@ export function AddRowDialog({
   target: NewRowTarget | null;
   onClose: () => void;
 }) {
+  const entity = target?.entity ?? "operation";
+  return (
+    <Modal
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <ModalContent>
+        {/* The content unmounts on close, so each open starts clean. */}
+        <AddRowForm
+          key={`${entity}:${target?.operationLineageId ?? ""}`}
+          entity={entity}
+          operationLineageId={target?.operationLineageId}
+          onClose={onClose}
+        />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function AddRowForm({
+  entity,
+  operationLineageId,
+  onClose
+}: {
+  entity: MethodNewRowEntity;
+  operationLineageId?: string;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const store = useMethodEditorApi();
   const rootType = useMethodEditor((s) => s.root.type);
-  const entity = target?.entity ?? "operation";
   const [itemType, setItemType] = useState<ItemType>("Part");
   const [items] = useItems();
   // A picked part brings its own unit; the user may still change it.
@@ -90,145 +119,135 @@ export function AddRowDialog({
   };
 
   return (
-    <Modal
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ValidatedForm
+      validator={methodNewRowValidators[entity]}
+      defaultValues={DEFAULTS[entity]}
+      onSubmit={(data, event) => {
+        // The row joins the draft; the method is saved on review.
+        event.preventDefault();
+        const fields: Record<string, unknown> = { ...data };
+        if (entity === "operation" && !fields.description) {
+          fields.description = processName;
+        }
+        // A quote or job part line keeps its item's name as it was then.
+        if (
+          entity === "material" &&
+          canWriteField(rootType, "material", "description")
+        ) {
+          fields.description =
+            items.find((i) => i.id === fields.itemId)?.name ?? "";
+        }
+        const lineageId = `lin_${nanoid()}`;
+        store.getState().apply([
+          {
+            op: "create",
+            entity,
+            ref: lineageId,
+            lineageId,
+            ...(operationLineageId && {
+              parent: { lineageId: operationLineageId }
+            }),
+            fields
+          }
+        ]);
+        store.getState().select([markKey(entity, lineageId)]);
+        onClose();
       }}
     >
-      <ModalContent>
-        <ValidatedForm
-          key={`${entity}:${target?.operationLineageId ?? ""}`}
-          validator={methodNewRowValidators[entity]}
-          defaultValues={DEFAULTS[entity]}
-          onSubmit={(data, event) => {
-            // The row joins the draft; the method is saved on review.
-            event.preventDefault();
-            const fields: Record<string, unknown> = { ...data };
-            if (entity === "operation" && !fields.description) {
-              fields.description = processName;
-            }
-            // A quote or job part line keeps its item's name as it was then.
-            if (
-              entity === "material" &&
-              canWriteField(rootType, "material", "description")
-            ) {
-              fields.description =
-                items.find((i) => i.id === fields.itemId)?.name ?? "";
-            }
-            const lineageId = `lin_${nanoid()}`;
-            store.getState().apply([
-              {
-                op: "create",
-                entity,
-                ref: lineageId,
-                lineageId,
-                ...(target?.operationLineageId && {
-                  parent: { lineageId: target.operationLineageId }
-                }),
-                fields
-              }
-            ]);
-            store.getState().select([markKey(entity, lineageId)]);
-            onClose();
-          }}
-        >
-          <ModalHeader>
-            <ModalTitle>{titles[entity]}</ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <div className="flex flex-col gap-4">
-              {entity === "operation" && (
-                <>
-                  <Process
-                    name="processId"
-                    label={t`Process`}
-                    onChange={(value) =>
-                      setProcessName(
-                        typeof value?.label === "string" ? value.label : ""
-                      )
-                    }
-                  />
-                  <Input
-                    name="description"
-                    label={t`Description`}
-                    placeholder={processName}
-                  />
-                  <Select
-                    name="operationType"
-                    label={t`Operation Type`}
-                    options={options(operationTypes)}
-                  />
-                </>
-              )}
-              {entity === "step" && (
-                <>
-                  <Input name="name" label={t`Name`} />
-                  <Select
-                    name="type"
-                    label={t`Type`}
-                    options={options(procedureStepType)}
-                  />
-                </>
-              )}
-              {entity === "tool" && (
-                <>
-                  <Tool name="toolId" label={t`Tool`} />
-                  <Number name="quantity" label={t`Quantity`} minValue={0} />
-                </>
-              )}
-              {entity === "parameter" && (
-                <>
-                  <Input name="key" label={t`Key`} />
-                  <Input name="value" label={t`Value`} />
-                </>
-              )}
-              {entity === "material" && (
-                <>
-                  <Item
-                    name="itemId"
-                    label={t`Item`}
-                    type={itemType}
-                    onTypeChange={(type) => setItemType(type as ItemType)}
-                    onChange={(option) =>
-                      setUnitOfMeasureCode(
-                        items.find((i) => i.id === option?.value)
-                          ?.unitOfMeasureCode ?? undefined
-                      )
-                    }
-                  />
-                  <Select
-                    name="methodType"
-                    label={t`Method Type`}
-                    options={options(methodType)}
-                  />
-                  <Number
-                    name="quantity"
-                    label={t`Quantity per Parent`}
-                    minValue={0}
-                  />
-                  <UnitOfMeasure
-                    name="unitOfMeasureCode"
-                    label={t`Unit of Measure`}
-                    value={unitOfMeasureCode}
-                    onChange={(option) =>
-                      setUnitOfMeasureCode(option?.value ?? undefined)
-                    }
-                  />
-                </>
-              )}
-            </div>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" type="button" onClick={onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-            <Submit>
-              <Trans>Add</Trans>
-            </Submit>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+      <ModalHeader>
+        <ModalTitle>{titles[entity]}</ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <div className="flex flex-col gap-4">
+          {entity === "operation" && (
+            <>
+              <Process
+                name="processId"
+                label={t`Process`}
+                onChange={(value) =>
+                  setProcessName(
+                    typeof value?.label === "string" ? value.label : ""
+                  )
+                }
+              />
+              <Input
+                name="description"
+                label={t`Description`}
+                placeholder={processName}
+              />
+              <Select
+                name="operationType"
+                label={t`Operation Type`}
+                options={options(operationTypes)}
+              />
+            </>
+          )}
+          {entity === "step" && (
+            <>
+              <Input name="name" label={t`Name`} />
+              <Select
+                name="type"
+                label={t`Type`}
+                options={options(procedureStepType)}
+              />
+            </>
+          )}
+          {entity === "tool" && (
+            <>
+              <Tool name="toolId" label={t`Tool`} />
+              <Number name="quantity" label={t`Quantity`} minValue={0} />
+            </>
+          )}
+          {entity === "parameter" && (
+            <>
+              <Input name="key" label={t`Key`} />
+              <Input name="value" label={t`Value`} />
+            </>
+          )}
+          {entity === "material" && (
+            <>
+              <Item
+                name="itemId"
+                label={t`Item`}
+                type={itemType}
+                onTypeChange={(type) => setItemType(type as ItemType)}
+                onChange={(option) =>
+                  setUnitOfMeasureCode(
+                    items.find((i) => i.id === option?.value)
+                      ?.unitOfMeasureCode ?? undefined
+                  )
+                }
+              />
+              <Select
+                name="methodType"
+                label={t`Method Type`}
+                options={options(methodType)}
+              />
+              <Number
+                name="quantity"
+                label={t`Quantity per Parent`}
+                minValue={0}
+              />
+              <UnitOfMeasure
+                name="unitOfMeasureCode"
+                label={t`Unit of Measure`}
+                value={unitOfMeasureCode}
+                onChange={(option) =>
+                  setUnitOfMeasureCode(option?.value ?? undefined)
+                }
+              />
+            </>
+          )}
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" type="button" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Submit>
+          <Trans>Add</Trans>
+        </Submit>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }

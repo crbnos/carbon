@@ -7,10 +7,11 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { JSONContent } from "@carbon/react";
-import { Menubar, VStack } from "@carbon/react";
+import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
+import { LuLock } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
@@ -20,11 +21,17 @@ import {
   getRevisionLock
 } from "~/modules/items/items.service";
 import {
+  ChangeNoticeDraftLockReason,
+  getChangeNoticeDraftLock
+} from "~/modules/items/ui/ChangeNotice";
+import {
   ItemDocuments,
   MakeMethodTools,
-  MethodCorrections
+  MethodCorrections,
+  ReleaseLockAlert
 } from "~/modules/items/ui/Item";
 import { toMethodCorrectionsProps } from "~/modules/items/ui/Item/MethodCorrections";
+import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
 import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
@@ -145,6 +152,13 @@ export default function ToolMakeMethodPage() {
   if (!itemId) throw new Error("Could not find itemId");
   if (!makeMethodId) throw new Error("Could not find makeMethodId");
 
+  // Hints only: the commit refuses a released or notice-owned method.
+  const { isProductionRevision, isReleaseLocked } = getReleaseLockFlags({
+    revisionStatus,
+    releaseControl
+  });
+  const draftLock = getChangeNoticeDraftLock(makeMethod.changeOrderId, null);
+
   return (
     <VStack spacing={4} className="p-4">
       <Suspense fallback={<Menubar />}>
@@ -160,13 +174,24 @@ export default function ToolMakeMethodPage() {
         </Await>
       </Suspense>
 
+      {isProductionRevision && <ReleaseLockAlert isLocked={isReleaseLocked} />}
+      {draftLock && (
+        <Alert variant="warning">
+          <LuLock />
+          <AlertDescription>
+            <ChangeNoticeDraftLockReason lock={draftLock} />
+          </AlertDescription>
+        </Alert>
+      )}
       <MethodEditor
         root={{ type: "make", id: makeMethodId }}
         document={loaderData.methodDocument}
         draft={loaderData.methodDraft}
         isDisabled={
           !permissions.has({ "parts.tools": "Edit" }) ||
-          makeMethod.status !== "Draft"
+          makeMethod.status !== "Draft" ||
+          isReleaseLocked ||
+          !!draftLock
         }
         title={t`Method`}
       />

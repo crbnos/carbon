@@ -125,7 +125,7 @@ export function ReviewDialog({
             "Idempotency-Key": attempt.current.key
           },
           body: JSON.stringify({
-            baseRevision: head.root.revision,
+            baseRevision: store.getState().baseRevision,
             message,
             changes
           })

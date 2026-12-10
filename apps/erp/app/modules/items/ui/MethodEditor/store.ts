@@ -25,6 +25,12 @@ export type MethodEditorState = {
   root: MethodRoot;
   /** The saved method the changes apply to. */
   head: MethodDocument;
+  /**
+   * The revision the changes were made on, sent with every draft save and the
+   * commit: the server's conflict check. It moves only when the user is shown
+   * the newer method (a rebase, a commit) or has no changes left.
+   */
+  baseRevision: number;
   changes: MethodChange[];
   /** The number of changes before each action, so undo takes back one action. */
   history: number[];
@@ -95,7 +101,7 @@ export function createMethodEditorStore({
 
   return createStore<MethodEditorState>()((set, get) => {
     const saveDraft = async () => {
-      const { changes, baseValues, head } = get();
+      const { changes, baseValues, baseRevision } = get();
       set({ draftState: "saving" });
       try {
         const response = await fetch(url, {
@@ -105,7 +111,7 @@ export function createMethodEditorStore({
             changes.length === 0
               ? undefined
               : JSON.stringify({
-                  baseRevision: head.root.revision,
+                  baseRevision,
                   changes,
                   baseValues
                 })
@@ -132,9 +138,12 @@ export function createMethodEditorStore({
       changes: MethodChange[],
       extra: Partial<MethodEditorState> = {}
     ) => {
+      const head = extra.head ?? get().head;
       set({
         changes,
-        working: applyChanges(extra.head ?? get().head, changes),
+        working: applyChanges(head, changes),
+        // With no changes left there is nothing to merge: the draft starts on the head.
+        ...(changes.length === 0 && { baseRevision: head.root.revision }),
         ...extra
       });
     };
@@ -144,6 +153,7 @@ export function createMethodEditorStore({
     return {
       root,
       head,
+      baseRevision: draft?.baseRevision ?? head.root.revision,
       changes,
       history: [],
       baseValues,
@@ -200,6 +210,7 @@ export function createMethodEditorStore({
       rebase: (head, conflicts) => {
         withChanges(get().changes, {
           head,
+          baseRevision: head.root.revision,
           conflicts,
           resetKey: get().resetKey + 1
         });
