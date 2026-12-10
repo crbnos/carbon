@@ -7843,6 +7843,12 @@ msgstr "Rüsten einklappen"
 msgid "Collapse subtree"
 msgstr "Teilbaum einklappen"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "Farbe"
 
@@ -12730,6 +12736,9 @@ msgstr "Nur {label} wird bearbeitet"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "Bearbeitung von <0>{0}</0>: {1}. Änderungen werden an diese Änderungsanforderung gesendet."
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "Wirksam"
 
@@ -15494,8 +15503,14 @@ msgstr "Ausgewählte in diesem Schritt ausblenden"
 msgid "Hide system quantities until the review step"
 msgstr "Systemmengen bis zum Überprüfungsschritt ausblenden"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "Die Artikel auf {label} ausblenden"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "Spalten ausblenden, fixieren und neu anordnen"
@@ -27167,6 +27182,9 @@ msgstr "Restwert"
 msgid "Residual Value %"
 msgstr "Restwert %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "Lösung"
 
@@ -29982,8 +30000,14 @@ msgstr "Synchronisierungsoptionen anzeigen"
 msgid "Show the changes to this entry"
 msgstr "Zeige die Änderungen an diesem Eintrag"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "Die Artikel auf {label} anzeigen"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "Nachgestellte Nullen anzeigen"

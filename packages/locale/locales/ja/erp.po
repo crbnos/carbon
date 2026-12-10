@@ -7843,6 +7843,12 @@ msgstr "段取りを折りたたむ"
 msgid "Collapse subtree"
 msgstr "サブツリーを折りたたむ"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "色"
 
@@ -12730,6 +12736,9 @@ msgstr "{label}のみ編集中"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "編集中 <0>{0}</0>: {1}。変更はこの変更要求に保存されます。"
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "有効"
 
@@ -15494,8 +15503,14 @@ msgstr "選択したものをこのステップで非表示"
 msgid "Hide system quantities until the review step"
 msgstr "レビューステップまでシステム数量を非表示にする"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "{label}の品目を非表示にする"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "列を非表示、ピン留め、並び替え"
@@ -27167,6 +27182,9 @@ msgstr "残存価額"
 msgid "Residual Value %"
 msgstr "残存価額 %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "解決"
 
@@ -29982,8 +30000,14 @@ msgstr "同期オプションを表示"
 msgid "Show the changes to this entry"
 msgstr "このエントリーの変更を表示"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "{label}の品目を表示"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "末尾のゼロを表示"

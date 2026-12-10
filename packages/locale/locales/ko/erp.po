@@ -7843,6 +7843,12 @@ msgstr "셋업 접기"
 msgid "Collapse subtree"
 msgstr "하위 트리 접기"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "색상"
 
@@ -12730,6 +12736,9 @@ msgstr "{label}만 편집 중"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "<0>{0}</0> 편집 중: {1}. 변경 사항은 이 변경 요청으로 이동합니다."
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "유효"
 
@@ -15494,8 +15503,14 @@ msgstr "이 단계에서 선택된 항목 숨기기"
 msgid "Hide system quantities until the review step"
 msgstr "검토 단계 전까지 시스템 수량 숨기기"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "{label}의 항목 숨기기"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "열 숨기기, 고정, 순서 변경"
@@ -27167,6 +27182,9 @@ msgstr "잔존가액"
 msgid "Residual Value %"
 msgstr "잔존가액 %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "해결"
 
@@ -29982,8 +30000,14 @@ msgstr "동기화 옵션 표시"
 msgid "Show the changes to this entry"
 msgstr "이 항목의 변경 사항 표시"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "{label}의 항목 표시"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "후행 0 표시"

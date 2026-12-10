@@ -7843,6 +7843,12 @@ msgstr "收起换型"
 msgid "Collapse subtree"
 msgstr "折叠子树"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "颜色"
 
@@ -12730,6 +12736,9 @@ msgstr "仅编辑{label}"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "编辑 <0>{0}</0>：{1}。更改将进入此变更请求。"
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "生效"
 
@@ -15494,8 +15503,14 @@ msgstr "隐藏此步骤中的选定项"
 msgid "Hide system quantities until the review step"
 msgstr "在评审步骤前隐藏系统数量"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "隐藏 {label} 上的物料"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "隐藏、固定和重新排序列"
@@ -27167,6 +27182,9 @@ msgstr "残值"
 msgid "Residual Value %"
 msgstr "残值 %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "解决方案"
 
@@ -29982,8 +30000,14 @@ msgstr "显示同步选项"
 msgid "Show the changes to this entry"
 msgstr "显示此条目的更改"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "显示 {label} 上的物料"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "显示尾随零"

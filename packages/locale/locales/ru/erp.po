@@ -7843,6 +7843,12 @@ msgstr "Свернуть настройку"
 msgid "Collapse subtree"
 msgstr "Свернуть поддерево"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "Цвет"
 
@@ -12730,6 +12736,9 @@ msgstr "Редактируется только {label}"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "Редактирование <0>{0}</0>: {1}. Изменения переходят на этот запрос на изменение."
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "Действующий"
 
@@ -15494,8 +15503,14 @@ msgstr "Скрыть выбранные на этом шаге"
 msgid "Hide system quantities until the review step"
 msgstr "Скрывать системные количества до шага рассмотрения"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "Скрыть строки на {label}"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "Скрывать, закреплять и переупорядочивать столбцы"
@@ -27167,6 +27182,9 @@ msgstr "Ликвидационная стоимость"
 msgid "Residual Value %"
 msgstr "Ликвидационная стоимость %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "Разрешение"
 
@@ -29982,8 +30000,14 @@ msgstr "Показать параметры синхронизации"
 msgid "Show the changes to this entry"
 msgstr "Показать изменения этой записи"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "Показать строки на {label}"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "Показывать завершающие нули"

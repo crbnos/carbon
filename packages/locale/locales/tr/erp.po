@@ -7843,6 +7843,12 @@ msgstr "Kurulumu Daralt"
 msgid "Collapse subtree"
 msgstr "Alt ağacı daralt"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "Renk"
 
@@ -12730,6 +12736,9 @@ msgstr "Yalnızca {label} düzenleniyor"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "Düzenleme <0>{0}</0>: {1}. Değişiklikler bu değişiklik isteğine gider."
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "Yürürlükte"
 
@@ -15494,8 +15503,14 @@ msgstr "Seçilenleri bu adımda gizle"
 msgid "Hide system quantities until the review step"
 msgstr "Sistem miktarlarını inceleme adımına kadar gizle"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "{label} üzerindeki öğeleri gizle"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "Sütunları gizle, sabitle ve yeniden sırala"
@@ -27167,6 +27182,9 @@ msgstr "Kalıntı değer"
 msgid "Residual Value %"
 msgstr "Kalıntı Değer %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "Çözüm"
 
@@ -29982,8 +30000,14 @@ msgstr "Senkronizasyon seçeneklerini göster"
 msgid "Show the changes to this entry"
 msgstr "Bu girişin değişikliklerini göster"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "{label} üzerindeki öğeleri göster"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "Sondaki Sıfırları Göster"

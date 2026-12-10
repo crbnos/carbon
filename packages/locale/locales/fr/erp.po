@@ -7843,6 +7843,12 @@ msgstr "Réduire la configuration"
 msgid "Collapse subtree"
 msgstr "Réduire le sous-arbre"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "Couleur"
 
@@ -12730,6 +12736,9 @@ msgstr "Modification de {label} uniquement"
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "Modification de <0>{0}</0> : {1}. Les modifications vont à cette demande de modification."
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "En vigueur"
 
@@ -15494,8 +15503,14 @@ msgstr "Masquer la sélection à cette étape"
 msgid "Hide system quantities until the review step"
 msgstr "Masquer les quantités système jusqu'à l'étape de revue"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "Masquer les éléments sur {label}"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "Masquer, épingler et réorganiser les colonnes"
@@ -27167,6 +27182,9 @@ msgstr "Valeur résiduelle"
 msgid "Residual Value %"
 msgstr "Valeur résiduelle %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "Résolution"
 
@@ -29982,8 +30000,14 @@ msgstr "Afficher les options de synchronisation"
 msgid "Show the changes to this entry"
 msgstr "Afficher les modifications de cette entrée"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "Afficher les éléments sur {label}"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "Afficher les zéros de fin"

@@ -7843,6 +7843,12 @@ msgstr "सेटअप को संक्षिप्त करें"
 msgid "Collapse subtree"
 msgstr "सबट्री को संक्षिप्त करें"
 
+msgid "Collapse the editor"
+msgstr ""
+
+msgid "Collapse the list"
+msgstr ""
+
 msgid "Color"
 msgstr "रंग"
 
@@ -12730,6 +12736,9 @@ msgstr "केवल {label} संपादित किया जा रहा
 msgid "Editing <0>{0}</0>: {1}. Changes go to this change request."
 msgstr "संपादित कर रहे हैं <0>{0}</0>: {1}। परिवर्तन इस परिवर्तन अनुरोध में जाते हैं।"
 
+msgid "Editor"
+msgstr ""
+
 msgid "Effective"
 msgstr "प्रभावी"
 
@@ -15494,8 +15503,14 @@ msgstr "इस चरण पर चयनित को छिपाएँ"
 msgid "Hide system quantities until the review step"
 msgstr "समीक्षा चरण तक सिस्टम मात्रा को छिपाएं"
 
+msgid "Hide the editor"
+msgstr ""
+
 msgid "Hide the items on {label}"
 msgstr "{label} पर आइटम्स को छिपाएं"
+
+msgid "Hide the list"
+msgstr ""
 
 msgid "Hide, pin and reorder columns"
 msgstr "कॉलम को छिपाएं, पिन करें और पुनः क्रमित करें"
@@ -27167,6 +27182,9 @@ msgstr "अवशिष्ट मूल्य"
 msgid "Residual Value %"
 msgstr "अवशिष्ट मूल्य %"
 
+msgid "Resize the list and the editor"
+msgstr ""
+
 msgid "Resolution"
 msgstr "समाधान"
 
@@ -29982,8 +30000,14 @@ msgstr "सिंक विकल्प दिखाएं"
 msgid "Show the changes to this entry"
 msgstr "इस प्रविष्टि में परिवर्तन दिखाएं"
 
+msgid "Show the editor"
+msgstr ""
+
 msgid "Show the items on {label}"
 msgstr "{label} पर आइटम्स दिखाएं"
+
+msgid "Show the list"
+msgstr ""
 
 msgid "Show Trailing Zeros"
 msgstr "अनुगामी शून्य दिखाएं"
