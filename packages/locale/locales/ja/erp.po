@@ -11858,6 +11858,9 @@ msgstr "ステップをここにドラッグして個別に構築します。"
 msgid "Drag the red waypoints in the viewer"
 msgstr "ビューアーで赤いウェイポイントをドラッグ"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "図面上に配置するためにドラッグしてください"
 
@@ -21130,6 +21133,9 @@ msgstr "オープン受注明細がありません"
 msgid "No open work has a target date."
 msgstr "オープン作業に目標日がありません"
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "部品に変更がありません。"
 
 msgid "No parts or charges"
 msgstr "部品は変更されていません。"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "登録済のパスキーがまだありません。"
@@ -23044,6 +23053,9 @@ msgstr "発送"
 msgid "Outliers"
 msgstr "外れ値"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "出力"
 
@@ -23352,6 +23364,9 @@ msgstr "帳票の部品番号を更新しました"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "この請求書の一部は、すでに期首在庫に含まれています。その一部は在庫ではなく、この勘定に転記されます。"
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "部品後継切替"
@@ -36070,6 +36085,9 @@ msgstr "{0}のバージョン（{1}）"
 msgid "via"
 msgstr "経由で"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "デジタル見積経由"
 
@@ -37002,6 +37020,9 @@ msgstr "この保全リクエストの発生元—作業者報告、スケジュ
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "仕入先との取引の進捗段階です（例: 候補、認定済み）。この一覧は貴社が管理しており、承認や利用できる仕入先には影響しません。"
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "今日のあなたの状況"

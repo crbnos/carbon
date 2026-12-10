@@ -24,7 +24,11 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
-  SHORTCUTS
+  SHORTCUTS,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
@@ -54,6 +58,7 @@ import { MoveToOperationDialog } from "./MoveToOperationDialog";
 import { Outline } from "./Outline";
 import { ReviewDialog } from "./ReviewDialog";
 import type { DraftState } from "./store";
+import { WhereUsedMatrix } from "./WhereUsedMatrix";
 
 type MethodEditorProps = {
   root: MethodRoot;
@@ -200,11 +205,26 @@ function MethodEditorCard({
           </CardAction>
         </HStack>
         <CardContent>
-          <Outline
-            isDisabled={isDisabled}
-            onAdd={setAdding}
-            onMoveToOperation={setMoving}
-          />
+          <Tabs defaultValue="outline" className="flex flex-col gap-3">
+            <TabsList className="self-start">
+              <TabsTrigger value="outline">
+                <Trans>Outline</Trans>
+              </TabsTrigger>
+              <TabsTrigger value="where-used">
+                <Trans>Where Used</Trans>
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="outline">
+              <Outline
+                isDisabled={isDisabled}
+                onAdd={setAdding}
+                onMoveToOperation={setMoving}
+              />
+            </TabsContent>
+            <TabsContent value="where-used">
+              <WhereUsedMatrix isDisabled={isDisabled} />
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
       <AddRowDialog target={adding} onClose={() => setAdding(null)} />

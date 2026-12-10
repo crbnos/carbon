@@ -11858,6 +11858,9 @@ msgstr "Drag steps here to build them on their own."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Drag the red waypoints in the viewer"
 
+msgid "Drag to another operation"
+msgstr "Drag to another operation"
+
 msgid "Drag to place on drawing"
 msgstr "Drag to place on drawing"
 
@@ -21130,6 +21133,9 @@ msgstr "No open sales order lines"
 msgid "No open work has a target date."
 msgstr "No open work has a target date."
 
+msgid "No operation"
+msgstr "No operation"
+
 msgid "No operation (issued to the whole method)"
 msgstr "No operation (issued to the whole method)"
 
@@ -21193,6 +21199,9 @@ msgstr "No parts changed."
 
 msgid "No parts or charges"
 msgstr "No parts or charges"
+
+msgid "No parts or tools on this method"
+msgstr "No parts or tools on this method"
 
 msgid "No passkeys registered yet."
 msgstr "No passkeys registered yet."
@@ -23044,6 +23053,9 @@ msgstr "Outgoing"
 msgid "Outliers"
 msgstr "Outliers"
 
+msgid "Outline"
+msgstr "Outline"
+
 msgid "Output"
 msgstr "Output"
 
@@ -23352,6 +23364,9 @@ msgstr "Part numbers on documents updated"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
+
+msgid "Part or Tool"
+msgstr "Part or Tool"
 
 msgid "Part Supersession"
 msgstr "Part Supersession"
@@ -36070,6 +36085,9 @@ msgstr "Versions of {0} ({1})"
 msgid "via"
 msgstr "via"
 
+msgid "via {kitId}"
+msgstr "via {kitId}"
+
 msgid "via Digital Quote"
 msgstr "via Digital Quote"
 
@@ -37002,6 +37020,9 @@ msgstr "Where this maintenance request originated — operator-reported, schedul
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
+
+msgid "Where Used"
+msgstr "Where Used"
 
 msgid "Where you are today"
 msgstr "Where you are today"

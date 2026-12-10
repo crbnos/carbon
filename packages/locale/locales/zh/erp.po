@@ -11858,6 +11858,9 @@ msgstr "拖动步骤到此处以单独构建它们。"
 msgid "Drag the red waypoints in the viewer"
 msgstr "在查看器中拖动红色路点"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "拖动以在图纸上放置"
 
@@ -21130,6 +21133,9 @@ msgstr "没有未结销售订单行"
 msgid "No open work has a target date."
 msgstr "没有未结工作设置了目标日期。"
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "没有零件改变。"
 
 msgid "No parts or charges"
 msgstr "无零件更改。"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "还没有已登记的通行密钥。"
@@ -23044,6 +23053,9 @@ msgstr "出库"
 msgid "Outliers"
 msgstr "异常值"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "输出"
 
@@ -23352,6 +23364,9 @@ msgstr "单据上的零件号已更新"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "发票的一部分已计入期初库存。该部分改为过账至此科目，而不计入库存。"
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "零件替代"
@@ -36070,6 +36085,9 @@ msgstr "{0} 的版本（{1}）"
 msgid "via"
 msgstr "经由"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "通过数字报价"
 
@@ -37002,6 +37020,9 @@ msgstr "此维护请求的来源——操作员报告、计划、条件监控触
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "该供应商处于您的准入流程中的哪个阶段，例如潜在或合格。此列表由贵公司管理，不影响审批，也不影响您可以使用的供应商。"
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "你今天的位置"

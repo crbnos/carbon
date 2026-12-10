@@ -11858,6 +11858,9 @@ msgstr "단계를 여기로 드래그하여 독립적으로 빌드하세요."
 msgid "Drag the red waypoints in the viewer"
 msgstr "뷰어에서 빨간 경유점을 드래그합니다"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "드래그하여 도면에 배치"
 
@@ -21130,6 +21133,9 @@ msgstr "미결 수주 라인이 없습니다."
 msgid "No open work has a target date."
 msgstr "미결 작업에 대상 날짜가 없습니다."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "변경된 부품이 없습니다."
 
 msgid "No parts or charges"
 msgstr "부품 또는 비용 없음"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "등록된 패스키가 없습니다."
@@ -23044,6 +23053,9 @@ msgstr "발신"
 msgid "Outliers"
 msgstr "이상치"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "산출물"
 
@@ -23352,6 +23364,9 @@ msgstr "문서의 품번이 업데이트됨"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "이 송장의 일부는 이미 기초 재고에 포함되어 있습니다. 그 일부는 재고 대신 이 계정에 전기됩니다."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "부품 대체"
@@ -36070,6 +36085,9 @@ msgstr "{0}의 버전 ({1})"
 msgid "via"
 msgstr "경유"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "디지털 견적을 통해"
 
@@ -37002,6 +37020,9 @@ msgstr "이 유지보수 요청의 출처 — 작업자 보고, 예약, 상태 �
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "회사의 공급업체 등록 과정에서 이 공급업체가 어느 단계에 있는지 나타냅니다(예: 잠재, 적격). 이 목록은 회사가 관리하며, 승인이나 사용 가능한 공급업체 선택에는 영향을 주지 않습니다."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "현재 상황"

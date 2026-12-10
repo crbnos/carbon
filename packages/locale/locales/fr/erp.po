@@ -11858,6 +11858,9 @@ msgstr "Faites glisser les étapes ici pour les construire seules."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Faites glisser les points de passage rouges dans la visionneuse"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Faites glisser pour placer sur le dessin"
 
@@ -21130,6 +21133,9 @@ msgstr "Aucune ligne de commande client ouverte"
 msgid "No open work has a target date."
 msgstr "Aucun travail ouvert n'a de date cible."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Aucune pièce n'a changé."
 
 msgid "No parts or charges"
 msgstr "Aucune pièce ou frais"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Aucune clé d'accès enregistrée pour le moment."
@@ -23044,6 +23053,9 @@ msgstr "Sortant"
 msgid "Outliers"
 msgstr "Valeurs aberrantes"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Sortie"
 
@@ -23352,6 +23364,9 @@ msgstr "Numéros de pièce sur les documents mis à jour"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Une partie de cette facture figure déjà dans le stock d'ouverture. Cette partie est comptabilisée sur ce compte au lieu du stock."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Remplacement de pièce"
@@ -36070,6 +36085,9 @@ msgstr "Versions de {0} ({1})"
 msgid "via"
 msgstr "via"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "via Devis Numérique"
 
@@ -37002,6 +37020,9 @@ msgstr "D'où provient cette demande de maintenance — signalée par l'opérate
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Où en est ce fournisseur dans votre processus d'intégration, par exemple Prospect ou Qualifié. Votre société gère cette liste ; elle n'a aucun effet sur les approbations ni sur les fournisseurs que vous pouvez utiliser."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Où vous en êtes aujourd'hui"

@@ -11858,6 +11858,9 @@ msgstr "Trascina i passi qui per costruirli da soli."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Trascina i waypoint rossi nel visualizzatore"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Trascina per posizionare sul disegno"
 
@@ -21130,6 +21133,9 @@ msgstr "Nessuna riga di ordine di vendita aperta"
 msgid "No open work has a target date."
 msgstr "Nessun lavoro aperto ha una data target."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Nessun componente modificato."
 
 msgid "No parts or charges"
 msgstr "Nessun componente è stato modificato."
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Nessuna passkey registrata finora."
@@ -23044,6 +23053,9 @@ msgstr "In uscita"
 msgid "Outliers"
 msgstr "Valori anomali"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Output"
 
@@ -23352,6 +23364,9 @@ msgstr "Codici componente sui documenti aggiornati"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Parte di questa fattura è già presente nelle giacenze di apertura. Quella parte viene registrata su questo conto invece che a giacenza."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Sostituzione Pezzo"
@@ -36070,6 +36085,9 @@ msgstr "Versioni di {0} ({1})"
 msgid "via"
 msgstr "tramite"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "tramite Preventivo Digitale"
 
@@ -37002,6 +37020,9 @@ msgstr "Da dove ha origine questa richiesta di manutenzione — segnalazione ope
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Dove si trova questo fornitore nel tuo processo di qualifica, ad esempio Potenziale o Qualificato. La tua azienda gestisce questo elenco; non influisce sulle approvazioni né sui fornitori che puoi utilizzare."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Dove sei oggi"

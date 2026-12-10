@@ -11858,6 +11858,9 @@ msgstr "Ziehen Sie Schritte hierher, um sie einzeln zu erstellen."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Ziehen Sie die roten Wegpunkte im Viewer"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Auf Zeichnung platzieren durch Ziehen"
 
@@ -21130,6 +21133,9 @@ msgstr "Keine offenen Kundenauftragsposition"
 msgid "No open work has a target date."
 msgstr "Keine offene Arbeit hat ein Zieldatum."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Keine Teile geändert."
 
 msgid "No parts or charges"
 msgstr "Keine Teile oder Gebühren"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Noch keine Passkeys registriert."
@@ -23044,6 +23053,9 @@ msgstr "Ausgehend"
 msgid "Outliers"
 msgstr "Ausreißer"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Ausgabe"
 
@@ -23352,6 +23364,9 @@ msgstr "Teilenummern auf Dokumenten aktualisiert"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Ein Teil dieser Rechnung ist bereits im Eröffnungsbestand enthalten. Dieser Teil wird stattdessen auf diesem Konto gebucht und nicht auf den Bestand."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Teil-Ablösung"
@@ -36070,6 +36085,9 @@ msgstr "Versionen von {0} ({1})"
 msgid "via"
 msgstr "über"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "über digitales Angebot"
 
@@ -37002,6 +37020,9 @@ msgstr "Woher diese Instandhaltungsanforderung stammt – Werkerraktion, geplant
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "In welcher Phase sich dieser Lieferant in Ihrem Onboarding befindet, z. B. Interessent oder Qualifiziert. Ihr Unternehmen pflegt diese Liste; sie wirkt sich weder auf Genehmigungen noch darauf aus, welche Lieferanten Sie verwenden können."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Wo du heute stehst"

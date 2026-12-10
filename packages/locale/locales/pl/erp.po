@@ -11858,6 +11858,9 @@ msgstr "Przeciągnij kroki tutaj, aby zbudować je oddzielnie."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Przeciągnij czerwone punkty orientacyjne w przeglądarce"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Przeciągnij, aby umieścić na rysunku"
 
@@ -21130,6 +21133,9 @@ msgstr "Brak otwartych pozycji zamówienia sprzedaży"
 msgid "No open work has a target date."
 msgstr "Żadne otwarte zadania nie mają daty docelowej."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Żadne części nie zostały zmienione."
 
 msgid "No parts or charges"
 msgstr "Brak zmian w częściach."
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Nie zarejestrowano jeszcze żadnych kluczy dostępu."
@@ -23044,6 +23053,9 @@ msgstr "Wychodzące"
 msgid "Outliers"
 msgstr "Wartości odstające"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Wyjście"
 
@@ -23352,6 +23364,9 @@ msgstr "Zaktualizowano numery części na dokumentach"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Część tej faktury znajduje się już w zapasach otwarcia. Ta część jest księgowana na tym koncie zamiast w zapasach."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Zastąpienie części"
@@ -36070,6 +36085,9 @@ msgstr "Wersje {0} ({1})"
 msgid "via"
 msgstr "poprzez"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "poprzez Cyfrową Ofertę"
 
@@ -37002,6 +37020,9 @@ msgstr "Gdzie pochodzi to żądanie utrzymania ruchu — zgłoszone przez operat
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Na jakim etapie wdrażania znajduje się ten dostawca, np. Potencjalny lub Zakwalifikowany. Twoja firma zarządza tą listą; nie wpływa ona na zatwierdzenia ani na to, których dostawców możesz używać."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Gdzie jesteś dzisiaj"

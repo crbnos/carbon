@@ -11858,6 +11858,9 @@ msgstr "उन्हें अपने आप पर बनाने के ल
 msgid "Drag the red waypoints in the viewer"
 msgstr "दर्शक में लाल waypoints को ड्रैग करें"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "ड्राइंग पर रखने के लिए ड्रैग करें"
 
@@ -21130,6 +21133,9 @@ msgstr "कोई खुली विक्रय आदेश पंक्त�
 msgid "No open work has a target date."
 msgstr "कोई भी खुला काम लक्ष्य तारीख नहीं है।"
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "कोई पार्ट नहीं बदला।"
 
 msgid "No parts or charges"
 msgstr "कोई पार्ट्स नहीं बदले गए।"
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "अभी तक कोई पासकी पंजीकृत नहीं है।"
@@ -23044,6 +23053,9 @@ msgstr "बाहर जाने वाला"
 msgid "Outliers"
 msgstr "आउटलायर"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "आउटपुट"
 
@@ -23352,6 +23364,9 @@ msgstr "दस्तावेज़ों पर पार्ट नंबर �
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "इस चालान का एक हिस्सा पहले से ओपनिंग स्टॉक में है। वह हिस्सा स्टॉक के बजाय इस खाते में पोस्ट किया जाता है।"
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "भाग प्रतिस्थापन"
@@ -36070,6 +36085,9 @@ msgstr "{0} के संस्करण ({1})"
 msgid "via"
 msgstr "के माध्यम से"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "डिजिटल उद्धरण के माध्यम से"
 
@@ -37002,6 +37020,9 @@ msgstr "यह रखरखाव अनुरोध कहाँ से आय�
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "यह आपूर्तिकर्ता आपकी ऑनबोर्डिंग में कहाँ है, जैसे Prospect या Qualified। यह सूची आपकी कंपनी प्रबंधित करती है; इससे अनुमोदन या आप किन आपूर्तिकर्ताओं का उपयोग कर सकते हैं, इस पर कोई असर नहीं पड़ता।"
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "आप आज कहाँ हैं"

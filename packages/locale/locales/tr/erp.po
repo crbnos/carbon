@@ -11858,6 +11858,9 @@ msgstr "Adımları kendi kendilerine inşa etmek için buraya sürükleyin."
 msgid "Drag the red waypoints in the viewer"
 msgstr "Görüntüleyicide kırmızı yol noktalarını sürükleyin"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Çizime yerleştirmek için sürükleyin"
 
@@ -21130,6 +21133,9 @@ msgstr "Açık satış sipariş satırı yok"
 msgid "No open work has a target date."
 msgstr "Hiçbir açık işin hedef tarihi yoktur."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Hiçbir parça değiştirilmedi."
 
 msgid "No parts or charges"
 msgstr "Hiç parça değiştirilmedi."
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Henüz hiçbir geçiş anahtarı kaydedilmedi."
@@ -23044,6 +23053,9 @@ msgstr "Çıkış"
 msgid "Outliers"
 msgstr "Aykırı değerler"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Çıktı"
 
@@ -23352,6 +23364,9 @@ msgstr "Belgelerdeki parça numaraları güncellendi"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Bu faturanın bir kısmı zaten açılış stoğunda bulunuyor. Bu kısım stok yerine bu hesapta muhasebeleştirilir."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Parça İkamesi"
@@ -36070,6 +36085,9 @@ msgstr "{0} sürümleri ({1})"
 msgid "via"
 msgstr "aracılığıyla"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "Dijital Teklif ile"
 
@@ -37002,6 +37020,9 @@ msgstr "Bu bakım talebinin nereden kaynaklandığı — operatör tarafından b
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "Bu tedarikçinin sizinle çalışma sürecindeki aşaması, ör. Potansiyel veya Nitelikli. Bu liste şirketiniz tarafından yönetilir; onay süreçlerini ya da kullanabileceğiniz tedarikçileri etkilemez."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Bugün nerede olduğunuz"

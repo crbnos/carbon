@@ -603,7 +603,7 @@ function StepRow({
 }
 
 /** Names of the items the method's rows name, from the company's item list. */
-function useItemNames() {
+export function useItemNames() {
   const [items] = useItems();
   return useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
 }

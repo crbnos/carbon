@@ -11858,6 +11858,9 @@ msgstr "Перетащите шаги сюда, чтобы построить и
 msgid "Drag the red waypoints in the viewer"
 msgstr "Перетащите красные точки маршрута в средство просмотра"
 
+msgid "Drag to another operation"
+msgstr ""
+
 msgid "Drag to place on drawing"
 msgstr "Перетащите, чтобы разместить на чертеже"
 
@@ -21130,6 +21133,9 @@ msgstr "Нет открытых строк заказов покупателя"
 msgid "No open work has a target date."
 msgstr "Ни одна открытая работа не имеет целевой даты."
 
+msgid "No operation"
+msgstr ""
+
 msgid "No operation (issued to the whole method)"
 msgstr ""
 
@@ -21193,6 +21199,9 @@ msgstr "Детали не изменились."
 
 msgid "No parts or charges"
 msgstr "Никакие детали не изменены."
+
+msgid "No parts or tools on this method"
+msgstr ""
 
 msgid "No passkeys registered yet."
 msgstr "Ключи доступа еще не зарегистрированы."
@@ -23044,6 +23053,9 @@ msgstr "Исходящие"
 msgid "Outliers"
 msgstr "Выбросы"
 
+msgid "Outline"
+msgstr ""
+
 msgid "Output"
 msgstr "Выход"
 
@@ -23352,6 +23364,9 @@ msgstr "Номера деталей в документах обновлены"
 
 msgid "Part of this invoice is already in the opening inventory. That part is posted to this account instead of inventory."
 msgstr "Часть этого счета-фактуры уже учтена в начальных остатках. Эта часть проведена по этому счету вместо запасов."
+
+msgid "Part or Tool"
+msgstr ""
 
 msgid "Part Supersession"
 msgstr "Замещение деталей"
@@ -36070,6 +36085,9 @@ msgstr "Версии {0} ({1})"
 msgid "via"
 msgstr "через"
 
+msgid "via {kitId}"
+msgstr ""
+
 msgid "via Digital Quote"
 msgstr "через цифровое предложение"
 
@@ -37002,6 +37020,9 @@ msgstr "Откуда пришел этот запрос на техобслуж�
 
 msgid "Where this supplier is in your onboarding, such as Prospect or Qualified. Your company manages this list; it does not affect approvals or which suppliers you can use."
 msgstr "На каком этапе подключения находится этот поставщик, например «Потенциальный» или «Квалифицированный». Список ведет ваша организация; он не влияет на утверждения и на то, каких поставщиков вы можете использовать."
+
+msgid "Where Used"
+msgstr ""
 
 msgid "Where you are today"
 msgstr "Где вы находитесь сегодня"
