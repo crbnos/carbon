@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "Wdrożenie z przewodnikiem"
 
 msgid "Hand"
-msgstr ""
+msgstr "Ręka"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "Obsługuj powtarzające się i odwracające dowody księgowe"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4 (najdrobniejsze specjalne)"
 
 msgid "Safety"
-msgstr ""
+msgstr "Bezpieczeństwo"
 
 msgid "Safety stock"
 msgstr "Zapas bezpieczeństwa"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "Tryb zastąpienia"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "Przełożony"
 
 msgid "supplier"
 msgstr "Dostawca"

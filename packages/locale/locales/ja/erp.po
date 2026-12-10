@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "ガイド付き実施"
 
 msgid "Hand"
-msgstr ""
+msgstr "手"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "繰り返しおよび逆仕訳の処理"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4（最も細い特殊）"
 
 msgid "Safety"
-msgstr ""
+msgstr "安全"
 
 msgid "Safety stock"
 msgstr "安全在庫"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "後継切替モード"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "監督者"
 
 msgid "supplier"
 msgstr "仕入先"

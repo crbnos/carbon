@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "Geführte Umsetzung"
 
 msgid "Hand"
-msgstr ""
+msgstr "Hand"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "Wiederkehrende und stornierte Buchungssätze verwalten"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4 (feinste Spezial)"
 
 msgid "Safety"
-msgstr ""
+msgstr "Sicherheit"
 
 msgid "Safety stock"
 msgstr "Sicherheitsbestand"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "Ablösungsmodus"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "Vorgesetzter"
 
 msgid "supplier"
 msgstr "Lieferant"

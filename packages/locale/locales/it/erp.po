@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "Implementazione guidata"
 
 msgid "Hand"
-msgstr ""
+msgstr "Mano"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "Gestisci registrazioni di prima nota ricorrenti e di storno"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4 (speciale più fine)"
 
 msgid "Safety"
-msgstr ""
+msgstr "Sicurezza"
 
 msgid "Safety stock"
 msgstr "Scorta di sicurezza"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "Modalità di sostituzione"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "Supervisore"
 
 msgid "supplier"
 msgstr "Fornitore"

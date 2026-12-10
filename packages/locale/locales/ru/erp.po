@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "Управляемое внедрение"
 
 msgid "Hand"
-msgstr ""
+msgstr "Рука"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "Обработка повторяющихся и сторнирующих операций"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4 (самый тонкий специальный)"
 
 msgid "Safety"
-msgstr ""
+msgstr "Безопасность"
 
 msgid "Safety stock"
 msgstr "Страховой запас"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "Режим замещения"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "Руководитель"
 
 msgid "supplier"
 msgstr "Поставщик"

@@ -15368,7 +15368,7 @@ msgid "Guided implementation"
 msgstr "안내된 실행"
 
 msgid "Hand"
-msgstr ""
+msgstr "손"
 
 msgid "Handle recurring and reversing journal entries"
 msgstr "반복 및 역분개 전표 처리"
@@ -27898,7 +27898,7 @@ msgid "S-4 (finest special)"
 msgstr "S-4(가장 엄격한 특별수준)"
 
 msgid "Safety"
-msgstr ""
+msgstr "안전"
 
 msgid "Safety stock"
 msgstr "안전 재고"
@@ -31082,7 +31082,7 @@ msgid "Supersession Mode"
 msgstr "대체 모드"
 
 msgid "Supervisor"
-msgstr ""
+msgstr "감독자"
 
 msgid "supplier"
 msgstr "공급업체"
