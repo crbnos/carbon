@@ -658,9 +658,6 @@ msgstr "Ячейка"
 msgid "Bin to deliver from"
 msgstr "Ячейка, из которой поставить"
 
-msgid "Bin you took it from"
-msgstr "Ячейка, из которой вы его взяли"
-
 msgid "Bins"
 msgstr "Ячейки"
 
@@ -1757,9 +1754,6 @@ msgstr "Комплектовщик"
 
 msgid "Kitting and preparation"
 msgstr "Комплектация и подготовка"
-
-msgid "Label will not scan? Choose it"
-msgstr "Этикетка не сканируется? Выберите её"
 
 msgid "Labor"
 msgstr "Трудозатраты"
@@ -3446,8 +3440,8 @@ msgstr "Серийные номера"
 msgid "Serialized"
 msgstr "С серийными номерами"
 
-msgid "Serials and batches in this bin"
-msgstr "Серийные номера и серии в этой ячейке"
+msgid "Serials and batches in {binName}"
+msgstr "Серийные номера и серии, ячейка {binName}"
 
 msgid "Service"
 msgstr "Услуга"

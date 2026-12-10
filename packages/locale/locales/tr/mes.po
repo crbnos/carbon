@@ -658,9 +658,6 @@ msgstr "Göz"
 msgid "Bin to deliver from"
 msgstr "Teslim edilecek göz"
 
-msgid "Bin you took it from"
-msgstr "Aldığınız göz"
-
 msgid "Bins"
 msgstr "Gözler"
 
@@ -1757,9 +1754,6 @@ msgstr "Set hazırlayıcı"
 
 msgid "Kitting and preparation"
 msgstr "Set hazırlama ve hazırlık"
-
-msgid "Label will not scan? Choose it"
-msgstr "Etiket taranmıyor mu? Bunu seçin"
 
 msgid "Labor"
 msgstr "İşçilik"
@@ -3446,8 +3440,8 @@ msgstr "Seri Numaraları"
 msgid "Serialized"
 msgstr "Serileştirildi"
 
-msgid "Serials and batches in this bin"
-msgstr "Bu gözdeki seri numaraları ve partiler"
+msgid "Serials and batches in {binName}"
+msgstr "{binName} içindeki seri numaraları ve partiler"
 
 msgid "Service"
 msgstr "Hizmet"

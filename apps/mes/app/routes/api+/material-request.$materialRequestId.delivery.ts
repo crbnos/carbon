@@ -24,10 +24,10 @@ const NOTHING = { request: null, delivery: null, bins: NO_BINS, lots: NO_LOTS };
 
 /**
  * What a line feeder needs to deliver one request: the request, whatever
- * became of it, and while it is open every bin holding its item now, and the
- * serials or batches in them when the lots are scanned into its unit. Read
- * when the delivery opens and again when the request changes, so a second
- * feeder sees it was delivered.
+ * became of it, and while it is open where its item is now: the serials or
+ * batches in each bin when the lots are scanned into its unit, otherwise each
+ * bin holding it. Read when the delivery opens and again when the request
+ * changes, so a second feeder sees it was delivered.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
@@ -60,12 +60,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     (view.delivery === "issue" || view.delivery === "extra") &&
     found.data.item?.itemTrackingType !== "Inventory";
   const args = { companyId, locationId: found.data.locationId, itemId };
-  const [bins, lots] = await Promise.all([
-    getMaterialRequestBins(client, args),
-    scansLots
-      ? getMaterialRequestLots(client, args)
-      : { data: NO_LOTS, error: null }
-  ]);
+  const [bins, lots] = scansLots
+    ? [
+        { data: NO_BINS, error: null },
+        await getMaterialRequestLots(client, args)
+      ]
+    : [
+        await getMaterialRequestBins(client, args),
+        { data: NO_LOTS, error: null }
+      ];
   const error = bins.error ?? lots.error;
   if (error) {
     logger.error("Failed to load the stock for a material request", {

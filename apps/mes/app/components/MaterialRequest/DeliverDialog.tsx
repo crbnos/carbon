@@ -99,7 +99,6 @@ export function DeliverBody({
           target={target}
           request={request}
           lots={lots}
-          bins={bins}
           delivery={delivery}
           job={job}
           what={what}

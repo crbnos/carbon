@@ -658,9 +658,6 @@ msgstr "料箱"
 msgid "Bin to deliver from"
 msgstr "发料来源料箱"
 
-msgid "Bin you took it from"
-msgstr "取料所用的料箱"
-
 msgid "Bins"
 msgstr "料箱"
 
@@ -1757,9 +1754,6 @@ msgstr "套件员"
 
 msgid "Kitting and preparation"
 msgstr "套件与备料"
-
-msgid "Label will not scan? Choose it"
-msgstr "标签无法扫码？请直接选择"
 
 msgid "Labor"
 msgstr "人工"
@@ -3446,8 +3440,8 @@ msgstr "序列号"
 msgid "Serialized"
 msgstr "已序列号化"
 
-msgid "Serials and batches in this bin"
-msgstr "此料箱中的序列号和生产批次"
+msgid "Serials and batches in {binName}"
+msgstr "{binName} 中的序列号与生产批次"
 
 msgid "Service"
 msgstr "服务"

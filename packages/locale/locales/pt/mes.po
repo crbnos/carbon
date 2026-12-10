@@ -658,9 +658,6 @@ msgstr "Compartimento"
 msgid "Bin to deliver from"
 msgstr "Compartimento de onde entregar"
 
-msgid "Bin you took it from"
-msgstr "Compartimento de onde foi retirado"
-
 msgid "Bins"
 msgstr "Compartimentos"
 
@@ -1757,9 +1754,6 @@ msgstr "Montador de kits"
 
 msgid "Kitting and preparation"
 msgstr "Montagem de kits e preparação"
-
-msgid "Label will not scan? Choose it"
-msgstr "A etiqueta não escaneia? Escolha-a"
 
 msgid "Labor"
 msgstr "Mão de Obra"
@@ -3446,8 +3440,8 @@ msgstr "Números de Série"
 msgid "Serialized"
 msgstr "Serializado"
 
-msgid "Serials and batches in this bin"
-msgstr "Números de série e lotes de produção neste compartimento"
+msgid "Serials and batches in {binName}"
+msgstr "Números de série e lotes de produção em {binName}"
 
 msgid "Service"
 msgstr "Serviço"

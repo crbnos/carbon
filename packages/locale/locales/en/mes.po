@@ -658,9 +658,6 @@ msgstr "Bin"
 msgid "Bin to deliver from"
 msgstr "Bin to deliver from"
 
-msgid "Bin you took it from"
-msgstr "Bin you took it from"
-
 msgid "Bins"
 msgstr "Bins"
 
@@ -1757,9 +1754,6 @@ msgstr "Kitter"
 
 msgid "Kitting and preparation"
 msgstr "Kitting and preparation"
-
-msgid "Label will not scan? Choose it"
-msgstr "Label will not scan? Choose it"
 
 msgid "Labor"
 msgstr "Labor"
@@ -3446,8 +3440,8 @@ msgstr "Serial Numbers"
 msgid "Serialized"
 msgstr "Serialized"
 
-msgid "Serials and batches in this bin"
-msgstr "Serials and batches in this bin"
+msgid "Serials and batches in {binName}"
+msgstr "Serials and batches in {binName}"
 
 msgid "Service"
 msgstr "Service"

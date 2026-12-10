@@ -658,9 +658,6 @@ msgstr "Contenedor"
 msgid "Bin to deliver from"
 msgstr "Contenedor desde el que entregar"
 
-msgid "Bin you took it from"
-msgstr "Contenedor de donde lo tomó"
-
 msgid "Bins"
 msgstr "Contenedores"
 
@@ -1757,9 +1754,6 @@ msgstr "Armador de kits"
 
 msgid "Kitting and preparation"
 msgstr "Armado de kits y preparación"
-
-msgid "Label will not scan? Choose it"
-msgstr "¿La etiqueta no se escanea? Elígala"
 
 msgid "Labor"
 msgstr "Mano de obra"
@@ -3446,8 +3440,8 @@ msgstr "Números de serie"
 msgid "Serialized"
 msgstr "Serializado"
 
-msgid "Serials and batches in this bin"
-msgstr "Números de serie y lotes de producción en este contenedor"
+msgid "Serials and batches in {binName}"
+msgstr "Números de serie y lotes de producción en {binName}"
 
 msgid "Service"
 msgstr "Servicio"
