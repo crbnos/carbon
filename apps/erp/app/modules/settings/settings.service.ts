@@ -135,6 +135,7 @@ import {
   type RilletConnectionScope,
   type RilletSalesRepFieldSelection,
   rilletConnectionScope,
+  SALES_REP_FIELD_SETTINGS_KEY,
   type SalesRepFieldIssueCode,
   getAccountingIntegration,
   getProviderIntegration,
@@ -4597,6 +4598,68 @@ export async function integrationSettings(
     metadata,
     settings: (metadata.settings as Record<string, unknown> | undefined) ?? {}
   };
+}
+
+/**
+ * Set or clear `settings.salesRepField` of the company's Rillet integration,
+ * and nothing else in its metadata, so a concurrent change to another setting
+ * (sync on or off, posting sync) survives. Takes the integration's patch lock
+ * and the row lock; a selection is saved only while the stored credentials
+ * still name the connection finance chose the Field on.
+ */
+export async function saveSalesRepFieldSelection(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    integrationId: string;
+    selection: RilletSalesRepFieldSelection | null;
+    userId: string;
+  }
+): Promise<"saved" | "notFound" | "connectionChanged"> {
+  const { companyId, integrationId, selection, userId } = args;
+  return db.transaction().execute(async (trx) => {
+    // The key upsert_company_integration_patch locks.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${companyId}\x1f${integrationId}`}, 0))`.execute(
+      trx
+    );
+    const locked = await trx
+      .selectFrom("companyIntegration")
+      .select("metadata")
+      .where("companyId", "=", companyId)
+      .where("id", "=", integrationId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!locked) return "notFound";
+    if (selection) {
+      const stored = rilletConnectionScope(
+        (locked.metadata as { credentials?: unknown } | null)?.credentials
+      );
+      if (
+        stored.environment !== selection.connection.environment ||
+        stored.subsidiaryId !== selection.connection.subsidiaryId
+      ) {
+        return "connectionChanged";
+      }
+    }
+    const metadata = selection
+      ? sql<string>`(
+          COALESCE(metadata::jsonb, '{}'::jsonb)
+          || jsonb_build_object(
+            'settings',
+            COALESCE(metadata::jsonb -> 'settings', '{}'::jsonb)
+            || jsonb_build_object(${SALES_REP_FIELD_SETTINGS_KEY}::text, ${JSON.stringify(selection)}::jsonb)
+          )
+        )::json`
+      : sql<string>`(metadata::jsonb #- ARRAY['settings', ${SALES_REP_FIELD_SETTINGS_KEY}::text])::json`;
+    const updated = await trx
+      .updateTable("companyIntegration")
+      .set({ metadata, updatedBy: userId, updatedAt: sql`now()` })
+      .where("companyId", "=", companyId)
+      .where("id", "=", integrationId)
+      .returning("id")
+      .executeTakeFirst();
+    return updated ? "saved" : "notFound";
+  });
 }
 
 /** Write an integration's merged metadata and drop its cached health. */

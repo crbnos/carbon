@@ -299,36 +299,39 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
     return this.shippingAccountCodesPromise;
   }
 
-  private salesRepFieldsPromise?: Promise<Rillet.Field[]>;
-
   /**
    * The rep Field resolution of one invoice: `not-configured` unless the
-   * company chose a Field. Read-only here and in Rillet (a GET of the Field
-   * list, once per drain), so a preview or a retry can call it too.
+   * company chose a Field. Read-only here and in Rillet, so a preview or a
+   * retry can call it too. Only the lines that become merchandise items are
+   * resolved: a line that sends no item cannot hold the invoice. The Field
+   * list is read fresh for each invoice, so a value finance deactivates
+   * during a drain holds the invoices not yet sent.
    */
   async resolveSalesRepField(
-    local: Accounting.SalesInvoice
+    local: Accounting.SalesInvoice,
+    document: SalesDocumentComponents = buildSalesDocumentComponents(local)
   ): Promise<SalesRepFieldResolution> {
+    const itemLineIds = new Set(
+      document.components.flatMap((component) =>
+        component.kind === "Merchandise" && component.sourceLineId
+          ? [component.sourceLineId]
+          : []
+      )
+    );
     return loadSalesRepFieldResolution({
       database: this.database,
       companyId: this.companyId,
       integrationId: this.provider.id,
       connection: rilletConnectionScope(this.rilletProvider.config.credentials),
-      listFields: () => {
-        this.salesRepFieldsPromise ??= this.rilletProvider
-          .listFields()
-          .catch((error) => {
-            this.salesRepFieldsPromise = undefined;
-            throw error;
-          });
-        return this.salesRepFieldsPromise;
-      },
-      lines: local.lines.map((line) => ({
-        lineId: line.id,
-        salesPersonId: line.salesPersonId ?? null,
-        salesPersonName: line.salesPersonName ?? null,
-        salesPersonCapturedAt: line.salesPersonCapturedAt ?? null
-      }))
+      listFields: () => this.rilletProvider.listFields(),
+      lines: local.lines
+        .filter((line) => itemLineIds.has(line.id))
+        .map((line) => ({
+          lineId: line.id,
+          salesPersonId: line.salesPersonId ?? null,
+          salesPersonName: line.salesPersonName ?? null,
+          salesPersonCapturedAt: line.salesPersonCapturedAt ?? null
+        }))
     });
   }
 
@@ -440,7 +443,7 @@ export class RilletSalesInvoiceSyncer extends RilletTransactionSyncer<
     });
     // Before any dependency write: a held invoice must leave nothing behind
     // in Rillet, and the retry after finance's fix sends it once.
-    const salesRep = await this.resolveSalesRepField(local);
+    const salesRep = await this.resolveSalesRepField(local, document);
     if (salesRep.status === "blocked")
       throw new JournalEntrySyncError({
         errorCode: "SALES_REP_FIELD_UNRESOLVED",

@@ -37,7 +37,6 @@ import {
   loadReverseChargeCodeIds,
   POSTING_POLICY,
   type RilletSalesRepFieldSelection,
-  SALES_REP_FIELD_SETTINGS_KEY,
   suggestAccountMatchesWithAI,
   upsertAccountMappings,
   upsertDimensionValueMapping,
@@ -3192,13 +3191,6 @@ export const updateSalesRepField = defineServiceFn({
   }),
   permission: { "settings.integrations": "Edit" },
   async run(ctx, { integrationId, fieldId }) {
-    const existing = await service.integrationSettings(ctx, integrationId);
-    if (!existing) {
-      return ctx.error("notFound", "Failed to load integration settings");
-    }
-    const { [SALES_REP_FIELD_SETTINGS_KEY]: _previous, ...otherSettings } =
-      existing.settings;
-
     let selection: RilletSalesRepFieldSelection | null = null;
     if (fieldId) {
       let current: Awaited<
@@ -3245,19 +3237,37 @@ export const updateSalesRepField = defineServiceFn({
       };
     }
 
-    const saved = await service.saveIntegrationMetadata(
-      ctx,
+    // Writes only the rep key, so a setting changed while Rillet was read
+    // (sync turned off, say) is kept.
+    let saved: Awaited<ReturnType<typeof service.saveSalesRepFieldSelection>>;
+    try {
+      saved = await service.saveSalesRepFieldSelection(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integrationId,
+        selection,
+        userId: ctx.auditUserId
+      });
+    } catch (error) {
+      return ctx.error(
+        "internal",
+        "Failed to update the sales rep field",
+        error
+      );
+    }
+    if (saved === "notFound") {
+      return ctx.error("notFound", "Failed to load integration settings");
+    }
+    if (saved === "connectionChanged") {
+      return ctx.error(
+        "conflict",
+        "The Rillet connection changed while the field was checked — choose it again"
+      );
+    }
+    await service.invalidateIntegrationHealthCache(
       integrationId,
-      existing.active ?? true,
-      {
-        ...existing.metadata,
-        settings: selection
-          ? { ...otherSettings, [SALES_REP_FIELD_SETTINGS_KEY]: selection }
-          : otherSettings
-      },
-      "Failed to update the sales rep field"
+      ctx.company.id
     );
-    return saved ?? { integrationId, fieldId: selection?.fieldId ?? null };
+    return { integrationId, fieldId: selection?.fieldId ?? null };
   }
 });
 

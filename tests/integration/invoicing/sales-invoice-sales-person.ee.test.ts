@@ -18,6 +18,8 @@ import {
 } from "@carbon/ee/accounting";
 import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
+import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
+import { loadIntegrationTopology } from "@packages/jobs/src/inngest/functions/integrations/topology";
 import { callersOf } from "@tests/helpers/callers";
 import {
   type Company,
@@ -29,6 +31,7 @@ import {
 import { withoutTriggers } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { afterAll, beforeEach, vi } from "vitest";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import {
@@ -38,6 +41,7 @@ import {
 import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
 import {
   getSalesRepFieldSettings,
+  setIntegrationSyncEnabled,
   updateSalesRepField
 } from "~/modules/settings/settings.server";
 import {
@@ -878,4 +882,371 @@ test("finance can choose only a revenue pick list of the connected Rillet organi
   expect((await settings()).settings).toEqual(rest);
   // Choosing reads Rillet and writes nothing to it.
   expect(rillet.mutations).toEqual([]);
+});
+
+/** Holds the next GET /fields until `release` resolves; `entered` resolves
+ *  when it arrives. Restores fetch when done. */
+function pauseFieldsRead() {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const stubbed = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/fields")) {
+      entered.resolve();
+      await release.promise;
+    }
+    return stubbed(input, init);
+  };
+  return {
+    entered: entered.promise,
+    release: () => release.resolve(),
+    restore: () => {
+      release.resolve();
+      globalThis.fetch = stubbed;
+    }
+  };
+}
+
+test("a field choice keeps a setting another operator changed while Rillet was read, and is refused if the connection changed", async ({
+  company: f,
+  client
+}) => {
+  rillet.org("key-c").fields = [
+    {
+      id: "field-rep",
+      name: "Sales Rep",
+      settings: STANDALONE,
+      values: [{ id: "value-avery", name: "Avery Sandbox", deactivated: false }]
+    }
+  ];
+  await connectRillet(f, client, "key-c");
+  const finance = callersOf(f, client).system();
+  const stored = async () =>
+    (
+      await f.db
+        .selectFrom("companyIntegration")
+        .select("metadata")
+        .where("id", "=", "rillet")
+        .where("companyId", "=", f.companyId)
+        .executeTakeFirstOrThrow()
+    ).metadata as {
+      credentials: Record<string, unknown>;
+      settings: Record<string, unknown>;
+    };
+
+  // Sync is turned off while the save waits on Rillet's field list.
+  const first = pauseFieldsRead();
+  try {
+    const saving = updateSalesRepField(finance, {
+      integrationId: "rillet",
+      fieldId: "field-rep"
+    });
+    await first.entered;
+    unwrap(
+      await setIntegrationSyncEnabled(finance, {
+        integrationId: "rillet",
+        syncEnabled: false
+      })
+    );
+    first.release();
+    unwrap(await saving);
+  } finally {
+    first.restore();
+  }
+  expect((await stored()).settings).toMatchObject({
+    syncEnabled: false,
+    postingSync: { families: { ar: "documents", ap: "documents" } },
+    salesRepField: {
+      fieldId: "field-rep",
+      connection: { environment: "sandbox", subsidiaryId: null }
+    }
+  });
+
+  // The connection moves to production while a new choice is checked
+  // against the sandbox organization: the sandbox choice is not saved.
+  const second = pauseFieldsRead();
+  try {
+    const saving = updateSalesRepField(finance, {
+      integrationId: "rillet",
+      fieldId: "field-rep"
+    });
+    await second.entered;
+    await seed(f, (trx) =>
+      trx
+        .updateTable("companyIntegration")
+        .set({
+          metadata: sql`jsonb_set(metadata::jsonb, '{credentials,environment}', '"production"')::json`
+        })
+        .where("id", "=", "rillet")
+        .where("companyId", "=", f.companyId)
+        .execute()
+    );
+    second.release();
+    const refused = await saving;
+    expect(refused.error?.category).toBe("conflict");
+  } finally {
+    second.restore();
+  }
+  const after = await stored();
+  expect(after.credentials.environment).toBe("production");
+  expect(after.settings.salesRepField).toMatchObject({
+    connection: { environment: "sandbox" }
+  });
+  expect(after.settings.syncEnabled).toBe(false);
+});
+
+test("a value finance deactivates during one ordinary drain holds the invoices not yet sent, and the retry sends each invoice once", async ({
+  company: f,
+  client
+}) => {
+  await setUp(f);
+  const avery = await person(f, "Avery", "Sandbox");
+  rillet.org("key-d").fields = [
+    {
+      id: "field-rep",
+      name: "Sales Rep",
+      settings: STANDALONE,
+      values: [{ id: "value-avery", name: "Avery Sandbox", deactivated: false }]
+    }
+  ];
+  const metadata = await connectRillet(f, client, "key-d", {
+    fieldId: "field-rep",
+    fieldName: "Sales Rep"
+  });
+  const invoiceIds: string[] = [];
+  for (const key of ["one", "two"]) {
+    const invoiceId = await invoiceFromOrder(
+      f,
+      client,
+      await order(f, key, avery)
+    );
+    await post(f, invoiceId, USER);
+    invoiceIds.push(invoiceId);
+  }
+  // The ordinary reconciler enqueues both posted invoices.
+  const reconciled = await reconcileEntities({
+    topology: await loadIntegrationTopology(client!, f.companyId),
+    client: client!,
+    database: f.db,
+    companyId: f.companyId,
+    providerId: "rillet",
+    integrationMetadata: metadata,
+    createdBy: USER,
+    scope: "sales-rep-drain",
+    refs: invoiceIds.map((entityId) => ({
+      entityId,
+      entityType: "invoice" as const
+    }))
+  });
+  expect(reconciled.enqueued).toBe(2);
+
+  // Finance deactivates the value right after the first invoice is created.
+  const handle = rillet.handle.bind(rillet);
+  rillet.handle = (key, method, path, init) => {
+    const response = handle(key, method, path, init);
+    if (method === "POST" && path === "/invoices")
+      rillet.org(key).fields[0]!.values[0]!.deactivated = true;
+    return response;
+  };
+  try {
+    await drain(f, client!, metadata);
+  } finally {
+    rillet.handle = handle;
+  }
+  const operations = () =>
+    f.db
+      .selectFrom("accountingSyncOperation")
+      .select(["id", "entityId", "status", "errorCode"])
+      .where("companyId", "=", f.companyId)
+      .where("entityType", "=", "invoice")
+      .execute();
+  const afterDrain = await operations();
+  expect(afterDrain.map((op) => op.status).sort()).toEqual([
+    "Completed",
+    "Warning"
+  ]);
+  const held = afterDrain.find((op) => op.status === "Warning")!;
+  expect(held.errorCode).toBe("SALES_REP_FIELD_UNRESOLVED");
+  expect(rillet.invoiceCreates("key-d")).toHaveLength(1);
+  // The field list was read for each invoice, not once for the drain.
+  expect(rillet.reads.filter((r) => r.path === "/fields")).toHaveLength(2);
+
+  // Finance reactivates the value and retries; two drains send it once.
+  rillet.org("key-d").fields[0]!.values[0]!.deactivated = false;
+  const retried = await transitionOperation(client!, {
+    id: held.id,
+    companyId: f.companyId,
+    to: "Pending",
+    userId: USER
+  });
+  expect(retried.error).toBeNull();
+  await drain(f, client!, metadata);
+  await drain(f, client!, metadata);
+  expect((await operations()).map((op) => op.status)).toEqual([
+    "Completed",
+    "Completed"
+  ]);
+  const creates = rillet.invoiceCreates("key-d");
+  expect(creates).toHaveLength(2);
+  const remote = [...rillet.org("key-d").records.keys()].filter((key) =>
+    key.startsWith("invoices/")
+  );
+  expect(remote).toHaveLength(2);
+  for (const invoiceId of invoiceIds) {
+    const mappings = await f.db
+      .selectFrom("externalIntegrationMapping")
+      .select("externalId")
+      .where("companyId", "=", f.companyId)
+      .where("integration", "=", "rillet")
+      .where("entityType", "=", "invoice")
+      .where("entityId", "=", invoiceId)
+      .execute();
+    expect(mappings).toHaveLength(1);
+  }
+  for (const create of creates)
+    expect(itemFields(create.body)).toEqual([
+      [{ field_id: "field-rep", field_value_id: "value-avery" }]
+    ]);
+});
+
+test("a legacy line linked only by its source order line takes that order's rep once; a captured blank stays blank", async ({
+  company: f,
+  client
+}) => {
+  await setUp(f);
+  const avery = await person(f, "Avery", "Sandbox");
+  const blake = await person(f, "Blake", "Sample");
+  const legacyOrder = await order(f, "line-only", avery);
+  const clearedOrder = await order(f, "line-cleared", null);
+  const invoiceId = await invoiceFromOrder(f, client, legacyOrder);
+  // A pre-deployment line that kept its source order line but not the
+  // order id.
+  await seed(f, (trx) =>
+    trx
+      .updateTable("salesInvoiceLine")
+      .set({
+        salesPersonId: null,
+        salesPersonName: null,
+        salesPersonCapturedAt: null,
+        salesOrderId: null
+      })
+      .where("invoiceId", "=", invoiceId)
+      .where("companyId", "=", f.companyId)
+      .execute()
+  );
+  await combine(f, invoiceId, await invoiceFromOrder(f, client, clearedOrder));
+  await setRep(f, clearedOrder, blake);
+
+  await post(f, invoiceId, USER);
+  const bySourceLine = async () =>
+    Object.fromEntries(
+      (await lines(f, invoiceId)).map((line) => [
+        line.salesOrderLineId,
+        {
+          salesPersonId: line.salesPersonId,
+          salesPersonName: line.salesPersonName,
+          capturedAt: line.salesPersonCapturedAt
+        }
+      ])
+    );
+  const posted = await bySourceLine();
+  expect(posted).toEqual({
+    [`${legacyOrder}-line`]: {
+      salesPersonId: avery,
+      salesPersonName: "Avery Sandbox",
+      capturedAt: expect.anything()
+    },
+    [`${clearedOrder}-line`]: {
+      salesPersonId: null,
+      salesPersonName: null,
+      capturedAt: expect.anything()
+    }
+  });
+
+  await setRep(f, legacyOrder, blake);
+  const replayed = await f.db.transaction().execute((trx) =>
+    captureUncapturedSalesInvoiceLineSalesPersons(trx, {
+      companyId: f.companyId,
+      invoiceId,
+      capturedAt: "2030-01-01T00:00:00.000Z"
+    })
+  );
+  expect(replayed).toBe(0);
+  expect(await bySourceLine()).toEqual(posted);
+});
+
+test("only lines that send a merchandise item decide the rep: a $0 line with no value is ignored, a billable one holds the invoice", async ({
+  company: f,
+  client
+}) => {
+  await setUp(f);
+  const avery = await person(f, "Avery", "Sandbox");
+  const unlisted = await person(f, "Unlisted", "Rep");
+  rillet.org("key-z").fields = [
+    {
+      id: "field-rep",
+      name: "Sales Rep",
+      settings: STANDALONE,
+      values: [{ id: "value-avery", name: "Avery Sandbox", deactivated: false }]
+    }
+  ];
+  const metadata = await connectRillet(f, client, "key-z", {
+    fieldId: "field-rep",
+    fieldName: "Sales Rep"
+  });
+
+  // $200 sold by Avery, plus a $0 line by a rep Rillet has no value for.
+  const withFreeLine = await invoiceFromOrder(
+    f,
+    client,
+    await order(f, "billed", avery)
+  );
+  await combine(
+    f,
+    withFreeLine,
+    await invoiceFromOrder(
+      f,
+      client,
+      await order(f, "free", unlisted, { price: 0 })
+    )
+  );
+  await post(f, withFreeLine, USER);
+  const sent = await deliver(f, client!, metadata, withFreeLine);
+  expect(await operation(f, client!, sent)).toMatchObject({
+    status: "Completed"
+  });
+  const [create] = rillet.invoiceCreates("key-z");
+  expect(
+    (
+      create!.body as {
+        items: Array<{ total_amount: { amount: string }; fields?: unknown }>;
+      }
+    ).items.map((item) => [item.total_amount.amount, item.fields ?? null])
+  ).toEqual([
+    ["200.00", [{ field_id: "field-rep", field_value_id: "value-avery" }]]
+  ]);
+
+  // The same rep on a billable line: its missing value holds the invoice.
+  const withBilledLine = await invoiceFromOrder(
+    f,
+    client,
+    await order(f, "billed-2", avery)
+  );
+  await combine(
+    f,
+    withBilledLine,
+    await invoiceFromOrder(
+      f,
+      client,
+      await order(f, "paid", unlisted, { price: 50 })
+    )
+  );
+  await post(f, withBilledLine, USER);
+  const writes = rillet.mutations.length;
+  const heldId = await deliver(f, client!, metadata, withBilledLine);
+  expect(await operation(f, client!, heldId)).toMatchObject({
+    status: "Warning",
+    errorCode: "SALES_REP_FIELD_UNRESOLVED"
+  });
+  expect(rillet.mutations).toHaveLength(writes);
 });

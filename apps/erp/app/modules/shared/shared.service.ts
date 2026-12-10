@@ -9656,7 +9656,8 @@ export async function captureSalesOrderSalesPerson(
 /**
  * Capture the rep, once, on every line of a sales invoice that was never
  * captured (lines made before capture existed, or by a caller that does not
- * set it): the rep of the line's sales order, else deliberately blank. Lines
+ * set it): the rep of the line's sales order (through its source order line
+ * when it has one), else deliberately blank. Lines
  * already captured, blank ones included, are never changed. Run it inside
  * the posting transaction so a failed post captures nothing.
  *
@@ -9668,9 +9669,25 @@ export async function captureUncapturedSalesInvoiceLineSalesPersons(
 ): Promise<number> {
   const uncaptured = await trx
     .selectFrom("salesInvoiceLine")
+    // The preserved source line names the order when it is set: a line can
+    // keep its order line without the order id.
+    .leftJoin("salesOrderLine", (join) =>
+      join
+        .onRef("salesOrderLine.id", "=", "salesInvoiceLine.salesOrderLineId")
+        .onRef("salesOrderLine.companyId", "=", "salesInvoiceLine.companyId")
+    )
     .leftJoin("salesOrder", (join) =>
       join
-        .onRef("salesOrder.id", "=", "salesInvoiceLine.salesOrderId")
+        .on((eb) =>
+          eb(
+            "salesOrder.id",
+            "=",
+            eb.fn.coalesce(
+              "salesOrderLine.salesOrderId",
+              "salesInvoiceLine.salesOrderId"
+            )
+          )
+        )
         .onRef("salesOrder.companyId", "=", "salesInvoiceLine.companyId")
     )
     .leftJoin("employee", (join) =>
