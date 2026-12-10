@@ -45,6 +45,10 @@ const cellId = (rowKey: string, column: WhereUsedColumn) =>
  * holds them now. Drag a cell to another operation to move the lines it
  * stands for; the move is one undo step like any other.
  */
+// Pinned like the item column, so the totals stay in view and the operation
+// columns between them visibly scroll when the panel is narrow.
+const TOTAL = "sticky right-0 z-10 border-l border-border bg-card text-right";
+
 export function WhereUsed({ isDisabled }: { isDisabled: boolean }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
@@ -102,7 +106,7 @@ export function WhereUsed({ isDisabled }: { isDisabled: boolean }) {
                   <span className="line-clamp-2">{column.label}</span>
                 </Th>
               ))}
-              <Th className="text-right">
+              <Th className={TOTAL}>
                 <Trans>Total</Trans>
               </Th>
             </Tr>
@@ -156,7 +160,7 @@ export function WhereUsed({ isDisabled }: { isDisabled: boolean }) {
                       isDisabled={isDisabled}
                     />
                   ))}
-                  <Td className="text-right text-sm tabular-nums">
+                  <Td className={cn(TOTAL, "text-sm tabular-nums")}>
                     {row.total ?? "—"}
                   </Td>
                 </Tr>

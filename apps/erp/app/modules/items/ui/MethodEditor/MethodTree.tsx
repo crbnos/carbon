@@ -28,7 +28,7 @@ import { WhereUsed } from "./WhereUsed";
 
 /** The columns of every row: name, work center, labor, unsaved change. Columns drop as the pane narrows. */
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 @min-[40rem]:grid-cols-[minmax(0,1fr)_8rem_6.5rem_8.5rem]";
+  "grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 @min-[40rem]:grid-cols-[minmax(0,1fr)_8rem_8.5rem_8.5rem]";
 const WIDE = "hidden @min-[40rem]:block";
 const EMPTY_OPEN = new Set<RowKey>();
 
@@ -341,7 +341,10 @@ const Operation = memo(function Operation({
         <span className={cn(WIDE, "truncate text-sm text-muted-foreground")}>
           {where}
         </span>
-        <span className={cn(WIDE, "truncate text-right text-sm tabular-nums")}>
+        <span
+          title={labor}
+          className={cn(WIDE, "truncate text-right text-sm tabular-nums")}
+        >
           {labor}
         </span>
         <ChangeMark rowKey={opKey} />

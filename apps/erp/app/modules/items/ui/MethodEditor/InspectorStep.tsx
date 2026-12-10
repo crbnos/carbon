@@ -234,6 +234,7 @@ function StepSlides() {
 
   return (
     <SlidesEditor
+      variant="section"
       slides={slides}
       isDisabled={isDisabled}
       busy={busy}
