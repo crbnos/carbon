@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { parseDate } from "@internationalized/date";
-import { toInstantIso, toInstantMs, toIsoDate } from "./date-utils.ts";
+import { toInstantMs, toIsoDate } from "./date-utils.ts";
 import type {
   DeadlineType,
   OperationWithJobInfo,
@@ -45,6 +44,9 @@ function getDeadlinePriority(
   return DEADLINE_PRIORITY[deadlineType || "No Deadline"] ?? 3;
 }
 
+/** Sorts after every ISO date: an operation with no start date comes last. */
+const NO_START_DATE = "~";
+
 /**
  * Sort operations into their per-work-center dispatch sequence. The dispatch
  * order IS the forward-ASAP placement order — one source of truth for what runs
@@ -58,47 +60,33 @@ function getDeadlinePriority(
 export function sortOperationsByPriority<T extends OperationWithJobInfo>(
   operations: T[]
 ): T[] {
-  return [...operations].sort((a, b) => {
-    // 1. Start date (earliest first, nulls last). Date-only "YYYY-MM-DD"
-    // comparison via calendar dates (toIsoDate normalizes a pg DATE object or
-    // string first); only the sign matters to the sort.
-    if (a.startDate && b.startDate) {
-      const dateCompare = parseDate(toIsoDate(a.startDate)!).compare(
-        parseDate(toIsoDate(b.startDate)!)
-      );
-      if (dateCompare !== 0) return dateCompare;
-    } else if (a.startDate) {
-      return -1;
-    } else if (b.startDate) {
-      return 1;
-    }
-
-    // 2. Job priority (lower = higher priority)
-    const aPriority = a.jobPriority ?? 0;
-    const bPriority = b.jobPriority ?? 0;
-    if (aPriority !== bPriority) {
-      return aPriority - bPriority;
-    }
-
-    // 3. Deadline type (ASAP > Hard > Soft > No Deadline)
-    const aDeadline = getDeadlinePriority(a.deadlineType);
-    const bDeadline = getDeadlinePriority(b.deadlineType);
-    if (aDeadline !== bDeadline) return aDeadline - bDeadline;
-
-    // 4. Planned finish (earliest first, nulls last). The start date is only
-    // a day, so operations placed on the same day queue in the order they are
-    // planned to finish.
-    const aFinish = a.projectedCompletionAt
-      ? toInstantMs(a.projectedCompletionAt)
-      : Number.POSITIVE_INFINITY;
-    const bFinish = b.projectedCompletionAt
-      ? toInstantMs(b.projectedCompletionAt)
-      : Number.POSITIVE_INFINITY;
-    if (aFinish !== bFinish) return aFinish < bFinish ? -1 : 1;
-
-    // 5. Id, so the order never depends on the order rows were read in.
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  // Read each date once, not at every comparison: the queues are sorted again
+  // for every job of a run.
+  const queue = operations.map((operation) => ({
+    operation,
+    startDate: operation.startDate
+      ? toIsoDate(operation.startDate)!
+      : NO_START_DATE,
+    jobPriority: operation.jobPriority ?? 0,
+    deadline: getDeadlinePriority(operation.deadlineType),
+    finish: operation.projectedCompletionAt
+      ? toInstantMs(operation.projectedCompletionAt)
+      : Number.POSITIVE_INFINITY
+  }));
+  queue.sort((a, b) => {
+    if (a.startDate !== b.startDate) return a.startDate < b.startDate ? -1 : 1;
+    if (a.jobPriority !== b.jobPriority) return a.jobPriority - b.jobPriority;
+    if (a.deadline !== b.deadline) return a.deadline - b.deadline;
+    // The start date is only a day, so operations placed on the same day
+    // queue in the order they are planned to finish.
+    if (a.finish !== b.finish) return a.finish < b.finish ? -1 : 1;
+    return a.operation.id < b.operation.id
+      ? -1
+      : a.operation.id > b.operation.id
+        ? 1
+        : 0;
   });
+  return queue.map(({ operation }) => operation);
 }
 
 /**
@@ -179,14 +167,10 @@ export function toOperationWithJobInfo(
 ): OperationWithJobInfo {
   return {
     id: operation.id,
-    dueDate: operation.dueDate,
     startDate: operation.startDate,
-    priority: operation.priority,
     deadlineType: operation.deadlineType ?? jobDeadlineType,
     jobPriority,
     workCenterId: operation.workCenterId ?? null,
-    durationHours: operation.durationHours ?? null,
-    createdAt: operation.createdAt ? toInstantIso(operation.createdAt) : null,
     projectedCompletionAt: operation.projectedCompletionAt ?? null,
     operationType: operation.operationType ?? null
   };
