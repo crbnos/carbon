@@ -22,12 +22,17 @@
 import {
   type CalendarDate,
   CalendarDateTime,
-  fromAbsolute,
-  getDayOfWeek,
-  toCalendarDate,
+  parseDate,
   toZoned
 } from "@internationalized/date";
-import { DAY_MS, HOUR_MS } from "./date-utils.ts";
+import {
+  DAY_MS,
+  HOUR_MS,
+  type LocalDay,
+  localDayOf,
+  MINUTE_MS,
+  SECOND_MS
+} from "./date-utils.ts";
 
 export type CalendarShiftRow = {
   dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
@@ -73,6 +78,27 @@ export function shiftTimeToDate(
     .getTime();
 }
 
+/**
+ * A shift time on a local day, without the time zone conversion on a day no
+ * clock change touches. An end of "24:00" is when the next day begins: the
+ * conversion would read hour 24 by the host's time zone, not the shift's.
+ */
+function shiftTimeOn(
+  day: LocalDay,
+  nextDay: LocalDay,
+  time: string,
+  timezone: string
+): number {
+  const [h = 0, m = 0, s = 0] = time.split(":").map((v) => Number(v));
+  if (h >= 24) {
+    return shiftTimeOn(nextDay, nextDay, `${h - 24}:${m}:${s}`, timezone);
+  }
+  if (day.end - day.start !== DAY_MS) {
+    return shiftTimeToDate(parseDate(day.dateKey), time, timezone);
+  }
+  return day.start + h * HOUR_MS + m * MINUTE_MS + s * SECOND_MS;
+}
+
 /** Clip an interval to [rangeStart, rangeEnd); null if empty. */
 function clip(
   start: number,
@@ -85,15 +111,24 @@ function clip(
   return e > s ? { start: s, end: e } : null;
 }
 
-/** Merge raw ms intervals into disjoint, chronologically sorted windows. */
+/**
+ * Merge raw ms intervals into disjoint, chronologically sorted windows. With
+ * `keepShifts` each shift stays a window of its own, so a person's shift
+ * keeps the day it starts: one that overlaps the shift before it starts where
+ * that one ends, and nothing is joined.
+ */
 function mergeIntervals(
-  intervals: { start: number; end: number }[]
+  intervals: { start: number; end: number }[],
+  { keepShifts = false }: { keepShifts?: boolean } = {}
 ): CalendarWindow[] {
   const sorted = [...intervals].sort((a, b) => a.start - b.start);
   const result: CalendarWindow[] = [];
   for (const i of sorted) {
     const prev = result[result.length - 1];
-    if (prev && i.start <= prev.end) {
+    if (keepShifts) {
+      const start = prev ? Math.max(i.start, prev.end) : i.start;
+      if (i.end > start) result.push({ start, end: i.end });
+    } else if (prev && i.start <= prev.end) {
       if (i.end > prev.end) {
         prev.end = i.end;
       }
@@ -111,12 +146,15 @@ function mergeIntervals(
  * - Empty `shifts` => one 24x7 window covering the whole range (a person with
  *   no shift assignment is always available).
  * - An overnight shift row (endTime <= startTime) runs into the next day.
+ * - `keepShifts`: each shift is a window of its own (`mergeIntervals`), as a
+ *   person's roster needs. A work center's touching shifts join.
  */
 export function expandCalendar(
   shifts: CalendarShiftRow[],
   rangeStart: number,
   rangeEnd: number,
-  timezone = "UTC"
+  timezone = "UTC",
+  options: { keepShifts?: boolean } = {}
 ): CalendarWindow[] {
   if (rangeEnd <= rangeStart) {
     return [];
@@ -126,39 +164,29 @@ export function expandCalendar(
     return [{ start: rangeStart, end: rangeEnd }];
   }
 
-  // Iterate local calendar days covering the range (pad one day each side
-  // so overnight shifts and tz offsets can't clip the boundary days).
+  // From the day before: its overnight shift can reach into the range.
   const intervals: { start: number; end: number }[] = [];
-  const startLocal = toCalendarDate(fromAbsolute(rangeStart, timezone));
-  let dayCursor: CalendarDate = startLocal.subtract({ days: 1 });
-  const lastDay = rangeEnd + DAY_MS;
-
-  for (
-    ;
-    dayCursor.toDate("UTC").getTime() <= lastDay;
-    dayCursor = dayCursor.add({ days: 1 })
-  ) {
-    const dow = getDayOfWeek(dayCursor, "en-US"); // weekday of the local date
+  let day = localDayOf(localDayOf(rangeStart, timezone).start - 1, timezone);
+  while (day.start < rangeEnd) {
+    const nextDay = localDayOf(day.end, timezone);
     for (const shift of shifts) {
-      if (shift.dayOfWeek !== dow) continue;
-      const start = shiftTimeToDate(dayCursor, shift.startTime, timezone);
-      let end = shiftTimeToDate(dayCursor, shift.endTime, timezone);
+      if (shift.dayOfWeek !== day.weekday) continue;
+      const start = shiftTimeOn(day, nextDay, shift.startTime, timezone);
+      let end = shiftTimeOn(day, nextDay, shift.endTime, timezone);
       if (end <= start) {
         // overnight shift: ends the next local day
-        end = shiftTimeToDate(
-          dayCursor.add({ days: 1 }),
-          shift.endTime,
-          timezone
-        );
+        const dayAfter = localDayOf(nextDay.end, timezone);
+        end = shiftTimeOn(nextDay, dayAfter, shift.endTime, timezone);
       }
       const clipped = clip(start, end, rangeStart, rangeEnd);
       if (clipped) {
         intervals.push(clipped);
       }
     }
+    day = nextDay;
   }
 
-  return mergeIntervals(intervals);
+  return mergeIntervals(intervals, options);
 }
 
 /**
@@ -179,7 +207,9 @@ export function unionWindows(
 
 /**
  * Each person's availability from their shift rows: every shift expanded over
- * the range in its own timezone, unioned. A person with no rows is absent.
+ * the range in its own timezone, each a window of its own so it keeps the day
+ * it starts on, the one under way at `rangeStart` too. A person with no rows
+ * is absent.
  */
 export function expandEmployeeShifts(
   rows: (CalendarShiftRow & { employeeId: string; timezone: string })[],
@@ -203,10 +233,19 @@ export function expandEmployeeShifts(
   }
   const windowsByEmployee = new Map<string, CalendarWindow[]>();
   for (const [employeeId, byTz] of shiftsByEmployee) {
-    const lists = Array.from(byTz.entries()).map(([tz, shifts]) =>
-      expandCalendar(shifts, rangeStart, rangeEnd, tz)
+    // A shift under way at the range's start keeps its start, so it keeps
+    // the day it began on.
+    const windows = Array.from(byTz.entries())
+      .flatMap(([tz, shifts]) =>
+        expandCalendar(shifts, rangeStart - DAY_MS, rangeEnd, tz, {
+          keepShifts: true
+        })
+      )
+      .filter((window) => window.end > rangeStart);
+    windowsByEmployee.set(
+      employeeId,
+      mergeIntervals(windows, { keepShifts: true })
     );
-    windowsByEmployee.set(employeeId, unionWindows(lists));
   }
   return windowsByEmployee;
 }
@@ -312,7 +351,6 @@ export function subtractIntervals(
   return result;
 }
 
-/** Whether an instant falls inside any window. */
 /**
  * The earliest working instant >= `from` inside `windows`. When `from` already
  * falls inside a window it is returned unchanged; otherwise it snaps forward to
@@ -335,15 +373,6 @@ export function nextWorkingInstant(
     if (w.start > from && (best === null || w.start < best)) best = w.start;
   }
   return best ?? from;
-}
-
-export function coversInstant(windows: CalendarWindow[], at: number): boolean {
-  for (const w of windows) {
-    if (w.start <= at && w.end > at) {
-      return true;
-    }
-  }
-  return false;
 }
 
 export type SlotResult = { start: number; end: number } | null;

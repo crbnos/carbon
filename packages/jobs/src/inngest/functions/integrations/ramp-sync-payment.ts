@@ -9,6 +9,7 @@ import {
   type PaymentRequestRow,
   settlePaymentRequest
 } from "@carbon/database/payment-requests";
+import { round } from "@carbon/database/precision";
 import {
   type NormalizedPayment,
   upsertLocalPaymentDraft
@@ -891,5 +892,270 @@ export async function syncRampBillPayment(
         message: error instanceof Error ? error.message : String(error)
       }
     };
+  }
+}
+
+/** A paid Ramp bill, with the payment request Carbon made it from, if any. */
+export type RampPaidBill = { bill: RampBill; request?: PaymentRequestRow };
+
+/**
+ * Paid bills grouped by the Ramp payment that paid them, in first-seen order.
+ * Ramp pays several bills of one vendor with a single ACH and nests that
+ * payment, under one id, on every bill it paid. A bill without a payment id
+ * stays alone so its own sync reports it.
+ */
+export function groupRampBillsByPayment(
+  bills: RampPaidBill[]
+): RampPaidBill[][] {
+  const groups = new Map<string, RampPaidBill[]>();
+  for (const paid of bills) {
+    const key = paid.bill.payment?.id ?? `bill:${paid.bill.id}`;
+    const group = groups.get(key);
+    if (group) group.push(paid);
+    else groups.set(key, [paid]);
+  }
+  return [...groups.values()];
+}
+
+const sameAmount = (a: number, b: number) => Math.abs(a - b) < 0.005;
+// A float sum, back to the decimal it stands for (the posting checks precision).
+const sum = (values: number[]) =>
+  round(
+    values.reduce((total, value) => total + value, 0),
+    6
+  );
+
+/**
+ * How one Ramp payment splits across the bills it paid. Each bill's
+ * `payment.amount` is either the whole payment (then each bill is settled at
+ * its own total) or that bill's share (then each bill is settled at its
+ * share). Any other combination is refused, not guessed.
+ */
+export function splitRampBatchPayment(
+  bills: { billId: string; billAmount: number; paymentAmount: number }[]
+):
+  | { total: number; settlements: { billId: string; amount: number }[] }
+  | { error: string } {
+  const billTotal = sum(bills.map((b) => b.billAmount));
+  if (bills.every((b) => sameAmount(b.paymentAmount, billTotal))) {
+    return {
+      total: billTotal,
+      settlements: bills.map((b) => ({
+        billId: b.billId,
+        amount: b.billAmount
+      }))
+    };
+  }
+  if (
+    bills.every(
+      (b) => b.paymentAmount > 0 && b.paymentAmount < b.billAmount + 0.005
+    )
+  ) {
+    return {
+      total: sum(bills.map((b) => b.paymentAmount)),
+      settlements: bills.map((b) => ({
+        billId: b.billId,
+        amount: b.paymentAmount
+      }))
+    };
+  }
+  return {
+    error: `Ramp payment of ${bills.map((b) => b.paymentAmount).join(", ")} pays ${bills.length} bills totalling ${billTotal}; it matches neither their sum nor each bill's share`
+  };
+}
+
+/**
+ * Sync one Ramp payment that paid several bills: one Carbon payment, one
+ * settlement per bill, staged and posted under the Ramp payment id like a
+ * single-bill payment, so a retry resumes it. Invoice requests among the bills
+ * are set Paid by it. A deposit request cannot share an AP payment, so a batch
+ * holding one is refused.
+ */
+export async function syncRampBatchPayment(
+  deps: RampBillPaymentDependencies,
+  group: RampPaidBill[]
+): Promise<
+  ({ ok: SyncItem } | { fail: FailItem }) & { warnings?: FailItem[] }
+> {
+  const payment = group[0]!.bill.payment!;
+  const paymentRampId = payment.id!;
+  const fail = (message: string) => ({
+    fail: { id: paymentRampId, message }
+  });
+
+  const cardTransactionIds = group.flatMap(
+    ({ bill }) => bill.payment?.details?.transaction_ids ?? []
+  );
+  const source = resolvePaymentSource(deps, {
+    ...payment,
+    details: { transaction_ids: cardTransactionIds }
+  });
+  if ("error" in source) return fail(source.error);
+
+  if (group.some(({ request }) => request && !request.purchaseInvoiceId)) {
+    return fail(
+      "Ramp paid a deposit request in the same payment as other bills; Carbon cannot record a prepayment and bill payments as one payment"
+    );
+  }
+
+  const invoiceIdByBill = new Map<string, string>();
+  for (const { bill, request } of group) {
+    const invoiceId =
+      request?.purchaseInvoiceId ?? (await deps.getMappedInvoiceId(bill.id));
+    if (!invoiceId) {
+      return fail(
+        `Bill ${bill.invoice_number ?? bill.id} was never synced to Carbon — sync the bill first`
+      );
+    }
+    invoiceIdByBill.set(bill.id, invoiceId);
+  }
+
+  const invoiceIds = [...new Set(invoiceIdByBill.values())];
+  if (invoiceIds.length !== invoiceIdByBill.size) {
+    return fail("Two bills in this Ramp payment map to one Carbon invoice");
+  }
+
+  try {
+    const invoices = await deps.db
+      .selectFrom("purchaseInvoice")
+      .select(["id", "currencyCode", "exchangeRate", "postingDate"])
+      .where("id", "in", invoiceIds)
+      .where("companyId", "=", deps.companyId)
+      .execute();
+    if (invoices.length !== invoiceIds.length) {
+      return fail("A bill's Carbon invoice no longer exists");
+    }
+    const currencies = new Set(invoices.map((invoice) => invoice.currencyCode));
+    if (currencies.size !== 1) {
+      return fail("Ramp paid bills in different currencies with one payment");
+    }
+    if (invoices.some((invoice) => invoice.exchangeRate === null)) {
+      return fail("Bill invoice has no authoritative exchange-rate snapshot");
+    }
+    const currencyCode = invoices[0]!.currencyCode ?? deps.baseCurrency;
+
+    const amounts = await Promise.all(
+      group.map(async ({ bill }) => {
+        const [billAmount, paymentAmount] = await Promise.all([
+          deps.normalizeAmount(bill.amount, currencyCode, "Bill total"),
+          deps.normalizeAmount(
+            bill.payment?.amount,
+            currencyCode,
+            "Bill payment amount"
+          )
+        ]);
+        return { billId: bill.id, billAmount, paymentAmount };
+      })
+    );
+    const parsed: Parameters<typeof splitRampBatchPayment>[0] = [];
+    for (const { billId, billAmount, paymentAmount } of amounts) {
+      if (!billAmount.ok) return fail(billAmount.error);
+      if (!paymentAmount.ok) return fail(paymentAmount.error);
+      parsed.push({
+        billId,
+        billAmount: Math.abs(billAmount.value),
+        paymentAmount: Math.abs(paymentAmount.value)
+      });
+    }
+    const split = splitRampBatchPayment(parsed);
+    if ("error" in split) return fail(split.error);
+
+    const latestPosting = invoices
+      .map((invoice) => invoice.postingDate?.slice(0, 10) ?? "")
+      .reduce((a, b) => (a > b ? a : b), "");
+    const paymentDate = rampPaymentDate(
+      (payment.effective_date ?? payment.payment_date)?.slice(0, 10),
+      latestPosting || null
+    );
+    if (!paymentDate) return fail("Bill payment has no usable date");
+
+    const reference = `Ramp bill payment ${paymentRampId}`;
+    const { paymentRowId } = await createOrResumeRampPayment(
+      deps.db,
+      deps.client,
+      {
+        companyId: deps.companyId,
+        actorId: "system",
+        bankAccount: source.bankAccount,
+        paymentMappingId: paymentRampId,
+        cardTransactionIds: source.cardTransactionIds,
+        legacyMemo: reference,
+        localDocumentIds: invoiceIdByBill,
+        normalized: {
+          family: "ap",
+          documentRemoteId: group[0]!.bill.id,
+          paymentRemoteId: paymentRampId,
+          amount: split.total,
+          currencyCode,
+          exchangeRate: await deps.getExchangeRate(currencyCode),
+          paidDate: paymentDate,
+          reference,
+          status: "settled",
+          linkedDocuments: split.settlements.map((s) => ({
+            remoteId: s.billId,
+            amount: s.amount
+          }))
+        }
+      }
+    );
+
+    // A payment an earlier run posted is left as it is; it must settle them all.
+    const settledInvoices = await deps.db
+      .selectFrom("invoiceSettlement")
+      .select("targetPurchaseInvoiceId")
+      .where("paymentId", "=", paymentRowId)
+      .where("companyId", "=", deps.companyId)
+      .execute();
+    const covered = new Set(
+      settledInvoices.map((row) => row.targetPurchaseInvoiceId)
+    );
+    const missing = invoiceIds.filter((id) => !covered.has(id));
+    if (missing.length) {
+      return fail(
+        `Carbon payment ${paymentRowId} for this Ramp payment settles ${invoiceIds.length - missing.length} of its ${invoiceIds.length} bills; reconcile it by hand`
+      );
+    }
+
+    const requests = group.flatMap(({ bill, request }) =>
+      request ? [{ bill, request }] : []
+    );
+    if (requests.length) {
+      await deps.db.transaction().execute(async (tx) => {
+        for (const { request } of requests) {
+          await settlePaymentRequest(tx, {
+            companyId: deps.companyId,
+            userId: "system",
+            requestId: request.id,
+            paymentId: paymentRowId
+          });
+        }
+      });
+    }
+    const settled = new Map(split.settlements.map((s) => [s.billId, s.amount]));
+    const warnings = requests.flatMap(({ bill, request }) => {
+      const paid = settled.get(bill.id) ?? 0;
+      const requested = Number(request.amount ?? 0);
+      return sameAmount(paid, requested)
+        ? []
+        : [
+            {
+              id: request.id,
+              message: `Ramp paid ${paid} ${currencyCode} on a request for ${requested}. Carbon recorded what Ramp paid.`
+            }
+          ];
+    });
+
+    return {
+      ok: {
+        id: paymentRampId,
+        referenceId: paymentRowId,
+        deepLinkUrl: deps.invoiceDeepLinkUrl(
+          invoiceIdByBill.get(group[0]!.bill.id)!
+        )
+      },
+      ...(warnings.length ? { warnings } : {})
+    };
+  } catch (error) {
+    return fail(errorMessage(error));
   }
 }

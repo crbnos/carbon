@@ -125,6 +125,10 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // Gated on "employee": `run` checks the page the data decides, and an API
   // key is refused without it (`refuseKeyWithout`).
   inventory_scanKanban: { module: null, actions: [] },
+  // Any employee requisitions parts, and edits or cancels only their own.
+  purchasing_cancelPurchaseRequisition: { module: null, actions: [] },
+  purchasing_createPurchaseRequisition: { module: null, actions: [] },
+  purchasing_updatePurchaseRequisition: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
   projects_upsertIndirectPool: { module: null, actions: [] },

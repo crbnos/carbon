@@ -1147,17 +1147,30 @@ export async function getJobProjects(
   return { data, error: null };
 }
 
-export async function getActiveJobCount(
+/**
+ * The shell's view of the operator's open time, from one read of their open
+ * events: how many operations they are on, and whether their own Setup or
+ * Labor time runs (what the idle check watches). Open events per operator are
+ * few, so the counting happens here rather than in a second query.
+ */
+export async function getOpenEventSummary(
   client: SupabaseClient<Database>,
-  args: {
-    employeeId: string;
-    companyId: string;
-  }
+  args: { employeeId: string; companyId: string }
 ) {
-  return client.rpc("get_active_job_count", {
-    employee_id: args.employeeId,
-    company_id: args.companyId
-  });
+  const open = await client
+    .from("productionEvent")
+    .select("jobOperationId, type")
+    .eq("employeeId", args.employeeId)
+    .eq("companyId", args.companyId)
+    .is("endTime", null);
+  if (open.error) return { data: null, error: open.error };
+  return {
+    data: {
+      activeJobs: new Set(open.data.map((e) => e.jobOperationId)).size,
+      ownTimerRunning: open.data.some((e) => e.type !== "Machine")
+    },
+    error: null
+  };
 }
 
 export async function getCustomers(
@@ -1391,6 +1404,42 @@ export async function getJobMakeMethod(
   id: string
 ) {
   return client.from("jobMakeMethod").select("*").eq("id", id).single();
+}
+
+export type MethodVersion = {
+  version: number;
+  status: Database["public"]["Enums"]["makeMethodStatus"] | null;
+};
+
+/**
+ * The make method version a job method was copied from, with that version's
+ * live status. The status is display-only, so a failed read is logged and the
+ * version shown without it rather than failing the page.
+ */
+export async function getMethodVersion(
+  client: SupabaseClient<Database>,
+  jobMakeMethod: { itemId: string; version: number } | null | undefined,
+  companyId: string
+): Promise<MethodVersion | null> {
+  if (!jobMakeMethod) return null;
+  const version = Number(jobMakeMethod.version);
+  const { data, error } = await client
+    .from("makeMethod")
+    .select("status")
+    .eq("itemId", jobMakeMethod.itemId)
+    .eq("version", jobMakeMethod.version)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (error) {
+    log.warning("Could not read the make method version's status", {
+      companyId,
+      itemId: jobMakeMethod.itemId,
+      version,
+      error
+    });
+    return { version, status: null };
+  }
+  return { version, status: data?.status ?? null };
 }
 
 /**
@@ -1876,12 +1925,38 @@ export async function getJobMaterialsByOperationId(
     quantities[r.jobOperationStepId] = r.quantity;
     stepQuantitiesByMaterialId.set(r.jobMaterialId, quantities);
   }
+  // Scrapped parts whose replacement the water spider has not brought yet:
+  // the scrap filed the request, and resolving it clears the marker.
+  const awaitingReplacement = await client
+    .from("jobMaterialScrap")
+    .select("jobMaterialId, quantity, materialRequest!inner(status)")
+    .in(
+      "jobMaterialId",
+      (materials.data ?? []).map((m) => m.id ?? "")
+    )
+    .eq("materialRequest.status", "Open");
+  if (awaitingReplacement.error) {
+    // A display aid: without it the row shows no marker, and the request is
+    // still on the water spider's list.
+    log.error("Failed to read the replacements a job is waiting for", {
+      jobId: operation.jobId,
+      error: awaitingReplacement.error
+    });
+  }
+  const replacementByMaterialId = new Map<string, number>();
+  for (const scrap of awaitingReplacement.data ?? []) {
+    replacementByMaterialId.set(
+      scrap.jobMaterialId,
+      (replacementByMaterialId.get(scrap.jobMaterialId) ?? 0) + scrap.quantity
+    );
+  }
   if (materials.data) {
     materials.data = materials.data.map((m) => ({
       ...m,
       jobOperationStepIds: stepIdsByMaterialId.get(m.id ?? "") ?? [],
       jobOperationStepQuantities:
-        stepQuantitiesByMaterialId.get(m.id ?? "") ?? {}
+        stepQuantitiesByMaterialId.get(m.id ?? "") ?? {},
+      replacementRequested: replacementByMaterialId.get(m.id ?? "") ?? 0
     }));
   }
 

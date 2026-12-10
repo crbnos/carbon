@@ -56,6 +56,27 @@ export type ComputePlanningOrdersInput = {
   params: PlanningSizingParams;
 };
 
+/**
+ * Whether an item's demand forecast counts as its demand. Fixed Reorder
+ * Quantity and Maximum Quantity order when projected stock falls under the
+ * reorder point, from real demand only: a forecast on such an item stays
+ * saved but plans nothing. Demand a parent passes down is real demand to the
+ * child, whatever the child's policy. The planning RPCs apply the same rule
+ * in SQL (20261208120000_reorder-point-policies-ignore-demand-forecasts.sql).
+ */
+export const FORECAST_IGNORING_POLICIES = [
+  "Fixed Reorder Quantity",
+  "Maximum Quantity"
+] as const;
+
+export function planDemandForecast(
+  reorderingPolicy: string | null | undefined
+): boolean {
+  return !(FORECAST_IGNORING_POLICIES as readonly unknown[]).includes(
+    reorderingPolicy
+  );
+}
+
 /** Away-from-zero ceil to the next multiple (float-artifact-immune). */
 const ceilToMultiple = (value: number, multiple: number): number =>
   round(value / multiple, 0, RoundingMode.Up) * multiple;
@@ -68,6 +89,21 @@ const intFloorDiv = (a: number, b: number): number => (a - (a % b)) / b;
 
 /** Weekly planning periods. */
 const DAYS_IN_PERIOD = 7;
+
+/**
+ * Fixed Reorder Quantity and Maximum Quantity date a week's orders one per
+ * working day, round-robin: order n of the week is due on day n % 5, so a
+ * week of more than five orders stays inside the week.
+ */
+const WORKING_DAYS_IN_PERIOD = 5;
+
+/**
+ * The most orders one week of Fixed Reorder Quantity or Maximum Quantity
+ * raises. Only a guard against a step too small to end the loop: a real
+ * shortfall never needs this many. The SQL `calculate_quantity_to_order`
+ * stops at the same count.
+ */
+const MAX_ORDERS_PER_PERIOD = 10_000;
 
 export type PlannedOrderSplit = {
   quantity: number;
@@ -138,8 +174,9 @@ function demandBasedPerOrder(
  *   the batch size or maximum order quantity (Demand-Based Reorder,
  *   `demandBasedPerOrder`), the fixed reorder quantity, or the maximum order
  *   quantity (Maximum Quantity). 0: one order of any size.
- * - `daily`: several orders in a week fall one per day (Fixed Reorder
- *   Quantity, Maximum Quantity), not spread across it (batches).
+ * - `daily`: several orders in a week fall one per working day, round-robin
+ *   past the fifth (Fixed Reorder Quantity, Maximum Quantity), not spread
+ *   across it (batches).
  * - `maximum`: the most one order may hold. 0: no limit.
  * - `minimum` / `multiples`: the least an order holds, and what it is a whole
  *   multiple of.
@@ -216,8 +253,9 @@ export function orderSizingRules(
 
 /**
  * A week's summed Order / Make quantity split back into the orders its policy
- * sizes: full orders of `perOrder` with the remainder last, one per day
- * (`daily`) or spread across the week (batches).
+ * sizes: full orders of `perOrder` with the remainder last, one per working
+ * day round-robin as `computePlanningOrders` dates them (`daily`), or spread
+ * across the week (batches).
  */
 export function splitIntoOrders(
   quantity: number,
@@ -227,7 +265,7 @@ export function splitIntoOrders(
   if (!rules.daily) return split;
   return split.map((order, index) => ({
     ...order,
-    dayOffset: Math.min(index, DAYS_IN_PERIOD - 1)
+    dayOffset: index % WORKING_DAYS_IN_PERIOD
   }));
 }
 
@@ -418,15 +456,13 @@ export function computePlanningOrders(
         if (!period) continue;
         const projectedQuantity = projections[i] || 0;
 
-        let remainingQuantityNeeded =
-          reorderPoint - (projectedQuantity + orderedQuantity);
-
-        let day = 0;
-        let maxIterations = 100; // Safety counter
-        while (remainingQuantityNeeded > 0 && day < 5 && maxIterations-- > 0) {
-          const dueDate = parseDate(period.startDate).add({ days: day });
-          const startDate = dueDate.subtract({ days: leadTime });
-
+        // As many whole fixed quantities as cover the reorder point, however
+        // many that takes in one week.
+        let ordersInPeriod = 0;
+        while (
+          reorderPoint - (projectedQuantity + orderedQuantity) > 0 &&
+          ordersInPeriod < MAX_ORDERS_PER_PERIOD
+        ) {
           // If reorder quantity is 0, order the same quantity as the reorder point
           const orderQuantity =
             reorderQuantity > 0 ? reorderQuantity : reorderPoint;
@@ -435,6 +471,11 @@ export function computePlanningOrders(
           // loop emitted an "Order 0" for every short day and week. Nothing to
           // size from — suggest nothing, as Maximum Quantity does.
           if (orderQuantity <= 0) break;
+
+          const dueDate = parseDate(period.startDate).add({
+            days: ordersInPeriod % WORKING_DAYS_IN_PERIOD
+          });
+          const startDate = dueDate.subtract({ days: leadTime });
 
           orders.push({
             startDate: startDate.toString(),
@@ -450,10 +491,8 @@ export function computePlanningOrders(
               leadTime
             }
           });
-          day++;
+          ordersInPeriod++;
           orderedQuantity += orderQuantity;
-          remainingQuantityNeeded =
-            reorderPoint - (projectedQuantity + orderedQuantity);
         }
       }
       return orders;
@@ -464,18 +503,26 @@ export function computePlanningOrders(
         if (!period) continue;
         const projectedQuantity = projections[i] || 0;
 
-        let remainingQuantityNeeded =
-          reorderPoint - (projectedQuantity + orderedQuantity);
+        // Only a week that falls under the reorder point orders.
+        if (projectedQuantity + orderedQuantity >= reorderPoint) continue;
 
-        let day = 0;
-        let maxIterations = 100; // Safety counter
-        while (remainingQuantityNeeded > 0 && day < 5 && maxIterations-- > 0) {
-          const dueDate = parseDate(period.startDate).add({ days: day });
+        // It fills to the maximum, in as many orders as the maximum order
+        // quantity splits that into: stopping at the reorder point left a
+        // capped item there for good. A maximum set below the reorder point
+        // fills to the reorder point instead.
+        const fillTo = Math.max(reorderPoint, maximumInventoryQuantity);
+        let ordersInPeriod = 0;
+        while (
+          projectedQuantity + orderedQuantity < fillTo &&
+          ordersInPeriod < MAX_ORDERS_PER_PERIOD
+        ) {
+          const dueDate = parseDate(period.startDate).add({
+            days: ordersInPeriod % WORKING_DAYS_IN_PERIOD
+          });
           const startDate = dueDate.subtract({ days: leadTime });
 
-          // Calculate required quantity up to maximum inventory
           const requiredQuantity =
-            maximumInventoryQuantity - (projectedQuantity + orderedQuantity);
+            fillTo - (projectedQuantity + orderedQuantity);
 
           // Fill to the maximum; Reorder Quantity plays no part in this policy
           let orderQuantity = Math.max(minimumOrderQuantity, requiredQuantity);
@@ -514,10 +561,8 @@ export function computePlanningOrders(
               reorderQuantity
             }
           });
-          day++;
+          ordersInPeriod++;
           orderedQuantity += orderQuantity;
-          remainingQuantityNeeded =
-            reorderPoint - (projectedQuantity + orderedQuantity);
         }
       }
       return orders;

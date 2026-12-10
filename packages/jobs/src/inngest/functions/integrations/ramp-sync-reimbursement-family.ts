@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  confirmSyncs,
   type RampClient,
   type RampReimbursement
 } from "@carbon/ee/ramp.server";
@@ -15,6 +14,7 @@ import {
 } from "./ramp-sync-policy";
 import { syncRampReimbursement } from "./ramp-sync-reimbursement";
 import {
+  confirmRampSyncs,
   type FailItem,
   type FamilyResult,
   getRampCurrencyDecimals,
@@ -34,7 +34,7 @@ export async function syncRampReimbursements(
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled("reimbursements", metadata)) {
     return result;
@@ -87,23 +87,11 @@ export async function syncRampReimbursements(
     recordRampFamilyError(result, familyError);
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "REIMBURSEMENT_SYNC",
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    logger.error("Ramp reimbursement sync confirm failed", {
-      companyId,
-      syncType: "REIMBURSEMENT_SYNC",
-      error: confirmError
-    });
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "REIMBURSEMENT_SYNC",
+    successful,
+    failed
+  });
 
   result.created = successful.length;
   result.failed += failed.length;

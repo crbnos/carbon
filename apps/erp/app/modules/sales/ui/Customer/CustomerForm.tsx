@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   cn,
   HStack,
@@ -20,8 +21,7 @@ import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { Fragment, useEffect, useRef } from "react";
-import { useFetcher } from "react-router";
+import { Fragment } from "react";
 import type { z } from "zod";
 import {
   Currency,
@@ -62,23 +62,17 @@ const CustomerForm = ({
   const companySettings = useCompanySettings();
   const showCustomerReadableId =
     companySettings?.showCustomerReadableId ?? false;
-  const fetcher = useFetcher<PostgrestResponse<Customer>>();
   const [, setCustomers] = useCustomers();
-  // Appending to the store below re-renders the parent, changing the inline
-  // `onClose` identity and re-running this effect. Guard so the success
-  // side-effects run exactly once — otherwise `onClose`'s trigger.click() fires
-  // twice and toggles the reopened dropdown shut.
-  const handledSuccessRef = useRef(false);
 
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
-      if (handledSuccessRef.current) return;
-      handledSuccessRef.current = true;
-      const createdCustomer = (Array.isArray(fetcher.data.data)
-        ? fetcher.data.data[0]
-        : fetcher.data.data) as unknown as {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  // A failed save shows the route's flash, so there is no onError.
+  const fetcher = useAction<PostgrestResponse<Customer>>({
+    onSuccess: (data) => {
+      if (type !== "modal" || !open) return;
+      const createdCustomer = (Array.isArray(data.data)
+        ? data.data[0]
+        : data.data) as unknown as {
         id: string;
         name: string;
         website?: string | null;
@@ -102,10 +96,8 @@ const CustomerForm = ({
       toast.success(
         t`Created customer: ${createdCustomer?.name ?? t`Customer`}`
       );
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(t`Failed to create customer: ${fetcher.data.error.message}`);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, t, type, setCustomers]);
+  });
 
   // Once the company has a tax code, tax comes from the customer's tax code.
   // The bare percent stays as the fallback for a customer with no code, so

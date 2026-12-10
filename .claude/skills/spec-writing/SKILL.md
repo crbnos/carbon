@@ -11,7 +11,7 @@ description: 'Use to design a feature, module or data-model change ("write a spe
 
 Input: a feature request. Output: a complete spec at `.ai/specs/{YYYY-MM-DD}-{slug}.md` written **after** every open question has been resolved with the user. The interview happens before the document exists, so the spec is written once, around real answers — not written around guesses and reworked after the fact.
 
-The spec is the build document. A large project starts with a design doc in Linear, made from the Engineering team's Design Doc template: it settles why, the scope and the approach. When one exists, read it in Step 1, build the spec on its decisions and link it from the spec's TLDR. Write no other design document.
+The spec is the build document. A large project starts with a design doc in Linear, made from the workspace's Design Doc template: it settles why, the scope and the approach. When one exists, read it in Step 1, build the spec on its decisions and link it from the spec's TLDR. Write no other design document.
 
 **Announce at start:** "Using the spec-writing skill — designing {feature}; I'll bring you the open questions before writing the spec."
 

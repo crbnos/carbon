@@ -164,6 +164,7 @@ const PurchaseReturnOrderLineForm = ({
     trackingType: line?.item?.itemTrackingType ?? "Inventory",
     unitPrice: initialValues.unitPrice ?? 0
   });
+  const unit = itemData.uom;
 
   const [reasons, setReasons] = useState(returnReasons ?? []);
   useMount(() => {
@@ -405,7 +406,7 @@ const PurchaseReturnOrderLineForm = ({
           />
           <Number
             name="quantity"
-            label={t`Return Quantity`}
+            label={unit ? t`Return Quantity (${unit})` : t`Return Quantity`}
             minValue={0}
             step={INPUT_STEP.quantity}
             isReadOnly={areLineFieldsLocked}

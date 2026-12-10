@@ -8773,9 +8773,11 @@ export type Database = {
           maintenanceDispatchNotificationGroup: string[] | null;
           materialGeneratedIds: boolean;
           mrpRunTime: string | null;
+          operationIdleTimeoutMinutes: number | null;
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
           pickMadePartsOnRelease: boolean;
+          planReorderPointItemsFromStock: boolean;
           plmReleaseControl: string;
           postAppliedBurden: boolean;
           preventNegativeBackflush: boolean;
@@ -8881,9 +8883,11 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
@@ -8988,9 +8992,11 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
           pickMadePartsOnRelease?: boolean;
+          planReorderPointItemsFromStock?: boolean;
           plmReleaseControl?: string;
           postAppliedBurden?: boolean;
           preventNegativeBackflush?: boolean;
@@ -41054,14 +41060,20 @@ export type Database = {
           companyId: string;
           createdAt: string;
           createdBy: string;
+          deliveredQuantity: number | null;
+          dismissedReason: string | null;
           id: string;
           itemId: string | null;
+          jobMaterialId: string | null;
           jobOperationId: string | null;
           locationId: string;
           note: string | null;
+          parentTrackedEntityId: string | null;
+          quantity: number | null;
           resolvedAt: string | null;
           resolvedBy: string | null;
           status: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
           workCenterId: string | null;
@@ -41071,14 +41083,20 @@ export type Database = {
           companyId: string;
           createdAt?: string;
           createdBy: string;
+          deliveredQuantity?: number | null;
+          dismissedReason?: string | null;
           id?: string;
           itemId?: string | null;
+          jobMaterialId?: string | null;
           jobOperationId?: string | null;
           locationId: string;
           note?: string | null;
+          parentTrackedEntityId?: string | null;
+          quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
           status?: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           workCenterId?: string | null;
@@ -41087,14 +41105,20 @@ export type Database = {
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
+          deliveredQuantity?: number | null;
+          dismissedReason?: string | null;
           id?: string;
           itemId?: string | null;
+          jobMaterialId?: string | null;
           jobOperationId?: string | null;
           locationId?: string;
           note?: string | null;
+          parentTrackedEntityId?: string | null;
+          quantity?: number | null;
           resolvedAt?: string | null;
           resolvedBy?: string | null;
           status?: Database["public"]["Enums"]["materialRequestStatus"];
+          storageUnitId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           workCenterId?: string | null;
@@ -41206,6 +41230,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterial";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterialWithMakeMethodId";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "materialRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "openJobMaterialLines";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "materialRequest_jobOperationId_fkey";
             columns: ["jobOperationId"];
             isOneToOne: false;
@@ -41241,6 +41286,20 @@ export type Database = {
             referencedColumns: ["id", "companyId"];
           },
           {
+            foreignKeyName: "materialRequest_parentTrackedEntityId_fkey";
+            columns: ["parentTrackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "materialRequest_parentTrackedEntityId_fkey";
+            columns: ["parentTrackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "materialRequest_resolvedBy_fkey";
             columns: ["resolvedBy"];
             isOneToOne: false;
@@ -41274,6 +41333,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "materialRequest_storageUnitId_fkey";
+            columns: ["storageUnitId"];
+            isOneToOne: false;
+            referencedRelation: "storageUnit";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "materialRequest_updatedBy_fkey";
@@ -48642,6 +48708,89 @@ export type Database = {
           {
             foreignKeyName: "oauthToken_userId_fkey";
             columns: ["userId"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      operatorActivity: {
+        Row: {
+          companyId: string;
+          employeeId: string;
+          lastActiveAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          employeeId: string;
+          lastActiveAt?: string;
+        };
+        Update: {
+          companyId?: string;
+          employeeId?: string;
+          lastActiveAt?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "operatorActivity_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "operatorActivity_employeeId_fkey";
+            columns: ["employeeId"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
@@ -63738,6 +63887,303 @@ export type Database = {
           },
           {
             foreignKeyName: "purchaseOrderVersion_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      purchaseRequisition: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          dismissedReason: string | null;
+          id: string;
+          itemId: string;
+          jobId: string | null;
+          locationId: string;
+          neededBy: string;
+          note: string | null;
+          purchaseOrderLineId: string | null;
+          quantity: number;
+          status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
+          supplierId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          dismissedReason?: string | null;
+          id?: string;
+          itemId: string;
+          jobId?: string | null;
+          locationId: string;
+          neededBy: string;
+          note?: string | null;
+          purchaseOrderLineId?: string | null;
+          quantity: number;
+          status?: Database["public"]["Enums"]["purchaseRequisitionStatus"];
+          supplierId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          dismissedReason?: string | null;
+          id?: string;
+          itemId?: string;
+          jobId?: string | null;
+          locationId?: string;
+          neededBy?: string;
+          note?: string | null;
+          purchaseOrderLineId?: string | null;
+          quantity?: number;
+          status?: Database["public"]["Enums"]["purchaseRequisitionStatus"];
+          supplierId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_locationId_fkey";
+            columns: ["locationId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "location";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
+            columns: ["purchaseOrderLineId"];
+            isOneToOne: false;
+            referencedRelation: "openPurchaseOrderLines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
+            columns: ["purchaseOrderLineId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderLine";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
+            columns: ["purchaseOrderLineId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderLines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_purchaseOrderLineId_fkey";
+            columns: ["purchaseOrderLineId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderLinesToReceive";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "contractors";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "partners";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderSuppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "supplier";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchaseRequisition_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -94499,6 +94945,31 @@ export type Database = {
           }
         ];
       };
+      customerAssets: {
+        Row: {
+          assetType: string | null;
+          companyId: string | null;
+          createdAt: string | null;
+          customerId: string | null;
+          customerLocationId: string | null;
+          customerLocationName: string | null;
+          customerName: string | null;
+          id: string | null;
+          itemId: string | null;
+          itemName: string | null;
+          itemReadableIdWithRevision: string | null;
+          laborWarrantyEndDate: string | null;
+          partsWarrantyEndDate: string | null;
+          rentalAgreementId: string | null;
+          rentalAgreementReadableId: string | null;
+          serialNumber: string | null;
+          shippedDate: string | null;
+          status: string | null;
+          trackedEntityId: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       customerContracts: {
         Row: {
           billedThrough: string | null;
@@ -113856,6 +114327,36 @@ export type Database = {
           substanceCode: string;
         }[];
       };
+      get_material_request_bins: {
+        Args: {
+          p_bins_per_item?: number;
+          p_company_id: string;
+          p_item_id?: string;
+          p_location_id: string;
+        };
+        Returns: {
+          binCount: number;
+          itemId: string;
+          quantity: number;
+          storageUnitId: string;
+          storageUnitName: string;
+        }[];
+      };
+      get_material_request_lots: {
+        Args: {
+          p_company_id: string;
+          p_item_id: string;
+          p_location_id: string;
+        };
+        Returns: {
+          expirationDate: string;
+          quantity: number;
+          readableId: string;
+          storageUnitId: string;
+          storageUnitName: string;
+          trackedEntityId: string;
+        }[];
+      };
       get_method_tree: {
         Args: { uid: string };
         Returns: {
@@ -117474,7 +117975,7 @@ export type Database = {
         | "OEM Required";
       maintenanceSource: "Scheduled" | "Reactive" | "Non-Conformance";
       makeMethodStatus: "Draft" | "Active" | "Archived";
-      materialRequestStatus: "Open" | "Resolved";
+      materialRequestStatus: "Open" | "Resolved" | "Dismissed" | "Cancelled";
       memoDirection: "Credit" | "Debit";
       memoStatus: "Draft" | "Posted" | "Voided";
       methodOperationOrder: "After Previous" | "With Previous";
@@ -117737,6 +118238,7 @@ export type Database = {
       purchasePriceUpdateTiming:
         | "Purchase Invoice Post"
         | "Purchase Order Finalize";
+      purchaseRequisitionStatus: "Open" | "Dismissed" | "Cancelled";
       purchaseReturnOrderStatus:
         | "Draft"
         | "To Ship"

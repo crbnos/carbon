@@ -150,6 +150,7 @@ import {
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   type CalendarWindow,
   closeHolidays,
   downtimeOutages,
@@ -533,7 +534,9 @@ export async function convertSalesOrderLinesToJobs(
           dueDate,
           startDate: dueDate
             ? parseDate(dueDate)
-                .subtract({ days: manufacturing.data?.leadTime ?? 7 })
+                .subtract({
+                  days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS
+                })
                 .toString()
             : undefined,
           itemId: line.itemId,
@@ -985,17 +988,189 @@ export async function deleteProductionEvent(
   );
 }
 
+/**
+ * Undoes a recorded quantity. Runs inside the caller's transaction; the job
+ * row lock comes first, as in the serial completion posting.
+ *
+ * The quantity-sync interceptor only lowers the counts, so this also reopens
+ * an operation that drops below its target, puts back to Waiting the
+ * operations its Done had released, and clears a serial unit's completion at
+ * the operation: MES reads "done here" from the unit, not the counts.
+ */
 export async function deleteProductionQuantity(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   productionQuantityId: string
-) {
-  return requireAffected(
-    client
-      .from("productionQuantity")
-      .delete()
-      .eq("id", productionQuantityId)
-      .select("id")
-  );
+): Promise<{ id: string }[] | CarbonError> {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const quantity = await db
+    .selectFrom("productionQuantity as pq")
+    .innerJoin("jobOperation as op", "op.id", "pq.jobOperationId")
+    .innerJoin("jobMakeMethod as method", "method.id", "op.jobMakeMethodId")
+    .select([
+      "pq.type",
+      "op.id as jobOperationId",
+      "op.jobId",
+      "method.requiresSerialTracking"
+    ])
+    .where("pq.id", "=", productionQuantityId)
+    .where("pq.companyId", "=", companyId)
+    .where("op.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!quantity) {
+    return ctx.error("notFound", "The production quantity could not be found.");
+  }
+
+  const job = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", quantity.jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job) return ctx.error("notFound", "The job could not be found.");
+  if (isJobLocked(job.status)) return ctx.error("rule", JOB_LOCKED_MESSAGE);
+
+  // The serial completion posting writes the quantity and the unit's
+  // "Complete" activity in one transaction, so both rows carry the same
+  // NOW(): that, the operation and the author name the unit it completed.
+  // The timestamps are compared in SQL: read into JS they lose their
+  // microseconds and no longer match.
+  const completions =
+    quantity.type === "Production" && quantity.requiresSerialTracking
+      ? await db
+          .selectFrom("trackedActivity as activity")
+          .innerJoin(
+            "trackedActivityOutput as output",
+            "output.trackedActivityId",
+            "activity.id"
+          )
+          .innerJoin("productionQuantity as pq", (join) =>
+            join
+              .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
+              .onRef("pq.createdBy", "=", "activity.createdBy")
+              .onRef("pq.createdAt", "=", "activity.createdAt")
+          )
+          .select(["activity.id", "output.trackedEntityId"])
+          .where("pq.id", "=", productionQuantityId)
+          .where("pq.companyId", "=", companyId)
+          .where("activity.companyId", "=", companyId)
+          .where("output.companyId", "=", companyId)
+          .where("activity.type", "=", "Complete")
+          .where("activity.sourceDocument", "=", "Job Operation")
+          .execute()
+      : [];
+  if (completions.length > 1) {
+    return ctx.error(
+      "rule",
+      "This quantity matches more than one unit's completion. Correct it at the unit."
+    );
+  }
+  const completion = completions[0];
+
+  if (completion) {
+    const received = await db
+      .selectFrom("jobReceivedSerial")
+      .select("trackedEntityId")
+      .where("jobId", "=", quantity.jobId)
+      .where("companyId", "=", companyId)
+      .where("trackedEntityId", "=", completion.trackedEntityId)
+      .executeTakeFirst();
+    if (received) {
+      return ctx.error(
+        "rule",
+        "The unit this quantity completed is already received to inventory."
+      );
+    }
+  }
+
+  const deleted = await db
+    .deleteFrom("productionQuantity")
+    .where("id", "=", productionQuantityId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (deleted.length === 0) {
+    return ctx.error(
+      "conflict",
+      "The production quantity changed. Reload the page."
+    );
+  }
+
+  if (completion) {
+    const unit = await db
+      .selectFrom("trackedEntity")
+      .select("attributes")
+      .where("id", "=", completion.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (unit) {
+      const {
+        [`Operation ${quantity.jobOperationId}`]: _completed,
+        ...attributes
+      } = (unit.attributes ?? {}) as Record<string, Json>;
+      await db
+        .updateTable("trackedEntity")
+        .set({ attributes, updatedBy: userId })
+        .where("id", "=", completion.trackedEntityId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    // The activity's output row goes with it (ON DELETE CASCADE).
+    await db
+      .deleteFrom("trackedActivity")
+      .where("id", "=", completion.id)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  const reopened = await db
+    .updateTable("jobOperation")
+    .set({
+      status: "In Progress",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", quantity.jobOperationId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", jobOperationStatus.from("In Progress", ["Done"]))
+    .where("targetQuantity", ">", 0)
+    .where((eb) =>
+      eb(
+        eb("quantityComplete", "+", eb.ref("quantityReworked")),
+        "<",
+        eb.ref("targetQuantity")
+      )
+    )
+    .returning("id")
+    .execute();
+
+  if (reopened.length > 0) {
+    // Inverse of sync_finish_job_operation's unlock: an operation its Done
+    // made Ready, and that has not started, waits for it again.
+    await db
+      .updateTable("jobOperation")
+      .set({
+        status: "Waiting",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobOperationStatus.from("Waiting", ["Ready"]))
+      .where("id", "in", (eb) =>
+        eb
+          .selectFrom("jobOperationDependency")
+          .select("operationId")
+          .where("dependsOnId", "=", quantity.jobOperationId)
+          .where("companyId", "=", companyId)
+      )
+      .execute();
+  }
+
+  return deleted;
 }
 
 export async function getActiveJobOperationByJobId(
@@ -3863,6 +4038,28 @@ export async function runMRP(
 }
 
 /**
+ * Queue a company MRP run (`mrpRequestedFunction`) instead of running it in
+ * the request. For a change whose re-plan the caller need not wait for.
+ * Sent after the change commits, so a failed send is logged, never thrown:
+ * the next scheduled run still plans it.
+ */
+export async function requestMrpRun(ctx: ServiceContext, reason: string) {
+  try {
+    const { trigger } = await import("@carbon/jobs");
+    await trigger("mrp-requested", {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Failed to queue an MRP run", {
+      companyId: ctx.company.id,
+      reason,
+      error
+    });
+  }
+}
+
+/**
  * Re-plan after a person changes what MRP plans from: an item's planning
  * settings, or a planned order (firm, unfirm, edit, an applied action). The
  * planning pages list MRP's stored suggestions, so without a run they kept
@@ -4763,7 +4960,7 @@ export async function insertJob(
     .eq("companyId", input.companyId)
     .maybeSingle();
 
-  const leadTime = replenishment.data?.leadTime ?? 7;
+  const leadTime = replenishment.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS;
   const scrapPercentage = replenishment.data?.scrapPercentage ?? 0;
 
   const dueDate = input.dueDate ?? null;
@@ -7020,6 +7217,141 @@ async function requirePeopleBoardRefs(
   }
 }
 
+/** What an unassign answers with, so the same rows can be restored. */
+export const PEOPLE_ASSIGNMENT_SNAPSHOT = [
+  "id",
+  "workCenterId",
+  "employeeId",
+  "locationId",
+  "date",
+  "shiftId",
+  "hours",
+  "note",
+  "overtimeHours"
+] as const;
+
+/**
+ * Serialize writers of one person's day. A day's rules (a whole-shift row
+ * stands alone; part rows share the shift) are read-then-written, which two
+ * concurrent writers could both pass; the lock is transaction-scoped.
+ */
+async function lockPersonDay(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeId: string,
+  date: string
+) {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`peopleDay:${companyId}:${employeeId}:${date}`}, 0))`.execute(
+    trx
+  );
+}
+
+/**
+ * Put back rows an unassign removed, all or nothing. A row whose day has
+ * since been filled (a whole shift booked, or any booking when the row was a
+ * whole shift) is refused rather than double-booking the person; a row whose
+ * id is already back counts as restored, so the undo is safe to retry.
+ */
+export async function restorePeopleAssignments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  createdBy: string,
+  rows: {
+    id: string;
+    workCenterId: string;
+    employeeId: string;
+    locationId: string;
+    date: string;
+    shiftId: string | null;
+    hours: number | null;
+    note: string | null;
+    overtimeHours: number;
+  }[]
+): Promise<{ restored: number } | { conflict: string }> {
+  return db
+    .transaction()
+    .execute(async (trx) => {
+      // lock in a stable order so two restores can't deadlock
+      const days = [
+        ...new Set(rows.map((row) => `${row.employeeId}\u0000${row.date}`))
+      ].sort();
+      for (const day of days) {
+        const [employeeId, date] = day.split("\u0000");
+        await lockPersonDay(trx, companyId, employeeId, date);
+      }
+
+      // a shift-less row counts as the person's own shift, as the week
+      // assign and the boards read it
+      const ownShift = new Map(
+        (
+          await trx
+            .selectFrom("employeeShift")
+            .select(["employeeId", "shiftId"])
+            .where("companyId", "=", companyId)
+            .where("employeeId", "in", [
+              ...new Set(rows.map((row) => row.employeeId))
+            ])
+            .execute()
+        ).map((own) => [own.employeeId, own.shiftId])
+      );
+
+      let restored = 0;
+      for (const row of rows) {
+        const effectiveShiftId =
+          row.shiftId ?? ownShift.get(row.employeeId) ?? null;
+        let sameShift = trx
+          .selectFrom("peopleAssignment")
+          .select(["id", "hours"])
+          .where("companyId", "=", companyId)
+          .where("locationId", "=", row.locationId)
+          .where("employeeId", "=", row.employeeId)
+          .where("date", "=", row.date)
+          .where("id", "!=", row.id);
+        sameShift = effectiveShiftId
+          ? sameShift.where(whereEffectiveShift(effectiveShiftId, companyId))
+          : sameShift.where("shiftId", "is", null);
+        const taken = await sameShift.execute();
+        if (
+          taken.some((other) => other.hours === null) ||
+          (row.hours === null && taken.length > 0)
+        ) {
+          throw new RestoreConflict(row.date);
+        }
+
+        const inserted = await trx
+          .insertInto("peopleAssignment")
+          .values({ ...row, companyId, createdBy })
+          .onConflict((oc) => oc.doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (inserted) {
+          restored += 1;
+          continue;
+        }
+        // nothing written: either this undo already ran, or the station is
+        // booked for that day by a newer row
+        const already = await trx
+          .selectFrom("peopleAssignment")
+          .select("id")
+          .where("id", "=", row.id)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+        if (!already) throw new RestoreConflict(row.date);
+      }
+      return { restored };
+    })
+    .catch((err: unknown) => {
+      if (err instanceof RestoreConflict) return { conflict: err.date };
+      throw err;
+    });
+}
+
+class RestoreConflict extends Error {
+  constructor(readonly date: string) {
+    super(`People assignment day changed: ${date}`);
+  }
+}
+
 /**
  * Move-semantics upsert: one magnet per person per date/shift — any existing
  * assignment for the person on that date/shift is replaced.
@@ -7050,6 +7382,12 @@ export async function upsertPeopleAssignment(
     // remainder assignment: ADD hours at this station without touching the
     // person's other stations; same-station rows merge their hours
     return db.transaction().execute(async (trx) => {
+      await lockPersonDay(
+        trx,
+        assignment.companyId,
+        assignment.employeeId,
+        assignment.date
+      );
       let existing = trx
         .selectFrom("peopleAssignment")
         .select(["id", "hours"])
@@ -7095,6 +7433,12 @@ export async function upsertPeopleAssignment(
     });
   }
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(
+      trx,
+      assignment.companyId,
+      assignment.employeeId,
+      assignment.date
+    );
     // Every read AND write here is location-scoped: the board is per-location,
     // so a person assigned at another site must never be read from or deleted by
     // an action taken on this one.
@@ -7147,13 +7491,18 @@ export async function deletePeopleAssignment(
   id: string,
   companyId: string
 ) {
-  return client
-    .from("peopleAssignment")
-    .delete()
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id, workCenterId, employeeId")
-    .single();
+  return (
+    client
+      .from("peopleAssignment")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      // the same columns as PEOPLE_ASSIGNMENT_SNAPSHOT, literal for the types
+      .select(
+        "id, workCenterId, employeeId, locationId, date, shiftId, hours, note, overtimeHours"
+      )
+      .single()
+  );
 }
 
 /** The write only; `production.people.*` also checks the board's ids and reschedules. */
@@ -7424,6 +7773,7 @@ export async function setPeopleDay(
     workCenterIds: args.rows.map((row) => row.workCenterId)
   });
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(trx, args.companyId, args.employeeId, args.date);
     // location-scoped: the rows this reconciliation may DELETE must be limited
     // to the board the edit was made on
     let existingQuery = trx
@@ -7700,6 +8050,15 @@ export async function assignPeopleWeek(
     workCenterIds: [args.workCenterId]
   });
   return db.transaction().execute(async (trx) => {
+    // the week's person-days, in date order (the order restore locks them)
+    for (let offset = 0; offset < 7; offset++) {
+      await lockPersonDay(
+        trx,
+        args.companyId,
+        args.employeeId,
+        addIsoDays(args.weekStart, offset)
+      );
+    }
     // working days: the chosen shift's weekdays → the person's own shift's
     // weekdays → Mon–Fri
     let activeWeekdays: readonly string[] = WEEKDAYS_MONDAY_FIRST.slice(0, 5);
@@ -7844,7 +8203,7 @@ export async function unassignPeopleWeek(
   if (args.shiftId) {
     query = query.where(whereEffectiveShift(args.shiftId, args.companyId));
   }
-  return query.execute();
+  return query.returning(PEOPLE_ASSIGNMENT_SNAPSHOT).execute();
 }
 
 /**

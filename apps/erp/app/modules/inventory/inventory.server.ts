@@ -30,7 +30,7 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import { runLocationSchedule } from "@carbon/planning";
+import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
@@ -4112,6 +4112,9 @@ export const setPickingListStatus = defineServiceFn({
  *
  * @param jobOperationId - The job operation that needs the material.
  * @param itemId - The item it needs, when known.
+ * @param jobMaterialId - The job's material line the item replaces, when
+ * the item is on the job. Resolving issues to that line.
+ * @param quantity - How much is needed.
  * @param note - What is needed, in the requester's words.
  *
  * @returns The new request's `materialRequestId`.
@@ -4122,10 +4125,12 @@ export const createMaterialRequest = defineServiceFn({
   input: z.object({
     jobOperationId: z.string().min(1),
     itemId: z.string().optional(),
+    jobMaterialId: z.string().optional(),
+    quantity: z.number().positive().optional(),
     note: z.string().optional()
   }),
   permission: { "inventory.pickingLists": "Create" },
-  async run(ctx, { jobOperationId, itemId, note }) {
+  async run(ctx, { jobOperationId, itemId, jobMaterialId, quantity, note }) {
     const created = await materialRequests.createMaterialRequest(
       ctx.asCaller.supabase,
       {
@@ -4133,6 +4138,8 @@ export const createMaterialRequest = defineServiceFn({
         userId: ctx.auditUserId,
         jobOperationId,
         itemId: itemId ?? null,
+        jobMaterialId: jobMaterialId ?? null,
+        quantity: quantity ?? null,
         note: note ?? null
       }
     );
@@ -4147,43 +4154,144 @@ export const createMaterialRequest = defineServiceFn({
 });
 
 /**
- * Resolve an open material request.
+ * Dismiss an open material request.
  *
  * @remarks
- * Marks the request Resolved. A request that is already resolved is refused.
- * The MES line feeder screen resolves through the same building block.
+ * Takes a request off the line feeder's board without delivering anything:
+ * not needed any more, a duplicate, or asked by mistake. The reason is stored
+ * with the request. A request already resolved or dismissed is refused.
+ *
+ * @param materialRequestId - The request to dismiss.
+ * @param reason - Why it is dismissed.
+ *
+ * @mcp
+ */
+export const dismissMaterialRequest = defineServiceFn({
+  input: z.object({
+    materialRequestId: z.string().min(1),
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: { "inventory.pickingLists": "Edit" },
+  async run(ctx, { materialRequestId, reason }) {
+    // No API caller updates a request: the gate above is the check.
+    const dismissed = await materialRequests.dismissMaterialRequest(
+      ctx.asSystem.supabase,
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        materialRequestId,
+        reason,
+        at: datetime.timestamp()
+      }
+    );
+    if (!dismissed.data) {
+      return service.materialRequestRefusal(
+        ctx,
+        dismissed,
+        "The material request could not be dismissed"
+      );
+    }
+    return { materialRequestId: dismissed.data.id };
+  }
+});
+
+/**
+ * Cancel one of your own open material requests.
+ *
+ * @remarks
+ * The requester no longer needs what they asked for, as one cancels a
+ * purchase requisition. Nothing is delivered. Only the person who raised the
+ * request cancels it; anyone else's reads as not found. A request already
+ * closed is refused.
+ *
+ * @param materialRequestId - The request to cancel.
+ *
+ * @mcp
+ */
+export const cancelMaterialRequest = defineServiceFn({
+  input: z.object({ materialRequestId: z.string().min(1) }),
+  // Whoever may raise a request may take their own back.
+  permission: { "inventory.pickingLists": "Create" },
+  async run(ctx, { materialRequestId }) {
+    // The write matches the requester, so no other check is needed.
+    const cancelled = await materialRequests.cancelMaterialRequest(
+      ctx.asSystem.supabase,
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        materialRequestId,
+        at: datetime.timestamp()
+      }
+    );
+    if (!cancelled.data) {
+      return service.materialRequestRefusal(
+        ctx,
+        cancelled,
+        "The material request could not be cancelled"
+      );
+    }
+    return { materialRequestId: cancelled.data.id };
+  }
+});
+
+/**
+ * Resolve an open material request, delivering what it asks for or closing it.
+ *
+ * @remarks
+ * With `storageUnitId` and `quantity`, issues that much of an untracked part
+ * from the bin to the request's job operation and resolves the request in one
+ * transaction; a bin that holds less is refused. With `trackedEntities`,
+ * consumes those serials or batches, from the warehouse bins they are in,
+ * into the unit the request names, as a station scan does. Without either,
+ * closes the request and moves no stock: for a note-only request, a serial or
+ * batch part with no unit named, or a part brought from elsewhere. A request
+ * already resolved posts nothing; one dismissed or cancelled is refused. The
+ * MES line feeder delivers through the same posting.
  *
  * @param materialRequestId - The request to resolve.
+ * @param storageUnitId - The bin to deliver an untracked part from; omit to close without delivering.
+ * @param quantity - How much of it to deliver; only with `storageUnitId`.
+ * @param trackedEntities - The serials or batches to deliver, each with its quantity; not with `storageUnitId`.
  *
  * @mcp
  */
 export const resolveMaterialRequest = defineServiceFn({
-  input: z.object({ materialRequestId: z.string().min(1) }),
+  input: z.object({
+    materialRequestId: z.string().min(1),
+    storageUnitId: z.string().min(1).optional(),
+    quantity: z.number().positive().optional(),
+    trackedEntities: z
+      .array(
+        z.object({
+          trackedEntityId: z.string().min(1),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1)
+      .optional()
+  }),
   permission: { "inventory.pickingLists": "Edit" },
-  async run(ctx, { materialRequestId }) {
-    const resolved = await materialRequests.resolveMaterialRequest(
-      ctx.asCaller.supabase,
-      {
-        id: materialRequestId,
-        companyId: ctx.company.id,
-        userId: ctx.auditUserId,
-        at: datetime.timestamp()
-      }
+  async run(ctx, input) {
+    const resolved = await invokePosting(
+      ctx,
+      "issue",
+      { type: "resolveMaterialRequest", ...input },
+      service.issueMaterial
     );
-    if (resolved.error?.code === "CARBON_NOT_APPLIED") {
-      return ctx.error(
-        "forbidden",
-        "Only the requester or an inventory editor can resolve this request"
-      );
-    }
     if (resolved.error) {
-      return ctx.error(
-        "internal",
-        "Failed to resolve the material request",
-        resolved.error
-      );
+      return resolved.error.status < 500
+        ? service.serverFnFailure(
+            ctx,
+            resolved.error,
+            resolved.error.message || "Failed to resolve the material request"
+          )
+        : ctx.error(
+            "internal",
+            "Failed to resolve the material request",
+            resolved.error
+          );
     }
-    return { materialRequestId };
+    return { materialRequestId: input.materialRequestId };
   }
 });
 
@@ -4565,7 +4673,7 @@ export const scanKanban = defineServiceFn({
           : await getCompanyTimeZone(client, companyId)
       );
       const dueDate = startDate
-        .add({ days: manufacturing.data?.leadTime ?? 7 })
+        .add({ days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS })
         .toString();
 
       const createdJob = await insertJob(

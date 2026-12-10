@@ -133,6 +133,7 @@ import {
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   isActiveCompanyEmployee,
+  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
@@ -173,8 +174,14 @@ import {
   purchaseOrderLineDateFields,
   purchaseOrderLineDateRefusal,
   purchaseOrderLineReceivingIntents,
+  purchaseOrderLineTypeForItem,
   purchaseOrderPromisedDateRefusal,
   purchaseOrderStatusType,
+  priceRequisitionLine,
+  purchaseRequisitionIdsValidator,
+  purchaseRequisitionOrderRefusal,
+  purchaseRequisitionUpdateValidator,
+  purchaseRequisitionValidator,
   purchaseReturnOrderLineValidator,
   purchasingRfqFinalizeValidator,
   purchasingRfqValidator,
@@ -9298,5 +9305,502 @@ export const requestQuoteFromItem = defineServiceFn({
     );
     if (rfqs instanceof CarbonError) return rfqs;
     return { rfqs };
+  }
+});
+
+// ── Purchase requisitions ───────────────────────────────────────────────────
+
+/** Who works the requisition queue: the people who create purchase orders. */
+const PURCHASE_REQUISITION_BUYER = {
+  "purchasing.purchaseOrders": "Create"
+} as const;
+
+/** What an API key needs to act as a requester. */
+const PURCHASE_REQUISITION_KEY = {
+  "purchasing.purchaseOrders": "View"
+} as const;
+
+/**
+ * Create a purchase requisition.
+ *
+ * @remarks
+ * Asks purchasing to buy a quantity of a part for a location by a date,
+ * optionally for a job. Any employee may ask. The requisition goes straight
+ * to the Purchasing → Requisitions queue with the part's preferred supplier
+ * chosen. Sending an `id` (it starts `preq_`) the same user already sent
+ * returns that requisition instead of making another, so a retry is safe. An
+ * API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const createPurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionValidator,
+  permission: "employee",
+
+  async run(ctx, requisition) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      requisition
+    });
+    if (!created) {
+      return ctx.error("notFound", "The part, location or job was not found");
+    }
+    return created;
+  }
+});
+
+/**
+ * Get a purchase requisition.
+ *
+ * @remarks
+ * One requisition with its part, location, job, supplier and requester, and
+ * where it is: Open, Ordered (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled. A requester sees their own; anyone with View on
+ * purchasing.purchaseOrders sees every one.
+ *
+ * @mcp read
+ */
+export const getPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (
+      !requisition ||
+      (requisition.requestedBy !== ctx.auditUserId &&
+        !ctx.can({ "purchasing.purchaseOrders": "View" }))
+    ) {
+      return ctx.error("notFound", "The requisition was not found");
+    }
+    return requisition;
+  }
+});
+
+/**
+ * List purchase requisitions to order.
+ *
+ * @remarks
+ * The purchasing queue: requisitions not yet ordered, soonest needed first.
+ * Each has the stock on hand and on order at its location, the part's active
+ * suppliers with their prices (the preferred one first), the chosen supplier,
+ * and that supplier's Draft PO at the location if it has one. Up to `limit`
+ * rows after the `after` cursor (the last row's `neededBy` and `id`).
+ *
+ * @mcp
+ */
+export const getPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    locationId: z.string().nullish(),
+    after: z.object({ neededBy: z.iso.date(), id: z.string() }).nullish(),
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: { "purchasing.purchaseOrders": "View" },
+
+  async run(ctx, { locationId, after, limit }) {
+    return service.getPurchaseRequisitionQueue(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      locationId,
+      after,
+      limit
+    });
+  }
+});
+
+/**
+ * List my purchase requisitions.
+ *
+ * @remarks
+ * The caller's own requisitions, newest first: Open, Ordered (with its PO),
+ * Dismissed (with the buyer's reason) or Cancelled.
+ *
+ * @mcp read
+ */
+export const getMyPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    limit: z.number().int().min(1).max(200).default(100)
+  }),
+  permission: "employee",
+
+  async run(ctx, { limit }) {
+    return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      limit
+    });
+  }
+});
+
+/**
+ * Update my purchase requisition.
+ *
+ * @remarks
+ * Changes the quantity, needed-by date or note of one of the caller's own
+ * requisitions while purchasing has not yet ordered, dismissed or cancelled
+ * it. What is omitted is kept; a null note clears it. Returns the
+ * requisition. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @param quantity - In the part's inventory unit.
+ * @param neededBy - The date the part is needed (`YYYY-MM-DD`).
+ *
+ * @mcp
+ */
+export const updatePurchaseRequisition = defineServiceFn({
+  input: purchaseRequisitionUpdateValidator,
+  permission: "employee",
+
+  async run(ctx, { id, quantity, neededBy, note }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      id,
+      quantity,
+      neededBy,
+      note
+    });
+    if (!updated) {
+      return ctx.error(
+        "conflict",
+        "Only your own open requisition can be changed, before it is ordered"
+      );
+    }
+    const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    if (!requisition) {
+      return ctx.error("notFound", "The requisition was not found");
+    }
+    return requisition;
+  }
+});
+
+/**
+ * Choose the supplier for purchase requisitions.
+ *
+ * @remarks
+ * Sets the supplier the requisitions will be ordered from. Requisitions
+ * already ordered, dismissed or cancelled are left alone and listed in
+ * `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const setPurchaseRequisitionSupplier = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    supplierId: z.string()
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, supplierId }) {
+    const changed = await service.setPurchaseRequisitionSupplier(
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, userId: ctx.auditUserId, ids, supplierId }
+    );
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Dismiss purchase requisitions.
+ *
+ * @remarks
+ * Takes requisitions off the queue without ordering them. The reason is shown
+ * to the requester. Requisitions already ordered, dismissed or cancelled are
+ * listed in `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const dismissPurchaseRequisitions = defineServiceFn({
+  input: z.object({
+    ids: purchaseRequisitionIdsValidator,
+    reason: z.string().trim().min(1, "A reason is required").max(500)
+  }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids, reason }) {
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids,
+      status: "Dismissed",
+      dismissedReason: reason
+    });
+    return service.purchaseRequisitionChange(ids, changed);
+  }
+});
+
+/**
+ * Cancel my purchase requisition.
+ *
+ * @remarks
+ * Withdraws one of the caller's own requisitions while purchasing has not yet
+ * ordered or dismissed it. An API key needs View on purchasing.purchaseOrders.
+ *
+ * @mcp
+ */
+export const cancelPurchaseRequisition = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: "employee",
+
+  async run(ctx, { id }) {
+    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (keyRefused) return keyRefused;
+
+    const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      ids: [id],
+      status: "Cancelled",
+      createdBy: ctx.auditUserId
+    });
+    if (changed.length === 0) {
+      return ctx.error(
+        "conflict",
+        "Only your own open requisition can be cancelled, before it is ordered"
+      );
+    }
+    return { id };
+  }
+});
+
+/**
+ * Order purchase requisitions.
+ *
+ * @remarks
+ * Puts each requisition on a PO line for its chosen supplier: on that
+ * supplier's Draft purchase order at the requisition's location, or on a new
+ * Draft one. The line is in the supplier's unit (converted from the
+ * requisition, raised to the minimum order quantity and order multiple),
+ * priced from the supplier part's price breaks in the order's currency (else
+ * the item's cost), taxed as the supplier is, required by the requisition's
+ * date and charged to its job. Requisitions with no supplier, or whose part
+ * has purchasing blocked, are listed in `refused`; ones already ordered,
+ * dismissed or cancelled (here or by someone else meanwhile) in
+ * `alreadyHandled`. Safe to retry.
+ *
+ * @returns `ordered` (requisition and PO), the `purchaseOrders` used,
+ * `refused` and `alreadyHandled`.
+ *
+ * @mcp
+ */
+export const orderPurchaseRequisitions = defineServiceFn({
+  input: z.object({ ids: purchaseRequisitionIdsValidator }),
+  permission: PURCHASE_REQUISITION_BUYER,
+
+  async run(ctx, { ids }) {
+    const pg = ctx.asSystem.pg;
+    const client = ctx.asSystem.supabase;
+    const companyId = ctx.company.id;
+    const companyGroupId = ctx.company.groupId;
+    const userId = ctx.auditUserId;
+
+    const [requisitions, company, exchangeRates] = await Promise.all([
+      service.getPurchaseRequisitionsToOrder(pg, { companyId, ids }),
+      client
+        .from("company")
+        .select("baseCurrencyCode")
+        .eq("id", companyId)
+        .single(),
+      client.rpc("get_exchange_rates", { p_company_id: companyId })
+    ]);
+    if (company.error || exchangeRates.error) {
+      return ctx.error(
+        "internal",
+        "Failed to read the currencies to price the orders",
+        company.error ?? exchangeRates.error
+      );
+    }
+    const baseCurrencyCode = company.data.baseCurrencyCode ?? "USD";
+    const exchangeRateByCurrency = new Map(
+      exchangeRates.data.map((rate) => [rate.currencyCode, Number(rate.rate)])
+    );
+
+    const refused: { id: string; message: string }[] = [];
+    const orderable: service.PurchaseRequisitionToOrder[] = [];
+    for (const requisition of requisitions) {
+      const message = purchaseRequisitionOrderRefusal(requisition);
+      if (message) refused.push({ id: requisition.id, message });
+      else orderable.push(requisition);
+    }
+
+    // One Draft PO per supplier and location: the oldest open one, else a new one.
+    const groups = groupBy(
+      orderable,
+      (requisition) => `${requisition.supplierId}:${requisition.locationId}`
+    );
+    const drafts = await service.getDraftPurchaseOrdersFor(pg, {
+      companyId,
+      pairs: Object.values(groups).map(([first]) => ({
+        supplierId: first!.supplierId!,
+        locationId: first!.locationId
+      }))
+    });
+    const created = new Set<string>();
+    await Promise.all(
+      Object.entries(groups).map(async ([key, [first]]) => {
+        if (drafts.has(key)) return;
+        const order = await service.insertPurchaseOrder(client, {
+          supplierId: first!.supplierId!,
+          locationId: first!.locationId,
+          currencyCode: first!.supplierCurrencyCode ?? undefined,
+          status: "Draft",
+          purchaseOrderType: "Purchase",
+          defaultSupplierParty: true,
+          companyId,
+          companyGroupId,
+          createdBy: userId
+        });
+        if (order.error || !order.data) {
+          logger.error("Failed to create a purchase order for requisitions", {
+            companyId,
+            supplierId: first!.supplierId,
+            error: order.error
+          });
+          return;
+        }
+        created.add(order.data.id);
+        drafts.set(key, {
+          id: order.data.id,
+          purchaseOrderId: order.data.purchaseOrderId,
+          currencyCode: first!.supplierCurrencyCode,
+          exchangeRate: order.data.exchangeRate
+        });
+      })
+    );
+
+    // Price each group's lines, then tax them as their order's supplier is.
+    const priced = await Promise.all(
+      Object.entries(groups).map(async ([key, group]) => {
+        const order = drafts.get(key);
+        if (!order) {
+          for (const requisition of group) {
+            refused.push({
+              id: requisition.id,
+              message: `Failed to create a purchase order for ${requisition.itemReadableId}`
+            });
+          }
+          return [];
+        }
+        const currency = {
+          currencyCode: order.currencyCode ?? baseCurrencyCode,
+          exchangeRate: order.exchangeRate
+        };
+        const lines = group.map((requisition) => ({
+          requisition,
+          ...priceRequisitionLine(requisition, {
+            baseCurrencyCode,
+            exchangeRateByCurrency,
+            order: currency
+          })
+        }));
+        const taxes = await service.newPurchaseOrderLineTaxes(client, {
+          companyId,
+          companyGroupId,
+          purchaseOrderId: order.id,
+          lines: lines.map((line) => ({
+            itemId: line.requisition.itemId,
+            base: taxableBase(line.supplierUnitPrice, line.purchaseQuantity, 0)
+          }))
+        });
+        if (taxes.error !== null) {
+          for (const { requisition } of lines) {
+            refused.push({ id: requisition.id, message: taxes.error });
+          }
+          return [];
+        }
+        return lines.map(
+          (
+            { requisition, ...line },
+            index
+          ): service.PurchaseRequisitionLine => ({
+            requisitionId: requisition.id,
+            supplierId: requisition.supplierId!,
+            purchaseOrderId: order.id,
+            purchaseOrderLineType: purchaseOrderLineTypeForItem(
+              requisition.itemType
+            ),
+            itemId: requisition.itemId,
+            description: requisition.itemName,
+            purchaseQuantity: line.purchaseQuantity,
+            purchaseUnitOfMeasureCode:
+              requisition.supplierPart?.supplierUnitOfMeasureCode ??
+              requisition.unitOfMeasureCode,
+            inventoryUnitOfMeasureCode: requisition.unitOfMeasureCode,
+            conversionFactor: line.conversionFactor,
+            supplierUnitPrice: line.supplierUnitPrice,
+            exchangeRate: currency.exchangeRate,
+            supplierPartId: requisition.supplierPart?.supplierPartId ?? null,
+            taxCodeId: taxes.data[index]?.taxCodeId ?? null,
+            // the columns' defaults, as a line with no tax decided gets them
+            taxPercent: taxes.data[index]?.taxPercent ?? 0,
+            supplierTaxAmount: taxes.data[index]?.supplierTaxAmount ?? 0,
+            requiredDate: requisition.neededBy,
+            locationId: requisition.locationId,
+            jobId: requisition.jobId
+          })
+        );
+      })
+    );
+
+    const settled = await ctx.transaction((tx) =>
+      service.orderPurchaseRequisitionLines(tx.asSystem.pg, {
+        companyId,
+        userId,
+        lines: priced.flat()
+      })
+    );
+    const ordered = settled.data ?? [];
+
+    // A PO raised here that got no line is removed, whether its requisitions
+    // went elsewhere meanwhile or the transaction failed; an existing Draft is
+    // left as it was.
+    const usedIds = new Set(ordered.map((row) => row.purchaseOrderId));
+    await Promise.all(
+      [...created]
+        .filter((id) => !usedIds.has(id))
+        .map(async (id) => {
+          const removed = await service.deletePurchaseOrder(client, id);
+          if (removed.error) {
+            logger.error("Failed to remove an unused purchase order", {
+              companyId,
+              purchaseOrderId: id,
+              error: removed.error
+            });
+          }
+        })
+    );
+    if (!settled.data) {
+      return ctx.error("internal", "Failed to order the requisitions");
+    }
+
+    const handled = new Set([
+      ...ordered.map((row) => row.requisitionId),
+      ...refused.map((row) => row.id)
+    ]);
+    return {
+      ordered,
+      purchaseOrders: [...drafts.values()]
+        .filter((po) => usedIds.has(po.id))
+        .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId })),
+      refused,
+      alreadyHandled: ids.filter((id) => !handled.has(id))
+    };
   }
 });

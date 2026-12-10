@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   Drawer,
@@ -13,13 +14,12 @@ import {
   DrawerTitle,
   HStack,
   toast,
+  toastError,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import {
   CustomFormFields,
@@ -55,22 +55,21 @@ const SupplierContactForm = ({
   onClose,
   requireEmail = false
 }: SupplierContactFormProps) => {
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
-
-  useEffect(() => {
-    if (type !== "modal" || !open) return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  const { t } = useLingui();
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(`Created supplier contact`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(
-        `Failed to create supplier contact: ${fetcher.data.error.message}`
-      );
+    },
+    onError: () => {
+      if (type !== "modal" || !open) return;
+      toastError(t`Failed to create supplier contact`);
     }
-  }, [fetcher.data, fetcher.state, onClose, open, type]);
+  });
 
-  const { t } = useLingui();
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing

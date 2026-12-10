@@ -116,6 +116,13 @@ export const getCarbonAPIKeyClient = (
 ): SupabaseClient<Database, "public"> => {
   const client = createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
     db,
+    // Outside a browser, auth-js's default auto-refresh starts an interval
+    // that is never cleared: it keeps every per-request client (and its
+    // request) alive for the life of the process.
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    },
     global: {
       fetch: viaInternalUrl(fetch),
       headers: {

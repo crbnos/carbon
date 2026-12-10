@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildRampIdempotencyKey } from "./client";
+import { buildRampIdempotencyKey, RampApiError } from "./client";
 import { getRampIntegration } from "./connection";
 import { rampOwnsCodingSurface } from "./modes";
 
@@ -31,24 +31,20 @@ const logger = getLogger("ee", "ramp");
  * Including `ok`/`message` keeps genuine duplicates idempotent (identical
  * outcome ⇒ identical key ⇒ Ramp rejects the repeat, which is what we want)
  * while letting a CHANGED outcome (failed ⇒ succeeded) through as new work.
+ *
+ * Resolves with the ids Ramp could not find (see the 404 retry below), empty
+ * when every item was accepted or there was nothing to send.
  */
 export async function confirmSyncs(
   serviceRole: SupabaseClient<Database>,
   companyId: string,
-  args: {
-    syncType: string;
-    successful: Array<{
-      id: string;
-      referenceId: string;
-      deepLinkUrl?: string;
-    }>;
-    failed: Array<{ id: string; message: string }>;
-  }
-): Promise<void> {
-  if (args.successful.length === 0 && args.failed.length === 0) return;
+  args: ConfirmBatch & { syncType: string }
+): Promise<{ missing: string[] }> {
+  const none: { missing: string[] } = { missing: [] };
+  if (args.successful.length === 0 && args.failed.length === 0) return none;
 
   const integration = await getRampIntegration(serviceRole, companyId);
-  if (!integration) return;
+  if (!integration) return none;
 
   // `POST /accounting/syncs` needs `accounting:write`, which a push-only install
   // does not hold — and confirming is the SEAT-HOLDER's job anyway: the sync
@@ -58,50 +54,108 @@ export async function confirmSyncs(
   //
   // Skipping is safe: idempotency here is the `externalIntegrationMapping`, not
   // the confirm — the same reason repayments have never confirmed.
-  if (!rampOwnsCodingSurface(integration.metadata)) return;
+  if (!rampOwnsCodingSurface(integration.metadata)) return none;
 
   const { client } = integration;
-
-  const outcomes = [
-    ...args.successful.map((item) => `${item.id}:ok`),
-    ...args.failed.map((item) => `${item.id}:fail:${item.message}`)
-  ].sort();
-  const scope = createHash("sha256").update(outcomes.join(",")).digest("hex");
-  const idempotencyKey = buildRampIdempotencyKey({
-    companyId,
-    operation: args.syncType,
-    scope
-  });
+  const post = async (batch: ConfirmBatch) => {
+    const idempotencyKey = buildRampIdempotencyKey({
+      companyId,
+      operation: args.syncType,
+      scope: outcomeScope(batch)
+    });
+    try {
+      await client.postAccountingSyncs(
+        buildSyncConfirmBody(
+          { syncType: args.syncType, ...batch },
+          idempotencyKey
+        )
+      );
+    } catch (err) {
+      // A duplicate key means THIS EXACT outcome was already confirmed — the
+      // desired end state. Swallow it rather than throwing: the confirm is the
+      // last step of a family sync, and letting it abort the run stops every
+      // later family from syncing at all.
+      if (
+        err instanceof Error &&
+        /DEVELOPER_7005|Idempotency key already exists/i.test(err.message)
+      ) {
+        // Still say so. Silence here means a family that never confirms —
+        // because the outcome hash matched a PREVIOUS run's — is
+        // indistinguishable from one that confirmed cleanly.
+        logger.warning("Ramp sync confirm already recorded — skipping", {
+          companyId,
+          syncType: args.syncType,
+          successful: batch.successful.length,
+          failed: batch.failed.length,
+          idempotencyKey,
+          error: err
+        });
+        return;
+      }
+      throw err;
+    }
+  };
 
   try {
-    await client.postAccountingSyncs(
-      buildSyncConfirmBody(args, idempotencyKey)
-    );
+    await post(args);
+    return none;
   } catch (err) {
-    // A duplicate key means THIS EXACT outcome was already confirmed — the
-    // desired end state. Swallow it rather than throwing: the confirm is the
-    // last step of a family sync, and letting it abort the run stops every
-    // later family from syncing at all.
+    // Ramp rejects the WHOLE batch with a 404 naming the ids it cannot find
+    // (an object no longer awaiting this sync type, or a wrong id). One stale
+    // id must not block every other confirm, so drop the named ids and retry
+    // once with the rest. Anything else, or a 404 we cannot attribute, throws.
+    const missing = missingSyncObjectIds(err);
+    if (!missing) throw err;
+    const rest: ConfirmBatch = {
+      successful: args.successful.filter((item) => !missing.has(item.id)),
+      failed: args.failed.filter((item) => !missing.has(item.id))
+    };
     if (
-      err instanceof Error &&
-      /DEVELOPER_7005|Idempotency key already exists/i.test(err.message)
+      rest.successful.length + rest.failed.length ===
+      args.successful.length + args.failed.length
     ) {
-      // Still say so. Silence here means a family that never confirms — because
-      // the outcome hash matched a PREVIOUS run's — is indistinguishable from
-      // one that confirmed cleanly, and Ramp keeps showing the transactions as
-      // SYNC_READY with nothing in Carbon to explain it.
-      logger.warning("Ramp sync confirm already recorded — skipping", {
+      throw err;
+    }
+    logger.warning(
+      "Ramp could not find some sync objects — confirming the rest",
+      {
         companyId,
         syncType: args.syncType,
-        successful: args.successful.length,
-        failed: args.failed.length,
-        idempotencyKey,
-        error: err
-      });
-      return;
-    }
-    throw err;
+        missing: [...missing]
+      }
+    );
+    if (rest.successful.length + rest.failed.length > 0) await post(rest);
+    return { missing: [...missing] };
   }
+}
+
+type ConfirmBatch = {
+  successful: Array<{ id: string; referenceId: string; deepLinkUrl?: string }>;
+  failed: Array<{ id: string; message: string }>;
+};
+
+function outcomeScope(batch: ConfirmBatch): string {
+  const outcomes = [
+    ...batch.successful.map((item) => `${item.id}:ok`),
+    ...batch.failed.map((item) => `${item.id}:fail:${item.message}`)
+  ].sort();
+  return createHash("sha256").update(outcomes.join(",")).digest("hex");
+}
+
+/**
+ * The ids a `404 DEVELOPER_7002 "Cannot find the following sync objects:
+ * ['…', …]"` names, or null for any other error.
+ */
+export function missingSyncObjectIds(err: unknown): Set<string> | null {
+  if (!(err instanceof RampApiError) || err.status !== 404) return null;
+  if (
+    !/DEVELOPER_7002|Cannot find the following sync objects/i.test(err.message)
+  ) {
+    return null;
+  }
+  const list = err.message.match(/\[([^\]]*)\]/)?.[1];
+  const ids = list?.match(/[^\s'",]+/g);
+  return ids?.length ? new Set(ids) : null;
 }
 
 /**
