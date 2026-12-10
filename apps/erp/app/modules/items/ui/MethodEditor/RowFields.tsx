@@ -4,7 +4,7 @@
 
 import { ValidatedForm } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { generateHTML, type JSONContent } from "@carbon/react";
+import { generateHTML, type JSONContent, Label } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { useLingui } from "@lingui/react/macro";
 import { type ReactNode, useRef } from "react";
@@ -22,7 +22,6 @@ import {
   StandardFactor,
   SupplierProcess,
   Tags,
-  TextArea,
   Tool,
   UnitOfMeasure,
   WorkCenter
@@ -43,6 +42,7 @@ import {
 } from "../../items.models";
 import type { MethodRow } from "../../items.utils";
 import { useMethodEditor, useMethodEditorApi } from "./context";
+import { StepSlides } from "./StepSlides";
 
 export const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
@@ -215,22 +215,36 @@ export function OperationFields({ row, isDisabled }: FieldsProps) {
       )}
       <OperationDocuments row={row} />
       {row.operationType !== "Outside Processing" && !row.procedureId && (
-        <WorkInstructionField row={row} isDisabled={isDisabled} />
+        <RichTextField
+          entity="operation"
+          row={row}
+          field="workInstruction"
+          label={t`Work Instructions`}
+          isDisabled={isDisabled}
+        />
       )}
     </RowForm>
   );
 }
 
 /**
- * The operation's work instructions. The text is kept as typed and joins the
- * changes when focus leaves the editor, not on every keystroke.
+ * A rich-text field of a row. The text is kept as typed and joins the changes
+ * when focus leaves the editor, not on every keystroke.
  */
-function WorkInstructionField({ row, isDisabled }: FieldsProps) {
-  const { t } = useLingui();
-  const set = useSetField("operation", row.lineageId);
+function RichTextField({
+  entity,
+  row,
+  field,
+  label,
+  isDisabled
+}: FieldsProps & { entity: MethodEntity; field: string; label: string }) {
+  const set = useSetField(entity, row.lineageId);
   const onUpload = useImageUpload("parts");
   const typed = useRef<JSONContent | null>(null);
-  const initial = (row.workInstruction as JSONContent | null) ?? {};
+  const value = row[field];
+  // Rows written before rich text hold plain text, or nothing.
+  const initial: JSONContent =
+    value && typeof value === "object" ? (value as JSONContent) : {};
   if (isDisabled) {
     return Object.keys(initial).length === 0 ? null : (
       <div
@@ -241,14 +255,16 @@ function WorkInstructionField({ row, isDisabled }: FieldsProps) {
   }
   return (
     <div
+      className="flex flex-col gap-2"
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null))
           return;
-        if (typed.current) set("workInstruction", typed.current);
+        if (typed.current) set(field, typed.current);
       }}
     >
+      <Label>{label}</Label>
       <Editor
-        label={t`Work Instructions`}
+        label={label}
         initialValue={initial}
         onUpload={onUpload}
         onChange={(content) => {
@@ -374,14 +390,15 @@ export function StepFields({ row, isDisabled }: FieldsProps) {
             }
           />
         )}
-        <div className="@md:col-span-2 @3xl:col-span-3">
-          <TextArea
-            name="description"
-            label={t`Instructions`}
-            onBlur={(e) => set("description", text(e))}
-          />
-        </div>
       </FieldGrid>
+      <RichTextField
+        entity="step"
+        row={row}
+        field="description"
+        label={t`Instructions`}
+        isDisabled={isDisabled}
+      />
+      <StepSlides row={row} isDisabled={isDisabled} />
     </RowForm>
   );
 }
