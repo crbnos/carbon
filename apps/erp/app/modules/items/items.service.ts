@@ -12462,7 +12462,7 @@ export async function readMethodDocuments(
     levelOf.get(materialId)?.materialSteps.push({
       materialId,
       stepId: link[t.materialStep.step] as string,
-      quantity: Number(link.quantity)
+      quantity: link.quantity === null ? null : Number(link.quantity)
     });
   }
   for (const use of materialUses) {

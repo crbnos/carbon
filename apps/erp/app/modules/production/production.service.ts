@@ -5634,8 +5634,8 @@ export async function getJobPromiseDate(
  * picker), as one commit. `linked` true = link the material to the step, false
  * = unlink; unlinking a link that is not there changes nothing. `quantity` is
  * the per-step share of the BOM line (null = the full line quantity);
- * re-linking an existing link updates the quantity, so the same call edits a
- * split.
+ * re-linking an existing link with a quantity updates it, so the same call
+ * edits a split, and without one leaves the link as it is.
  */
 export async function setJobMaterialStepLink(
   ctx: ServiceContext,
@@ -5649,7 +5649,7 @@ export async function setJobMaterialStepLink(
   const [material, link] = await Promise.all([
     ctx.asCaller.supabase
       .from("jobMaterial")
-      .select("quantity")
+      .select("id")
       .eq("id", args.jobMaterialId)
       .eq("companyId", ctx.company.id)
       .maybeSingle(),
@@ -5664,9 +5664,10 @@ export async function setJobMaterialStepLink(
   if (failed) return ctx.error("internal", "Failed to read the link", failed);
   if (!material.data) return ctx.error("notFound", "The material is not found");
   if (!args.linked && !link.data) return null;
+  if (args.linked && link.data && args.quantity === undefined) return null;
 
   const key = `${args.jobMaterialId}:${args.jobOperationStepId}`;
-  const quantity = args.quantity ?? material.data.quantity;
+  const quantity = args.quantity ?? null;
   const change: MethodRowChange = !args.linked
     ? { op: "delete", entity: "materialStep", id: key }
     : link.data
@@ -15810,8 +15811,8 @@ export function methodRowFields(
 
 /**
  * Commit one change per row to rows that may sit on several levels of a job's
- * method: one commit per make-method level, as each level is its own document.
- * A refusal stops before the next level.
+ * method: one commit per make-method level, as each level is its own document,
+ * all in one transaction. A refusal on any level undoes every level.
  */
 export async function commitJobMethodLevels(
   ctx: ServiceContext,
@@ -15822,16 +15823,38 @@ export async function commitJobMethodLevels(
   if (rows.some((row) => !row.jobMakeMethodId))
     return ctx.error("notFound", "The job method is not found");
   const levels = groupBy(rows, (row) => row.jobMakeMethodId!);
-  for (const [method, levelRows] of Object.entries(levels)) {
-    const committed = await commitMethodRows(ctx, {
-      type: "job",
-      on: { method },
-      changes: levelRows.map((row) => change(row.id)),
-      message
-    });
-    if (committed instanceof CarbonError) return committed;
-  }
-  return null;
+  // A commit locks its level's tree root first. Committing in root order keeps
+  // two calls that span several jobs (supplier choices) from deadlocking.
+  const roots = await ctx.asSystem.pg
+    .selectFrom("jobMakeMethod as m")
+    .innerJoin("jobMakeMethod as r", (join) =>
+      join
+        .onRef("r.jobId", "=", "m.jobId")
+        .onRef("r.companyId", "=", "m.companyId")
+        .on("r.parentMaterialId", "is", null)
+    )
+    .select(["m.id as level", "r.id as root"])
+    .where("m.id", "in", Object.keys(levels))
+    .where("m.companyId", "=", ctx.company.id)
+    .execute();
+  const rootOf = new Map(roots.map((row) => [row.level, row.root]));
+  const order = (level: string) => `${rootOf.get(level) ?? ""}\0${level}`;
+  const ordered = Object.keys(levels).sort((a, b) =>
+    order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0
+  );
+  const committed = await ctx.transaction(async (tx) => {
+    for (const method of ordered) {
+      const level = await commitMethodRows(tx, {
+        type: "job",
+        on: { method },
+        changes: levels[method]!.map((row) => change(row.id)),
+        message
+      });
+      if (level instanceof CarbonError) return level;
+    }
+    return null;
+  });
+  return committed.error;
 }
 
 /**

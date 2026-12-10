@@ -3074,31 +3074,36 @@ export const createJobOperation = defineServiceFn({
       jobMakeMethodId
     });
     if (parents) return parents;
+    // Copying a procedure into the operation is a method copy: it needs Edit.
+    if (fields.procedureId && !ctx.can(service.getMethodPermission)) {
+      return ctx.error(
+        "forbidden",
+        "Adding an operation from a procedure needs Edit on Jobs"
+      );
+    }
 
-    const committed = await commitMethodRows(ctx, {
-      type: "job",
-      on: { method: jobMakeMethodId },
-      changes: [
-        {
-          op: "create",
-          entity: "operation",
-          ref: "operation",
-          ...(id ? { id } : {}),
-          fields: service.methodRowFields(fields, [], { create: !id })
-        }
-      ],
-      message: `Add operation ${fields.description ?? ""}`.trim()
-    });
-    if (committed instanceof CarbonError) return committed;
-    const operationId = committed.created.operation?.id ?? id!;
-
-    if (fields.procedureId) {
+    // The operation and its procedure's steps commit together: a failed copy
+    // leaves no operation behind.
+    const created = await ctx.transaction(async (tx) => {
+      const committed = await commitMethodRows(tx, {
+        type: "job",
+        on: { method: jobMakeMethodId },
+        changes: [
+          {
+            op: "create",
+            entity: "operation",
+            ref: "operation",
+            ...(id ? { id } : {}),
+            fields: service.methodRowFields(fields, [], { create: !id })
+          }
+        ],
+        message: `Add operation ${fields.description ?? ""}`.trim()
+      });
+      if (committed instanceof CarbonError) return committed;
+      const operationId = committed.created.operation?.id ?? id!;
+      if (!fields.procedureId) return { operationId };
       const procedure = await invokePosting(
-        {
-          db: ctx.asSystem.pg,
-          companyId: ctx.company.id,
-          userId: ctx.auditUserId
-        },
+        tx,
         "get-method",
         {
           type: "procedureToOperation",
@@ -3108,13 +3113,12 @@ export const createJobOperation = defineServiceFn({
         service.getMethod
       );
       if (procedure.error) {
-        return ctx.error(
-          "internal",
-          "Failed to get procedure",
-          procedure.error
-        );
+        return tx.error("internal", "Failed to get procedure", procedure.error);
       }
-    }
+      return { operationId };
+    });
+    if (created.error) return created.error;
+    const { operationId } = created.data;
 
     const recalculated = await service.recalculateMaterialMethod(ctx, {
       jobId,

@@ -393,7 +393,8 @@ type MethodToolStep = { toolId: string; stepId: string };
 type MethodMaterialStep = {
   materialId: string;
   stepId: string;
-  quantity: number;
+  /** null: the step takes the line's whole quantity, whatever it becomes. */
+  quantity: number | null;
 };
 type MethodMaterialUse = {
   id: string;
@@ -517,7 +518,7 @@ export function methodDocumentJson(doc: MethodDocument): MethodDocumentJson {
 export type MethodSnapshot = {
   rows: Record<MethodRowEntity, Record<string, unknown>[]>;
   toolSteps: { tool: string; step: string }[];
-  materialSteps: { material: string; step: string; quantity: number }[];
+  materialSteps: { material: string; step: string; quantity: number | null }[];
   materialUses: {
     kitMaterial: string;
     itemId: string;
@@ -875,6 +876,10 @@ export function canWriteField(
 }
 
 const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
+/** A step link's quantity: absent or null is the line's whole quantity. */
+const linkQuantity = (value: unknown) =>
+  value === undefined || value === null ? null : Number(value);
+
 const materialStepKey = (materialId: string, stepId: string) =>
   `${materialId}|${stepId}`;
 
@@ -1310,9 +1315,7 @@ export function planMethodChange(
           );
           continue;
         }
-        const quantity = Number(
-          change.fields.quantity ?? rows.material.get(materialId)!.quantity
-        );
+        const quantity = linkQuantity(change.fields.quantity);
         const link = { materialId, stepId, quantity };
         materialSteps.set(materialStepKey(materialId, stepId), link);
         entries.push({
@@ -1442,7 +1445,10 @@ export function planMethodChange(
         );
         continue;
       }
-      const quantity = Number(change.fields.quantity);
+      const quantity =
+        change.entity === "materialStep"
+          ? linkQuantity(change.fields.quantity)
+          : Number(change.fields.quantity);
       const target =
         change.entity === "materialStep"
           ? [...materialSteps.values()].find(
