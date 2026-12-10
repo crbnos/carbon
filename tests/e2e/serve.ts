@@ -22,6 +22,30 @@ import { imageRun } from "@carbon/testing/app-image";
 const root = resolve(import.meta.dirname, "../..");
 const running: ChildProcess[] = [];
 
+// Flags whose features the suite tests, which default to off.
+const TESTED_FLAGS = ["receipt-serial-import"];
+
+/** A static flags source (a data: URL) with `keys` on for everyone. */
+function flagsOn(keys: string[]) {
+  const flags = Object.fromEntries(
+    keys.map((key) => [
+      key,
+      {
+        state: "ENABLED",
+        variants: { on: true, off: false },
+        defaultVariant: "on"
+      }
+    ])
+  );
+  const doc = Buffer.from(JSON.stringify({ flags })).toString("base64");
+  return `data:application/json;base64,${doc}`;
+}
+
+// The apps run with the tested flags on, unless the run names its own flags
+// source in its environment (to test one turned off). Every way an app starts
+// below passes this environment on, and it wins over the checkout's files.
+process.env.CARBON_FLAGS_ENDPOINT ??= flagsOn(TESTED_FLAGS);
+
 const images = {
   erp: process.env.CARBON_TEST_ERP_IMAGE,
   mes: process.env.CARBON_TEST_MES_IMAGE

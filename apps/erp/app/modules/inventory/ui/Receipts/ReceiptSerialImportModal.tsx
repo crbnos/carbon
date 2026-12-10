@@ -655,16 +655,21 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
         )}
         <VStack spacing={1} className="flex-1">
           <span className="font-medium">{line.partNumber}</span>
-          <span className="text-sm tabular-nums">
-            {already > 0 ? (
-              <Trans>
-                {already} already entered + {added} new = {toReceive} to receive
-              </Trans>
-            ) : (
-              <Trans>{toReceive} to receive</Trans>
-            )}
-            {" · "}
-            <Trans>{stayOpen} will stay open</Trans>
+          <span className="flex flex-wrap gap-x-2 text-sm tabular-nums">
+            <span>
+              {already > 0 ? (
+                <Trans>
+                  {already} already entered + {added} new = {toReceive} to
+                  receive
+                </Trans>
+              ) : (
+                <Trans>{toReceive} to receive</Trans>
+              )}
+            </span>
+            <span aria-hidden>·</span>
+            <span>
+              <Trans>{stayOpen} will stay open</Trans>
+            </span>
           </span>
           {current !== toReceive && (
             <span className="text-xs text-muted-foreground tabular-nums">
