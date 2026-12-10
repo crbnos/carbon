@@ -91,7 +91,10 @@ export async function insertMethodRevision(
  * Record a bulk write (a copy, a sync, an import) as one commit, in the
  * writer's transaction. It moves `revision` with no base check, so an editor
  * holding the old revision gets a conflict; it takes the root lock first,
- * as every writer of method rows does. Returns the new revision.
+ * as every writer of method rows does. A writer that also locks the parent
+ * (the item, quote or job) locks it before calling this, the order
+ * `commitMethodChange` takes, so the two never wait on each other in a cycle.
+ * Returns the new revision.
  */
 export async function stampMethodRevision(
   db: Kysely<KyselyDatabase>,

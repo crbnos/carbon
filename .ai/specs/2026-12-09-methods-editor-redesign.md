@@ -135,7 +135,7 @@ Each automatic change in the first 2 rules is a separate entry in the review dif
 
 The editor reads the other users' drafts (`methodDraft` rows of the root, `updatedAt` in the last 15 minutes) and shows "Alex is editing". It does not lock the method.
 
-Slide images and models upload to storage when the user adds them. The draft holds their paths. A nightly job deletes uploads of drafts that the user discarded more than 7 days ago.
+Slide images and models upload to storage when the user adds them. The draft holds their paths. A nightly job deletes uploads of drafts that the user discarded more than 7 days ago. <!-- NOT BUILT: no cleanup job exists yet; discarded draft uploads stay in storage. -->
 
 ### 5. Versions, history and released snapshots
 
@@ -366,10 +366,10 @@ Service functions:
 | `readMethodDocument` | `items.service.ts` | One read per table for one root |
 | `buildMethodSnapshot`, `hashMethodSnapshot` | `items.service.ts` | Canonical JSON and SHA-256 |
 | `mergeMethodUpgrade` | `items.service.ts` | Pure three-way merge to a changeset plus conflicts |
-| `commitMethod`, `saveMethodDraft`, `upgradeJobMethod` | `items.server.ts` | `defineServiceFn` operations, so MCP gets them |
-| `methodUpgradeFunction` | `packages/jobs` | Inngest, one step per job |
+| `commitItemMethod`, `saveMethodDraft`; `commitQuoteMethod`; `commitJobMethod`, `upgradeJobMethods` | `items.server.ts`, `sales.server.ts`, `production.server.ts` | `defineServiceFn` operations, so MCP gets them |
+| `methodUpgradeFunction` | `apps/erp/app/utils/method-upgrade.server.ts` | Inngest, one event per job |
 
-Existing write operations (`upsertMethodOperation`, the step, tool, parameter and material operations, the quote and job equivalents) keep their contracts. Each builds a one-change changeset and calls `commitMethodChange` with the head revision as the base. A concurrent commit then gives a 409 that the caller can retry.
+Existing write operations (`createMethodOperation`, `updateMethodOperation`, the step, tool, parameter and material operations, the quote and job equivalents) keep their contracts. Each builds a one-change changeset and calls `commitMethodChange` with the head revision as the base. A concurrent commit then gives a 409 that the caller can retry.
 
 ## Closest Sibling
 
@@ -404,7 +404,7 @@ Both are rows in Design Decisions.
 - [ ] User A and user B start from r3. A commits r4. B commits and gets a 409. B sees A's commit, the carried-over changes and the conflicts. B resolves them and commits r5.
 - [ ] Two parallel `POST …/commits` on the same base make exactly one revision. The other gets 409. A two-connection integration test proves this.
 - [ ] The same commit request sent twice with one idempotency key makes one revision, and both calls return it.
-- [ ] An MCP `upsertMethodOperation` call makes one revision with source API, and the history shows it.
+- [ ] An MCP `updateMethodOperation` call makes one revision with source API, and the history shows it.
 - [ ] Moving a step from op 50 to op 60 moves its tool links and its parts linked only to that step. The review lists each moved row.
 - [ ] The commit refuses a step move whose part a staying step shares, until the user resolves the part.
 - [ ] A step reorder records one move entry. The history does not show the other steps as edited.

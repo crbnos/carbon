@@ -703,9 +703,6 @@ export type Events = {
     };
   };
 
-  // Snapshots the Active make method versions that have none. Without a
-  // company, fans out one event per company with work
-  // (`methodSnapshotBackfillFunction`, in the ERP).
   // Brings one job's method up to a released version
   // (`methodUpgradeFunction`, in the ERP).
   "carbon/method-upgrade": {
@@ -718,6 +715,9 @@ export type Events = {
       companyId: string;
     };
   };
+  // Snapshots the Active make method versions that have none. Without a
+  // company, fans out one event per company with work
+  // (`methodSnapshotBackfillFunction`, in the ERP).
   "carbon/method-snapshot-backfill": {
     data: {
       companyId?: string;
