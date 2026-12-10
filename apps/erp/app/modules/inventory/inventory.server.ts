@@ -28,6 +28,7 @@ import {
   isBlocked,
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
+import { SESSION_SECRET } from "@carbon/env";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
@@ -78,6 +79,7 @@ import {
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
 import {
+  applyReceiptSerialImportValidator,
   finishPickingList,
   inventoryAdjustmentTypes,
   inventoryCountStatusFrom,
@@ -85,7 +87,13 @@ import {
   isPickingListLocked,
   isSameStorageUnit,
   pickingListStatusType,
+  planReceiptSerialImport,
+  previewReceiptSerialImportValidator,
+  type ReceiptSerialImportApplied,
+  type ReceiptSerialImportState,
   receiptFixedAssetLineUpdateValidator,
+  receiptSerialImportResultKey,
+  receiptSerialImportStateKey,
   receiptSourceDocumentType,
   resolveStockTransferPickForward,
   SAME_STORAGE_UNIT_MESSAGE,
@@ -1157,6 +1165,213 @@ export const setReceiptLineSerial = defineServiceFn({
       }
     }
     return { receiptLineId: input.receiptLineId, index: input.index };
+  }
+});
+
+// A receipt serial import waits this long for another writer of the receipt,
+// its order lines or its serials, then asks the receiver to try again.
+const RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT = "10s";
+const RECEIPT_IMPORT_BUSY = "The receipt is busy. Try again.";
+const RECEIPT_IMPORT_UNVERIFIED =
+  "The reviewed import could not be verified. Preview the file again.";
+
+/**
+ * Preview supplier serial numbers from an uploaded CSV onto a Draft
+ * purchase order receipt.
+ *
+ * @remarks
+ * Internal to the receipt's import screen. `filePath` is the upload in the
+ * company's import folder; `mapping` names the header of each column. Reads
+ * the receipt, its purchase order and the serials named, writes nothing, and
+ * returns every row problem it can find (`invalid`) or the proposed
+ * quantities and units with a confirmation for `applyReceiptSerialImport`
+ * (`ready`). Needs View and Create on receipts.
+ */
+export const previewReceiptSerialImport = defineServiceFn({
+  input: previewReceiptSerialImportValidator,
+  permission: { "inventory.receipts": "Create" },
+
+  async run(ctx, input) {
+    if (!ctx.can({ "inventory.receipts": "View" })) {
+      return ctx.error("forbidden", "You do not have permission to do this");
+    }
+    const started = performance.now();
+    const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
+    if (receipt instanceof CarbonError) return receipt;
+    const loaded = await service.loadReceiptSerialImport(ctx, input);
+    if (loaded instanceof CarbonError) return loaded;
+
+    let state: ReceiptSerialImportState | null;
+    try {
+      state = await service.readReceiptSerialImportState(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        receiptId: input.receiptId,
+        rows: loaded.file.rows
+      });
+    } catch (error) {
+      return ctx.error("internal", "Failed to preview the import", error);
+    }
+    if (!state) return ctx.error("notFound", RECEIPT_NOT_FOUND);
+    const plan = planReceiptSerialImport(loaded.file, state);
+    const preview = service.receiptSerialImportPreview(ctx, {
+      secret: SESSION_SECRET ?? "",
+      receiptId: input.receiptId,
+      mapping: input.mapping,
+      digest: loaded.digest,
+      file: loaded.file,
+      state,
+      plan
+    });
+    logger.info("Previewed a receipt serial import", {
+      receiptId: input.receiptId,
+      outcome: preview.status,
+      rows: loaded.file.rowCount,
+      issues: plan.issues.length,
+      staged: plan.units.length,
+      elapsedMs: round(performance.now() - started)
+    });
+    return preview;
+  }
+});
+
+/**
+ * Apply a previewed serial import to a Draft purchase order receipt.
+ *
+ * @remarks
+ * Internal to the receipt's import screen. Takes the preview's input and its
+ * `confirmation`. Under the receipt's lock it plans the file again: when the
+ * file, mapping and draft are as previewed it writes the reviewed serials and
+ * quantities together (`applied`); when the draft already holds exactly that
+ * result it writes nothing (`unchanged`); otherwise it writes nothing and
+ * returns the new preview (`stale`). Needs View and Create on receipts, and
+ * Edit when the import changes a received quantity.
+ */
+export const applyReceiptSerialImport = defineServiceFn({
+  input: applyReceiptSerialImportValidator,
+  permission: { "inventory.receipts": "Create" },
+
+  async run(ctx, input) {
+    if (!ctx.can({ "inventory.receipts": "View" })) {
+      return ctx.error("forbidden", "You do not have permission to do this");
+    }
+    const started = performance.now();
+    const confirmation = service.readReceiptSerialImportConfirmation(
+      SESSION_SECRET ?? "",
+      input.confirmation
+    );
+    if (
+      !confirmation ||
+      confirmation.companyId !== ctx.company.id ||
+      confirmation.receiptId !== input.receiptId ||
+      confirmation.userId !== ctx.auditUserId
+    ) {
+      return ctx.error("validation", RECEIPT_IMPORT_UNVERIFIED);
+    }
+    const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
+    if (receipt instanceof CarbonError) return receipt;
+    const loaded = await service.loadReceiptSerialImport(ctx, input);
+    if (loaded instanceof CarbonError) return loaded;
+
+    const canEdit = ctx.can({ "inventory.receipts": "Edit" });
+    const sameUpload =
+      confirmation.file === loaded.digest &&
+      JSON.stringify(confirmation.mapping) ===
+        JSON.stringify(service.receiptSerialImportMappingKey(input.mapping));
+    let verdict = "stale" as "write" | "replay" | "stale" | "forbidden";
+
+    let staged: service.ReceiptSerialImportStage;
+    try {
+      staged = await service.stageReceiptSerialImport(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        receiptId: input.receiptId,
+        userId: ctx.auditUserId,
+        rows: loaded.file.rows,
+        lockTimeout: RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT,
+        plan: (state) => planReceiptSerialImport(loaded.file, state),
+        decide: (state, plan) => {
+          if (!sameUpload) return false;
+          const asPreviewed =
+            confirmation.before ===
+              service.sha256Hex(receiptSerialImportStateKey(state)) &&
+            confirmation.result ===
+              service.sha256Hex(receiptSerialImportResultKey(state, plan));
+          const alreadyThere =
+            plan.units.length === 0 &&
+            confirmation.result ===
+              service.sha256Hex(receiptSerialImportResultKey(state));
+          if (!asPreviewed && !alreadyThere) return false;
+          // The original change's permission holds for its replay too.
+          if (
+            (plan.changesQuantity || confirmation.changesQuantity) &&
+            !canEdit
+          ) {
+            verdict = "forbidden";
+            return false;
+          }
+          verdict = asPreviewed && plan.units.length > 0 ? "write" : "replay";
+          return verdict === "write";
+        }
+      });
+    } catch (error) {
+      if (service.isLockTimeout(error))
+        return ctx.error("conflict", RECEIPT_IMPORT_BUSY);
+      return ctx.error("internal", "Failed to apply the import", error);
+    }
+
+    switch (staged.outcome) {
+      case "notFound":
+        return ctx.error("notFound", RECEIPT_NOT_FOUND);
+      case "locked":
+        return ctx.error("rule", RECEIPT_LOCKED);
+      case "notPurchaseOrder":
+        return ctx.error("rule", service.RECEIPT_IMPORT_NOT_PURCHASE_ORDER);
+    }
+    if (verdict === "forbidden") {
+      return ctx.error(
+        "forbidden",
+        "Changing received quantities needs Edit on receipts"
+      );
+    }
+
+    const { state, plan } = staged;
+    const lines = plan.lines.flatMap((line) =>
+      line.splits.map((split) => ({
+        receiptLineId: split.receiptLineId,
+        receivedQuantity: split.proposedQuantity
+      }))
+    );
+    let result: ReceiptSerialImportApplied;
+    if (verdict === "write" && staged.wrote) {
+      result = {
+        status: "applied",
+        receiptId: input.receiptId,
+        staged: plan.units.length,
+        lines
+      };
+    } else if (verdict === "replay") {
+      result = { status: "unchanged", receiptId: input.receiptId, lines };
+    } else {
+      result = {
+        status: "stale",
+        preview: service.receiptSerialImportPreview(ctx, {
+          secret: SESSION_SECRET ?? "",
+          receiptId: input.receiptId,
+          mapping: input.mapping,
+          digest: loaded.digest,
+          file: loaded.file,
+          state,
+          plan
+        })
+      };
+    }
+    logger.info("Applied a receipt serial import", {
+      receiptId: input.receiptId,
+      outcome: result.status,
+      rows: loaded.file.rowCount,
+      staged: result.status === "applied" ? result.staged : 0,
+      elapsedMs: round(performance.now() - started)
+    });
+    return result;
   }
 });
 
