@@ -129,6 +129,14 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   purchasing_cancelPurchaseRequisition: { module: null, actions: [] },
   purchasing_createPurchaseRequisition: { module: null, actions: [] },
   purchasing_updatePurchaseRequisition: { module: null, actions: [] },
+  // A rule's approvers are users, not a page: `run` checks View on the method
+  // (submit, resubmit) or that the caller approves the rule or wrote the
+  // request, and refuses an API key without Edit (`refuseKeyWithout`).
+  items_submitMethodChange: { module: null, actions: [] },
+  items_resubmitMethodChange: { module: null, actions: [] },
+  items_withdrawMethodChange: { module: null, actions: [] },
+  items_approveMethodChanges: { module: null, actions: [] },
+  items_rejectMethodChange: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
   projects_upsertIndirectPool: { module: null, actions: [] },
