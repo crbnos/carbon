@@ -104,6 +104,10 @@ msgstr "{0, plural, one {# no se puede programar} other {# no se pueden programa
 msgid "{0, plural, one {# change to your timesheet waits for your review} other {# changes to your timesheet wait for your review}}"
 msgstr "{0, plural, one {# cambio a tu hoja de tiempo espera tu revisión} other {# cambios a tu hoja de tiempo esperan tu revisión}}"
 
+#. placeholder {0}: row.changeCount
+msgid "{0, plural, one {# change} other {# changes}}"
+msgstr ""
+
 #. placeholder {0}: job.rows.length
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# cargo} other {# cargos}}"
@@ -329,6 +333,10 @@ msgstr "{0, plural, one {El planificador trata este componente como un cuerpo r�
 #. placeholder {0}: open.length
 msgid "{0, plural, one {This item is on 1 open change notice} other {This item is on # open change notices}}"
 msgstr "{0, plural, one {Este artículo está en 1 aviso de cambio abierto} other {Este artículo está en # avisos de cambio abiertos}}"
+
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {This request is decided. It held # change.} other {This request is decided. It held # changes.}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Total of # loaded row} other {Total of # loaded rows}}"
@@ -888,6 +896,13 @@ msgstr "{appName} está conectado, pero debe volver a conectarse antes de que lo
 msgid "{appName} isn't connected yet. Connect an account before this step can do anything."
 msgstr "{appName} aún no está conectado. Conecta una cuenta antes de que este paso pueda hacer algo."
 
+msgid "{approved, plural, one {# request approved} other {# requests approved}}"
+msgstr ""
+
+#. placeholder {0}: result.stopped.message
+msgid "{approved} approved, then one was refused: {0}"
+msgstr ""
+
 msgid "{arOverduePct}% of receivables"
 msgstr "{arOverduePct}% de cuentas por cobrar"
 
@@ -1222,6 +1237,9 @@ msgstr "{kpiLabel} por mes"
 
 msgid "{label} — click to open the next"
 msgstr "{label} — haz clic para abrir el siguiente"
+
+msgid "{label} · changed"
+msgstr ""
 
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} se utiliza en documentos, asientos o cuentas predeterminadas, por lo que no se puede eliminar."
@@ -2533,6 +2551,9 @@ msgstr "Un arrendamiento que cumple con cualquiera de las cinco pruebas ASC 842,
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "Se agrega un reemplazo sin cargo a la orden de reemplazo de la devolución. Su costo va a gasto de garantía cuando se envía. Descartar la unidad antigua después."
+
+msgid "A request conflicts with the version and went back to its author. {approved} approved before it."
+msgstr ""
 
 msgid "A required field was missing."
 msgstr "Faltaba un campo requerido."
@@ -4842,6 +4863,15 @@ msgstr "Aprobar y eliminar"
 
 msgid "Approve Request"
 msgstr "Aprobar Solicitud"
+
+msgid "Approve selected ({tickedCount})"
+msgstr ""
+
+msgid "Approve this row"
+msgstr ""
+
+msgid "Approve ticked rows ({tickedCount})"
+msgstr ""
 
 msgid "Approved"
 msgstr "Aprobado"
@@ -7408,6 +7438,9 @@ msgstr "Boletín de cambios"
 msgid "Changes"
 msgstr "Cambios"
 
+msgid "Changes waiting on an approver or their author, oldest first."
+msgstr ""
+
 msgid "Changing the base currency converts no amounts"
 msgstr "Cambiar la moneda base no convierte ningún importe"
 
@@ -7565,6 +7598,9 @@ msgstr "Verificando Stripe para este cliente…"
 
 msgid "Checking the batch's jobs..."
 msgstr "Comprobando las órdenes de trabajo del lote de producción..."
+
+msgid "Checking the changes…"
+msgstr ""
 
 msgid "Checking the delivery date"
 msgstr "Comprobando la fecha de entrega"
@@ -21716,6 +21752,9 @@ msgstr "No hay reportes que coincidan con tu búsqueda."
 msgid "No representative of this company has accepted the Carbon GovCloud Rider yet. An administrator at this company must accept it before anyone can access Carbon — Carbon staff cannot accept it on your behalf."
 msgstr "Ningún representante de esta empresa ha aceptado todavía el Carbon GovCloud Rider. Un administrador de esta empresa debe aceptarlo antes de que cualquier persona pueda acceder a Carbon — el personal de Carbon no puede aceptarlo en su nombre."
 
+msgid "No requests are waiting."
+msgstr ""
+
 msgid "No requests yet."
 msgstr "Sin solicitudes aún."
 
@@ -22235,6 +22274,10 @@ msgstr "Notas para {taskTitle}"
 
 msgid "Notes for {title}"
 msgstr "Notas para {title}"
+
+#. placeholder {0}: request.decidedByName
+msgid "Notes from {0}"
+msgstr ""
 
 msgid "Nothing"
 msgstr "Nada"
@@ -24222,6 +24265,10 @@ msgstr "Impresoras físicas disponibles para asignación."
 msgid "Pick"
 msgstr "Seleccionar"
 
+#. placeholder {0}: row.readableId
+msgid "Pick {0}"
+msgstr ""
+
 msgid "Pick a batchable process, filter the eligible operations by their material, and select the ones to run together."
 msgstr "Seleccione un proceso agrupable, filtre las operaciones elegibles por su material y seleccione las que se ejecutarán juntas."
 
@@ -24851,6 +24898,9 @@ msgstr "Vista previa"
 
 msgid "Preview failed: {error}"
 msgstr "Vista previa fallida: {error}"
+
+msgid "Preview on the shop floor"
+msgstr ""
 
 msgid "Preview PDF"
 msgstr "Vista previa de PDF"
@@ -26685,6 +26735,7 @@ msgstr "Reembolsos"
 msgid "Reject"
 msgstr "Rechazar"
 
+#. placeholder {0}: request.readableId
 #. placeholder {0}: routeData?.supplier?.name ?? ""
 msgid "Reject {0}"
 msgstr "Rechazar {0}"
@@ -27364,6 +27415,9 @@ msgstr "Solicitar compra"
 
 msgid "Request Quote"
 msgstr "Solicitar cotización"
+
+msgid "Request rejected"
+msgstr ""
 
 msgid "Request updated"
 msgstr "Solicitud actualizada"
@@ -30534,6 +30588,9 @@ msgstr "Mostrando las primeras 500 líneas"
 msgid "Showing the newest 200 journals"
 msgstr "Mostrando los 200 últimos asientos"
 
+msgid "Showing the oldest {PAGE_LIMIT}. Approve these to see the rest."
+msgstr ""
+
 msgid "Showing the top 1,000 groups by amount"
 msgstr "Mostrando los 1,000 grupos principales por cantidad"
 
@@ -32689,6 +32746,9 @@ msgstr "El activo entra en su clase en servicio y comienza a depreciarse desde l
 msgid "The asset would have a negative cost. Check the purchase price."
 msgstr "El activo tendría un costo negativo. Verifique el precio de compra."
 
+msgid "The author reads this"
+msgstr ""
+
 msgid "The authorization took too long or came back altered. Start the connection again from this page."
 msgstr "La autorización tardó demasiado o regresó alterada. Comienza la conexión nuevamente desde esta página."
 
@@ -32832,6 +32892,9 @@ msgid "The change and its reason are kept in the timesheet's history."
 msgstr "El cambio y su razón se mantienen en el historial de la hoja de asistencia."
 
 msgid "The change was not sent"
+msgstr ""
+
+msgid "The changes could not be checked"
 msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
@@ -33489,6 +33552,9 @@ msgstr "El material se compra a un proveedor para ese pedido específico, en lug
 msgid "The material types you organize your stock by"
 msgstr "Los tipos de material por los que organizas tu inventario"
 
+msgid "The method could not be read"
+msgstr ""
+
 msgid "The method was not saved"
 msgstr "No se guardó el método"
 
@@ -33855,6 +33921,18 @@ msgstr "Los {0} {1} restantes ya no se esperarán. El suministro pedido y MRP de
 msgid "The request body sent verbatim with a JSON content type after workflow variables inside it are substituted, on the methods that carry one."
 msgstr "El cuerpo de la solicitud enviado textualmente con un tipo de contenido JSON después de que se sustituyen las variables del flujo de trabajo dentro de él, en los métodos que llevan uno."
 
+msgid "The request could not be read"
+msgstr ""
+
+msgid "The request was not rejected"
+msgstr ""
+
+msgid "The requests could not be read"
+msgstr ""
+
+msgid "The requests were not approved"
+msgstr ""
+
 msgid "The residual WIP a job has left at close, swept to a Production Variance account — the only variance Carbon books for a job."
 msgstr "El producto en proceso residual que una orden de trabajo deja al cierre, trasladado a una cuenta de Desviación de Producción — la única desviación que Carbon contabiliza para una orden de trabajo."
 
@@ -34193,6 +34271,9 @@ msgstr "La marca de versión de este documento; las nuevas versiones crean una c
 
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "La marca de versión de este procedimiento; las nuevas versiones crean una copia que reemplaza la anterior sin eliminarla."
+
+msgid "The version this request names was deleted."
+msgstr ""
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "La vista desde la que se reproduce un paso; sin una vista guardada, el paso encuadra sus propios componentes."
@@ -37890,6 +37971,9 @@ msgstr "Por qué falló esta restauración"
 msgid "Why won't this be ordered? The requester sees this."
 msgstr "¿Por qué no se pedirá esto? El solicitante lo ve."
 
+msgid "Why you reject it"
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "Permanecerá como una línea de comentario"
 
@@ -37914,6 +37998,9 @@ msgstr "Con la anterior"
 
 msgid "Withdraw"
 msgstr "Retirar"
+
+msgid "Withdrawn"
+msgstr ""
 
 msgid "Without a picking list, operators pick material from the Scan tab."
 msgstr "Sin una lista de picking, los operarios hacen picking del material desde la pestaña Escanear."

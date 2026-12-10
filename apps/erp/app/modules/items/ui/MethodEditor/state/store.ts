@@ -169,7 +169,8 @@ export function createMethodEditorStore({
   root,
   head,
   draft,
-  newLineageId = newLineage
+  newLineageId = newLineage,
+  persist = true
 }: {
   root: MethodRoot;
   head: MethodDocument;
@@ -179,6 +180,8 @@ export function createMethodEditorStore({
     baseValues: Record<string, unknown>;
   } | null;
   newLineageId?: () => string;
+  /** False for a copy no one saves (a change request under review): its edits never reach the user's draft. */
+  persist?: boolean;
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let past: Command[] = [];
@@ -231,6 +234,7 @@ export function createMethodEditorStore({
         ...extra
       });
     const schedule = (extra: Partial<MethodEditorState> = {}) => {
+      if (!persist) return changed(extra);
       clearTimeout(timer);
       timer = setTimeout(saveNow, DRAFT_DELAY_MS);
       changed({ draftState: "pending", ...extra });

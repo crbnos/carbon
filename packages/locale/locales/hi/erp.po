@@ -104,6 +104,10 @@ msgstr "{0, plural, one {# शेड्यूल नहीं किया ज�
 msgid "{0, plural, one {# change to your timesheet waits for your review} other {# changes to your timesheet wait for your review}}"
 msgstr "{0, plural, one {# आपकी टाइमशीट में परिवर्तन आपकी समीक्षा की प्रतीक्षा में है} other {# आपकी टाइमशीट में परिवर्तन आपकी समीक्षा की प्रतीक्षा में हैं}}"
 
+#. placeholder {0}: row.changeCount
+msgid "{0, plural, one {# change} other {# changes}}"
+msgstr ""
+
 #. placeholder {0}: job.rows.length
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# प्रभार} other {# प्रभार}}"
@@ -329,6 +333,10 @@ msgstr "{0, plural, one {योजनाकार इस घटक को एक
 #. placeholder {0}: open.length
 msgid "{0, plural, one {This item is on 1 open change notice} other {This item is on # open change notices}}"
 msgstr "{0, plural, one {यह आइटम 1 खुली परिवर्तन सूचना पर है} other {यह आइटम # खुली परिवर्तन सूचनाओं पर है}}"
+
+#. placeholder {0}: request.changes.changes.length
+msgid "{0, plural, one {This request is decided. It held # change.} other {This request is decided. It held # changes.}}"
+msgstr ""
 
 #. placeholder {0}: rows.length
 msgid "{0, plural, one {Total of # loaded row} other {Total of # loaded rows}}"
@@ -888,6 +896,13 @@ msgstr "{appName} जुड़ा हुआ है, लेकिन वर्क
 msgid "{appName} isn't connected yet. Connect an account before this step can do anything."
 msgstr "{appName} अभी कनेक्ट नहीं किया गया है। इस चरण से पहले एक खाता कनेक्ट करें कुछ भी कर सकता है।"
 
+msgid "{approved, plural, one {# request approved} other {# requests approved}}"
+msgstr ""
+
+#. placeholder {0}: result.stopped.message
+msgid "{approved} approved, then one was refused: {0}"
+msgstr ""
+
 msgid "{arOverduePct}% of receivables"
 msgstr "प्राप्य राशि का {arOverduePct}%"
 
@@ -1222,6 +1237,9 @@ msgstr "महीने के अनुसार {kpiLabel}"
 
 msgid "{label} — click to open the next"
 msgstr "{label} — अगला खोलने के लिए क्लिक करें"
+
+msgid "{label} · changed"
+msgstr ""
 
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} को दस्तावेज़, जर्नल या डिफ़ॉल्ट खातों द्वारा उपयोग किया जाता है, इसलिए इसे हटाया नहीं जा सकता।"
@@ -2533,6 +2551,9 @@ msgstr "एक किराया जो किसी भी पाँच ASC 84
 
 msgid "A replacement at no charge is added to the return's replacement order. Its cost goes to warranty expense when it ships. Scrap the old unit afterwards."
 msgstr "मुफ्त में एक प्रतिस्थापन रिटर्न के प्रतिस्थापन आदेश में जोड़ा जाता है। इसकी लागत जब यह भेजा जाता है तो वारंटी व्यय में जाती है। बाद में पुरानी इकाई को स्क्रैप करें।"
+
+msgid "A request conflicts with the version and went back to its author. {approved} approved before it."
+msgstr ""
 
 msgid "A required field was missing."
 msgstr "एक आवश्यक फील्ड लुप्त था।"
@@ -4842,6 +4863,15 @@ msgstr "अनुमोदित करें और हटाएँ"
 
 msgid "Approve Request"
 msgstr "अनुरोध अनुमोदित करें"
+
+msgid "Approve selected ({tickedCount})"
+msgstr ""
+
+msgid "Approve this row"
+msgstr ""
+
+msgid "Approve ticked rows ({tickedCount})"
+msgstr ""
 
 msgid "Approved"
 msgstr "अनुमोदित"
@@ -7408,6 +7438,9 @@ msgstr "परिवर्तन न्यूजलेटर"
 msgid "Changes"
 msgstr "परिवर्तन"
 
+msgid "Changes waiting on an approver or their author, oldest first."
+msgstr ""
+
 msgid "Changing the base currency converts no amounts"
 msgstr "आधार मुद्रा बदलने से कोई राशि परिवर्तित नहीं होती"
 
@@ -7565,6 +7598,9 @@ msgstr "इस ग्राहक के लिए Stripe की जांच �
 
 msgid "Checking the batch's jobs..."
 msgstr "बैच की जॉब्स को जाँच रहे हैं..."
+
+msgid "Checking the changes…"
+msgstr ""
 
 msgid "Checking the delivery date"
 msgstr "डिलीवरी तिथि की जाँच हो रही है"
@@ -21716,6 +21752,9 @@ msgstr "कोई रिपोर्ट आपकी खोज से मेल 
 msgid "No representative of this company has accepted the Carbon GovCloud Rider yet. An administrator at this company must accept it before anyone can access Carbon — Carbon staff cannot accept it on your behalf."
 msgstr "इस कंपनी के किसी भी प्रतिनिधि ने अभी तक Carbon GovCloud Rider को स्वीकार नहीं किया है। इस कंपनी के एक प्रशासक को इसे स्वीकार करना चाहिए ताकि कोई भी Carbon तक पहुंच सके — Carbon कर्मचारी आपकी ओर से इसे स्वीकार नहीं कर सकते।"
 
+msgid "No requests are waiting."
+msgstr ""
+
 msgid "No requests yet."
 msgstr "अभी तक कोई अनुरोध नहीं है।"
 
@@ -22235,6 +22274,10 @@ msgstr "{taskTitle} के लिए नोट्स"
 
 msgid "Notes for {title}"
 msgstr "{title} के लिए नोट्स"
+
+#. placeholder {0}: request.decidedByName
+msgid "Notes from {0}"
+msgstr ""
 
 msgid "Nothing"
 msgstr "कुछ नहीं"
@@ -24222,6 +24265,10 @@ msgstr "असाइनमेंट के लिए उपलब्ध भौ�
 msgid "Pick"
 msgstr "चुनें"
 
+#. placeholder {0}: row.readableId
+msgid "Pick {0}"
+msgstr ""
+
 msgid "Pick a batchable process, filter the eligible operations by their material, and select the ones to run together."
 msgstr "एक बैच योग्य प्रक्रिया चुनें, पात्र ऑपरेशन को उनकी सामग्री के अनुसार फ़िल्टर करें, और एक साथ चलाने के लिए उन्हें चुनें।"
 
@@ -24851,6 +24898,9 @@ msgstr "पूर्वावलोकन"
 
 msgid "Preview failed: {error}"
 msgstr "पूर्वावलोकन विफल: {error}"
+
+msgid "Preview on the shop floor"
+msgstr ""
 
 msgid "Preview PDF"
 msgstr "PDF पूर्वावलोकन"
@@ -26685,6 +26735,7 @@ msgstr "प्रतिपूर्ति"
 msgid "Reject"
 msgstr "अस्वीकार करें"
 
+#. placeholder {0}: request.readableId
 #. placeholder {0}: routeData?.supplier?.name ?? ""
 msgid "Reject {0}"
 msgstr "अस्वीकार करें {0}"
@@ -27364,6 +27415,9 @@ msgstr "खरीद का अनुरोध करें"
 
 msgid "Request Quote"
 msgstr "कोटेशन का अनुरोध करें"
+
+msgid "Request rejected"
+msgstr ""
 
 msgid "Request updated"
 msgstr "अनुरोध अपडेट किया गया"
@@ -30534,6 +30588,9 @@ msgstr "पहली 500 लाइनें दिखा रहे हैं"
 msgid "Showing the newest 200 journals"
 msgstr "नवीनतम 200 जर्नल दिखाए जा रहे हैं"
 
+msgid "Showing the oldest {PAGE_LIMIT}. Approve these to see the rest."
+msgstr ""
+
 msgid "Showing the top 1,000 groups by amount"
 msgstr "राशि द्वारा शीर्ष 1,000 समूह दिखा रहे हैं"
 
@@ -32689,6 +32746,9 @@ msgstr "संपत्ति अपनी सेवा-में कक्ष�
 msgid "The asset would have a negative cost. Check the purchase price."
 msgstr "संपत्ति की नकारात्मक लागत होगी। खरीद मूल्य की जाँच करें।"
 
+msgid "The author reads this"
+msgstr ""
+
 msgid "The authorization took too long or came back altered. Start the connection again from this page."
 msgstr "प्राधिकरण में बहुत लंबा समय लगा या यह बदला हुआ वापस आ गया। इस पृष्ठ से कनेक्शन फिर से शुरू करें।"
 
@@ -32832,6 +32892,9 @@ msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
 
 msgid "The change was not sent"
+msgstr ""
+
+msgid "The changes could not be checked"
 msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
@@ -33489,6 +33552,9 @@ msgstr "सामग्री एक विशेष आदेश के लि�
 msgid "The material types you organize your stock by"
 msgstr "आप अपने स्टॉक को जिन सामग्री प्रकारों से व्यवस्थित करते हैं"
 
+msgid "The method could not be read"
+msgstr ""
+
 msgid "The method was not saved"
 msgstr "विधि सहेजी नहीं गई"
 
@@ -33855,6 +33921,18 @@ msgstr "शेष {0} {1} अब अपेक्षित नहीं होग
 msgid "The request body sent verbatim with a JSON content type after workflow variables inside it are substituted, on the methods that carry one."
 msgstr "वह request body जिसे JSON content type के साथ ज्यों का त्यों भेजा जाता है इसके अंदर के workflow variables को substitute करने के बाद, उन methods पर जो इसे carry करते हैं।"
 
+msgid "The request could not be read"
+msgstr ""
+
+msgid "The request was not rejected"
+msgstr ""
+
+msgid "The requests could not be read"
+msgstr ""
+
+msgid "The requests were not approved"
+msgstr ""
+
 msgid "The residual WIP a job has left at close, swept to a Production Variance account — the only variance Carbon books for a job."
 msgstr "अवशिष्ट WIP जो एक जॉब के पास बंद करते समय बचा है, एक उत्पादन विचलन खाते में स्वीप किया गया — एक जॉब के लिए कार्बन बुक का एकमात्र विचलन।"
 
@@ -34193,6 +34271,9 @@ msgstr "इस दस्तावेज़ के लिए संस्कर�
 
 msgid "The version stamp for this procedure; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "इस कार्यविधि के लिए संस्करण स्टैम्प; नए संस्करण एक कॉपी बनाते हैं जो पिछले को बिना हटाए बदल देती है।"
+
+msgid "The version this request names was deleted."
+msgstr ""
 
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "वह दृश्य जहाँ से एक चरण चलता है; एक सहेजे गए दृश्य के बिना चरण अपने घटकों को फ्रेम करता है।"
@@ -37890,6 +37971,9 @@ msgstr "यह पुनर्स्थापन क्यों विफल �
 msgid "Why won't this be ordered? The requester sees this."
 msgstr "इसका ऑर्डर क्यों नहीं होगा? अनुरोधकर्ता यही देखता है।"
 
+msgid "Why you reject it"
+msgstr ""
+
 msgid "Will remain as a comment line"
 msgstr "टिप्पणी पंक्ति के रूप में रहेगा"
 
@@ -37914,6 +37998,9 @@ msgstr "पिछले के साथ"
 
 msgid "Withdraw"
 msgstr "वापस लें"
+
+msgid "Withdrawn"
+msgstr ""
 
 msgid "Without a picking list, operators pick material from the Scan tab."
 msgstr "पिकिंग सूची के बिना, ऑपरेटर Scan टैब से सामग्री पिकिंग करते हैं।"

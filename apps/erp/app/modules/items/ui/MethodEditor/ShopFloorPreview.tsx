@@ -109,12 +109,18 @@ import {
 export function ShopFloorPreview({
   open,
   onOpenChange,
-  operation
+  operation,
+  changed,
+  readOnly = false
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The operation to show first; null shows the method's first. */
   operation: RowKey | null;
+  /** Operations a change request changes: marked in the switcher. */
+  changed?: ReadonlySet<RowKey>;
+  /** No editor beside the screen: a request under review is not edited here. */
+  readOnly?: boolean;
 }) {
   return (
     <Modal open={open} onOpenChange={onOpenChange}>
@@ -122,7 +128,11 @@ export function ShopFloorPreview({
         size="xxxlarge"
         className="h-[calc(100dvh-2rem)] max-h-none max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
-        <PreviewBody operation={operation} />
+        <PreviewBody
+          operation={operation}
+          changed={changed}
+          readOnly={readOnly}
+        />
       </ModalContent>
     </Modal>
   );
@@ -202,7 +212,15 @@ function readOperation(
   };
 }
 
-function PreviewBody({ operation }: { operation: RowKey | null }) {
+function PreviewBody({
+  operation,
+  changed,
+  readOnly
+}: {
+  operation: RowKey | null;
+  changed: ReadonlySet<RowKey> | undefined;
+  readOnly: boolean;
+}) {
   const { t } = useLingui();
   const operations = useChildren(null, "operation");
   const [picked, setPicked] = useState<RowKey | null>(null);
@@ -213,6 +231,7 @@ function PreviewBody({ operation }: { operation: RowKey | null }) {
 
   const opKey =
     [picked, operation].find((key) => key && operations.includes(key)) ??
+    operations.find((key) => changed?.has(key)) ??
     operations[0] ??
     null;
 
@@ -231,6 +250,7 @@ function PreviewBody({ operation }: { operation: RowKey | null }) {
               operations={operations}
               value={opKey}
               onChange={setPicked}
+              changed={changed}
             />
           )}
           <ToggleGroup
@@ -258,8 +278,15 @@ function PreviewBody({ operation }: { operation: RowKey | null }) {
         </div>
       </div>
       {opKey ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]">
-          <OperationEditor opKey={opKey} onType={setTyping} />
+        <div
+          className={cn(
+            "grid min-h-0 flex-1",
+            readOnly
+              ? "grid-cols-1"
+              : "grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]"
+          )}
+        >
+          {!readOnly && <OperationEditor opKey={opKey} onType={setTyping} />}
           <DeviceStage device={device}>
             <SampleRun key={run} opKey={opKey} typing={typing} />
           </DeviceStage>
@@ -276,11 +303,13 @@ function PreviewBody({ operation }: { operation: RowKey | null }) {
 function OperationSwitcher({
   operations,
   value,
-  onChange
+  onChange,
+  changed
 }: {
   operations: readonly RowKey[];
   value: RowKey | null;
   onChange: (key: RowKey) => void;
+  changed: ReadonlySet<RowKey> | undefined;
 }) {
   const { t } = useLingui();
   return (
@@ -293,20 +322,33 @@ function OperationSwitcher({
       </SelectTrigger>
       <SelectContent>
         {operations.map((key) => (
-          <OperationOption key={key} opKey={key} />
+          <OperationOption
+            key={key}
+            opKey={key}
+            isChanged={changed?.has(key) ?? false}
+          />
         ))}
       </SelectContent>
     </Select>
   );
 }
 
-function OperationOption({ opKey }: { opKey: RowKey }) {
+function OperationOption({
+  opKey,
+  isChanged
+}: {
+  opKey: RowKey;
+  isChanged: boolean;
+}) {
   const number = useOperationNumber(opKey);
   const { t } = useLingui();
   const description = text(useRow(opKey)?.values.description);
+  const label = description
+    ? t`Op ${number} · ${description}`
+    : t`Op ${number}`;
   return (
     <SelectItem value={opKey}>
-      {description ? t`Op ${number} · ${description}` : t`Op ${number}`}
+      {isChanged ? t`${label} · changed` : label}
     </SelectItem>
   );
 }

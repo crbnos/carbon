@@ -111,6 +111,28 @@ describe("createMethodEditorStore", () => {
     expect(other).not.toHaveBeenCalled();
   });
 
+  it("a copy that does not persist never writes the user's draft", async () => {
+    // A request under review shares the root of the approver's own draft.
+    const s = createMethodEditorStore({
+      root: { type: "make", id: "mm" },
+      head: head(),
+      draft: null,
+      persist: false
+    });
+    s.getState().setFields("operation:o10", { description: "Laser" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await s.getState().flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(s.getState().changeset().changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o10",
+        fields: { description: "Laser" }
+      }
+    ]);
+  });
+
   it("saves the draft two seconds after the last change, once", async () => {
     const s = store();
     s.getState().setFields("operation:o10", { description: "Laser" });

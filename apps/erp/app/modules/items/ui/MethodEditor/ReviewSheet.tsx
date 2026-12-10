@@ -10,6 +10,7 @@ import {
   AlertTitle,
   Badge,
   Button,
+  Checkbox,
   ChoiceCardGroup,
   type ChoiceCardOption,
   cn,
@@ -45,6 +46,7 @@ import {
   type MethodConflictValues,
   type MethodRowEntity
 } from "../../items.utils";
+import { mergeTarget, postMethodJson } from "./change-requests";
 import {
   fieldSpec,
   type ReviewContext,
@@ -63,9 +65,8 @@ import {
 import { rowKey } from "./state/model";
 import { fetchHead } from "./state/reload";
 import {
-  type MethodVersion,
   NEW_VERSION,
-  nextVersion,
+  type MethodVersion,
   TargetVersionPicker
 } from "./TargetVersionPicker";
 
@@ -112,7 +113,7 @@ const isRowEntity = (entity: string): entity is MethodRowEntity =>
  * rebase (the key holds the base revision). Its refusals go to the store, so
  * the rows show them after the sheet closes.
  */
-function useCommitPreview(enabled: boolean) {
+export function useCommitPreview(enabled: boolean) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const root = useMethodEditor((s) => s.root);
@@ -266,39 +267,24 @@ function useMethodRequest({
       const { baseRevision, changes, baseValues } = store
         .getState()
         .changeset();
-      const post = async (url: string, body: unknown) => {
-        const response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
-        const json: unknown = await response.json().catch(() => null);
-        if (!response.ok)
-          throw new Error(messageOf(json) ?? t`The change was not sent`);
-        return json;
-      };
+      const fallback = t`The change was not sent`;
 
       let outcome: "submitted" | "saved" | "returned" = "submitted";
       if (approval.resubmit) {
-        await post(
+        await postMethodJson(
           path.to.api.methodChangeRequestAction(
             approval.resubmit.requestId,
             "resubmit"
           ),
-          { baseRevision, changes, baseValues, message }
+          { baseRevision, changes, baseValues, message },
+          fallback
         );
       } else {
-        let targetMakeMethodId: string | undefined;
-        if (approval.canApprove && root.type === "make") {
-          targetMakeMethodId = target;
-          if (target === NEW_VERSION) {
-            const made = (await post(path.to.api.methodVersions(root.id), {
-              version: nextVersion(approval.versions)
-            })) as { id: string };
-            targetMakeMethodId = made.id;
-          }
-        }
-        const result = (await post(
+        const targetMakeMethodId =
+          approval.canApprove && root.type === "make"
+            ? await mergeTarget(target, root.id, approval.versions, fallback)
+            : undefined;
+        const result = await postMethodJson<SubmitResult>(
           path.to.api.methodChangeRequests(root.type, root.id),
           {
             baseRevision,
@@ -306,8 +292,9 @@ function useMethodRequest({
             baseValues,
             message,
             approve: approval.canApprove ? { targetMakeMethodId } : undefined
-          }
-        )) as SubmitResult;
+          },
+          fallback
+        );
         if (result?.approval?.outcome === "conflict") outcome = "returned";
         else if (result?.approval) outcome = "saved";
       }
@@ -332,7 +319,6 @@ function useMethodRequest({
   });
 }
 
-/** Text for a review value: names, numbers with units, Yes or No. */
 /** Formats one review value (names, numbers with their unit, Yes/No) for the review and the history. */
 export function useValueText() {
   const { t } = useLingui();
@@ -500,13 +486,7 @@ function ReviewBody({
                 onContinue={() => rebase.mutate()}
               />
             )}
-            {groups.map((group) => (
-              <GroupTable
-                key={group.operation ?? "method"}
-                group={group}
-                rootType={root.type}
-              />
-            ))}
+            <ReviewGroups groups={groups} rootType={root.type} />
           </>
         )}
       </DrawerBody>
@@ -583,12 +563,40 @@ function ReviewBody({
   );
 }
 
+/** Ticked rows of a review, for an approver who approves some of a request. */
+export type RowSelection = {
+  keys: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+};
+
+/** The dry run's rows by operation; with `selection`, each row the user can pick has a tick box. */
+export function ReviewGroups({
+  groups,
+  rootType,
+  selection
+}: {
+  groups: readonly ReviewGroup[];
+  rootType: MethodRoot["type"];
+  selection?: RowSelection;
+}) {
+  return groups.map((group) => (
+    <GroupTable
+      key={group.operation ?? "method"}
+      group={group}
+      rootType={rootType}
+      selection={selection}
+    />
+  ));
+}
+
 function GroupTable({
   group,
-  rootType
+  rootType,
+  selection
 }: {
   group: ReviewGroup;
   rootType: MethodRoot["type"];
+  selection?: RowSelection;
 }) {
   const { order, name } = group;
   return (
@@ -621,15 +629,21 @@ function GroupTable({
           </span>
         </div>
         {group.rows.map((row) => (
-          <RowChanges key={row.key} row={row} />
+          <RowChanges key={row.key} row={row} selection={selection} />
         ))}
       </div>
     </section>
   );
 }
 
-function RowChanges({ row }: { row: ReviewRow }) {
-  const { i18n } = useLingui();
+function RowChanges({
+  row,
+  selection
+}: {
+  row: ReviewRow;
+  selection?: RowSelection;
+}) {
+  const { t, i18n } = useLingui();
   const valueText = useValueText();
   const refused = row.refusals.length > 0;
   return (
@@ -641,6 +655,14 @@ function RowChanges({ row }: { row: ReviewRow }) {
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        {/* A row the server made follows the row that caused it. */}
+        {selection && !row.auto && (
+          <Checkbox
+            aria-label={t`Approve this row`}
+            isChecked={selection.keys.has(row.key)}
+            onCheckedChange={() => selection.onToggle(row.key)}
+          />
+        )}
         <span className="min-w-0 truncate font-medium">
           <RowTitle row={row} />
         </span>

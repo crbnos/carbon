@@ -22,6 +22,7 @@ import {
   methodDocumentFromJson
 } from "~/modules/items/items.utils";
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
+import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
@@ -200,6 +201,7 @@ export default function MethodRoute() {
         approval={approval.required ? approval : undefined}
         actions={
           <>
+            {approval.required && <RequestsButton approval={approval} />}
             <HistoryButton />
             <Button variant="ghost" leftIcon={<LuArrowLeft />} asChild>
               <Link to={backTo(root, head)}>
