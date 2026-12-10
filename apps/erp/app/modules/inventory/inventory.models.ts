@@ -1414,6 +1414,7 @@ export type ReceiptSerialImportState = {
   }[];
   purchaseOrderLines: {
     id: string;
+    purchaseOrderId: string;
     itemId: string | null;
     purchaseOrderLineType: string;
     purchaseQuantity: number | null;
@@ -1594,6 +1595,12 @@ export function planReceiptSerialImport(
         : "is not serial tracked";
     }
     if (!orderLine) return "is not linked to a purchase order line";
+    if (orderLine.purchaseOrderId !== state.receipt.sourceDocumentId) {
+      return "is linked to a line of another purchase order";
+    }
+    if (orderLine.itemId !== line.itemId) {
+      return "is linked to a purchase order line for another part";
+    }
     if (!STOCKED_PURCHASE_LINE_TYPES.has(orderLine.purchaseOrderLineType)) {
       return `is a ${orderLine.purchaseOrderLineType} line`;
     }
@@ -1726,14 +1733,15 @@ export function planReceiptSerialImport(
       const problem = match.receiptLineId
         ? unreadableLine(match.receiptLineId)
         : "is not on a line of this receipt";
-      if (
-        problem ||
-        !match.receiptLineId ||
-        !receiptLines.has(match.receiptLineId)
-      ) {
+      const matchLine = match.receiptLineId
+        ? receiptLines.get(match.receiptLineId)
+        : undefined;
+      const reason =
+        problem ?? (matchLine ? ineligible(matchLine) : "no longer exists");
+      if (reason) {
         rowIssue(
           row,
-          `Serial ${row.serialNumber} is on a receipt line that ${problem ?? "no longer exists"}`
+          `Serial ${row.serialNumber} is on a receipt line that ${reason}`
         );
         continue;
       }
@@ -1774,9 +1782,13 @@ export function planReceiptSerialImport(
     }
 
     // Units of the item and serial elsewhere.
+    // A match keeps its own unit, but another live unit of the same serial
+    // still makes the serial ambiguous; only a new unit may take one over.
     let reuseId: string | null = null;
-    if (!match) {
-      const others = claims.get(key) ?? [];
+    {
+      const others = (claims.get(key) ?? []).filter(
+        (unit) => !match || unit.hasLiveHistory || !unit.onVoidedReceipt
+      );
       if (others.some((unit) => unit.hasLiveHistory)) {
         rowIssue(
           row,
@@ -1801,7 +1813,7 @@ export function planReceiptSerialImport(
         );
         continue;
       }
-      reuseId = other?.id ?? null;
+      reuseId = match ? null : (other?.id ?? null);
     }
 
     accepted.push({ row, itemId, expirationDate, match, reuseId });
@@ -2043,8 +2055,6 @@ export function planReceiptSerialImport(
     const orderLine = purchaseOrderLines.get(orderLineId);
     if (!orderLine) continue;
     const siblings = siblingsOf(orderLineId);
-    if (!siblings.some((line) => (splits.get(line.id)?.added ?? 0) > 0))
-      continue;
     const factor = orderLine.conversionFactor || 1;
     const incoming = siblings.reduce(
       (sum, line) => sum + finalQuantity(line),

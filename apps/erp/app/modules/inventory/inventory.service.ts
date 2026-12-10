@@ -2218,6 +2218,7 @@ export async function readReceiptSerialImportState(
           .selectFrom("purchaseOrderLine")
           .select([
             "id",
+            "purchaseOrderId",
             "itemId",
             "purchaseOrderLineType",
             "purchaseQuantity",

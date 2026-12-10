@@ -38,6 +38,7 @@ type OrderLine = ReceiptSerialImportState["purchaseOrderLines"][number];
 
 const orderLine = (over: Partial<OrderLine> = {}): OrderLine => ({
   id: "pol-1",
+  purchaseOrderId: "po-1",
   itemId: "item-1",
   purchaseOrderLineType: "Part",
   purchaseQuantity: 10,
@@ -741,6 +742,39 @@ describe("serials that exist elsewhere", () => {
       )
     ).toEqual([[2, message]]);
   });
+
+  // The draft's own unit does not make another live unit of the serial go away.
+  it("refuses a serial already on the draft that is also live elsewhere", () => {
+    const state = {
+      ...claimed({
+        id: "te-x",
+        receiptId: "rcpt-2",
+        onVoidedReceipt: false,
+        hasLiveHistory: true
+      }),
+      lines: [receiptLine({ receivedQuantity: 1 })],
+      units: [unit({ id: "te-1", serialNumber: "SN-0001", index: 0 })]
+    };
+    const plan = planReceiptSerialImport(fileOf("00042", serials(2)), state);
+    expect(issueMessages(plan)).toEqual([
+      [2, "Serial SN-0001 already belongs to a unit with stock history"]
+    ]);
+  });
+
+  it("keeps a serial already on the draft when its only other unit is on a voided receipt", () => {
+    const state = {
+      ...claimed({
+        id: "te-void",
+        receiptId: "rcpt-void",
+        onVoidedReceipt: true,
+        hasLiveHistory: false
+      }),
+      lines: [receiptLine({ receivedQuantity: 1 })],
+      units: [unit({ id: "te-1", serialNumber: "SN-0001", index: 0 })]
+    };
+    const plan = planReceiptSerialImport(fileOf("00042", serials(1)), state);
+    expect([plan.issues, plan.units]).toEqual([[], []]);
+  });
 });
 
 describe("lines that take no serials from a file", () => {
@@ -783,6 +817,16 @@ describe("lines that take no serials from a file", () => {
       "a negative line",
       { lines: [receiptLine({ orderQuantity: -2, outstandingQuantity: -2 })] },
       "has no positive quantity to receive"
+    ],
+    [
+      "a line linked to another order",
+      { purchaseOrderLines: [orderLine({ purchaseOrderId: "po-2" })] },
+      "is linked to a line of another purchase order"
+    ],
+    [
+      "a line linked to an order line for another part",
+      { purchaseOrderLines: [orderLine({ itemId: "item-2" })] },
+      "is linked to a purchase order line for another part"
     ]
   ] as const)("refuses rows for %s", (_, over, reason) => {
     const plan = planReceiptSerialImport(
@@ -792,6 +836,50 @@ describe("lines that take no serials from a file", () => {
     expect(issueMessages(plan)).toEqual([
       [null, `The receipt line for part 00042 ${reason}`],
       [2, "Part 00042 has no receipt line that takes serials"]
+    ]);
+  });
+
+  // Matching writes nothing, but Apply would still confirm a line Post refuses.
+  it.each<[string, Partial<ReceiptSerialImportState>, string]>([
+    [
+      "a completed order line",
+      { purchaseOrderLines: [orderLine({ receivedComplete: true })] },
+      "Serial SN-0001 is on a receipt line that is on a closed purchase order line"
+    ],
+    [
+      "a line with nothing left to receive",
+      { lines: [receiptLine({ receivedQuantity: 1, outstandingQuantity: 0 })] },
+      "Serial SN-0001 is on a receipt line that has no positive quantity to receive"
+    ]
+  ])("refuses a serial already on %s", (_, over, message) => {
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(1)),
+      base({
+        lines: [receiptLine({ receivedQuantity: 1 })],
+        units: [unit({ id: "te-1", serialNumber: "SN-0001", index: 0 })],
+        ...over
+      })
+    );
+    expect(issueMessages(plan)).toEqual([[2, message]]);
+  });
+
+  it("refuses a file of matches once another delivery has used the order line's balance", () => {
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(2)),
+      base({
+        lines: [receiptLine({ receivedQuantity: 2 })],
+        purchaseOrderLines: [orderLine({ quantityReceived: 9 })],
+        units: [
+          unit({ id: "te-1", serialNumber: "SN-0001", index: 0 }),
+          unit({ id: "te-2", serialNumber: "SN-0002", index: 1 })
+        ]
+      })
+    );
+    expect(issueMessages(plan)).toEqual([
+      [
+        null,
+        "Part 00042 would be received 1 over its purchase order line; adjust the draft and preview again"
+      ]
     ]);
   });
 
