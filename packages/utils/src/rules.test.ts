@@ -38,6 +38,74 @@ const ruleOf = (
 });
 
 /** Whether `left op right` holds. */
+const holds = (op: string, left: unknown, right?: unknown) =>
+  compileRule(
+    ruleOf([{ field: "item.customFields.f", op, value: right }])
+  ).predicate({ item: { customFields: { f: left } } });
+
+describe("operators", () => {
+  it.each<[unknown, string, unknown, boolean]>([
+    ["Part", "eq", "Part", true],
+    ["Part", "eq", "Material", false],
+    ["Part", "neq", "Part", false],
+    ["Part", "neq", "Material", true],
+    ["a", "in", ["a", "b"], true],
+    ["x", "in", ["a", "b"], false],
+    ["a", "in", "abc", false],
+    ["x", "notIn", ["a", "b"], true],
+    ["a", "notIn", ["a", "b"], false],
+    ["grp", "isSet", undefined, true],
+    [null, "isSet", undefined, false],
+    [undefined, "isSet", undefined, false],
+    ["", "isSet", undefined, false],
+    ["", "isNotSet", undefined, true],
+    ["grp", "isNotSet", undefined, false],
+    [101, "gt", 100, true],
+    [100, "gt", 100, false],
+    [100, "gte", 100, true],
+    [99, "gte", 100, false],
+    [99, "lt", 100, true],
+    [100, "lt", 100, false],
+    [100, "lte", 100, true],
+    [101, "lte", 100, false],
+    // numbers only
+    ["300", "gt", 100, false],
+    ["300", "gte", 100, false],
+    ["30", "lt", 100, false],
+    ["30", "lte", 100, false],
+    ["cold room", "contains", "cold", true],
+    ["cold room", "contains", "hot", false],
+    [123, "contains", "2", false],
+    ["cold room", "startsWith", "cold", true],
+    ["cold room", "startsWith", "room", false],
+    ["cold room", "endsWith", "room", true],
+    ["cold room", "endsWith", "cold", false],
+    [123, "endsWith", "3", false],
+    ["x", "unknownOperator", "x", false]
+  ])("%j %s %j: %s", (left, op, right, expected) => {
+    expect(holds(op, left, right)).toBe(expected);
+  });
+
+  // A list on the left (a bin's storage types) matches by any element.
+  it.each<[unknown[], string, unknown, boolean]>([
+    [["hot", "cold"], "eq", "cold", true],
+    [["hot", "ambient"], "eq", "cold", false],
+    [["hot", "ambient"], "neq", "cold", true],
+    [["hot", "cold"], "neq", "cold", false],
+    [["hot", "cold"], "in", ["cold", "frozen"], true],
+    [["hot", "ambient"], "in", ["cold", "frozen"], false],
+    [["hot", "ambient"], "notIn", ["cold", "frozen"], true],
+    [["hot", "cold"], "notIn", ["cold", "frozen"], false],
+    [["cold"], "isSet", undefined, true],
+    [[], "isSet", undefined, false],
+    [[], "isNotSet", undefined, true],
+    [["cold"], "isNotSet", undefined, false],
+    [["cold room"], "contains", "cold room", true],
+    [["cold room"], "contains", "cold", false]
+  ])("%j %s %j: %s", (left, op, right, expected) => {
+    expect(holds(op, left, right)).toBe(expected);
+  });
+});
 
 describe("compilePredicate", () => {
   // whether each of two conditions holds -> whether the rule does

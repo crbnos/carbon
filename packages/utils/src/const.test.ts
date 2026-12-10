@@ -10,4 +10,11 @@ describe("requiresItarEntityCertification", () => {
     expect(requiresItarEntityCertification("Chase@Carbon.MS")).toBe(false);
     expect(requiresItarEntityCertification("  chase@carbon.ms  ")).toBe(false);
   });
+
+  it("requires the entity Rider from customer accounts", () => {
+    expect(requiresItarEntityCertification("admin@customer.com")).toBe(true);
+    expect(requiresItarEntityCertification("ops@defense-primes.mil")).toBe(
+      true
+    );
+  });
 });

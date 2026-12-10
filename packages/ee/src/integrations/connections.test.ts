@@ -74,6 +74,10 @@ describe("expiringSoon", () => {
     expect(expiringSoon("2026-10-21T12:05:00Z")).toBe(true);
     expect(expiringSoon("2026-10-21T11:00:00Z")).toBe(true);
   });
+
+  it("leaves a token alone outside the window", () => {
+    expect(expiringSoon("2026-10-21T12:05:01Z")).toBe(false);
+  });
 });
 
 describe("the token endpoint", () => {

@@ -165,6 +165,13 @@ describe("storage(client).company", () => {
     bucket: Bucket
   ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
+  it("names only the offending keys", async () => {
+    const { error } = await co1().bucket.remove(["co1/a.pdf", "co2/a.pdf"]);
+    expect(error?.message).toBe(
+      'co2/a.pdf is outside the "co1/" storage prefix'
+    );
+  });
+
   it.each<[string, Call, Partial<Sent>]>([
     [
       "upload",
@@ -343,6 +350,15 @@ describe("isStorageNotFound", () => {
     expect(
       await isStorageNotFound(new StorageApiError("gone", 400, "404"))
     ).toBe(true);
+  });
+
+  it("does not treat an invalid key or request (400) as a miss", async () => {
+    expect(
+      await isStorageNotFound(
+        downloadError(400, { statusCode: "400", error: "InvalidKey" })
+      )
+    ).toBe(false);
+    expect(await isStorageNotFound(downloadError(400))).toBe(false);
   });
 
   it("does not treat server, auth or status-less errors as a miss", async () => {

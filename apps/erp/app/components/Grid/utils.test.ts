@@ -34,6 +34,15 @@ describe("takesKeyFromEditor", () => {
     expect(takesKeyFromEditor(key(code, name), true)).toBe(true);
   });
 
+  it.each([
+    ["ArrowUp", "ArrowUp"],
+    ["ArrowLeft", "ArrowLeft"],
+    ["Digit5", "5"],
+    ["Escape", "Escape"]
+  ])("leaves %j to the open editor", (code, name) => {
+    expect(takesKeyFromEditor(key(code, name), true)).toBe(false);
+  });
+
   it("leaves the Enter that ends an IME composition to the composition", () => {
     expect(takesKeyFromEditor(key("Enter", "Enter", true), true)).toBe(false);
   });

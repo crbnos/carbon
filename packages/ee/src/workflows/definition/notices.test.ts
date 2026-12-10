@@ -79,6 +79,20 @@ const definition = (inputs: Record<string, unknown>, type = "integration") => ({
 });
 
 describe("fieldNotices", () => {
+  it("says nothing when no record is in the field", () => {
+    expect(
+      fieldNotices(
+        definition({
+          subject: {
+            kind: "template",
+            parts: [{ kind: "text", text: "plain words" }]
+          }
+        }),
+        catalog
+      )
+    ).toEqual([]);
+  });
+
   it("flags a record in a field with no link support", () => {
     expect(
       fieldNotices(definition({ subject: recordTemplate }), catalog)

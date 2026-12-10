@@ -248,6 +248,10 @@ describe("stepPhotoCaptures", () => {
 });
 
 describe("isCurrentStepFile", () => {
+  it("is current while the step still lists its view", () => {
+    expect(isCurrentStepFile(sixViews, "pc_3")).toBe(true);
+  });
+
   it("treats the single optional photo as history once the step lists views", () => {
     expect(isCurrentStepFile(sixViews, null)).toBe(false);
     expect(isCurrentStepFile(null, null)).toBe(true);

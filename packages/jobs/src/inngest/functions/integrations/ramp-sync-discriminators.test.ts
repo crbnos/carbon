@@ -78,6 +78,10 @@ describe("mappedReimbursementNeedsPayout", () => {
 });
 
 describe("isVerifiedRepaymentFunding", () => {
+  it("accepts ach, the only funding Ramp documents", () => {
+    expect(isVerifiedRepaymentFunding("ach")).toBe(true);
+  });
+
   it.each([undefined, null, "", "ACH", "NEW_FUNDING", "STATEMENT_CREDIT"])(
     "refuses funding %s",
     (method) => {

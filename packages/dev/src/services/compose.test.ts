@@ -161,6 +161,16 @@ describe("shared redis", () => {
     );
   });
 
+  it("tells a file from before redis and the edge runtime moved in", () => {
+    // That file is replaced even while crbn-shared runs, or they never start.
+    expect(
+      missingSharedServices("services:\n  postgres:\n    image: x\n")
+    ).toEqual(["redis", "edge-runtime"]);
+    expect(
+      missingSharedServices("services:\n  redis:\n    image: x\n")
+    ).toEqual(["edge-runtime"]);
+  });
+
   const sharedEnv = (cpus: number | null) =>
     renderSharedEnv(
       { secret: "s", anonKey: "a", serviceKey: "k" },

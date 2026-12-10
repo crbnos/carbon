@@ -96,6 +96,21 @@ describe("getMaintenanceDisplayState", () => {
     expect(state.status).toBe("ok");
   });
 
+  it("stays green while maintenance runs without stopping the machine", () => {
+    const state = getMaintenanceDisplayState(
+      [
+        dispatch({
+          status: "In Progress",
+          oeeImpact: "No Impact",
+          plannedEndTime: hoursFromNow(4)
+        })
+      ],
+      [],
+      NOW
+    );
+    expect(state.status).toBe("ok");
+  });
+
   it("reports every reason that applies", () => {
     const state = getMaintenanceDisplayState(
       [

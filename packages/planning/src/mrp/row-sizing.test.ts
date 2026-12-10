@@ -239,6 +239,21 @@ const coverage = {
 };
 
 describe("deriveChangeActions", () => {
+  it("gives no verdict on an order due after the last planning week", () => {
+    // PERIODS ends with the week of 2026-11-02. Demand beyond it is not
+    // loaded, so an order out there is not "unneeded" — it is unjudged.
+    const actions = deriveChangeActions({
+      ...coverage,
+      onHand: 0,
+      demandPeriods: [],
+      openOrders: [
+        // first day past the horizon
+        poLine("pol-far", 25, "2026-11-09")
+      ]
+    });
+    expect(actions).toEqual([]);
+  });
+
   // The floor used to take what the demand walk left, undated: an order
   // holding safety stock was dated by a later demand and offered a Defer, and
   // applying it put stock under the floor until that date.

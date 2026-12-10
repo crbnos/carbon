@@ -348,6 +348,19 @@ it("planHeldStockDraw puts a shortfall on the first bin drawn", () => {
   ).toEqual([{ storageUnitId: "A", quantity: 5 }]);
 });
 
+it("planHeldStockDraw puts a shortfall on the preferred bin", () => {
+  expect(
+    planHeldStockDraw({
+      bins: [bin("A", 2)],
+      preferredStorageUnitId: "R",
+      quantity: 5
+    })
+  ).toEqual([
+    { storageUnitId: "A", quantity: 2 },
+    { storageUnitId: "R", quantity: 3 }
+  ]);
+});
+
 it("planHeldStockDraw books no storage unit when nothing holds stock", () => {
   expect(
     planHeldStockDraw({ bins: [], preferredStorageUnitId: null, quantity: 1 })

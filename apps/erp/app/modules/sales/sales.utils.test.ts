@@ -377,11 +377,26 @@ describe("resolveJobConfiguration", () => {
     });
   });
 
+  it("flags an order line configured differently from its quote", () => {
+    expect(
+      resolveJobConfiguration({ color: "Blue" }, { color: "Red" })
+    ).toEqual({ configuration: { color: "Blue" }, reconfigured: true });
+  });
+
   it("flags an order line configured where the quote was not", () => {
     expect(resolveJobConfiguration({ color: "Blue" }, null)).toEqual({
       configuration: { color: "Blue" },
       reconfigured: true
     });
+  });
+
+  it("treats an unset parameter the same whether absent, null or blank", () => {
+    expect(
+      resolveJobConfiguration(
+        { color: "Red", finish: "", coating: null },
+        { color: "Red" }
+      ).reconfigured
+    ).toBe(false);
   });
 });
 

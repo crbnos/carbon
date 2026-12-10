@@ -128,6 +128,12 @@ describe("scaleLinesToTotal", () => {
   it("returns an empty list for no lines", () => {
     expect(scaleLinesToTotal([], 0, 2)).toEqual([]);
   });
+
+  it("rejects non-finite allocation inputs", () => {
+    expect(() =>
+      scaleLinesToTotal([{ accountId: "a", amount: Number.NaN }], 1, 2)
+    ).toThrow("Allocation inputs must be finite");
+  });
 });
 
 describe("diffChartOfAccounts", () => {

@@ -40,12 +40,19 @@ describe("isIntegrationComingSoon", () => {
 });
 
 describe("isListedUserId", () => {
+  const list = "user-a, user-b ,user-c";
+
   it("ignores quotes left around the value", () => {
     expect(isListedUserId('"user-a,user-b"', "user-a")).toBe(true);
     expect(isListedUserId('"user-a,user-b"', "user-b")).toBe(true);
     expect(isListedUserId("'user-a'", "user-a")).toBe(true);
     expect(isListedUserId('" user-a "', "user-a")).toBe(true);
     expect(isListedUserId('"user-a" , " user-b"', "user-b")).toBe(true);
+  });
+
+  it("matches whole ids only", () => {
+    expect(isListedUserId(list, "user")).toBe(false);
+    expect(isListedUserId(list, "user-a, user-b")).toBe(false);
   });
 
   it("matches nothing for an empty list or an empty id", () => {

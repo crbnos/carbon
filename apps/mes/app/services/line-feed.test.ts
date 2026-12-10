@@ -193,6 +193,27 @@ describe("buildLaneBoard", () => {
   // A combustor kit takes 2 igniters and 1 liner; the rack holds 3.
   const slot = (need: number) =>
     a3("slot", { itemId: "KIT", storageUnitId: "KIT-RACK-1", need, target: 3 });
+  const kitAt = (state: "atStation" | "complete", serial: string) =>
+    a3(state, {
+      itemId: "KIT",
+      trackedEntityId: serial,
+      storageUnitId: state === "complete" ? "KIT-RACK-1" : "A3-LINE",
+      quantity: 1
+    });
+  const incomplete = (jobId: string, missing: number) => [
+    a3("incomplete", {
+      itemId: "KIT",
+      jobId,
+      storageUnitId: "KIT-RACK-1",
+      quantity: 1
+    }),
+    a3("missing", {
+      itemId: "IGN",
+      parentKitItemId: "KIT",
+      jobId,
+      quantity: missing
+    })
+  ];
   const shelf = (ign: number, lnr = 12) => [
     a3("bin", {
       itemId: "IGN",
@@ -219,6 +240,110 @@ describe("buildLaneBoard", () => {
         ...laneRows
       ]
     })[0];
+
+  it("worked example: a fed station with an empty igniter bin is raw short, in amber", () => {
+    const shortage: LineFeedRow = {
+      kind: "shortage",
+      key: "shortage:A3:KIT",
+      workCenterId: "A3",
+      storageUnitId: "A3-LINE",
+      itemId: "KIT",
+      quantity: 2,
+      onHand: 1,
+      stockStatus: "low",
+      createdAt: null
+    };
+    const example = lane(
+      [
+        slot(3),
+        kitAt("atStation", "KIT-2"),
+        kitAt("complete", "KIT-3"),
+        ...incomplete("job_kit_1", 2),
+        ...shelf(0)
+      ],
+      station("A3", "low", [shortage])
+    );
+
+    expect(example.verdict).toBe("rawShort");
+    expect(example.shortItemIds).toEqual(["IGN"]);
+    // The kit's shortage is the kit's line, not a loose part to bring.
+    expect(example.looseRows).toEqual([]);
+    expect(example.kits[0].stationStatus).toBe("ok");
+    expect(example.raw.map((bin) => bin.kitItemIds)).toEqual([
+      ["KIT"],
+      ["KIT"]
+    ]);
+    expect(example.severity).toBe("amber");
+
+    const [kit] = example.kits;
+    expect(kit).toMatchObject({ demand: 3, covers: 1, target: 3 });
+    expect(kit.atStation.map((unit) => unit.trackedEntityId)).toEqual([
+      "KIT-2"
+    ]);
+    expect(kit.complete.map((unit) => unit.trackedEntityId)).toEqual(["KIT-3"]);
+    expect(kit.incomplete).toEqual([
+      {
+        jobId: "job_kit_1",
+        readableId: null,
+        storageUnitId: "KIT-RACK-1",
+        quantity: 1,
+        missing: [{ itemId: "IGN", quantity: 2 }],
+        covered: false
+      }
+    ]);
+    // 2 for the incomplete kit, 2 for the kit the rack is below target by.
+    expect(example.raw).toMatchObject([
+      { itemId: "IGN", storageUnitId: "WH1-B1", status: "empty", need: 4 },
+      { itemId: "LNR", status: "ok", need: 1 }
+    ]);
+  });
+
+  it("finish kit: the shelf covers what an incomplete kit is missing", () => {
+    const finish = lane([
+      slot(1),
+      kitAt("atStation", "KIT-2"),
+      kitAt("complete", "KIT-3"),
+      kitAt("complete", "KIT-4"),
+      ...incomplete("job", 2),
+      ...shelf(2)
+    ]);
+    expect(finish.verdict).toBe("finish");
+    expect(finish.work).toEqual({
+      deliver: 0,
+      finish: 1,
+      build: 0,
+      rawShort: 0
+    });
+    expect(finish.kits[0].incomplete[0].covered).toBe(true);
+    expect(finish.severity).toBe("amber");
+  });
+
+  it("build kit: the rack is below target and the shelf covers one kit", () => {
+    const build = lane([
+      slot(1),
+      kitAt("atStation", "KIT-2"),
+      kitAt("complete", "KIT-3"),
+      ...shelf(6)
+    ]);
+    expect(build.verdict).toBe("build");
+    expect(build.work.build).toBe(2);
+    expect(build.kits[0].rackGap).toBe(2);
+    expect(build.raw[0]).toMatchObject({ need: 4, status: "ok" });
+  });
+
+  it("ok: a full rack needs nothing, and a thin bin is only low", () => {
+    const ok = lane([
+      slot(1),
+      kitAt("atStation", "KIT-2"),
+      kitAt("complete", "KIT-3"),
+      kitAt("complete", "KIT-4"),
+      kitAt("complete", "KIT-5"),
+      ...shelf(1)
+    ]);
+    expect(ok.verdict).toBe("ok");
+    expect(ok.severity).toBe("green");
+    expect(ok.raw[0]).toMatchObject({ need: 0, status: "low" });
+  });
 
   const shortOf = (
     workCenterId: string,

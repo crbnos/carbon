@@ -335,6 +335,40 @@ it("attended op conflicts when the machine is booked through the horizon", () =>
   });
 });
 
+it("least-loaded available person takes over when the incumbent is absent", () => {
+  // Two people around the clock; Alex already carries 4h of bookings, Zoe 0.
+  // A fresh op should go to Zoe (least loaded), not Alex, not id-order.
+  const alex = member("emp-alex");
+  const zoe = member("emp-zoe");
+  const busy = new Map<string, ReservationInterval[]>([
+    [
+      "emp-alex",
+      [
+        {
+          startAt: utc("2026-01-05T00:00:00Z"),
+          endAt: utc("2026-01-05T04:00:00Z"),
+          readableJobId: "J000001"
+        }
+      ]
+    ]
+  ]);
+
+  const r = expectAttended(
+    allocateAttendedOperation({
+      attendedHours: 1,
+      totalHours: 1,
+      earliestStart: utc("2026-01-05T08:00:00Z"),
+      horizonEnd: HORIZON,
+      capacity: makeCapacity(),
+      members: [alex, zoe],
+      busyByEmployee: busy
+    })
+  );
+
+  expect(r.segments.length).toBe(1);
+  expect(r.segments[0]?.employeeId).toBe("emp-zoe");
+});
+
 // --- formatBlockingJobs -----------------------------------------------------
 
 function interval(

@@ -22,6 +22,10 @@ describe("pathLabel", () => {
     expect(pathLabel(paths, "p0")).toEqual({ kind: "indexed", index: 0 });
   });
 
+  it("returns indexed:1 for the first elseIf", () => {
+    expect(pathLabel(paths, "p1")).toEqual({ kind: "indexed", index: 1 });
+  });
+
   it("returns else for the else path", () => {
     expect(pathLabel(paths, "pe")).toEqual({ kind: "else" });
   });

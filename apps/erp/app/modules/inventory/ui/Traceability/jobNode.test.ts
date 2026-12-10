@@ -76,6 +76,28 @@ describe("withJobNode", () => {
     ]);
   });
 
+  it("ignores another job's activities when picking the anchor", () => {
+    const foreign = {
+      id: "pe_other",
+      type: "Weld (Labor)",
+      createdAt: "2026-01-01T00:00:00Z",
+      attributes: { Job: "job_2" }
+    } as unknown as LineagePayload["activities"][number];
+
+    const result = withJobNode(
+      payload({
+        entities: [seed("e1")],
+        activities: [foreign, productionEvent("pe1", "Manufacturing")]
+      }),
+      JOB,
+      "JOB-0001"
+    );
+
+    expect(result.outputs).toEqual([
+      { trackedActivityId: "pe1", trackedEntityId: "e1", quantity: 1 }
+    ]);
+  });
+
   it("keeps every production event — operations are never collapsed", () => {
     const result = withJobNode(
       payload({

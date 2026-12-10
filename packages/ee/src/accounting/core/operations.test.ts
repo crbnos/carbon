@@ -80,6 +80,23 @@ describe("shouldSkipForCooldown", () => {
     }
   });
 
+  it("does not skip once the cooldown has elapsed", () => {
+    expect(
+      shouldSkipForCooldown({
+        trigger: "event",
+        completedAt: completedAgo(SYNC_OPERATION_COOLDOWN_MS),
+        now
+      })
+    ).toBe(false);
+    expect(
+      shouldSkipForCooldown({
+        trigger: "webhook",
+        completedAt: completedAgo(SYNC_OPERATION_COOLDOWN_MS + 1_000),
+        now
+      })
+    ).toBe(false);
+  });
+
   it("never skips backfill/manual/posting/retry triggers", () => {
     for (const trigger of [
       "backfill",

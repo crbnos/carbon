@@ -9,6 +9,7 @@ import { entityValue, listValue, primitiveValue } from "./values";
 
 const num = (value: number) => primitiveValue("number", value);
 const str = (value: string) => primitiveValue("string", value);
+const date = (value: string) => primitiveValue("date", value);
 const nothing = primitiveValue("null", null);
 
 const literal = (of: "number" | "string", value: unknown) =>
@@ -21,6 +22,23 @@ describe("compare", () => {
     expect(compare(num(9), "lt", num(10))).toBe(true);
     expect(compare(num(9), "eq", num(10))).toBe(false);
     expect(compare(num(9), "neq", num(10))).toBe(true);
+  });
+
+  it("orders dates by instant, whatever the offset says", () => {
+    expect(
+      compare(
+        date("2026-07-30T12:00:00.000Z"),
+        "lt",
+        date("2026-08-01T00:00:00Z")
+      )
+    ).toBe(true);
+    expect(
+      compare(
+        date("2026-07-30T12:00:00.000Z"),
+        "eq",
+        date("2026-07-30T07:00:00-05:00")
+      )
+    ).toBe(true);
   });
 
   it("matches text without case but compares it with case", () => {

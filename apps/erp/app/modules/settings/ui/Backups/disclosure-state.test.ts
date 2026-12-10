@@ -39,6 +39,12 @@ describe("disclosureState", () => {
     });
   });
 
+  it("a default-only finding is information, not a gate", () => {
+    const state = disclosureState(backup([finding("defaulted")]), "");
+    expect(state.discards).toBe(false);
+    expect(state.canConfirm).toBe(true);
+  });
+
   it("a discarded finding requires the typed word", () => {
     const b = backup([finding("discarded")]);
     expect(disclosureState(b, "").canConfirm).toBe(false);

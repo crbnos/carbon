@@ -158,6 +158,18 @@ describe("selectExportColumns", () => {
     ).toEqual(["type", "itemName"]);
   });
 
+  it("appends an export-only column a stale saved view's order omits", () => {
+    expect(
+      selectExportColumns({
+        columnAccessors,
+        // saved before itemName existed
+        columnOrder: ["type"],
+        columnVisibility: {},
+        exportOnlyColumns: ["itemName"]
+      })
+    ).toEqual(["type", "itemName"]);
+  });
+
   it("keeps export-only columns despite being hidden, drops hidden normal ones", () => {
     expect(
       selectExportColumns({

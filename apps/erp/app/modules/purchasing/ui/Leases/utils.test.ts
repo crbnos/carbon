@@ -236,6 +236,13 @@ describe("canCancelLease", () => {
     expect(canCancelLease(args)).toBe(true);
   });
 
+  it("refuses once an asset has ended or an event exists", () => {
+    expect(
+      canCancelLease({ ...args, lines: [{ ...line, status: "Terminated" }] })
+    ).toBe(false);
+    expect(canCancelLease({ ...args, events: [{ id: "evt_1" }] })).toBe(false);
+  });
+
   it("refuses once a payment is invoiced or a lease run has posted", () => {
     expect(
       canCancelLease({

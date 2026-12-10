@@ -162,6 +162,74 @@ describe("tieDrawings", () => {
     expect(result.ties).toEqual([]);
     expect(result.skipped).toHaveLength(1);
   });
+
+  it("ties a drawing only to rows at its own workspace or version", () => {
+    const atVersion = target({
+      id: "brk-v1",
+      wvm: "v",
+      wvmId: "v1",
+      partId: "JHD"
+    });
+    const result = tieDrawings(
+      [
+        drawing({ references: [{ elementId: "ps", partId: "JHD" }] }),
+        drawing({
+          wvm: "v",
+          wvmId: "v1",
+          references: [{ elementId: "ps", partId: "JHD" }]
+        })
+      ],
+      [bracket, atVersion]
+    );
+    expect(tiedIds(result)).toEqual([["brk-010"], ["brk-v1"]]);
+  });
+
+  it("ties a reference into another document only to that document's row at the version it shows", () => {
+    const linked = (wvmId: string) =>
+      target({
+        id: `nut-${wvmId}`,
+        documentId: "lib",
+        wvm: "v",
+        wvmId,
+        elementId: "nuts",
+        partId: "JAD"
+      });
+    const result = tieDrawings(
+      [
+        drawing({
+          references: [
+            {
+              documentId: "lib",
+              versionId: "lib-v2",
+              elementId: "nuts",
+              partId: "JAD"
+            }
+          ]
+        })
+      ],
+      [linked("lib-v2"), linked("lib-v3")]
+    );
+    expect(tiedIds(result)).toEqual([["nut-lib-v2"]]);
+  });
+
+  it("matches a configured part only at the configuration the drawing names", () => {
+    const blue = target({
+      id: "brk-blue",
+      partId: "JHD",
+      configuration: "Color=Blue"
+    });
+    const result = tieDrawings(
+      [
+        drawing({
+          references: [
+            { elementId: "ps", partId: "JHD", configuration: "Color=Blue" }
+          ]
+        })
+      ],
+      [bracket, blue]
+    );
+    expect(tiedIds(result)).toEqual([["brk-blue"]]);
+  });
 });
 
 describe("bomAssemblySources", () => {

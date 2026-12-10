@@ -53,6 +53,29 @@ describe("applyDocumentEdit", () => {
     expect(printed.settings.text).toEqual({ title: "Purchase Order (copy)" });
   });
 
+  it("follows what the template hides later, keeping the document's own", () => {
+    const base = companyTemplate();
+    const edit = diffDocumentEdit("purchaseOrder", base, {
+      ...base,
+      blocks: base.blocks.map((b) =>
+        b.id === "parties"
+          ? { ...b, hidden: ["supplierEori", "supplierVat"] }
+          : b
+      )
+    });
+    const later = {
+      ...base,
+      blocks: base.blocks.map((b) =>
+        b.id === "parties" ? { ...b, hidden: ["supplierEori", "date"] } : b
+      )
+    };
+    expect(block(applyDocumentEdit(later, edit), "parties")?.hidden).toEqual([
+      "supplierEori",
+      "date",
+      "supplierVat"
+    ]);
+  });
+
   it("returns the template unchanged without an edit", () => {
     const template = companyTemplate();
     expect(applyDocumentEdit(template, null)).toBe(template);
@@ -101,6 +124,31 @@ describe("a document's own layout", () => {
     ids(applyDocumentEdit(template, { blocks: {}, settings }).blocks);
 
   // An order saved before the template gained a block must not drop that block.
+  it("puts a block the template gained later after its template neighbour", () => {
+    const printed = printedIds({
+      order: [
+        "watermark",
+        "header",
+        "parties",
+        "lineItems",
+        "summary",
+        "notes",
+        "approval"
+      ]
+    });
+    expect(printed[printed.indexOf("summary") + 1]).toBe("terms");
+    expect(printed).toEqual([
+      "header",
+      "watermark",
+      "parties",
+      "lineItems",
+      "summary",
+      "terms",
+      "notes",
+      "approval"
+    ]);
+  });
+
   it("keeps the Summary after the Line Items whatever the order", () => {
     const order = [
       ...templateIds.filter((id) => id !== "lineItems"),
@@ -192,6 +240,28 @@ describe("diffDocumentEdit", () => {
       },
       settings: {}
     });
+  });
+
+  it("prints what the editor showed once applied to the template", () => {
+    const base = companyTemplate();
+    const edited = {
+      ...base,
+      blocks: base.blocks.map((b) =>
+        b.id === "parties"
+          ? { ...b, text: { supplier: "Seller" }, hidden: [] }
+          : b
+      ),
+      settings: { ...base.settings, text: { title: "Order" } }
+    };
+    const printed = applyDocumentEdit(
+      base,
+      diffDocumentEdit("purchaseOrder", base, edited)
+    );
+    expect(block(printed, "parties")).toMatchObject({
+      text: { supplier: "Seller" },
+      hidden: []
+    });
+    expect(printed.settings.text).toEqual({ title: "Order" });
   });
 
   it("keeps the header parts the draft sets", () => {
@@ -525,5 +595,23 @@ describe("a custom block's own content on one document", () => {
         label: "Project"
       }
     ]);
+  });
+
+  it("reports an unknown variable in an edited row, not the template's", () => {
+    const templateRow = { label: "Broken", value: "{gone.y}" };
+    const withBadRow = editBlocks({
+      kv: { rows: [{ label: "Carrier", value: "Ground" }, templateRow] }
+    });
+    const edit = {
+      blocks: {
+        kv: { rows: [{ label: "Carrier", value: "{gone.x}" }, templateRow] }
+      },
+      settings: {}
+    };
+    expect(
+      validateDocumentEdit("purchaseOrder", withBadRow, edit).map(
+        (p) => p.field
+      )
+    ).toEqual(["rows.0.value"]);
   });
 });

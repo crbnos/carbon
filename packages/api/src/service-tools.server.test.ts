@@ -57,6 +57,18 @@ describe("payload", () => {
       updatedBy: "user-1"
     });
   });
+
+  it("overwrites an identity key a caller put one level down or in a row", () => {
+    const value = payload(ctx, {
+      line: { companyId: "other", qty: 1 },
+      rows: [{ companyId: "other", createdBy: "mallory" }]
+    }).build();
+    expect(value).toEqual({
+      companyId: "company-1",
+      line: { companyId: "company-1", qty: 1 },
+      rows: [{ companyId: "company-1", createdBy: "user-1" }]
+    });
+  });
 });
 
 describe("unwrap and paged", () => {

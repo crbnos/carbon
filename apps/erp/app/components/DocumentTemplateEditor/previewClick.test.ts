@@ -464,3 +464,46 @@ describe("findFooterText", () => {
     expect(findFooterText("Acme is registered in Delaware", footer)).toBeNull();
   });
 });
+
+describe("a block's own settings", () => {
+  const scopeOf = (
+    type: "trackingLabel" | "purchaseOrder",
+    blocks: DocumentBlock[],
+    lines: PageRun[][],
+    lineIndex: number,
+    run = 0
+  ) =>
+    findPrintedText(
+      lines,
+      { line: lineIndex, run },
+      printedTexts(type, blocks, {})
+    )?.scope;
+
+  it("selects a rich text block from a line of its text", () => {
+    const blocks: DocumentBlock[] = [
+      { id: "terms", type: "terms", visible: true },
+      {
+        id: "note",
+        type: "richText",
+        visible: true,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "text", text: "Ship by air only." }]
+            }
+          ]
+        }
+      }
+    ];
+    expect(
+      scopeOf(
+        "purchaseOrder",
+        blocks,
+        [line("TERMS & CONDITIONS"), line("Ship by air only.")],
+        1
+      )
+    ).toBe("note");
+  });
+});

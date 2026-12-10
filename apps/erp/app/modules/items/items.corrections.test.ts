@@ -50,6 +50,15 @@ describe("methodCorrectionValidator", () => {
 });
 
 describe("methodCorrectionTriggerValidator", () => {
+  it("maps a list value", () => {
+    const result = methodCorrectionTriggerValidator.safeParse({
+      methodOperationStepId: "step_1",
+      methodCorrectionId: "mcor_1",
+      listValue: "Too loose"
+    });
+    expect(result.success).toBe(true);
+  });
+
   it("needs exactly one of a list value and a measurement condition", () => {
     expect(
       methodCorrectionTriggerValidator.safeParse({

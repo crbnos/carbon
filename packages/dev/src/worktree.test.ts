@@ -66,6 +66,10 @@ describe("sameWorktreePath", () => {
   it("treats a symlink and its real path as the same worktree", () => {
     expect(sameWorktreePath(real, link)).toBe(true);
   });
+
+  it("distinguishes unrelated paths", () => {
+    expect(sameWorktreePath(real, tmpdir())).toBe(false);
+  });
 });
 
 describe("worktreeDatabaseName", () => {

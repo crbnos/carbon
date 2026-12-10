@@ -157,6 +157,31 @@ describe("computePoolRates", () => {
     expect(ga.ytdRate).toEqual(0.33333);
   });
 
+  it("A Value Added base takes Overhead burden but not Material Handling burden", () => {
+    const results = computePoolRates({
+      pools: [
+        pool("mh", 1, "Material Handling", "Direct Material Dollars"),
+        pool("overhead", 2, "Overhead", "Direct Labor Dollars"),
+        pool("ga", 3, "G&A", "Value Added")
+      ],
+      mappings: [
+        mapping("mh", "5500", "Cost"),
+        mapping("overhead", "6200", "Cost"),
+        mapping("ga", "7000", "Cost")
+      ],
+      glCells: [gl("5500", 8_000), gl("6200", 6_000), gl("7000", 10_000)],
+      elements: elementsOf([
+        project("Direct", "Labor", 60_000),
+        project("Direct", "Material", 40_000)
+      ]),
+      absorbedOverhead: 0
+    });
+    expect(byPool(results, "mh").ytdRate).toEqual(0.2);
+    expect(byPool(results, "overhead").ytdRate).toEqual(0.1);
+    // 60,000 labor + 6,000 overhead burden; no material, no handling burden
+    expect(byPool(results, "ga").baseAmount).toEqual(66_000);
+  });
+
   it("IR&D labor is in the Fringe base, outside the G&A base, and its fringe goes into G&A cost", () => {
     const results = computePoolRates({
       pools: [FRINGE, pool("ga", 2, "G&A", "Total Cost Input")],

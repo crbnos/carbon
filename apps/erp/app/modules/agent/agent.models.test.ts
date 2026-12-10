@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { chatRequest } from "./agent.models";
+import { chatRequest, MAX_MESSAGE_CHARS } from "./agent.models";
 
 describe("chatRequest", () => {
   it("accepts a new question and defaults the trigger", () => {
@@ -25,5 +25,18 @@ describe("chatRequest", () => {
         trigger: "regenerate-message"
       }).success
     ).toBe(true);
+  });
+
+  it("refuses a new question with no text, or one over the cap", () => {
+    expect(chatRequest.safeParse({ threadId: "agt_1" }).success).toBe(false);
+    expect(
+      chatRequest.safeParse({ threadId: "agt_1", text: "   " }).success
+    ).toBe(false);
+    expect(
+      chatRequest.safeParse({
+        threadId: "agt_1",
+        text: "x".repeat(MAX_MESSAGE_CHARS + 1)
+      }).success
+    ).toBe(false);
   });
 });

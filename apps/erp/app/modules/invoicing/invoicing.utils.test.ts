@@ -525,6 +525,18 @@ describe("resolveMemoTaxAmounts", () => {
     ).toEqual({ netAmount: 200, taxAmount: 10, amount: 210 });
   });
 
+  it("takes the new code's rate when the code changes", () => {
+    expect(
+      resolveMemoTaxAmounts({
+        ...base,
+        stored: overridden,
+        netAmount: 100,
+        taxCodeId: "tax_2",
+        codeRate: 0.1
+      })
+    ).toEqual({ netAmount: 100, taxAmount: 10, amount: 110 });
+  });
+
   // (c) An update that sends only a gross would drop the stored tax.
   it.each([
     ["tax", codeless],

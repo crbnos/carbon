@@ -67,6 +67,21 @@ describe("submit shortcut registry", () => {
 });
 
 describe("one shortcut owner per form", () => {
+  it("only the first-mounted active Submit of a form owns it", () => {
+    const first = Symbol("first");
+    const second = Symbol("second");
+    const form = {} as HTMLFormElement;
+    registerSubmitShortcut(first, form);
+    registerSubmitShortcut(second, form);
+    try {
+      expect(isSubmitShortcutOwner(first, form)).toBe(true);
+      expect(isSubmitShortcutOwner(second, form)).toBe(false);
+    } finally {
+      unregisterSubmitShortcut(first);
+      unregisterSubmitShortcut(second);
+    }
+  });
+
   it("ownership passes to the next Submit when the owner unmounts", () => {
     const first = Symbol("first");
     const second = Symbol("second");

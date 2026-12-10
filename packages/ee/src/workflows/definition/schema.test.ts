@@ -3,12 +3,27 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { nodeSchema } from "./schema";
 import { itemRefSchema, scheduleSchema, valueTypeSchema } from "./types";
 
 describe("nodeSchema", () => {
   // The data node was widened in place rather than renamed, so a filter node saved
   // before `operation` existed must still parse AND behave identically — that is
   // what lets this ship with no format bump and no migration.
+  it("refuses a chain whose cards share an id, or have none", () => {
+    const filter = (operations: unknown[]) =>
+      nodeSchema.safeParse({
+        id: "n4",
+        name: "filter_0",
+        type: "filter",
+        position: { x: 0, y: 0 },
+        data: { combinator: "and", clauses: [], operations }
+      }).success;
+    expect(filter([{ id: "card-0" }, { id: "card-0" }])).toBe(false);
+    expect(filter([{ id: "" }])).toBe(false);
+    expect(filter([{ id: "card-0" }, { id: "card-1" }])).toBe(true);
+  });
+
   it("reads an item ref with and without a card scope", () => {
     expect(
       itemRefSchema.parse({ kind: "item", path: [] }).card

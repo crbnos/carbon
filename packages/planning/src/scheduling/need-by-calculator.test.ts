@@ -241,6 +241,42 @@ it("calendarAdapters: hours per day from window minutes per weekday", () => {
   expect(calendarHoursPerDay(null)).toBe(8); // location fallback
 });
 
+it("calendarAdapters: workingDayTest covers open dates, weekends and closed days fail", () => {
+  const windowsByWorkCenter = new Map([
+    // Mon-Thu only: Fridays are zero-hour days for this center
+    [
+      "wc-nofri",
+      expandCalendar(
+        weekdayShifts("08:00", "16:00", [1, 2, 3, 4]),
+        RANGE_START,
+        RANGE_END
+      )
+    ]
+  ]);
+  const locationWindows = expandCalendar(
+    weekdayShifts("08:00", "16:00", [1, 2, 3, 4, 5]),
+    RANGE_START,
+    RANGE_END
+  );
+  const { calendarHoursPerDay, workingDayTest } = calendarAdapters(
+    {
+      workCenterCalendars: windowsByWorkCenter,
+      locationDefaultWindows: locationWindows
+    },
+    "UTC"
+  );
+
+  expect(workingDayTest("wc-nofri", "2026-01-08")).toBe(true); // Thursday
+  expect(workingDayTest("wc-nofri", "2026-01-09")).toBe(false); // Friday: closed
+  expect(workingDayTest("wc-nofri", "2026-01-10")).toBe(false); // Saturday
+  expect(calendarHoursPerDay("wc-nofri")).toBe(8); // Mon-Thu average
+
+  expect(workingDayTest(null, "2026-01-09")).toBe(true); // location works Fridays
+  expect(workingDayTest(null, "2026-01-11")).toBe(false); // Sunday
+  // Unknown work center id falls back to the location calendar.
+  expect(workingDayTest("unknown-wc", "2026-01-09")).toBe(true);
+});
+
 // A maintenance dispatch takes the machine offline with no end time, at once or
 // from 09:00 on the first day: down until further notice.
 it.each([RANGE_START, utc("2026-01-05T09:00:00Z")])(

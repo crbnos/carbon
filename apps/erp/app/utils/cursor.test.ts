@@ -7,12 +7,24 @@ import {
   buildKeysetFilter,
   decodeCursor,
   decodeOffsetToken,
+  encodeCursor,
   encodeOffsetToken,
   readSortValue,
   toPage
 } from "./cursor";
 
 describe("encodeCursor / decodeCursor", () => {
+  it("round-trips a cursor, including non-ASCII text and arrays", () => {
+    const cursor = {
+      values: ['Müller, (GmbH) "quoted"', 12.5, true, null, ["a", "b"]],
+      id: "so_123",
+      keys: ["name:asc", "total:desc", "paid:asc", "dueDate:asc", "tags:asc"]
+    };
+    const token = encodeCursor(cursor);
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeCursor(token)).toEqual(cursor);
+  });
+
   it("returns null for garbage", () => {
     expect(decodeCursor("not a cursor!!")).toBeNull();
     expect(decodeCursor("e30")).toBeNull(); // "{}"

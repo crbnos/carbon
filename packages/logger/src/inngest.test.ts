@@ -32,6 +32,14 @@ describe("createInngestLogger", () => {
     expect(record?.level).toBe("warning");
   });
 
+  it("fills a template from its properties, as getLogger does", () => {
+    createInngestLogger().error("Run {runId} failed", { runId: "r1" });
+    const record = recorder.records[0];
+    expect(record?.rawMessage).toBe("Run {runId} failed");
+    expect(record?.message.join("")).toBe("Run r1 failed");
+    expect(record?.properties).toEqual({ runId: "r1" });
+  });
+
   it("keeps a lone Error under error, under one fixed message", () => {
     const boom = new Error("boom");
     createInngestLogger().error(boom);

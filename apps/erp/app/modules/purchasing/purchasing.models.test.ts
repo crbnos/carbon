@@ -689,6 +689,12 @@ describe("isPurchaseOrderMissingPromisedDate", () => {
     promisedDate
   });
 
+  it("finds a line with no date on an order with no date", () => {
+    expect(
+      isPurchaseOrderMissingPromisedDate([line("2026-12-01"), line(null)], null)
+    ).toBe(true);
+  });
+
   it("skips Comment lines", () => {
     expect(
       isPurchaseOrderMissingPromisedDate(

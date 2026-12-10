@@ -528,6 +528,28 @@ describe("applyCount", () => {
     expect(applyCount({ ...review, excluded: new Set(["PAD-005"]) })).toBe(1);
   });
 
+  it("counts the root when its own model would export", () => {
+    const plan = settledReview().plan;
+    const { modelCurrent: _current, ...root } = plan.root;
+    expect(applyCount(assemblyReview({ ...plan, root }))).toBe(1);
+  });
+
+  it("counts a reviewer's edit only when it differs from the item", () => {
+    const review = settledReview();
+    expect(
+      applyCount({
+        ...review,
+        edits: { "HDW-010": { replenishmentSystem: "Buy" } }
+      })
+    ).toBe(0);
+    expect(
+      applyCount({
+        ...review,
+        edits: { "HDW-010": { replenishmentSystem: "Make" } }
+      })
+    ).toBe(1);
+  });
+
   it("leaves out a drawing with no model to attach to", () => {
     const plan = releasePlan();
     const items = plan.items.map((item) =>

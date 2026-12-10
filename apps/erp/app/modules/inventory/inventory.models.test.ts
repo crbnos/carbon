@@ -285,6 +285,18 @@ describe("planSerialBoxWrite", () => {
 });
 
 describe("reconcileReceiptLineSerials", () => {
+  it("reports an index with no serial as missing", () => {
+    expect(
+      reconcileReceiptLineSerials(
+        [
+          { id: "a", index: 0, hasSerial: true },
+          { id: "c", index: 2, hasSerial: true }
+        ],
+        3
+      ).missingIndexes
+    ).toEqual([1]);
+  });
+
   it("marks the boxes beyond the received quantity as surplus", () => {
     expect(
       reconcileReceiptLineSerials(

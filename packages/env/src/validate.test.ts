@@ -57,4 +57,19 @@ describe("validateEnv", () => {
     expect(text).not.toContain("hunter2");
     expect(text).not.toContain("sk_live_abc");
   });
+
+  it("only warns about what did not stop startup before", () => {
+    const report = validateEnv({
+      ...base,
+      SUPABASE_URL: "",
+      NODE_ENV: "production"
+    });
+    expect(report.fatal).toBe(false);
+    expect(report.problems.map((p) => p.name)).toEqual([
+      "ERP_URL",
+      "MES_URL",
+      "SUPABASE_URL",
+      "SMTP_FROM"
+    ]);
+  });
 });

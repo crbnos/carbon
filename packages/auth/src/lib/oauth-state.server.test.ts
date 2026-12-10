@@ -162,4 +162,20 @@ describe("OAuth state found by value", () => {
 
   // The account name rides the cookie into the saved connection, so a state
   // issued for one account must never serve a connect for another.
+  it("issues a new state for another account instead of reusing one", async () => {
+    const first = await issueOAuthState(piece);
+    const second = await issueOAuthState(
+      { ...piece, name: "Sales calendar", connectionId: undefined },
+      requestWithCookie(cookieHeader(first.cookie))
+    );
+
+    expect(second.state).not.toBe(first.state);
+    const consumed = await consumeOAuthStateByValue(
+      requestWithCookie(cookieHeader(second.cookie)),
+      second.state,
+      owner
+    );
+    expect(consumed.payload?.name).toBe("Sales calendar");
+    expect(consumed.payload?.connectionId).toBeUndefined();
+  });
 });

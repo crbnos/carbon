@@ -122,6 +122,16 @@ describe("memoValidator", () => {
     ).toBe(direction);
   });
 
+  it.each([{}, { customerId: "cust_1", supplierId: "sup_1" }])(
+    "requires exactly one party, refusing %o",
+    (parties) => {
+      expect(
+        memoValidator.safeParse({ ...base, direction: "Credit", ...parties })
+          .success
+      ).toBe(false);
+    }
+  );
+
   it("requires a direction rather than defaulting one", () => {
     expect(
       memoValidator.safeParse({ ...base, customerId: "cust_1" }).success
@@ -145,6 +155,28 @@ describe("memoValidator", () => {
       });
       expect(result.data.amount).toBeUndefined();
     }
+  });
+
+  it("refuses a memo with neither a net nor a gross amount", () => {
+    const { amount: _gross, ...withoutGross } = base;
+    expect(
+      memoValidator.safeParse({
+        ...withoutGross,
+        direction: "Credit",
+        customerId: "cust_1"
+      }).success
+    ).toBe(false);
+  });
+
+  it("refuses a tax code on a gross amount, which would need tax worked out backwards", () => {
+    expect(
+      memoValidator.safeParse({
+        ...base,
+        direction: "Credit",
+        customerId: "cust_1",
+        taxCodeId: "txc_1"
+      }).success
+    ).toBe(false);
   });
 });
 

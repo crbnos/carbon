@@ -11,10 +11,20 @@ import { computeDiff } from "./diff";
 // null → "). Real transitions in or out of a value must keep logging.
 
 describe("computeDiff — empty↔empty transitions are suppressed", () => {
+  it("skips null → {} (customFields on first save)", () => {
+    expect(
+      computeDiff({ customFields: null }, { customFields: {} })
+    ).toBeNull();
+  });
+
   it('skips null → "" (untouched text input on first save)', () => {
     expect(
       computeDiff({ trackingNumber: null }, { trackingNumber: "" })
     ).toBeNull();
+  });
+
+  it("skips null → [] (array columns like tags)", () => {
+    expect(computeDiff({ tags: null }, { tags: [] })).toBeNull();
   });
 });
 

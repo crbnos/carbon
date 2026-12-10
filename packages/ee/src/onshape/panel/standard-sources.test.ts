@@ -297,6 +297,16 @@ describe("identityValue", () => {
       )
     ).toBe("P");
   });
+
+  it("reads an override and never falls back from it", () => {
+    const sources = standardSources([
+      entry({ target: { kind: "identity", field: "partNumber" } })
+    ]);
+    expect(identityValue(metadata, "partNumber", sources)).toBe("E-1");
+    expect(
+      identityValue(metadata.slice(0, 2), "partNumber", sources)
+    ).toBeNull();
+  });
 });
 
 describe("standardSources", () => {

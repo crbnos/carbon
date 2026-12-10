@@ -683,6 +683,16 @@ describe("mapsPartProperties", () => {
     mode: "create"
   });
 
+  it("is false for an empty map and for standard sources alone", () => {
+    expect(mapsPartProperties([])).toBe(false);
+    expect(
+      mapsPartProperties([
+        entry({ kind: "bomLine", field: "quantity" }),
+        entry({ kind: "identity", field: "partNumber" })
+      ])
+    ).toBe(false);
+  });
+
   it("is true when a custom field or item field is mapped", () => {
     expect(
       mapsPartProperties([entry({ kind: "customField", fieldId: "cf_1" })])

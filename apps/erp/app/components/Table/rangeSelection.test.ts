@@ -32,6 +32,10 @@ describe("clickSelects", () => {
   };
 
   // A partly selected parent shows as checked, so its checkbox reports "uncheck".
+  it("deselects a parent whose children are all selected", () => {
+    expect(clickSelects(["a", "b"], selectedOf("a", "b"))).toBe(false);
+  });
+
   it("selects a parent with nothing selected", () => {
     expect(clickSelects(["a", "b"], selectedOf())).toBe(true);
   });

@@ -211,6 +211,10 @@ describe("selectReportCompanyIds", () => {
     expect(selectReportCompanyIds(param, group, "parent")).toEqual(expected);
   });
 
+  it("refuses a company outside the group", () => {
+    expect(selectReportCompanyIds("unrelated", group, "parent")).toBeNull();
+  });
+
   it("refuses all when the group has no companies", () => {
     expect(selectReportCompanyIds("all", [], "parent")).toBeNull();
   });

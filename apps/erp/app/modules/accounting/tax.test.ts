@@ -12,7 +12,8 @@ import { z } from "zod";
 import {
   overlappingComponentIndex,
   taxCodeFields,
-  taxCodeValidator
+  taxCodeValidator,
+  taxRegistrationInput
 } from "./accounting.models";
 import {
   applyLineTaxDecision,
@@ -178,6 +179,22 @@ describe("tax code validation", () => {
         { ...vat(), taxAuthorityId: "auth-2" }
       ])
     ).toBe(-1);
+  });
+
+  it("refuses an expiry before the effective date, on the server and the form", () => {
+    const components = [vat("2027-01-02", "2027-01-01")];
+    expect(serverInput.safeParse(code(components)).success).toBe(false);
+    expect(taxCodeValidator.safeParse(formCode(components)).success).toBe(
+      false
+    );
+    expect(
+      taxRegistrationInput.safeParse({
+        countryCode: "GB",
+        registrationNumber: "GB1",
+        effectiveDate: "2027-01-02",
+        endDate: "2027-01-01"
+      }).success
+    ).toBe(false);
   });
 });
 

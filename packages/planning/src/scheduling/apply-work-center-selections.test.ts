@@ -121,6 +121,19 @@ function appliedWorkCenter(
   ).get("op-1")?.workCenterId;
 }
 
+it("a placeholder keeps its stored work center; its fallback is only where it would run", () => {
+  expect(
+    appliedWorkCenter(
+      { workCenterId: "wc-clean-room", status: "Ready" },
+      {
+        workCenterId: "wc-potting",
+        priority: 0,
+        conflict: "No qualified operator available"
+      }
+    )
+  ).toBe("wc-clean-room");
+});
+
 it("an op with no work center takes the selected one, placed or not", () => {
   expect(
     appliedWorkCenter(

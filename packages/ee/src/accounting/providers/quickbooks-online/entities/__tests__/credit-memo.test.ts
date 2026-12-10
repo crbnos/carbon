@@ -486,6 +486,35 @@ describe("qboMemoApplicationAmount (document currency, never base)", () => {
   });
 });
 
+describe("the cross-currency application guard (parity with Xero)", () => {
+  const crossCurrency = settlement({
+    sourceExchangeRate: 0.92,
+    targetExchangeRate: 0.88
+  });
+
+  it("skips a customer credit memo whose application crosses currencies", () => {
+    const reason = qboCreditMemoSkipReason(
+      memo({ settlements: [crossCurrency] })
+    );
+    expect(reason).toContain("cross-currency");
+    expect(reason).toContain("st_1");
+  });
+
+  it("allows a same-rate foreign application", () => {
+    expect(
+      qboCreditMemoSkipReason(
+        memo({
+          currencyCode: "EUR",
+          exchangeRate: 0.92,
+          settlements: [
+            settlement({ sourceExchangeRate: 0.92, targetExchangeRate: 0.92 })
+          ]
+        })
+      )
+    ).toBeNull();
+  });
+});
+
 describe("QboCreditMemoSyncer.applySettlements", () => {
   it("sends the DOCUMENT-currency principal for a foreign memo, not the base amount", async () => {
     // EUR 100.00 at 0.92 EUR per USD of base: appliedAmount is 108.70 base.

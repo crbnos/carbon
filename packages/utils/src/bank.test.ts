@@ -22,6 +22,11 @@ describe("isValidIban", () => {
     expect(isValidIban("gb82 west 1234 5698 7654 32")).toBe(true);
   });
 
+  it("rejects a value whose check digits are wrong", () => {
+    // Same as the valid GB example with one digit changed.
+    expect(isValidIban("GB82WEST12345698765433")).toBe(false);
+  });
+
   it("rejects structurally invalid values", () => {
     expect(isValidIban("")).toBe(false);
     expect(isValidIban("GB82")).toBe(false);

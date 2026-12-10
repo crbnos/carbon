@@ -104,3 +104,14 @@ describe("part mentions", () => {
     expect(linkPartMentions(doc, new Map([["RW-010", RW]]))).toEqual(doc);
   });
 });
+
+describe("TiptapText reads stored values", () => {
+  const doc = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }]
+  };
+
+  it("passes a document through", () => {
+    expect(TiptapText(doc).toDocument()).toBe(doc);
+  });
+});

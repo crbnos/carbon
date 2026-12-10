@@ -195,6 +195,11 @@ describe("depreciationRunLinesMatch", () => {
 });
 
 describe("isFutureRunPeriod", () => {
+  it("allows the current month and earlier ones", () => {
+    expect(isFutureRunPeriod("2026-10-31", "2026-10-04")).toBe(false);
+    expect(isFutureRunPeriod("2026-09-30", "2026-10-04")).toBe(false);
+  });
+
   it("refuses a month that has not started", () => {
     expect(isFutureRunPeriod("2026-11-30", "2026-10-04")).toBe(true);
   });

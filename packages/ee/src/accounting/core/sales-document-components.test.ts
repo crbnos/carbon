@@ -10,6 +10,7 @@ import {
   buildSalesDocumentComponents,
   hasSalesRevenueComponent,
   hasServiceRevenueComponent,
+  isRevenueComponent,
   isServiceRevenueComponent
 } from "./sales-document-components";
 import {
@@ -717,6 +718,11 @@ describe("fixed-asset disposal components", () => {
     totalTax: 0,
     totalAmount: 0,
     balance: 0
+  });
+
+  it("does not count a disposal as revenue", () => {
+    expect(isRevenueComponent(assetComponent)).toBe(false);
+    expect(isRevenueComponent(partComponent)).toBe(true);
   });
 
   it("refuses a document carrying a disposal, naming the line", () => {

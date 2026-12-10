@@ -637,6 +637,15 @@ describe("QuickBooks US tax groups", () => {
 });
 
 describe("qboNonTaxableCode", () => {
+  it("prefers a code QuickBooks marks non-taxable with no rate", () => {
+    const remote = gbCatalog();
+    remote.taxCodes = [
+      ...remote.taxCodes,
+      { Id: "OOS", Name: "Outside scope", Active: true, Taxable: false }
+    ];
+    expect(qboNonTaxableCode(remote, "purchase", "doc").Id).toBe("OOS");
+  });
+
   it("refuses rather than choose between two candidates", () => {
     const remote = gbCatalog();
     remote.taxCodes = [

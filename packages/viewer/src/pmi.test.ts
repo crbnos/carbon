@@ -13,7 +13,8 @@ import {
   parsePmiDocument,
   pmiInspectionCharacteristics,
   pmiItemBounds,
-  pmiViewBounds
+  pmiViewBounds,
+  visibleItemIds
 } from "./pmi";
 
 function item(overrides: Partial<PmiItem> & Pick<PmiItem, "id" | "kind">) {
@@ -172,6 +173,36 @@ describe("groupPmiItems", () => {
       "Notes"
     ]);
     expect(groups[2]?.items.map((i) => i.id)).toEqual(["n1", "n2"]);
+  });
+});
+
+describe("visibleItemIds", () => {
+  const pmi = doc({
+    items: [dimension({}), tolerance({}), item({ id: "a1", kind: "datum" })],
+    views: [
+      {
+        id: "v1",
+        name: "Front",
+        direction: [0, 1, 0],
+        up: [0, 0, 1],
+        projection: null,
+        itemIds: ["t1", "a1"]
+      },
+      {
+        id: "v2",
+        name: "Camera only",
+        direction: [1, 0, 0],
+        up: [0, 0, 1],
+        projection: null,
+        itemIds: []
+      }
+    ]
+  });
+
+  it("shows every item for no view, an unknown view or an empty view", () => {
+    expect([...visibleItemIds(pmi, null)]).toEqual(["d1", "t1", "a1"]);
+    expect([...visibleItemIds(pmi, "nope")]).toEqual(["d1", "t1", "a1"]);
+    expect([...visibleItemIds(pmi, "v2")]).toEqual(["d1", "t1", "a1"]);
   });
 });
 

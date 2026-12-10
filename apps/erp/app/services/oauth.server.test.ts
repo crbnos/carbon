@@ -74,6 +74,10 @@ describe("isRefreshTokenIdle", () => {
     expect(isRefreshTokenIdle(lastRefreshed(0), now)).toBe(false);
     expect(isRefreshTokenIdle(lastRefreshed(29), now)).toBe(false);
   });
+
+  it("retires a token unused for more than 30 days", () => {
+    expect(isRefreshTokenIdle(lastRefreshed(31), now)).toBe(true);
+  });
 });
 
 describe("supportedScope", () => {

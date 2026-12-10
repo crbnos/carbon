@@ -170,6 +170,20 @@ describe("canConnect", () => {
       })
     ).toBe(true);
   });
+
+  it("rejects a connection that would close a loop", () => {
+    const edges = [
+      edge("e1", trigger.id, action.id),
+      edge("e2", action.id, second.id)
+    ];
+    expect(
+      canConnect(nodes, edges, {
+        source: second.id,
+        sourceHandle: "out",
+        target: action.id
+      })
+    ).toBe(false);
+  });
 });
 
 describe("createNode", () => {

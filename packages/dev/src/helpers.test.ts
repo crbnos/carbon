@@ -60,6 +60,15 @@ describe("isAtLeastAsNew", () => {
     expect(isAtLeastAsNew(a, b)).toBe(true);
   });
 
+  it("returns false when a is older than b", () => {
+    const a = join(dir, "a");
+    const b = join(dir, "b");
+    writeFileSync(a, "");
+    writeFileSync(b, "");
+    utimesSync(a, Date.now() / 1000 - 10, Date.now() / 1000 - 10);
+    expect(isAtLeastAsNew(a, b)).toBe(false);
+  });
+
   it("returns false when either file is missing", () => {
     expect(isAtLeastAsNew(join(dir, "no-a"), join(dir, "no-b"))).toBe(false);
   });

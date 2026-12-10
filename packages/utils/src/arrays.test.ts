@@ -6,6 +6,14 @@ import { describe, expect, it } from "vitest";
 import { withPathIds, withUnorderedLast } from "./arrays";
 
 describe("withUnorderedLast", () => {
+  it("keeps the saved order and appends an id that arrived later", () => {
+    expect(withUnorderedLast(["b", "a"], ["a", "b", "c"])).toEqual([
+      "b",
+      "a",
+      "c"
+    ]);
+  });
+
   it("keeps a saved id that is not current, so it returns to its place", () => {
     expect(withUnorderedLast(["a", "hidden", "b"], ["a", "b"])).toEqual([
       "a",

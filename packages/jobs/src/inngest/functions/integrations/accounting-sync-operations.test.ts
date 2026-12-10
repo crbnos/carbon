@@ -857,4 +857,16 @@ describe("shouldEnqueueMissingDocument", () => {
       shouldEnqueueMissingDocument({ ...base, hasLiveOperation: true })
     ).toBe(false);
   });
+
+  it("never re-enqueues parked dispositions (the re-drive rules own those)", () => {
+    for (const status of ["Skipped", "Warning", "Failed", "Excluded"]) {
+      expect(
+        shouldEnqueueMissingDocument({
+          ...base,
+          latestOperationStatus: status
+        }),
+        `latest ${status} must not re-enqueue`
+      ).toBe(false);
+    }
+  });
 });

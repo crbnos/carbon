@@ -52,6 +52,10 @@ describe("runnerArgs", () => {
 
 // CI restores the apps' build from its cache: a shard must not build again.
 describe("buildsApps", () => {
+  it("builds the checkout's apps by default", () => {
+    expect(buildsApps({})).toBe(true);
+  });
+
   it("does not build when the build is here already", () => {
     expect(buildsApps({ built: true })).toBe(false);
   });

@@ -14,6 +14,11 @@ describe("canAssign", () => {
     expect(canAssign(stringList, stringList)).toBe(true);
   });
 
+  it("rejects mismatched types", () => {
+    expect(canAssign(t.string, t.number)).toBe(false);
+    expect(canAssign(t.entity("job"), t.entity("item"))).toBe(false);
+  });
+
   it("does not let batching bridge a list of the wrong element type", () => {
     expect(canAssign(stringList, t.number, { batching: true })).toBe(false);
   });
@@ -32,6 +37,12 @@ describe("expectedClauseRightType", () => {
 describe("rendersAsText", () => {
   // A record prints as its readable id, which is what "…for SO000123" means, and is
   // what a notification body turns into a link.
+  it("accepts a list of primitives", () => {
+    expect(rendersAsText(t.list({ kind: "primitive", of: "string" }))).toBe(
+      true
+    );
+  });
+
   // A run of ids in a sentence has no good reading.
   it("refuses a list of records", () => {
     expect(rendersAsText(t.list({ kind: "entity", of: "salesOrder" }))).toBe(

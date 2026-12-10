@@ -49,6 +49,18 @@ describe("payment request lifecycle", () => {
 });
 
 describe("paymentRequestValidator", () => {
+  it("needs exactly one target", () => {
+    expect(
+      paymentRequestValidator.safeParse({ status: "Planned" }).success
+    ).toBe(false);
+    expect(
+      paymentRequestValidator.safeParse({
+        purchaseInvoiceId: "a",
+        purchaseOrderId: "b"
+      }).success
+    ).toBe(false);
+  });
+
   it("lets a Planned request have no amount or date", () => {
     expect(
       paymentRequestValidator.safeParse({ purchaseInvoiceId: "a" }).success

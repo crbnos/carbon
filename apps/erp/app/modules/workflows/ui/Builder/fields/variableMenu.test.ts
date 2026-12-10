@@ -28,6 +28,32 @@ const variable: AvailableVariable = {
 };
 
 /** What a change trigger really hands out: `record` and `after` are the same row. */
+const changeTriggerVariables: AvailableVariable[] = [
+  variable,
+  { ...variable, output: "before" },
+  { ...variable, output: "after" }
+];
+
+describe("duplicate trigger outputs", () => {
+  it("offers `record` and drops the identical `after`", () => {
+    const outputs = new Set(
+      variableMenuItems(changeTriggerVariables, catalog)
+        .map((item) => decodeTokenId(item.id))
+        .map((ref) => (ref?.kind === "ref" ? ref.output : undefined))
+    );
+    expect(outputs).toContain("record");
+    expect(outputs).toContain("before");
+    expect(outputs).not.toContain("after");
+  });
+
+  it("keeps `after` when the step has no `record` to duplicate", () => {
+    const items = variableMenuItems(
+      [{ ...variable, output: "after" }],
+      catalog
+    );
+    expect(items.length).toBeGreaterThan(0);
+  });
+});
 
 describe("variableMenuItems", () => {
   it("expands entity properties instead of stopping at the record", () => {

@@ -73,6 +73,18 @@ describe("a row rule", () => {
     });
   });
 
+  it("refuses an empty list, or a field with no id, as invalid input", () => {
+    const list = rowRule("item", "View", { id: "ids" });
+    const invalid = (input: unknown) => () =>
+      resolvePermissions(list, input as { ids: string[] });
+    expect(invalid({ ids: [] })).toThrow(InvalidInputError);
+    expect(invalid({ ids: [] })).toThrow(
+      "Invalid input — ids: expected an id or a list of ids"
+    );
+    expect(invalid({})).toThrow(InvalidInputError);
+    expect(invalid({ ids: [1] })).toThrow(InvalidInputError);
+  });
+
   it("matches a case without a value when its column is set", () => {
     expect(
       requirementOfRows({ row: memo.row, ids: ["m1"] }, [

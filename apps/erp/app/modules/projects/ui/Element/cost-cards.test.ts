@@ -36,6 +36,14 @@ describe("keyOwners", () => {
       new Set(["a", "c"])
     );
   });
+
+  it("breaks a createdAt tie by id", () => {
+    const lines = [
+      { id: "m2", createdAt: "2026-10-01T00:00:00+00:00" },
+      { id: "m1", createdAt: "2026-10-01T00:00:00+00:00" }
+    ];
+    expect(keyOwners(lines, () => "same")).toEqual(new Set(["m1"]));
+  });
 });
 
 describe("costDescriptionKey", () => {

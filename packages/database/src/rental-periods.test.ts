@@ -385,6 +385,31 @@ it("default rates: customer, then customer type, then the item — per frequency
   });
 });
 
+it("default rates: a row for another customer or type never applies", () => {
+  const none = { Day: null, Week: null, Month: null };
+  const result = defaultRentalRates({
+    customerId: "c1",
+    customerTypeId: "t1",
+    asOf: "2026-10-01",
+    scoped: [
+      scoped({ customerId: "c2", monthRate: 900 }),
+      scoped({ customerTypeId: "t2", monthRate: 950 })
+    ],
+    item: null
+  });
+  expect(result).toEqual(none);
+  // A customer with no type matches no type row.
+  expect(
+    defaultRentalRates({
+      customerId: "c1",
+      customerTypeId: null,
+      asOf: "2026-10-01",
+      scoped: [scoped({ customerTypeId: "t1" })],
+      item: null
+    })
+  ).toEqual(none);
+});
+
 it("default rates: a scoped row applies only inside its validity, inclusive", () => {
   const item: RateLadder = { dayRate: null, weekRate: null, monthRate: 1500 };
   const window = scoped({

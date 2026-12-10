@@ -41,6 +41,12 @@ const trigger = (data: Record<string, unknown> = {}) =>
     ...data
   });
 
+const secondTrigger = (data: Record<string, unknown> = {}) =>
+  node("trigger", "trigger2", {
+    events: ["purchaseOrder.status.changed"],
+    ...data
+  });
+
 const action = (id: string, data: Record<string, unknown> = {}) =>
   node("action", id, { action: "createIssue", inputs: {}, ...data });
 
@@ -206,6 +212,18 @@ describe("shape", () => {
 describe("trigger", () => {
   const daily = { freq: "Daily", hour: 9, minute: 0, tz: "America/Chicago" };
 
+  it("accepts two triggers watching different events", () => {
+    expect(
+      codes(define([trigger(), secondTrigger({ events: ["part.created"] })]))
+    ).toEqual([]);
+  });
+
+  it("reports CONFLICTING_TRIGGER for a schedule alongside another trigger", () => {
+    expect(
+      codes(define([trigger({ events: [], schedule: daily }), secondTrigger()]))
+    ).toEqual(["CONFLICTING_TRIGGER"]);
+  });
+
   it("reports CONFLICTING_TRIGGER for both events and a schedule", () => {
     expect(codes(define([trigger({ schedule: daily })]))).toEqual([
       "CONFLICTING_TRIGGER"
@@ -254,6 +272,19 @@ describe("graph", () => {
 
   // A step parked on the canvas is not part of the workflow; the engine never runs it.
   // An action with no inputs is reported only where the workflow reaches it.
+  it("checks a step only a second trigger feeds", () => {
+    const definition = define(
+      [trigger(), secondTrigger({ events: ["part.created"] }), action("a1")],
+      [edge("e1", "trigger2", "out", "a1")]
+    );
+    expect(codes(definition)).toEqual(["MISSING_INPUT"]);
+  });
+});
+
+describe("references", () => {
+  it("accepts a property path through two entities", () => {
+    expect(codes(purchaseOrderWorkflow())).toEqual([]);
+  });
 });
 
 describe("types", () => {
@@ -295,6 +326,12 @@ describe("types", () => {
 });
 
 describe("configuration", () => {
+  it("reports UNKNOWN_EVENT for an event the catalog does not know", () => {
+    expect(codes(define([trigger({ events: ["part.exploded"] })]))).toEqual([
+      "UNKNOWN_EVENT"
+    ]);
+  });
+
   it("reports UNKNOWN_OPERATION for an operation the catalog does not know", () => {
     expect(
       codes(

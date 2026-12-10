@@ -162,6 +162,23 @@ describe("THEME_PRESETS", () => {
   });
 });
 
+describe("themeTextColors", () => {
+  it("puts dark text on a light frame and light text on a dark one", () => {
+    expect(
+      themeTextColors(
+        { base: "ece5d8", highlight: "cbb994", gradient: false },
+        "light"
+      ).text
+    ).toBe("18181b");
+    expect(
+      themeTextColors(
+        { base: "3f0e40", highlight: "1264a3", gradient: false },
+        "light"
+      ).text
+    ).toBe("ffffff");
+  });
+});
+
 /** The channels of the first `rgb(...)` in a CSS value, or of the stop at `at`. */
 
 // Pixels sampled from the reference design (2026-11-05).

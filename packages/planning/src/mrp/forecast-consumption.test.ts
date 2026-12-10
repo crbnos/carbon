@@ -59,6 +59,15 @@ describe("consumeForecast", () => {
 describe("actualConsumesForecast", () => {
   const weekStart = parseDate("2026-10-05");
 
+  it("does not consume for backlog dated before the first period", () => {
+    expect(actualConsumesForecast(parseDate("2026-09-14"), weekStart)).toBe(
+      false
+    );
+    expect(actualConsumesForecast(parseDate("2026-10-04"), weekStart)).toBe(
+      false
+    );
+  });
+
   it("consumes from the first period's start on, even before today", () => {
     expect(actualConsumesForecast(parseDate("2026-10-05"), weekStart)).toBe(
       true

@@ -14,6 +14,7 @@ import {
   advance,
   alreadyExecuted,
   createWalkState,
+  findTriggerNode,
   findTriggerNodeForEvent,
   nextNode,
   outgoing,
@@ -86,6 +87,13 @@ function drain(
   }
   return order;
 }
+
+describe("findTriggerNode", () => {
+  it("finds the trigger node", () => {
+    const def = definition([action("a"), trigger("t")], []);
+    expect(findTriggerNode(def)?.id).toBe("t");
+  });
+});
 
 describe("outgoing", () => {
   const def = definition(

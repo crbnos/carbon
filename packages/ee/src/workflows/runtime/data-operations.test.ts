@@ -8,7 +8,7 @@ import { t } from "../definition/types";
 import { filterExecutor } from "./filter";
 import { createRuntimeContext } from "./fixtures";
 import type { RuntimeValue } from "./types";
-import { fromColumn, listValue } from "./values";
+import { fromColumn, listValue, primitiveValue } from "./values";
 
 const EVENT = {
   kind: "record" as const,
@@ -79,6 +79,24 @@ describe("data node operations", () => {
         of: "null",
         value: null
       });
+    });
+  });
+
+  describe("join", () => {
+    // A null in the middle would otherwise render as ", , " — an empty slot reads
+    // as a missing value, not as a blank one.
+    it("drops nulls rather than leaving gaps", async () => {
+      const list = listValue(t.string as never, [
+        primitiveValue("string", "a"),
+        { kind: "primitive", of: "null", value: null },
+        primitiveValue("string", "b")
+      ]).value;
+      const ctx = createRuntimeContext({ outputs: { step: { items: list } } });
+      const result = await filterExecutor.execute(
+        node({ operation: "join" }),
+        ctx
+      );
+      expect(output(result)).toEqual(primitiveValue("string", "a, b"));
     });
   });
 

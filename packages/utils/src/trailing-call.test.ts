@@ -21,4 +21,15 @@ describe("createTrailingCall", () => {
     expect(onDue.mock.calls).toEqual([["b"]]);
     expect(call.isPending()).toBe(false);
   });
+
+  it("hands back a pending value on take and never calls it", () => {
+    const onDue = vi.fn();
+    const call = createTrailingCall(400, onDue);
+    call.schedule("a");
+    expect(call.isPending()).toBe(true);
+    expect(call.take()).toBe("a");
+    vi.advanceTimersByTime(1000);
+    expect(onDue).not.toHaveBeenCalled();
+    expect(call.take()).toBeUndefined();
+  });
 });

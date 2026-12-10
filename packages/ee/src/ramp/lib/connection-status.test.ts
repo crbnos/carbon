@@ -98,4 +98,17 @@ describe("isCarbonConnection", () => {
     expect(isCarbonConnection({ remote_provider_name: "carbon" })).toBe(true);
     expect(CARBON_PROVIDER_NAME).toBe("Carbon");
   });
+
+  it("rejects another system's connection and an unnamed one", () => {
+    // The distinction `ensureRampConnection` refuses on: `POST /accounting/connection`
+    // RETURNS THE INCUMBENT when the single seat is taken, so a provider-mode
+    // install stored another system's connection id as its own and would later
+    // have pushed masters into it — and deleted it on uninstall.
+    expect(isCarbonConnection({ remote_provider_name: "Rillet" })).toBe(false);
+    expect(isCarbonConnection({ remote_provider_name: "NetSuite" })).toBe(
+      false
+    );
+    expect(isCarbonConnection({})).toBe(false);
+    expect(isCarbonConnection({ remote_provider_name: null })).toBe(false);
+  });
 });
