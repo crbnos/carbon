@@ -483,6 +483,9 @@ function main() {
 
       let outcome: Outcome = "kills-nothing";
       let tried = false;
+      // A run that timed out decided nothing: the mutant it skipped might
+      // have been the one only this test catches.
+      let skipped = false;
       search: for (const [module, names] of seeds) {
         const original = readFileSync(join(root, module), "utf8");
         const order = reachable(module, original, names);
@@ -533,7 +536,10 @@ function main() {
               );
               runs++;
               // A mutant that hangs (or the budget ending) decides nothing.
-              if (alone.timedOut) continue;
+              if (alone.timedOut) {
+                skipped = true;
+                continue;
+              }
               const caught =
                 alone.tests.size === 0 ||
                 [...alone.tests].some(([id, ok]) => mine(id) && !ok);
@@ -546,7 +552,10 @@ function main() {
                 timeLeft()
               );
               runs++;
-              if (all.timedOut) continue;
+              if (all.timedOut) {
+                skipped = true;
+                continue;
+              }
               if (others.every((id) => all.tests.get(id) === true)) {
                 outcome = "earns";
                 break search;
@@ -557,6 +566,7 @@ function main() {
           mutated.restore();
         }
       }
+      if (skipped && outcome !== "earns") outcome = "undecided";
       if (outcome === "earns") earned.add(`${testFile} :: ${test.name}`);
       if (!tried && outcome === "kills-nothing") continue; // nothing to mutate
       report(testFile, test.name, outcome);
