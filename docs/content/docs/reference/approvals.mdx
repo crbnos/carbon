@@ -1,6 +1,6 @@
 ---
 title: Approvals
-description: Route purchase orders, quality documents, and suppliers for sign-off before they take effect, with amount-tiered approval rules.
+description: Route purchase orders, quality documents, suppliers, and method changes for sign-off before they take effect, with amount-tiered approval rules.
 ---
 
 An **approval** keeps a document pending until an authorized user approves or rejects it. Per-company **approval rules** determine whether approval is required and who can decide. <Term id="purchase-order">Purchase-order</Term> rules can use amount tiers.
@@ -9,17 +9,18 @@ For example, with a **$25,000** purchase-order rule, a $4,000 order can finalize
 
 ## What can be approved
 
-Three document types support approval, each with its own pending status:
+Four document types support approval, each with its own pending status:
 
 | Document | Pending status | Approved → | Rejected → | Amount-tiered? |
 | --- | --- | --- | --- | --- |
 | Purchase order | "Needs Approval" | recomputed (e.g. "To Receive") | "Rejected" | Yes, the order total |
 | Quality document | "Draft" | "Active" | stays "Draft" | No |
 | Supplier | "Pending" | "Active" | "Rejected" | No |
+| Method change | "Open" | merged into a Draft version | "Rejected" | No, scoped by item |
 
 <Callout type="info">
 Only **purchase orders** use the amount threshold. Quality documents and suppliers match a single rule (its
-minimum is 0), so for them approval is simply on or off.
+minimum is 0), so for them approval is simply on or off. A method change rule can name one item instead; see [Changes that need approval](/docs/reference/methods#changes-that-need-approval).
 </Callout>
 
 ## Approval rules

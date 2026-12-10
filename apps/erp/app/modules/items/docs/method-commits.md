@@ -11,6 +11,8 @@ cd apps/erp && pnpm exec vitest list app/modules/items/items.utils app/modules/i
 cd tests && pnpm exec vitest list integration/items/method-commit integration/items/method-api
 # Lineage through copies and new versions; upgrades and the rollout
 cd tests && pnpm exec vitest list integration/production/method-lineage-copy integration/production/method-upgrade
+# Change requests: approval required, approve all or some rows, conflicts, the approval race
+cd tests && pnpm exec vitest list integration/items/method-change-requests
 ```
 
 Write a title as the rule ("a step with records cannot be deleted"), never as the mechanism.
@@ -34,20 +36,34 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - The read-only method card on item, quote and job pages: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary` (`items.server.ts`) in one statement.
 - Job upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.
+- Change requests: `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); the building blocks `approveMethodChangeRequest` and `methodApprovalRule` (`items.service.ts`); which rows an approver picks: `selectRequestRows`, and what changed under a request: `requestConflicts` (`items.utils.ts`). The rule an item takes: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
+- Change requests in the editor: `ui/MethodEditor/ChangeRequestsSheet.tsx` (the queue) and `ChangeRequestReview.tsx` (`?request=<id>`). A returned request opens in the editor with `?edit=<id>`.
 
 ## Domain terms
 
 - Root — the method a commit belongs to: a `makeMethod`, a `quoteMakeMethod` or a `jobMakeMethod`. Its `revision` counts its commits. A quote or job tree commits on its top method.
 - Lineage — `lineageId`, an opaque id (`lin_…`) a row keeps through every copy and version. History, diffs and upgrades pair rows on it, never on row ids.
 - Changeset — a list of `create`, `update`, `move` and `delete` changes, each naming a row by lineage.
-- Commit — one `methodRevision` row: who, when, a message, a source (`Editor`, `API`, `Sync`, `Copy`, `Upgrade`, `Change Notice`) and the field changes.
+- Commit — one `methodRevision` row: who, when, a message, a source (`Editor`, `API`, `Sync`, `Copy`, `Upgrade`, `Change Notice`, `Approval`) and the field changes.
+- Change request — a `methodChangeRequest`: a changeset proposed for one method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
 - Snapshot — a released version's rows as content, with a hash. A job or quote copied from it names it in `sourceSnapshotId`.
+
+## Change requests
+
+- An approval rule with `documentType` `methodChangeRequest` covers a method: the rule of its item (`approvalRule.itemId`), else the company's rule with no item. A job's method takes the rule of the job's item. A quote's method needs no approval.
+- Under a rule, `commitItemMethod` and `commitJobMethod` refuse with `details.error` `approval_required`. The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
+- An approver approves a request, some of its rows, or several requests of one item, oldest first. An item's change merges into a Draft version, never the Active one. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
+- A field the target changed since the request's base returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request.
+- An approver's own save is a request approved at once ("Self-approved" in history).
+- Caller idempotency keys are stored as `user:<key>`; an approval's key is `approval:<request>:<approvalRequest>`, so a caller key never replays an approval.
 
 ## Locks and isolation
 
 - READ COMMITTED. A commit locks the parent `FOR SHARE` (the item, quote or job), then the root (the conditional `UPDATE … SET revision = revision + 1 WHERE revision = base`), then the touched rows `FOR UPDATE` by id. A method import takes the item, then its make methods, so the two queue instead of deadlocking.
 - No row from the conditional update is a conflict: the response names the later commits and the fields that overlap. The editor rebases on them.
 - An idempotency key returns its first commit to a retry for the same method and user, so a retry never commits twice. The key on another method or user is refused (`idempotency_key_reused`).
+- An approval locks the request `FOR UPDATE`, then its Pending `approvalRequest`. A second approver waits, then is refused: the request is decided. A request never moves to the state it is in.
+- Request numbers (`<item>-CR-<n>`) are taken under `pg_advisory_xact_lock` on the company and item.
 - Every row id a change names (item, process, work center, tool, storage unit…) must be the company's (`foreign_reference`): the engine writes without row-level security, and those foreign keys do not carry `companyId`.
 
 ## Never

@@ -22,7 +22,7 @@
 - [x] Task 13: The author's returned request
 - [x] Task 14: History: approved by, self-approved
 - [ ] Task 15: Demo datasets and database checks
-- [ ] Task 16: Docs, guides and the spec changelog
+- [x] Task 16: Docs, guides and the spec changelog
 - [ ] Task 17: E2E test and browser verification
 
 ## Dependencies

@@ -1,0 +1,27 @@
+---
+title: "Method workspace with revisions, approvals for method changes, and job upgrades"
+description: "A full-width method workspace where every save is a revision, and approvers for method changes. Plus job upgrades."
+date: "2026-12-10"
+tags: ["items", "production", "approvals", "api"]
+image: "/changelog/2026-12-10-method-workspace-revisions-approvals.svg"
+---
+
+Engineers change methods every day, and a change to a released part needs a second pair of eyes. This release rebuilds the method editor around saved revisions, and lets an approver decide each change before it merges.
+
+<Callout type="warn" title="Changes to know">
+When an approval rule covers a method, `commitItemMethod` and `commitJobMethod` refuse the save with the error `approval_required`. Send the change as a change request instead.
+</Callout>
+
+## One workspace for every method
+
+**"Edit method"** on a part, quote line or job opens its [method](/docs/reference/methods#editing-a-method) in a full-width workspace. Your unsaved changes stay in a private draft. **"Review and save"** shows each change before and after, and every save is one revision in **"History"**.
+
+## Approvals for method changes
+
+Add a **"Method Changes"** rule in `Settings → Approval Rules`, for one item or every item. A save then becomes a [change request](/docs/reference/methods#changes-that-need-approval). Approvers approve it, some of its rows, or reject it, from **"Requests"** in the method header.
+
+Approved changes go into a Draft version, never the Active one. A request that conflicts with a newer change goes back to its author. History shows who approved each change.
+
+## Upgrade jobs to a new version
+
+**"Roll Out to Jobs"** on an Active version lists the open jobs made from older versions. [Upgrade](/docs/reference/methods#rolling-a-version-out-to-jobs) them in the background, keeping the changes made on each job.

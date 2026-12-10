@@ -1,6 +1,6 @@
 # Method change requests: propose, approve, merge
 
-> Status: draft
+> Status: in-progress
 > Author: Claude (with Dane Albaugh)
 > Date: 2026-12-10
 > Research: `.ai/research/method-change-approvals.md`
@@ -305,3 +305,17 @@ Copy: "Submit for approval", "Approve selected", "Approve all", "Approve ticked 
 ## Changelog
 
 - 2026-12-10: Created, after the questions above were answered.
+- 2026-12-10: The plan (`.ai/plans/2026-12-10-method-change-requests.md`) settled these points. The build follows them.
+
+| Topic | Choice | Reason |
+| --- | --- | --- |
+| Submit operation | One `submitMethodChange({ root })` takes `make` and `job` roots. | The other method operations take a `root`. One body has one gate. |
+| New version target | `approveMethodChanges` takes an existing `targetMakeMethodId`. For **New version**, the UI first calls `createMethodVersion`. | Each call stays one step that is safe to retry. |
+| Approval state read | The method route loader calls `getMethodApprovalState`. It returns `required`, `canApprove`, `openCount` and the item's versions. | The loader already reads the method. No extra request per page load. |
+| Request number | `readableId` is `<item readableId>-CR-<n>`, read under `pg_advisory_xact_lock` on the item scope. A unique index backs it. | No sequence row per company, and no lock on the item row. |
+| Revision author | The revision's `createdBy` is the request's author. `approvedBy` is the approver. | History shows who wrote the change and who approved it. |
+| Approval request on partial approval | The `approvalRequest` is decided `Approved`. A resubmit opens a new one. | One approval request per decision. |
+| Approval request on submit | `insertMethodChangeRequest` inserts the `approvalRequest` with Kysely, in the transaction of the request. | A failed submit leaves no request without its approval. |
+| A move to the same state | `lockMethodChangeRequest` refuses a move to the state the request is in. | Without it, a second approval of an Approved request and a resubmit of an Open one passed the machine check. |
+| Review store | The request review and the author's `?edit=` session use an editor store that never saves a draft (`persist: false`). | A review must not overwrite the user's own draft of the same method. |
+| Shop floor preview | The review opens the preview from a button, read only, with the changed operations marked. It is not a tab. | The preview is a modal. A read-only view stops an approver from editing a request. |

@@ -35,6 +35,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - What a change notice changes: `diffMethod` (`items.utils.ts`).
 - A change to any method row: `commitMethodChange` (`items.service.ts`); see `docs/method-commits.md`.
 - Editing a method in the app: `ui/MethodEditor/Workspace.tsx` on `/x/method/{make|quote|job}/{id}`, with its state in `ui/MethodEditor/state/`; see `docs/method-commits.md`.
+- A method change an approver must approve: `submitMethodChange` and `approveMethodChanges` (`items.server.ts`), stored in `methodChangeRequest`; see `docs/method-commits.md`, Change requests.
 
 ## Domain terms
 
@@ -43,6 +44,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items
 - Make method — the bill of materials (`methodMaterial`) and bill of process (`methodOperation`) of one item. Draft, Active or Archived. An Active method is never edited: a change is a new version.
 - Sourcing on a method line — `sourcingType` and `methodType` on a `methodMaterial` mirror the component item. Change them on the item.
 - Global property row — a material substance, form, grade or finish with no `companyId` is seeded and shared by every company.
+- Change request — a `methodChangeRequest`: a change to one method that waits on an approver, because an approval rule covers the item. Not a change notice, and not a project change request.
 - Change notice — the name in the UI and in function names. Its tables are `changeOrder*`. It lives in this module's own three files.
 - Change type — Version (same item, new method version), Revision (new revision of the part number), Replacement Part (new part number that supersedes the old one), New Part (no predecessor, no supersession).
 - Draft a notice owns — a Draft `makeMethod` whose `changeOrderId` is set. Release clears it. `item.changeOrderId` is never cleared: it is a record of origin, so the notice's status decides if an item is released.

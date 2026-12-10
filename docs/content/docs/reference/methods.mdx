@@ -72,6 +72,27 @@ A job's method opens in the same workspace. For a saved operation, the side pane
 
 A part that requires configuration still uses the separate bill of process and bill of material cards, where its configuration rules live.
 
+## Changes that need approval
+
+An approval rule for **"Method Changes"** makes every change to an item's method a **change request**. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item. A job's method follows the rule of the job's item. A quote's method never needs approval.
+
+With a rule in place, the review's button reads **"Submit for approval"**. The change is saved as a request named after the item, such as **"BRK-100-CR-3"**, and the approvers are notified. An approver who saves their own change picks the version it goes into, and it is approved at once. History shows it as **"Self-approved"**.
+
+<Screenshot label="Change requests sheet on a part's method, with two Open requests ticked, the version picker and the Approve selected button" ratio="wide" />
+
+**"Requests"** in the method header lists the requests waiting, oldest first. An approver can:
+
+- Tick requests and press **"Approve selected"**, or **"Approve all"**. They go in one at a time, oldest first.
+- Open one request to see each change, with the value before and after, and its operations in the shop floor preview.
+- Tick some rows and press **"Approve ticked rows"**. The other rows go back to the author.
+- Press **"Reject"** with a note for the author.
+
+<Callout type="warn" title="Approved changes go into a Draft version">
+An item's Active version never changes. Choose one of its Draft versions, or **"New version"** to copy one first. Release that version when you are ready.
+</Callout>
+
+If someone changed the same field after the request was made, the request goes back to its author as **"Returned"** and the batch stops there. The author sees which fields changed and chooses **"Edit and resubmit"** or **"Withdraw"**. History names the approver of each approved change.
+
 ## Rolling a version out to jobs
 
 Making a new version Active does not change jobs already made from an older one. To bring them up to date, open the version menu, point at the Active version, and choose **"Roll Out to Jobs"**. Carbon lists the item's open jobs made from an older version, with what an upgrade would change on each:
@@ -88,6 +109,9 @@ Choose the jobs and press **"Upgrade Selected"**. An upgrade keeps the changes m
 <Cards>
   <Card title="Inside the build" href="/guides/build">
     See method types, kits, and Get Method in the story of a satellite build.
+  </Card>
+  <Card title="Approvals" href="/docs/reference/approvals">
+    The approval rules that decide who approves a method change.
   </Card>
   <Card title="Reordering policy" href="/docs/reference/reordering">
     How the replenishment system pairs with a part's reordering policy.
@@ -108,4 +132,13 @@ The target item requires configuration, so a plain method copy can't overwrite i
 
 ### "Failed to get make methods"
 The source item for a method copy has no make method to copy from. Create and activate a method on the source item first.
+
+### "This method needs approval. Submit the change for approval."
+An approval rule for method changes covers the item (or every item), so a direct save is refused (`approval_required`). Submit the change from the review, or send it as a change request (`submitMethodChange`). An approver can submit with `approve` to merge it at once.
+
+### "This method needs no approval. Save the change instead."
+No method change rule covers the item, so there is nothing to approve. Save the change directly.
+
+### "You do not approve changes to this item"
+The user is not an approver of the rule that covers the item. A rule on the item wins over the rule for every item, so an approver of only the company-wide rule cannot approve that item's requests.
 </AgentContext>
