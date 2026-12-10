@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual
+} from "node:crypto";
 import {
   InvalidInputError,
   NotFoundError,
@@ -355,6 +361,7 @@ import {
   receiptSerialImportStateKey,
   type ReceiptSerialImportShelfLifeMode,
   type ReceiptSerialImportState,
+  type ReceiptSerialImportWrite,
   type receiptFixedAssetLineUpdateValidator,
   serialIdentityKey,
   reconcileReceiptLineSerials,
@@ -2304,6 +2311,16 @@ export async function readReceiptSerialImportState(
     for (const id of withHistory) history.add(id);
     for (const id of voidedReceipts) voided.add(id);
   }
+  const draftHistory = new Set<string>();
+  for (const batch of inBatches(units)) {
+    for (const id of await idsWithLiveStockHistory(
+      db,
+      companyId,
+      batch.map((unit) => unit.id)
+    )) {
+      draftHistory.add(id);
+    }
+  }
   const claims = new Map<string, ReceiptSerialImportState["claims"][number]>();
   for (const unit of elsewhere) {
     const key = serialIdentityKeyOf({
@@ -2352,7 +2369,8 @@ export async function readReceiptSerialImportState(
         expirationDate: unit.expirationDate,
         properties: Object.fromEntries(
           ids.filter((id) => id in attributes).map((id) => [id, attributes[id]])
-        )
+        ),
+        hasLiveHistory: draftHistory.has(unit.id)
       };
     }),
     claims: [...claims.values()],
@@ -2387,6 +2405,8 @@ export async function stageReceiptSerialImport(
     rows: ReceiptSerialImportRow[];
     lockTimeout: string;
     plan: (state: ReceiptSerialImportState) => ReceiptSerialImportPlan;
+    /** The id each new unit is written under. */
+    newUnitId: (unit: ReceiptSerialImportWrite) => string;
     decide: (
       state: ReceiptSerialImportState,
       plan: ReceiptSerialImportPlan
@@ -2479,7 +2499,8 @@ export async function stageReceiptSerialImport(
       receiptId,
       userId: args.userId,
       state,
-      plan
+      plan,
+      newUnitId: args.newUnitId
     });
     return { outcome: "planned", state, plan, wrote: true };
   });
@@ -2495,6 +2516,7 @@ async function writeReceiptSerialImport(
     userId: string;
     state: ReceiptSerialImportState;
     plan: ReceiptSerialImportPlan;
+    newUnitId: (unit: ReceiptSerialImportWrite) => string;
   }
 ) {
   const { companyId, receiptId, userId, state, plan } = args;
@@ -2516,6 +2538,7 @@ async function writeReceiptSerialImport(
       .insertInto("trackedEntity")
       .values(
         batch.map((unit) => ({
+          id: args.newUnitId(unit),
           quantity: 1,
           status: "On Hold" as const,
           sourceDocument: "Item",
@@ -2597,6 +2620,8 @@ export type ReceiptSerialImportConfirmation = {
   userId: string;
   /** The upload's path: another upload of the same bytes is another file. */
   path: string;
+  /** Names the units this preview adds (`receiptSerialImportUnitId`). */
+  nonce: string;
   /** The uploaded bytes. */
   file: string;
   mapping: [string, string | null, string | null, string | null];
@@ -2606,6 +2631,27 @@ export type ReceiptSerialImportConfirmation = {
   result: string;
   changesQuantity: boolean;
 };
+
+const ID_ALPHABET =
+  "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/**
+ * The id a new unit of a confirmed import is written under: the same for the
+ * confirmation's every retry, and unlike any other preview's, so the result a
+ * confirmation promises can name the records it creates.
+ */
+export function receiptSerialImportUnitId(
+  nonce: string,
+  unit: Pick<ReceiptSerialImportWrite, "itemId" | "serialNumber">
+): string {
+  const digest = createHmac("sha256", nonce)
+    .update(JSON.stringify([unit.itemId, unit.serialNumber]))
+    .digest();
+  return Array.from(
+    digest.subarray(0, 21),
+    (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]
+  ).join("");
+}
 
 export const sha256Hex = (value: string | Uint8Array) =>
   createHash("sha256").update(value).digest("hex");
@@ -2775,6 +2821,7 @@ export function receiptSerialImportPreview(
   }
 ): ReceiptSerialImportPreview {
   const { file, plan } = args;
+  const nonce = randomBytes(16).toString("base64url");
   if (plan.issues.length > 0) {
     return {
       status: "invalid",
@@ -2796,10 +2843,15 @@ export function receiptSerialImportPreview(
       receiptId: args.receiptId,
       userId: ctx.auditUserId,
       path: args.filePath,
+      nonce,
       file: args.digest,
       mapping: receiptSerialImportMappingKey(args.mapping),
       before: sha256Hex(receiptSerialImportStateKey(args.state)),
-      result: sha256Hex(receiptSerialImportResultKey(args.state, plan)),
+      result: sha256Hex(
+        receiptSerialImportResultKey(args.state, plan, (unit) =>
+          receiptSerialImportUnitId(nonce, unit)
+        )
+      ),
       changesQuantity: plan.changesQuantity
     })
   };

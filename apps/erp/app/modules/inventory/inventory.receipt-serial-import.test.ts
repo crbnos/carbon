@@ -113,6 +113,7 @@ const unit = (
   receiptLineId: "rl-1",
   index: 0,
   expirationDate: null,
+  hasLiveHistory: false,
   properties: {},
   ...over
 });
@@ -380,10 +381,11 @@ describe("proposing the delivery", () => {
     }
   );
 
-  it("refuses a unit an untouched sibling's quantity leaves no room for, and names it", () => {
-    // Ten ordered: the sibling split already receives eight, the file brings three.
+  it("fills an untouched sibling's empty boxes without changing its quantity, and refuses what is left over", () => {
+    // Ten ordered: the later split already receives eight with no serials,
+    // the file brings eleven.
     const plan = planReceiptSerialImport(
-      fileOf("00042", serials(3)),
+      fileOf("00042", serials(11)),
       base({
         lines: [
           receiptLine({
@@ -401,11 +403,50 @@ describe("proposing the delivery", () => {
       })
     );
     expect(issueMessages(plan)).toEqual([
-      [
-        4,
-        "No open quantity is left for part 00042: another line of this receipt already receives 8 of it. Adjust the draft and preview again"
-      ]
+      [12, "No open quantity is left for part 00042 on this purchase order"]
     ]);
+    expect(plan.quantities).toEqual([
+      { receiptLineId: "rl-1", receivedQuantity: 2 },
+      { receiptLineId: "rl-2", receivedQuantity: 8 }
+    ]);
+  });
+
+  it("fills two splits each receiving two with empty boxes: 2 + 2 in their own bins", () => {
+    // One order line open for four, split in the draft into two bins of two.
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(4)),
+      base({
+        purchaseOrderLines: [orderLine({ purchaseQuantity: 4 })],
+        lines: [
+          receiptLine({
+            id: "rl-a",
+            receivedQuantity: 2,
+            outstandingQuantity: 2,
+            orderQuantity: 4,
+            storageUnitId: "bin-a",
+            createdAt: "2026-12-01 00:00:01+00"
+          }),
+          receiptLine({
+            id: "rl-b",
+            receivedQuantity: 2,
+            outstandingQuantity: 2,
+            orderQuantity: 4,
+            storageUnitId: "bin-b",
+            createdAt: "2026-12-01 00:00:02+00"
+          })
+        ]
+      })
+    );
+    expect(plan.issues).toEqual([]);
+    expect(
+      plan.units.map((u) => [u.serialNumber, u.receiptLineId, u.index])
+    ).toEqual([
+      ["SN-0001", "rl-a", 0],
+      ["SN-0002", "rl-a", 1],
+      ["SN-0003", "rl-b", 0],
+      ["SN-0004", "rl-b", 1]
+    ]);
+    expect(plan.changesQuantity).toBe(false);
   });
 
   it("receives six units of a case of four as six each: 1.5 cases", () => {
@@ -883,6 +924,51 @@ describe("lines that take no serials from a file", () => {
     ]);
   });
 
+  // Post needs a serial of the line's part in every box; an import that
+  // counted these occupants would confirm a draft Post refuses.
+  it.each<[string, Partial<Unit>, string]>([
+    ["no serial", { serialNumber: null }, "has a box with no serial"],
+    ["a blank serial", { serialNumber: " " }, "has a box with no serial"],
+    ["no part", { itemId: null }, "has a serial of no known part"],
+    ["another part", { itemId: "item-2" }, "has a serial of another part"]
+  ])(
+    "refuses to fill a line with an occupant of %s, valid rows included",
+    (_, over, reason) => {
+      const plan = planReceiptSerialImport(
+        fileOf("00042", serials(2, 5)),
+        base({
+          lines: [receiptLine({ receivedQuantity: 1 })],
+          units: [
+            { ...unit({ id: "te-bad", serialNumber: "SN-0001" }), ...over }
+          ]
+        })
+      );
+      expect(issueMessages(plan)).toEqual([
+        [
+          null,
+          `The receipt line for part 00042 ${reason}; clear that box on the receipt and preview again`
+        ],
+        [2, "Part 00042 cannot be received from this file"],
+        [3, "Part 00042 cannot be received from this file"]
+      ]);
+    }
+  );
+
+  it("refuses a serial already on the draft whose unit has stock history of its own", () => {
+    const plan = planReceiptSerialImport(
+      fileOf("00042", serials(2)),
+      base({
+        lines: [receiptLine({ receivedQuantity: 1 })],
+        units: [
+          unit({ id: "te-1", serialNumber: "SN-0001", hasLiveHistory: true })
+        ]
+      })
+    );
+    expect(issueMessages(plan)).toEqual([
+      [2, "Serial SN-0001 already belongs to a unit with stock history"]
+    ]);
+  });
+
   it("refuses to fill a line whose saved serials hold no valid position", () => {
     const plan = planReceiptSerialImport(
       fileOf("00042", serials(1, 5)),
@@ -947,17 +1033,39 @@ describe("what a confirmation binds", () => {
     }
   });
 
-  it("promises a draft that reads the same once written, whatever ids the new units get", () => {
+  it("promises the draft written under the ids it names, and no other records", () => {
     const state = base();
     const plan = planReceiptSerialImport(fileOf("00042", serials(2)), state);
-    const written: ReceiptSerialImportState = {
+    const idOf = (u: { serialNumber: string }) => `new-${u.serialNumber}`;
+    const written = (ids: string[]): ReceiptSerialImportState => ({
       ...state,
       lines: [receiptLine({ receivedQuantity: 2 })],
       units: plan.units.map((u, i) =>
-        unit({ id: `new-${i}`, serialNumber: u.serialNumber, index: u.index })
+        unit({ id: ids[i]!, serialNumber: u.serialNumber, index: u.index })
       )
+    });
+    const promised = receiptSerialImportResultKey(state, plan, idOf);
+    expect(
+      receiptSerialImportResultKey(written(["new-SN-0001", "new-SN-0002"]))
+    ).toBe(promised);
+    // The same serial cleared and entered again is another record.
+    expect(
+      receiptSerialImportResultKey(written(["new-SN-0001", "re-entered"]))
+    ).not.toBe(promised);
+  });
+
+  it("promises an all-match file's draft with the records it matched", () => {
+    const state = base({
+      lines: [receiptLine({ receivedQuantity: 1 })],
+      units: [unit({ id: "te-a", serialNumber: "SN-0001" })]
+    });
+    const plan = planReceiptSerialImport(fileOf("00042", serials(1)), state);
+    expect(plan.units).toEqual([]);
+    const replaced = {
+      ...state,
+      units: [unit({ id: "te-b", serialNumber: "SN-0001" })]
     };
-    expect(receiptSerialImportResultKey(written)).toBe(
+    expect(receiptSerialImportResultKey(replaced)).not.toBe(
       receiptSerialImportResultKey(state, plan)
     );
   });

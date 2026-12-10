@@ -91,6 +91,7 @@ import {
   previewReceiptSerialImportValidator,
   type ReceiptSerialImportApplied,
   type ReceiptSerialImportState,
+  type ReceiptSerialImportWrite,
   receiptFixedAssetLineUpdateValidator,
   receiptSerialImportResultKey,
   receiptSerialImportStateKey,
@@ -1268,7 +1269,6 @@ export const applyReceiptSerialImport = defineServiceFn({
       !confirmation ||
       confirmation.companyId !== ctx.company.id ||
       confirmation.receiptId !== input.receiptId ||
-      confirmation.path !== input.filePath ||
       confirmation.userId !== ctx.auditUserId
     ) {
       return ctx.error("validation", RECEIPT_IMPORT_UNVERIFIED);
@@ -1280,10 +1280,13 @@ export const applyReceiptSerialImport = defineServiceFn({
 
     const canEdit = ctx.can({ "inventory.receipts": "Edit" });
     const sameUpload =
+      confirmation.path === input.filePath &&
       confirmation.file === loaded.digest &&
       JSON.stringify(confirmation.mapping) ===
         JSON.stringify(service.receiptSerialImportMappingKey(input.mapping));
     let verdict = "stale" as "write" | "replay" | "stale" | "forbidden";
+    const newUnitId = (unit: ReceiptSerialImportWrite) =>
+      service.receiptSerialImportUnitId(confirmation.nonce, unit);
 
     let staged: service.ReceiptSerialImportStage;
     try {
@@ -1294,13 +1297,16 @@ export const applyReceiptSerialImport = defineServiceFn({
         rows: loaded.file.rows,
         lockTimeout: RECEIPT_SERIAL_IMPORT_LOCK_TIMEOUT,
         plan: (state) => planReceiptSerialImport(loaded.file, state),
+        newUnitId,
         decide: (state, plan) => {
           if (!sameUpload) return false;
           const asPreviewed =
             confirmation.before ===
               service.sha256Hex(receiptSerialImportStateKey(state)) &&
             confirmation.result ===
-              service.sha256Hex(receiptSerialImportResultKey(state, plan));
+              service.sha256Hex(
+                receiptSerialImportResultKey(state, plan, newUnitId)
+              );
           const alreadyThere =
             plan.units.length === 0 &&
             confirmation.result ===

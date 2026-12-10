@@ -482,9 +482,9 @@ describe("what a confirmation applies", () => {
     // The same bytes uploaded again are another file.
     const copy = upload(company, fileOf(company, serialsFrom(company, 1, 2)));
     expect(
-      (await applyReceiptSerialImport(ctx, { ...review, filePath: copy })).error
-        ?.category
-    ).toBe("validation");
+      unwrap(await applyReceiptSerialImport(ctx, { ...review, filePath: copy }))
+        .status
+    ).toBe("stale");
 
     upload(company, fileOf(company, serialsFrom(company, 50, 2)), filePath);
     const replaced = unwrap(await applyReceiptSerialImport(ctx, review));
@@ -492,6 +492,103 @@ describe("what a confirmation applies", () => {
 
     expect(await stateOf(company, receipt)).toEqual(before);
     expect(await stateOf(company, other)).toEqual(otherBefore);
+
+    // Previewed on its own, the copy applies.
+    expect(
+      unwrap(
+        await applyReceiptSerialImport(ctx, await reviewed(ctx, receipt, copy))
+      ).status
+    ).toBe("applied");
+  });
+
+  test("a serial cleared and entered again by hand is another record: an all-match confirmation for the old one is stale", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, "rekey");
+    await setQuantity(ctx, receipt.lineIds[0]!, 1);
+    const [serial] = serialsFrom(company, 1, 1) as [string];
+    const box = {
+      receiptId: receipt.receiptId,
+      receiptLineId: receipt.lineIds[0]!,
+      index: 0
+    };
+    unwrap(await setReceiptLineSerial(ctx, { ...box, serialNumber: serial }));
+    const review = await reviewed(
+      ctx,
+      receipt,
+      upload(company, fileOf(company, [serial]))
+    );
+    const [original] = (await stateOf(company, receipt)).units;
+
+    // Lowering the quantity releases the box's unit; the serial entered
+    // again is another record.
+    await setQuantity(ctx, receipt.lineIds[0]!, 0);
+    await setQuantity(ctx, receipt.lineIds[0]!, 1);
+    unwrap(await setReceiptLineSerial(ctx, { ...box, serialNumber: serial }));
+    const replaced = await stateOf(company, receipt);
+    expect(replaced.units.map((unit) => unit.readableId)).toEqual([serial]);
+    expect(replaced.units[0]!.id).not.toBe(original!.id);
+
+    expect(unwrap(await applyReceiptSerialImport(ctx, review)).status).toBe(
+      "stale"
+    );
+    expect(await stateOf(company, receipt)).toEqual(replaced);
+  });
+
+  test("an import of a matched and a new serial keeps both records on every retry, and is stale once the new one is entered again", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, "retry-ids");
+    await setQuantity(ctx, receipt.lineIds[0]!, 1);
+    const [kept, added] = serialsFrom(company, 1, 2) as [string, string];
+    unwrap(
+      await setReceiptLineSerial(ctx, {
+        receiptId: receipt.receiptId,
+        receiptLineId: receipt.lineIds[0]!,
+        index: 0,
+        serialNumber: kept
+      })
+    );
+    const keptId = (await stateOf(company, receipt)).units[0]!.id;
+    const review = await reviewed(
+      ctx,
+      receipt,
+      upload(company, fileOf(company, [kept, added]))
+    );
+    expect(unwrap(await applyReceiptSerialImport(ctx, review)).status).toBe(
+      "applied"
+    );
+    const once = await stateOf(company, receipt);
+    expect(once.units.map((unit) => unit.readableId)).toEqual([kept, added]);
+    expect(once.units[0]!.id).toBe(keptId);
+
+    for (let retry = 0; retry < 2; retry++) {
+      expect(unwrap(await applyReceiptSerialImport(ctx, review)).status).toBe(
+        "unchanged"
+      );
+      expect(await stateOf(company, receipt)).toEqual(once);
+    }
+
+    const box = {
+      receiptId: receipt.receiptId,
+      receiptLineId: receipt.lineIds[0]!,
+      index: 1
+    };
+    await setQuantity(ctx, receipt.lineIds[0]!, 1);
+    await setQuantity(ctx, receipt.lineIds[0]!, 2);
+    unwrap(await setReceiptLineSerial(ctx, { ...box, serialNumber: added }));
+    const reentered = await stateOf(company, receipt);
+    expect(reentered.units[1]!.id).not.toBe(once.units[1]!.id);
+    expect(unwrap(await applyReceiptSerialImport(ctx, review)).status).toBe(
+      "stale"
+    );
+    expect(await stateOf(company, receipt)).toEqual(reentered);
   });
 
   test("a write that fails after units were inserted leaves the draft exactly as it was", async ({
@@ -651,6 +748,93 @@ describe("allocation on a real order", () => {
       [2, 9],
       [2, 11]
     ]);
+  });
+
+  test("four units for an order line split into two bins of two with empty boxes post two into each bin", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, "bins", [{ quantity: 4 }]);
+    const [binA, binB] = [`${company.prefix}-bin-a`, `${company.prefix}-bin-b`];
+    await seed(company, (trx) =>
+      trx
+        .insertInto("storageUnit")
+        .values(
+          [binA, binB].map((id) => ({
+            id,
+            name: id,
+            locationId: company.locationId,
+            companyId: company.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute()
+    );
+    unwrap(
+      await splitReceiptLine(ctx, {
+        receiptId: receipt.receiptId,
+        receiptLineId: receipt.lineIds[0]!,
+        locationId: company.locationId,
+        quantity: 2
+      })
+    );
+    const lines = await company.db
+      .selectFrom("receiptLine")
+      .select(["id", "receivedQuantity", "createdAt"])
+      .where("receiptId", "=", receipt.receiptId)
+      .orderBy("createdAt")
+      .orderBy("id")
+      .execute();
+    expect(lines.map((line) => Number(line.receivedQuantity))).toEqual([2, 2]);
+    const binOf = new Map([
+      [lines[0]!.id, binA],
+      [lines[1]!.id, binB]
+    ]);
+    await seed(company, async (trx) => {
+      for (const [id, storageUnitId] of binOf) {
+        await trx
+          .updateTable("receiptLine")
+          .set({ storageUnitId })
+          .where("id", "=", id)
+          .execute();
+      }
+    });
+
+    const review = await reviewed(
+      ctx,
+      receipt,
+      upload(company, fileOf(company, serialsFrom(company, 1, 4)))
+    );
+    expect(review.preview.changesQuantity).toBe(false);
+    unwrap(await applyReceiptSerialImport(ctx, review));
+    unwrap(await postReceipt(ctx, { receiptId: receipt.receiptId }));
+
+    const posted = await stateOf(company, receipt);
+    const lineOf = new Map(
+      posted.units.map((unit) => [
+        unit.id,
+        (unit.attributes as Record<string, unknown>)["Receipt Line"] as string
+      ])
+    );
+    const moves = await company.db
+      .selectFrom("itemLedger")
+      .select(["trackedEntityId", "storageUnitId"])
+      .where("documentId", "=", receipt.receiptId)
+      .execute();
+    expect(moves).toHaveLength(4);
+    expect(
+      moves.map(
+        (move) =>
+          move.storageUnitId === binOf.get(lineOf.get(move.trackedEntityId!)!)
+      )
+    ).toEqual([true, true, true, true]);
+    expect(
+      [binA, binB].map(
+        (bin) => moves.filter((move) => move.storageUnitId === bin).length
+      )
+    ).toEqual([2, 2]);
   });
 
   test("six units of a line bought as three cases of four post as 1.5 cases received", async ({
@@ -930,6 +1114,9 @@ describe("competing writers", () => {
       upload(company, fileOf(company, [y, x]))
     );
 
+    const beforeOne = await stateOf(company, one);
+    const beforeTwo = await stateOf(company, two);
+
     // Both wait on the first serial's claim, so each must then take X before
     // Y: one that took Y first would deadlock with the other.
     const barrier = await connect();
@@ -969,6 +1156,17 @@ describe("competing writers", () => {
       .execute();
     expect(holders).toHaveLength(2);
     expect(new Set(holders.map((holder) => holder.receiptId)).size).toBe(1);
+    const [winner, loser, loserBefore] =
+      holders[0]!.receiptId === one.receiptId
+        ? [one, two, beforeTwo]
+        : [two, one, beforeOne];
+    expect(unwrap(results[winner === one ? 0 : 1]!).status).toBe("applied");
+    expect(
+      (await stateOf(company, winner)).units
+        .map((unit) => unit.readableId)
+        .sort()
+    ).toEqual([x, y]);
+    expect(await stateOf(company, loser)).toEqual(loserBefore);
   });
 
   test.for(["edit", "split"] as const)(
@@ -1210,6 +1408,130 @@ describe("competing writers", () => {
       received.units.map((unit) => unit.id).sort()
     );
     expect(received.units).toHaveLength(6);
+  });
+});
+
+describe("what is already on the draft", () => {
+  test.for([
+    "a unit with no serial",
+    "a matched unit with stock history"
+  ] as const)(
+    "%s on the line refuses the whole file and changes nothing",
+    async (occupant, { as, company }) => {
+      const ctx = as.system();
+      const itemId = await createSerialPart(company);
+      const receipt = await draftReceipt(
+        company,
+        `occupant-${occupant.length}`
+      );
+      await setQuantity(ctx, receipt.lineIds[0]!, 1);
+      const [held, valid] = serialsFrom(company, 1, 2) as [string, string];
+      const unitId = `${company.prefix}-occupant-${occupant.length}`;
+      await seed(company, async (trx) => {
+        await trx
+          .insertInto("trackedEntity")
+          .values({
+            id: unitId,
+            quantity: 1,
+            status: "On Hold",
+            sourceDocument: "Item",
+            sourceDocumentId: itemId,
+            itemId,
+            readableId: occupant === "a unit with no serial" ? null : held,
+            attributes: JSON.stringify({
+              Receipt: receipt.receiptId,
+              "Receipt Line": receipt.lineIds[0],
+              "Receipt Line Index": 0
+            }),
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .execute();
+        if (occupant === "a matched unit with stock history") {
+          await trx
+            .insertInto("itemLedger")
+            .values({
+              entryType: "Positive Adjmt.",
+              itemId,
+              quantity: 1,
+              locationId: company.locationId,
+              trackedEntityId: unitId,
+              postingDate: "2026-12-01",
+              companyId: company.companyId
+            })
+            .execute();
+        }
+      });
+      const before = await stateOf(company, receipt);
+      const result = unwrap(
+        await preview(
+          ctx,
+          receipt,
+          upload(company, fileOf(company, [held, valid]))
+        )
+      );
+      expect(result.status).toBe("invalid");
+      expect(
+        result.status === "invalid" &&
+          result.issues.map((issue) => issue.message)
+      ).toContain(
+        occupant === "a unit with no serial"
+          ? `The receipt line for part ${partOf(company)} has a box with no serial; clear that box on the receipt and preview again`
+          : `Serial ${held} already belongs to a unit with stock history`
+      );
+      expect(await stateOf(company, receipt)).toEqual(before);
+    }
+  );
+
+  test("a unit known only by its item source is matched, not entered twice", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const itemId = await createSerialPart(company);
+    const receipt = await draftReceipt(company, "legacy");
+    await setQuantity(ctx, receipt.lineIds[0]!, 1);
+    const [legacy, added] = serialsFrom(company, 1, 2) as [string, string];
+    const legacyId = `${company.prefix}-legacy`;
+    await seed(company, (trx) =>
+      trx
+        .insertInto("trackedEntity")
+        .values({
+          id: legacyId,
+          quantity: 1,
+          status: "On Hold",
+          sourceDocument: "Item",
+          sourceDocumentId: itemId,
+          itemId: null,
+          readableId: legacy,
+          attributes: JSON.stringify({
+            Receipt: receipt.receiptId,
+            "Receipt Line": receipt.lineIds[0],
+            "Receipt Line Index": 0
+          }),
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const review = await reviewed(
+      ctx,
+      receipt,
+      upload(company, fileOf(company, [legacy, added]))
+    );
+    expect(unwrap(await applyReceiptSerialImport(ctx, review)).status).toBe(
+      "applied"
+    );
+    const after = await stateOf(company, receipt);
+    expect(
+      after.units.map((unit) => [unit.readableId, unit.id === legacyId])
+    ).toEqual([
+      [legacy, true],
+      [added, false]
+    ]);
+    expect(after.lines.map((line) => Number(line.receivedQuantity))).toEqual([
+      2
+    ]);
   });
 });
 

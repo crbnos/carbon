@@ -1445,6 +1445,8 @@ export type ReceiptSerialImportState = {
     expirationDate: string | null;
     /** The item's batch property values the unit carries. */
     properties: Record<string, unknown>;
+    /** Stock movements outside a voided receipt and its inspection. */
+    hasLiveHistory: boolean;
   }[];
   /** For each identity in the file, the units of that item and serial that
    *  are not on this receipt. */
@@ -1620,11 +1622,7 @@ export function planReceiptSerialImport(
 
   // Units on the draft by line, and the positions each line's units hold.
   const unitItemId = (unit: ReceiptSerialImportState["units"][number]) =>
-    unit.itemId ??
-    (unit.receiptLineId
-      ? receiptLines.get(unit.receiptLineId)?.itemId
-      : null) ??
-    null;
+    unit.itemId;
   const unitsOnLine = new Map<string, ReceiptSerialImportState["units"]>();
   for (const unit of state.units) {
     if (!unit.receiptLineId) continue;
@@ -1640,6 +1638,12 @@ export function planReceiptSerialImport(
     for (const unit of unitsOnLine.get(lineId) ?? []) {
       const index = positionOf(unit.index);
       if (index === null) return "has a serial with no valid position";
+      if (!unit.serialNumber?.trim()) return "has a box with no serial";
+      if (unit.itemId !== line.itemId) {
+        return unit.itemId
+          ? "has a serial of another part"
+          : "has a serial of no known part";
+      }
       if (seen.has(index)) return "has two serials in one position";
       if (index >= line.receivedQuantity) {
         return "has a serial beyond its received quantity";
@@ -1745,6 +1749,13 @@ export function planReceiptSerialImport(
         );
         continue;
       }
+      if (match.hasLiveHistory) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} already belongs to a unit with stock history`
+        );
+        continue;
+      }
     }
 
     // Dates.
@@ -1825,6 +1836,10 @@ export function planReceiptSerialImport(
     occupied: Set<number>;
     highest: number;
     added: number;
+    /** The least it may receive: only an order line's first split is set to
+     *  the delivery; another keeps the quantity the receiver gave it, so no
+     *  units move to its cost or bin unasked, and its empty boxes fill. */
+    floor: number;
   };
   const splits = new Map<string, Split>();
   const splitOf = (lineId: string): Split => {
@@ -1837,14 +1852,28 @@ export function planReceiptSerialImport(
           return index === null ? [] : [index];
         })
       );
-      split = { line, occupied, highest: Math.max(-1, ...occupied), added: 0 };
+      const orderLineId = line.lineId;
+      const first = orderLineId
+        ? siblingsOf(orderLineId).find(
+            (sibling) => ineligible(sibling) === null
+          )
+        : undefined;
+      split = {
+        line,
+        occupied,
+        highest: Math.max(-1, ...occupied),
+        added: 0,
+        floor: first?.id === line.id ? 0 : line.receivedQuantity
+      };
       splits.set(lineId, split);
     }
     return split;
   };
   const finalQuantity = (line: ReceiptSerialImportState["lines"][number]) => {
     const split = splits.get(line.id);
-    return split && split.added > 0 ? split.highest + 1 : line.receivedQuantity;
+    return split && split.added > 0
+      ? Math.max(split.highest + 1, split.floor)
+      : line.receivedQuantity;
   };
   const siblingsOf = (orderLineId: string) =>
     state.lines
@@ -1982,17 +2011,8 @@ export function planReceiptSerialImport(
         const split = splitOf(line.id);
         let index = 0;
         while (split.occupied.has(index)) index++;
-        const quantity = Math.max(split.highest, index) + 1;
+        const quantity = Math.max(split.highest + 1, index + 1, split.floor);
         if (quantity > line.outstandingQuantity + EPSILON) continue;
-        // Only the order line's first split is set to the delivery; another
-        // split keeps the quantity the receiver gave it, so no units move to
-        // its cost or bin unasked.
-        if (
-          line !== eligibleSplits[0] &&
-          quantity < line.receivedQuantity - EPSILON
-        ) {
-          continue;
-        }
         if (!orderLineFits(orderLineId, split, quantity)) continue;
         target = { split, index };
         break;
@@ -2182,7 +2202,7 @@ export function planReceiptSerialImport(
     .filter((split) => split.added > 0)
     .map((split) => ({
       receiptLineId: split.line.id,
-      receivedQuantity: split.highest + 1
+      receivedQuantity: finalQuantity(split.line)
     }))
     .sort(byOrder((line) => line.receiptLineId));
   const changesQuantity = quantities.some(
@@ -2261,7 +2281,8 @@ export function receiptSerialImportStateKey(state: ReceiptSerialImportState) {
         unit.receiptLineId,
         unit.index ?? null,
         unit.expirationDate,
-        sortedObject(unit.properties)
+        sortedObject(unit.properties),
+        unit.hasLiveHistory
       ]),
     [...state.claims]
       .sort(
@@ -2286,16 +2307,25 @@ export function receiptSerialImportStateKey(state: ReceiptSerialImportState) {
 }
 
 /**
- * The draft a confirmation promises, as text, without record ids: each line's
- * quantity and each unit by line, position, item, serial, date and
- * properties, with the order balances and the rest that posts. With a plan,
- * the draft after it is written; without, the draft as it is. A replay is
- * answered as done only while the draft still reads as promised.
+ * The draft a confirmation promises, as text: each line's quantity and each
+ * unit by id, line, position, item, serial, date and properties, with the
+ * order balances and the rest that posts. With a plan, the draft after it is
+ * written, each new unit under the id `newUnitId` gives it; without, the
+ * draft as it is. A replay is answered as done only while the draft still
+ * reads as promised, the same records included.
+ *
+ * @throws when a plan adds a unit and no `newUnitId` is given.
  */
 export function receiptSerialImportResultKey(
   state: ReceiptSerialImportState,
-  plan?: Pick<ReceiptSerialImportPlan, "units" | "quantities">
+  plan?: Pick<ReceiptSerialImportPlan, "units" | "quantities">,
+  newUnitId?: (unit: ReceiptSerialImportWrite) => string
 ) {
+  const idOf = (unit: ReceiptSerialImportWrite) => {
+    if (unit.entityId) return unit.entityId;
+    if (!newUnitId) throw new Error("A new unit needs the id it will get");
+    return newUnitId(unit);
+  };
   const quantities = new Map(
     (plan?.quantities ?? []).map((line) => [
       line.receiptLineId,
@@ -2311,6 +2341,7 @@ export function receiptSerialImportResultKey(
           )
       )
       .map((unit) => ({
+        id: unit.id,
         receiptLineId: unit.receiptLineId,
         index: unit.index ?? null,
         itemId: unit.itemId,
@@ -2319,6 +2350,7 @@ export function receiptSerialImportResultKey(
         properties: unit.properties
       })),
     ...(plan?.units ?? []).map((unit) => ({
+      id: idOf(unit),
       receiptLineId: unit.receiptLineId,
       index: unit.index as unknown,
       itemId: unit.itemId as string | null,
@@ -2344,6 +2376,7 @@ export function receiptSerialImportResultKey(
       ]),
     units
       .map((unit) => [
+        unit.id,
         unit.receiptLineId,
         unit.index,
         unit.itemId,
