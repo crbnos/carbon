@@ -22,13 +22,11 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- No browser test covers the planning screens.
+- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release) and `tests/e2e/items/supersession.e2e.ts`.
 
 ## Rules no test proves yet
 
-- "Buy and Make" is planned as Buy and never exploded (`effectiveReplenishment`).
 - Plan-line demand nets its consumed PO line (`openProjectMaterialLines`).
-- A source line with no location is skipped (`planCompany`).
 - A run throws when the consumption window cannot be read (`runMrp`).
 - The cron throws when `mrpRunTime` or `company` cannot be read (`mrpFunction`).
 - A failed re-plan never fails the change (`replanAfterChange`): a planned order firmed or edited, or an item's planning saved.
