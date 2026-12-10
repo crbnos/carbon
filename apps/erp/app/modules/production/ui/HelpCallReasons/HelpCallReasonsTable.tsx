@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  Badge,
+  HelpCallReasonIcon,
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem
+} from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -40,9 +46,17 @@ const HelpCallReasonsTable = memo((props: HelpCallReasonsTableProps) => {
       {
         accessorKey: "name",
         header: t`Help Call Reason`,
+        // The tile the MES help sheet shows, not a hashed badge colour.
         cell: ({ row }) => (
           <Hyperlink to={row.original.id}>
-            <Enumerable value={row.original.name} />
+            <span className="flex items-center gap-2">
+              <HelpCallReasonIcon
+                icon={row.original.icon}
+                color={row.original.color}
+                action={row.original.action}
+              />
+              {row.original.name}
+            </span>
           </Hyperlink>
         ),
         meta: { mobile: "P1", icon: <LuHand /> }

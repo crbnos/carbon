@@ -40,6 +40,7 @@
 | Slack is the default destination of `HelpCallCreated`. | A responder away from a screen must see the call. |
 | The ERP reason routes call `api.production.*`. | The `route-action-shape` check refuses a building block in a route. |
 | The board and the help sheet share `formatWait` (`components/HelpCall/WaitTime.tsx`). | The `no-raw-rounding` check refuses `Math.floor`. One whole-number formatter serves both screens. |
+| The icon map is `HelpCallReasonIcon` in `@carbon/react`, not `components/HelpCall/icons.ts`. | The ERP reasons list and form show the same tile. The `no-duplicated-app-file` check refuses a copy in each app. |
 | The board loader asks for no page grant. | A notify group member responds without one. The move routes hold the responder rule. |
 | The ERP typecheck runs as `CI=1 pnpm typecheck`, and turbo does not run. | This container has no `tsrs`, and turbo cannot start its processes here. |
 

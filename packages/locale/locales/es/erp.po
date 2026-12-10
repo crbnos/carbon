@@ -15367,6 +15367,9 @@ msgstr "Guiado"
 msgid "Guided implementation"
 msgstr "Implementación guiada"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Gestionar asientos de diario recurrentes e inversores"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (más fino especial)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "Stock de seguridad"
 
@@ -31074,6 +31080,9 @@ msgstr "Se detectó una cadena de reemplazo"
 
 msgid "Supersession Mode"
 msgstr "Modo de reemplazo"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "Proveedor"

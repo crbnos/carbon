@@ -15367,6 +15367,9 @@ msgstr "निर्देशित"
 msgid "Guided implementation"
 msgstr "निर्देशित कार्यान्वयन"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "आवर्ती और उलट जर्नल प्रविष्टियों को संभालें"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (सबसे बारीक विशेष)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "सुरक्षा स्टॉक"
 
@@ -31074,6 +31080,9 @@ msgstr "प्रतिस्थापन श्रृंखला का पत
 
 msgid "Supersession Mode"
 msgstr "प्रतिस्थापन मोड"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "आपूर्तिकर्ता"

@@ -22,13 +22,6 @@ paths:
   - "apps/mes/app/services/kanban-scan.server.ts"
   - "apps/mes/app/services/production-event.server.ts"
   - "packages/lib/src/production/**"
-  - "apps/mes/app/components/HelpCall/**"
-  - "apps/mes/app/routes/x+/help-call*"
-  - "apps/mes/app/routes/api+/help-call.*"
-  - "apps/mes/app/services/help-call.server.ts"
-  - "apps/mes/app/hooks/useNow.ts"
-  - "packages/database/src/help-call.ts"
-  - "packages/lib/src/help-call.ts"
 ---
 
 # MES Job Operation: files outside its folder

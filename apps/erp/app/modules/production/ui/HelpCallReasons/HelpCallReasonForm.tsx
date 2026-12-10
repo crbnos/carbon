@@ -2,13 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
 import {
   HELP_CALL_COLORS,
-  HELP_CALL_ICONS
+  HELP_CALL_ICONS,
+  type HelpCallColor,
+  type HelpCallIcon
 } from "@carbon/database/help-call-options";
 import { ValidatedForm, useControlField } from "@carbon/form";
 import {
   Button,
+  HelpCallReasonIcon,
   HStack,
   ModalDrawer,
   ModalDrawerBody,
@@ -20,6 +24,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import type { z } from "zod";
 import {
   Boolean,
@@ -43,6 +48,8 @@ type HelpCallReasonFormProps = {
   onClose: () => void;
 };
 
+type HelpCallReasonAction = Database["public"]["Enums"]["helpCallReasonAction"];
+
 const toOptions = (values: readonly string[]) =>
   values.map((value) => ({ label: value, value }));
 
@@ -64,6 +71,82 @@ function NotifyGroupsField() {
         </p>
       )}
     </VStack>
+  );
+}
+
+/**
+ * The icon and colour pickers. Each option shows the tile it makes, with the
+ * other field's current value, so the planner sees what the operator taps.
+ */
+function TileFields() {
+  const { t } = useLingui();
+  const [action] = useControlField<HelpCallReasonAction>("action");
+  const [icon] = useControlField<string | undefined>("icon");
+  const [color] = useControlField<string | undefined>("color");
+  const iconNames: Record<HelpCallIcon, string> = {
+    hand: t`Hand`,
+    question: t`Question`,
+    supervisor: t`Supervisor`,
+    tool: t`Tool`,
+    material: t`Material`,
+    machine: t`Machine`,
+    quality: t`Quality`,
+    safety: t`Safety`
+  };
+  const colorNames: Record<HelpCallColor, string> = {
+    gray: t`Gray`,
+    blue: t`Blue`,
+    green: t`Green`,
+    yellow: t`Yellow`,
+    orange: t`Orange`,
+    red: t`Red`,
+    purple: t`Purple`
+  };
+  const option = (value: string, name: string, tile: ReactNode) => ({
+    value,
+    label: (
+      <span className="flex items-center gap-2">
+        {tile}
+        {name}
+      </span>
+    )
+  });
+
+  return (
+    <>
+      <Select
+        name="icon"
+        label={t`Icon`}
+        options={HELP_CALL_ICONS.map((key) =>
+          option(
+            key,
+            iconNames[key],
+            <HelpCallReasonIcon
+              icon={key}
+              color={color ?? null}
+              action={action}
+            />
+          )
+        )}
+        isClearable
+      />
+      <Select
+        name="color"
+        label={t`Colour`}
+        options={HELP_CALL_COLORS.map((key) =>
+          option(
+            key,
+            colorNames[key],
+            <HelpCallReasonIcon
+              icon={icon ?? null}
+              color={key}
+              action={action}
+            />
+          )
+        )}
+        isClearable
+      />
+    </>
   );
 }
 
@@ -119,18 +202,7 @@ const HelpCallReasonForm = ({
                   options={toOptions(helpCallReasonActions)}
                 />
                 <NotifyGroupsField />
-                <Select
-                  name="icon"
-                  label={t`Icon`}
-                  options={toOptions(HELP_CALL_ICONS)}
-                  isClearable
-                />
-                <Select
-                  name="color"
-                  label={t`Colour`}
-                  options={toOptions(HELP_CALL_COLORS)}
-                  isClearable
-                />
+                <TileFields />
                 <Number name="sortOrder" label={t`Sort order`} minValue={0} />
                 <Boolean name="active" label={t`Active`} />
               </VStack>

@@ -15367,6 +15367,9 @@ msgstr "引导式"
 msgid "Guided implementation"
 msgstr "引导式实施"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "处理循环和冲销凭证"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4（最细特殊）"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "安全库存"
 
@@ -31074,6 +31080,9 @@ msgstr "检测到替代链"
 
 msgid "Supersession Mode"
 msgstr "替代模式"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "供应商"

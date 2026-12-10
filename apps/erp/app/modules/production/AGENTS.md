@@ -39,8 +39,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
-
-- Help Call Reasons and help calls: the operations `createHelpCallReason` … `cancelHelpCall` (`production.server.ts`) wrap the building blocks in `@carbon/database/help-call`. The MES shop floor guide holds the help call rules.
+- Help calls: `createHelpCallReason` … `cancelHelpCall` (`production.server.ts`) wrap `@carbon/database/help-call`. Rules: `apps/mes/app/components/HelpCall/AGENTS.md`.
 
 ## Domain terms
 
@@ -55,8 +54,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.
 - Loaded operation — the operation a work center runs now: its open `workCenterLoad` row. Machine time from a device goes to it.
 - Production Record — a job's frozen, numbered history (`productionRecord`): Reviewed → Confirmed → Superseded. A Confirmed or Superseded version never changes (`check_production_record_lock`); "the Job changed" compares `factsHash`, which holds only what the job owns, by id.
-
-- Help Call Reason — what an operator may call for (`helpCallReason`). Its action is Call, or forwards to Material, Maintenance or Quality. A Call reason's notify groups are told of each call. A reason with calls is turned off, not deleted.
+- Help Call Reason — what an operator may call for (`helpCallReason`): a Call, or a forward to Material, Maintenance or Quality. A reason with calls is turned off, not deleted.
 
 ## Never
 

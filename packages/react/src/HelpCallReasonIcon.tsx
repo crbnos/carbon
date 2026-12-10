@@ -18,6 +18,7 @@ import {
   LuUserRound,
   LuWrench
 } from "react-icons/lu";
+import { cn } from "./utils/cn";
 
 type HelpCallReasonAction = Database["public"]["Enums"]["helpCallReasonAction"];
 
@@ -64,4 +65,35 @@ export function helpCallColor(color: string | null): string {
   return color && Object.hasOwn(COLORS, color)
     ? COLORS[color as HelpCallColor]
     : COLORS.gray;
+}
+
+/**
+ * A reason's tile: its glyph on its colour, as the MES help sheet shows it.
+ * The ERP list and form show the same tile, so a planner sees what an
+ * operator taps.
+ */
+export function HelpCallReasonIcon({
+  icon,
+  color,
+  action = "Call",
+  className
+}: {
+  icon: string | null;
+  color: string | null;
+  action?: HelpCallReasonAction;
+  className?: string;
+}) {
+  const Icon = helpCallIcon(icon, action);
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-md",
+        helpCallColor(color),
+        className
+      )}
+    >
+      <Icon className="size-[60%]" />
+    </span>
+  );
 }

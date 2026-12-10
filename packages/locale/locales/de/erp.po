@@ -15367,6 +15367,9 @@ msgstr "Geführt"
 msgid "Guided implementation"
 msgstr "Geführte Umsetzung"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Wiederkehrende und stornierte Buchungssätze verwalten"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (feinste Spezial)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "Sicherheitsbestand"
 
@@ -31074,6 +31080,9 @@ msgstr "Ablösungskette erkannt"
 
 msgid "Supersession Mode"
 msgstr "Ablösungsmodus"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "Lieferant"

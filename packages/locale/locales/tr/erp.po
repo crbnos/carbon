@@ -15367,6 +15367,9 @@ msgstr "Rehberli"
 msgid "Guided implementation"
 msgstr "Rehberli uygulama"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Tekrarlanan ve tersine çevirme muhasebe fişi girişlerini yönetin."
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (en ince özel)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "Emniyet stoku"
 
@@ -31074,6 +31080,9 @@ msgstr "İkame zinciri algılandı"
 
 msgid "Supersession Mode"
 msgstr "İkame modu"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "Tedarikçi"

@@ -430,6 +430,7 @@ import { VStack } from "./VStack";
 
 export * from "./Acknowledge";
 export * from "./ColorPicker";
+export * from "./HelpCallReasonIcon";
 export * from "./hooks";
 export * from "./ImageZoomViewer";
 export * from "./InlineTrigger";

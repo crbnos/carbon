@@ -15367,6 +15367,9 @@ msgstr "Orientado"
 msgid "Guided implementation"
 msgstr "Implementação guiada"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Gerenciar lançamentos diários recorrentes e de reversão"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (mais fino especial)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "Estoque de segurança"
 
@@ -31074,6 +31080,9 @@ msgstr "Cadeia de substituição detectada"
 
 msgid "Supersession Mode"
 msgstr "Modo de substituição"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "Fornecedor"

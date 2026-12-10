@@ -15367,6 +15367,9 @@ msgstr "Guided"
 msgid "Guided implementation"
 msgstr "Guided implementation"
 
+msgid "Hand"
+msgstr "Hand"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Handle recurring and reversing journal entries"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (finest special)"
 
+msgid "Safety"
+msgstr "Safety"
+
 msgid "Safety stock"
 msgstr "Safety stock"
 
@@ -31074,6 +31080,9 @@ msgstr "Supersession chain detected"
 
 msgid "Supersession Mode"
 msgstr "Supersession Mode"
+
+msgid "Supervisor"
+msgstr "Supervisor"
 
 msgid "supplier"
 msgstr "supplier"

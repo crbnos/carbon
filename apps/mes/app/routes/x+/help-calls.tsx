@@ -14,6 +14,8 @@ import {
   Badge,
   Button,
   cn,
+  helpCallColor,
+  helpCallIcon,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -26,7 +28,6 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
 import Avatar from "#/components/Avatar";
-import { helpCallColor, helpCallIcon } from "#/components/HelpCall/icons";
 import { WaitTime } from "#/components/HelpCall/WaitTime";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
@@ -146,7 +147,9 @@ export default function HelpCallsRoute() {
           </TabsList>
         </Tabs>
         {calls.length > 0 ? (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4">
+          // The floating Help button sits over the bottom right corner: the bottom
+          // padding keeps the last card's buttons clear of it.
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4 pb-32">
             {calls.map((call) => (
               <HelpCallCard key={call.id} call={call} />
             ))}

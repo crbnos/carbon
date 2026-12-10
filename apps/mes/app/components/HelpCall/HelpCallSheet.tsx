@@ -7,6 +7,8 @@ import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
   cn,
+  helpCallColor,
+  helpCallIcon,
   Modal,
   ModalBody,
   ModalContent,
@@ -23,7 +25,6 @@ import type { loader as reasonsLoader } from "#/routes/api+/help-call.reasons";
 import type { action as cancelAction } from "#/routes/x+/help-call.$helpCallId.cancel";
 import type { action as newAction } from "#/routes/x+/help-call.new";
 import { path } from "#/utils/path";
-import { helpCallColor, helpCallIcon } from "./icons";
 import { formatWait } from "./WaitTime";
 
 type HelpCallReasonAction = Database["public"]["Enums"]["helpCallReasonAction"];

@@ -15367,6 +15367,9 @@ msgstr "Управляемый"
 msgid "Guided implementation"
 msgstr "Управляемое внедрение"
 
+msgid "Hand"
+msgstr ""
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Обработка повторяющихся и сторнирующих операций"
 
@@ -27894,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (самый тонкий специальный)"
 
+msgid "Safety"
+msgstr ""
+
 msgid "Safety stock"
 msgstr "Страховой запас"
 
@@ -31074,6 +31080,9 @@ msgstr "Обнаружена цепь замещений"
 
 msgid "Supersession Mode"
 msgstr "Режим замещения"
+
+msgid "Supervisor"
+msgstr ""
 
 msgid "supplier"
 msgstr "Поставщик"
