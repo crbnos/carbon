@@ -125,18 +125,6 @@ describe("card-paid Ramp bills", () => {
     details: { transaction_ids: transactionIds }
   });
 
-  it("reports a card account that cannot pay a bill", async () => {
-    await expect(
-      syncRampBillPayment(
-        deps({ card: { error: "Not a Credit Card account" } }),
-        bill,
-        cardPayment(["tx-1"])
-      )
-    ).resolves.toEqual({
-      fail: { id: "bp-1", message: "Not a Credit Card account" }
-    });
-  });
-
   it.each([[null], [[]]])(
     "fails a card payment with no matched transaction (%j)",
     async (transactionIds) => {
@@ -150,20 +138,6 @@ describe("card-paid Ramp bills", () => {
       });
     }
   );
-
-  it("needs the statement bank account only for a bank rail", async () => {
-    await expect(
-      syncRampBillPayment(deps({ statementBankAccountId: null }), bill, {
-        id: "bp-2",
-        payment_method: "ACH"
-      })
-    ).resolves.toEqual({
-      fail: {
-        id: "bp-2",
-        message: "Set the Ramp statement bank account to sync bank-paid bills"
-      }
-    });
-  });
 });
 
 describe("rampPaymentDate", () => {

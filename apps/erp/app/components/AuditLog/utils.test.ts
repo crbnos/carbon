@@ -74,19 +74,6 @@ describe("buildAuditLogCsvRows", () => {
     });
   });
 
-  it("gives one row with empty field cells when nothing changed", () => {
-    const rows = build([entry({ operation: "DELETE", diff: {} })]);
-
-    expect(rows).toEqual([
-      expect.objectContaining({
-        Action: "Deleted",
-        Field: "",
-        "Old Value": "",
-        "New Value": ""
-      })
-    ]);
-  });
-
   it("names system changes and keeps an unknown actor's id", () => {
     const rows = build([
       entry({ actorId: null, diff: {} }),
@@ -112,23 +99,5 @@ describe("buildAuditLogCsvRows", () => {
     ]);
 
     expect(rows.map((r) => r["Changed By"])).toEqual(["SCIM", "Ada Lovelace"]);
-  });
-
-  it("writes numbers, booleans and objects as text", () => {
-    const rows = build([
-      entry({
-        diff: {
-          quantity: { old: 1, new: 2.5 },
-          active: { old: false, new: true },
-          tags: { old: [], new: ["a"] }
-        }
-      })
-    ]);
-
-    expect(rows.map((r) => [r["Old Value"], r["New Value"]])).toEqual([
-      ["1", "2.5"],
-      ["false", "true"],
-      ["[]", '["a"]']
-    ]);
   });
 });

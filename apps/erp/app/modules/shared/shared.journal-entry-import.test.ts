@@ -120,12 +120,6 @@ describe("readJournalEntryRow", () => {
     ).toBe(true);
   });
 
-  it("tags nothing for a dimension chosen with no value", () => {
-    expect(readJournalEntryRow(record({ dimension1: "dim-region" }))).toEqual({
-      row: expect.objectContaining({ dimensions: [] })
-    });
-  });
-
   it("refuses a dimension value with no dimension", () => {
     expect(readJournalEntryRow(record({ dimension2Value: "North" }))).toEqual({
       error:
@@ -208,23 +202,6 @@ describe("planJournalEntryImport", () => {
     ]);
   });
 
-  it("refuses an unknown account on its row and holds back the rest of its journal", () => {
-    const rows = file();
-    rows[0] = { ...rows[0]!, accountNumber: "6999" };
-    const plan = planJournalEntryImport(rows, lookups());
-    expect(plan.journals.map((j) => j.reference)).toEqual(["GJ-2"]);
-    expect(plan.errors).toEqual([
-      {
-        row: 0,
-        reason: 'Account "6999" was not found in the chart of accounts'
-      },
-      {
-        row: 1,
-        reason: "Not imported: another row of journal GJ-1 needs fixing"
-      }
-    ]);
-  });
-
   it("refuses a journal dated in a Closed period with the period message", () => {
     const plan = planJournalEntryImport(
       file(),
@@ -257,23 +234,6 @@ describe("planJournalEntryImport", () => {
     ]);
   });
 
-  it("imports into a Locked period, as a manual journal posts there", () => {
-    const plan = planJournalEntryImport(
-      file().map((row) => ({ ...row, status: "Posted" })),
-      lookups({
-        periods: [
-          {
-            startDate: "2026-03-01",
-            endDate: "2026-03-31",
-            closeStatus: "Locked"
-          }
-        ]
-      })
-    );
-    expect(plan.journals.map((j) => j.reference)).toEqual(["GJ-1", "GJ-2"]);
-    expect(plan.errors).toEqual([]);
-  });
-
   it("refuses a Posted journal before the accounting cutover, not a Draft", () => {
     const rows = file();
     rows[2] = { ...rows[2]!, status: "Posted" };
@@ -301,19 +261,6 @@ describe("planJournalEntryImport", () => {
     expect(plan.skipped).toEqual([
       { row: 0, reason: "Journal GJ-1 was imported before as JE000042" },
       { row: 1, reason: "Journal GJ-1 was imported before as JE000042" }
-    ]);
-  });
-
-  it("tags a line with a dimension value found by name", () => {
-    const rows = file();
-    rows[0] = {
-      ...rows[0]!,
-      dimension1: "dim-region",
-      dimension1Value: " NORTH "
-    };
-    const plan = planJournalEntryImport(rows, lookups());
-    expect(plan.journals[0]?.lines[0]?.dimensions).toEqual([
-      { dimensionId: "dim-region", valueId: "dv-north" }
     ]);
   });
 

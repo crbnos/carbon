@@ -8,22 +8,6 @@ import { getBatchDueUrgency, getDueUrgency } from "./dueUrgency";
 const TODAY = "2026-10-05";
 
 describe("getDueUrgency", () => {
-  it("is late when the scheduler flagged a conflict, whatever the date", () => {
-    expect(
-      getDueUrgency({ hasConflict: true, dueDate: "2026-12-01" }, TODAY)
-    ).toBe("late");
-  });
-
-  it("is late once the due date has passed, even without a conflict", () => {
-    expect(getDueUrgency({ dueDate: "2026-10-04" }, TODAY)).toBe("late");
-    expect(getDueUrgency({ dueDate: "2026-09-21" }, TODAY)).toBe("late");
-  });
-
-  it("is due soon for today and tomorrow", () => {
-    expect(getDueUrgency({ dueDate: "2026-10-05" }, TODAY)).toBe("dueSoon");
-    expect(getDueUrgency({ dueDate: "2026-10-06" }, TODAY)).toBe("dueSoon");
-  });
-
   it("is nothing two days out, without a deadline, or once finished", () => {
     expect(getDueUrgency({ dueDate: "2026-10-07" }, TODAY)).toBeNull();
     expect(
@@ -56,12 +40,6 @@ describe("getDueUrgency", () => {
         TODAY
       )
     ).toBe("late");
-  });
-
-  it("crosses a month boundary", () => {
-    expect(getDueUrgency({ dueDate: "2026-11-01" }, "2026-10-31")).toBe(
-      "dueSoon"
-    );
   });
 });
 

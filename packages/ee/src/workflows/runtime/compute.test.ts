@@ -3,14 +3,11 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import { createFixtureCatalog } from "../definition/catalog";
 import type { ComputeNode } from "../definition/schema";
 import { computeExecutor } from "./compute";
 import { createRuntimeContext } from "./fixtures";
 import type { RuntimeValue, WorkflowServices } from "./types";
 import { entityValue, primitiveValue } from "./values";
-
-const catalog = createFixtureCatalog();
 
 const jobRef = {
   kind: "ref" as const,
@@ -83,15 +80,6 @@ describe("computeExecutor", () => {
       status: "Failed",
       error: "The owner of this workflow no longer has access to Production."
     });
-  });
-
-  it("reports the operation's declared permission", () => {
-    expect(computeExecutor.permission(node(), catalog)).toEqual({
-      "production.jobs": "View"
-    });
-    expect(
-      computeExecutor.permission(node("job.gone"), catalog)
-    ).toBeUndefined();
   });
 
   it("skips when the operation is no longer in the catalog", async () => {

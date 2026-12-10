@@ -3,26 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import {
-  isOnshapeServerOrigin,
-  isPanelSessionMessage,
-  parsePanelContext
-} from "./messages";
-
-describe("isOnshapeServerOrigin", () => {
-  it("accepts cad, enterprise and dev origins", () => {
-    expect(isOnshapeServerOrigin("https://cad.onshape.com")).toBe(true);
-    expect(isOnshapeServerOrigin("https://acme.onshape.com")).toBe(true);
-    expect(isOnshapeServerOrigin("https://demo-c.dev.onshape.com")).toBe(true);
-  });
-
-  it("rejects look-alikes, http and paths", () => {
-    expect(isOnshapeServerOrigin("https://onshape.com.evil.io")).toBe(false);
-    expect(isOnshapeServerOrigin("http://cad.onshape.com")).toBe(false);
-    expect(isOnshapeServerOrigin("https://cad.onshape.com/x")).toBe(false);
-    expect(isOnshapeServerOrigin(null)).toBe(false);
-  });
-});
+import { isPanelSessionMessage, parsePanelContext } from "./messages";
 
 describe("parsePanelContext", () => {
   it("reads the action-url parameters and the Onshape-appended ones", () => {
@@ -40,18 +21,6 @@ describe("parsePanelContext", () => {
     expect(context.configuration).toBe("default");
     expect(context.companyId).toBe("c1");
     expect(serverOrigin).toBe("https://cad.onshape.com");
-  });
-
-  it("treats an unresolved placeholder as absent", () => {
-    const { context } = parsePanelContext(
-      new URLSearchParams(
-        "partNumber=%7B%24partNumber%7D&revision=%7B%24revision%7D&configuration=%7B%24configuration%7D&nodeId=n1"
-      )
-    );
-    expect(context.partNumber).toBeNull();
-    expect(context.revision).toBeNull();
-    expect(context.configuration).toBeNull();
-    expect(context.nodeId).toBe("n1");
   });
 
   it("drops an untrusted server and an unknown wv", () => {

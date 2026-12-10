@@ -6,7 +6,7 @@
  * One OEE device's sync: read its state changes from the provider, store them,
  * then — under the device row lock the MES Machine button also takes — let the
  * attribution engine decide the Machine events and unattributed time, and
- * apply its writes. Spec: `.ai/specs/2026-10-12-oee-provider-integration.md`
+ * apply its writes. Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
  * → "The sync job".
  */
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";

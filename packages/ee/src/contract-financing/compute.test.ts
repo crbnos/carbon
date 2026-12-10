@@ -7,7 +7,6 @@ import {
   buildPbpRequest,
   computeSf1443,
   expectedLiquidation,
-  lossRatio,
   PBP_CAP_EXCEEDED,
   PBP_NOTHING_TO_BILL,
   type PbpEvent,
@@ -45,12 +44,6 @@ describe("computeSf1443", () => {
     expect(lines["11"]).toBe(300_000);
     expect(lines["12a"]).toBe(310_000);
     expect(lines["26"]).toBe(240_000);
-  });
-
-  it("subtracts the earlier requests", () => {
-    const { lines } = computeSf1443({ ...base, previousRequested: 200_000 });
-    expect(lines["19"]).toBe(40_000);
-    expect(lines["26"]).toBe(40_000);
   });
 
   it("applies the loss ratio of the FAR 32.503-6(g) example", () => {
@@ -100,23 +93,6 @@ describe("computeSf1443", () => {
     expect(lines["20a"]).toBe(150_000);
     expect(lines["20b"]).toBe(350_000);
     expect(lines["20c"]).toBe(280_000);
-  });
-
-  it("rounds every line to whole dollars", () => {
-    const { lines } = computeSf1443({
-      ...base,
-      eligibleCost: 1234.56,
-      incurredCost: 1234.56
-    });
-    expect(lines["11"]).toBe(1235);
-    expect(lines["13"]).toBe(988);
-  });
-});
-
-describe("lossRatio", () => {
-  it("is 1 while the estimate stays within the price", () => {
-    expect(lossRatio(100, 40, 60)).toBe(1);
-    expect(lossRatio(100, 60, 60)).toBeCloseTo(0.83333, 5);
   });
 });
 

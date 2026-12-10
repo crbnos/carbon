@@ -14,7 +14,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ```
 
 - More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `tests/integration/accounting/indirect-rates/`, `tests/integration/projects/`, `tests/integration/users/`, `tests/integration/settings/`, `tests/integration/workflows/`.
-- Nested guides: `packages/ee/src/workflows/AGENTS.md` and `packages/ee/src/stripe-connect/AGENTS.md`.
+- Nested guides: `packages/ee/src/contract-financing/AGENTS.md`, `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/issue-sync/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/stripe-connect/AGENTS.md` and `packages/ee/src/workflows/AGENTS.md`.
 
 ## Rules no test proves yet
 
@@ -77,7 +77,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Gates and licensing: `.claude/rules/commercial-licensing.md`, `packages/stripe/docs/billing-system.md`
 - Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Ramp: `packages/ee/src/ramp/AGENTS.md`
-- SSO: `.claude/rules/authentication-system.md`, `.ai/specs/2026-08-29-saml-sso-account-linking.md`
+- SSO: `.claude/rules/authentication-system.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
 - Machine monitoring: `packages/ee/src/oee/AGENTS.md`
 - Jira and Linear: `packages/ee/src/issue-sync/AGENTS.md`
 - Onshape panel: `packages/ee/src/onshape/AGENTS.md`

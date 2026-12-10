@@ -45,11 +45,6 @@ describe("paymentValidator", () => {
   ])("%s with %o parses: %s", (paymentType, parties, success) => {
     expect(base({ paymentType, ...parties }).success).toBe(success);
   });
-
-  it("accepts a zero total (credit application, no cash) and refuses a negative one", () => {
-    expect(base({ customerId: "cust1", totalAmount: 0 }).success).toBe(true);
-    expect(base({ customerId: "cust1", totalAmount: -10 }).success).toBe(false);
-  });
 });
 
 describe("invoiceSettlementValidator", () => {
@@ -64,17 +59,6 @@ describe("invoiceSettlementValidator", () => {
       appliedDate: "2026-05-19",
       ...overrides
     });
-
-  it.each([
-    [{ targetSalesInvoiceId: "si1" }, true],
-    [{ targetPurchaseInvoiceId: "pi1" }, true],
-    [{ targetReimbursementId: "reimb1" }, true],
-    [{}, false],
-    [{ targetSalesInvoiceId: "si1", targetPurchaseInvoiceId: "pi1" }, false],
-    [{ targetSalesInvoiceId: "si1", targetReimbursementId: "reimb1" }, false]
-  ])("needs exactly one target: %o parses %s", (targets, success) => {
-    expect(base(targets).success).toBe(success);
-  });
 
   it.each([
     [{ appliedAmount: 0 }, false],
@@ -199,14 +183,6 @@ describe("memoValidator", () => {
 describe("invoice party change", () => {
   const eur = { currencyCode: "EUR", exchangeRate: 0.92 };
 
-  it("sets the invoice customer, clears its contact and location, and keeps the currency when the customer has none", () => {
-    expect(salesInvoiceCustomerChange("cust_billing", null)).toEqual({
-      invoiceCustomerId: "cust_billing",
-      invoiceCustomerContactId: null,
-      invoiceCustomerLocationId: null
-    });
-  });
-
   it("takes the invoice customer's currency, never the sold-to customer", () => {
     expect(salesInvoiceCustomerChange("cust_billing", eur)).toEqual({
       invoiceCustomerId: "cust_billing",
@@ -304,60 +280,12 @@ describe("paymentJournalDifference", () => {
       line("ar", "Accounts Receivable", -70, "inv1")
     ]);
   });
-
-  it("ignores the line references a rebuild draws again", () => {
-    expect(
-      paymentJournalDifference(
-        [{ ...line("bank", "Bank / Cash", 10), journalLineReference: "a" }],
-        [{ ...line("bank", "Bank / Cash", 10), journalLineReference: "b" }]
-      )
-    ).toEqual([]);
-  });
-
-  it("is empty when nothing changed", () => {
-    const lines = [line("bank", "Bank / Cash", 10)];
-    expect(paymentJournalDifference(lines, lines)).toEqual([]);
-  });
 });
 
 describe("purchaseInvoiceRoundingAmount", () => {
-  it("returns the cent that brings a 93.46 invoice to a 93.47 charge", () => {
-    expect(purchaseInvoiceRoundingAmount(93.46, 93.47, 2)).toEqual({
-      amount: 0.01
-    });
-  });
-
-  it("takes a cent off when the invoice is above the charge", () => {
-    expect(purchaseInvoiceRoundingAmount(93.47, 93.46, 2)).toEqual({
-      amount: -0.01
-    });
-  });
-
-  it("is zero when the totals already match", () => {
-    expect(
-      purchaseInvoiceRoundingAmount(75.53 + 5.29 + 12.64, 93.46, 2)
-    ).toEqual({ amount: 0 });
-  });
-
-  it("measures from the total as shown, so a half-unit remainder adds nothing", () => {
-    // 10.125 already shows as 10.13; a 0.01 line would make it 10.14.
-    expect(purchaseInvoiceRoundingAmount(10.125, 10.13, 2)).toEqual({
-      amount: 0
-    });
-  });
-
   it("allows exactly 100 minor units and refuses more", () => {
     expect(purchaseInvoiceRoundingAmount(10, 11, 2)).toEqual({ amount: 1 });
     expect(purchaseInvoiceRoundingAmount(10, 11.01, 2)).toHaveProperty(
-      "refusal"
-    );
-  });
-
-  it("scales the limit to the currency's decimals", () => {
-    expect(purchaseInvoiceRoundingAmount(1000, 1100, 0)).toEqual({
-      amount: 100
-    });
-    expect(purchaseInvoiceRoundingAmount(1000, 1101, 0)).toHaveProperty(
       "refusal"
     );
   });

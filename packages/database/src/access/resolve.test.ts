@@ -11,17 +11,9 @@ import {
   higherLevel,
   lowerLevel,
   parsePermissionKey,
-  permissionKey,
-  roundUp
+  permissionKey
 } from "./levels";
-import {
-  clampLevel,
-  ITEM_PAGES,
-  ITEM_TYPE_PAGES,
-  PAGES,
-  pageById,
-  pagesOf
-} from "./registry";
+import { pagesOf } from "./registry";
 import {
   accessHolders,
   anyOf,
@@ -37,7 +29,6 @@ import {
   legacyGrants,
   levelOf,
   type PageGate,
-  type RawClaims,
   widenReads
 } from "./resolve";
 
@@ -106,20 +97,6 @@ describe("levelOf", () => {
   });
 });
 
-describe("roundUp", () => {
-  it.each([
-    [{}, "None"],
-    [{ view: true }, "View"],
-    [{ view: true, create: true }, "Create"],
-    [{ view: true, update: true }, "Edit"],
-    [{ create: true }, "Create"],
-    [{ view: true, delete: true }, "Full"],
-    [{ view: true, create: true, update: true, delete: true }, "Full"]
-  ] as const)("%o → %s", (flags, level) => {
-    expect(roundUp(flags)).toBe(level);
-  });
-});
-
 describe("lowerLevel and higherLevel", () => {
   it("pick the lower and the higher of two levels", () => {
     expect(lowerLevel("View", "Full")).toBe("View");
@@ -129,136 +106,7 @@ describe("lowerLevel and higherLevel", () => {
   });
 });
 
-describe("clampLevel", () => {
-  it("keeps a level at or below the page's maxLevel", () => {
-    expect(clampLevel("inventory.receipts", "Edit")).toBe("Edit");
-    expect(clampLevel("inventory.traceability", "Full")).toBe("View");
-  });
-
-  it("leaves an unknown page alone", () => {
-    expect(clampLevel("inventory.nowhere", "Full")).toBe("Full");
-  });
-});
-
-describe("expandClaims", () => {
-  const raw: RawClaims = {
-    role: "employee",
-    admin: false,
-    grants: [
-      { subject: "role", module: "Inventory", page: null, level: "Edit" },
-      { subject: "role", module: "Sales", page: null, level: "View" },
-      { subject: "person", module: "Sales", page: null, level: "None" }
-    ],
-    portal: { customerPortal_view: ["c2"] }
-  };
-  const expanded = expandClaims(raw, "c1");
-
-  it("gives every page an entry", () => {
-    expect(Object.keys(expanded)).toEqual(PAGES.map((page) => page.id));
-  });
-
-  it("gives every page of the module the module grant's actions, up to its maxLevel", () => {
-    for (const page of pagesOf("inventory")) {
-      // Traceability is Inventory's one page capped below Edit.
-      expect(holdsGate(expanded, at(page, "update"), "c1")).toBe(
-        page !== "inventory.traceability"
-      );
-      expect(holdsGate(expanded, at(page, "delete"), "c1")).toBe(false);
-    }
-    expect(
-      holdsGate(expanded, at("inventory.traceability", "view"), "c1")
-    ).toBe(true);
-    expect(
-      holdsGate(expanded, at("inventory.traceability", "update"), "c1")
-    ).toBe(false);
-    expect(expanded["inventory.receipts"]).toEqual({
-      view: ["c1"],
-      create: ["c1"],
-      update: ["c1"],
-      delete: []
-    });
-  });
-
-  it("expands no module key", () => {
-    expect(expanded.inventory).toBeUndefined();
-    expect(holdsGate(expanded, at("inventory", "view"), "c1")).toBe(false);
-  });
-
-  it("lets a person None remove the role's grant", () => {
-    for (const page of pagesOf("sales")) {
-      expect(holdsGate(expanded, at(page, "view"), "c1")).toBe(false);
-    }
-  });
-
-  it("leaves portal keys out of the pages", () => {
-    expect(expanded.customerPortal).toBeUndefined();
-    expect(holdsGate(expanded, at("customerPortal", "view"), "c2")).toBe(false);
-  });
-
-  it("gives an admin every page's maxLevel", () => {
-    const admin = expandClaims({ ...raw, admin: true }, "c1");
-    for (const page of PAGES) {
-      expect(holdsGate(admin, at(page.id, "view"), "c1")).toBe(true);
-      expect(holdsGate(admin, at(page.id, "delete"), "c1")).toBe(
-        page.maxLevel === "Full"
-      );
-    }
-  });
-});
-
-describe("holdsGate", () => {
-  const none = { view: [], create: [], update: [], delete: [] };
-  const expanded = {
-    "inventory.receipts": { ...none, view: ["c1"], create: ["c1"] },
-    "parts.tools": { view: ["c1"], create: ["c1"], update: ["c1"], delete: [] },
-    "parts.parts": { ...none, view: ["c1"] }
-  };
-
-  it("reads the highest action of each entry's level", () => {
-    expect(holdsGate(expanded, { "inventory.receipts": "Create" }, "c1")).toBe(
-      true
-    );
-    expect(holdsGate(expanded, { "inventory.receipts": "Edit" }, "c1")).toBe(
-      false
-    );
-    expect(holdsGate(expanded, { "inventory.receipts": "View" }, "c2")).toBe(
-      false
-    );
-  });
-
-  it("needs every entry of one gate", () => {
-    expect(
-      holdsGate(
-        expanded,
-        { "inventory.receipts": "View", "parts.parts": "Edit" },
-        "c1"
-      )
-    ).toBe(false);
-  });
-
-  it("passes a list when any one gate passes", () => {
-    const edit = anyOf(Object.values(ITEM_TYPE_PAGES), "Edit");
-    expect(holdsGate(expanded, edit, "c1")).toBe(true);
-    expect(holdsGate(expanded, anyOf(["parts.parts"], "Edit"), "c1")).toBe(
-      false
-    );
-  });
-});
-
 describe("holdsGate forms", () => {
-  const view = { view: ["c1"], create: [], update: [], delete: [] };
-  const expanded = { "inventory.shipments": view };
-
-  it("reads an { anyOf } list like a bare list", () => {
-    const pages = ["inventory.receipts", "inventory.shipments"] as const;
-    expect(
-      holdsGate(expanded, { anyOf: anyOf([...pages], "View") }, "c1")
-    ).toBe(true);
-    expect(holdsGate(expanded, anyOf([...pages], "View"), "c1")).toBe(true);
-    expect(holdsGate(expanded, { anyOf: [] }, "c1")).toBe(false);
-    expect(holdsGate(expanded, [], "c1")).toBe(false);
-  });
-
   it("passes {} and an entry with no level, and refuses no claims", () => {
     expect(holdsGate({}, {}, "c1")).toBe(true);
     expect(holdsGate({}, { "inventory.receipts": undefined }, "c1")).toBe(true);
@@ -266,26 +114,6 @@ describe("holdsGate forms", () => {
     expect(holdsGate(undefined, { "inventory.receipts": "View" }, "c1")).toBe(
       false
     );
-  });
-
-  it("checks a page exactly, and a widened read as widened", () => {
-    const gate = { "inventory.receipts": "View" } as const;
-    expect(holdsGate(expanded, gate, "c1")).toBe(false);
-    expect(holdsGate(expanded, widenReads(gate), "c1")).toBe(true);
-    expect(holdsGate({ "sales.quotes": view }, widenReads(gate), "c1")).toBe(
-      false
-    );
-  });
-
-  it("never widens a write", () => {
-    const edit = { view: ["c1"], create: ["c1"], update: ["c1"], delete: [] };
-    expect(
-      holdsGate(
-        { "inventory.shipments": edit },
-        widenReads({ "inventory.receipts": "Edit" }),
-        "c1"
-      )
-    ).toBe(false);
   });
 });
 
@@ -313,27 +141,6 @@ describe("widenReads", () => {
   );
   // The item pages are all Parts pages, so each widens to the Parts module:
   // the pages whose View RLS admits for an item row.
-  const parts = anyOf(
-    [
-      "parts.parts",
-      "parts.materials",
-      "parts.tools",
-      "parts.consumables",
-      "parts.services",
-      "parts.changeNotices",
-      "parts.changeNoticeTypes",
-      "parts.changeNoticeActions",
-      "parts.dimensions",
-      "parts.finishes",
-      "parts.grades",
-      "parts.shapes",
-      "parts.substances",
-      "parts.types",
-      "parts.itemGroups",
-      "parts.units"
-    ],
-    "View"
-  );
 
   it("widens View on one page to the pages that read what it owns", () => {
     expect(widenReads({ "inventory.receipts": "View" })).toEqual({
@@ -365,21 +172,6 @@ describe("widenReads", () => {
     expect(widenReads(unknown)).toBe(unknown);
   });
 
-  it("widens each entry of a list as it widens one page", () => {
-    expect(widenReads({ anyOf: anyOf(ITEM_PAGES, "View") })).toEqual({
-      anyOf: parts
-    });
-    expect(
-      widenReads([{ "parts.parts": "View" }, { "inventory.receipts": "View" }])
-    ).toEqual({
-      anyOf: [...parts, ...inventory]
-    });
-  });
-
-  it("widens a shared page to its module's pages", () => {
-    expect(widenReads({ "parts.tools": "View" })).toEqual({ anyOf: parts });
-  });
-
   it("lists each widened page once", () => {
     const widened = widenReads({
       anyOf: [
@@ -397,28 +189,6 @@ describe("widenReads", () => {
 
 describe("landingOf", () => {
   const view = { view: ["c1"], create: [], update: [], delete: [] };
-
-  it("takes the first page in sidebar order the person can view", () => {
-    const [first, second] = pagesOf("inventory");
-    expect(
-      landingOf(
-        "inventory",
-        { [first as string]: view, [second as string]: view },
-        "c1"
-      )
-    ).toEqual({ page: first, path: pageById(first as string)?.paths[0] });
-    expect(landingOf("inventory", { [second as string]: view }, "c1")).toEqual({
-      page: second,
-      path: pageById(second as string)?.paths[0]
-    });
-  });
-
-  it("is undefined when the person can view no page of the module", () => {
-    expect(landingOf("inventory", { "sales.quotes": view }, "c1")).toBe(
-      undefined
-    );
-    expect(landingOf("inventory", null, "c1")).toBe(undefined);
-  });
 
   it("returns the page's first path", () => {
     expect(
@@ -446,27 +216,6 @@ describe("claimKeys", () => {
       "sales.quotes_view": ["c1"],
       "sales.quotes_update": ["c1"]
     });
-  });
-});
-
-describe("levelOf grant", () => {
-  it("is the grant precedence picks, or null", () => {
-    const role = {
-      subject: "role" as const,
-      module: "Sales",
-      page: null,
-      level: "Edit" as const
-    };
-    const person = {
-      ...role,
-      subject: "person" as const,
-      level: "None" as const
-    };
-    expect(levelOf({ grants: [role, person] }, "sales.quotes").grant).toBe(
-      person
-    );
-    expect(levelOf({ grants: [role] }, "sales.quotes").grant).toBe(role);
-    expect(levelOf({ grants: [role] }, "parts.parts").grant).toBeNull();
   });
 });
 

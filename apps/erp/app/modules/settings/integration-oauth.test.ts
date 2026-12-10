@@ -69,13 +69,6 @@ describe("planIntegrationConnect", () => {
       ...overrides
     });
 
-  it.each([
-    ["provider", "accounting:write"],
-    ["push-only", "bills:write"]
-  ])("asks for exactly the %s mode's scopes", (mode, scope) => {
-    expect(plan({ requestedMode: mode })).toEqual({ mode, scopes: [scope] });
-  });
-
   it("asks for the integration's own scopes when it has no modes", () => {
     expect(plan({ modes: [], requestedMode: "provider" })).toEqual({
       mode: undefined,

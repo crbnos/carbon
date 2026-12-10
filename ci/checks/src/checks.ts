@@ -22,6 +22,7 @@ import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-qu
 import { noInlineUniqueViolation } from "./conformance/data-access/no-inline-unique-violation";
 import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit-column";
 import { noPostgresChanges } from "./conformance/data-access/no-postgres-changes";
+import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
 import { noRawOrSearch } from "./conformance/data-access/no-raw-or-search";
 import { noUnscopedKyselyWrite } from "./conformance/data-access/no-unscoped-kysely-write";
 import { stampMatchesColumns } from "./conformance/data-access/stamp-matches-columns";
@@ -67,6 +68,7 @@ import { loaderReadsThroughApi } from "./conformance/routes/loader-reads-through
 import { noBareOutlet } from "./conformance/routes/no-bare-outlet";
 import { noStateCopyOfLoaderData } from "./conformance/routes/no-state-copy-of-loader-data";
 import { routeActionShape } from "./conformance/routes/route-action-shape";
+import { noDateUtc } from "./conformance/server/no-date-utc";
 import { noIntegrationIdBranching } from "./conformance/server/no-integration-id-branching";
 import { noInterpolatedErrorLog } from "./conformance/server/no-interpolated-error-log";
 import { noLocalTimezone } from "./conformance/server/no-local-timezone";
@@ -88,6 +90,7 @@ import { noInlineSensorOptions } from "./conformance/ui/no-inline-sensor-options
 import { noLiteralTestId } from "./conformance/ui/no-literal-test-id";
 import { noNoopOpenChange } from "./conformance/ui/no-noop-open-change";
 import { noRawRevalidator } from "./conformance/ui/no-raw-revalidator";
+import { noSiblingSubtreeHas } from "./conformance/ui/no-sibling-subtree-has";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
 import { noUnmountingDialog } from "./conformance/ui/no-unmounting-dialog";
 import { unusedTestId } from "./conformance/ui/unused-test-id";
@@ -107,6 +110,7 @@ export const CHECKS: Check[] = [
   routeGateNamesPage,
   noInlineUniqueViolation,
   noRawOrSearch,
+  noQueryInLoop,
   noPostgresChanges,
   noDbClientInService,
   noUnscopedKyselyWrite,
@@ -162,6 +166,7 @@ export const CHECKS: Check[] = [
   noInterpolatedErrorLog,
   noZeroConcurrency,
   noLocalTimezone,
+  noDateUtc,
   noIntegrationIdBranching,
   testMocksOwnModule,
   databaseTestsHome,
@@ -172,6 +177,7 @@ export const CHECKS: Check[] = [
   exportCommentTsdoc,
   noNoopOpenChange,
   noUnmountingDialog,
+  noSiblingSubtreeHas,
   noUnguardedSubmit,
   formFieldBudget,
   noDefaultOnEffects,

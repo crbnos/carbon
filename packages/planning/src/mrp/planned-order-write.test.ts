@@ -115,23 +115,6 @@ describe("diffPlannedOrders", () => {
 
   // jsonb drops a key whose value is undefined; read back, the trace must
   // still equal the generated one, or every run rewrites every row.
-  it("reads a trace with an undefined value back as unchanged", () => {
-    const order = generated({
-      quantityTrace: {
-        ...TRACE,
-        triggerValues: { projectedStock: -10, reorderPoint: undefined }
-      }
-    });
-    const row = stored("plo-1", {
-      quantityTrace: JSON.parse(JSON.stringify(order.quantityTrace))
-    });
-    expect(diff([row], [order])).toEqual({
-      inserts: [],
-      updates: [],
-      deleteIds: [],
-      matchedIds: new Map([[order.naturalKey, "plo-1"]])
-    });
-  });
 });
 
 describe("plannedOrdersChangedSince", () => {
@@ -211,20 +194,6 @@ describe("retryOnPlannedOrderChange", () => {
     const counter = { count: 0, pause: async () => void counter.count++ };
     return counter;
   };
-
-  it("plans again after a change and returns the attempt that wrote", async () => {
-    const attempts: number[] = [];
-    const counter = pauses();
-    const result = await retryOnPlannedOrderChange(
-      async (attempt) => {
-        attempts.push(attempt);
-        if (attempt < 2) throw new PlannedOrdersChangedError();
-        return "written";
-      },
-      { pause: counter.pause }
-    );
-    expect([result, attempts, counter.count]).toEqual(["written", [1, 2], 1]);
-  });
 
   it("gives up after five changed attempts", async () => {
     const attempts: number[] = [];

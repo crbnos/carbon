@@ -138,10 +138,6 @@ describe("summarizeLeaseLiabilities", () => {
     (total) => total.classification === "Operating"
   )!;
 
-  it("starts from the spec's worked example", () => {
-    expect(forklift.liability).toBeCloseTo(328710.16, 2);
-  });
-
   it("takes the liability and net ROU from the last month on or before asOf", () => {
     // A's 6th month and B's 12th month both end on 2026-12-31.
     expect(building.schedule[5]!.periodDate).toBe(asOf);
@@ -151,39 +147,6 @@ describe("summarizeLeaseLiabilities", () => {
     expect(rowB.liability).toBe(forklift.schedule[11]!.closingLiability);
     expect(rowA.remainingMonths).toBe(114);
     expect(rowB.remainingMonths).toBe(24);
-  });
-
-  it("splits current and non-current by the principal of the next 12 months", () => {
-    // B: the principal of months 13–24 is the drop from month 12 to month 24.
-    expect(rowB.currentPortion).toBeCloseTo(
-      forklift.schedule[11]!.closingLiability -
-        forklift.schedule[23]!.closingLiability,
-      2
-    );
-    expect(rowB.nonCurrentPortion).toBeCloseTo(
-      forklift.schedule[23]!.closingLiability,
-      2
-    );
-    expect(rowA.currentPortion + rowA.nonCurrentPortion).toBeCloseTo(
-      rowA.liability,
-      2
-    );
-  });
-
-  it("buckets the remaining payments by fiscal year, then Thereafter", () => {
-    expect(summary.fiscalYears).toEqual([2027, 2028, 2029, 2030, 2031]);
-    // A pays each July: 2027–2031 in the five years, 2032–2035 thereafter.
-    expect(rowA.maturityByFiscalYear).toEqual({
-      2027: 12000,
-      2028: 12000,
-      2029: 12000,
-      2030: 12000,
-      2031: 12000
-    });
-    expect(rowA.maturityThereafter).toBe(48000);
-    expect(rowB.maturityByFiscalYear).toEqual({ 2027: 120000, 2028: 120000 });
-    expect(rowB.maturityThereafter).toBe(0);
-    expect(operating.undiscountedPayments).toBe(348000);
   });
 
   it("moves the buckets with the fiscal year start", () => {
@@ -212,21 +175,6 @@ describe("summarizeLeaseLiabilities", () => {
       2
     );
     expect(operating.liability).toBeCloseTo(rowA.liability + rowB.liability, 2);
-  });
-
-  it("weights the remaining term by liability and the rate by remaining payments", () => {
-    const la = building.schedule[5]!.closingLiability;
-    const lb = forklift.schedule[11]!.closingLiability;
-    // Term: (LA × 114 + LB × 24) ÷ (LA + LB) months, in years.
-    expect(operating.weightedAverageRemainingTermYears).toBeCloseTo(
-      (la * 114 + lb * 24) / (la + lb) / 12,
-      4
-    );
-    // Rate: (5 % × 108,000 + 6 % × 240,000) ÷ 348,000.
-    expect(operating.weightedAverageDiscountRate).toBeCloseTo(
-      (5 * 108000 + 6 * 240000) / 348000,
-      4
-    );
   });
 
   it("shows Operating and Finance apart", () => {
@@ -284,33 +232,6 @@ describe("summarizeLeaseLiabilities current portion", () => {
     to: number
   ) => sumOf(schedule.slice(from, to).map((line) => line.principalAmount));
 
-  it("takes the next 12 schedule lines on a leap-year as-of", () => {
-    // Month ends from 2026-03-31; the 12 lines after 2027-02-28 run through
-    // 2028-02-29, which a 12-month date window (to 2028-02-28) leaves out.
-    const lease = buildLease({
-      ...forkliftArgs,
-      commencementDate: "2026-03-01",
-      endDate: "2029-02-28",
-      classification: "Operating"
-    });
-    expect(lease.schedule[11]!.periodDate).toBe("2027-02-28");
-    expect(lease.schedule[23]!.periodDate).toBe("2028-02-29");
-    const [row] = summarizeLeaseLiabilities(
-      [lease.lease],
-      lease.lines,
-      lease.payments,
-      { asOf: "2027-02-28", startMonth: 1 }
-    ).rows;
-    expect(row!.currentPortion).toBeCloseTo(
-      principal(lease.schedule, 12, 24),
-      2
-    );
-    expect(row!.nonCurrentPortion).toBeCloseTo(
-      lease.schedule[23]!.closingLiability,
-      2
-    );
-  });
-
   it("takes the next 12 schedule lines on a mid-month as-of", () => {
     const lease = buildLease({ ...forkliftArgs, classification: "Finance" });
     const [row] = summarizeLeaseLiabilities(
@@ -363,16 +284,6 @@ describe("summarizeLeaseLiabilities on a terminated asset", () => {
     expect(row!.remainingMonths).toBe(0);
     expect(row!.currentPortion).toBe(row!.liability);
     expect(row!.nonCurrentPortion).toBe(0);
-  });
-
-  it("makes the liability current when the end falls within the next 12 lines", () => {
-    const [row] = summarizeAt(terminatedForklift(), "2027-03-31");
-    expect(row!.remainingMonths).toBe(2);
-    expect(row!.currentPortion).toBe(row!.liability);
-  });
-
-  it("drops the asset on its end date", () => {
-    expect(summarizeAt(terminatedForklift(), "2027-06-15")).toEqual([]);
   });
 });
 

@@ -2161,6 +2161,18 @@ msgstr "Ręczne przypięcie rezerwuje zamówienie grupy planowania dla tego proj
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "Materiał to przedmiot fizyczny używany do wykonania części, który może być używany w wielu zleceniach produkcyjnych"
 
+msgid "A material request is created"
+msgstr "Zapotrzebowanie materiałowe zostaje utworzone"
+
+msgid "A material request is deleted"
+msgstr "Zapotrzebowanie materiałowe zostaje usunięte"
+
+msgid "A material request's location changes"
+msgstr "Zmienia się lokalizacja zapotrzebowania materiałowego"
+
+msgid "A material request's status changes"
+msgstr "Zmienia się status zapotrzebowania materiałowego"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "Przyrząd pomiarowy (suwmiarka, mikrometr, czop wzorcujący, CMM) śledzony jako rekord i poddawany cyklicznym okresom wzorcowania."
 
@@ -11193,6 +11205,9 @@ msgstr "Dostarczona"
 msgid "Delivered on"
 msgstr "Dostarczono dnia"
 
+msgid "Delivered quantity"
+msgstr "Dostarczona ilość"
+
 msgid "Deliveries"
 msgstr "Dostawy"
 
@@ -11607,6 +11622,9 @@ msgstr "Odrzucono {changed} akcji planowania"
 
 msgid "Dismissed 1 planning action"
 msgstr "Odrzucone 1 działanie planowania"
+
+msgid "Dismissed reason"
+msgstr "Powód odrzucenia"
 
 msgid "Dispatch"
 msgstr "Zlecenie utrzymania ruchu"
@@ -17192,6 +17210,9 @@ msgstr "Zlecenie zablokowane"
 msgid "Job make method"
 msgstr "Metoda produkcji zlecenia"
 
+msgid "Job material"
+msgstr "Materiał zlecenia"
+
 msgid "Job material issues"
 msgstr "Wydania materiałów zleceń"
 
@@ -19006,6 +19027,9 @@ msgstr "Zakupy materiałów"
 
 msgid "Material Quantity"
 msgstr "Ilość materiału"
+
+msgid "Material request"
+msgstr "Zapotrzebowanie materiałowe"
 
 msgid "Material return timing updated"
 msgstr "Termin zwrotu materiału zaktualizowany"
@@ -23262,6 +23286,9 @@ msgstr "Artykuły nadrzędne. (Jeśli klikniesz w jedną z części nadrzędnych
 msgid "Parent Storage Unit"
 msgstr "Nadrzędna jednostka magazynowa"
 
+msgid "Parent tracked entity"
+msgstr "Nadrzędna jednostka śledzona"
+
 msgid "Pareto by Type"
 msgstr "Pareto wg typu"
 
@@ -27156,6 +27183,12 @@ msgstr "Rozwiąż to przed ukończeniem NCR: każdy wiersz musi mieć dyspozycj�
 
 msgid "Resolved"
 msgstr "Rozwiązane"
+
+msgid "Resolved at"
+msgstr "Data rozpatrzenia"
+
+msgid "Resolved by"
+msgstr "Rozpatrzone przez"
 
 msgid "Resolved Price"
 msgstr "Cena rozliczona"

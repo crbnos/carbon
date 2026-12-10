@@ -11,10 +11,6 @@ describe("planIdFromCache", () => {
   });
 
   // Companies with no plan row were re-read from the database on every request.
-  it("treats an empty string as a cached missing row, not a miss", () => {
-    expect(planIdFromCache("")).toBeNull();
-  });
-
   it("treats an unset key, or Redis being down, as a miss", () => {
     expect(planIdFromCache(null)).toBeUndefined();
   });

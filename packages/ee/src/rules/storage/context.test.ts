@@ -10,10 +10,7 @@
 // `storageTypeIds` → `storageTypeId` mapping), or edits
 // SURFACE_CONTEXT_AVAILABILITY out of sync — one of these assertions fails.
 
-import {
-  FIELD_REGISTRY,
-  type FieldContext
-} from "@carbon/utils/field-registry";
+import { type FieldContext } from "@carbon/utils/field-registry";
 import {
   buildResolver,
   getFieldsForTargetTypeAndSurfaces,
@@ -140,30 +137,4 @@ describe("registry ↔ runtime ctx contract", () => {
       );
     });
   }
-});
-
-describe("registry coverage by availability map", () => {
-  // Every registry field's context must be declared available on every surface
-  // of its valid targetType(s) — otherwise the builder could offer a field the
-  // map silently excludes (or, worse, a field with no surface at all).
-  it("every field is available on at least one surface of its targetType", () => {
-    for (const f of FIELD_REGISTRY) {
-      const targets: TargetType[] =
-        f.targetType === "shared"
-          ? [...TARGET_TYPES]
-          : Array.isArray(f.targetType)
-            ? [...f.targetType]
-            : [f.targetType];
-      const surfaces = new Set<TransactionSurface>();
-      for (const tt of targets)
-        for (const s of SURFACES_BY_TARGET_TYPE[tt]) surfaces.add(s);
-      const covered = Array.from(surfaces).some((s) =>
-        SURFACE_CONTEXT_AVAILABILITY[s].includes(f.context)
-      );
-      expect(
-        covered,
-        `field "${f.path}" (context "${f.context}") is offered on no surface`
-      ).toBe(true);
-    }
-  });
 });

@@ -1,10 +1,14 @@
 # @carbon/config
 
-Shared build configuration: the Vitest preset, the TypeScript configs and the Tailwind theme. It holds no runtime code and nothing here is built.
+Shared build configuration: the Vitest preset, the TypeScript configs and the Tailwind theme. Its one runtime module, `machine.ts` (`@carbon/config/machine`), sizes worker pools. Nothing here is built.
 
 ## The rules are the test titles
 
-This package has no tests. A mistake here shows as a failing typecheck or test in the packages that extend it.
+```bash
+cd packages/config && pnpm exec vitest list
+```
+
+Only the worker sizing in `machine.ts` has tests. A mistake elsewhere here shows as a failing typecheck or test in the packages that extend it.
 
 ## Rules no test proves yet
 
@@ -18,6 +22,7 @@ This package has no tests. A mistake here shows as a failing typecheck or test i
 - The `carbon` test environment: `packages/config/environment.ts`.
 - The TypeScript configs: `packages/config/tsconfig/`.
 - The theme: `packages/config/tailwind/theme.css`.
+- How many workers a run starts: `workersFor`, `getWorkerConcurrency` (`packages/config/machine.ts`).
 
 ## Domain terms
 

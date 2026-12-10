@@ -17,7 +17,7 @@ Applies when you write SQL in a migration: views, functions, guards, enums. The 
 - Redefine a function by copying the body from its newest definition, never from memory or from the migration a comment names. A `CREATE OR REPLACE FUNCTION` replaces the whole body.
 - Default a function to `SECURITY INVOKER`. Every public table has RLS, so an invoker function can do nothing through the API that REST could not. Use `SECURITY DEFINER` only when the function must see across RLS, and guard it.
 - In a `SECURITY DEFINER` function that only servers may call, raise first when `current_setting('role', true)` is `anon` or `authenticated` (`USING ERRCODE = 'insufficient_privilege'`).
-- In a `SECURITY DEFINER` function that takes a company id from the caller, call `assert_company_access(company_id[, '<module>_<action>'])` first. A user id from the caller needs the same care.
+- In a `SECURITY DEFINER` function that takes a company id from the caller, call `assert_company_access(company_id[, '<module>.<page>_<action>'])` first. A user id from the caller needs the same care.
 - Make an internal helper of a `SECURITY DEFINER` function `SECURITY INVOKER`, or put it in `util` (no API access). Inside the nested call the role still reads `authenticated`, so the role guard would refuse it.
 - Make an event interceptor `SECURITY INVOKER` (see `event-system.md`).
 - Gate write policies on the write permission, not visibility; a visibility predicate on a write is a privilege escalation. Policies live in `packages/database/src/authz/` (`authz-manifest.md`).

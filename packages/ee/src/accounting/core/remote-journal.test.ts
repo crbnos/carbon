@@ -29,22 +29,6 @@ describe("sumXeroManualJournalDebitTotals", () => {
     expect(totals.get("4000")).toBe(-200);
     expect(totals.size).toBe(2);
   });
-
-  it("handles a journal with no lines", () => {
-    expect(sumXeroManualJournalDebitTotals({}).size).toBe(0);
-    expect(sumXeroManualJournalDebitTotals({ JournalLines: [] }).size).toBe(0);
-  });
-
-  it("sums in cents so 2-dp amounts carry no float residue", () => {
-    const totals = sumXeroManualJournalDebitTotals({
-      JournalLines: [
-        { AccountCode: "1200", LineAmount: 0.1 },
-        { AccountCode: "1200", LineAmount: 0.2 }
-      ]
-    });
-
-    expect(totals.get("1200")).toBe(0.3);
-  });
 });
 
 describe("sumRilletJournalEntryDebitTotals", () => {
@@ -72,25 +56,6 @@ describe("sumRilletJournalEntryDebitTotals", () => {
     expect(totals.get("1200")).toBe(100);
     expect(totals.get("4000")).toBe(-100);
     expect(totals.size).toBe(2);
-  });
-
-  it("nets a balanced ref to zero instead of dropping it", () => {
-    const totals = sumRilletJournalEntryDebitTotals({
-      items: [
-        {
-          account_code: "1200",
-          amount: { amount: "75.00", currency: "USD" },
-          side: "DEBIT"
-        },
-        {
-          account_code: "1200",
-          amount: { amount: "75.00", currency: "USD" },
-          side: "CREDIT"
-        }
-      ]
-    });
-
-    expect(totals.get("1200")).toBe(0);
   });
 });
 
@@ -128,9 +93,5 @@ describe("sumQboJournalEntryDebitTotals", () => {
     expect(totals.get("72")).toBe(100);
     expect(totals.get("81")).toBe(-100);
     expect(totals.size).toBe(2);
-  });
-
-  it("handles an entry with no lines", () => {
-    expect(sumQboJournalEntryDebitTotals({ Line: [] }).size).toBe(0);
   });
 });

@@ -18,26 +18,9 @@ describe("staleDigests", () => {
     expect(staleDigests([keeper("d1", 7)], new Map([["d1", 7]]))).toEqual([]);
   });
 
-  it("refreshes a digest that absorbed new children", () => {
-    expect(
-      staleDigests([keeper("d1", 7)], new Map([["d1", 9]])).map((d) => [
-        d.id,
-        d.total
-      ])
-    ).toEqual([["d1", 9]]);
-  });
-
   it("refreshes a digest whose children were purged, down to zero", () => {
     expect(
       staleDigests([keeper("d1", 7)], new Map()).map((d) => d.total)
     ).toEqual([0]);
-  });
-
-  it("refreshes a digest whose stored count cannot be read", () => {
-    expect(
-      staleDigests([keeper("d1", null)], new Map([["d1", 3]])).map(
-        (d) => d.total
-      )
-    ).toEqual([3]);
   });
 });

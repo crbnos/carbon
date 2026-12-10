@@ -1,4 +1,4 @@
--- Goods-in inspection hold (spec .ai/specs/2026-11-03-goods-in-inspection-hold.md):
+-- Goods-in inspection hold (spec .ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md):
 -- the check_inspection_hold guard on itemLedger, inspection_held_quantity, and
 -- the receipt."inspectionStatus" roll-up (sync_receipt_inspection_status).
 -- Run from the repository root against an existing local database that has at

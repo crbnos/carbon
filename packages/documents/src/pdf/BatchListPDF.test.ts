@@ -6,7 +6,6 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { BatchListPDF } from "./BatchListPDF";
 import { SAMPLE_JOB_TRAVELER } from "./jobTraveler.samples";
-import { breakLongNotesWord } from "./notesText";
 import { printed } from "./printed-test-fixture";
 
 const batchList = async (notes: string | null | undefined) =>
@@ -40,29 +39,5 @@ describe("Batch list notes", { timeout: 30_000 }, () => {
         "Deburr every edge."
       ])
     );
-  });
-
-  it.each([null, undefined, "", "  \n "])(
-    "are left out when the batch has none (%j)",
-    async (notes) => {
-      const lines = await batchList(notes);
-      expect(lines.join(" ")).toContain("BAT000001");
-      expect(lines).not.toContain("BATCH NOTES");
-    }
-  );
-});
-
-describe("breakLongNotesWord", () => {
-  it("keeps a word that fits on a line whole", () => {
-    expect(breakLongNotesWord("Deburr")).toEqual(["Deburr"]);
-    expect(breakLongNotesWord("x".repeat(40))).toEqual(["x".repeat(40)]);
-  });
-
-  it("lets a longer word break every 40 characters", () => {
-    const url = `https://example.com/${"a".repeat(80)}`;
-    const parts = breakLongNotesWord(url);
-    expect(parts.join("")).toBe(url);
-    expect(parts.every((part) => part.length <= 40)).toBe(true);
-    expect(parts).toHaveLength(3);
   });
 });

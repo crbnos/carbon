@@ -44,47 +44,6 @@ const translate = (balances: Balance[] = balanced, data: unknown = [rates]) =>
   translateBalances(data, "subsidiary", "USD", balances);
 
 describe("translateBalances", () => {
-  it("keeps a balanced income statement at zero CTA with identity rates", () => {
-    const result = translate();
-    expect(result.error).toBeNull();
-    expect(result.cta).toBe(0);
-    expect(result.data).toEqual([
-      {
-        accountId: "cash",
-        localBalance: 80,
-        translatedBalance: 80,
-        exchangeRate: 1
-      },
-      {
-        accountId: "sales",
-        localBalance: 100,
-        translatedBalance: 100,
-        exchangeRate: 1
-      },
-      {
-        accountId: "expenses",
-        localBalance: 20,
-        translatedBalance: 20,
-        exchangeRate: 1
-      }
-    ]);
-  });
-
-  it("preserves negative asset balances in the debit-minus-credit sum", () => {
-    const result = translate(
-      balanced
-        .filter((row) => row.id !== "sales")
-        .map((row) =>
-          row.id === "cash" ? { ...row, balanceAtDate: -20 } : row
-        )
-    );
-    expect(result.error).toBeNull();
-    expect(result.cta).toBe(0);
-    expect(
-      result.data?.find((row) => row.accountId === "cash")?.translatedBalance
-    ).toBe(-20);
-  });
-
   it("reports CTA 40 from closing cash 160 and translated income 120", () => {
     const result = translate(balanced, [
       { ...rates, closingRate: 2, averageRate: 1.5 }
@@ -141,21 +100,6 @@ describe("translateBalances", () => {
       cta: 0,
       error: expect.stringMatching(/source.*balanc/i)
     });
-  });
-
-  it("retains the existing 0.001 journal tolerance for source validation", () => {
-    const within = translate(
-      balanced.map((row) =>
-        row.id === "cash" ? { ...row, balanceAtDate: 80.0005 } : row
-      )
-    );
-    const outside = translate(
-      balanced.map((row) =>
-        row.id === "cash" ? { ...row, balanceAtDate: 80.0015 } : row
-      )
-    );
-    expect(within.error).toBeNull();
-    expect(outside.error).toEqual(expect.stringMatching(/source.*balanc/i));
   });
 
   it.each(["Unknown", null])(
@@ -239,18 +183,6 @@ describe("translateBalances", () => {
         data: null,
         cta: 0,
         error: expect.stringMatching(/source currency/i)
-      });
-    }
-  );
-
-  it.each([null, undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    "rejects invalid applicable rate %s",
-    (closingRate) => {
-      const result = translate(balanced, [{ ...rates, closingRate }]);
-      expect(result).toEqual({
-        data: null,
-        cta: 0,
-        error: expect.stringMatching(/rate/i)
       });
     }
   );

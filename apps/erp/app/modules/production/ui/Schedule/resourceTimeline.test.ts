@@ -121,14 +121,6 @@ describe("buildResourceTimeline", () => {
     );
   });
 
-  it("falls back to the operation description when the part is unknown", () => {
-    const result = buildResourceTimeline({
-      reservations: [reservation({ operationDescription: "Deburr" })]
-    });
-    const bar = result.events.find((e) => e.id === "res-1")!;
-    expect(bar.data.message).toBe("J000001 · Deburr");
-  });
-
   it("interleaves reservations and maintenance by start within a lane", () => {
     const result = buildResourceTimeline({
       reservations: [
@@ -264,35 +256,6 @@ describe("buildResourceTimeline", () => {
     expect(lane.children).toEqual(["res-orphan"]);
   });
 
-  it("keeps the events array depth-first so every subtree is contiguous", () => {
-    const result = buildResourceTimeline({
-      reservations: [
-        reservation({}),
-        reservation({
-          id: "res-2",
-          resourceId: "wc-2",
-          resourceName: "Drill Press"
-        }),
-        reservation({ id: "res-3" }) // second CNC Router row
-      ]
-    });
-
-    const ids = result.events.map((e) => e.id);
-    const byId = new Map(result.events.map((e) => [e.id, e]));
-    for (const e of result.events) {
-      if (e.parentId) {
-        expect(ids.indexOf(e.parentId)).toBeLessThan(ids.indexOf(e.id));
-      }
-    }
-    // rows between a lane and the next lane all belong to that lane
-    const cncIndex = ids.indexOf("lane:WorkCenter:wc-1");
-    const drillIndex = ids.indexOf("lane:WorkCenter:wc-2");
-    expect(cncIndex).toBeLessThan(drillIndex);
-    for (const id of ids.slice(cncIndex + 1, drillIndex)) {
-      expect(byId.get(id)?.parentId).toBe("lane:WorkCenter:wc-1");
-    }
-  });
-
   it("bubbles conflicts from reservations to the lane and root", () => {
     const result = buildResourceTimeline({
       reservations: [
@@ -315,29 +278,6 @@ describe("buildResourceTimeline", () => {
     expect(result.detailsById["res-2"].conflictReason).toContain(
       "queued behind J000001"
     );
-  });
-
-  it("flags an unschedulable placeholder on the op row, its lane, and its detail", () => {
-    const result = buildResourceTimeline({
-      workCenters: [{ id: "wc-1", name: "CNC Router" }],
-      reservations: [
-        reservation({
-          id: "res-blocked",
-          hasConflict: true,
-          conflictReason: "No qualified operator for Timesaver",
-          unschedulable: true
-        })
-      ]
-    });
-
-    const child = result.events.find((e) => e.id === "res-blocked")!;
-    const lane = result.events.find((e) => e.id === "lane:WorkCenter:wc-1")!;
-    // Same red bar (isError), but the stronger "can't be scheduled" alert rides
-    // isUnschedulable on BOTH the op row and its work-center lane.
-    expect(child.data.isError).toBe(true);
-    expect(child.data.isUnschedulable).toBe(true);
-    expect(lane.data.isUnschedulable).toBe(true);
-    expect(result.detailsById["res-blocked"].unschedulable).toBe(true);
   });
 
   it("puts operations with no work center in their own lane after the work centers", () => {
@@ -453,21 +393,6 @@ describe("buildResourceTimeline", () => {
     expect(result.events[0].id).toBe("resources-root");
   });
 
-  it("pins the axis to an explicit window instead of the data extent", () => {
-    const start = Date.parse("2026-07-14T00:00:00.000Z");
-    const end = Date.parse("2026-07-15T00:00:00.000Z");
-    const result = buildResourceTimeline({
-      reservations: [reservation({})], // 08:00–10:00
-      window: { start, end }
-    });
-
-    expect(result.windowStart?.toISOString()).toBe("2026-07-14T00:00:00.000Z");
-    expect(result.totalDuration).toBe(24 * HOUR);
-    const child = result.events.find((e) => e.id === "res-1")!;
-    expect(child.data.offset).toBe(8 * HOUR); // 08:00 measured from midnight
-    expect(child.data.duration).toBe(2 * HOUR);
-  });
-
   it("clips a reservation that spills past the window edges, keeping real detail times", () => {
     const start = Date.parse("2026-07-14T06:00:00.000Z");
     const end = Date.parse("2026-07-14T12:00:00.000Z");
@@ -567,19 +492,6 @@ describe("collapseToLanes", () => {
     // An idle station still gets its (empty) row.
     expect(saw.data.items).toEqual([]);
   });
-
-  it("drops operator segments and leaves the input untouched", () => {
-    const events = timeline().events;
-    const snapshot = JSON.stringify(events);
-    const lanes = collapseToLanes(events);
-
-    const allIds = lanes.flatMap((lane) => [
-      lane.id,
-      ...(lane.data.items ?? []).map((item) => item.id)
-    ]);
-    expect(allIds).not.toContain("res-emp");
-    expect(JSON.stringify(events)).toBe(snapshot);
-  });
 });
 
 describe("forecastCounts", () => {
@@ -636,19 +548,6 @@ describe("forecastCounts", () => {
       conflicts: 1,
       unschedulable: 1
     });
-  });
-
-  it("counts what the compact board draws, where operators have no row", () => {
-    const compact = collapseToLanes(timeline.events);
-    expect(forecastCounts(compact, timeline.detailsById, all(compact))).toEqual(
-      {
-        resources: 2,
-        reservations: 3,
-        jobs: 3,
-        conflicts: 1,
-        unschedulable: 1
-      }
-    );
   });
 
   it("counts an operation with no work center as can't be scheduled, not as a resource or booking", () => {

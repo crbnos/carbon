@@ -81,7 +81,7 @@ pnpm exec turbo run typecheck --filter=erp
 - DCAA time, unallowable cost, R&D tax: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Budget control, earned value, stop work: `packages/ee/src/project-control/AGENTS.md`
 - Burden: `packages/ee/src/indirect-rates/AGENTS.md`
-- Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/2026-10-21-project-contracts.md`
+- Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/implemented/2026-10-21-project-contracts.md`
 
 ## Code outside this folder
 

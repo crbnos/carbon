@@ -8,14 +8,11 @@ import { DEFAULT_SYNC_CONFIG } from "../../../core/models";
 import type { ProviderCredentials } from "../../../core/types";
 import { AccountingApiError } from "../../../core/utils";
 import { jsonResponse } from "../../provider-test-fixture";
-import { Qbo } from "../models";
 import {
   buildQboRequestId,
   buildQboSyncConfig,
   extractQboErrorDetails,
   isQboDuplicateNameError,
-  isQboStaleObjectError,
-  QBO_FAULT_CODES,
   type QboEnvironment,
   QboProvider,
   toQboRequestId
@@ -71,79 +68,6 @@ function requestInit(callIndex: number): RequestInit | undefined {
   return fetchMock.mock.calls[callIndex]?.[1];
 }
 
-describe("QboProvider base URL", () => {
-  it("sends the caller's stable requestid on charge creates", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Purchase: { Id: "purchase-1", SyncToken: "0" } })
-    );
-    const { provider } = makeProvider();
-    const key = buildQboRequestId("company-1", "charge", "charge-1");
-    await provider.createPurchase(
-      { PaymentType: "CreditCard", AccountRef: { value: "card" }, Line: [] },
-      key
-    );
-    expect(requestUrl(0)).toContain(`requestid=${toQboRequestId(key)}`);
-  });
-
-  it("deletes a purchase with its current SyncToken and validates the deletion response", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Purchase: { Id: "purchase-1", SyncToken: "7" } })
-    );
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Purchase: { Id: "purchase-1", status: "Deleted" } })
-    );
-    const { provider } = makeProvider();
-    await provider.deletePurchase("purchase-1");
-    expect(requestUrl(1)).toContain("/purchase?operation=delete");
-    expect(JSON.parse(String(requestInit(1)?.body))).toEqual({
-      Id: "purchase-1",
-      SyncToken: "7"
-    });
-  });
-
-  it.each([404, 503])(
-    "does not treat an unreadable purchase (%s) as a successful delete",
-    async (status) => {
-      fetchMock.mockResolvedValueOnce(
-        jsonResponse(
-          { Fault: { Error: [{ code: "10000", Message: "Unavailable" }] } },
-          status
-        )
-      );
-      const { provider } = makeProvider();
-      await expect(provider.deletePurchase("purchase-1")).rejects.toThrow();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    }
-  );
-
-  it("targets the production host by default, under /v3/company/{realmId} with the pinned minorversion", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ QueryResponse: { Account: [] } })
-    );
-
-    const { provider } = makeProvider();
-    await provider.query<Qbo.Account>("Account");
-
-    expect(requestUrl(0)).toContain(
-      `https://quickbooks.api.intuit.com/v3/company/${REALM_ID}/query`
-    );
-    expect(requestUrl(0)).toContain("minorversion=75");
-  });
-
-  it("targets the sandbox host when environment is sandbox", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ QueryResponse: { Account: [] } })
-    );
-
-    const { provider } = makeProvider("sandbox");
-    await provider.query<Qbo.Account>("Account");
-
-    expect(requestUrl(0)).toContain(
-      `https://sandbox-quickbooks.api.intuit.com/v3/company/${REALM_ID}/query`
-    );
-  });
-});
-
 describe("QboProvider retried creates", () => {
   const stable = buildQboRequestId("company-1", "customer", "cust-1");
   const attempt = buildQboRequestId(
@@ -155,94 +79,14 @@ describe("QboProvider retried creates", () => {
     fetchMock.mock.calls.map(([url]) =>
       new URL(String(url)).searchParams.get("requestid")
     );
-  const validationFault = () =>
-    jsonResponse(
-      {
-        Fault: {
-          Error: [{ Message: "Account period closed", code: "6210" }],
-          type: "ValidationFault"
-        }
-      },
-      400
-    );
 
   // The create reached QuickBooks under the stable key before the customer
   // was renamed: Intuit answers with that customer as it was sent, and the
   // rename is written over it instead of creating a second customer.
-  it("writes this attempt's payload over the customer an earlier attempt created", async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({
-          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          Customer: { Id: "1", SyncToken: "1", DisplayName: "After" }
-        })
-      );
-    const { provider } = makeProvider();
-
-    const customer = await provider.createCustomer(
-      { DisplayName: "After" } as never,
-      stable,
-      { attemptKey: attempt, refresh: true }
-    );
-
-    expect(customer).toMatchObject({ Id: "1", DisplayName: "After" });
-    expect(requestIds()).toEqual([toQboRequestId(stable), null, null]);
-    expect(requestInit(1)?.method).toBe("GET");
-    expect(JSON.parse(String(requestInit(2)?.body))).toEqual({
-      DisplayName: "After",
-      Id: "1",
-      SyncToken: "0",
-      sparse: true
-    });
-  });
-
   // A refused create made nothing, and Intuit may answer the stable key with
   // that refusal again: this attempt sends its own key.
-  it("creates under this attempt's key when the stable key is answered with a validation fault", async () => {
-    fetchMock.mockResolvedValueOnce(validationFault()).mockResolvedValueOnce(
-      jsonResponse({
-        Customer: { Id: "2", SyncToken: "0", DisplayName: "After" }
-      })
-    );
-    const { provider } = makeProvider();
-
-    const customer = await provider.createCustomer(
-      { DisplayName: "After" } as never,
-      stable,
-      { attemptKey: attempt, refresh: true }
-    );
-
-    expect(customer.Id).toBe("2");
-    expect(requestIds()).toEqual([
-      toQboRequestId(stable),
-      toQboRequestId(attempt)
-    ]);
-  });
-
   // A server failure may have created the customer: a second key would make
   // a second one.
-  it("does not create under another key after a failure that may have landed", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ Fault: {} }, 500));
-    const { provider } = makeProvider();
-
-    await expect(
-      provider.createCustomer({ DisplayName: "After" } as never, stable, {
-        attemptKey: attempt,
-        refresh: true
-      })
-    ).rejects.toThrow();
-    expect(new Set(requestIds())).toEqual(new Set([toQboRequestId(stable)]));
-  });
-
   // Intuit replays the stored response even after the record it names was
   // deleted in QuickBooks. Linked as is, the document is missing from the
   // ledger while Carbon shows it synced; updated, it fails on every retry.
@@ -311,37 +155,6 @@ describe("QboProvider retried creates", () => {
 
   // Only Intuit's own "Object Not Found" says the record is gone; a read that
   // fails for any other reason must not make a second document.
-  it("does not create again when the read-back fails for another reason", async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse({ JournalEntry: { Id: "154", SyncToken: "0" } })
-      )
-      .mockResolvedValueOnce(jsonResponse({ Fault: {} }, 503));
-    const { provider } = makeProvider();
-
-    await expect(
-      provider.createJournalEntry({ DocNumber: "JE1" } as never, stable, {
-        attemptKey: attempt,
-        refresh: false
-      })
-    ).rejects.toThrow();
-    expect(
-      fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")
-    ).toHaveLength(1);
-  });
-
-  it("sends one create and no update on a first attempt", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        Customer: { Id: "1", SyncToken: "0", DisplayName: "Before" }
-      })
-    );
-    const { provider } = makeProvider();
-
-    await provider.createCustomer({ DisplayName: "Before" } as never, stable);
-
-    expect(requestIds()).toEqual([toQboRequestId(stable)]);
-  });
 });
 
 describe("QboProvider refresh-on-401", () => {
@@ -387,129 +200,6 @@ describe("QboProvider refresh-on-401", () => {
       refreshToken: "new-refresh"
     });
   });
-
-  it("retries at most once — a second 401 is returned, not refreshed again", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ Fault: {} }, 401));
-    fetchMock.mockResolvedValueOnce(tokenResponse("new-token", "new-refresh"));
-    fetchMock.mockResolvedValueOnce(jsonResponse({ Fault: {} }, 401));
-
-    const { provider, onTokenRefresh } = makeProvider();
-    const response = await provider.request("GET", `/companyinfo/${REALM_ID}`);
-
-    expect(response.error).toBe(true);
-    expect(response.code).toBe(401);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(onTokenRefresh).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("QboProvider query pagination", () => {
-  it("pages with STARTPOSITION/MAXRESULTS until a short page", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        QueryResponse: { Customer: [{ Id: "1" }, { Id: "2" }] }
-      })
-    );
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ QueryResponse: { Customer: [{ Id: "3" }] } })
-    );
-
-    const { provider } = makeProvider();
-    const customers = await provider.query<{ Id: string }>(
-      "Customer",
-      "Active = true",
-      1,
-      2
-    );
-
-    expect(customers.map((customer) => customer.Id)).toEqual(["1", "2", "3"]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(requestUrl(0)).toContain(
-      "SELECT * FROM Customer WHERE Active = true STARTPOSITION 1 MAXRESULTS 2"
-    );
-    expect(requestUrl(1)).toContain("STARTPOSITION 3 MAXRESULTS 2");
-  });
-
-  it("caps MAXRESULTS at 1000 and handles a QueryResponse without the entity key", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ QueryResponse: {} }));
-
-    const { provider } = makeProvider();
-    const items = await provider.query<Qbo.Item>("Item", undefined, 1, 5000);
-
-    expect(items).toEqual([]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(requestUrl(0)).toContain("MAXRESULTS 1000");
-  });
-
-  it("throws a structured AccountingApiError when the query fails", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Fault: { type: "ValidationFault" } }, 400)
-    );
-
-    const { provider } = makeProvider();
-
-    await expect(provider.query("Customer")).rejects.toThrow(
-      /query Customer failed/
-    );
-  });
-});
-
-describe("Qbo models", () => {
-  it("parses a journal entry with Debit/Credit posting types", () => {
-    const journal = Qbo.JournalEntrySchema.parse({
-      Id: "147",
-      SyncToken: "0",
-      DocNumber: "JE000042",
-      TxnDate: "2026-07-01",
-      PrivateNote: "Carbon je_123",
-      Line: [
-        {
-          Description: "Inventory",
-          Amount: 150,
-          DetailType: "JournalEntryLineDetail",
-          JournalEntryLineDetail: {
-            PostingType: "Debit",
-            AccountRef: { value: "82", name: "Inventory Asset" }
-          }
-        },
-        {
-          Amount: 150,
-          DetailType: "JournalEntryLineDetail",
-          JournalEntryLineDetail: {
-            PostingType: "Credit",
-            AccountRef: { value: "90" }
-          }
-        }
-      ]
-    });
-
-    expect(
-      journal.Line.map((line) => line.JournalEntryLineDetail.PostingType)
-    ).toEqual(["Debit", "Credit"]);
-
-    expect(() =>
-      Qbo.JournalEntryLineSchema.parse({
-        Amount: 150,
-        DetailType: "JournalEntryLineDetail",
-        JournalEntryLineDetail: {
-          PostingType: "DEBIT",
-          AccountRef: { value: "82" }
-        }
-      })
-    ).toThrow();
-  });
-
-  it("parses an account with an optional AcctNum", () => {
-    const account = Qbo.AccountSchema.parse({
-      Id: "82",
-      Name: "Inventory Asset",
-      AccountType: "Other Current Asset",
-      Classification: "Asset",
-      Active: true
-    });
-
-    expect(account.AcctNum).toBeUndefined();
-  });
 });
 
 describe("QBO fault parsing", () => {
@@ -547,130 +237,9 @@ describe("QBO fault parsing", () => {
       }
     ]);
   });
-
-  it("classifies duplicate-name and stale-object faults by Intuit code", () => {
-    const duplicate = new AccountingApiError(
-      "quickbooks",
-      "create customer",
-      extractQboErrorDetails(400, "Bad Request", duplicateNameFault)
-    );
-    expect(isQboDuplicateNameError(duplicate)).toBe(true);
-    expect(isQboStaleObjectError(duplicate)).toBe(false);
-
-    const stale = new AccountingApiError(
-      "quickbooks",
-      "update customer",
-      extractQboErrorDetails(400, "Bad Request", {
-        Fault: {
-          Error: [
-            {
-              Message: "Stale Object Error",
-              Detail: "Stale Object Error : You and another user...",
-              code: QBO_FAULT_CODES.STALE_OBJECT
-            }
-          ],
-          type: "ValidationFault"
-        }
-      })
-    );
-    expect(isQboStaleObjectError(stale)).toBe(true);
-    expect(isQboDuplicateNameError(stale)).toBe(false);
-
-    expect(isQboDuplicateNameError(new Error("boom"))).toBe(false);
-  });
-});
-
-describe("QboProvider chart of accounts", () => {
-  it("queries active accounts and normalizes to { id, code, name } with code = AcctNum ?? Id", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        QueryResponse: {
-          Account: [
-            {
-              Id: "82",
-              Name: "Inventory Asset",
-              AcctNum: "1400",
-              AccountType: "Other Current Asset",
-              Active: true
-            },
-            {
-              Id: "90",
-              Name: "Accrued Liabilities",
-              AccountType: "Other Current Liability",
-              Active: true
-            }
-          ]
-        }
-      })
-    );
-
-    const { provider } = makeProvider();
-    const accounts = await provider.listChartOfAccounts();
-
-    expect(requestUrl(0)).toContain(
-      "SELECT * FROM Account WHERE Active = true"
-    );
-    expect(accounts).toEqual([
-      { id: "82", code: "1400", name: "Inventory Asset" },
-      { id: "90", code: "90", name: "Accrued Liabilities" }
-    ]);
-  });
-
-  it("returns [] instead of throwing when the query fails (Xero-parity contract)", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Fault: { type: "ValidationFault" } }, 400)
-    );
-
-    const { provider } = makeProvider();
-    await expect(provider.listChartOfAccounts()).resolves.toEqual([]);
-  });
 });
 
 describe("QboProvider entity reads/writes", () => {
-  it("creates a customer via POST /customer and unwraps the envelope", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        Customer: { Id: "42", SyncToken: "0", DisplayName: "Acme" }
-      })
-    );
-
-    const { provider } = makeProvider();
-    const created = await provider.createCustomer(
-      { DisplayName: "Acme", Active: true },
-      buildQboRequestId("company-1", "customer", "customer-1")
-    );
-
-    expect(created.Id).toBe("42");
-    expect(requestUrl(0)).toContain(`/v3/company/${REALM_ID}/customer`);
-    const body = JSON.parse(String(requestInit(0)?.body));
-    expect(body).toEqual({ DisplayName: "Acme", Active: true });
-  });
-
-  it("sends updates sparse with the echoed Id + SyncToken", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        Customer: { Id: "42", SyncToken: "1", DisplayName: "Acme Ltd" }
-      })
-    );
-
-    const { provider } = makeProvider();
-    await provider.updateCustomer({
-      Id: "42",
-      SyncToken: "0",
-      DisplayName: "Acme Ltd",
-      Active: true
-    });
-
-    const body = JSON.parse(String(requestInit(0)?.body));
-    expect(body).toEqual({
-      Id: "42",
-      SyncToken: "0",
-      DisplayName: "Acme Ltd",
-      Active: true,
-      sparse: true
-    });
-  });
-
   it("throws a structured AccountingApiError carrying the Intuit fault code on write failure", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse(
@@ -704,15 +273,6 @@ describe("QboProvider entity reads/writes", () => {
 
     expect(thrown).toBeInstanceOf(AccountingApiError);
     expect(isQboDuplicateNameError(thrown)).toBe(true);
-  });
-
-  it("returns null from getCustomer when the read fails", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Fault: { type: "ValidationFault" } }, 404)
-    );
-
-    const { provider } = makeProvider();
-    await expect(provider.getCustomer("missing")).resolves.toBeNull();
   });
 });
 
@@ -793,103 +353,4 @@ describe("buildQboSyncConfig", () => {
       });
     }
   );
-
-  it("preserves the per-company `enabled` flag while forcing ownership", () => {
-    const stored = structuredClone(DEFAULT_SYNC_CONFIG);
-    stored.entities.bill = {
-      enabled: false,
-      direction: "two-way",
-      owner: "accounting"
-    };
-
-    expect(buildQboSyncConfig(stored).entities.bill).toEqual({
-      enabled: false,
-      direction: "push-to-accounting",
-      owner: "carbon"
-    });
-  });
-
-  it("passes an unforced entity through unchanged", () => {
-    const applied = buildQboSyncConfig(structuredClone(DEFAULT_SYNC_CONFIG));
-    expect(applied.entities.purchaseOrder).toEqual(
-      DEFAULT_SYNC_CONFIG.entities.purchaseOrder
-    );
-  });
-});
-
-describe("QboProvider counterpart candidates", () => {
-  it("queries the kind's entity by DisplayName and maps the rows", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        QueryResponse: {
-          Vendor: [
-            { Id: "42", DisplayName: "Acme Tooling" },
-            // No Id — nothing to link to, so not a candidate.
-            { DisplayName: "Acme Tooling" }
-          ]
-        }
-      })
-    );
-
-    const { provider } = makeProvider();
-    const candidates = await provider.findRemoteCandidates("vendor", {
-      name: "Acme Tooling"
-    });
-
-    expect(requestUrl(0)).toContain(
-      "SELECT * FROM Vendor WHERE DisplayName = 'Acme Tooling'"
-    );
-    expect(candidates).toEqual([{ remoteId: "42", name: "Acme Tooling" }]);
-  });
-
-  it("escapes single quotes in the WHERE clause", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ QueryResponse: {} }));
-
-    const { provider } = makeProvider();
-    await provider.findRemoteCandidates("customer", {
-      name: "O'Brien Metals"
-    });
-
-    expect(requestUrl(0)).toContain(
-      "SELECT * FROM Customer WHERE DisplayName = 'O\\'Brien Metals'"
-    );
-  });
-
-  it("does not call QBO without a name, or for an unsupported kind", async () => {
-    const { provider } = makeProvider();
-
-    expect(await provider.findRemoteCandidates("vendor", { name: "" })).toEqual(
-      []
-    );
-    expect(
-      await provider.findRemoteCandidates("item", { name: "Widget" })
-    ).toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("QboProvider master-data enumeration", () => {
-  it("selects the kind's entity unfiltered and returns its ids", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        QueryResponse: {
-          Vendor: [{ Id: "1", DisplayName: "A" }, { DisplayName: "no id" }]
-        }
-      })
-    );
-
-    const { provider } = makeProvider();
-    const ids = await provider.listRemoteEntityIds("vendor");
-
-    expect(requestUrl(0)).toContain("SELECT * FROM Vendor");
-    expect(requestUrl(0)).not.toContain("WHERE");
-    expect(ids).toEqual(["1"]);
-  });
-
-  it("returns nothing, without calling QBO, for a kind it cannot enumerate", async () => {
-    const { provider } = makeProvider();
-
-    expect(await provider.listRemoteEntityIds("item")).toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
 });

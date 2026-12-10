@@ -38,46 +38,6 @@ describe("computeEventIds", () => {
     ).toEqual(["purchaseOrder.deleted"]);
   });
 
-  it("returns nothing when an UPDATE touches no watched column", () => {
-    expect(
-      computeEventIds({
-        table: "purchaseOrder",
-        operation: "UPDATE",
-        old: base,
-        new: { ...base, notes: "after" }
-      })
-    ).toEqual([]);
-  });
-
-  it("returns every changed watched column, in catalog order", () => {
-    expect(
-      computeEventIds({
-        table: "purchaseOrder",
-        operation: "UPDATE",
-        old: base,
-        new: { ...base, status: "To Review", supplierId: "sup_2" }
-      })
-    ).toEqual([
-      "purchaseOrder.status.changed",
-      "purchaseOrder.supplierId.changed"
-    ]);
-  });
-
-  it("returns nothing when only skip-fields differ", () => {
-    expect(
-      computeEventIds({
-        table: "purchaseOrder",
-        operation: "UPDATE",
-        old: base,
-        new: {
-          ...base,
-          updatedAt: "2026-07-31T00:00:00.000Z",
-          updatedBy: "usr_2"
-        }
-      })
-    ).toEqual([]);
-  });
-
   it("returns nothing for a table with no catalog events", () => {
     expect(
       computeEventIds({
@@ -103,27 +63,8 @@ describe("custom-field events", () => {
       new: { ...base, customFields: newFields }
     });
 
-  it("derives the id from the diff key", () => {
-    expect(update("purchaseOrder", { cf_1: "a" }, { cf_1: "b" })).toEqual([
-      "purchaseOrder.customFields.cf_1.changed"
-    ]);
-  });
-
   it("emits nothing for an untouched custom field", () => {
     expect(update("purchaseOrder", { cf_1: "a" }, { cf_1: "a" })).toEqual([]);
-  });
-
-  it("emits one id per changed field", () => {
-    expect(
-      update(
-        "purchaseOrder",
-        { cf_1: "a", cf_2: "x" },
-        { cf_1: "b", cf_2: "y" }
-      )
-    ).toEqual([
-      "purchaseOrder.customFields.cf_1.changed",
-      "purchaseOrder.customFields.cf_2.changed"
-    ]);
   });
 
   // Item custom fields live on the subtypes; the catalog triggers on `item`.

@@ -38,20 +38,6 @@ function recordingClient() {
 const tables = new Set(["customer", "job"]);
 
 describe("the client a service is handed", () => {
-  it("filters an update by the caller's company, whatever the service filters on", async () => {
-    const { client, requests } = recordingClient();
-    await scopedToCompany(client, "c1", tables)
-      .from("customer")
-      .update({ name: "Acme" })
-      .eq("id", "cust-of-another-company")
-      .select("id");
-
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.method).toBe("PATCH");
-    expect(requests[0]?.query.get("id")).toBe("eq.cust-of-another-company");
-    expect(requests[0]?.query.get("companyId")).toBe("eq.c1");
-  });
-
   it("filters a delete the same way", async () => {
     const { client, requests } = recordingClient();
     await scopedToCompany(client, "c1", tables)

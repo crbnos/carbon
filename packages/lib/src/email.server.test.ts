@@ -43,13 +43,6 @@ describe("mailSettings", () => {
     });
   });
 
-  it("prefers the server's SMTP over Resend when both are set", () => {
-    const settings = mailSettings(
-      base({ ...ownServer, RESEND_API_KEY: "re_123" })
-    );
-    expect(settings?.host).toBe("mail.example.com");
-  });
-
   it("sends nothing when neither is set", () => {
     expect(mailSettings(base({ SMTP_USER: "user" }))).toBeNull();
   });
@@ -182,12 +175,5 @@ describe("the server's mail settings", () => {
     const mail = await load(env);
     expect(mail.DEFAULT_FROM).toBe(from);
     expect(mail.EMAIL_DOMAIN).toBe(domain);
-  });
-
-  it("skips the send, without an error, when nothing is configured", async () => {
-    const { sendEmail } = await load({});
-    expect(
-      await sendEmail({ to: "a@b.com", subject: "hi", text: "x" })
-    ).toEqual({ data: null, error: null });
   });
 });

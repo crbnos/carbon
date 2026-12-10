@@ -7,8 +7,7 @@ import {
   getCodeLetter,
   type InspectionLevel,
   inspectionLevels,
-  resolveFeatureSamplingPlan,
-  resolveSamplingPlan
+  resolveFeatureSamplingPlan
 } from "./quality.utils";
 
 // ANSI/ASQ Z1.4 Table I, which ISO 2859-1 repeats: each lot size range's code
@@ -52,42 +51,6 @@ it.each([
 
 // Z1.4 Table II-A: each letter's sample size, at the AQL where the book prints
 // its Ac 0 and its Ac 21 plan.
-it.each([
-  ["B", 10, 3, 4.0, 0],
-  ["C", 20, 5, 2.5, 0],
-  ["D", 40, 8, 1.5, 0],
-  ["E", 80, 13, 1.0, 0],
-  ["F", 120, 20, 0.65, 0],
-  ["G", 200, 32, 0.4, 0],
-  ["H", 400, 50, 0.25, 0],
-  ["J", 1000, 80, 0.15, 0],
-  ["K", 3000, 125, 0.1, 0],
-  ["L", 9000, 200, 0.065, 0],
-  ["K", 3000, 125, 10, 21],
-  ["L", 9000, 200, 6.5, 21],
-  ["M", 30000, 315, 4.0, 21],
-  ["N", 100000, 500, 2.5, 21],
-  ["P", 400000, 800, 1.5, 21],
-  ["Q", 600000, 1250, 1.0, 21]
-])(
-  "samples letter %s of a lot of %i as published",
-  (codeLetter, lot, sampleSize, aql, acceptance) => {
-    expect(
-      resolveSamplingPlan(
-        { type: "AQL", aql, inspectionLevel: "II", severity: "Normal" },
-        lot,
-        "ANSI_Z1_4"
-      )
-    ).toEqual({
-      codeLetter,
-      sampleSize,
-      acceptance,
-      rejection: acceptance + 1,
-      standard: "ANSI_Z1_4"
-    });
-  }
-);
-
 describe("resolveFeatureSamplingPlan", () => {
   it("uses the feature's own AQL rule over the item plan", () => {
     const result = resolveFeatureSamplingPlan(

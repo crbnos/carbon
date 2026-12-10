@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The payment request lifecycle. Pure, so the ERP's forms and the Ramp sync
-// read the same table. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// read the same table. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 export const paymentRequestStatusTypes = [
   "Planned",

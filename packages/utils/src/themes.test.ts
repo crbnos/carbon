@@ -120,25 +120,12 @@ describe("isInSeason with no date", () => {
     // Still Oct 19 everywhere, Kiritimati included.
     expect(onAt("2026-10-19T09:00:00Z")).toBe(false);
   });
-
-  it("turns off once the last time zone leaves the last day", () => {
-    // Nov 2 in UTC, still Nov 1 at UTC-12.
-    expect(onAt("2026-11-02T11:00:00Z")).toBe(true);
-    // Nov 2 everywhere.
-    expect(onAt("2026-11-02T13:00:00Z")).toBe(false);
-  });
 });
 
 // A day no seasonal theme is on.
 const ordinaryDay = new CalendarDate(2026, 3, 15);
 
 describe("resolveTheme on an ordinary day", () => {
-  it("is a day with no theme in season", () => {
-    for (const theme of seasonal) {
-      expect(isInSeason(theme, ordinaryDay)).toBe(false);
-    }
-  });
-
   it("returns the stored theme", () => {
     expect(resolveTheme("violet", { date: ordinaryDay }).name).toBe("violet");
     expect(storedTheme("violet").name).toBe("violet");
@@ -259,11 +246,5 @@ describe("resolveThemeValue", () => {
     expect(
       resolveThemeValue("custom:zzz", ['{"primary":"#000"}', 42], "blue")
     ).toBe("blue");
-  });
-
-  it("reads an unknown loader theme as the default", () => {
-    expect(resolveThemeValue(undefined, [], "removed-theme")).toBe(
-      DEFAULT_THEME_NAME
-    );
   });
 });

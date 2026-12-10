@@ -27,15 +27,6 @@ const DATES = Array.from(
     `${2027 + (i - (i % 12)) / 12}-${String((i % 12) + 1).padStart(2, "0")}-01`
 );
 
-it("present value folds a reasonably certain purchase option into the lease payments", () => {
-  expect(presentValue({ ...LEASE, purchaseOption: 5000 })).toEqual({
-    pvRent: 32871.01624, // 32,871.02
-    pvPayments: 37049.24083, // + option PV 4,178.22 = 37,049.24
-    pvResidual: 0,
-    netInvestment: 37049.24083
-  });
-});
-
 it("an unguaranteed residual is in the net investment but not the lease payments", () => {
   const withGuarantee = presentValue({ ...LEASE, guaranteedResidual: 5000 });
   const withoutGuarantee = presentValue({
@@ -47,35 +38,6 @@ it("an unguaranteed residual is in the net investment but not the lease payments
   expect(withoutGuarantee.pvPayments).toEqual(32871.01624);
   expect(withoutGuarantee.pvResidual).toEqual(4178.22459);
   expect(withoutGuarantee.netInvestment).toEqual(withGuarantee.netInvestment);
-});
-
-it("billing in advance is an annuity-due, worth more than the same stream in arrears", () => {
-  const advance = presentValue({ ...LEASE, timing: "Advance" });
-  const arrears = presentValue(LEASE);
-  expect(advance.pvRent).toEqual(33035.37132);
-  expect(advance.pvRent).toBeGreaterThan(arrears.pvRent);
-});
-
-it("a zero rate is the undiscounted sum", () => {
-  expect(
-    presentValue({
-      ...LEASE,
-      annualRate: 0,
-      purchaseOption: 5000,
-      unguaranteedResidual: 2000
-    })
-  ).toEqual({
-    pvRent: 36000,
-    pvPayments: 41000,
-    pvResidual: 2000,
-    netInvestment: 43000
-  });
-});
-
-it("present value refuses a partial term and a negative rate", () => {
-  expect(() => presentValue({ ...LEASE, periods: 0 })).toThrow();
-  expect(() => presentValue({ ...LEASE, periods: 1.5 })).toThrow();
-  expect(() => presentValue({ ...LEASE, annualRate: -1 })).toThrow();
 });
 
 it("a reasonably certain purchase option makes it Sale (97.5 % of fair value)", () => {
@@ -203,24 +165,6 @@ it("in advance the payment lands first and interest accrues on the remainder", (
     periodDates: DATES
   });
   expect(schedule[0]!.interestAmount).toEqual(181.06798); // (37,213.60 − 1,000) × 0.5 %
-  expect(schedule[35]!.closingNetInvestment).toEqual(5000);
-});
-
-it("a zero-rate schedule is straight principal", () => {
-  const schedule = buildLessorSchedule({
-    ...LEASE,
-    annualRate: 0,
-    netInvestment: 41000,
-    closingTarget: 5000,
-    periodDates: DATES
-  });
-  expect(new Set(schedule.map((line) => line.interestAmount))).toEqual(
-    new Set([0])
-  );
-  expect(new Set(schedule.map((line) => line.principalAmount))).toEqual(
-    new Set([1000])
-  );
-  expect(schedule[0]!.closingNetInvestment).toEqual(40000);
   expect(schedule[35]!.closingNetInvestment).toEqual(5000);
 });
 

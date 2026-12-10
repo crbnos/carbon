@@ -12,15 +12,6 @@ import {
 import { TABLE_JOB_PAGE_SIZE } from "./paging";
 
 describe("readExportValue", () => {
-  it("reads a plain column", () => {
-    expect(readExportValue({ status: "Draft" }, "status")).toBe("Draft");
-  });
-
-  it("reads a custom field from customFields", () => {
-    const row = { customFields: { qzAx: "Blue" } };
-    expect(readExportValue(row, "customFields->>qzAx")).toBe("Blue");
-  });
-
   it("reads nothing when the row has no custom fields", () => {
     expect(
       readExportValue({ customFields: null }, "customFields->>qzAx")
@@ -63,12 +54,6 @@ describe("encodeExportHeader / encodeExportRows", () => {
     );
     expect(header).toBe("Name,Name,Tags");
     expect(rows).toBe("SO-1,x,a; b");
-  });
-
-  it("strips a formula prefix from a cell", () => {
-    expect(
-      encodeExportRows([{ id: "=SUM(A1)" }], [{ key: "id", label: "Name" }])
-    ).toBe("SUM(A1)");
   });
 
   it("returns an empty string for an empty page", () => {

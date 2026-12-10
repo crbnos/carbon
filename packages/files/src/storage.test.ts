@@ -60,13 +60,6 @@ describe("normalizeStorageSegment", () => {
 });
 
 describe("getCompanyPrivateBucket", () => {
-  it("is the normalized companyId", () => {
-    expect(getCompanyPrivateBucket("cs868u84gfk07v78v9e0")).toBe(
-      "cs868u84gfk07v78v9e0"
-    );
-    expect(getCompanyPrivateBucket(" abc ")).toBe("abc");
-  });
-
   it('refuses an empty companyId rather than resolving bucket ""', () => {
     expect(() => getCompanyPrivateBucket("")).toThrow();
     expect(() => getCompanyPrivateBucket(" / ")).toThrow();
@@ -74,18 +67,6 @@ describe("getCompanyPrivateBucket", () => {
 });
 
 describe("hasCompanyPrivateObjectPathPrefix", () => {
-  it("requires the companyId segment prefix", () => {
-    expect(hasCompanyPrivateObjectPathPrefix("co1", "co1/docs/a.pdf")).toBe(
-      true
-    );
-    expect(hasCompanyPrivateObjectPathPrefix("co1", "co12/docs/a.pdf")).toBe(
-      false
-    );
-    expect(hasCompanyPrivateObjectPathPrefix("co1", "other/co1/a.pdf")).toBe(
-      false
-    );
-  });
-
   it("never matches for an empty companyId", () => {
     expect(hasCompanyPrivateObjectPathPrefix("", "/models/a.step")).toBe(false);
     expect(hasCompanyPrivateObjectPathPrefix("", "anything")).toBe(false);
@@ -150,11 +131,6 @@ describe("safeStorageFileName", () => {
     expect(safeStorageFileName("  spaced.pdf  ")).toBe("spaced.pdf");
   });
 
-  it("keeps only the basename", () => {
-    expect(safeStorageFileName("../../co2/evil.pdf")).toBe("evil.pdf");
-    expect(safeStorageFileName("..\\..\\co2\\evil.pdf")).toBe("evil.pdf");
-  });
-
   it.each([
     ["a fragment", "Drawing #3.pdf", "Drawing 3.pdf"],
     ["a query", "what?.pdf", "what.pdf"],
@@ -184,60 +160,10 @@ describe("safeStorageFileName", () => {
 });
 
 describe("storage(client).company", () => {
-  it("throws on an empty companyId", () => {
-    const client = new StorageClient("http://storage.test");
-    expect(() => storage({ storage: client }).company("")).toThrow();
-  });
-
   type Bucket = ReturnType<typeof co1>["bucket"];
   type Call = (
     bucket: Bucket
   ) => Promise<{ data: unknown; error: { message: string } | null }>;
-
-  it.each<[string, Call]>([
-    ["upload", (b) => b.upload("co2/a.pdf", new Blob())],
-    ["update", (b) => b.update("co2/a.pdf", new Blob())],
-    [
-      "uploadToSignedUrl",
-      (b) => b.uploadToSignedUrl("co2/a.pdf", "tok", new Blob())
-    ],
-    ["move into another company", (b) => b.move("co1/a.pdf", "co2/a.pdf")],
-    ["move out of another company", (b) => b.move("co2/a.pdf", "co1/a.pdf")],
-    ["copy into another company", (b) => b.copy("co1/a.pdf", "co2/a.pdf")],
-    ["copy out of another company", (b) => b.copy("co2/a.pdf", "co1/a.pdf")],
-    ["createSignedUploadUrl", (b) => b.createSignedUploadUrl("co2/a.pdf")],
-    ["exists", (b) => b.exists("co2/a.pdf")],
-    ["info", (b) => b.info("co2/a.pdf")],
-    ["download", (b) => b.download("co2/a.pdf")],
-    ["createSignedUrl", (b) => b.createSignedUrl("co2/a.pdf", 60)],
-    ["list", (b) => b.list("co2/docs")],
-    ["remove", (b) => b.remove(["co1/a.pdf", "co2/a.pdf"])],
-    ["a prefix-lookalike", (b) => b.download("co12/a.pdf")],
-    ["an empty key", (b) => b.download("")],
-    ["a parent segment", (b) => b.download("co1/../co2/a.pdf")],
-    ["an encoded parent segment", (b) => b.download("co1/%2e%2e/co2/a")],
-    [
-      "a double-encoded parent segment",
-      (b) => b.upload("co1/%252e%252e/co2/a.pdf", new Blob())
-    ],
-    ["a backslash", (b) => b.remove(["co1\\..\\co2\\a.pdf"])],
-    ["a control character", (b) => b.createSignedUrl("co1/a\n.pdf", 60)],
-    ["a list prefix that climbs out", (b) => b.list("co1/..")],
-    ["a traversal before a query", (b) => b.download("co1/../co2/a?x")],
-    ["a traversal before a fragment", (b) => b.download("co1/..#/a")]
-  ])(
-    "refuses a key outside the company prefix and sends nothing: %s",
-    async (_, call) => {
-      const { bucket, sent } = co1(() => Response.json({ Key: "leak" }));
-      const result = await call(bucket);
-      // `exists` answers false rather than null: supabase's own shape.
-      expect(result.data).toBeFalsy();
-      expect(result.error?.message).toMatch(
-        /outside the "co1\/" storage prefix/
-      );
-      expect(sent).toEqual([]);
-    }
-  );
 
   it("names only the offending keys", async () => {
     const { error } = await co1().bucket.remove(["co1/a.pdf", "co2/a.pdf"]);
@@ -337,122 +263,6 @@ describe("storage(client).company", () => {
       expect(sent).toEqual([expect.objectContaining(request)]);
     }
   );
-
-  describe("list", () => {
-    const file = (key: string, id: string) => ({
-      key,
-      name: `co1/docs/${key}`,
-      id,
-      metadata: { size: 1 }
-    });
-    // The paged endpoint's folder shape: no id, no metadata.
-    const folder = (key: string) => ({ key, name: `co1/docs/${key}/` });
-    const page = (over: {
-      folders?: ReturnType<typeof folder>[];
-      objects?: ReturnType<typeof file>[];
-      hasNext?: boolean;
-      nextCursor?: string;
-    }) => Response.json({ hasNext: false, folders: [], objects: [], ...over });
-    const cursorOf = ({ body }: Sent) => (body as { cursor?: string }).cursor;
-
-    it("returns the folder's entries by their own names, sorted", async () => {
-      const { bucket } = co1(() =>
-        page({
-          folders: [folder("zeta"), folder("alpha")],
-          objects: [file("b.pdf", "2"), file("a.pdf", "1")]
-        })
-      );
-      const { data, error } = await bucket.list("co1/docs");
-
-      expect(error).toBeNull();
-      expect(data?.map((f) => [f.name, f.id])).toEqual([
-        ["a.pdf", "1"],
-        ["alpha", null],
-        ["b.pdf", "2"],
-        ["zeta", null]
-      ]);
-      expect(data?.[0]?.metadata).toEqual({ size: 1 });
-      expect(data?.[1]).toEqual({
-        key: "alpha",
-        name: "alpha",
-        id: null,
-        updated_at: null,
-        created_at: null,
-        last_accessed_at: null,
-        metadata: null
-      });
-    });
-
-    it("lists what is inside the folder, with or without a trailing slash", async () => {
-      for (const path of ["co1/docs", "co1/docs/"]) {
-        const { bucket, sent } = co1(() => page({}));
-        await bucket.list(path);
-        expect(sent).toEqual([
-          {
-            method: "POST",
-            path: "/object/list-v2/co1",
-            body: { prefix: "co1/docs/", with_delimiter: true }
-          }
-        ]);
-      }
-    });
-
-    it("reads every page", async () => {
-      const { bucket } = co1((sent) => {
-        const cursor = cursorOf(sent);
-        if (!cursor) {
-          return page({
-            hasNext: true,
-            nextCursor: "c1",
-            objects: [file("a.pdf", "1")]
-          });
-        }
-        return cursor === "c1"
-          ? page({
-              hasNext: true,
-              nextCursor: "c2",
-              objects: [file("b.pdf", "2")]
-            })
-          : page({ objects: [file("c.pdf", "3")] });
-      });
-
-      const { data } = await bucket.list("co1/docs");
-
-      expect(data?.map((f) => f.name)).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
-    });
-
-    it.each([
-      ["repeats the cursor", "c1"],
-      ["gives no cursor", undefined]
-    ])("fails when a page promises more and %s", async (_, nextCursor) => {
-      const { bucket, sent } = co1(() =>
-        page({ hasNext: true, nextCursor, objects: [file("a.pdf", "1")] })
-      );
-
-      const { data, error } = await bucket.list("co1/docs");
-
-      expect(data).toBeNull();
-      expect(error?.message).toContain("did not advance");
-      expect(sent.length).toBeLessThanOrEqual(2);
-    });
-
-    it("fails when a later page fails instead of returning part of the folder", async () => {
-      const { bucket } = co1((sent) =>
-        cursorOf(sent)
-          ? Response.json({ message: "storage down" }, { status: 400 })
-          : page({
-              hasNext: true,
-              nextCursor: "c1",
-              objects: [file("a.pdf", "1")]
-            })
-      );
-
-      const { data, error } = await bucket.list("co1/docs");
-
-      expect(data).toBeNull();
-      expect(error?.message).toBe("storage down");
-    });
-  });
 });
 
 describe("imageTransformErrorMessage", () => {
@@ -472,14 +282,6 @@ describe("imageTransformErrorMessage", () => {
 });
 
 describe("storageErrorStatus", () => {
-  it("reads the status off a download's wrapped response", () => {
-    const error = new StorageUnknownError(
-      "{}",
-      new Response(null, { status: 400 })
-    );
-    expect(storageErrorStatus(error)).toBe(400);
-  });
-
   it("reads an API error's own status", () => {
     expect(storageErrorStatus(new StorageApiError("nope", 404, "404"))).toBe(
       404

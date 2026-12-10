@@ -1,4 +1,4 @@
--- Service jobs (.ai/specs/2026-10-22-service-jobs-and-returns.md, Data Model Changes).
+-- Service jobs (.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md, Data Model Changes).
 -- A service job is the work on one customer unit: diagnosis, estimate, time, parts and
 -- assignments. Its sibling is maintenanceDispatch. The enum values it posts with were added
 -- in 20261023070940_service-job-enum-values.sql.

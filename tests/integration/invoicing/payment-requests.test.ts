@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Payment requests: what a request may hold against its invoice, and how it
-// moves. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// moves. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 import {
   createAutomaticPaymentRequest,

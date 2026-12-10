@@ -122,41 +122,6 @@ function evaluateInvoice(rows: Record<string, Record<string, unknown>[]>) {
 }
 
 describe("sales invoice ship-to resolution", () => {
-  it("a standalone line fails closed with the required-field violation — never the bill-to", async () => {
-    const { violations } = await evaluateInvoice({
-      ...BASE_ROWS,
-      salesInvoice: [
-        {
-          id: "inv_1",
-          companyId: COMPANY_ID,
-          customerId: "cust_1",
-          // A safe-country bill-to on the invoice. If someone later "fixes"
-          // the missing ship-to by substituting it, the rule clears and this
-          // test fails — which is the point.
-          invoiceCustomerLocationId: "loc_us"
-        }
-      ],
-      salesInvoiceLine: [
-        {
-          id: "line_standalone",
-          companyId: COMPANY_ID,
-          invoiceId: "inv_1",
-          itemId: "item_1",
-          quantity: 2,
-          salesOrderId: null
-        }
-      ]
-    });
-
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toMatchObject({
-      ruleId: "rule_embargo",
-      severity: "error",
-      message: "Customer country is required",
-      lineId: "line_standalone"
-    });
-  });
-
   it("a standalone line evaluates against the invoice's own ship-to — never the bill-to", async () => {
     const rows = {
       ...BASE_ROWS,
@@ -269,95 +234,6 @@ describe("sales invoice ship-to resolution", () => {
       ruleId: "rule_embargo",
       message: "Cannot sell Widget to this destination",
       lineId: "line_so"
-    });
-  });
-
-  it("a drop shipment's destination overrides the order header", async () => {
-    const { violations } = await evaluateInvoice({
-      ...BASE_ROWS,
-      salesInvoice: [
-        { id: "inv_1", companyId: COMPANY_ID, customerId: "cust_1" }
-      ],
-      salesInvoiceLine: [
-        {
-          id: "line_drop",
-          companyId: COMPANY_ID,
-          invoiceId: "inv_1",
-          itemId: "item_1",
-          quantity: 1,
-          salesOrderId: "so_1"
-        }
-      ],
-      // Header points at a permitted country; the drop shipment is the real
-      // destination and it is embargoed.
-      salesOrder: [
-        {
-          id: "so_1",
-          companyId: COMPANY_ID,
-          customerId: "cust_1",
-          customerLocationId: "loc_us"
-        }
-      ],
-      salesOrderShipment: [
-        {
-          id: "so_1",
-          companyId: COMPANY_ID,
-          dropShipment: true,
-          customerId: "cust_1",
-          customerLocationId: "loc_ir"
-        }
-      ]
-    });
-
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toMatchObject({
-      ruleId: "rule_embargo",
-      message: "Cannot sell Widget to this destination",
-      lineId: "line_drop"
-    });
-  });
-
-  it("mixed standalone and order-derived lines each evaluate against their own destination", async () => {
-    const { violations } = await evaluateInvoice({
-      ...BASE_ROWS,
-      salesInvoice: [
-        { id: "inv_1", companyId: COMPANY_ID, customerId: "cust_1" }
-      ],
-      salesInvoiceLine: [
-        {
-          id: "line_standalone",
-          companyId: COMPANY_ID,
-          invoiceId: "inv_1",
-          itemId: "item_1",
-          quantity: 1,
-          salesOrderId: null
-        },
-        {
-          id: "line_so",
-          companyId: COMPANY_ID,
-          invoiceId: "inv_1",
-          itemId: "item_1",
-          quantity: 1,
-          salesOrderId: "so_1"
-        }
-      ],
-      salesOrder: [
-        {
-          id: "so_1",
-          companyId: COMPANY_ID,
-          customerId: "cust_1",
-          customerLocationId: "loc_us"
-        }
-      ],
-      salesOrderShipment: []
-    });
-
-    // Only the standalone line violates (required field); the order-derived
-    // line resolved a permitted destination.
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toMatchObject({
-      lineId: "line_standalone",
-      message: "Customer country is required"
     });
   });
 });

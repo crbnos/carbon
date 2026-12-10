@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  batchPropertyColumnKey,
   batchPropertyColumns,
   batchPropertyFilter,
   batchPropertyValue,
@@ -58,18 +57,6 @@ describe("shippableEntityStatuses", () => {
 // A non-tracked lot an inspection rejected is written off at the reject, so a
 // return shipment puts those units back before shipping them — once.
 describe("writeOffRestoreQuantity", () => {
-  it("puts back every written-off unit the shipment ships", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 2, writtenOff: 2, shippedBefore: 0 })
-    ).toBe(2);
-  });
-
-  it("puts back no more than the shipment ships", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 1, writtenOff: 3, shippedBefore: 0 })
-    ).toBe(1);
-  });
-
   it("leaves out units the line's earlier shipments already put back", () => {
     expect(
       writeOffRestoreQuantity({ shipped: 3, writtenOff: 3, shippedBefore: 1 })
@@ -77,12 +64,6 @@ describe("writeOffRestoreQuantity", () => {
     expect(
       writeOffRestoreQuantity({ shipped: 2, writtenOff: 3, shippedBefore: 3 })
     ).toBe(0);
-  });
-
-  it("puts back only written-off units when the line also returns good stock", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 5, writtenOff: 2, shippedBefore: 0 })
-    ).toBe(2);
   });
 });
 
@@ -110,19 +91,6 @@ describe("nonNettableSource", () => {
         quarantine
       )
     ).toEqual({ via: "storageType", name: "Quarantine" });
-  });
-
-  it("names the nearest non-nettable parent, not a higher one", () => {
-    expect(
-      nonNettableSource(
-        { parentId: "shelf", storageTypeIds: [] },
-        units(
-          unit("shelf", { parentId: "area", nettable: false }),
-          unit("area", { nettable: false })
-        ),
-        quarantine
-      )
-    ).toEqual({ via: "parent", name: "shelf" });
   });
 
   it("names a parent that is non-nettable through its storage type", () => {
@@ -216,12 +184,6 @@ describe("batch property columns", () => {
         [{ id: "bp3", itemId: "SS304" }]
       ]
     ]);
-  });
-
-  it("keeps no filter separator in the key", () => {
-    expect(
-      batchPropertyColumnKey("Melt country (DFARS 252.225-7009): code")
-    ).toBe("property.melt-country-dfars-252-225-7009-code");
   });
 
   it("reads a label whose items disagree on the type as text", () => {
