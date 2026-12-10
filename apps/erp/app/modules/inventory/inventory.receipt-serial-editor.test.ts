@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  dropBoxEditsFrom,
+  retireShownEdits,
   createReceiptSaveTracker,
   indexReceiptTracking,
   isCalendarDate,
@@ -202,6 +204,49 @@ describe("matchReceiptSerialImportHeaders", () => {
     ).toEqual({
       mapping: { partNumber: "Vendor PN", expirationDate: "Expiry" },
       ambiguous: []
+    });
+  });
+});
+
+describe("an edit the server has taken", () => {
+  // Kept, the edit would return over the empty box of a unit released later.
+  it("is retired once the server shows its value, and the box is the server's again", () => {
+    const edits = {
+      line: {
+        0: { value: "SN-A", bases: [""] },
+        1: { value: "SN-B", bases: [""] }
+      }
+    };
+    const retired = retireShownEdits(edits, (_line, index) =>
+      index === 0 ? "SN-A" : ""
+    );
+    expect(retired).toEqual({ line: { 1: { value: "SN-B", bases: [""] } } });
+    expect(
+      serialBoxesOf({
+        quantity: 1,
+        units: new Map(),
+        serialEdits: retired.line,
+        dateEdits: {}
+      }).map((box) => box.number)
+    ).toEqual([""]);
+  });
+
+  it("goes with its box when the received quantity is lowered past it", () => {
+    expect(
+      dropBoxEditsFrom(
+        {
+          line: {
+            0: { value: "SN-A", bases: [""] },
+            2: { value: "SN-C", bases: [""] }
+          },
+          other: { 2: { value: "SN-X", bases: [""] } }
+        },
+        "line",
+        1
+      )
+    ).toEqual({
+      line: { 0: { value: "SN-A", bases: [""] } },
+      other: { 2: { value: "SN-X", bases: [""] } }
     });
   });
 });

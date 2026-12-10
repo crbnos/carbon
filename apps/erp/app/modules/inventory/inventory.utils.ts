@@ -816,6 +816,45 @@ export function nextBoxEdit(
 }
 
 /**
+ * The edits less every one the server now shows. Once the server holds an
+ * edit's value, the box is the server's again: a later change there (a unit
+ * released, then its box back empty) is shown as it is, not covered by the
+ * old edit. Returns `edits` itself when none is retired.
+ */
+export function retireShownEdits(
+  edits: SerialBoxEdits,
+  server: (lineId: string, index: number) => string
+): SerialBoxEdits {
+  let next: SerialBoxEdits | null = null;
+  for (const [lineId, boxes] of Object.entries(edits)) {
+    for (const [at, edit] of Object.entries(boxes)) {
+      if (server(lineId, Number(at)) !== edit.value) continue;
+      next ??= { ...edits };
+      const { [Number(at)]: _retired, ...rest } = next[lineId] ?? {};
+      next[lineId] = rest;
+    }
+  }
+  return next ?? edits;
+}
+
+/**
+ * The edits less those of a line's boxes from position `count` on: the
+ * person lowered its received quantity to `count`, and those boxes go.
+ */
+export function dropBoxEditsFrom(
+  edits: SerialBoxEdits,
+  lineId: string,
+  count: number
+): SerialBoxEdits {
+  const boxes = edits[lineId];
+  if (!boxes) return edits;
+  const kept = Object.fromEntries(
+    Object.entries(boxes).filter(([at]) => Number(at) < count)
+  );
+  return { ...edits, [lineId]: kept };
+}
+
+/**
  * The boxes of a line: `quantity` of them, from the server's units with the
  * person's edits the server has not caught up with on top, so a reload never
  * overwrites a value being typed or saved.

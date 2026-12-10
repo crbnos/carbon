@@ -111,8 +111,10 @@ import {
 import { splitValidator } from "~/modules/inventory/inventory.models";
 import {
   createReceiptSaveTracker,
+  dropBoxEditsFrom,
   indexReceiptTracking,
   nextBoxEdit,
+  retireShownEdits,
   type SerialBox,
   type SerialBoxEdits,
   serialBoxesOf,
@@ -218,6 +220,19 @@ const ReceiptLines = () => {
       }));
   const onSerialEdit = editBox(setSerialEdits);
   const onDateEdit = editBox(setDateEdits);
+  // An edit the server now shows is retired as this render finds it, so a
+  // later change on the server is shown as it is.
+  const retiredSerialEdits = retireShownEdits(
+    serialEdits,
+    (lineId, index) => trackingByLine.get(lineId)?.get(index)?.readableId ?? ""
+  );
+  if (retiredSerialEdits !== serialEdits) setSerialEdits(retiredSerialEdits);
+  const retiredDateEdits = retireShownEdits(
+    dateEdits,
+    (lineId, index) =>
+      trackingByLine.get(lineId)?.get(index)?.expirationDate ?? ""
+  );
+  if (retiredDateEdits !== dateEdits) setDateEdits(retiredDateEdits);
   const isPosted =
     routeData?.receipt.status === "Posted" ||
     routeData?.receipt.status === "Voided";
@@ -317,6 +332,14 @@ const ReceiptLines = () => {
                       onDateEdit={(index, value, server) =>
                         onDateEdit(line.id!, index, value, server)
                       }
+                      onQuantityChange={(count) => {
+                        setSerialEdits((prev) =>
+                          dropBoxEditsFrom(prev, line.id!, count)
+                        );
+                        setDateEdits((prev) =>
+                          dropBoxEditsFrom(prev, line.id!, count)
+                        );
+                      }}
                       getPath={(file) => getPath(file, line.id!)}
                       batchProperties={routeData?.batchProperties}
                       itemShelfLife={routeData?.itemShelfLife}
@@ -704,6 +727,7 @@ function ReceiptLineItem({
   onNewSerialDateChange,
   onSerialEdit,
   onDateEdit,
+  onQuantityChange,
   getPath,
   upload,
   deleteFile
@@ -724,6 +748,8 @@ function ReceiptLineItem({
   }>;
   tracking: ItemTracking | undefined;
 } & SerialEditorProps & {
+    /** The person set the received quantity to `count`. */
+    onQuantityChange: (count: number) => void;
     getPath: (file: StorageItem) => string;
     upload: (files: File[]) => Promise<void>;
     deleteFile: (file: StorageItem) => Promise<void>;
@@ -847,6 +873,8 @@ function ReceiptLineItem({
                 onChange={(value) => {
                   // Default to 0 if value is NaN, null, or undefined
                   const safeValue = isNaN(value) || value == null ? 0 : value;
+                  // Boxes past the new quantity go, and their edits with them.
+                  onQuantityChange(safeValue);
                   saveQuantity(String(safeValue));
                 }}
               >

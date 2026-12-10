@@ -76,8 +76,8 @@ export function ReceiptSerialImportModal({
 }) {
   // A new wizard each time it opens: nothing of a closed one carries over.
   const [session, setSession] = useState(0);
-  // Applied but not yet on the receipt: closing would leave the person on
-  // inputs that no longer match the draft.
+  // Apply sent, or applied but not yet on the receipt: closing would leave
+  // the person on inputs that may no longer match the draft.
   const [isLocked, setIsLocked] = useState(false);
   const close = () => {
     setIsLocked(false);
@@ -99,7 +99,7 @@ export function ReceiptSerialImportModal({
           key={session}
           receiptId={receiptId}
           canEditQuantities={canEditQuantities}
-          onApplied={() => setIsLocked(true)}
+          onLockChange={setIsLocked}
           onDone={close}
         />
       </ModalContent>
@@ -118,13 +118,15 @@ type Review = {
 function ImportWizard({
   receiptId,
   canEditQuantities,
-  onApplied,
+  onLockChange,
   onDone
 }: {
   receiptId: string;
   canEditQuantities: boolean;
-  /** Apply wrote (or found) its result: the wizard stays until it shows. */
-  onApplied: () => void;
+  /** The wizard cannot be dismissed while locked: from Apply sent until its
+   *  result shows on the receipt, or until Apply comes back with nothing
+   *  written. */
+  onLockChange: (locked: boolean) => void;
   onDone: () => void;
 }) {
   const { t } = useLingui();
@@ -175,6 +177,14 @@ function ImportWizard({
     }
   });
   const applyFetcher = useAction<{ data: ReceiptSerialImportApplied | null }>({
+    // Nothing written (refused, failed, or the draft changed): the wizard
+    // can close again. A write keeps it locked until the receipt shows it.
+    onSettled: (result) => {
+      const status = (
+        result as { data?: ReceiptSerialImportApplied | null } | undefined
+      )?.data?.status;
+      if (status !== "applied" && status !== "unchanged") onLockChange(false);
+    },
     onSuccess: (result) => {
       const outcome = result.data;
       if (!outcome || !review) return;
@@ -182,7 +192,6 @@ function ImportWizard({
         setReview({ ...review, preview: outcome.preview, wasStale: true });
         return;
       }
-      onApplied();
       setApplied({
         lines: outcome.lines,
         preview: review.preview,
@@ -241,6 +250,7 @@ function ImportWizard({
     if (shownReview?.preview.status !== "ready") return;
     const form = formOf("apply");
     form.append("confirmation", shownReview.preview.confirmation);
+    onLockChange(true);
     applyFetcher.submit(form, {
       method: "post",
       action: path.to.receiptSerialImport(receiptId)
@@ -411,7 +421,11 @@ function ImportWizard({
             >
               <Trans>Replace file</Trans>
             </Button>
-            <Button variant="secondary" onClick={onDone}>
+            <Button
+              variant="secondary"
+              isDisabled={applyFetcher.state !== "idle"}
+              onClick={onDone}
+            >
               <Trans>Cancel</Trans>
             </Button>
           </>
