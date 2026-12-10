@@ -235,6 +235,9 @@ msgstr "{lost} स्कैन की गई इकाइयाँ निर्�
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB सीमा"
 
+msgid "{name} is already taken"
+msgstr "{name} पहले से मौजूद है"
+
 msgid "{name} is coming"
 msgstr "{name} आ रहा है"
 
@@ -2098,7 +2101,7 @@ msgstr "सामग्री की ज़रूरत"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr "{0} की आवश्यकता"
+msgstr "{0} की ज़रूरत है"
 
 msgid "New"
 msgstr "नया"
@@ -2335,6 +2338,9 @@ msgstr "कोई सीरियल नंबर नहीं"
 msgid "No serial numbers found"
 msgstr "कोई सीरियल नंबर नहीं मिला"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "इस पार्ट का कोई सीरियल या बैच यहाँ किसी गोदाम बिन में नहीं है।"
+
 msgid "No service jobs assigned to you today"
 msgstr "आज आपको कोई सेवा जॉब असाइन नहीं किया गया"
 
@@ -2402,7 +2408,7 @@ msgid "None in stock · On order"
 msgstr "स्टॉक में कुछ नहीं · ऑर्डर पर"
 
 msgid "None on hand"
-msgstr "स्टॉक में कुछ नहीं"
+msgstr "कोई स्टॉक उपलब्ध नहीं"
 
 msgid "None on the shelf"
 msgstr "शेल्फ पर कुछ नहीं"
@@ -3053,6 +3059,9 @@ msgstr "{0} निकालें"
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} निकालें"
 
+msgid "Remove {name}"
+msgstr "{name} निकालें"
+
 msgid "Remove authenticator app"
 msgstr "प्रमाणकर्ता ऐप्लिकेशन निकालें"
 
@@ -3207,6 +3216,12 @@ msgstr "चुनने के लिए बिन लेबल स्कैन 
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "पहली नमूना कॉलम जोड़ने के लिए एक ट्रैक की गई इकाई को स्कैन करें।"
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "आप जो हर एक लें, उसे स्कैन करें। यह {job} में जाएगा: स्टेशन पर स्कैन करने को कुछ नहीं है।"
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "आप जो हर एक लें, उसे स्कैन करें। यह {job} पर {unit} में जाएगा: स्टेशन पर स्कैन करने को कुछ नहीं है।"
+
 msgid "Scan in these parts first"
 msgstr "पहले इन पार्ट्स को स्कैन करें"
 
@@ -3231,6 +3246,9 @@ msgstr "इस लॉट से एक ट्रैक की गई इका�
 msgid "Scan received"
 msgstr "स्कैन प्राप्त हुआ"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "आप जो हर लॉट लें, उसका बैच लेबल स्कैन करें।"
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें।"
 
@@ -3239,6 +3257,9 @@ msgstr "जिस बिन से लेंगे उसे स्कैन क
 
 msgid "Scan the replacement serials and batches in."
 msgstr "प्रतिस्थापन के सीरियल और बैच स्कैन करें।"
+
+msgid "Scan the serial label of each one you take"
+msgstr "आप जो हर एक लें, उसका सीरियल लेबल स्कैन करें।"
 
 msgid "Scan this label to start a unit for it"
 msgstr "इस लेबल को स्कैन करके इसके लिए एक इकाई शुरू करें"
@@ -3450,9 +3471,6 @@ msgstr "सीरीज़"
 msgid "Serial {0}"
 msgstr "सीरियल {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "सीरियल और बैच वाले पार्ट्स स्टेशन पर स्कैन किए जाते हैं। इनमें से किसी बिन से लाएँ, फिर अनुरोध निपटाएँ।"
-
 msgid "Serial number"
 msgstr "सीरियल नंबर"
 
@@ -3478,6 +3496,9 @@ msgstr "सीरियल नंबर"
 
 msgid "Serialized"
 msgstr "क्रमांकित"
+
+msgid "Serials and batches in {binName}"
+msgstr "{binName} में सीरियल नंबर और बैच"
 
 msgid "Service"
 msgstr "सेवा"
@@ -3688,7 +3709,7 @@ msgid "Station: {stationName}"
 msgstr "स्टेशन: {stationName}"
 
 msgid "Stations on the line"
-msgstr "लाइन पर स्टेशन"
+msgstr "लाइन के स्टेशन"
 
 msgid "stations short"
 msgstr "कम स्टेशन"
@@ -3808,6 +3829,12 @@ msgstr "ली गई"
 msgid "Takes the work center offline"
 msgstr "वर्क सेंटर को ऑफ़लाइन ले जाता है"
 
+msgid "Taking {total} {unit}"
+msgstr "{total} {unit} ले रहे हैं"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "{requested} {unit} में से {total} ले रहे हैं"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "{selectedLabel} में समय जोड़ने के लिए किसी दिन को टैप करें। घंटे बदलने के लिए किसी बार के निचले किनारे को ड्रैग करें।"
 
@@ -3828,6 +3855,15 @@ msgstr "पाठ आकार"
 
 msgid "That bin does not hold this part"
 msgstr "वह बिन यह पार्ट नहीं रखता"
+
+msgid "That is all that was asked for"
+msgstr "माँगा गया सब कुछ यही है।"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "यह लेबल इस पार्ट का सीरियल या बैच नहीं है, जो यहाँ किसी गोदाम बिन में हो।"
+
+msgid "That lot"
+msgstr "वह लॉट"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon में उपयोग किया जाने वाला उच्चारण रंग।"
@@ -3851,8 +3887,11 @@ msgstr "तारीख प्रविष्टि विंडो से प�
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "पूरे {0} लॉट को गैर-अनुरूप के रूप में अस्वीकार कर दिया जाएगा — अब तक {passes} सैंपल किए गए उत्तीर्ण और {fails} विफलता(एं)। नीचे की इकाइयों को स्क्रैप या पुनः कार्य के लिए निर्देशित करें, या केवल निर्णय रिकॉर्ड करें।"
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "फीडर इसे लाता है, और किसी बिन से कुछ नहीं निकाला जाता। सीरियल और बैच वाले पार्ट्स आने पर उन्हें स्कैन करके दर्ज करें।"
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "फ़ीडर इसे लाता है, और किसी बिन से कुछ भी जारी नहीं होता।"
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "फ़ीडर इसे लाता है, और किसी बिन से कुछ भी जारी नहीं होता। जब यह पहुँचे, तब इसे स्कैन करें।"
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "यह जॉब के समय को पोस्ट करता �
 
 msgid "This request is no longer on the board."
 msgstr "यह अनुरोध अब बोर्ड पर नहीं है।"
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "इस अनुरोध में कोई इकाई नहीं दी गई है, इसलिए इसे स्टेशन पर स्कैन किया जाता है। इन बिनों में से किसी एक से लाएँ, फिर अनुरोध का निपटारा करें।"
 
 msgid "This request was closed while you had it open."
 msgstr "आपके इसे खोले रखने के दौरान यह अनुरोध बंद कर दिया गया।"

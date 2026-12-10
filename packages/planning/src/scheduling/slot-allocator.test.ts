@@ -413,6 +413,59 @@ it("zero attended hours: no person booked, machine-only placement", () => {
   expect(r.wait).toBeNull();
 });
 
+it("machine-only work that comes up after closing starts when the machine opens", () => {
+  const fridayClose = utc("2026-01-09T16:00:00Z");
+  const mondayOpen = utc("2026-01-12T08:00:00Z");
+  const place = (totalHours: number) =>
+    allocateAttendedOperation({
+      attendedHours: 0,
+      totalHours,
+      earliestStart: fridayClose,
+      horizonEnd: HORIZON,
+      capacity: { ...makeCapacity(), windows: weekdayWindows },
+      members: [],
+      busyByEmployee: new Map()
+    });
+
+  expect(place(2)).toEqual({
+    start: mondayOpen,
+    attendedEnd: mondayOpen,
+    end: utc("2026-01-12T10:00:00Z"),
+    segments: [],
+    // it waited for the machine, not for a person
+    wait: { resource: "machine", blockers: null, ownJobAhead: false }
+  });
+});
+
+it("work with nothing left to run waits for no machine and no opening hour", () => {
+  const earliestStart = utc("2026-01-09T18:00:00Z"); // after closing
+  const capacity = {
+    ...makeCapacity([{ startAt: RANGE_START, endAt: HORIZON - 1 }]),
+    windows: weekdayWindows
+  };
+  const done = { start: earliestStart, end: earliestStart, wait: null };
+
+  expect(
+    allocateOperation({
+      durationHours: 0,
+      earliestStart,
+      horizonEnd: HORIZON,
+      capacity
+    })
+  ).toEqual(done);
+  expect(
+    allocateAttendedOperation({
+      attendedHours: 0,
+      totalHours: 0,
+      earliestStart,
+      horizonEnd: HORIZON,
+      capacity,
+      members: [],
+      busyByEmployee: new Map()
+    })
+  ).toEqual({ ...done, attendedEnd: earliestStart, segments: [] });
+});
+
 it("no eligible people is an immediate conflict", () => {
   const result = allocateAttendedOperation({
     attendedHours: 1,

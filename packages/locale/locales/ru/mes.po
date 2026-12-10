@@ -235,6 +235,9 @@ msgstr "{lost} отсканированных единиц не были спи�
 msgid "{maxSizeMB}MB limit"
 msgstr "Ограничение {maxSizeMB}МБ"
 
+msgid "{name} is already taken"
+msgstr "{name} уже используется"
+
 msgid "{name} is coming"
 msgstr "{name} скоро подойдёт"
 
@@ -2098,7 +2101,7 @@ msgstr "Нужен материал"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr "Требуется: {0}"
+msgstr "Нужно {0}"
 
 msgid "New"
 msgstr "Новое"
@@ -2334,6 +2337,9 @@ msgstr "Нет серийных номеров"
 
 msgid "No serial numbers found"
 msgstr "Серийные номера не найдены"
+
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "В ячейке склада здесь нет ни одного серийного номера или серии этой детали."
 
 msgid "No service jobs assigned to you today"
 msgstr "Нет заявок на обслуживание, назначенных вам на сегодня"
@@ -3053,6 +3059,9 @@ msgstr "Убрать {0}"
 msgid "Remove {itemLabel} {0}"
 msgstr "Убрать {itemLabel} {0}"
 
+msgid "Remove {name}"
+msgstr "Убрать {name}"
+
 msgid "Remove authenticator app"
 msgstr "Убрать приложение аутентификации"
 
@@ -3207,6 +3216,12 @@ msgstr "Сканируйте этикетку ячейки, чтобы выбр�
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Сканировать отслеживаемый объект, чтобы добавить первый столбец образца."
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Сканируйте каждую взятую единицу. Она пойдёт в {job}: на станции нечего сканировать."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Сканируйте каждую взятую единицу. Она пойдёт в {unit} для {job}: на станции нечего сканировать."
+
 msgid "Scan in these parts first"
 msgstr "Сначала отсканируйте эти детали"
 
@@ -3231,6 +3246,9 @@ msgstr "Сканировать или выбрать отслеживаемый 
 msgid "Scan received"
 msgstr "Скан получен"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Сканируйте этикетку серии для каждой взятой партии"
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Сканировать ячейку, из которой вы берёте деталь, или выбрать её ниже."
 
@@ -3239,6 +3257,9 @@ msgstr "Сканировать ячейку, из которой вы берёт
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Отсканируйте серийные номера и серии замен."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Сканируйте этикетку серийного номера каждой взятой единицы"
 
 msgid "Scan this label to start a unit for it"
 msgstr "Отсканируйте эту этикетку, чтобы начать работу с этой единицей"
@@ -3450,9 +3471,6 @@ msgstr "Серийный"
 msgid "Serial {0}"
 msgstr "Серийный номер {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "Детали с серийными номерами и партиями сканируются на рабочем месте. Принесите деталь из любой ячейки ниже, затем закройте запрос."
-
 msgid "Serial number"
 msgstr "Серийный номер"
 
@@ -3478,6 +3496,9 @@ msgstr "Серийные номера"
 
 msgid "Serialized"
 msgstr "С серийными номерами"
+
+msgid "Serials and batches in {binName}"
+msgstr "Серийные номера и серии, ячейка {binName}"
 
 msgid "Service"
 msgstr "Услуга"
@@ -3519,7 +3540,7 @@ msgid "Setup, timer running"
 msgstr "Наладка, таймер запущен"
 
 msgid "Shelf short"
-msgstr "Нехватка на полке"
+msgstr "На полке не хватает"
 
 msgid "short"
 msgstr "короткий"
@@ -3688,7 +3709,7 @@ msgid "Station: {stationName}"
 msgstr "Станция: {stationName}"
 
 msgid "Stations on the line"
-msgstr "Рабочие места на линии"
+msgstr "Станции на линии"
 
 msgid "stations short"
 msgstr "постов не хватает"
@@ -3808,6 +3829,12 @@ msgstr "Снято"
 msgid "Takes the work center offline"
 msgstr "Переводит рабочий центр в режим offline"
 
+msgid "Taking {total} {unit}"
+msgstr "Берём {total} {unit}"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "Берём {total} из {requested} {unit}"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Коснитесь дня, чтобы добавить время к {selectedLabel}. Перетащите нижний край столбца, чтобы изменить его часы."
 
@@ -3828,6 +3855,15 @@ msgstr "Размер текста"
 
 msgid "That bin does not hold this part"
 msgstr "Эта ячейка не содержит эту деталь"
+
+msgid "That is all that was asked for"
+msgstr "Это всё, что было запрошено"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "Эта этикетка не является серийным номером или серией этой детали в ячейке склада здесь"
+
+msgid "That lot"
+msgstr "Эта партия"
 
 msgid "The accent color used across Carbon."
 msgstr "Цвет акцента, используемый во всём Carbon."
@@ -3851,8 +3887,11 @@ msgstr "Дата находится перед окном ввода. Причи
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "Вся партия {0} будет отклонена как несоответствующая — {passes} успешных прохождений и {fails} отказов до сих пор. Отправьте единицы ниже в брак или на доработку, или только запишите результат."
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "Податчик приносит деталь, из ячейки ничего не выдаётся. Детали с серийными номерами и партиями нужно сканировать при поступлении."
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "Питатель подаёт её, и из ячейки ничего не выдаётся."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "Питатель подаёт её, и из ячейки ничего не выдаётся. Отсканируйте её, когда она поступит."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "Это проводит рабочее время производств
 
 msgid "This request is no longer on the board."
 msgstr "Этого запроса больше нет на доске."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "В этом запросе не указана единица, поэтому её сканируют на станции. Возьмите её из одной из этих ячеек и затем обработайте запрос."
 
 msgid "This request was closed while you had it open."
 msgstr "Этот запрос закрыли, пока вы его просматривали."

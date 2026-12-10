@@ -6,9 +6,6 @@ import type { MaterialRequestDelivery } from "@carbon/database/material-request"
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Button,
   ChoiceCardGroup,
   cn,
@@ -24,7 +21,7 @@ import {
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuInfo, LuPlus, LuScanLine } from "react-icons/lu";
+import { LuPlus, LuScanLine } from "react-icons/lu";
 import type {
   MaterialRequestBin,
   MaterialRequestForDelivery
@@ -37,6 +34,7 @@ import {
 } from "#/utils/materialRequestDelivery";
 import { path } from "#/utils/path";
 import { AddStock } from "./AddStock";
+import { DeliveryFooter, ExtraPartNotice } from "./DeliveryParts";
 import {
   ACTION_KEYS,
   type MaterialRequestTarget,
@@ -44,6 +42,7 @@ import {
   useDialogRequest,
   useSubmittingTo
 } from "./dialog";
+import { LotDelivery } from "./LotDelivery";
 import { ClosedMeanwhile } from "./RequestOutcome";
 
 /** The bins a delivery lists before it offers the rest: two rows of the grid. */
@@ -64,13 +63,19 @@ export function DeliverBody({
     onSuccess: (data) => data.success && onClose()
   });
   const isClosingHere = useSubmittingTo(ACTION_KEYS.close, resolveAction);
-  const { query, request, delivery, bins, closedElsewhere } = useDialogRequest(
-    target.id,
-    (fetcher.isPending && fetcher.formAction === resolveAction) || isClosingHere
-  );
+  const { query, request, delivery, bins, lots, closedElsewhere } =
+    useDialogRequest(
+      target.id,
+      (fetcher.isPending && fetcher.formAction === resolveAction) ||
+        isClosingHere
+    );
   const job = request?.jobOperation?.job?.jobId ?? t`the job`;
   const what = request?.item?.readableIdWithRevision ?? target.what;
   const isOpen = !!request && !!delivery && !closedElsewhere;
+  // A serial or batch part drawn for its unit: the feeder scans its lots.
+  const scansLots =
+    (delivery === "issue" || delivery === "extra") &&
+    request?.item?.itemTrackingType !== "Inventory";
 
   return (
     <>
@@ -89,7 +94,18 @@ export function DeliverBody({
           </ModalDescription>
         )}
       </ModalHeader>
-      {isOpen ? (
+      {isOpen && scansLots ? (
+        <LotDelivery
+          target={target}
+          request={request}
+          lots={lots}
+          delivery={delivery}
+          job={job}
+          what={what}
+          fetcher={fetcher}
+          onClose={onClose}
+        />
+      ) : isOpen ? (
         <OpenDelivery
           target={target}
           request={request}
@@ -329,24 +345,6 @@ function useBinChoice({
   };
 }
 
-/** Says that delivering adds the part to a job that does not list it. */
-function ExtraPartNotice({ job, what }: { job: string; what: string }) {
-  return (
-    <Alert>
-      <LuInfo />
-      <AlertTitle>
-        <Trans>Extra part</Trans>
-      </AlertTitle>
-      <AlertDescription>
-        <Trans>
-          {job} does not list {what}. Delivering it adds it to the job as an
-          unplanned material.
-        </Trans>
-      </AlertDescription>
-    </Alert>
-  );
-}
-
 /**
  * The delivery's form: the chosen bin and how many, beside the way to add
  * stock. A request only brought sends neither, so its form stays hidden.
@@ -414,49 +412,6 @@ function DeliveryQuantity({
         </Button>
       )}
     </div>
-  );
-}
-
-/** Close without delivering, Cancel, and Deliver or Resolve. */
-function DeliveryFooter({
-  formId,
-  materialRequestId,
-  draws,
-  isPending,
-  isReady,
-  onClose
-}: {
-  formId: string;
-  materialRequestId: string;
-  draws: boolean;
-  isPending: boolean;
-  isReady: boolean;
-  onClose: () => void;
-}) {
-  return (
-    // Three actions do not fit one phone row: the sheet wraps, and closing
-    // without delivering takes a row of its own above Cancel and Deliver.
-    <ModalFooter className="max-md:flex-wrap">
-      {draws && (
-        <CloseWithoutDelivering
-          materialRequestId={materialRequestId}
-          isDisabled={isPending}
-          onClosed={onClose}
-        />
-      )}
-      <Button variant="secondary" size="lg" onClick={onClose}>
-        <Trans>Cancel</Trans>
-      </Button>
-      <Button
-        type="submit"
-        form={formId}
-        size="lg"
-        isLoading={isPending}
-        isDisabled={isPending || !isReady}
-      >
-        {draws ? <Trans>Deliver</Trans> : <Trans>Resolve</Trans>}
-      </Button>
-    </ModalFooter>
   );
 }
 
@@ -557,37 +512,25 @@ export function DeliveryInstructions({
   hasBins: boolean;
   job: string;
 }) {
-  if (delivery === "bring") {
-    const item = request.item;
-    if (item?.itemTrackingType === "Non-Inventory") {
-      return (
-        <Trans>
-          This part is not kept in stock. Bring it, then resolve the request.
-        </Trans>
-      );
-    }
-    if (item && item.itemTrackingType !== "Inventory") {
-      return (
-        <Trans>
-          Serial and batch parts are scanned in at the station. Bring it from
-          one of these bins, then resolve the request.
-        </Trans>
-      );
-    }
-    if (item?.type === "Tool" || item?.type === "Fixture") {
-      return (
-        <Trans>
-          Tools and fixtures are lent, not used up. Bring it from one of these
-          bins, then resolve the request. Nothing is issued to the job.
-        </Trans>
-      );
-    }
-    return (
+  const unit = request.unit?.readableId ?? null;
+  if (
+    (delivery === "issue" || delivery === "extra") &&
+    request.item?.itemTrackingType !== "Inventory"
+  ) {
+    return unit ? (
       <Trans>
-        {job} makes this part. Bring it from where it is made, then resolve the
-        request.
+        Scan each one you take. It goes into {unit} on {job}: the station has
+        nothing to scan.
+      </Trans>
+    ) : (
+      <Trans>
+        Scan each one you take. It goes into {job}: the station has nothing to
+        scan.
       </Trans>
     );
+  }
+  if (delivery === "bring") {
+    return <BringInstructions item={request.item} job={job} />;
   }
   if (!hasBins) {
     return (
@@ -605,39 +548,41 @@ export function DeliveryInstructions({
   );
 }
 
-/**
- * Closes the request and moves no stock: the part came from elsewhere, or is
- * no longer needed.
- */
-export function CloseWithoutDelivering({
-  materialRequestId,
-  isDisabled,
-  onClosed
+/** Why the feeder only brings the part, in the order `materialRequestDelivery` decides. */
+function BringInstructions({
+  item,
+  job
 }: {
-  materialRequestId: string;
-  isDisabled: boolean;
-  onClosed: () => void;
+  item: MaterialRequestForDelivery["item"];
+  job: string;
 }) {
-  // The page toasts the answer (`useMaterialRequestToasts`).
-  const fetcher = useAction<Result>({
-    key: ACTION_KEYS.close,
-    onSuccess: (data) => data.success && onClosed()
-  });
+  if (item?.itemTrackingType === "Non-Inventory") {
+    return (
+      <Trans>
+        This part is not kept in stock. Bring it, then resolve the request.
+      </Trans>
+    );
+  }
+  if (item?.type === "Tool" || item?.type === "Fixture") {
+    return (
+      <Trans>
+        Tools and fixtures are lent, not used up. Bring it from one of these
+        bins, then resolve the request. Nothing is issued to the job.
+      </Trans>
+    );
+  }
+  if (item && item.itemTrackingType !== "Inventory") {
+    return (
+      <Trans>
+        This request names no unit, so it is scanned in at the station. Bring it
+        from one of these bins, then resolve the request.
+      </Trans>
+    );
+  }
   return (
-    <Button
-      variant="ghost"
-      size="lg"
-      className="mr-auto max-md:order-first max-md:min-w-full"
-      isLoading={fetcher.isPending}
-      isDisabled={isDisabled || fetcher.isPending}
-      onClick={() =>
-        fetcher.submit(null, {
-          method: "post",
-          action: path.to.lineFeedResolve(materialRequestId)
-        })
-      }
-    >
-      <Trans>Close without delivering</Trans>
-    </Button>
+    <Trans>
+      {job} makes this part. Bring it from where it is made, then resolve the
+      request.
+    </Trans>
   );
 }

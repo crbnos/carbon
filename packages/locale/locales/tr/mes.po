@@ -235,6 +235,9 @@ msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB sınırı"
 
+msgid "{name} is already taken"
+msgstr "{name} zaten kullanılıyor"
+
 msgid "{name} is coming"
 msgstr "{name} geliyor"
 
@@ -2335,6 +2338,9 @@ msgstr "Seri numarası yok"
 msgid "No serial numbers found"
 msgstr "Seri numarası bulunamadı"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "Bu parçanın bu depo gözünde hiçbir seri numarası ya da partisi yok."
+
 msgid "No service jobs assigned to you today"
 msgstr "Bugün size atanmış hizmet işi yok"
 
@@ -2537,7 +2543,7 @@ msgid "Open ERP"
 msgstr "ERP'yi aç"
 
 msgid "Open item"
-msgstr "Stok kartını aç"
+msgstr "Açık stok kartı"
 
 msgid "Open item image"
 msgstr "Stok kartı görselini aç"
@@ -3053,6 +3059,9 @@ msgstr "{0} kaldır"
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} kaldır"
 
+msgid "Remove {name}"
+msgstr "{name} kaldır"
+
 msgid "Remove authenticator app"
 msgstr "Kimlik doğrulayıcı uygulamayı kaldır"
 
@@ -3207,6 +3216,12 @@ msgstr "Seçmek için bir göz etiketini tara"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "İlk örnek sütununu eklemek için izlenen bir varlığı tarayın."
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Aldığınız her birini tarayın. {job} iş emrine gider: istasyonda taranacak bir şey yok."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Aldığınız her birini tarayın. {job} iş emrindeki {unit} birimine gider: istasyonda taranacak bir şey yok."
+
 msgid "Scan in these parts first"
 msgstr "Önce bu parçaları tara"
 
@@ -3231,6 +3246,9 @@ msgstr "Bu lottan izlenen bir varlığı tarayın veya seçin, onu bir örnek s�
 msgid "Scan received"
 msgstr "Tarama alındı"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Aldığınız her lotun parti etiketini tarayın"
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Aldığınız gözü tarayın veya aşağıdan seçin."
 
@@ -3239,6 +3257,9 @@ msgstr "Aldığınız gözü tarayın veya aşağıdan seçin. {job} iş emrine 
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Yedek seri numaralarını ve partileri tarayarak girin."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Aldığınız her birinin seri etiketini tarayın"
 
 msgid "Scan this label to start a unit for it"
 msgstr "Bu etiketi tarayarak bunun bir adedi için işlemi başlatın"
@@ -3450,9 +3471,6 @@ msgstr "Seri"
 msgid "Serial {0}"
 msgstr "Seri {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "Seri ve partili parçalar istasyonda taranır. Bunu bu gözlerden birinden getirin, ardından talebi çözün."
-
 msgid "Serial number"
 msgstr "Seri numarası"
 
@@ -3478,6 +3496,9 @@ msgstr "Seri Numaraları"
 
 msgid "Serialized"
 msgstr "Serileştirildi"
+
+msgid "Serials and batches in {binName}"
+msgstr "{binName} içindeki seri numaraları ve partiler"
 
 msgid "Service"
 msgstr "Hizmet"
@@ -3519,7 +3540,7 @@ msgid "Setup, timer running"
 msgstr "Hazırlık, zamanlayıcı çalışıyor"
 
 msgid "Shelf short"
-msgstr "Raf eksik"
+msgstr "Rafta eksik"
 
 msgid "short"
 msgstr "kısa"
@@ -3808,6 +3829,12 @@ msgstr "Çekildi"
 msgid "Takes the work center offline"
 msgstr "İş merkezini çevrimdışı alır"
 
+msgid "Taking {total} {unit}"
+msgstr "{total} {unit} alınıyor"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "{requested} {unit} içinden {total} alınıyor"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Bir gün seçerek {selectedLabel} için süre ekleyin. Bir çubuğun alt kenarını sürükleyerek saatlerini değiştirin."
 
@@ -3828,6 +3855,15 @@ msgstr "Metin boyutu"
 
 msgid "That bin does not hold this part"
 msgstr "Bu göz bu parçayı tutmuyor"
+
+msgid "That is all that was asked for"
+msgstr "Talep edilenin tamamı bu kadar"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "Bu etiket, bu depo gözünde bu parçaya ait bir seri numarası ya da parti değil"
+
+msgid "That lot"
+msgstr "Bu lot"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
@@ -3851,8 +3887,11 @@ msgstr "Tarih giriş penceresinden önce. Neden giriş ile tutulur."
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "{0} partinin tamamı uyumsuz olarak reddedilecek — şu ana kadar {passes} örnek uygun(lar) ve {fails} hata(lar). Aşağıdaki adetleri fire veya yeniden işleme yönünde yönlendirin veya sadece kararı kaydedin."
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "Besleme hattı getirir ve bir gözden hiçbir şey verilmez. Seri ve partili parçaları geldiklerinde tarayın."
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "Besleyici onu getirir ve hiçbir gözden çıkış yapılmaz."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "Besleyici onu getirir ve hiçbir gözden çıkış yapılmaz. Geldiğinde tarayarak sisteme alın."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "Bu, iş emrinin süresini muhasebeleştirir. İş emri artık değiştir
 
 msgid "This request is no longer on the board."
 msgstr "Bu talep artık panoda değil."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "Bu talepte birim belirtilmemiş, bu yüzden istasyonda taranarak alınır. Bunları gözlerden birinden getirin, ardından talebi sonuçlandırın."
 
 msgid "This request was closed while you had it open."
 msgstr "Siz onu açıkken bu talep kapatıldı."

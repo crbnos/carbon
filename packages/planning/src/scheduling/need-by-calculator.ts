@@ -31,7 +31,7 @@
 
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import type { CalendarWindow } from "./calendar-utils.ts";
-import { businessDayFromMs, MINUTE_MS } from "./date-utils.ts";
+import { localDayOf, MINUTE_MS } from "./date-utils.ts";
 import type { AvailabilityWindows } from "./finite-context.ts";
 import type { DependencyGraph, ScheduledOperation } from "./types.ts";
 
@@ -324,18 +324,13 @@ export function calendarAdapters(
     const minutesByDate = new Map<string, number>();
     for (const window of windows) {
       let cursor = window.start;
-      const endMs = window.end;
-      let guard = 0;
-      while (cursor < endMs && guard++ < 100_000) {
-        const date = businessDayFromMs(cursor, timezone);
-        const nextMidnight = parseDate(date)
-          .add({ days: 1 })
-          .toDate(timezone)
-          .getTime();
-        const sliceEnd = Math.min(endMs, Math.max(nextMidnight, cursor + 1));
+      while (cursor < window.end) {
+        const day = localDayOf(cursor, timezone);
+        const sliceEnd = Math.min(window.end, day.end);
         minutesByDate.set(
-          date,
-          (minutesByDate.get(date) ?? 0) + (sliceEnd - cursor) / MINUTE_MS
+          day.dateKey,
+          (minutesByDate.get(day.dateKey) ?? 0) +
+            (sliceEnd - cursor) / MINUTE_MS
         );
         cursor = sliceEnd;
       }

@@ -137,6 +137,7 @@ export const TestRegistry = {
     "supplier",
     "supplier.contact",
     "supplier.location",
+    "supplier.part",
     "supplierQuote",
     "supplierQuote.line",
     "supplierType",

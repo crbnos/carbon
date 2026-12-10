@@ -30,7 +30,7 @@ import {
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
-import { runLocationSchedule } from "@carbon/planning";
+import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage, isUniqueViolation } from "@carbon/utils/errors";
@@ -4240,15 +4240,18 @@ export const cancelMaterialRequest = defineServiceFn({
  * @remarks
  * With `storageUnitId` and `quantity`, issues that much of an untracked part
  * from the bin to the request's job operation and resolves the request in one
- * transaction; a bin that holds less is refused. Without them, closes the
- * request and moves no stock: for a note-only request, a serial or batch part
- * the operator scans in at the station, or a part brought from elsewhere. A
- * request already resolved posts nothing; one dismissed or cancelled is
- * refused. The MES line feeder delivers through the same posting.
+ * transaction; a bin that holds less is refused. With `trackedEntities`,
+ * consumes those serials or batches, from the warehouse bins they are in,
+ * into the unit the request names, as a station scan does. Without either,
+ * closes the request and moves no stock: for a note-only request, a serial or
+ * batch part with no unit named, or a part brought from elsewhere. A request
+ * already resolved posts nothing; one dismissed or cancelled is refused. The
+ * MES line feeder delivers through the same posting.
  *
  * @param materialRequestId - The request to resolve.
  * @param storageUnitId - The bin to deliver an untracked part from; omit to close without delivering.
  * @param quantity - How much of it to deliver; only with `storageUnitId`.
+ * @param trackedEntities - The serials or batches to deliver, each with its quantity; not with `storageUnitId`.
  *
  * @mcp
  */
@@ -4256,7 +4259,16 @@ export const resolveMaterialRequest = defineServiceFn({
   input: z.object({
     materialRequestId: z.string().min(1),
     storageUnitId: z.string().min(1).optional(),
-    quantity: z.number().positive().optional()
+    quantity: z.number().positive().optional(),
+    trackedEntities: z
+      .array(
+        z.object({
+          trackedEntityId: z.string().min(1),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1)
+      .optional()
   }),
   permission: { "inventory.pickingLists": "Edit" },
   async run(ctx, input) {
@@ -4661,7 +4673,7 @@ export const scanKanban = defineServiceFn({
           : await getCompanyTimeZone(client, companyId)
       );
       const dueDate = startDate
-        .add({ days: manufacturing.data?.leadTime ?? 7 })
+        .add({ days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS })
         .toString();
 
       const createdJob = await insertJob(

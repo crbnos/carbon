@@ -235,6 +235,9 @@ msgstr "스캔한 {lost}개는 불출되지 않았습니다. 다시 스캔하세
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 제한"
 
+msgid "{name} is already taken"
+msgstr "{name}은(는) 이미 사용 중입니다"
+
 msgid "{name} is coming"
 msgstr "{name} 도착 중"
 
@@ -2335,6 +2338,9 @@ msgstr "시리얼 번호 없음"
 msgid "No serial numbers found"
 msgstr "시리얼 번호를 찾을 수 없습니다"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "여기 창고 빈에 이 부품의 시리얼이나 배치가 없습니다."
+
 msgid "No service jobs assigned to you today"
 msgstr "오늘 배정된 서비스 작업 지시가 없습니다"
 
@@ -2402,7 +2408,7 @@ msgid "None in stock · On order"
 msgstr "재고 없음 · 발주 중"
 
 msgid "None on hand"
-msgstr "보유 재고 없음"
+msgstr "재고 없음"
 
 msgid "None on the shelf"
 msgstr "선반에 없음"
@@ -2537,7 +2543,7 @@ msgid "Open ERP"
 msgstr "ERP 열기"
 
 msgid "Open item"
-msgstr "열린 품목"
+msgstr "미결 품목"
 
 msgid "Open item image"
 msgstr "품목 이미지 열기"
@@ -3053,6 +3059,9 @@ msgstr "{0} 제거"
 msgid "Remove {itemLabel} {0}"
 msgstr "{itemLabel} {0} 제거"
 
+msgid "Remove {name}"
+msgstr "{name} 제거"
+
 msgid "Remove authenticator app"
 msgstr "인증 앱 제거"
 
@@ -3207,6 +3216,12 @@ msgstr "빈 라벨을 스캔해 선택하세요"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "첫 번째 샘플 열을 추가하려면 추적 대상을 스캔하세요."
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "꺼내는 항목마다 스캔하세요. {job}에 들어가며, 작업대에서는 스캔할 것이 없습니다."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "꺼내는 항목마다 스캔하세요. {job}의 {unit}에 들어가며, 작업대에서는 스캔할 것이 없습니다."
+
 msgid "Scan in these parts first"
 msgstr "먼저 이 부품들을 스캔해 투입하세요"
 
@@ -3231,6 +3246,9 @@ msgstr "이 로트에서 추적 대상을 스캔하거나 선택하여 샘플 �
 msgid "Scan received"
 msgstr "스캔을 받았습니다"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "꺼내는 각 로트의 배치 라벨을 스캔하세요."
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."
 
@@ -3239,6 +3257,9 @@ msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요. {job}에 
 
 msgid "Scan the replacement serials and batches in."
 msgstr "대체품의 시리얼과 배치를 스캔하세요."
+
+msgid "Scan the serial label of each one you take"
+msgstr "꺼내는 각 항목의 시리얼 라벨을 스캔하세요."
 
 msgid "Scan this label to start a unit for it"
 msgstr "이 라벨을 스캔하여 이 품목의 개 작업을 시작하세요"
@@ -3450,9 +3471,6 @@ msgstr "일련번호"
 msgid "Serial {0}"
 msgstr "시리얼 {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "시리얼 및 배치 부품은 작업대에서 스캔해 투입합니다. 이 빈 중 한 곳에서 가져온 뒤 요청을 처리하세요."
-
 msgid "Serial number"
 msgstr "시리얼 번호"
 
@@ -3478,6 +3496,9 @@ msgstr "시리얼 번호"
 
 msgid "Serialized"
 msgstr "일련화됨"
+
+msgid "Serials and batches in {binName}"
+msgstr "{binName}의 시리얼 번호 및 배치"
 
 msgid "Service"
 msgstr "서비스"
@@ -3519,7 +3540,7 @@ msgid "Setup, timer running"
 msgstr "셋업, 타이머 실행 중"
 
 msgid "Shelf short"
-msgstr "선반 부족"
+msgstr "선반 재고 부족"
 
 msgid "short"
 msgstr "부족"
@@ -3688,7 +3709,7 @@ msgid "Station: {stationName}"
 msgstr "스테이션: {stationName}"
 
 msgid "Stations on the line"
-msgstr "라인의 작업 스테이션"
+msgstr "라인의 작업대"
 
 msgid "stations short"
 msgstr "스테이션 부족"
@@ -3808,6 +3829,12 @@ msgstr "촬영됨"
 msgid "Takes the work center offline"
 msgstr "작업장을 오프라인 상태로 변경"
 
+msgid "Taking {total} {unit}"
+msgstr "{total} {unit} 꺼내는 중"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "{requested} {unit} 중 {total} {unit} 꺼내는 중"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "날짜를 누르면 {selectedLabel}에 시간을 추가합니다. 막대의 아래쪽 모서리를 드래그하여 시간을 변경합니다."
 
@@ -3828,6 +3855,15 @@ msgstr "텍스트 크기"
 
 msgid "That bin does not hold this part"
 msgstr "해당 빈은 이 부품을 보관하지 않습니다"
+
+msgid "That is all that was asked for"
+msgstr "요청한 수량을 모두 채웠습니다."
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "이 라벨은 여기 창고 빈에 있는 이 부품의 시리얼이나 배치가 아닙니다"
+
+msgid "That lot"
+msgstr "그 로트"
 
 msgid "The accent color used across Carbon."
 msgstr "Carbon 전체에서 사용되는 강조 색상입니다."
@@ -3851,8 +3887,11 @@ msgstr "날짜가 입력 윈도우 이전입니다. 이유는 항목과 함께 �
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "{0}개의 전체 로트는 부적합으로 거부됨될 예정입니다 — {passes}개 샘플링된 합격 및 {fails}개 실패(현재까지). 아래 개를 스크랩 또는 재작업으로 라우팅하거나 판정만 기록하세요."
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "피더가 가져오며, 빈에서는 출고하지 않습니다. 시리얼 및 배치 부품은 도착하면 스캔해 입고하세요."
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "피더가 가져오며, 빈에서 출고되는 것은 없습니다."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "피더가 가져오며, 빈에서 출고되는 것은 없습니다. 도착하면 스캔하여 입고하세요."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "이는 작업 지시의 시간을 전기합니다. 작업 지시는 더 
 
 msgid "This request is no longer on the board."
 msgstr "이 요청은 더 이상 보드에 없습니다."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "이 요청은 단위가 지정되지 않아 작업대에서 스캔하여 받습니다. 이 빈들 중 하나에서 가져온 뒤 요청을 처리하세요."
 
 msgid "This request was closed while you had it open."
 msgstr "이 요청은 열어 두신 동안 마감되었습니다."

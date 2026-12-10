@@ -65,3 +65,93 @@ export function listedBins<B extends Bin>(args: {
   );
   return { bins: listed, hidden: args.bins.length - listed.length };
 }
+
+type Lot = {
+  trackedEntityId: string;
+  readableId: string | null;
+  quantity: number;
+};
+
+/** A serial or batch taken for a delivery, and how much of it. */
+export type ScannedLot = { trackedEntityId: string; quantity: number };
+
+/**
+ * The lot a scan names, among the serials or batches of the part a delivery
+ * may take: by id, as a lot label prints it, or by its number (case and
+ * surrounding spaces ignored).
+ */
+export function matchScannedLot<L extends Lot>(
+  lots: readonly L[],
+  input: string
+): L | null {
+  const scanned = input.trim();
+  if (!scanned) return null;
+  const number = scanned.toLowerCase();
+  return (
+    lots.find((lot) => lot.trackedEntityId === scanned) ??
+    lots.find((lot) => lot.readableId?.trim().toLowerCase() === number) ??
+    null
+  );
+}
+
+/**
+ * Adds a scanned lot to a delivery. A serial is one piece; a batch gives what
+ * is still asked for, up to what it holds. A lot already taken, or a scan
+ * once nothing more is asked for, changes nothing and says why.
+ */
+export function addScannedLot(args: {
+  scanned: readonly ScannedLot[];
+  lot: Lot;
+  serial: boolean;
+  requested: number | null;
+}):
+  | { scanned: ScannedLot[]; refusal: null }
+  | { scanned: readonly ScannedLot[]; refusal: "taken" | "enough" } {
+  if (
+    args.scanned.some((s) => s.trackedEntityId === args.lot.trackedEntityId)
+  ) {
+    return { scanned: args.scanned, refusal: "taken" };
+  }
+  const remaining =
+    args.requested === null
+      ? null
+      : round(args.requested - scannedTotal(args.scanned));
+  if (remaining !== null && remaining <= 0) {
+    return { scanned: args.scanned, refusal: "enough" };
+  }
+  const quantity = args.serial
+    ? 1
+    : round(
+        remaining === null
+          ? args.lot.quantity
+          : Math.min(remaining, args.lot.quantity)
+      );
+  return {
+    scanned: [
+      ...args.scanned,
+      { trackedEntityId: args.lot.trackedEntityId, quantity }
+    ],
+    refusal: null
+  };
+}
+
+/** How much a delivery's lots add up to. */
+export function scannedTotal(scanned: readonly ScannedLot[]): number {
+  return round(scanned.reduce((sum, lot) => sum + lot.quantity, 0));
+}
+
+/**
+ * A delivery of lots is ready when it takes something, and no more than was
+ * asked for: the posting refuses more.
+ */
+export function canDeliverLots(
+  scanned: readonly ScannedLot[],
+  requested: number | null
+): boolean {
+  const total = scannedTotal(scanned);
+  return (
+    scanned.length > 0 &&
+    scanned.every((lot) => lot.quantity > 0) &&
+    (requested === null || total <= requested)
+  );
+}

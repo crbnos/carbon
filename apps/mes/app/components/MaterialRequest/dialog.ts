@@ -5,7 +5,10 @@
 import { useLoaderQuery } from "@carbon/query";
 import { useFetcher } from "react-router";
 import type { loader as deliveryLoader } from "#/routes/api+/material-request.$materialRequestId.delivery";
-import type { MaterialRequestBin } from "#/services/material-request.service";
+import type {
+  MaterialRequestBin,
+  MaterialRequestLot
+} from "#/services/material-request.service";
 import { path } from "#/utils/path";
 
 export type Result = { success: boolean; message?: string };
@@ -22,6 +25,7 @@ export const ACTION_KEYS = {
 } as const;
 
 export const NO_BINS: MaterialRequestBin[] = [];
+export const NO_LOTS: MaterialRequestLot[] = [];
 
 /** The request a dialog acts on, and how the dialog names it. */
 export type MaterialRequestTarget = {
@@ -48,6 +52,7 @@ export function useDialogRequest(materialRequestId: string, settling: boolean) {
     request,
     delivery: query.data?.delivery ?? null,
     bins: query.data?.bins ?? NO_BINS,
+    lots: query.data?.lots ?? NO_LOTS,
     closedElsewhere: !!request && request.status !== "Open" && !settling
   };
 }

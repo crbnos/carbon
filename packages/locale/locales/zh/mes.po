@@ -235,6 +235,9 @@ msgstr "有 {lost} 件已扫码的件未领料，请重新扫码。"
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 限制"
 
+msgid "{name} is already taken"
+msgstr "{name} 已被占用"
+
 msgid "{name} is coming"
 msgstr "{name} 即将到达"
 
@@ -2335,6 +2338,9 @@ msgstr "无序列号"
 msgid "No serial numbers found"
 msgstr "未找到序列号"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "此处的仓库料箱中没有该零件的序列号或生产批次。"
+
 msgid "No service jobs assigned to you today"
 msgstr "今天没有分配给您的服务工单"
 
@@ -2402,7 +2408,7 @@ msgid "None in stock · On order"
 msgstr "无库存 · 已订购"
 
 msgid "None on hand"
-msgstr "无现存库存"
+msgstr "现无库存"
 
 msgid "None on the shelf"
 msgstr "货架上没有"
@@ -2537,7 +2543,7 @@ msgid "Open ERP"
 msgstr "打开 ERP"
 
 msgid "Open item"
-msgstr "未结物料"
+msgstr "待处理物料"
 
 msgid "Open item image"
 msgstr "打开物料图片"
@@ -3053,6 +3059,9 @@ msgstr "移除 {0}"
 msgid "Remove {itemLabel} {0}"
 msgstr "移除{itemLabel} {0}"
 
+msgid "Remove {name}"
+msgstr "移除 {name}"
+
 msgid "Remove authenticator app"
 msgstr "移除身份验证应用"
 
@@ -3207,6 +3216,12 @@ msgstr "扫码料箱标签以选择"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "扫码追踪实体以添加第一个样本列。"
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "取用的每一件都要扫码。它将进入 {job}：工位本身没有可扫的内容。"
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "取用的每一件都要扫码。它将进入 {job} 上的 {unit}：工位本身没有可扫的内容。"
+
 msgid "Scan in these parts first"
 msgstr "请先扫码这些零件"
 
@@ -3231,6 +3246,9 @@ msgstr "从此批次中扫码或选择追踪实体并将其添加为样本列，
 msgid "Scan received"
 msgstr "已收到扫码"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "取用的每个批次都要扫描其生产批次标签"
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "扫码选择您取料的料箱，或在下方选择。"
 
@@ -3239,6 +3257,9 @@ msgstr "扫码选择您取料的料箱，或在下方选择。该物料将发料
 
 msgid "Scan the replacement serials and batches in."
 msgstr "扫描替换件的序列号和生产批次。"
+
+msgid "Scan the serial label of each one you take"
+msgstr "取用的每一件都要扫描其序列号标签"
 
 msgid "Scan this label to start a unit for it"
 msgstr "扫码此标签以开始该件的作业"
@@ -3450,9 +3471,6 @@ msgstr "序列号"
 msgid "Serial {0}"
 msgstr "序列号 {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "序列号和批次零件须在工位扫码录入。请从以下料箱之一取料，然后处理申请。"
-
 msgid "Serial number"
 msgstr "序列号"
 
@@ -3478,6 +3496,9 @@ msgstr "序列号"
 
 msgid "Serialized"
 msgstr "已序列号化"
+
+msgid "Serials and batches in {binName}"
+msgstr "{binName} 中的序列号与生产批次"
 
 msgid "Service"
 msgstr "服务"
@@ -3519,7 +3540,7 @@ msgid "Setup, timer running"
 msgstr "换型，计时器运行中"
 
 msgid "Shelf short"
-msgstr "货架缺料"
+msgstr "货架数量不足"
 
 msgid "short"
 msgstr "短缺"
@@ -3688,7 +3709,7 @@ msgid "Station: {stationName}"
 msgstr "工位：{stationName}"
 
 msgid "Stations on the line"
-msgstr "生产线上的工位"
+msgstr "产线上的工位"
 
 msgid "stations short"
 msgstr "工位短缺"
@@ -3808,6 +3829,12 @@ msgstr "已拍摄"
 msgid "Takes the work center offline"
 msgstr "使工作中心离线"
 
+msgid "Taking {total} {unit}"
+msgstr "正在取用 {total} {unit}"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "正在取用 {total}（需 {requested} {unit}）"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "点击一天以向 {selectedLabel} 添加时间。拖动条形的下边缘以更改其小时数。"
 
@@ -3828,6 +3855,15 @@ msgstr "文本大小"
 
 msgid "That bin does not hold this part"
 msgstr "该料箱中没有此零件"
+
+msgid "That is all that was asked for"
+msgstr "这已是全部所需数量"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "该标签不是此处仓库料箱中本零件的序列号或生产批次"
+
+msgid "That lot"
+msgstr "该批次"
 
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色。"
@@ -3851,8 +3887,11 @@ msgstr "日期在输入窗口之前。原因与条目一起保存。"
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "整个{0}批次将作为不符合规范进行拒绝——目前有{passes}个样品合格和{fails}个故障。将下面的件路由到报废或返工，或仅记录判定结果。"
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "由上料员送料，不从料箱发料。序列号零件和生产批次零件到达时请扫码入库。"
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "由供料器送达，不从料箱发料。"
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "由供料器送达，不从料箱发料。到货时请扫码录入。"
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "这将过账工单的时间。工单不再能更改。"
 
 msgid "This request is no longer on the board."
 msgstr "该请求已不在看板上。"
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "本请求未指定单位，因此在工位扫码录入。请从以下任一料箱取料，然后处理该请求。"
 
 msgid "This request was closed while you had it open."
 msgstr "您打开该请求时，它已被关闭。"

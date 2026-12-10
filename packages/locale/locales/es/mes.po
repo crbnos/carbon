@@ -235,6 +235,9 @@ msgstr "{lost} piezas escaneadas no se sacaron. Escanéalas de nuevo."
 msgid "{maxSizeMB}MB limit"
 msgstr "Límite de {maxSizeMB}MB"
 
+msgid "{name} is already taken"
+msgstr "{name} ya está en uso"
+
 msgid "{name} is coming"
 msgstr "{name} viene en camino"
 
@@ -2335,6 +2338,9 @@ msgstr "Sin números de serie"
 msgid "No serial numbers found"
 msgstr "No se encontraron números de serie"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "Ningún número de serie ni lote de producción de esta pieza está en un contenedor de almacén aquí."
+
 msgid "No service jobs assigned to you today"
 msgstr "Sin órdenes de trabajo de servicio asignadas a usted hoy"
 
@@ -3053,6 +3059,9 @@ msgstr "Quitar {0}"
 msgid "Remove {itemLabel} {0}"
 msgstr "Quitar {itemLabel} {0}"
 
+msgid "Remove {name}"
+msgstr "Quitar {name}"
+
 msgid "Remove authenticator app"
 msgstr "Quitar la aplicación autenticadora"
 
@@ -3207,6 +3216,12 @@ msgstr "Escanee la etiqueta de un contenedor para elegirlo"
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Escanee una entidad rastreada para agregar la primera columna de muestra."
 
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Escanee cada una que tome. Va a {job}: la estación no tiene nada que escanear."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Escanee cada una que tome. Va a {unit} en {job}: la estación no tiene nada que escanear."
+
 msgid "Scan in these parts first"
 msgstr "Escanee primero estas piezas"
 
@@ -3231,6 +3246,9 @@ msgstr "Escanee o seleccione una entidad rastreada de este lote para agregarla c
 msgid "Scan received"
 msgstr "Escaneo recibido"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Escanee la etiqueta de lote de producción de cada lote que tome."
+
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Escanee el contenedor del que lo toma o elija uno abajo."
 
@@ -3239,6 +3257,9 @@ msgstr "Escanee el contenedor del que lo toma o elija uno abajo. Se emite a {job
 
 msgid "Scan the replacement serials and batches in."
 msgstr "Escanee los números de serie y los lotes de producción de reemplazo."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Escanee la etiqueta de número de serie de cada una que tome."
 
 msgid "Scan this label to start a unit for it"
 msgstr "Escanee esta etiqueta para iniciar una unidad de este artículo"
@@ -3450,9 +3471,6 @@ msgstr "Serie"
 msgid "Serial {0}"
 msgstr "Número de serie {0}"
 
-msgid "Serial and batch parts are scanned in at the station. Bring it from one of these bins, then resolve the request."
-msgstr "Las piezas con número de serie y de lote de producción se escanean en la estación. Tráigalas desde uno de estos contenedores y luego resuelva la solicitud."
-
 msgid "Serial number"
 msgstr "Número de serie"
 
@@ -3478,6 +3496,9 @@ msgstr "Números de serie"
 
 msgid "Serialized"
 msgstr "Serializado"
+
+msgid "Serials and batches in {binName}"
+msgstr "Números de serie y lotes de producción en {binName}"
 
 msgid "Service"
 msgstr "Servicio"
@@ -3688,7 +3709,7 @@ msgid "Station: {stationName}"
 msgstr "Estación: {stationName}"
 
 msgid "Stations on the line"
-msgstr "Estaciones en la línea"
+msgstr "Estaciones de la línea"
 
 msgid "stations short"
 msgstr "estaciones con faltante"
@@ -3808,6 +3829,12 @@ msgstr "Tomada"
 msgid "Takes the work center offline"
 msgstr "Pone el centro de trabajo fuera de línea"
 
+msgid "Taking {total} {unit}"
+msgstr "Tomando {total} {unit}"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "Tomando {total} de {requested} {unit}"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Toca un día para agregar tiempo a {selectedLabel}. Arrastra el borde inferior de una barra para cambiar sus horas."
 
@@ -3828,6 +3855,15 @@ msgstr "Tamaño de texto"
 
 msgid "That bin does not hold this part"
 msgstr "Ese contenedor no contiene esta pieza"
+
+msgid "That is all that was asked for"
+msgstr "Eso es todo lo solicitado"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "Esa etiqueta no corresponde a un número de serie ni a un lote de producción de esta pieza en un contenedor de almacén aquí"
+
+msgid "That lot"
+msgstr "Ese lote"
 
 msgid "The accent color used across Carbon."
 msgstr "El color de acento utilizado en toda Carbon."
@@ -3851,8 +3887,11 @@ msgstr "La fecha es anterior a la ventana de entrada. La razón se mantiene con 
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "El lote completo de {0} será rechazado como no conforme — {passes} muestra conforme y {fails} fallo(s) hasta ahora. Dirija las unidades a continuación a desperdicio o retrabajo, o solo registre el veredicto."
 
-msgid "The feeder brings it, and nothing is issued from a bin. Scan serial and batch parts in when they arrive."
-msgstr "El alimentador lo trae y no se emite nada desde un contenedor. Escanee las piezas con número de serie y de lote de producción al llegar."
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "El alimentador lo trae y no se emite nada desde un contenedor."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "El alimentador lo trae y no se emite nada desde un contenedor. Escanéelo al llegar."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3993,6 +4032,9 @@ msgstr "Esto contabiliza el tiempo de la orden de trabajo. La orden de trabajo y
 
 msgid "This request is no longer on the board."
 msgstr "Esta solicitud ya no está en el tablero."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "Esta solicitud no indica unidad, así que se escanea en la estación. Tráigalo de uno de estos contenedores y luego resuelva la solicitud."
 
 msgid "This request was closed while you had it open."
 msgstr "Esta solicitud se cerró mientras estaba abierta."

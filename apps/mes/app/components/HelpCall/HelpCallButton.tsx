@@ -91,6 +91,9 @@ export function HelpCallButton() {
       {operationId && (
         <NeedMaterialModal
           operationId={operationId}
+          // The unit on screen is the operation screen's own state; with none,
+          // material-request.new resolves the operation's unit or refuses.
+          unitId={undefined}
           isOpen={forward === "Material"}
           onClose={closeForward}
         />
