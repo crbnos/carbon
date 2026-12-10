@@ -86,6 +86,20 @@ export function mutantsOf(
   const ranges = declarationRanges(program, names);
   const inside = (node: Node) =>
     ranges.some(([s, e]) => node.start >= s && node.end <= e);
+  // A literal in a data table (a top-level array or object) changes data, not
+  // behaviour: its mutants cost a run each and say little about a test.
+  const functions: [number, number][] = [];
+  walk(program, (node) => {
+    if (
+      node.type === "FunctionDeclaration" ||
+      node.type === "FunctionExpression" ||
+      node.type === "ArrowFunctionExpression"
+    ) {
+      functions.push([node.start, node.end]);
+    }
+  });
+  const inFunction = (node: Node) =>
+    functions.some(([s, e]) => node.start >= s && node.end <= e);
   const out: Mutant[] = [];
   const add = (start: number, end: number, text: string) =>
     out.push({ id: `${file}#${start}-${end}:${text}`, start, end, text });
@@ -110,7 +124,7 @@ export function mutantsOf(
       add(node.test.start, node.test.end, "true");
       add(node.test.start, node.test.end, "false");
     }
-    if (node.type === "Literal") {
+    if (node.type === "Literal" && inFunction(node)) {
       if (typeof node.value === "boolean") {
         add(node.start, node.end, String(!node.value));
       } else if (typeof node.value === "number") {
@@ -162,13 +176,36 @@ const titleOf = (node: Node | undefined): string | null =>
       ? (node.quasis[0]?.value.cooked ?? null)
       : null;
 
+const MODIFIERS = new Set([
+  "skip",
+  "only",
+  "concurrent",
+  "sequential",
+  "todo",
+  "fails"
+]);
+
+/** A test a file declares: its full name and where its call is in the source. */
+export type TestDecl = {
+  name: string;
+  /** The describe titles and the test's own, outermost first. */
+  parts: string[];
+  start: number;
+  end: number;
+};
+
 /**
  * Every test a file declares, by the full name vitest reports: the describe
  * titles and the test's own, joined by spaces. An `it.each` test is its title
  * template; `matchesTemplate` matches the cases vitest names from it.
  */
 export function testNamesOf(file: string, source: string): string[] {
-  const names: string[] = [];
+  return testsOf(file, source).map((t) => t.name);
+}
+
+/** `testNamesOf`, with each test's range in `source`. */
+export function testsOf(file: string, source: string): TestDecl[] {
+  const names: TestDecl[] = [];
   const visit = (statements: Node[], prefix: string[]) => {
     for (const st of statements) {
       if (
@@ -184,17 +221,30 @@ export function testNamesOf(file: string, source: string): string[] {
         callee.callee.type === "MemberExpression" &&
         callee.callee.property.type === "Identifier" &&
         callee.callee.property.name === "each";
+      // `describe.skip(…)`, `it.only(…)`, `describe.concurrent(…)` name the
+      // same blocks as the bare call.
       const head = each
         ? callee.type === "CallExpression" &&
           callee.callee.type === "MemberExpression"
           ? callee.callee.object
           : null
-        : callee;
+        : callee.type === "MemberExpression" &&
+            callee.property.type === "Identifier" &&
+            MODIFIERS.has(callee.property.name)
+          ? callee.object
+          : callee;
       const name = head?.type === "Identifier" ? head.name : null;
       const title = titleOf(call.arguments[0]);
       if (!name || title === null) continue;
       if (name === "describe" && !each) {
-        const fn = call.arguments[1];
+        // `describe(title, fn)` or `describe(title, options, fn)`.
+        const fn = call.arguments
+          .slice(1)
+          .find(
+            (arg) =>
+              arg.type === "ArrowFunctionExpression" ||
+              arg.type === "FunctionExpression"
+          );
         if (
           fn &&
           (fn.type === "ArrowFunctionExpression" ||
@@ -204,7 +254,12 @@ export function testNamesOf(file: string, source: string): string[] {
           visit(fn.body.body, [...prefix, title]);
         }
       } else if (name === "it" || name === "test") {
-        names.push([...prefix, title].join(" "));
+        names.push({
+          name: [...prefix, title].join(" "),
+          parts: [...prefix, title],
+          start: call.start,
+          end: call.end
+        });
       }
     }
   };
@@ -218,6 +273,81 @@ export function matchesTemplate(template: string, name: string): boolean {
     .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     .replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*");
   return new RegExp(`^${pattern}$`).test(name);
+}
+
+/**
+ * A vitest `-t` pattern that selects exactly one test, or every case of an
+ * `it.each` template. Vitest matches `-t` against the titles joined by " > ",
+ * while its JSON report joins them by spaces.
+ */
+export function namePattern(parts: string[]): string {
+  const escaped = parts.map((part) =>
+    part
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/%[sdifjo#%]|\\\$[\w.]+/g, "[\\s\\S]*")
+  );
+  return `^${escaped.join(" > ")}$`;
+}
+
+/** The identifiers `source` uses between `start` and `end`. */
+export function identifiersIn(
+  file: string,
+  source: string,
+  start: number,
+  end: number
+): Set<string> {
+  const names = new Set<string>();
+  walk(parseTypescript(file, source).program, (node) => {
+    if (node.end < start || node.start > end) return false;
+    if (node.type === "Identifier") names.add(node.name);
+  });
+  return names;
+}
+
+/**
+ * The top-level declarations of a module that `seeds` reach: the seeds, and
+ * every declaration a reached one names, in the order they are reached (the
+ * seeds first). A test that calls `total` reaches the `round` that `total`
+ * calls.
+ */
+export function reachable(
+  file: string,
+  source: string,
+  seeds: Iterable<string>
+): string[] {
+  const { program } = parseTypescript(file, source);
+  const declared = new Map<string, Node>();
+  for (const statement of (program as { body: Node[] }).body) {
+    const node =
+      statement.type === "ExportNamedDeclaration" && statement.declaration
+        ? statement.declaration
+        : statement;
+    if (node.type === "FunctionDeclaration" && node.id) {
+      declared.set(node.id.name, node);
+    } else if (node.type === "VariableDeclaration") {
+      for (const d of node.declarations) {
+        if (d.id.type === "Identifier") declared.set(d.id.name, d);
+      }
+    }
+  }
+  const order: string[] = [];
+  const queue = [...seeds].filter((name) => declared.has(name));
+  const seen = new Set(queue);
+  while (queue.length > 0) {
+    const name = queue.shift() as string;
+    order.push(name);
+    walk(declared.get(name) as Node, (node) => {
+      if (
+        node.type === "Identifier" &&
+        declared.has(node.name) &&
+        !seen.has(node.name)
+      ) {
+        seen.add(node.name);
+        queue.push(node.name);
+      }
+    });
+  }
+  return order;
 }
 
 /** Tests `head` declares that `base` did not: the ones a change adds. */

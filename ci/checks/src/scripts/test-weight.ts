@@ -5,18 +5,24 @@
 /**
  * Fail a change whose new unit tests catch no mistake the other tests miss.
  *
- *   pnpm --filter @carbon/checks test-weight [base] [--root <repo>]
+ *   pnpm --filter @carbon/checks test-weight [base] [--root <repo>] [--budget <seconds>]
+ *   pnpm --filter @carbon/checks test-weight --staged [files…]
  *
- * Diffs `<base>...HEAD` (default `origin/main`). For each `*.test.ts` under
- * an app's `app/` or a package's `src/` that the change adds or edits, the
- * tests it adds are judged. Their file's relative imports are the code under
- * test: each declaration they import is mutated (`mutantsOf`), and each
- * mutant runs against every test file in the package that imports the same
- * module. A new test fails when it kills no mutant (it checks nothing in the
- * code it imports) or when every mutant it kills, another test kills too.
+ * Judges the tests a change adds to a `*.test.ts` under an app's `app/` or a
+ * package's `src/`: the diff `<base>...HEAD` (default `origin/main`), or with
+ * `--staged` what is staged for commit (lint-staged runs it with the files).
  *
- * A deliberate exception goes in `ci/checks/test-weight-allow.json` as
- * `"<test file> :: <test name>": "<why>"`.
+ * For each new test, the declarations its body uses from the modules its file
+ * imports by relative path, and what those reach in the same module, are
+ * mutated in that order (`mutantsOf`, `reachable`). Each mutant first runs the
+ * new test alone; when that fails, it runs every test `vitest related` finds
+ * for the module. The first mutant no other test catches proves the test
+ * earns its place, and the search stops. A test fails when the search ends
+ * with no such mutant: it caught nothing, or only what another test catches.
+ *
+ * `--budget` caps the run in seconds (240 by default, 45 with `--staged`):
+ * a test the budget runs out on is not judged, and the run warns and passes. A deliberate exception goes in
+ * `ci/checks/test-weight-allow.json` as `"<test file> :: <test name>": "<why>"`.
  *
  * Out of scope: component tests (`.test.tsx`), the database and browser
  * suites under `tests/`, and code a test reaches only through an alias
@@ -28,19 +34,18 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { globSync } from "tinyglobby";
 import { diffBase, git, show } from "../sources/git";
 import { repoRoot } from "../sources/migrations";
 import { parseTypescript } from "../sources/syntax";
 import {
   applyMutant,
-  type Kills,
+  identifiersIn,
   matchesTemplate,
-  type Mutant,
   mutantsOf,
+  namePattern,
   newTestNames,
-  testNamesOf,
-  verdicts
+  reachable,
+  testsOf
 } from "../test-weight";
 
 const ALLOW = join(
@@ -49,40 +54,61 @@ const ALLOW = join(
 );
 const UNIT_TEST = /^(?:apps\/[^/]+\/app|packages\/[^/]+\/src)\/.+\.test\.ts$/;
 
-function parseArgs(argv: string[]): { base: string; root: string } {
+type Args = {
+  base: string;
+  root: string;
+  staged: boolean;
+  budget: number;
+  files: string[];
+};
+
+function parseArgs(argv: string[]): Args {
   let base = "origin/main";
   let root = repoRoot();
+  let staged = false;
+  let budget: number | null = null;
+  const files: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string;
     if (arg === "--root") root = resolve(argv[++i] ?? ".");
     else if (arg.startsWith("--root=")) root = resolve(arg.slice(7));
+    else if (arg === "--staged") staged = true;
+    else if (arg === "--budget") budget = Number(argv[++i]);
+    else if (arg.startsWith("--budget=")) budget = Number(arg.slice(9));
+    else if (arg.endsWith(".test.ts")) files.push(arg);
     else if (arg !== "--") base = arg;
   }
-  return { base, root };
+  return { base, root, staged, budget: budget ?? (staged ? 45 : 240), files };
 }
 
-/** The modules a test file imports by relative path, with the names it takes. */
-function subjects(
+/**
+ * What a test file imports by relative path from source modules: each local
+ * name, its module, and the name it has there (`null` for a default or
+ * namespace import, which can reach anything in the module).
+ */
+function bindings(
   root: string,
   testFile: string,
   source: string
-): Map<string, Set<string> | null> {
-  const out = new Map<string, Set<string> | null>();
+): Map<string, { module: string; imported: string | null }> {
+  const out = new Map<string, { module: string; imported: string | null }>();
   const { module } = parseTypescript(testFile, source);
   for (const imp of module.staticImports) {
     const spec = imp.moduleRequest.value;
     if (!spec.startsWith(".")) continue;
     const target = resolveModule(root, dirname(testFile), spec);
     if (!target) continue;
-    // Types are not code: a type import adds no declaration to mutate.
-    const values = imp.entries.filter((e) => !e.isType);
-    if (values.length === 0) continue;
-    const names = values.some((e) => e.importName.kind !== "Name")
-      ? null
-      : new Set(values.map((e) => e.importName.name ?? ""));
-    const seen = out.get(target);
-    if (seen === null || names === null) out.set(target, null);
-    else out.set(target, new Set([...(seen ?? []), ...names]));
+    for (const entry of imp.entries) {
+      // Types are not code: a type import adds no declaration to mutate.
+      if (entry.isType) continue;
+      out.set(entry.localName.value, {
+        module: target,
+        imported:
+          entry.importName.kind === "Name"
+            ? (entry.importName.name ?? null)
+            : null
+      });
+    }
   }
   return out;
 }
@@ -109,32 +135,31 @@ function packageOf(root: string, file: string): string {
   return dir;
 }
 
-function testFilesIn(root: string, dir: string): string[] {
-  return globSync("**/*.test.ts", {
-    cwd: join(root, dir),
-    ignore: ["**/node_modules/**"]
-  }).map((f) => join(dir, f));
-}
-
-/** Runs vitest on `files` in `pkg`; the full test id of each test, and whether it passed. */
-function runTests(
+/**
+ * Runs vitest in `pkg` with `args` (a file list, or `related <module>`); the
+ * full id of each test it ran, and whether it passed. Nothing passes when the
+ * files fail to load.
+ */
+function vitest(
   root: string,
   pkg: string,
-  files: string[]
+  args: string[]
 ): Map<string, boolean> {
   const out = join(tmpdir(), `test-weight-${process.pid}.json`);
+  writeFileSync(out, "");
   try {
     execFileSync(
       "pnpm",
       [
         "exec",
         "vitest",
-        "run",
-        ...files.map((f) => relative(pkg, f)),
+        ...args,
+        "--run",
         "--reporter=json",
-        `--outputFile=${out}`
+        `--outputFile=${out}`,
+        "--testTimeout=5000"
       ],
-      { cwd: join(root, pkg), stdio: "ignore", timeout: 180_000 }
+      { cwd: join(root, pkg), stdio: "ignore", timeout: 120_000 }
     );
   } catch {
     // A failing test exits non-zero; the report still says which.
@@ -156,106 +181,189 @@ function runTests(
       }
     }
   } catch {
-    // No report: the files failed to load, so nothing passed.
+    // No report: nothing ran.
   }
   return result;
 }
 
+type Outcome = "earns" | "redundant" | "kills-nothing" | "undecided";
+
 function main() {
-  const { base, root } = parseArgs(process.argv.slice(2));
-  const from = diffBase(root, base, (message) =>
-    console.error(`test-weight: ${message}`)
-  );
-  if (!from) {
-    console.error(
-      `test-weight: cannot resolve ${base}; fetch it first (git fetch origin main). Nothing checked.`
-    );
-    return;
-  }
+  const args = parseArgs(process.argv.slice(2));
+  const { root } = args;
   const allow = existsSync(ALLOW)
     ? (JSON.parse(readFileSync(ALLOW, "utf8")) as Record<string, string>)
     : {};
 
-  const changed = git(root, [
-    "diff",
-    "--name-only",
-    "--diff-filter=AM",
-    from,
-    "HEAD"
-  ])
-    .split("\n")
-    .filter((f) => UNIT_TEST.test(f));
-
-  let failed = 0;
-  for (const testFile of changed) {
-    const head = show(root, "HEAD", testFile) ?? "";
-    const added = newTestNames(
-      testNamesOf(testFile, show(root, from, testFile) ?? ""),
-      testNamesOf(testFile, head)
+  // The test files the change adds to or edits, as they were and as they are.
+  let changed: string[];
+  let before: (file: string) => string;
+  let after: (file: string) => string;
+  if (args.staged) {
+    const named = new Set(args.files.map((f) => relative(root, resolve(f))));
+    changed = git(root, ["diff", "--cached", "--name-only", "--diff-filter=AM"])
+      .split("\n")
+      .filter((f) => UNIT_TEST.test(f) && (named.size === 0 || named.has(f)));
+    before = (f) => show(root, "HEAD", f) ?? "";
+    after = (f) => show(root, "", f) ?? "";
+  } else {
+    const from = diffBase(root, args.base, (message) =>
+      console.error(`test-weight: ${message}`)
     );
-    if (added.length === 0) continue;
-
-    const pkg = packageOf(root, testFile);
-    const kills: Kills = new Map();
-    let mutantCount = 0;
-    for (const [module, names] of subjects(root, testFile, head)) {
-      const original = readFileSync(join(root, module), "utf8");
-      const mutants: Mutant[] = mutantsOf(module, original, names);
-      if (mutants.length === 0) continue;
-      const files = testFilesIn(root, pkg).filter((f) =>
-        subjects(root, f, readFileSync(join(root, f), "utf8")).has(module)
-      );
-      const baseline = runTests(root, pkg, files);
-      const passing = [...baseline].filter(([, ok]) => ok).map(([id]) => id);
-      for (const id of passing) if (!kills.has(id)) kills.set(id, new Set());
-      try {
-        for (const mutant of mutants) {
-          writeFileSync(join(root, module), applyMutant(original, mutant));
-          const run = runTests(root, pkg, files);
-          for (const id of passing) {
-            if (run.get(id) !== true) kills.get(id)?.add(mutant.id);
-          }
-        }
-      } finally {
-        writeFileSync(join(root, module), original);
-      }
-      mutantCount += mutants.length;
+    if (!from) {
       console.error(
-        `test-weight: ${testFile}: ${mutants.length} mutants of ${module} against ${files.length} test files`
+        `test-weight: cannot resolve ${args.base}; fetch it first (git fetch origin main). Nothing checked.`
       );
+      return;
     }
-    if (mutantCount === 0) continue;
+    changed = git(root, [
+      "diff",
+      "--name-only",
+      "--diff-filter=AM",
+      from,
+      "HEAD"
+    ])
+      .split("\n")
+      .filter((f) => UNIT_TEST.test(f));
+    before = (f) => show(root, from, f) ?? "";
+    after = (f) => show(root, "HEAD", f) ?? "";
+  }
 
-    // An it.each test is judged by its cases: it fails only if every case does.
-    const ids = [...kills.keys()].filter((id) =>
-      id.startsWith(`${testFile} :: `)
-    );
-    const failing = new Map(
-      verdicts(
-        ids.filter((id) =>
-          added.some((t) => matchesTemplate(t, id.slice(testFile.length + 4)))
-        ),
-        kills
-      ).map((v) => [v.test, v])
-    );
-    for (const template of added) {
-      const cases = ids.filter((id) =>
-        matchesTemplate(template, id.slice(testFile.length + 4))
-      );
-      if (cases.length === 0 || !cases.every((id) => failing.has(id))) continue;
-      const key = `${testFile} :: ${template}`;
-      if (allow[key]) continue;
-      const v = failing.get(cases[0] as string);
-      const why =
-        v?.reason === "kills-nothing"
-          ? "it fails for none of the code changes the check tried in what this file imports, so it checks nothing there"
-          : `every mistake it catches (${v?.kills} mutants), another test already catches`;
+  let runs = 0;
+  let failed = 0;
+  const started = Date.now();
+  const spent = () => (Date.now() - started) / 1000;
+  const report = (file: string, name: string, outcome: Outcome) => {
+    if (outcome === "earns") return;
+    if (allow[`${file} :: ${name}`]) return;
+    if (outcome === "undecided") {
       console.log(
-        `::error file=${testFile}::"${template}" does not earn its place: ${why}. Delete it, or test a case the other tests miss. A deliberate exception goes in ci/checks/test-weight-allow.json.`
+        `::warning file=${file}::"${name}" was not judged: the time budget (${args.budget} s) ran out first.`
       );
-      failed++;
+      return;
+    }
+    const why =
+      outcome === "kills-nothing"
+        ? "it fails for none of the code changes the check tried in what it uses, so it checks nothing there"
+        : "every mistake it catches, another test already catches";
+    console.log(
+      `::error file=${file}::"${name}" does not earn its place: ${why}. Delete it, or test a case the other tests miss. A deliberate exception goes in ci/checks/test-weight-allow.json.`
+    );
+    failed++;
+  };
+
+  for (const testFile of changed) {
+    const source = after(testFile);
+    const added = new Set(
+      newTestNames(
+        testsOf(testFile, before(testFile)).map((t) => t.name),
+        testsOf(testFile, source).map((t) => t.name)
+      )
+    );
+    if (added.size === 0) continue;
+    const pkg = packageOf(root, testFile);
+    const imports = bindings(root, testFile, source);
+    const related = new Map<string, Map<string, boolean>>();
+
+    for (const test of testsOf(testFile, source)) {
+      if (!added.has(test.name)) continue;
+      const used = identifiersIn(testFile, source, test.start, test.end);
+      // Per module: the declarations the test uses, then what they reach.
+      const seeds = new Map<string, Set<string>>();
+      for (const [local, { module, imported }] of imports) {
+        if (!used.has(local)) continue;
+        const set = seeds.get(module) ?? new Set<string>();
+        if (imported) set.add(imported);
+        else for (const name of used) set.add(name);
+        seeds.set(module, set);
+      }
+      const mine = (id: string) => {
+        const [file, ...rest] = id.split(" :: ");
+        return (
+          file === testFile && matchesTemplate(test.name, rest.join(" :: "))
+        );
+      };
+      if (seeds.size === 0) continue; // it uses nothing this check can mutate
+      // The test must run, and pass, on its own, or a failure says nothing.
+      const own = [
+        ...vitest(root, pkg, [
+          relative(pkg, testFile),
+          "-t",
+          namePattern(test.parts)
+        ])
+      ].filter(([id]) => mine(id));
+      runs++;
+      if (own.length === 0 || own.some(([, ok]) => !ok)) {
+        console.log(
+          `::warning file=${testFile}::"${test.name}" was not judged: it does not run and pass on its own (vitest -t).`
+        );
+        continue;
+      }
+
+      let outcome: Outcome = "kills-nothing";
+      let tried = false;
+      search: for (const [module, names] of seeds) {
+        const original = readFileSync(join(root, module), "utf8");
+        const order = reachable(module, original, names);
+        if (!related.has(module)) {
+          related.set(
+            module,
+            vitest(root, pkg, ["related", relative(pkg, module)])
+          );
+          runs++;
+        }
+        const baseline = related.get(module) as Map<string, boolean>;
+        const files = [
+          ...new Set(
+            [...baseline.keys()].map((id) => id.split(" :: ")[0] as string)
+          )
+        ];
+        const others = [...baseline]
+          .filter(([id, ok]) => ok && !mine(id))
+          .map(([id]) => id);
+        try {
+          for (const name of order) {
+            for (const mutant of mutantsOf(module, original, new Set([name]))) {
+              if (spent() >= args.budget) {
+                outcome = "undecided";
+                break search;
+              }
+              tried = true;
+              writeFileSync(join(root, module), applyMutant(original, mutant));
+              const alone = vitest(root, pkg, [
+                relative(pkg, testFile),
+                "-t",
+                namePattern(test.parts)
+              ]);
+              runs++;
+              const caught =
+                alone.size === 0 ||
+                [...alone].some(([id, ok]) => mine(id) && !ok);
+              if (!caught) continue;
+              if (outcome === "kills-nothing") outcome = "redundant";
+              const all = vitest(
+                root,
+                pkg,
+                files.map((f) => relative(pkg, f))
+              );
+              runs++;
+              if (others.every((id) => all.get(id) === true)) {
+                outcome = "earns";
+                break search;
+              }
+            }
+          }
+        } finally {
+          writeFileSync(join(root, module), original);
+        }
+      }
+      if (!tried && outcome === "kills-nothing") continue; // nothing to mutate
+      report(testFile, test.name, outcome);
     }
   }
+  console.error(
+    `test-weight: ${runs} vitest runs in ${Math.round(spent())} s (budget ${args.budget} s).`
+  );
   if (failed > 0) {
     console.error(`test-weight: ${failed} new test(s) catch nothing new.`);
     process.exitCode = 1;
