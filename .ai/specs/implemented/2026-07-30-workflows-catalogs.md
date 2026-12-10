@@ -1,6 +1,6 @@
 # Workflows — Phase 5: actions, entity operations and lookups
 
-**Status:** Draft — awaiting approval
+**Status:** Implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 **Phase:** 5 of 9 (`<local plans>/automations-engine/phases/phase-5-catalogs.md`)
 **Depends on:** phase 1 (foundation), phase 2 (event catalog), phase 3 (matcher), phase 4 (engine)
 

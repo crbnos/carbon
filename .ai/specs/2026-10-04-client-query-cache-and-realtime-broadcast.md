@@ -1,6 +1,6 @@
 # Client query cache and realtime broadcast
 
-> Status: in-progress
+> Status: implemented (on main, #1843); the multi-branch mutation effects wait for a follow-up (Changelog 2026-10-05)
 > Author: Sidwebworks
 > Date: 2026-10-04
 

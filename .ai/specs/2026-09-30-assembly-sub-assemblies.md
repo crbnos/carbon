@@ -1,8 +1,8 @@
 # Assembly instructions: sub-assemblies
 
-- **Status:** Approved 2026-09-30
+- **Status:** Implemented (on main; approved 2026-09-30)
 - **Date:** 2026-09-30
-- **Branch:** `feat/sub-assemblies`
+- **Branch:** `feat/sub-assemblies` (merged)
 - **Replaces:** `.ai/specs/2026-09-28-assembly-subassembly-staging.md` ("Build off to the side")
 - **Research:** `.ai/research/2026-09-30-assembly-sub-assemblies-domain.md` (other tools),
   `.ai/research/2026-09-30-assembly-sub-assemblies-code.md` (current code)

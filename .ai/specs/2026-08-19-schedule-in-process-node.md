@@ -1,7 +1,7 @@
 # Spec: Run the scheduling engine in-process (Node), not via the `schedule` edge function
 
 Date: 2026-08-19
-Status: In design → executing
+Status: Implemented (on main; #1696 later moved the engine to `@carbon/planning`)
 Owner: (agent, on Brad's request)
 
 ## Problem

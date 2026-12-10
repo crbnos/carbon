@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/service
 cd apps/erp && pnpm exec vitest list app/modules/service
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/service/`; what a test can make and do: `tests/e2e/records/service/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Parts are tested with inventory: `tests/integration/inventory/issue/service-job.test.ts`, `tests/integration/inventory/issue/service-job-draw.test.ts`.
 - The RMA flow, in and out: `tests/integration/inventory/post-receipt/service-return.test.ts`, `tests/integration/inventory/post-shipment/service-return.test.ts`.
 - The job's invoice and its revenue: `tests/integration/invoicing/create-service-invoice.test.ts`, `tests/integration/invoicing/post-sales-invoice/service-job-posting.test.ts`, `tests/integration/accounting/propose-revenue-recognition-run-service-job-revenue.test.ts`.

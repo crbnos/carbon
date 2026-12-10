@@ -1,6 +1,6 @@
 # Workflows — Phase 3: the matcher and the event-system wiring
 
-**Status:** Implemented on `feat/automation` — pending e2e sign-off
+**Status:** Implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 **Phase brief:** `<local plans>/automations-engine/phases/phase-3-matcher.md`
 **Source documents:** `<local plans>/automations-engine/prd.md`,
 `<local plans>/automations-engine/technical-decisions.md`

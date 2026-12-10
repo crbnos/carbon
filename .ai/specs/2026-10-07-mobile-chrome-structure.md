@@ -1,6 +1,6 @@
 # Mobile chrome: one compact signal, one record header, one slot primitive
 
-> Status: approved
+> Status: implemented (on main)
 > Author: Claude (with the branch owner)
 > Date: 2026-10-07
 

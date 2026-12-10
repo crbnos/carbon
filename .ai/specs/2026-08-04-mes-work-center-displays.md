@@ -1,6 +1,6 @@
 # MES Work Center Displays
 
-> Status: in-progress
+> Status: implemented (on main, #1316)
 > Author: brad
 > Date: 2026-08-04
 

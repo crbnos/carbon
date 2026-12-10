@@ -1,6 +1,6 @@
 # Change the base currency before the first transaction
 
-Linear: ENG-200.
+Status: implemented (on main). Linear: ENG-200.
 
 ## TLDR
 

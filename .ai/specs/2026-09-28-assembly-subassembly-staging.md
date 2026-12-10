@@ -1,6 +1,7 @@
 # Assembly instructions: build a sub-assembly off to the side
 
-- **Status:** Implemented (MES playback not browser-checked)
+- **Status:** Superseded (built on main, then replaced by sub-assemblies)
+- **Superseded by:** `2026-09-30-assembly-sub-assemblies.md`
 - **Date:** 2026-09-28
 - **Branch:** `feat/asembly-view-isolation`
 - **Need:** show a group of parts being assembled on its own, then show the finished group being fitted into a larger assembly. Example build: bearing and circlip into a trailing arm; bearing, circlip and brake disc onto a front hub; the front hub assembly onto the trailing arm assembly.

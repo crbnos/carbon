@@ -1,6 +1,6 @@
 # User Select Performance Rewrite
 
-> Status: draft
+> Status: implemented (on main, #1143)
 > Author: Brad Barbin + Claude
 > Date: 2026-07-14
 

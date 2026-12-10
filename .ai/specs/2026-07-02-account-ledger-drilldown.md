@@ -1,6 +1,6 @@
 # Account Ledger Drill-Down + Period Selector
 
-> Status: implemented (pending visual verification)
+> Status: implemented (on main, #1018)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-02
 
@@ -11,14 +11,14 @@ The four financial report pages — Trial Balance, Balance Sheet, Income Stateme
 ## Tie-out contract (the important invariant)
 
 Report balances come from the `accountTreeBalancesByCompany` RPC
-(`packages/database/supabase/migrations/20260315000001_per-company-balance-rpc.sql`), whose line
+(latest definition: `packages/database/supabase/migrations/20261009005144_journal-gl-status-readers.sql`), whose line
 predicate is: join `journalLine` → `journal`, filter by optional single `companyId`, date-filter on
-`journal.postingDate`, **no journal-status filter** (Draft journals count toward balances).
+`journal.postingDate`, **only `Posted` and `Reversed` journals** (Draft journals do not count; `20260711011724_exclude-draft-journals.sql` added this filter).
 
 The drill-down mirrors this exactly:
 
-- Lines come from the new `journalLines` view (`journalLine ⋈ journal`, no status filter); Draft /
-  Reversed lines render with a status badge instead of being hidden.
+- Lines come from the new `journalLines` view (`journalLine ⋈ journal`, the same `Posted` / `Reversed`
+  filter), so Draft lines do not show.
 - The drawer's summary strip calls the **same RPC** with the same params and reads the account's row:
   `closing = balanceAtDate`, `netChange`, `opening = closing − netChange` — identical numbers to the
   tree's Beginning/Ending columns by construction.

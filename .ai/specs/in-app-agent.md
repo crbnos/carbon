@@ -1,6 +1,6 @@
 # In-App Agent
 
-> Status: draft
+> Status: implemented (on main), with drift: the tables are `agentThread`, `agentMessage` and `agentMessagePart` (`migrations/20260721090000_in-app-agent.sql`), not the `agent_chat_*` tables below. The code is the source of truth (`apps/erp/app/modules/agent/`).
 > Author: carbon-agent
 > Date: 2026-07-01
 
@@ -36,7 +36,7 @@ An in-app chat panel backed by a server-side streaming service that:
 | Tool system | Meta-tools over `direct-executor.ts` | Reuses existing 1,249 tools with no new code per tool. Same pattern as MCP server. |
 | Streaming transport | Supabase Realtime broadcast | Already in the app (`useRealtimeChannel`), handles auth and reconnection. No new infra. |
 | State management | Zustand | Carbon already uses zustand. Scoped store for agent panel state. |
-| Model | `gpt-4o` (default), user-selectable | Already in `pnpm-workspace.yaml` catalog (`@ai-sdk/openai`). Claude support addable later. |
+| Model | `gpt-4.1-mini` on OpenAI (`agentChatModel` and `agentProvider` in `packages/utils/src/llm.ts`) | `@ai-sdk/openai` and `@ai-sdk/anthropic` are both wired (`agentModel` in `agent.service.ts`). |
 | Background job vs inline | Inline first | Inngest adds latency. Start inline in the action handler; move to Inngest if request timeouts are a problem. |
 | Turn entity | Omit initially | Turns can be derived from sequential user→assistant message pairs. Add `agent_chat_evaluation` table when LLM-as-judge grading lands. |
 | Panel location | Right-side drawer | Matches existing `DetailSidebar` / properties panel pattern. Doesn't displace existing UI. |

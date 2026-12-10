@@ -1,9 +1,9 @@
 # Accounting Posting Corrections
 
-> Status: implemented and verified locally
+> Status: implemented (on main, #1599)
 > Author: Codex, with Brad
 > Date: 2026-09-07
-> Local implementation and browser verification are complete. Connected-provider limits remain explicit below.
+> Implementation and browser verification are complete. Connected-provider limits remain explicit below.
 > Implementation plan: [Accounting Posting Corrections](../plans/2026-09-07-accounting-posting-corrections.md).
 
 ## TLDR
@@ -13,6 +13,8 @@ Correct three verified accounting defects: separate collected sales tax and cust
 ## Problem Statement
 
 The [code-based readiness audit](../plans/improve/2026-09-07-accounting-readiness-audit.md) checked the implementation behind [#1060](https://github.com/crbnos/carbon/issues/1060), rather than relying on issue statuses. This spec selects the posting/FX/consolidation corrections from that audit. Source baseline: `0a9aef2444b04f0a0f0ade6f99dcd8e60aa3ec30`.
+
+> The edge-function links below point at that baseline. #1767 removed those edge functions. Sales and purchase posting now live in `postSalesInvoice` and `postPurchaseInvoice` (`apps/erp/app/modules/invoicing/invoicing.service.ts`). The payment builder is `packages/database/src/build-payment-journal.ts`. `translateCompanyBalances` is in `apps/erp/app/modules/accounting/accounting.service.ts`.
 
 | Verified defect | Source and consequence |
 | --- | --- |

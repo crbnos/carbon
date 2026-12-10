@@ -1,10 +1,10 @@
 # Supplier & Customer Documents and Bank Details
 
-> Status: draft
+> Status: implemented (on main, #1656)
 > Author: Claude (with Aashu)
 > Date: 2026-09-16
 > Research notes: `.ai/research/supplier-customer-bank-details.md`
-> Branch: `feat/supplier-customer-docs`
+> Branch: `feat/supplier-customer-docs` (merged)
 
 ## TLDR
 

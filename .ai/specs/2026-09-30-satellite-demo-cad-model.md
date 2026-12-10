@@ -1,6 +1,6 @@
 # Satellite demo CAD model with sub-assemblies
 
-> Status: in-progress (approved 2026-09-30)
+> Status: implemented (on main; approved 2026-09-30)
 > Author: Aashu (with Claude)
 > Date: 2026-09-30
 > Research: `.ai/research/2026-09-30-satellite-demo-cad-model.md`

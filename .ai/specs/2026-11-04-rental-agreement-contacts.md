@@ -1,6 +1,6 @@
 # Rental agreement contacts
 
-Status: Implemented — not yet committed
+Status: Implemented (on main)
 Date: 2026-11-04
 Sibling: `customerContract` (one invoice contact). No record type in Carbon
 holds several contacts yet. The UI copies the rental agreement's own cards.

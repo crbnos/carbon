@@ -1,6 +1,6 @@
 # Multi-Jurisdiction Tax Compliance
 
-> Status: draft (open questions resolved — ready for /plan)
+> Status: archived (superseded, see the line below)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-03
 > Research notes: `.ai/research/multi-jurisdiction-tax.md`

@@ -1,6 +1,6 @@
 # Unified Email-First Login (invisible SSO fork)
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad + Claude
 > Date: 2026-08-28
 > Parent specs: [2026-08-21-enterprise-saml-sso.md](2026-08-21-enterprise-saml-sso.md),

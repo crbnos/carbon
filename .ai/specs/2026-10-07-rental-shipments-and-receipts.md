@@ -1,6 +1,6 @@
 # Rental Shipments and Receipts
 
-> Status: draft
+> Status: implemented (on main, #1874)
 > Author: Claude (with Brad)
 > Date: 2026-10-07
 

@@ -1,9 +1,9 @@
 # ERP phone redesign: 12 screens that failed the phone review
 
-> Status: approved
+> Status: implemented (on main)
 > Author: Claude (with the branch owner)
 > Date: 2026-10-08
-> Branch: `feat/mobile-redesign`
+> Branch: `feat/mobile-redesign` (merged)
 
 ## TL;DR
 

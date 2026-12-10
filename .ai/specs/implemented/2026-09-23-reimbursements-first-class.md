@@ -1,6 +1,6 @@
 # Reimbursements as a First-Class Carbon Document
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad Barbin + Claude
 > Date: 2026-09-23
 > Research: `.ai/research/2026-09-22-sap-grade-ap-ar-document-model.md` (§ employee expense /

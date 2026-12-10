@@ -1,6 +1,6 @@
 # Change Notices as a "where referenced" category
 
-- **Status:** Approved (design), ready to plan
+- **Status:** Implemented (on main)
 - **Date:** 2026-08-18
 - **Modules:** `items` (Change Notices, Used In tree), `quality` (Issue detail)
 - **Schema changes:** none

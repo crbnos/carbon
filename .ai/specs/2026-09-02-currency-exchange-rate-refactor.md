@@ -1,6 +1,6 @@
 # Currency & Exchange Rate Architecture Refactor
 
-> Status: draft
+> Status: implemented (on main, #1562)
 > Author: Claude (feature pipeline, autonomous mode), for info@carbon.ms
 > Date: 2026-09-02
 

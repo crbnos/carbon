@@ -1,6 +1,6 @@
 # Demo Templates, Anytime — apply from Settings, revert from a snapshot
 
-**Status:** Draft — awaiting review
+**Status:** Implemented (on main)
 **Author:** aashu
 **Date:** 2026-08-18
 **Extends:** [`.ai/specs/implemented/2026-08-13-onboarding-company-templates.md`](implemented/2026-08-13-onboarding-company-templates.md)

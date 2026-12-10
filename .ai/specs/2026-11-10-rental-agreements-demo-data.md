@@ -1,6 +1,6 @@
 # Rental agreements in the demo datasets
 
-> Status: Approved
+> Status: implemented (on main)
 > Author: aashu
 > Date: 2026-11-10
 

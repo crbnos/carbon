@@ -1,6 +1,6 @@
 # Spec: Conductor ⇄ crbn worktree parity
 
-**Status:** Implemented on branch — settings.toml activates once merged to `origin/main`
+**Status:** Implemented (on main; `.conductor/settings.toml` is active)
 **Date:** 2026-07-14
 **Author:** research + draft (agent)
 **Area:** `packages/dev` (crbn CLI) + Conductor repo config

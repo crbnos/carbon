@@ -1,6 +1,6 @@
 # Purchasing and supplier improvements
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Aashu
 > Date: 2026-11-05
 

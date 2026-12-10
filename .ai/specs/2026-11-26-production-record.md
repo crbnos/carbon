@@ -1,6 +1,6 @@
 # Production Record
 
-Status: **Approved**
+Status: **Implemented** (on main, #2441). Edit document rules: `2026-12-04-production-record-document-edit.md`.
 Date: 2026-11-26
 Research: `.ai/research/2026-11-26-production-record.md`
 

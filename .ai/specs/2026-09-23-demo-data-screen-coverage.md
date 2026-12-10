@@ -1,6 +1,6 @@
 # Demo Data Screen Coverage — every screen renders, every engine has run
 
-**Status:** Implemented (autonomous, uncommitted — awaiting the user's commit) · **Date:** 2026-09-23 · **Branch:** `feat/demo-data-completeness`
+**Status:** Implemented (on main) · **Date:** 2026-09-23 · **Branch:** `feat/demo-data-completeness`
 **Follows:** `.ai/specs/2026-09-22-demo-data-completeness.md` (status-matrix pass, committed as `bfdfc1de02` + `3f682e8aca`).
 **Research:** `.ai/research/2026-09-23-screen-audit-erp-commercial.md`, `.ai/research/2026-09-23-screen-audit-erp-operations.md`, `.ai/research/2026-09-23-screen-audit-mes-quality-resources.md`, `.ai/research/2026-09-23-screen-audit-erp-settings-people.md`, `.ai/research/2026-09-23-planning-engine-seeding.md`
 

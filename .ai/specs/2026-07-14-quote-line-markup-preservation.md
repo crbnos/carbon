@@ -1,6 +1,6 @@
 # Quote Line Markup Preservation — stop the default markup from overwriting a set price
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad Barbin
 > Date: 2026-07-14
 

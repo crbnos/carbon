@@ -1,10 +1,10 @@
 # Spec — demo datasets for the three remaining onboarding industries
 
-- **Status:** Draft, awaiting approval
+- **Status:** Implemented (on main)
 - **Date:** 2026-08-13
-- **Branch:** `feat/onboarding-templates`
+- **Branch:** `feat/onboarding-templates` (merged)
 - **Research:** [`.ai/research/2026-08-13-remaining-industry-datasets.md`](../research/2026-08-13-remaining-industry-datasets.md)
-- **Prior art:** [`.ai/specs/implemented/2026-08-13-onboarding-company-templates.md`](implemented/2026-08-13-onboarding-company-templates.md)
+- **Prior art:** [`.ai/specs/implemented/2026-08-13-onboarding-company-templates.md`](2026-08-13-onboarding-company-templates.md)
 
 ## Summary
 

@@ -1,9 +1,9 @@
 # Backup durability and transparency
 
 Date: 2026-08-25
-Status: implemented on `feat/backup-durability`, not merged
+Status: implemented (on main)
 Supersedes: the first draft of this file (same path, earlier today)
-Reader-facing companion: `.ai/docs/backup-durability-eli5.html`
+Reader-facing companion: none in the repo (`.ai/docs/backup-durability-eli5.html` was never committed)
 
 **This document has been through one correction pass.** After the feature was built,
 reading it back end-to-end showed that three of its decisions acted on customer data

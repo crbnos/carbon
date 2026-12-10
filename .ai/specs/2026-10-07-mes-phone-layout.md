@@ -1,6 +1,6 @@
 # MES phone layout
 
-> Status: approved
+> Status: implemented (on main)
 > Date: 2026-10-07
 > Extends: `.ai/specs/2026-10-07-viewport-api.md` (`max-md:`, `useViewport`)
 > Design source: the MES module of the mobile prototype (`local-docs/mobile-design/index.html`, specs

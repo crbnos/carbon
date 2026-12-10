@@ -1,6 +1,6 @@
 # Photo capture on Inspection steps
 
-> Status: draft
+> Status: implemented (on main, #2415)
 > Author: Dane Albaugh
 > Date: 2026-12-01
 

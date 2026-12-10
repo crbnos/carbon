@@ -1,6 +1,6 @@
 # Keyboard-nav polish: run record names, go-to hints, pager tooltips, menu letter keys
 
-> Status: draft
+> Status: implemented (on main, #1758)
 > Author: Aashu
 > Date: 2026-09-29
 

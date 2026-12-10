@@ -1,6 +1,6 @@
 # Payment Discount Account Reclassification (Customer → Contra-Revenue, Supplier → Contra-COGS)
 
-> Status: draft
+> Status: implemented (on main, #1600)
 > Author: Claude (autonomous /feature run, for Brad)
 > Date: 2026-09-08
 

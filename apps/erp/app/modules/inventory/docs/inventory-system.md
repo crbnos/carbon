@@ -58,7 +58,7 @@ An empty bin field never means "no storage unit". Each writer of a negative untr
 ## Never
 
 - Leave a bin empty on a stock-out and let it post to no storage unit.
-- Read on-hand from `trackedEntity`, or from the dead `itemInventory` table. Use the ledger reads.
+- Read on-hand from `trackedEntity`. Use the ledger reads.
 - Change the `itemStockQuantities` key without the `apply_item_stock_quantities` ON CONFLICT in the same release; between the two every ledger insert fails.
 - Write `storageUnit.effectiveNettable`, or walk the tree per row for a planning read.
 - Move stock an open inspection lot holds outside a release (`withInspectionRelease`); see `apps/erp/app/modules/quality/docs/inspection-system.md`.

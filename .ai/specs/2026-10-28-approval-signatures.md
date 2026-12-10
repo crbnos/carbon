@@ -1,6 +1,6 @@
 # Approval signatures on purchase orders
 
-> Status: implemented (uncommitted)
+> Status: implemented (on main)
 > Author: Sid
 > Date: 2026-10-28
 

@@ -1,6 +1,6 @@
 # Memo External-GL Representation — Credit Memos & Vendor Credits Reach the Ledger
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Brad Barbin + Claude
 > Date: 2026-09-23
 > Research:

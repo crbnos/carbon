@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/invoicing
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no invoicing folder and no invoicing records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/invoicing/`; what a test can make and do: `tests/e2e/records/invoicing/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Invoice posting, the cutover and the tax ledger are tested with accounting: `tests/integration/accounting/always-post-invoice.test.ts`, `tests/integration/accounting/tax-ledger.test.ts`, `tests/integration/accounting/activate-accounting/`.
 - Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
 - Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.

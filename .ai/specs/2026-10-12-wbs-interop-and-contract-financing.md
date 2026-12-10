@@ -1,6 +1,6 @@
 # WBS Interop, Contract Financing and the Earned Value Demo
 
-> Status: in-progress (built; 5 acceptance criteria lack browser evidence, see Acceptance Criteria)
+> Status: implemented (on main); 5 acceptance criteria lack browser evidence, see Acceptance Criteria
 > Author: Claude (autonomous `/feature` run, `.ai/runs/2026-10-12-defense-manufacturer-pitch.md`)
 > Date: 2026-10-12
 

@@ -1,8 +1,8 @@
 # Cross-company restore: preserve readable ids, rewrite model artifact paths
 
-**Status:** Approved (design)
+**Status:** Implemented (on main)
 **Date:** 2026-09-18
-**Branch:** `feat/supabase-bucket-migration` (user's explicit choice)
+**Branch:** `feat/supabase-bucket-migration` (user's explicit choice; merged)
 
 ## Summary / Problem
 

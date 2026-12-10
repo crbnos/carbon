@@ -1,6 +1,6 @@
 # Journal entry CSV import
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Claude (dev queue 2026-11-14)
 > Date: 2026-11-14
 

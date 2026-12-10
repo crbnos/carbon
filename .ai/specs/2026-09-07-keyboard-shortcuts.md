@@ -1,8 +1,8 @@
 # App-wide Keyboard Shortcuts
 
-**Status:** In review
+**Status:** Implemented (on main)
 **Date:** 2026-09-07
-**Branch:** `feat/keyboard-shortcuts`
+**Branch:** `feat/keyboard-shortcuts` (merged)
 **Research:** `.ai/research/2026-09-07-keyboard-shortcuts.md`
 **Proposal reviewed by user:** `.ai/scratch/keyboard-shortcuts-proposal.md`
 

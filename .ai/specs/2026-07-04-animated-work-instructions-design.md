@@ -1,5 +1,7 @@
 # Animated Work Instructions ("Assembly") — Design
 
+> Status: implemented (on main). Decision 2 chose a Python geometry service. #1130 rewrote it in Rust as `apps/assembler` (`crates/planner`).
+
 ## Summary
 
 Automated assembly work instructions inside Carbon: upload a CAD assembly (STEP first),
@@ -12,7 +14,7 @@ heuristics (no generative model in the planning loop), with an LLM used only to 
 step text from structured step facts.
 
 Strategy: build it as a Carbon module with three deliberately decoupled layers —
-**geometry service** (Python/OCCT planner workers), **instruction schema + editor**
+**geometry service** (Python/OCCT planner workers; now Rust, `apps/assembler`), **instruction schema + editor**
 (TypeScript, new tables), and **viewer** (`packages/viewer`, react-three-fiber) — so it
 can later ship as a standalone product (point solutions sell standalone; Carbon's advantage is
 native MES execution, but the standalone wedge "upload CAD → shareable animated

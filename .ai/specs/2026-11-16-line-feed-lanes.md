@@ -1,6 +1,6 @@
 # Line feed lanes: raw shelf → kit rack → station
 
-> Status: draft
+> Status: implemented (on main, #2253)
 > Author: Dane Albaugh
 > Date: 2026-11-16
 

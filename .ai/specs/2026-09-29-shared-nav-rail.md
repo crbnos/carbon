@@ -1,6 +1,6 @@
 # Shared Nav Rail (ERP + MES)
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Aashu
 > Date: 2026-09-29
 > Research: [.ai/research/shared-sidebar.md](../research/shared-sidebar.md)

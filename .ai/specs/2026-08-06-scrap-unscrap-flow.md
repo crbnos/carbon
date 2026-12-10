@@ -1,6 +1,6 @@
 # Scrap & Unscrap Flow — Tracked-Entity Scrap in MES + ERP Stock Scrap/Unscrap with Full Posting
 
-> Status: draft (autonomous-mode spec — all Open Questions resolved autonomously; review the **Autonomous:** markers before implementation)
+> Status: implemented (on main, #1355)
 > Author: Claude (for Brad Barbin)
 > Date: 2026-08-06
 > Research: `.ai/research/scrap-unscrap-flow.md` (SAP / Oracle Fusion / NetSuite / Epicor / Infor / JobBOSS / Plex / Fulcrum survey)

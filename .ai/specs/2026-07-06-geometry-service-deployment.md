@@ -1,6 +1,7 @@
 # Geometry Service Deployment — Two SST Apps
 
-> Status: draft (design resolved, ready for /plan)
+> Status: superseded (never implemented; the Python service was replaced by the Rust `apps/assembler`)
+> Superseded by: `2026-07-15-assembler-deployment.md`
 > Author: Brad Barbin (design conversation with Claude)
 > Date: 2026-07-06
 

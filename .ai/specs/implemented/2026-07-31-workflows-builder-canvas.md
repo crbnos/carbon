@@ -1,5 +1,7 @@
 # Workflows — Phase 7: the builder canvas
 
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
+
 ## TLDR
 
 - The first front-end phase. Adds the `Workflows` module to the ERP app: a list page, a full-screen

@@ -1,6 +1,6 @@
 # Lessee Leases (ASC 842) in Purchasing, and the Lease Run
 
-> Status: in-progress (plan `.ai/plans/2026-10-11-lessee-leases.md`; all questions resolved)
+> Status: implemented (on main; plan `.ai/plans/2026-10-11-lessee-leases.md`; all questions resolved)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-11
 > Tracking issue: crbnos/carbon#1056 (leases)

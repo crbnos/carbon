@@ -1,6 +1,6 @@
 # Defense UAS demo dataset (ISR-4 Tactical Quadcopter)
 
-> Status: approved (autonomous mode, 2026-10-26)
+> Status: implemented (on main; approved in autonomous mode, 2026-10-26)
 > Author: Aashu (with Claude, autonomous mode)
 > Date: 2026-10-26
 > Research: `.ai/research/2026-10-26-defense-dataset-codebase.md`, `.ai/research/2026-10-26-defense-dataset-domain.md`

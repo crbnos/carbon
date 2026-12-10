@@ -1,8 +1,8 @@
 # Sales module fixes
 
-- **Status:** Awaiting approval
+- **Status:** Implemented (on main, #1785)
 - **Date:** 2026-10-01
-- **Branch:** `fix/sales-module`
+- **Branch:** `fix/sales-module` (merged)
 - **Research:** N/A. Every item is an internal bug or UI-consistency fix with no ERP-domain logic to model. Root causes come from reading the code (paths below).
 
 ## Summary

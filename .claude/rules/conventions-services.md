@@ -32,7 +32,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.
-- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: "exact" }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
+- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: listCount(args) }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
 - Read an unpaginated full list (a select dropdown) with `fetchAllFromTable` from `@carbon/database`.
 - Name building blocks `get{Thing}`, `get{Things}` (paged), `get{Things}List` (full), `upsert{Thing}`, `insert{Thing}` (no update path), `delete{Thing}`.
 - After an insert or update, return the row with `.select("id")` (or `"id, name"`) and `.single()`.

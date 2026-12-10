@@ -1,6 +1,6 @@
 # Change Orders — Replacement Part rename, net-new New Part, and BOM consolidation
 
-> Status: draft
+> Status: implemented (on main, #1150)
 > Author: Brad Barbin (with Claude)
 > Date: 2026-07-19
 

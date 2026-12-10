@@ -1,6 +1,6 @@
 # Scheduled Maintenance: Expected Duration + Takes-Work-Center-Offline
 
-> Status: implemented (verified locally; not yet merged)
+> Status: implemented (on main)
 > Author: Brad Barbin (design), agent-assisted
 > Date: 2026-08-17
 

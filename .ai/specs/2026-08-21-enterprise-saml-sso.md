@@ -1,6 +1,6 @@
 # Enterprise SAML SSO
 
-> Status: draft
+> Status: implemented (on main, #1455)
 > Author: naveen + Claude
 > Date: 2026-08-21
 > Research: [.ai/research/sso.md](../research/sso.md)

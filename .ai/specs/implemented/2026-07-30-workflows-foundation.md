@@ -1,6 +1,6 @@
 # Workflows — Phase 1 Foundation: data model and the shared definition contract
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-30
 > Phase doc: `<local plans>/automations-engine/phases/phase-1-foundation.md`

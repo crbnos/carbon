@@ -1,6 +1,6 @@
 # Serial traveler and line flow
 
-> Status: in-progress
+> Status: Slice 1 implemented (on main). Slices 2 and 3 are not built.
 > Author: Dane Albaugh
 > Date: 2026-11-12
 

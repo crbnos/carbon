@@ -1,6 +1,6 @@
 # MES phone layout, round 2
 
-> Status: approved
+> Status: implemented (on main)
 > Date: 2026-10-07
 > Extends: `.ai/specs/2026-10-07-mes-phone-layout.md` (round 1) and `.ai/specs/2026-10-07-viewport-api.md` (`max-md:`, `useViewport`)
 > Evidence: a round-1 review of 16 screens at 393px by 3 reviewers (space and layout, navigation, operator tasks). Each scored about 40/100.

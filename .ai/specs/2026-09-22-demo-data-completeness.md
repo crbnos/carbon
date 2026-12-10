@@ -1,6 +1,6 @@
 # Demo Data Completeness — every feature, every state
 
-**Status:** Implemented (autonomous mode — user-delegated; uncommitted on the branch, awaiting the user's commit) · **Date:** 2026-09-22 · **Branch:** `feat/demo-data-completeness`
+**Status:** Implemented (on main) · **Date:** 2026-09-22 · **Branch:** `feat/demo-data-completeness`
 **Research:** `.ai/research/2026-09-22-demo-data-current-coverage.md`, `.ai/research/2026-09-22-app-feature-surface.md`, `.ai/research/2026-09-22-demo-data-validation-gate.md`
 
 ## Reading of the request (autonomous mode)

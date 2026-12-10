@@ -1,5 +1,7 @@
 # Assembly Editor — Requirements
 
+> Status: partly implemented (on main): §2 view cube (`packages/viewer/src/AssemblyViewer.tsx`) and §3 step requirements (`20260610191824_assembly-step-requirements.sql`). `2026-09-30-assembly-sub-assemblies.md` covers part of §4.
+
 Derived from competitor analysis (two screenshots: V8 engine turbo ~50 steps,
 centrifugal pump ~42 steps with context menu) and user feedback. These are the
 features needed to reach parity with the market leader and make the editor

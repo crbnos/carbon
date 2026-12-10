@@ -1,6 +1,6 @@
 # Multi-Jurisdiction Tax, Recoverable Purchase Tax and Provider Tax Mapping
 
-> Status: Phase 1 built (PR #1957, not merged yet). Phases 2 and 3 are not started.
+> Status: Phase 1 implemented (on main, PR #1957). Phases 2 and 3 are not started.
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-16
 > Supersedes: `.ai/specs/archived/2026-07-03-multi-jurisdiction-tax.md` (none of it shipped except the sales tax split, see Problem Statement)

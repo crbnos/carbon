@@ -43,6 +43,7 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 | `inngest` | Inngest v3 platform reference (steps, events, flow control, errors) as Carbon runs it | knowledge (no artifact) |
 | `rust` | Rust reference for the cargo workspace (tokio+FFI discipline, state choices, perf) | knowledge (no artifact) |
 | `carbon-docs` | Author reader-facing docs in the docs app | `docs/content/**` |
+| `changelog-entry` | Write a changelog entry and its thumbnail, then check the feed | `docs/content/changelog/*.mdx` + thumbnail |
 | `translate` | Fill missing i18n .po translations via cheap Haiku subagents | `packages/locale/locales/*/*.po` |
 | `test-driven-development` | The red→green loop with vitest: agree the seams, prove first, commit a test only when it earns it (`.claude/rules/testing.md`). Parts adapted from mattpocock/skills `tdd` (MIT) | tests-first code |
 | `resolving-merge-conflicts` | External (mattpocock/skills, MIT, `3216582`; since removed upstream): THE default for any in-progress merge or rebase conflict — find each side's intent, resolve every hunk, run the checks, finish | a finished merge/rebase |

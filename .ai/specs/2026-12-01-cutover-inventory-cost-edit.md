@@ -1,6 +1,6 @@
 # Edit the opening cost of FIFO and LIFO items on the accounting setup Inventory step
 
-Status: Approved · implemented on this branch · Branch: `feat/cutover-inventory-cost-edit`
+Status: Implemented (on main, #2414) · Branch: `feat/cutover-inventory-cost-edit` (merged)
 Research: `.ai/research/cutover-inventory-cost-override.md`
 Extends: `.ai/specs/implemented/2026-10-08-accounting-cutover.md` (section 3, step 2)
 

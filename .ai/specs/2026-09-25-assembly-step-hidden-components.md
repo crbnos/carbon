@@ -1,8 +1,8 @@
 # Assembly instructions: hide components per step
 
-- **Status:** Draft, awaiting review
+- **Status:** Implemented (on main)
 - **Date:** 2026-09-25
-- **Branch:** `feat/asembly-view-isolation`
+- **Branch:** `feat/asembly-view-isolation` (merged)
 - **Need:** hide chosen parts on any step. The ERP controls what is visible, and MES plays it back.
 
 ## Summary

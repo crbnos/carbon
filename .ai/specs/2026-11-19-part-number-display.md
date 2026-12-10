@@ -1,10 +1,10 @@
 # Part numbers on customer and supplier documents
 
-> Status: built, not yet merged. Every question is resolved. Part II (purchasing) lands first.
+> Status: implemented (on main). Every question is resolved. Part II (purchasing) landed first.
 > Author: Raul Soonawala, with Claude
 > Date: 2026-11-19
 > Issues: ENG-102 (Part I), ENG-140 (Part II)
-> Branches: `eng-140-supplier-part-number-display` (shared pieces and Part II, lands first), `eng-102-customer-part-number-display` (Part I, stacked on it)
+> Branches: `eng-140-supplier-part-number-display` (shared pieces and Part II, lands first), `eng-102-customer-part-number-display` (Part I, stacked on it); both merged
 > Priority: Part II first, or both built, reviewed and tested together (user, 2026-11-19)
 > Research: `.ai/research/customer-part-number-display.md`
 

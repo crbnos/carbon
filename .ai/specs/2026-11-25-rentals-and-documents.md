@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Date: 2026-11-25
-> Branch: `fix/rentals-and-documents`
+> Branch: `fix/rentals-and-documents` (merged in #2380)
 > Research: `.ai/research/2026-11-25-rentals-and-documents-code-map.md`
 
 ## TL;DR

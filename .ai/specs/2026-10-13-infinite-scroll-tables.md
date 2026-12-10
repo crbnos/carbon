@@ -1,6 +1,6 @@
 # Infinite scroll for ERP list tables
 
-> Status: in-progress
+> Status: implemented (on main); not browser-verified, see Verification status
 > Author: Aashu
 > Date: 2026-10-13
 > Research: `.ai/research/2026-10-13-infinite-scroll-tables.md`

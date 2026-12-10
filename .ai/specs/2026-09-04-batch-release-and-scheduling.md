@@ -1,6 +1,6 @@
 # Batch Release & Batch-Aware Scheduling
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Claude (with Brad, 2026-09-04; independent Fable review same day)
 > Date: 2026-09-04
 > Research: `.ai/research/2026-09-04-batch-release-and-scheduling.md` (confirmatory —
@@ -11,7 +11,7 @@
 > feature this extends — its locked decisions are preserved, not replaced)
 > Requirement: REQ-FUN-PRODUCTION-005 (Must, Daily)
 > Tracking issue: https://github.com/crbnos/carbon/issues/1010
-> Branch: `feat/job-operation-batching-v2`
+> Branch: `feat/job-operation-batching-v2` (merged)
 
 ## TLDR
 
@@ -417,7 +417,7 @@ new `releaseJobOperationBatchValidator` / `unreleaseJobOperationBatchValidator`
 (default `Sequential`); `upsertProcess` passes it through; `ProcessForm` gains
 the selector (only shown when `batchable` is on).
 
-### Scheduling engine (`packages/ee/src/planning/scheduling/`)
+### Scheduling engine (`packages/planning/src/scheduling/`)
 
 Design-level contract (engine internals to be detailed in `/plan`):
 

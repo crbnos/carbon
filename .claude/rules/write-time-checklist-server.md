@@ -33,7 +33,7 @@ The server part of `write-time-checklist.md`: answer it the same way, before you
 - Only if the table joins the authz manifest: explicit `read:`; `create/update/delete: false` for service-role-only writes; `ENABLE ROW LEVEL SECURITY` before the first policy. [authz-manifest]
 - Only if a column holds a user id other than `createdBy`/`updatedBy`: is it an active employee of this company, checked before the write, with a field error on failure? [user-employee-job-relationships]
 - Only if the page is location-scoped: `.eq("locationId", …)` on reads. A write to a record at another location is refused (409 for one record, not counted in a batch).
-- Only if you cloned a component from another module: grep the clone for the source module's name in `permissions.can`, `path.to.*` and `*_view`.
+- Only if you cloned a component from another module: grep the clone for the source module's name in `permissions.has`, `path.to.*` and page keys (`"<module>.<page>"`).
 
 ## Reads at volume
 

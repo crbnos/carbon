@@ -1,6 +1,6 @@
 # Feature flags for Carbon instances
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Sid
 > Date: 2026-10-28
 > Research: `.ai/research/2026-10-28-feature-flags.md`

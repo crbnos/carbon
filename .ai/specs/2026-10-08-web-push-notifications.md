@@ -1,6 +1,6 @@
 # Push notifications in the browser (Web Push)
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Claude
 > Date: 2026-10-08
 

@@ -1,6 +1,6 @@
 # Project contracts, and project billing a first-time user can follow
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Brad (decisions), Claude (spec)
 > Date: 2026-10-21
 

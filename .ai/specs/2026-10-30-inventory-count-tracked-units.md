@@ -1,6 +1,6 @@
 # Inventory count for tracked units
 
-> Status: draft
+> Status: implemented (on main)
 > Author: sid@carbon.ms
 > Date: 2026-10-30
 

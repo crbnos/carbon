@@ -1,6 +1,6 @@
 # SSO Domain Verification (DNS TXT)
 
-> Status: draft
+> Status: implemented (on main)
 > Author: naveen + Claude
 > Date: 2026-08-27
 > Research: [.ai/research/sso-domain-verification.md](../research/sso-domain-verification.md)
@@ -17,8 +17,8 @@ clicks **Verify**; Carbon resolves the record server-side and, only on success, 
 domain in the GoTrue provider registration. Verification is **one-shot and manual** — no
 background polling, no periodic re-verification (user decision). Unverified domains can
 never capture a login, never trigger `requireSso` enforcement, and never route
-`signInWithSSO`. The unmerged `20260820215433_sso-connection.sql` migration is edited in
-place (user decision — branch is unmerged; no new migration).
+`signInWithSSO`. The `20260820215433_sso-connection.sql` migration was edited in
+place before it merged (user decision; no new migration).
 
 ## Problem Statement
 

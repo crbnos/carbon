@@ -1,6 +1,6 @@
 # Onboarding Company Templates — one dataset engine, two stories
 
-> Status: draft
+> Status: implemented (on main)
 > Author: aashu
 > Date: 2026-08-13
 > Research: [.ai/research/onboarding-templates.md](../research/onboarding-templates.md)

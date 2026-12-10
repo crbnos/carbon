@@ -1,6 +1,6 @@
 # Workflows — Phase 4: the engine
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-30
 

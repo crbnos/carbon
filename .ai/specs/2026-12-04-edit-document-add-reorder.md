@@ -1,6 +1,6 @@
 # Edit document: add sections, reorder, header parts
 
-Status: **Approved**
+Status: **Implemented** (on main)
 Date: 2026-12-04
 Builds on: `.ai/specs/2026-11-04-per-document-edits.md`, `.ai/specs/2026-12-04-production-record-document-edit.md`
 Research: `.context/research-edit-add-reorder.md` (local codebase survey)

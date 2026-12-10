@@ -1,6 +1,6 @@
 # Spec — Workflow improvements, round 2
 
-**Status:** Implemented (pending browser verification)
+**Status:** Implemented (on main, #1440)
 **Date:** 2026-08-19
 **Branch:** `feat/workflow-improvements`
 **Research:** [`.ai/research/2026-08-19-workflow-improvements-round-2.md`](../research/2026-08-19-workflow-improvements-round-2.md)

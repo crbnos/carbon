@@ -1,6 +1,6 @@
 # Rental agreement: Next Invoice preview
 
-> Status: Approved
+> Status: implemented (on main, #2335)
 > Author: aashu
 > Date: 2026-11-20
 

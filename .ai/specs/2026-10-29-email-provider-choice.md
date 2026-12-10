@@ -1,6 +1,6 @@
 # Choose how a company sends email: Gmail, Resend, SMTP or server mail
 
-> Status: Approved
+> Status: implemented (on main)
 > Author: Aashu
 > Date: 2026-10-29
 

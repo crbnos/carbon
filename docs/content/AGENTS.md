@@ -37,8 +37,8 @@ cd docs/content && pnpm exec vitest list
 ```bash
 pnpm exec turbo run typecheck --filter=@carbon/content
 pnpm --filter @carbon/content test
-pnpm --filter @carbon/content lint
+pnpm exec oxlint docs/content
 ```
 
-- Writing docs pages: `.claude/rules/agent-knowledge-base.md` and the `carbon-docs` skill.
+- Writing docs pages: the `carbon-docs` skill. How the pages reach the site and the agent: `.claude/rules/agent-knowledge-base.md`.
 - The agent's use of these pages: `searchDocs` and `readDoc` in `apps/erp/app/modules/agent/agent.service.ts`.

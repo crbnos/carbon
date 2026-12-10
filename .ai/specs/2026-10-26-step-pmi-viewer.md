@@ -1,6 +1,6 @@
 # PMI (model-based definition) in the STEP viewer
 
-> Status: implemented (pending review)
+> Status: implemented (on main)
 > Author: Claude (autonomous `/feature` run for Brad)
 > Date: 2026-10-26
 

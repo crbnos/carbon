@@ -1,6 +1,6 @@
 # Demo data: stop leaving orphan rows on revert, and recover when they exist
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Aashu
 > Date: 2026-09-24
 

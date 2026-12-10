@@ -1,5 +1,7 @@
 # Refactor: Credit/Debit Memos → payment-shaped "Credits & Debits"
 
+> Status: implemented (on main, migration `20260630093809_ar-ap-payments.sql`)
+
 ## Goal
 Stop modeling a memo as "a salesInvoice/purchaseInvoice row (`invoiceType`) with line
 items." Model it like a **payment**: a party-level, non-cash settlement document =
@@ -8,9 +10,9 @@ items/assets. One nav concept (a customer or supplier can have credits or debits
 sitting beside Payments — not buried in the AR/AP groups.
 
 ## Working principle (per branch state)
-The branch's payment/memo migrations (`20260622*`, `20260623*`) are **unmerged and not in
-production**, so we **edit them in place** and re-run a DB reset — no new add-then-remove
-migrations. All schema changes below are edits to those existing files.
+The branch's payment/memo migrations (`20260622*`, `20260623*`) were **unmerged and not in
+production** at the time, so we **edited them in place** and re-ran a DB reset — no new add-then-remove
+migrations. They shipped as `20260630093809_ar-ap-payments.sql`. A change now needs a new migration.
 
 ---
 

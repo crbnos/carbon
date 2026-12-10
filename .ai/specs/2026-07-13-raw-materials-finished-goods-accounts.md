@@ -1,7 +1,7 @@
 # Raw Materials / Finished Goods Inventory Account Split
 
 **Date:** 2026-07-13
-**Status:** Implemented on `feat/finished-goods` (uncommitted; see `.ai/plans/2026-07-13-raw-materials-finished-goods-accounts.md` for evidence)
+**Status:** Implemented (on main, #1136)
 **Owner:** Brad Barbin
 
 ## TLDR

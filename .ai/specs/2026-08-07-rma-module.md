@@ -1,6 +1,6 @@
 # Returns — Customer RMAs (`salesReturnOrder`) + Supplier Returns (`purchaseReturnOrder`)
 
-> Status: draft
+> Status: implemented (on main, #1392)
 > Author: Claude (with Sid)
 > Date: 2026-08-07
 > Research: `.ai/research/2026-08-07-rma-module.md` (BC, NetSuite, Epicor, Infor, SAP B1, Odoo, Katana — primary-source cited)

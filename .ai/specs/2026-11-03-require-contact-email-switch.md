@@ -7,7 +7,7 @@
 > switch", read "the company setting". The per-partner columns, the Contacts-tab
 > switch and the `set*RequireContactEmail` operations were removed.
 
-> Status: Approved
+> Status: implemented (on main), as revised above
 > Author: Aashu
 > Date: 2026-11-03
 

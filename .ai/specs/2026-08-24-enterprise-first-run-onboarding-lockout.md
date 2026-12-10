@@ -1,6 +1,6 @@
 # Enterprise first-run onboarding lockout
 
-> Status: draft
+> Status: implemented (on main, #1471)
 > Author: Brad Barbin
 > Date: 2026-08-24
 

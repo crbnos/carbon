@@ -1,6 +1,6 @@
 # Inventory Valuation Report — Interactive Value by Location and by Item
 
-> Status: in-progress
+> Status: implemented (on main, #1149)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-14
 > Research: `.ai/research/inventory-value-report.md` (SAP / NetSuite / BC / Fishbowl / Odoo survey + per-location-costing addendum)

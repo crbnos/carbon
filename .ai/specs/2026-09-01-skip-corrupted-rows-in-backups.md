@@ -1,6 +1,6 @@
 # Skip corrupted rows in backups; purge them before a restore
 
-> Status: in-progress
+> Status: implemented (on main, #1545)
 > Author: Aashu (with Claude)
 > Date: 2026-09-01
 > Supersedes the "do not rebuild it" note in `packages/jobs/src/backups/AGENTS.md` — see D1.

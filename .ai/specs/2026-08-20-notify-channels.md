@@ -1,5 +1,7 @@
 # Notify action — per-node channel picker
 
+> Status: implemented (on main)
+
 ## Problem
 
 The workflow `notify` action always delivers on whatever the notify job's default

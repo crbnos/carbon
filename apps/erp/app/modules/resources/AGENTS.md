@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/resources
 cd apps/erp && pnpm exec vitest list app/modules/resources
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/resources/`; what a test can make and do: `tests/e2e/records/resources/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - A dispatch's spare-part stock draw is tested with inventory: `tests/integration/inventory/issue/maintenance-dispatch-draw.test.ts`.
 - How work center hours, shifts and maintenance downtime bound the schedule: `packages/planning/src/scheduling/machine-availability.test.ts`.
 

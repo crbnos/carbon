@@ -1,6 +1,6 @@
 # Batch Split Identity Flip — shelf lot keeps its identity
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Sid (design interview) + Claude
 > Date: 2026-08-04
 > Research: `.ai/research/batch-split-identity.md`

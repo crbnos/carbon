@@ -1,6 +1,6 @@
 # Specific error toasts
 
-> Status: in-progress
+> Status: implemented (on main); the Unit 5 sweep is not checked for completeness
 > Author: Aashu
 > Date: 2026-10-29
 

@@ -1,6 +1,6 @@
 # Picked-Material Return Timing (job vs operation)
 
-> Status: in-progress
+> Status: implemented (on main, #1320)
 > Author: Sid (design interview) + Claude
 > Date: 2026-08-04
 

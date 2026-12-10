@@ -1,6 +1,6 @@
 # Inventory Adjustment GL Posting — Unified Posting Path for Manual Adjustments, Counts, and Shop Floor
 
-> Status: draft
+> Status: implemented (on main, #1149)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-07-14
 > Research: `.ai/research/inventory-adjustment-gl-posting.md` (SAP / NetSuite / Fishbowl / Epicor survey)

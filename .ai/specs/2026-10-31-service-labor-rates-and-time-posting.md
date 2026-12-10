@@ -1,6 +1,6 @@
 # Service Labor Rates, Time Posting and Revenue Recognition
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-31
 

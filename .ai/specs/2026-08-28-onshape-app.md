@@ -1,6 +1,6 @@
 # Onshape panel: push CAD data into Carbon from inside Onshape
 
-> Status: in-progress (built on `feat/onshape-app`, PR #1764 open)
+> Status: implemented (on main, #1764)
 > Author: Raul Soonawala
 > Date: 2026-08-28; rewritten 2026-10-12 to match the build
 

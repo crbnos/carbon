@@ -1,6 +1,6 @@
 # Editable Imported Spend Documents — Charges (and Reimbursements)
 
-> Status: draft
+> Status: implemented (on main, #1740)
 > Author: Brad Barbin + Claude
 > Date: 2026-09-23
 > Reference UI: Rillet's Charge and Reimbursement screens (screenshots reviewed 2026-09-23).

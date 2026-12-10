@@ -1,6 +1,6 @@
 # Assembly instruction version activation — keep MES playback working on live jobs
 
-Status: Approved (2026-09-10)
+Status: Implemented (on main, #1607)
 
 ## Problem
 

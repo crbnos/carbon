@@ -3,7 +3,7 @@
 - **Date:** 2026-07-24
 - **Author:** Sid
 - **Source:** Slack thread 2026-07-23 (Brad Barbin / Sid / Davide Codemo — "Zero")
-- **Status:** Design complete, Part 1 + Part 2 implemented (blocked on `pnpm db:migrate` + `pnpm run generate:types`)
+- **Status:** Part 1 + Part 2 implemented (on main, #1268)
 - **Apps touched:** `apps/mes`, `apps/erp`, `packages/database`
 
 Two independently-shippable changes in the MES shop-floor material/picking area:

@@ -1,7 +1,7 @@
 # Hide sub-modules
 
-**Status:** Approved
-**Branch:** `feat/hide-sub-modules`
+**Status:** Implemented (on main)
+**Branch:** `feat/hide-sub-modules` (merged)
 **Mockup:** Option B in `<repo>/.context/hide-submodules/hide-submodules-mockup.html`
 
 ## TL;DR

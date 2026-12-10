@@ -1,6 +1,6 @@
 # Keyboard Shortcuts — MES step advancement + app-wide Button `shortcut` prop
 
-**Status:** Implemented (uncommitted) · **Date:** 2026-09-04 · **Branch:** `fix/mes-ui-imp`
+**Status:** Implemented (on main, #1569) · **Date:** 2026-09-04 · **Branch:** `fix/mes-ui-imp` (merged)
 **Research:** `.ai/research/mes-step-shortcuts.md`
 **Supersedes:** `2026-09-04-mes-assembly-step-shortcuts.md` + `2026-09-04-button-shortcut-prop.md` (merged on user request)
 

@@ -1,6 +1,6 @@
 # SAML SSO Account Linking
 
-> Status: proposed
+> Status: implemented (on main, #1508)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-08-29
 

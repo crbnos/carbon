@@ -1,6 +1,6 @@
 # Full Chart-of-Accounts Mapping for Accounting Integrations
 
-> Status: draft
+> Status: implemented (on main, #1499)
 > Author: Brad Barbin
 > Date: 2026-08-27
 

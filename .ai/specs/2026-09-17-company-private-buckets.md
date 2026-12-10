@@ -1,6 +1,6 @@
 # Company-Specific Private Storage Buckets
 
-**Status:** Draft — awaiting approval
+**Status:** Implemented (on main). A later change retired the shared `private` bucket, so the fallback helpers in §1 are gone.
 **Date:** 2026-09-17
 **Research:** [.ai/research/company-private-buckets.md](../research/company-private-buckets.md)
 **Prior art:** PR crbnos/carbon#682 (reference implementation; NOT merged — this is a clean re-implementation on current main)
@@ -29,7 +29,7 @@ Per-company buckets already exist in the schema — `20250827181005_company-buck
 
 ## Design
 
-### 1. Shared storage contract — new `packages/utils/src/storage.ts`
+### 1. Shared storage contract — new `packages/files/src/storage.ts`
 
 Adopt PR #682's contract (it's sound; re-implement, don't cherry-pick, since the PR conflicts heavily with current main):
 
@@ -43,7 +43,7 @@ Adopt PR #682's contract (it's sound; re-implement, don't cherry-pick, since the
   - `listCompanyPrivateObjects` — list BOTH buckets, union de-duplicated by name, company bucket wins.
 - `LEGACY_PRIVATE_BUCKET = "private"` named constant; fallback lives ONLY in these helpers so the follow-up removal is one file.
 
-Unit tests in `packages/utils/src/storage.test.ts` (path shapes, normalization, fallback order, list de-dup).
+Unit tests in `packages/files/src/storage.test.ts` (path shapes, normalization, fallback order, list de-dup).
 
 ### 2. Bucket provisioning for new companies — new migration
 
@@ -98,7 +98,7 @@ Same shape as PR #682's final script: per company, `createBucket` (tolerate exis
 | 7 | Bucket `file_size_limit` | 52428800 (50 MB), same as `private` | Behavior-preserving; per-company overrides possible later |
 | 8 | `temp-staging` / `company-templates` | Untouched | Separate designs (2.5 GB CAD staging; service-role backup templates that a comment in `20260617100002` explicitly says can't be per-company) |
 | 9 | send-email | Keep current SMTP-only implementation | PR #682's Resend/provider switch predates `9fe6981ea8`; porting it would regress main |
-| 10 | Fallback location | Only inside the `packages/utils/src/storage.ts` helpers | Follow-up removal is a one-file change, not another 90-file sweep |
+| 10 | Fallback location | Only inside the `packages/files/src/storage.ts` helpers | Follow-up removal is a one-file change, not another 90-file sweep |
 | 11 | Bucket id collisions | None possible in practice; trigger uses `ON CONFLICT DO NOTHING` | companyIds are generated ids; reserved bucket names (`private`, `public`, `avatars`, `models`, `feedback`, `temp-staging`, `company-templates`) don't collide with id-space |
 
 ## Acceptance Criteria
@@ -111,7 +111,7 @@ Same shape as PR #682's final script: per company, `createBucket` (tolerate exis
 6. MCP file-upload tool mints a signed upload URL targeting the company bucket, and the uploaded file previews.
 7. `scripts/migrate-private-buckets.ts` run twice reports the second run as all-skipped (idempotent).
 8. `rg 'from\("private"\)'` over `apps/`, `packages/` returns only the `LEGACY_PRIVATE_BUCKET` constant definition/fallback helper internals (and contrib/examples).
-9. `pnpm exec turbo run typecheck --filter=@carbon/utils --filter=erp --filter=mes --filter=@carbon/jobs` passes; `packages/utils/src/storage.test.ts` passes.
+9. `pnpm exec turbo run typecheck --filter=@carbon/files --filter=erp --filter=mes --filter=@carbon/jobs` passes; `packages/files/src/storage.test.ts` passes.
 
 ## Open Questions (resolved — audit trail)
 

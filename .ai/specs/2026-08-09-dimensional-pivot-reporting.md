@@ -1,6 +1,6 @@
 # Dimensional Pivot Reporting (Analytics on the Journal Dimension Layer)
 
-> Status: draft
+> Status: implemented (on main, #1360)
 > Author: Claude (with Brad Barbin)
 > Date: 2026-08-09
 > Research: `.ai/research/dimensional-pivot-reporting.md`

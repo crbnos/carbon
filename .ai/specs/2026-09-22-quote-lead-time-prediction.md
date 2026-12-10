@@ -1,6 +1,6 @@
 # Quote line lead time prediction (capable-to-promise)
 
-**Status:** design resolved, awaiting veto
+**Status:** implemented (on main, #1711)
 **Research:** `.ai/research/quote-lead-time-prediction.md`
 **Plan:** `.ai/plans/2026-09-22-quote-lead-time-prediction.md`
 **Related:** `.ai/specs/implemented/2026-08-12-forecast-first-finite-scheduling.md` §7

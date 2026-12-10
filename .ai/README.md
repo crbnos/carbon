@@ -11,7 +11,7 @@ Working files for agents. The code and the schema are the source of truth. These
 | `runs/` | Run logs (`runs/*.md`). Working file: commit it on the branch, delete it before the PR is ready (CI checks). `runs/<id>/` holds harness run artifacts (`packages/harness/src/layout.ts`) | The PR is a draft. An older run log: something names it |
 | `reviews/` | Point-in-time reviews. Working file: commit it on the branch, delete it before the PR is ready (CI checks) | The PR is a draft. An older review: something names it |
 | `issues/` | Deferred issues | The issue is open |
-| `scripts/` | Agent tooling | Something uses it |
+| `playbooks/` | Browser test steps for one feature | No e2e test covers the steps yet |
 | `scratch/` | Runtime output, gitignored | Never commit it |
 
 ## Removing a file

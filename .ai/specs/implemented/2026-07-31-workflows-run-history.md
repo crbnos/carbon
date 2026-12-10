@@ -1,6 +1,6 @@
 # Workflows — Run History and Observability
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-31
 > Phase brief: `<local plans>/automations-engine/phases/phase-9-run-history.md`

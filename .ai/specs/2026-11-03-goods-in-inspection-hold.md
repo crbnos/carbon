@@ -1,6 +1,6 @@
 # Goods-In Inspection Hold
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: naveenkash
 > Date: 2026-11-03
 > Research: `.ai/research/2026-11-03-goods-in-inspection-hold.md`

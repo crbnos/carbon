@@ -1,6 +1,6 @@
 # Inspection plans from STEP PMI
 
-> Status: approved (decisions by the user, 2026-10-27)
+> Status: implemented (on main; decisions by the user, 2026-10-27)
 > Author: Claude (autonomous `/feature` run for Brad)
 > Date: 2026-10-27
 

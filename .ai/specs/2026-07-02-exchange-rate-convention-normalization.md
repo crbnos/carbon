@@ -1,6 +1,7 @@
 # Exchange-Rate Convention Normalization (GL & Payments)
 
-> Status: draft
+> Status: superseded (never implemented)
+> Superseded by: `2026-09-07-accounting-posting-corrections.md`
 > Author: Claude (audit follow-up), for Brad
 > Date: 2026-07-02
 

@@ -1,6 +1,6 @@
 # Chart of Accounts Import
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: Brad Barbin (with Claude)
 > Date: 2026-10-12
 

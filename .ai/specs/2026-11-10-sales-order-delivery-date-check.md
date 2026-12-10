@@ -1,6 +1,6 @@
 # Sales order delivery date check (order promising)
 
-> Status: in-progress
+> Status: implemented (on main)
 > Author: naveenkash (with Claude)
 > Date: 2026-11-10
 > Research: `.ai/research/order-promising-time-fence.md`

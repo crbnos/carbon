@@ -1,6 +1,6 @@
 # Workflows — Phase 2: the event catalog
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-30
 > Phase doc: `<local plans>/automations-engine/phases/phase-2-event-catalog.md`

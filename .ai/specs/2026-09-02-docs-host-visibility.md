@@ -1,6 +1,6 @@
 # Docs Host Visibility
 
-> Status: draft
+> Status: implemented (on main)
 > Author: Aashu (via ship-it, autonomous mode)
 > Date: 2026-09-02
 
