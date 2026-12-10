@@ -952,6 +952,9 @@ msgstr "{completed} में से {0} हो गया"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# घटक} other {# घटक}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr ""
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# संपत्ति} other {# संपत्तियाँ}}"
 
@@ -1398,6 +1401,9 @@ msgstr "बैच के बिना {quantity}"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} बिना सीरियल नंबर के"
+
+msgid "{queued} job upgrades queued"
+msgstr ""
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "अगली बिलिंग अवधि से"
 msgid "From the part's bill of materials"
 msgstr "पार्ट की सामग्री सूची से"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr ""
+
 msgid "From:"
 msgstr "से:"
 
@@ -17375,6 +17385,9 @@ msgstr "खुला रखें"
 msgid "Keep picking"
 msgstr "पिकिंग जारी रखें"
 
+msgid "Keep the job's side of a conflict"
+msgstr ""
+
 msgid "Keep your numbers through plan updates?"
 msgstr "योजना अपडेट होने पर भी आपके आंकड़े रखे जाएँ?"
 
@@ -18218,6 +18231,9 @@ msgstr "लाइव रीलोडिंग"
 
 msgid "Load"
 msgstr "भार"
+
+msgid "Load More"
+msgstr ""
 
 msgid "Load newer"
 msgstr "नया लोड करें"
@@ -21077,6 +21093,9 @@ msgstr "कोई खुला परिवर्तन अनुरोध न�
 msgid "No open invoices"
 msgstr "कोई खुले चालान नहीं"
 
+msgid "No open job was made from an older version"
+msgstr ""
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "इस स्थान पर विक्रय आदेशों के लिए कोई खुली जॉब अगले {horizon} दिनों में पूरी होने के लिए प्रक्षेपित नहीं है।"
 
@@ -21558,6 +21577,9 @@ msgstr "इस स्थान पर इस प्रक्रिया पर 
 msgid "No upcoming invoice."
 msgstr "आने वाला कोई चालान नहीं।"
 
+msgid "No upgrade base"
+msgstr ""
+
 msgid "No value"
 msgstr "कोई मान नहीं"
 
@@ -21757,6 +21779,9 @@ msgstr "वित्त पोषित नहीं"
 
 msgid "Not job time"
 msgstr "जॉब का समय नहीं"
+
+msgid "Not made from a released version"
+msgstr ""
 
 msgid "Not mapped"
 msgstr "मैप नहीं किया गया"
@@ -25722,6 +25747,9 @@ msgstr "पूरा करने के लिए तैयार"
 msgid "ready to keep or revert"
 msgstr "रखने या पूर्ववत् करने के लिए तैयार"
 
+msgid "Ready, work recorded"
+msgstr ""
+
 msgid "Ready: due to pay"
 msgstr "तैयार: भुगतान के लिए देय"
 
@@ -27750,6 +27778,12 @@ msgstr "भूमिकाएं और जिम्मेदारियां"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "नई कर्मचारियों के लिए डिफ़ॉल्ट अनुमतियां सेट करने वाली भूमिकाएं"
+
+msgid "Roll Out to Jobs"
+msgstr ""
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr ""
 
 msgid "Roll secret"
 msgstr "रहस्य को रोल करें"
@@ -32056,6 +32090,10 @@ msgstr "{0} चरणों को लाइव करने के लिए, �
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "यह चरण जिस {appName} खाते का उपयोग करता है वह उपलब्ध नहीं है — यह डिस्कनेक्ट किया गया था या पुनः कनेक्ट किए जाने की आवश्यकता है।"
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon में उपयोग किए जाने वाले हाइलाइट रंग।"
 
@@ -32709,6 +32747,9 @@ msgstr "उस सूची में आइटम्स के पास ले
 msgid "The items in that list have no reading as text."
 msgstr "उस सूची के आइटम को टेक्स्ट के रूप में नहीं पढ़ा जा सकता।"
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr ""
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "संस्करण {0} की पुष्टि होने के बाद जॉब बदल गया"
@@ -32748,6 +32789,9 @@ msgstr "जॉब की अपने स्थान की शेड्यू�
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "जॉब का चल रहा संतुलन अब इस संपत्ति में चली जाती है, और जॉब को पूरा करना बाकी को स्वीप करता है। केवल खुली जॉब जो बिक्रय आदेश या दूसरी संपत्ति से जुड़ी नहीं हैं वे सूचीबद्ध हैं।"
+
+msgid "The jobs could not be read"
+msgstr ""
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "प्रकार का समायोजन जो यह नियम लागू करता है - छूट, अधिभार, या निश्चित ओवरराइड; प्रत्येक पंक्ति पर वास्तविक डेल्टा की गणना करने के लिए राशि प्रकार के साथ संयुक्त।"
@@ -33558,6 +33602,9 @@ msgstr "आप जो इकाइयाँ खरीदते, स्टॉक 
 msgid "The units to deliver"
 msgstr "डिलीवर की जाने वाली इकाई"
 
+msgid "The upgrades were not queued"
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> का अपलोड {stopped}% पर रुक गया। जारी रखने के लिए एक ही फाइल फिर से ड्रॉप करें।"
 
@@ -33579,11 +33626,17 @@ msgstr "मान इस रिकॉर्ड पर एक नियम को
 msgid "The values break the rule \"{constraint}\"."
 msgstr "मान नियम \"{constraint}\" को तोड़ते हैं।"
 
+msgid "The version changes a {entity} the job removed"
+msgstr ""
+
 msgid "The version of the new document"
 msgstr "नई दस्तावेज़ का संस्करण"
 
 msgid "The version of the new procedure"
 msgstr "नई कार्यविधि का संस्करण"
+
+msgid "The version removes a {entity} the job changed"
+msgstr ""
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "इस दस्तावेज़ के लिए संस्करण स्टैम्प; नए संस्करण एक कॉपी बनाते हैं जो पिछले को बिना हटाए बदल देती है।"
@@ -35635,6 +35688,16 @@ msgstr "अपडेट हो रहा है…"
 
 msgid "Upgrade"
 msgstr "अपग्रेड करें"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr ""
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr ""
+
+msgid "Upgrade Selected"
+msgstr ""
 
 msgid "Upgrade to Business"
 msgstr "बिजनेस में अपग्रेड करें"

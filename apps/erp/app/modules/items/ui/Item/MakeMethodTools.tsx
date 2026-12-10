@@ -59,6 +59,7 @@ import {
   LuGitMerge,
   LuGitPullRequestArrow,
   LuInfo,
+  LuRocket,
   LuStar,
   LuTriangleAlert
 } from "react-icons/lu";
@@ -81,6 +82,7 @@ import {
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
 } from "../ChangeNotice";
+import { RolloutDialog } from "../MethodEditor/RolloutDialog";
 import { getPathToMakeMethod } from "../Methods/utils";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
@@ -130,6 +132,9 @@ const MakeMethodTools = ({
   const newVersionModal = useDisclosure();
   const changeNoticeModal = useDisclosure();
   const activeMethodModal = useDisclosure();
+  const rolloutModal = useDisclosure();
+  // Kept after the dialog closes, so it closes showing what it showed.
+  const [rolloutVersion, setRolloutVersion] = useState<MakeMethod | null>(null);
   const canCreateChangeNotice =
     (type === "Part" || type === "Tool") &&
     permissions.has({ "parts.changeNotices": "Create" });
@@ -354,6 +359,20 @@ const MakeMethodTools = ({
                             Set as Active Version
                           </DropdownMenuItem>
                         </ItemChangeNoticeLock>
+                        {makeMethod.status === "Active" && (
+                          <DropdownMenuItem
+                            disabled={
+                              !permissions.has({ "production.jobs": "View" })
+                            }
+                            onClick={() => {
+                              setRolloutVersion(makeMethod);
+                              rolloutModal.onOpen();
+                            }}
+                          >
+                            <DropdownMenuIcon icon={<LuRocket />} />
+                            <Trans>Roll Out to Jobs</Trans>
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuSubContent>
                     </DropdownMenuPortal>
                   </DropdownMenuSub>
@@ -734,6 +753,15 @@ const MakeMethodTools = ({
           afterDialogCloses(() => setSelectedVersion(activeMethod));
         }}
         onCancel={activeMethodModal.onClose}
+      />
+
+      <RolloutDialog
+        key={rolloutVersion?.id}
+        open={rolloutModal.isOpen}
+        makeMethodId={rolloutVersion?.id ?? activeMethod.id}
+        version={rolloutVersion?.version ?? activeMethod.version}
+        canUpgrade={permissions.has({ "production.jobs": "Edit" })}
+        onClose={rolloutModal.onClose}
       />
 
       <CreateChangeNoticeModal

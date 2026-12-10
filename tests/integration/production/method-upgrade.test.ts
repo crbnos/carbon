@@ -435,7 +435,7 @@ test("a job that moved since the rollout, or whose recorded step the version rem
   ]);
 });
 
-test("the upgrade operation queues the job, and refuses a version of another item", async () => {
+test("the upgrade operation queues each job of the version's item, and names the others", async () => {
   await snapshot(v1);
   const jobId = await jobFromItem("queued");
   await snapshot(v2);
@@ -443,15 +443,18 @@ test("the upgrade operation queues the job, and refuses a version of another ite
     { db: f.db, companyId: f.companyId, userId: USER },
     f.groupId
   );
-  const input = {
-    jobId,
-    makeMethodId: v2,
-    expectedRevision: 1,
-    keepJobOnConflict: false
-  };
 
-  expect(await production.upgradeJobMethod(ctx, input)).toEqual({
-    data: { queued: true },
+  expect(
+    await production.upgradeJobMethods(ctx, {
+      makeMethodId: v2,
+      jobs: [
+        { jobId, expectedRevision: 1 },
+        { jobId: "job_elsewhere", expectedRevision: 0 }
+      ],
+      keepJobOnConflict: false
+    })
+  ).toEqual({
+    data: { queued: [jobId], notFound: ["job_elsewhere"] },
     error: null
   });
   expect(
@@ -460,8 +463,4 @@ test("the upgrade operation queues the job, and refuses a version of another ite
       data.makeMethodId
     ])
   ).toEqual([["carbon/method-upgrade", v2]]);
-  expect(
-    (await production.upgradeJobMethod(ctx, { ...input, makeMethodId: "nope" }))
-      .error?.category
-  ).toBe("notFound");
 });

@@ -952,6 +952,9 @@ msgstr "{completed} 的 {0} 完成"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# 个组件} other {# 个组件}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr ""
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# 项资产} other {# 项资产}}"
 
@@ -1398,6 +1401,9 @@ msgstr "{quantity} 无生产批次"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} 无序列号"
+
+msgid "{queued} job upgrades queued"
+msgstr ""
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "从下一个计费周期开始"
 msgid "From the part's bill of materials"
 msgstr "来自零件的物料清单"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr ""
+
 msgid "From:"
 msgstr "来源："
 
@@ -17375,6 +17385,9 @@ msgstr "保持未结"
 msgid "Keep picking"
 msgstr "继续拣货"
 
+msgid "Keep the job's side of a conflict"
+msgstr ""
+
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
 
@@ -18218,6 +18231,9 @@ msgstr "实时重新加载"
 
 msgid "Load"
 msgstr "负荷"
+
+msgid "Load More"
+msgstr ""
 
 msgid "Load newer"
 msgstr "加载更新"
@@ -21077,6 +21093,9 @@ msgstr "没有未结的变更请求"
 msgid "No open invoices"
 msgstr "没有未结发票"
 
+msgid "No open job was made from an older version"
+msgstr ""
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "该地点在接下来{horizon}天内没有计划完成的销售订单相关的未结工单。"
 
@@ -21558,6 +21577,9 @@ msgstr "此位置此工序上没有未开始、未批处理的操作。"
 msgid "No upcoming invoice."
 msgstr "暂无即将开具的发票。"
 
+msgid "No upgrade base"
+msgstr ""
+
 msgid "No value"
 msgstr "没有值"
 
@@ -21757,6 +21779,9 @@ msgstr "未拨款"
 
 msgid "Not job time"
 msgstr "不是工单时间"
+
+msgid "Not made from a released version"
+msgstr ""
 
 msgid "Not mapped"
 msgstr "未映射"
@@ -25722,6 +25747,9 @@ msgstr "可完工"
 msgid "ready to keep or revert"
 msgstr "就绪保存或恢复"
 
+msgid "Ready, work recorded"
+msgstr ""
+
 msgid "Ready: due to pay"
 msgstr "就绪：已到期，待付款"
 
@@ -27750,6 +27778,12 @@ msgstr "角色和职责"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "为新员工设置默认权限的角色"
+
+msgid "Roll Out to Jobs"
+msgstr ""
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr ""
 
 msgid "Roll secret"
 msgstr "轮换密钥"
@@ -32056,6 +32090,10 @@ msgstr "达成上线的{0}个阶段，每个阶段以检查点结束。当您完
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "此步骤使用的 {appName} 帐户不可用 — 它已断开连接或需要重新连接。"
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色"
 
@@ -32709,6 +32747,9 @@ msgstr "该列表中的物料没有可提取的字段。"
 msgid "The items in that list have no reading as text."
 msgstr "该列表中的项目无法读取为文本。"
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr ""
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "版本 {0} 确认后，工单发生了变更"
@@ -32748,6 +32789,9 @@ msgstr "工单在其地点排程队列中的位置——一个 Carbon 根据到�
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "工单的在制品余额现已转移至此资产，完成工单将扫入其余部分。只显示未关联销售订单或其他资产的未结工单。"
+
+msgid "The jobs could not be read"
+msgstr ""
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "该规则应用的调整类型 - 折扣、附加费或固定覆盖；与金额类型结合以计算每行的实际增量。"
@@ -33558,6 +33602,9 @@ msgstr "您购买、库存和销售的计量单位"
 msgid "The units to deliver"
 msgstr "待交付的件"
 
+msgid "The upgrades were not queued"
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> 的上传在 {stopped}% 处停止。再次放下相同文件以继续。"
 
@@ -33579,11 +33626,17 @@ msgstr "这些值违反了此记录上的规则。"
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则 \"{constraint}\"。"
 
+msgid "The version changes a {entity} the job removed"
+msgstr ""
+
 msgid "The version of the new document"
 msgstr "新文件的版本"
 
 msgid "The version of the new procedure"
 msgstr "新程序文件的版本"
+
+msgid "The version removes a {entity} the job changed"
+msgstr ""
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "此文件的版本标记；新版本创建一个副本，取代前一个版本而不删除它。"
@@ -35635,6 +35688,16 @@ msgstr "更新中…"
 
 msgid "Upgrade"
 msgstr "升级"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr ""
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr ""
+
+msgid "Upgrade Selected"
+msgstr ""
 
 msgid "Upgrade to Business"
 msgstr "升级到商业版"

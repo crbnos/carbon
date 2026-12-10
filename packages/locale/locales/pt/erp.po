@@ -952,6 +952,9 @@ msgstr "{completed} de {0} feito"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# componente} other {# componentes}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr ""
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# ativo} other {# ativos}}"
 
@@ -1398,6 +1401,9 @@ msgstr "{quantity} sem lote de produção"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} sem número de série"
+
+msgid "{queued} job upgrades queued"
+msgstr ""
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "A partir do próximo período de faturamento"
 msgid "From the part's bill of materials"
 msgstr "Da lista de materiais da peça"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr ""
+
 msgid "From:"
 msgstr "De:"
 
@@ -17375,6 +17385,9 @@ msgstr "Manter Aberto"
 msgid "Keep picking"
 msgstr "Manter separação"
 
+msgid "Keep the job's side of a conflict"
+msgstr ""
+
 msgid "Keep your numbers through plan updates?"
 msgstr "Manter seus números nas atualizações do plano?"
 
@@ -18218,6 +18231,9 @@ msgstr "Recarregamento ao vivo"
 
 msgid "Load"
 msgstr "Carga"
+
+msgid "Load More"
+msgstr ""
 
 msgid "Load newer"
 msgstr "Carregar mais recentes"
@@ -21077,6 +21093,9 @@ msgstr "Sem solicitações de alteração abertas"
 msgid "No open invoices"
 msgstr "Nenhuma fatura aberta"
 
+msgid "No open job was made from an older version"
+msgstr ""
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "Nenhuma ordem de produção aberta para Pedidos de venda está prevista para conclusão neste Local nos próximos {horizon} dias."
 
@@ -21558,6 +21577,9 @@ msgstr "Nenhuma operação não iniciada e não em lote neste processo neste loc
 msgid "No upcoming invoice."
 msgstr "Nenhuma fatura prevista."
 
+msgid "No upgrade base"
+msgstr ""
+
 msgid "No value"
 msgstr "Sem valor"
 
@@ -21757,6 +21779,9 @@ msgstr "Não financiado"
 
 msgid "Not job time"
 msgstr "Não é tempo de trabalho"
+
+msgid "Not made from a released version"
+msgstr ""
 
 msgid "Not mapped"
 msgstr "Não mapeado"
@@ -25722,6 +25747,9 @@ msgstr "Pronto para concluir"
 msgid "ready to keep or revert"
 msgstr "pronto para manter ou reverter"
 
+msgid "Ready, work recorded"
+msgstr ""
+
 msgid "Ready: due to pay"
 msgstr "Pronto: vencido, a pagar"
 
@@ -27750,6 +27778,12 @@ msgstr "Funções e Responsabilidades"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "Funções que definem permissões padrão para novos funcionários"
+
+msgid "Roll Out to Jobs"
+msgstr ""
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr ""
 
 msgid "Roll secret"
 msgstr "Renovar chave"
@@ -32056,6 +32090,10 @@ msgstr "Os {0} fases para entrar em produção, cada uma terminando em um ponto 
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "A conta {appName} que esta etapa usa não está disponível — foi desconectada ou precisa ser reconectada."
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "A cor de destaque usada em todo o Carbon."
 
@@ -32709,6 +32747,9 @@ msgstr "Os itens nessa lista não têm campos para pegar."
 msgid "The items in that list have no reading as text."
 msgstr "Os itens dessa lista não podem ser lidos como texto."
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr ""
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "A Ordem de produção foi alterada após a versão {0} ser confirmada"
@@ -32748,6 +32789,9 @@ msgstr "A posição do trabalho em sua fila de agendamento de localização — 
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "O saldo de trabalho em andamento da ordem de produção se move para este ativo agora, e a conclusão da ordem de produção move o restante. Apenas ordens de produção abertas que não estão vinculadas a um pedido de venda ou outro ativo são listadas."
+
+msgid "The jobs could not be read"
+msgstr ""
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "O tipo de ajuste que esta regra aplica — desconto, acréscimo ou sobrescrita fixa; combinado com Tipo de Valor para calcular a alteração real em cada linha."
@@ -33558,6 +33602,9 @@ msgstr "As unidades de medida que você compra, estoca e vende"
 msgid "The units to deliver"
 msgstr "As unidades para entregar"
 
+msgid "The upgrades were not queued"
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "O envio de arquivo de <0>{name}</0> parou em {stopped}%. Solte o mesmo arquivo novamente para continuar."
 
@@ -33579,11 +33626,17 @@ msgstr "Os valores violam uma regra neste registro."
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Os valores violam a regra „{constraint}\"."
 
+msgid "The version changes a {entity} the job removed"
+msgstr ""
+
 msgid "The version of the new document"
 msgstr "A versão do novo documento"
 
 msgid "The version of the new procedure"
 msgstr "A versão do novo procedimento"
+
+msgid "The version removes a {entity} the job changed"
+msgstr ""
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "O carimbo de versão para este documento; as novas versões criam uma cópia que substitui a anterior sem eliminá-la."
@@ -35635,6 +35688,16 @@ msgstr "Atualizando…"
 
 msgid "Upgrade"
 msgstr "Atualizar"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr ""
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr ""
+
+msgid "Upgrade Selected"
+msgstr ""
 
 msgid "Upgrade to Business"
 msgstr "Atualizar para Business"

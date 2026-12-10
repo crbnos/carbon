@@ -952,6 +952,9 @@ msgstr "{completed} of {0} done"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# component} other {# components}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr "{conflicts, plural, one {# conflict} other {# conflicts}}"
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# asset} other {# assets}}"
 
@@ -1398,6 +1401,9 @@ msgstr "{quantity} without a batch"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} without a serial number"
+
+msgid "{queued} job upgrades queued"
+msgstr "{queued} job upgrades queued"
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "From the next billing period"
 msgid "From the part's bill of materials"
 msgstr "From the part's bill of materials"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "From version {0} · {changes, plural, one {# change} other {# changes}}"
+
 msgid "From:"
 msgstr "From:"
 
@@ -17375,6 +17385,9 @@ msgstr "Keep Open"
 msgid "Keep picking"
 msgstr "Keep picking"
 
+msgid "Keep the job's side of a conflict"
+msgstr "Keep the job's side of a conflict"
+
 msgid "Keep your numbers through plan updates?"
 msgstr "Keep your numbers through plan updates?"
 
@@ -18218,6 +18231,9 @@ msgstr "Live reloading"
 
 msgid "Load"
 msgstr "Load"
+
+msgid "Load More"
+msgstr "Load More"
 
 msgid "Load newer"
 msgstr "Load newer"
@@ -21077,6 +21093,9 @@ msgstr "No open change requests"
 msgid "No open invoices"
 msgstr "No open invoices"
 
+msgid "No open job was made from an older version"
+msgstr "No open job was made from an older version"
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 
@@ -21558,6 +21577,9 @@ msgstr "No unstarted, unbatched operations on this process at this location."
 msgid "No upcoming invoice."
 msgstr "No upcoming invoice."
 
+msgid "No upgrade base"
+msgstr "No upgrade base"
+
 msgid "No value"
 msgstr "No value"
 
@@ -21757,6 +21779,9 @@ msgstr "Not funded"
 
 msgid "Not job time"
 msgstr "Not job time"
+
+msgid "Not made from a released version"
+msgstr "Not made from a released version"
 
 msgid "Not mapped"
 msgstr "Not mapped"
@@ -25722,6 +25747,9 @@ msgstr "Ready to Finish"
 msgid "ready to keep or revert"
 msgstr "ready to keep or revert"
 
+msgid "Ready, work recorded"
+msgstr "Ready, work recorded"
+
 msgid "Ready: due to pay"
 msgstr "Ready: due to pay"
 
@@ -27750,6 +27778,12 @@ msgstr "Roles and Responsibilities"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "Roles that set default permissions for new employees"
+
+msgid "Roll Out to Jobs"
+msgstr "Roll Out to Jobs"
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr "Roll Out Version {version} to Jobs"
 
 msgid "Roll secret"
 msgstr "Roll secret"
@@ -32056,6 +32090,10 @@ msgstr "The {0} phases to go live, each ending at a checkpoint. Tick off each ta
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr "The {entity} cannot be upgraded ({0})"
+
 msgid "The accent color used across Carbon."
 msgstr "The accent color used across Carbon."
 
@@ -32709,6 +32747,9 @@ msgstr "The items in that list have no fields to take."
 msgid "The items in that list have no reading as text."
 msgstr "The items in that list have no reading as text."
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr "The job and the version both changed the {entity}'s {field}"
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "The Job changed after version {0} was confirmed"
@@ -32748,6 +32789,9 @@ msgstr "The job's position in its location's schedule queue — a fractional num
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
+
+msgid "The jobs could not be read"
+msgstr "The jobs could not be read"
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
@@ -33558,6 +33602,9 @@ msgstr "The units of measure you buy, stock, and sell in"
 msgid "The units to deliver"
 msgstr "The units to deliver"
 
+msgid "The upgrades were not queued"
+msgstr "The upgrades were not queued"
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 
@@ -33579,11 +33626,17 @@ msgstr "The values break a rule on this record."
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
 
+msgid "The version changes a {entity} the job removed"
+msgstr "The version changes a {entity} the job removed"
+
 msgid "The version of the new document"
 msgstr "The version of the new document"
 
 msgid "The version of the new procedure"
 msgstr "The version of the new procedure"
+
+msgid "The version removes a {entity} the job changed"
+msgstr "The version removes a {entity} the job changed"
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
@@ -35635,6 +35688,16 @@ msgstr "Updating…"
 
 msgid "Upgrade"
 msgstr "Upgrade"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr "Upgrade {0}"
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+
+msgid "Upgrade Selected"
+msgstr "Upgrade Selected"
 
 msgid "Upgrade to Business"
 msgstr "Upgrade to Business"

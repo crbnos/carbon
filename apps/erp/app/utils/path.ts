@@ -313,6 +313,8 @@ export const path = {
         generatePath(`${api}/methods/${rootType}/${rootId}/document`),
       methodDraft: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/draft`),
+      methodRollout: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/rollout`),
       methodVersionDiff: (makeMethodId: string, fromMakeMethodId: string) =>
         `${generatePath(`${api}/methods/make/${makeMethodId}/diff`)}?${new URLSearchParams(
           { from: fromMakeMethodId }

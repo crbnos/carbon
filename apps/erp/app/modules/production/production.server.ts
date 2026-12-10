@@ -11245,33 +11245,46 @@ export const getMethodRollout = defineServiceFn({
 });
 
 /**
- * Upgrade a job's method to a released version
+ * Upgrade jobs' methods to a released version
  *
  * @remarks
- * Queues the upgrade and returns at once; `production_getMethodRollout` then
- * shows the job's state. The upgrade merges the version into the job from the
- * version the job was copied from, keeps every row the two share, and commits
- * one `Upgrade` revision. It is refused when the job moved past
- * `expectedRevision`, or when the job changed what the version changed,
- * unless `keepJobOnConflict` keeps the job's side of each conflict.
+ * Queues one upgrade per job and returns at once; `production_getMethodRollout`
+ * then shows each job's state. An upgrade merges the version into the job from
+ * the version the job was copied from, keeps every row the two share, and
+ * commits one `Upgrade` revision. It is refused when the job moved past its
+ * `expectedRevision`, or when the job changed what the version changed, unless
+ * `keepJobOnConflict` keeps the job's side of each conflict. A job that is not
+ * of the version's item is returned in `notFound` and not queued.
  *
- * @param jobId - The job
- * @param makeMethodId - The released (Active) version of the job's item
- * @param expectedRevision - The job method's revision the rollout showed
- * @param keepJobOnConflict - Keep the job's side of each conflict and upgrade the rest
+ * @param makeMethodId - The released (Active) version
+ * @param jobs - Each job, with the job method's revision the rollout showed
+ * @param keepJobOnConflict - Keep each job's side of a conflict and upgrade the rest
  *
  * @mcp
  */
-export const upgradeJobMethod = defineServiceFn({
+export const upgradeJobMethods = defineServiceFn({
   input: z.object({
-    jobId: z.string().min(1),
     makeMethodId: z.string().min(1),
-    expectedRevision: z.number().int().min(0),
+    jobs: z
+      .array(
+        z.object({
+          jobId: z.string().min(1),
+          expectedRevision: z.number().int().min(0)
+        })
+      )
+      .min(1)
+      .max(100)
+      .refine(
+        (jobs) => new Set(jobs.map((j) => j.jobId)).size === jobs.length,
+        {
+          message: "Name each job once"
+        }
+      ),
     keepJobOnConflict: z.boolean().default(false)
   }),
   permission: { "production.jobs": "Edit" },
   run: async (ctx, input) => {
-    const released = await ctx.asSystem.pg
+    const found = await ctx.asSystem.pg
       .selectFrom("jobMakeMethod as jm")
       .innerJoin("methodVersionSnapshot as s", (join) =>
         join
@@ -11279,25 +11292,40 @@ export const upgradeJobMethod = defineServiceFn({
           .onRef("s.companyId", "=", "jm.companyId")
           .on("s.makeMethodId", "=", input.makeMethodId)
       )
-      .select("s.id")
-      .where("jm.jobId", "=", input.jobId)
+      .select(["jm.jobId", "s.id as snapshotId"])
+      .where(
+        "jm.jobId",
+        "in",
+        input.jobs.map((j) => j.jobId)
+      )
       .where("jm.parentMaterialId", "is", null)
       .where("jm.companyId", "=", ctx.company.id)
-      .executeTakeFirst();
-    if (!released) {
-      return ctx.error(
-        "notFound",
-        "No released version of that job's item has that id"
+      .execute();
+    const snapshotOf = new Map(found.map((r) => [r.jobId, r.snapshotId]));
+    const queued = input.jobs.filter((j) => snapshotOf.has(j.jobId));
+    if (queued.length > 0) {
+      // Each attempt is its own event; the commit's key, the job and the
+      // version, makes sure only one of them upgrades the job.
+      await inngest.send(
+        queued.map((job) => ({
+          id: `method-upgrade:${job.jobId}:${snapshotOf.get(job.jobId)}:${job.expectedRevision}:${input.keepJobOnConflict}`,
+          name: "carbon/method-upgrade" as const,
+          data: {
+            ...job,
+            makeMethodId: input.makeMethodId,
+            keepJobOnConflict: input.keepJobOnConflict,
+            userId: ctx.auditUserId,
+            companyId: ctx.company.id
+          }
+        }))
       );
     }
-    // Each attempt the user makes is its own event; the commit's key, the job
-    // and the version, makes sure only one of them upgrades the job.
-    await inngest.send({
-      id: `method-upgrade:${input.jobId}:${released.id}:${input.expectedRevision}:${input.keepJobOnConflict}`,
-      name: "carbon/method-upgrade",
-      data: { ...input, userId: ctx.auditUserId, companyId: ctx.company.id }
-    });
-    return { queued: true };
+    return {
+      queued: queued.map((j) => j.jobId),
+      notFound: input.jobs
+        .filter((j) => !snapshotOf.has(j.jobId))
+        .map((j) => j.jobId)
+    };
   }
 });
 

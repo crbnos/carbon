@@ -942,7 +942,7 @@
     {"name":"production_updateProductionEvent","classification":"WRITE","schema":"28cfce2f1257","response":"acb6e3edad0f","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_updateQuoteOperationStepOrder","classification":"WRITE","schema":"6845a81afda2","response":"c407a9edb930","permission":"all of production.jobs:Edit+sales.quotes:Edit","paginates":false},
     {"name":"production_updateScrapReason","classification":"WRITE","schema":"6fc82d408683","response":"8394fbabd845","permission":"production.scrapReasons:create+update+view","paginates":false},
-    {"name":"production_upgradeJobMethod","classification":"WRITE","schema":"1f8db9767af9","response":"6b83297a6f39","permission":"production.jobs:create+update+view","paginates":false},
+    {"name":"production_upgradeJobMethods","classification":"WRITE","schema":"c78b1a9836cb","response":"8726d1c16038","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_upsertAssemblyInstruction","classification":"WRITE","schema":"2238ee33a29b","response":"3797626bd17e","permission":"production.assemblies:create+update+view","paginates":false},
     {"name":"production_upsertAssemblyInstructionStep","classification":"WRITE","schema":"72044e69d05a","response":"3797626bd17e","permission":"production.assemblies:create+update+view","paginates":false},
     {"name":"production_upsertAssemblyInstructionStepMaterial","classification":"WRITE","schema":"8d5e30592baf","response":"3797626bd17e","permission":"production.assemblies:create+update+view","paginates":false},

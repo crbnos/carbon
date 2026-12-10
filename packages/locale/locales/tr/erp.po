@@ -952,6 +952,9 @@ msgstr "{completed} / {0} bitti"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# bileşen} other {# bileşen}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr ""
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# kıymet} other {# kıymetler}}"
 
@@ -1398,6 +1401,9 @@ msgstr "Partisi olmayan {quantity}"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} seri numarasız"
+
+msgid "{queued} job upgrades queued"
+msgstr ""
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "Sonraki faturalama döneminden itibaren"
 msgid "From the part's bill of materials"
 msgstr "Parçanın ürün ağacından"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr ""
+
 msgid "From:"
 msgstr "Başlangıç:"
 
@@ -17375,6 +17385,9 @@ msgstr "Açık Tut"
 msgid "Keep picking"
 msgstr "Toplamaya devam et"
 
+msgid "Keep the job's side of a conflict"
+msgstr ""
+
 msgid "Keep your numbers through plan updates?"
 msgstr "Plan güncellemelerinde numaralarınız korunsun mu?"
 
@@ -18218,6 +18231,9 @@ msgstr "Canlı yeniden yükleniyor"
 
 msgid "Load"
 msgstr "Yük"
+
+msgid "Load More"
+msgstr ""
 
 msgid "Load newer"
 msgstr "Daha yenisini yükle"
@@ -21077,6 +21093,9 @@ msgstr "Açık değişiklik istekleri yok"
 msgid "No open invoices"
 msgstr "Açık fatura yok"
 
+msgid "No open job was made from an older version"
+msgstr ""
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "Bu lokasyonda sonraki {horizon} gün içinde tamamlanması beklenen satış siparişleri için açık iş emri yok."
 
@@ -21558,6 +21577,9 @@ msgstr "Bu konumdaki bu işlemde başlatılmamış, toplu işe eklenmemiş opera
 msgid "No upcoming invoice."
 msgstr "Yaklaşan fatura yok."
 
+msgid "No upgrade base"
+msgstr ""
+
 msgid "No value"
 msgstr "Değer yok"
 
@@ -21757,6 +21779,9 @@ msgstr "Finanse edilmedi"
 
 msgid "Not job time"
 msgstr "İş süresi değil"
+
+msgid "Not made from a released version"
+msgstr ""
 
 msgid "Not mapped"
 msgstr "Eşlenmedi"
@@ -25722,6 +25747,9 @@ msgstr "Bitirmeye Hazır"
 msgid "ready to keep or revert"
 msgstr "tutmak veya geri almak için hazır"
 
+msgid "Ready, work recorded"
+msgstr ""
+
 msgid "Ready: due to pay"
 msgstr "Hazır: ödenmesi gereken"
 
@@ -27750,6 +27778,12 @@ msgstr "Roller ve Sorumluluklar"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "Yeni çalışanlar için varsayılan izinleri ayarlayan roller"
+
+msgid "Roll Out to Jobs"
+msgstr ""
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr ""
 
 msgid "Roll secret"
 msgstr "Sırrı Döndür"
@@ -32056,6 +32090,10 @@ msgstr "{0} aşamayı canlı yayına almak için, her biri bir kontrol noktasın
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "Bu adımın kullandığı {appName} hesabı kullanılamıyor — bağlantısı kesildi veya yeniden bağlanması gerekiyor."
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon'da kullanılan vurgu rengi."
 
@@ -32709,6 +32747,9 @@ msgstr "O listedeki stok kartlarının alınacak alanı yok."
 msgid "The items in that list have no reading as text."
 msgstr "Bu listedeki öğeler metin olarak okunamıyor."
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr ""
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "{0} sürümü teyit edildikten sonra İş emri değişti"
@@ -32748,6 +32789,9 @@ msgstr "İşin konumunun planlama kuyruğundaki konumu — Carbon'un son tarih v
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "İş emrinin devam eden işlerin bakiyesi şimdi bu varlığa aktarılır ve işi tamamlamak geri kalanını taşır. Yalnızca satış siparişi veya başka bir varlıkla bağlantılı olmayan açık işler listelenir."
+
+msgid "The jobs could not be read"
+msgstr ""
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Bu Kuralın uygulandığı Düzeltmenin türü — İskonto, ek ücret veya sabit Geçersiz kılma; her Satırda gerçek değişimi hesaplamak için Miktar Türüyle birleştirilir."
@@ -33558,6 +33602,9 @@ msgstr "Satın aldığınız, stokladığınız ve sattığınız ölçü biriml
 msgid "The units to deliver"
 msgstr "Teslim edilecek adetler"
 
+msgid "The upgrades were not queued"
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "Yükleme <0>{name}</0> {stopped}%'de durdu. Devam etmek için aynı dosyayı tekrar bırakın."
 
@@ -33579,11 +33626,17 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
 
+msgid "The version changes a {entity} the job removed"
+msgstr ""
+
 msgid "The version of the new document"
 msgstr "Yeni belgenin versiyonu"
 
 msgid "The version of the new procedure"
 msgstr "Yeni prosedürün versiyonu"
+
+msgid "The version removes a {entity} the job changed"
+msgstr ""
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "Bu belgenin sürüm damgası; yeni sürümler, öncekini silmeden değiştiren bir kopya oluşturur."
@@ -35635,6 +35688,16 @@ msgstr "Güncelleniyor…"
 
 msgid "Upgrade"
 msgstr "Yükselt"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr ""
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr ""
+
+msgid "Upgrade Selected"
+msgstr ""
 
 msgid "Upgrade to Business"
 msgstr "İşletmeye Yükselt"

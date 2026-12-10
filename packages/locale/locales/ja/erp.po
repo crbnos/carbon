@@ -952,6 +952,9 @@ msgstr "{completed}個が{0}個中完了"
 msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# コンポーネント} other {# コンポーネント}}"
 
+msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
+msgstr ""
+
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# 個の資産} other {# 個の資産}}"
 
@@ -1398,6 +1401,9 @@ msgstr "{quantity}（バッチなし）"
 
 msgid "{quantity} without a serial number"
 msgstr "{quantity} シリアル番号なし"
+
+msgid "{queued} job upgrades queued"
+msgstr ""
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -14824,6 +14830,10 @@ msgstr "次の請求期間から"
 msgid "From the part's bill of materials"
 msgstr "部品の部品表から"
 
+#. placeholder {0}: job.fromVersion
+msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
+msgstr ""
+
 msgid "From:"
 msgstr "開始："
 
@@ -17375,6 +17385,9 @@ msgstr "開いたままにする"
 msgid "Keep picking"
 msgstr "ピッキングを続ける"
 
+msgid "Keep the job's side of a conflict"
+msgstr ""
+
 msgid "Keep your numbers through plan updates?"
 msgstr "計画の更新後も自分の数値を維持しますか？"
 
@@ -18218,6 +18231,9 @@ msgstr "ライブリロード中"
 
 msgid "Load"
 msgstr "負荷"
+
+msgid "Load More"
+msgstr ""
 
 msgid "Load newer"
 msgstr "新しいものを読み込む"
@@ -21077,6 +21093,9 @@ msgstr "オープン変更要求がありません"
 msgid "No open invoices"
 msgstr "未処理の請求書がありません"
 
+msgid "No open job was made from an older version"
+msgstr ""
+
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "この拠点で、次の{horizon}日間に完了予定のオープン受注用製造指図はありません。"
 
@@ -21558,6 +21577,9 @@ msgstr "この拠点のこの工法で未開始で未バッチの工程があり
 msgid "No upcoming invoice."
 msgstr "今後の請求書はありません。"
 
+msgid "No upgrade base"
+msgstr ""
+
 msgid "No value"
 msgstr "値がありません"
 
@@ -21757,6 +21779,9 @@ msgstr "未資金化"
 
 msgid "Not job time"
 msgstr "ジョブの時間ではない"
+
+msgid "Not made from a released version"
+msgstr ""
 
 msgid "Not mapped"
 msgstr "未マッピング"
@@ -25722,6 +25747,9 @@ msgstr "完成準備完了"
 msgid "ready to keep or revert"
 msgstr "保持または復元の準備完了"
 
+msgid "Ready, work recorded"
+msgstr ""
+
 msgid "Ready: due to pay"
 msgstr "準備完了: 支払期日到来"
 
@@ -27750,6 +27778,12 @@ msgstr "役割と責任"
 
 msgid "Roles that set default permissions for new employees"
 msgstr "新しい従業員のデフォルト権限を設定するロール"
+
+msgid "Roll Out to Jobs"
+msgstr ""
+
+msgid "Roll Out Version {version} to Jobs"
+msgstr ""
 
 msgid "Roll secret"
 msgstr "シークレットをロール"
@@ -32056,6 +32090,10 @@ msgstr "{0}個のフェーズをリリースするまで進め、各フェーズ
 msgid "The {appName} account this step uses is not available — it was disconnected or needs to be reconnected."
 msgstr "このステップで使用する {appName} アカウントは利用不可能です — 切断されたか、再接続が必要です。"
 
+#. placeholder {0}: conflict.reason
+msgid "The {entity} cannot be upgraded ({0})"
+msgstr ""
+
 msgid "The accent color used across Carbon."
 msgstr "Carbon全体で使用するアクセントカラー。"
 
@@ -32709,6 +32747,9 @@ msgstr "そのリストの品目には取得するフィールドがありませ
 msgid "The items in that list have no reading as text."
 msgstr "そのリストの項目はテキストとして読み取れません。"
 
+msgid "The job and the version both changed the {entity}'s {field}"
+msgstr ""
+
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
 msgstr "バージョン {0} の確定後に製造指図が変更されました"
@@ -32748,6 +32789,9 @@ msgstr "このジョブのロケーション内のスケジュール順序での
 
 msgid "The job's work-in-progress balance moves to this asset now, and completing the job sweeps the rest. Only open jobs that are not linked to a sales order or another asset are listed."
 msgstr "製造指図の仕掛品残高がこの資産に移動され、製造指図の完了により残りが振替されます。受注またはその他の資産にリンクされていないオープンな製造指図のみがリストされます。"
+
+msgid "The jobs could not be read"
+msgstr ""
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "このルールが適用する調整の種類—値引、割増、または固定上書き。Amount Typeと組み合わせて、各明細の実際の差分を計算します。"
@@ -33558,6 +33602,9 @@ msgstr "購入、在庫、販売する単位"
 msgid "The units to deliver"
 msgstr "配送予定の個"
 
+msgid "The upgrades were not queued"
+msgstr ""
+
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0>のアップロードが{stopped}%で停止しました。同じファイルを再度ドロップして続行してください。"
 
@@ -33579,11 +33626,17 @@ msgstr "値がこのレコードのルールに違反しています。"
 msgid "The values break the rule \"{constraint}\"."
 msgstr "値がルール「{constraint}」に違反しています。"
 
+msgid "The version changes a {entity} the job removed"
+msgstr ""
+
 msgid "The version of the new document"
 msgstr "新しい文書のバージョン"
 
 msgid "The version of the new procedure"
 msgstr "新しい手順書のバージョン"
+
+msgid "The version removes a {entity} the job changed"
+msgstr ""
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "この文書のバージョンスタンプ。新しいバージョンは前のバージョンを削除せずに、それに取って代わるコピーを作成します。"
@@ -35635,6 +35688,16 @@ msgstr "更新中…"
 
 msgid "Upgrade"
 msgstr "アップグレード"
+
+#. placeholder {0}: job.readableId
+msgid "Upgrade {0}"
+msgstr ""
+
+msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
+msgstr ""
+
+msgid "Upgrade Selected"
+msgstr ""
 
 msgid "Upgrade to Business"
 msgstr "ビジネスプランにアップグレード"
