@@ -40,6 +40,7 @@ import { parseTypescript } from "../sources/syntax";
 import {
   applyMutant,
   identifiersIn,
+  judgedAgainst,
   matchesTemplate,
   mutantsOf,
   namePattern,
@@ -253,16 +254,24 @@ function main() {
     failed++;
   };
 
-  for (const testFile of changed) {
-    const source = after(testFile);
-    const added = new Set(
+  // Every test the change adds, by file; a new test is judged against the
+  // tests already there and the new ones that earned their place before it.
+  const addedByFile = new Map(
+    changed.map((testFile) => [
+      testFile,
       newTestNames(
         before(testFile).flatMap((text) =>
           testsOf(testFile, text).map((t) => t.name)
         ),
-        testsOf(testFile, source).map((t) => t.name)
+        testsOf(testFile, after(testFile)).map((t) => t.name)
       )
-    );
+    ])
+  );
+  const earned = new Set<string>();
+
+  for (const testFile of changed) {
+    const source = after(testFile);
+    const added = new Set(addedByFile.get(testFile));
     if (added.size === 0) continue;
     const pkg = packageOf(root, testFile);
     const imports = bindings(root, testFile, source);
@@ -321,9 +330,11 @@ function main() {
             [...baseline.keys()].map((id) => id.split(" :: ")[0] as string)
           )
         ];
-        const others = [...baseline]
-          .filter(([id, ok]) => ok && !mine(id))
-          .map(([id]) => id);
+        const others = judgedAgainst(
+          [...baseline].filter(([id, ok]) => ok && !mine(id)).map(([id]) => id),
+          addedByFile,
+          earned
+        );
         try {
           for (const name of order) {
             for (const mutant of mutantsOf(module, original, new Set([name]))) {
@@ -360,6 +371,7 @@ function main() {
           writeFileSync(join(root, module), original);
         }
       }
+      if (outcome === "earns") earned.add(`${testFile} :: ${test.name}`);
       if (!tried && outcome === "kills-nothing") continue; // nothing to mutate
       report(testFile, test.name, outcome);
     }

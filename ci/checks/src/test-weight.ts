@@ -9,8 +9,7 @@ import { type Node, parseTypescript, walk } from "./sources/syntax";
 // comparison, an emptied body, a dropped filter). A test that kills no mutant
 // the rest of the suite does not also kill is redundant, and one that kills no
 // mutant at all checks nothing in the code it imports. The CLI
-// (`scripts/test-weight.ts`) runs each mutant against the tests and hands the
-// result to `verdicts`.
+// (`scripts/test-weight.ts`) runs the mutants against the tests.
 
 /** One edit to a source file: replace `[start, end)` with `text`. */
 export type Mutant = { id: string; start: number; end: number; text: string };
@@ -32,6 +31,32 @@ const SWAPS: Record<string, string> = {
   "||": "&&",
   "??": "&&"
 };
+const COMPARISONS = new Set([
+  "===",
+  "!==",
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+  "in",
+  "instanceof"
+]);
+
+/** An expression that can only be true or false, read from its syntax alone. */
+function isBoolean(node: Node): boolean {
+  if (node.type === "ParenthesizedExpression")
+    return isBoolean(node.expression);
+  if (node.type === "BinaryExpression") return COMPARISONS.has(node.operator);
+  if (node.type === "UnaryExpression") return node.operator === "!";
+  if (node.type === "LogicalExpression")
+    return (
+      node.operator !== "??" && isBoolean(node.left) && isBoolean(node.right)
+    );
+  return false;
+}
+
 const DROPPABLE_CALLS = new Set([
   "filter",
   "sort",
@@ -135,6 +160,19 @@ export function mutantsOf(
     }
     if (node.type === "ReturnStatement" && node.argument) {
       add(node.argument.start, node.argument.end, "undefined as never");
+    }
+    // A predicate that always says yes, or always no: the mistake a test of
+    // only one answer misses.
+    const answer =
+      node.type === "ReturnStatement"
+        ? node.argument
+        : node.type === "ArrowFunctionExpression" &&
+            node.body?.type !== "BlockStatement"
+          ? node.body
+          : null;
+    if (answer && isBoolean(answer)) {
+      add(answer.start, answer.end, "true");
+      add(answer.start, answer.end, "false");
     }
     if (node.type === "UnaryExpression" && node.operator === "!") {
       add(node.start, node.end, slice(node.argument));
@@ -356,35 +394,23 @@ export function newTestNames(base: string[], head: string[]): string[] {
   return head.filter((name) => !before.has(name));
 }
 
-/** What the mutation run found, test by test: the mutants each test killed. */
-export type Kills = Map<string, Set<string>>;
-
-export type Verdict = {
-  test: string;
-  kills: number;
-  reason: "redundant" | "kills-nothing";
-};
-
 /**
- * The new tests that do not earn their place: each kills no mutant that some
- * other test does not also kill. A test that kills nothing at all is reported
- * as such. `tests` are full test ids as `kills` keys them.
+ * The passing tests a new test is judged against: every test that was already
+ * there, and the new tests (`added`, by file) that have earned their place.
+ * Judged so, the tests the check fails can all be deleted at once: what each
+ * catches stays caught by tests that stay.
  */
-export function verdicts(newTests: string[], kills: Kills): Verdict[] {
-  const out: Verdict[] = [];
-  for (const test of newTests) {
-    const own = kills.get(test) ?? new Set<string>();
-    if (own.size === 0) {
-      out.push({ test, kills: 0, reason: "kills-nothing" });
-      continue;
-    }
-    const unique = [...own].some((mutant) => {
-      for (const [other, set] of kills) {
-        if (other !== test && set.has(mutant)) return false;
-      }
-      return true;
-    });
-    if (!unique) out.push({ test, kills: own.size, reason: "redundant" });
-  }
-  return out;
+export function judgedAgainst(
+  passing: string[],
+  added: Map<string, string[]>,
+  earned: Set<string>
+): string[] {
+  return passing.filter((id) => {
+    const [file, ...rest] = id.split(" :: ");
+    const name = rest.join(" :: ");
+    const template = (added.get(file as string) ?? []).find((t) =>
+      matchesTemplate(t, name)
+    );
+    return template === undefined || earned.has(`${file} :: ${template}`);
+  });
 }

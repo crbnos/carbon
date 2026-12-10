@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMutant,
-  type Kills,
   matchesTemplate,
   mutantsOf,
   newTestNames,
@@ -14,7 +13,7 @@ import {
   identifiersIn,
   reachable,
   namePattern,
-  verdicts
+  judgedAgainst
 } from "./test-weight";
 
 const SOURCE = `export function isAdult(age: number) {
@@ -42,6 +41,26 @@ describe("mutantsOf", () => {
     );
     expect(texts.some((t) => t.includes("return names.join"))).toBe(true);
     expect(texts.some((t) => t.includes('.join("")'))).toBe(true);
+  });
+
+  it("makes a function that returns a comparison answer true, then false", () => {
+    const source = `export function isAdult(age: number) {
+  return (age >= 18 || !age) && age !== 99;
+}
+export const isEmpty = (s: string) => s.length === 0;
+export function join(names: string[]) {
+  return names.join(", ");
+}`;
+    const texts = mutantsOf("a.ts", source, null).map((m) =>
+      applyMutant(source, m)
+    );
+    expect(texts.some((t) => t.includes("return true;"))).toBe(true);
+    expect(texts.some((t) => t.includes("return false;"))).toBe(true);
+    expect(texts.some((t) => t.includes("=> true;"))).toBe(true);
+    expect(texts.some((t) => t.includes("=> false;"))).toBe(true);
+    expect(
+      texts.some((t) => /join\(names[^]*return (true|false);/.test(t))
+    ).toBe(false);
   });
 
   it("gives each mutant an id that names its edit", () => {
@@ -83,36 +102,33 @@ describe("newTestNames and matchesTemplate", () => {
   });
 });
 
-describe("verdicts", () => {
-  const kills: Kills = new Map([
-    ["old", new Set(["m1", "m2"])],
-    ["new-unique", new Set(["m2", "m3"])],
-    ["new-redundant", new Set(["m1"])],
-    ["new-nothing", new Set()]
+describe("judgedAgainst", () => {
+  const added = new Map([
+    ["a.test.ts", ["sum adds", "sum rejects %s"]],
+    ["b.test.ts", ["sum carries"]]
   ]);
+  const passing = [
+    "a.test.ts :: sum is zero for none",
+    "a.test.ts :: sum adds",
+    "a.test.ts :: sum rejects 1",
+    "a.test.ts :: sum rejects 2",
+    "b.test.ts :: sum carries"
+  ];
 
-  it("passes a new test that catches a mistake no other test does", () => {
-    expect(verdicts(["new-unique"], kills)).toEqual([]);
-  });
-
-  it("fails a new test whose every kill another test also makes", () => {
-    expect(verdicts(["new-redundant"], kills)).toEqual([
-      { test: "new-redundant", kills: 1, reason: "redundant" }
+  it("judges a new test against the tests that were already there", () => {
+    expect(judgedAgainst(passing, added, new Set())).toEqual([
+      "a.test.ts :: sum is zero for none"
     ]);
   });
 
-  it("fails a new test that kills nothing", () => {
-    expect(verdicts(["new-nothing"], kills)).toEqual([
-      { test: "new-nothing", kills: 0, reason: "kills-nothing" }
+  it("counts a new test, every case of it, once it has earned its place", () => {
+    expect(
+      judgedAgainst(passing, added, new Set(["a.test.ts :: sum rejects %s"]))
+    ).toEqual([
+      "a.test.ts :: sum is zero for none",
+      "a.test.ts :: sum rejects 1",
+      "a.test.ts :: sum rejects 2"
     ]);
-  });
-
-  it("fails two new tests that only duplicate each other", () => {
-    const twins: Kills = new Map([
-      ["a", new Set(["m1"])],
-      ["b", new Set(["m1"])]
-    ]);
-    expect(verdicts(["a", "b"], twins).map((v) => v.test)).toEqual(["a", "b"]);
   });
 });
 
