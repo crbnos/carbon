@@ -28,7 +28,7 @@ import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
 import { type AddRowTarget, AddRowPicker } from "./AddRowPicker";
 import { Inspector } from "./Inspector";
 import { INSPECTOR_ID, MethodTree, TreeSlice } from "./MethodTree";
-import { ReviewSheet } from "./ReviewSheet";
+import { type MethodApproval, ReviewSheet } from "./ReviewSheet";
 import { useSelection } from "./selection";
 import { ShopFloorPreview } from "./ShopFloorPreview";
 import {
@@ -60,7 +60,8 @@ export function Workspace({
   isDisabled,
   lockReason,
   actions,
-  panels = NO_PANELS
+  panels = NO_PANELS,
+  approval
 }: {
   /** The record's readable id. */
   title: string;
@@ -73,6 +74,8 @@ export function Workspace({
   actions?: ReactNode;
   /** What the root type adds under saved rows: a job's shop floor. */
   panels?: MethodEditorPanels;
+  /** When a rule covers the method, a save goes to an approver. */
+  approval?: MethodApproval;
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
@@ -203,7 +206,11 @@ export function Workspace({
         onClose={() => setAdding(null)}
         onAdded={added}
       />
-      <ReviewSheet open={reviewing} onOpenChange={setReviewing} />
+      <ReviewSheet
+        open={reviewing}
+        onOpenChange={setReviewing}
+        approval={approval}
+      />
       <ShopFloorPreview
         open={previewing && previewOperation !== null}
         onOpenChange={setPreviewing}

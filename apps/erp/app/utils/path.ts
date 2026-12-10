@@ -334,6 +334,8 @@ export const path = {
       methodChangeRequestsApprove: `${api}/methods/requests/approve`,
       methodDocument: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/document`),
+      methodVersions: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/versions`),
       methodDraft: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/draft`),
       methodRollout: (makeMethodId: string) =>

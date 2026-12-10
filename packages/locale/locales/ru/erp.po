@@ -7660,6 +7660,9 @@ msgstr "Выберите шаблон"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "Выберите номенклатуру"
 
@@ -19451,6 +19454,9 @@ msgstr "Продавец"
 msgid "Merge {0} lots"
 msgstr "Объединить {0} партий"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "Объединить выходные партии"
 
@@ -20664,6 +20670,9 @@ msgstr "Новое значение"
 
 msgid "New Version"
 msgstr "Новая версия"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "Новый трансфер склада"
@@ -27674,6 +27683,10 @@ msgstr "восстановление…"
 msgid "Restrict charging to members"
 msgstr "Ограничить начисление членам"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "Результат"
 
@@ -31537,6 +31550,9 @@ msgstr "Отправлено {0}"
 msgid "Submitted By"
 msgstr "Отправлено"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "Отправленное время отображается здесь до его утверждения или отклонения."
 
@@ -32814,6 +32830,9 @@ msgstr "Категория, к которой принадлежит этот п
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Изменение и его причина хранятся в истории таблицы учёта рабочего времени."
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "План счетов совместно используется всеми организациями в группе. Эти организации имеют документы или операции, которые будут перенесены на другой счет."
@@ -34153,6 +34172,9 @@ msgstr "Значения нарушают правило для этой зап�
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Значения нарушают правило «{constraint}»."
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "Версия меняет {entity}, который производственный заказ убрал"
@@ -36699,6 +36721,10 @@ msgstr "Версия {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

@@ -20,6 +20,7 @@ import {
   getStrictBackflushSettings
 } from "@carbon/database/strict-backflush";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
+import { canApproveMethodChanges } from "@carbon/ee/approvals.server";
 import {
   cancelPendingApprovals,
   decideApprovalRequest,
@@ -8473,5 +8474,56 @@ export const getMethodChangeRequest = defineServiceFn({
         ctx.auditUserId
       ));
     return { ...request, canApprove };
+  }
+});
+
+/**
+ * Get the approval a method's changes need
+ *
+ * @remarks
+ * `required` is true when an approval rule covers the method: a save becomes
+ * a change request. `canApprove` says the caller approves it, so their own
+ * save merges at once. `openCount` counts the requests waiting on an approver
+ * or their author. An item's method also lists its versions.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodApprovalState = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const companyId = ctx.company.id;
+    const refused = await refusalOf(
+      ctx,
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      root,
+      companyId
+    );
+    if (!covered || root.type === "quote") {
+      return { required: false, canApprove: false, openCount: 0, versions: [] };
+    }
+    const [canApprove, summary] = await Promise.all([
+      canApproveMethodChanges(
+        ctx.asSystem.supabase,
+        companyId,
+        covered.scope.itemId,
+        ctx.auditUserId
+      ),
+      service.getMethodRequestSummary(
+        ctx.asSystem.pg,
+        { type: root.type, id: root.id },
+        covered.scope.itemId,
+        companyId
+      )
+    ]);
+    return { required: true, canApprove, ...summary };
   }
 });

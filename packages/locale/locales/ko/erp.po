@@ -7660,6 +7660,9 @@ msgstr "템플릿 선택"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "품목 선택"
 
@@ -19451,6 +19454,9 @@ msgstr "가맹점"
 msgid "Merge {0} lots"
 msgstr "{0} 로트 병합"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "생산 로트 병합"
 
@@ -20664,6 +20670,9 @@ msgstr "새 값"
 
 msgid "New Version"
 msgstr "새 버전"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "새 창고 이동"
@@ -27674,6 +27683,10 @@ msgstr "복원 중…"
 msgid "Restrict charging to members"
 msgstr "구성원에게만 청구 제한"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "결과"
 
@@ -31537,6 +31550,9 @@ msgstr "{0}에 제출됨"
 msgid "Submitted By"
 msgstr "제출자"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "제출된 시간은 승인되거나 거부될 때까지 여기에 표시됩니다."
 
@@ -32814,6 +32830,9 @@ msgstr "이 공급업체가 속하는 카테고리(원자재, 서비스, 위탁�
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "변경 사항과 그 이유는 타임시트의 이력에 보관됩니다."
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "계정과목표는 그룹의 모든 회사에서 공유됩니다. 이러한 회사들은 다른 계정으로 이동되는 문서 또는 전표를 가지고 있습니다."
@@ -34153,6 +34172,9 @@ msgstr "값이 이 기록의 규칙을 위반합니다."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "값이 규칙 «{constraint}»를 위반합니다."
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "이 버전은 작업 지시가 제거한 {entity}을(를) 변경합니다"
@@ -36699,6 +36721,10 @@ msgstr "버전 {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

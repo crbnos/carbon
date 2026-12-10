@@ -7660,6 +7660,9 @@ msgstr "选择模板"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "选择物料"
 
@@ -19451,6 +19454,9 @@ msgstr "商家"
 msgid "Merge {0} lots"
 msgstr "合并{0}批次"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "合并输出批次"
 
@@ -20664,6 +20670,9 @@ msgstr "新值"
 
 msgid "New Version"
 msgstr "新版本"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "新仓库转移"
@@ -27674,6 +27683,10 @@ msgstr "恢复中…"
 msgid "Restrict charging to members"
 msgstr "限制成员计费"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "结果"
 
@@ -31537,6 +31550,9 @@ msgstr "已提交 {0}"
 msgid "Submitted By"
 msgstr "提交者"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "提交的时间显示在此处，直到批准或拒绝。"
 
@@ -32814,6 +32830,9 @@ msgstr "此供应商所属的类别（原材料、服务、合同制造商）；
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "更改及其原因保存在时间表的历史记录中。"
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "会计科目表由集团中的每个公司共享。这些公司的文档或凭证会转移到另一个账户。"
@@ -34153,6 +34172,9 @@ msgstr "这些值违反了此记录上的规则。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则 \"{constraint}\"。"
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "该版本会更改工单已移除的{entity}"
@@ -36699,6 +36721,10 @@ msgstr "版本 {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

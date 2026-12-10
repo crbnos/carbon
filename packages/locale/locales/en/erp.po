@@ -7660,6 +7660,9 @@ msgstr "Choose a template"
 msgid "Choose a value for each conflict, then continue."
 msgstr "Choose a value for each conflict, then continue."
 
+msgid "Choose a version"
+msgstr "Choose a version"
+
 msgid "Choose an item"
 msgstr "Choose an item"
 
@@ -19451,6 +19454,9 @@ msgstr "Merchant"
 msgid "Merge {0} lots"
 msgstr "Merge {0} lots"
 
+msgid "Merge into"
+msgstr "Merge into"
+
 msgid "Merge output lots"
 msgstr "Merge output lots"
 
@@ -20664,6 +20670,9 @@ msgstr "New Value"
 
 msgid "New Version"
 msgstr "New Version"
+
+msgid "New version {next}"
+msgstr "New version {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "New Warehouse Transfer"
@@ -27674,6 +27683,10 @@ msgstr "restoring…"
 msgid "Restrict charging to members"
 msgstr "Restrict charging to members"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr "Resubmit {0}"
+
 msgid "Result"
 msgstr "Result"
 
@@ -31537,6 +31550,9 @@ msgstr "Submitted {0}"
 msgid "Submitted By"
 msgstr "Submitted By"
 
+msgid "Submitted for approval"
+msgstr "Submitted for approval"
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "Submitted time shows here until it is approved or rejected."
 
@@ -32814,6 +32830,9 @@ msgstr "The category this supplier belongs to (raw-material, services, contract-
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "The change and its reason are kept in the timesheet's history."
+
+msgid "The change was not sent"
+msgstr "The change was not sent"
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
@@ -34153,6 +34172,9 @@ msgstr "The values break a rule on this record."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "The values break the rule \"{constraint}\"."
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr "The version changed under your change. It is a request now, returned to you with the conflicts."
 
 msgid "The version changes a {entity} the job removed"
 msgstr "The version changes a {entity} the job removed"
@@ -36700,6 +36722,10 @@ msgstr "Version {0}"
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
 msgstr "Version {0} · {1}"
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
+msgstr "Version {0} · Draft"
 
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."

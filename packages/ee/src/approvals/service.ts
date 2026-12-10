@@ -203,7 +203,7 @@ export async function approveRequest(
   }
 
   try {
-    const result = await db.transaction().execute(async (trx) => {
+    const result = await withTransaction(db, async (trx) => {
       // 1. Update approval request to "Approved"
       const updatedApproval = await trx
         .updateTable("approvalRequest")
@@ -495,15 +495,30 @@ async function canApproveMethodChangeRequest(
     return false;
   }
 
-  const rule = await getMethodChangeRule(
+  return canApproveMethodChanges(
     client,
     approvalRequest.companyId,
-    request.data.itemId
+    request.data.itemId,
+    userId
   );
+}
+
+/**
+ * Whether the user approves method changes to an item: they are on the rule
+ * that covers it. No amount tiers, and an author on the rule may approve
+ * their own change.
+ */
+export async function canApproveMethodChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string,
+  userId: string
+): Promise<boolean> {
+  const rule = await getMethodChangeRule(client, companyId, itemId);
   if (rule.error) {
-    logger.error("canApproveMethodChangeRequest: rule read failed", {
-      companyId: approvalRequest.companyId,
-      itemId: request.data.itemId,
+    logger.error("canApproveMethodChanges: rule read failed", {
+      companyId,
+      itemId,
       error: rule.error
     });
     return false;
@@ -512,11 +527,9 @@ async function canApproveMethodChangeRequest(
     return false;
   }
 
-  // No amount tiers, and no requestedBy comparison: an author on the rule
-  // may approve their own change.
   const userGroups = await client.rpc("groups_for_user", { uid: userId });
   if (userGroups.error) {
-    logger.error("canApproveMethodChangeRequest: groups_for_user failed", {
+    logger.error("canApproveMethodChanges: groups_for_user failed", {
       userId,
       error: userGroups.error
     });

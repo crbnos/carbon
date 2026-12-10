@@ -17,7 +17,7 @@
 - [ ] Task 8: Integration tests
 - [x] Task 9: API routes and path helpers
 - [x] Task 10: Settings: the method change rule card and the Item field
-- [ ] Task 11: Method editor: approval state, Submit for approval, target picker
+- [x] Task 11: Method editor: approval state, Submit for approval, target picker
 - [ ] Task 12: The Requests sheet and the request review
 - [ ] Task 13: The author's returned request
 - [ ] Task 14: History: approved by, self-approved

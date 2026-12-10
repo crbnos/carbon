@@ -7660,6 +7660,9 @@ msgstr "テンプレートを選択"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "品目を選択"
 
@@ -19451,6 +19454,9 @@ msgstr "マーチャント"
 msgid "Merge {0} lots"
 msgstr "{0}のロットを統合"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "出力ロットをマージ"
 
@@ -20664,6 +20670,9 @@ msgstr "新しい値"
 
 msgid "New Version"
 msgstr "新しいバージョン"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "新しい倉庫移動"
@@ -27674,6 +27683,10 @@ msgstr "復元中…"
 msgid "Restrict charging to members"
 msgstr "請求を会員に制限する"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "結果"
 
@@ -31537,6 +31550,9 @@ msgstr "提出済み {0}"
 msgid "Submitted By"
 msgstr "提出者"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "送信された時間は、承認または却下されるまでここに表示されます。"
 
@@ -32814,6 +32830,9 @@ msgstr "この仕入先が属するカテゴリ（原材料、サービス、請
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "勘定科目表はグループ内のすべての会社で共有されています。これらの会社には別のアカウントに移動するドキュメントまたは仕訳があります。"
@@ -34153,6 +34172,9 @@ msgstr "値がこのレコードのルールに違反しています。"
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "値がルール「{constraint}」に違反しています。"
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "バージョンは、製造指図で削除された{entity}を変更します"
@@ -36699,6 +36721,10 @@ msgstr "バージョン {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

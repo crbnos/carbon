@@ -7660,6 +7660,9 @@ msgstr "Bir şablon seç"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "Bir stok kartı seç"
 
@@ -19451,6 +19454,9 @@ msgstr "Satıcı"
 msgid "Merge {0} lots"
 msgstr "{0} lot birleştir"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "Çıkış lotlarını birleştir"
 
@@ -20664,6 +20670,9 @@ msgstr "Yeni Değer"
 
 msgid "New Version"
 msgstr "Yeni Sürüm"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "Yeni Depo Transferi"
@@ -27674,6 +27683,10 @@ msgstr "geri yükleniyor…"
 msgid "Restrict charging to members"
 msgstr "Ücretlendirmeyi üyelere kısıtla"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "Sonuç"
 
@@ -31537,6 +31550,9 @@ msgstr "Gönderildi {0}"
 msgid "Submitted By"
 msgstr "Gönderen"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "Sunulan zaman kaydı, onaylanana veya reddedilene kadar burada gösterilir."
 
@@ -32814,6 +32830,9 @@ msgstr "Bu tedarikçinin ait olduğu kategori (hammadde, hizmetler, sözleşmeli
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Değişiklik ve nedeni zaman tablosunun geçmişinde tutulur."
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "Hesap planı gruptaki her şirket tarafından paylaşılır. Bu şirketlerin başka bir hesaba taşınan belgeleri veya muhasebe fişleri vardır."
@@ -34153,6 +34172,9 @@ msgstr "Değerler bu kayıt üzerinde bir kuralı ihlal ediyor."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Değerler \"{constraint}\" kuralını ihlal ediyor."
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "Sürüm, iş emrinin kaldırdığı bir {entity} öğesini değiştirir"
@@ -36699,6 +36721,10 @@ msgstr "Sürüm {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

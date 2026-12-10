@@ -7660,6 +7660,9 @@ msgstr "एक टेम्पलेट चुनें"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "एक आइटम चुनें"
 
@@ -19451,6 +19454,9 @@ msgstr "व्यापारी"
 msgid "Merge {0} lots"
 msgstr "{0} लॉट मर्ज करें"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "आउटपुट लॉट्स को मर्ज करें"
 
@@ -20664,6 +20670,9 @@ msgstr "नया मान"
 
 msgid "New Version"
 msgstr "नया संस्करण"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "नया गोदाम स्थानांतरण"
@@ -27674,6 +27683,10 @@ msgstr "पुनर्स्थापित किया जा रहा ह�
 msgid "Restrict charging to members"
 msgstr "सदस्यों के लिए प्रभार को प्रतिबंधित करें"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "परिणाम"
 
@@ -31537,6 +31550,9 @@ msgstr "सबमिट किया गया {0}"
 msgid "Submitted By"
 msgstr "द्वारा प्रस्तुत"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "प्रस्तुत समय यहाँ दिखाई देता है जब तक इसे अनुमोदित या अस्वीकृत नहीं किया जाता है।"
 
@@ -32814,6 +32830,9 @@ msgstr "वह श्रेणी जिससे यह आपूर्ति�
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "यह खातों का चार्ट समूह में सभी कंपनियों द्वारा साझा किया जाता है। इन कंपनियों के दस्तावेज़ या जर्नल हैं जो किसी अन्य खाते में स्थानांतरित होते हैं।"
@@ -34153,6 +34172,9 @@ msgstr "मान इस रिकॉर्ड पर एक नियम को
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "मान नियम \"{constraint}\" को तोड़ते हैं।"
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "यह संस्करण एक {entity} को बदलता है, जिसे जॉब ने हटाया था"
@@ -36699,6 +36721,10 @@ msgstr "संस्करण {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

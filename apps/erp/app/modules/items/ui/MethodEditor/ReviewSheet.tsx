@@ -62,6 +62,12 @@ import {
 } from "./state/hooks";
 import { rowKey } from "./state/model";
 import { fetchHead } from "./state/reload";
+import {
+  type MethodVersion,
+  NEW_VERSION,
+  nextVersion,
+  TargetVersionPicker
+} from "./TargetVersionPicker";
 
 /**
  * The one place the editor's changes are saved: the server's dry run of them,
@@ -70,21 +76,31 @@ import { fetchHead } from "./state/reload";
  */
 export function ReviewSheet({
   open,
-  onOpenChange
+  onOpenChange,
+  approval
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** When a rule covers the method: changes go to an approver. */
+  approval?: MethodApproval;
 }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent size="full">
-        <ReviewBody onClose={() => onOpenChange(false)} />
+        <ReviewBody approval={approval} onClose={() => onOpenChange(false)} />
       </DrawerContent>
     </Drawer>
   );
 }
 
 type ErrorBody = { error?: { message?: string } } | null;
+
+const NO_APPROVAL: MethodApproval = {
+  required: false,
+  canApprove: false,
+  openCount: 0,
+  versions: []
+};
 
 const messageOf = (body: unknown) => (body as ErrorBody)?.error?.message;
 
@@ -200,6 +216,122 @@ function useMethodCommit({
   });
 }
 
+/** What the route knows about the approval a method's changes need. */
+export type MethodApproval = {
+  /** A rule covers the method: a save becomes a change request. */
+  required: boolean;
+  /** The user approves this method's changes; their own save merges at once. */
+  canApprove: boolean;
+  /** Requests waiting on an approver or their author. */
+  openCount: number;
+  /** The item's versions, for an approver to pick where a change merges. */
+  versions: MethodVersion[];
+  /** The returned request the author is editing (`?edit=`). */
+  resubmit?: { requestId: string; readableId: string };
+};
+
+type SubmitResult = {
+  approval:
+    | { outcome: "approved" | "partial"; revision: number }
+    | { outcome: "conflict"; conflicts: unknown[] }
+    | null;
+} | null;
+
+/**
+ * Sends the changes to an approver: a new request, the author's resubmit of
+ * a returned one, or an approver's own change that merges at once into
+ * `target` (a Draft version, or a new one made first). The editor's changes
+ * then leave the draft: they live on the request.
+ */
+function useMethodRequest({
+  approval,
+  onSaved
+}: {
+  approval: MethodApproval;
+  onSaved: () => void;
+}) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const { revalidate } = useRevalidator();
+  return useMutation({
+    mutationFn: async ({
+      message,
+      target
+    }: {
+      message: string;
+      target: string;
+    }): Promise<"submitted" | "saved" | "returned"> => {
+      await store.getState().hold();
+      const { root } = store.getState();
+      const { baseRevision, changes, baseValues } = store
+        .getState()
+        .changeset();
+      const post = async (url: string, body: unknown) => {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const json: unknown = await response.json().catch(() => null);
+        if (!response.ok)
+          throw new Error(messageOf(json) ?? t`The change was not sent`);
+        return json;
+      };
+
+      let outcome: "submitted" | "saved" | "returned" = "submitted";
+      if (approval.resubmit) {
+        await post(
+          path.to.api.methodChangeRequestAction(
+            approval.resubmit.requestId,
+            "resubmit"
+          ),
+          { baseRevision, changes, baseValues, message }
+        );
+      } else {
+        let targetMakeMethodId: string | undefined;
+        if (approval.canApprove && root.type === "make") {
+          targetMakeMethodId = target;
+          if (target === NEW_VERSION) {
+            const made = (await post(path.to.api.methodVersions(root.id), {
+              version: nextVersion(approval.versions)
+            })) as { id: string };
+            targetMakeMethodId = made.id;
+          }
+        }
+        const result = (await post(
+          path.to.api.methodChangeRequests(root.type, root.id),
+          {
+            baseRevision,
+            changes,
+            baseValues,
+            message,
+            approve: approval.canApprove ? { targetMakeMethodId } : undefined
+          }
+        )) as SubmitResult;
+        if (result?.approval?.outcome === "conflict") outcome = "returned";
+        else if (result?.approval) outcome = "saved";
+      }
+
+      // The changes are on the request now: never send them again as a draft.
+      const head = await fetchHead(root);
+      if (head) store.getState().committed(head);
+      else store.getState().discard();
+      return outcome;
+    },
+    onSuccess: (outcome) => {
+      if (outcome === "saved") toast.success(t`Method saved`);
+      else if (outcome === "returned")
+        toast.warning(
+          t`The version changed under your change. It is a request now, returned to you with the conflicts.`
+        );
+      else toast.success(t`Submitted for approval`);
+      void revalidate();
+      onSaved();
+    },
+    onError: () => void store.getState().flush()
+  });
+}
+
 /** Text for a review value: names, numbers with units, Yes or No. */
 /** Formats one review value (names, numbers with their unit, Yes/No) for the review and the history. */
 export function useValueText() {
@@ -229,7 +361,13 @@ export function useValueText() {
   };
 }
 
-function ReviewBody({ onClose }: { onClose: () => void }) {
+function ReviewBody({
+  approval,
+  onClose
+}: {
+  approval?: MethodApproval;
+  onClose: () => void;
+}) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
   const root = useMethodEditor((s) => s.root);
@@ -246,6 +384,23 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
     onRejected: () => void preview.refetch(),
     onSaved: onClose
   });
+  const request = useMethodRequest({
+    approval: approval ?? NO_APPROVAL,
+    onSaved: onClose
+  });
+  const viaRequest = approval?.required === true;
+  const picksTarget =
+    viaRequest &&
+    approval.canApprove &&
+    !approval.resubmit &&
+    root.type === "make";
+  // The version being edited, when it is a Draft; else a new version.
+  const [target, setTarget] = useState(() =>
+    approval?.versions.some((v) => v.id === root.id && v.status === "Draft")
+      ? root.id
+      : NEW_VERSION
+  );
+  const sending = viaRequest ? request : commit;
   const rebase = useMutation({
     mutationFn: async () => {
       const head = await fetchHead(root);
@@ -364,7 +519,9 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
             // The commit posts JSON with its idempotency key, not this form.
             event.preventDefault();
             try {
-              await commit.mutateAsync(values.message);
+              if (viaRequest)
+                await request.mutateAsync({ message: values.message, target });
+              else await commit.mutateAsync(values.message);
             } catch {
               // Shown below from `commit.error`; the changes stay in the draft.
             }
@@ -375,9 +532,9 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
             label={t`What changed and why`}
             placeholder={t`For example: inspect edges before welding`}
           />
-          {commit.error && (
+          {sending.error && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {commit.error.message}
+              {sending.error.message}
             </p>
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
@@ -399,10 +556,25 @@ function ReviewBody({ onClose }: { onClose: () => void }) {
             <Button variant="secondary" type="button" onClick={onClose}>
               <Trans>Keep editing</Trans>
             </Button>
+            {picksTarget && approval && (
+              <TargetVersionPicker
+                versions={approval.versions}
+                value={target}
+                onChange={setTarget}
+              />
+            )}
             <Submit isDisabled={blocked || count === 0}>
-              <Trans>
-                Save <Plural value={count} one="# change" other="# changes" />
-              </Trans>
+              {viaRequest && approval && !approval.canApprove ? (
+                approval.resubmit ? (
+                  <Trans>Resubmit {approval.resubmit.readableId}</Trans>
+                ) : (
+                  <Trans>Submit for approval</Trans>
+                )
+              ) : (
+                <Trans>
+                  Save <Plural value={count} one="# change" other="# changes" />
+                </Trans>
+              )}
             </Submit>
           </div>
         </ValidatedForm>

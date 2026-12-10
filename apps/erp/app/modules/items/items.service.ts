@@ -15478,3 +15478,48 @@ export async function methodStepCopy(
   ];
   return { data: { name, changes }, error: null };
 }
+
+/**
+ * What the method editor shows of a method's requests: how many wait, and for
+ * an item's method its versions, where an approver merges. Two reads in
+ * parallel, each on an index.
+ */
+export async function getMethodRequestSummary(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  itemId: string,
+  companyId: string
+): Promise<{
+  openCount: number;
+  versions: { id: string; version: number; status: string }[];
+}> {
+  let open = db
+    .selectFrom("methodChangeRequest")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("companyId", "=", companyId)
+    .where("status", "in", [...methodChangeRequestStatus.sets.authorOwns]);
+  open =
+    root.type === "make"
+      ? open.where("itemId", "=", itemId).where("jobMakeMethodId", "is", null)
+      : open.where("jobMakeMethodId", "=", root.id);
+  const [count, versions] = await Promise.all([
+    open.executeTakeFirstOrThrow(),
+    root.type === "make"
+      ? db
+          .selectFrom("makeMethod")
+          .select(["id", "version", "status"])
+          .where("itemId", "=", itemId)
+          .where("companyId", "=", companyId)
+          .orderBy("version", "asc")
+          .execute()
+      : Promise.resolve([])
+  ]);
+  return {
+    openCount: Number(count.count),
+    versions: versions.map((v) => ({
+      id: v.id,
+      version: Number(v.version),
+      status: v.status
+    }))
+  };
+}

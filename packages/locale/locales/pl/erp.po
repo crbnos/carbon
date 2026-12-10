@@ -7660,6 +7660,9 @@ msgstr "Wybierz szablon"
 msgid "Choose a value for each conflict, then continue."
 msgstr ""
 
+msgid "Choose a version"
+msgstr ""
+
 msgid "Choose an item"
 msgstr "Wybierz artykuł"
 
@@ -19451,6 +19454,9 @@ msgstr "Handlowiec"
 msgid "Merge {0} lots"
 msgstr "Połącz {0} partie"
 
+msgid "Merge into"
+msgstr ""
+
 msgid "Merge output lots"
 msgstr "Połącz partie wyjściowe"
 
@@ -20664,6 +20670,9 @@ msgstr "Nowa wartość"
 
 msgid "New Version"
 msgstr "Nowa wersja"
+
+msgid "New version {next}"
+msgstr ""
 
 msgid "New Warehouse Transfer"
 msgstr "Nowy Transfer Magazynowy"
@@ -27674,6 +27683,10 @@ msgstr "przywracanie…"
 msgid "Restrict charging to members"
 msgstr "Ogranicz obciążanie do członków"
 
+#. placeholder {0}: approval.resubmit.readableId
+msgid "Resubmit {0}"
+msgstr ""
+
 msgid "Result"
 msgstr "Wynik"
 
@@ -31537,6 +31550,9 @@ msgstr "Przesłane {0}"
 msgid "Submitted By"
 msgstr "Przesłane przez"
 
+msgid "Submitted for approval"
+msgstr ""
+
 msgid "Submitted time shows here until it is approved or rejected."
 msgstr "Przesłany czas pojawia się tutaj do czasu zatwierdzenia lub odrzucenia."
 
@@ -32814,6 +32830,9 @@ msgstr "Kategoria, do której należy ten dostawca (surowiec, usługi, producent
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Zmiana i jej przyczyna są przechowywane w historii arkusza czasu."
+
+msgid "The change was not sent"
+msgstr ""
 
 msgid "The chart is shared by every company in the group. These companies have documents or journals that move to another account."
 msgstr "Plan kont jest wspólny dla wszystkich firm w grupie. Te firmy mają dokumenty lub dowody księgowe przeniesione na inne konto."
@@ -34153,6 +34172,9 @@ msgstr "Wartości naruszają regułę dla tego rekordu."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Wartości naruszają regułę „{constraint}\"."
+
+msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
+msgstr ""
 
 msgid "The version changes a {entity} the job removed"
 msgstr "Ta wersja zmienia {entity}, które zlecenie produkcyjne usunęło"
@@ -36699,6 +36721,10 @@ msgstr "Wersja {0}"
 #. placeholder {0}: head.version
 #. placeholder {1}: head.status
 msgid "Version {0} · {1}"
+msgstr ""
+
+#. placeholder {0}: v.version
+msgid "Version {0} · Draft"
 msgstr ""
 
 #. placeholder {0}: published.versionNumber

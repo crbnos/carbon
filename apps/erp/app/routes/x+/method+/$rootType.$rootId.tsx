@@ -62,21 +62,35 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const root = parsed.data;
 
   // The operations gate by the root: the item's page, the quote's or the job's.
-  const { api, client, companyId } = await authorize(request);
-  const [document, draft, jobLive] = await Promise.all([
+  const { api, client, companyId, userId } = await authorize(request);
+  // `?edit=` reopens the author's returned request in the editor.
+  const editId = new URL(request.url).searchParams.get("edit");
+  const [document, draft, jobLive, approval, editing] = await Promise.all([
     api.items.getMethodDocument({ root }),
     api.items.getMethodDraft({ root }),
     root.type === "job"
       ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
-      : null
+      : null,
+    api.items.getMethodApprovalState({ root }),
+    editId ? api.items.getMethodChangeRequest({ requestId: editId }) : null
   ]);
-  if (document.error || draft.error || jobLive?.error) {
+  if (
+    document.error ||
+    draft.error ||
+    jobLive?.error ||
+    approval.error ||
+    editing?.error
+  ) {
     throw redirect(
       path.to.authenticatedRoot,
       await flash(
         request,
         error(
-          document.error ?? draft.error ?? jobLive?.error,
+          document.error ??
+            draft.error ??
+            jobLive?.error ??
+            approval.error ??
+            editing?.error,
           "Failed to load method"
         )
       )
@@ -85,7 +99,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Hints only: a commit refuses a released method or one a change notice owns.
   let lockReason: "released" | "changeNotice" | null = null;
-  if (root.type === "make") {
+  // An approved request merges into a Draft version, so an Active one stays open to proposals.
+  if (root.type === "make" && !approval.data.required) {
     const [revisionLock, makeMethod] = await Promise.all([
       getRevisionLock(client, { itemId: document.data.root.itemId, companyId }),
       api.items.getMakeMethodById({ makeMethodId: root.id })
@@ -95,10 +110,34 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     else if (makeMethod.data?.changeOrderId) lockReason = "changeNotice";
   }
 
+  const returned =
+    editing?.data &&
+    editing.data.status === "Returned" &&
+    editing.data.createdBy === userId
+      ? editing.data
+      : null;
+  const requestChanges = returned?.changes as
+    | { changes: never[]; baseValues: Record<string, unknown> }
+    | undefined;
+
   return {
     root,
     document: document.data,
-    draft: draft.data.draft,
+    draft:
+      returned && requestChanges
+        ? {
+            baseRevision: returned.baseRevision,
+            changes: requestChanges.changes,
+            baseValues: requestChanges.baseValues,
+            updatedAt: returned.submittedAt
+          }
+        : draft.data.draft,
+    approval: {
+      ...approval.data,
+      resubmit: returned
+        ? { requestId: returned.id, readableId: returned.readableId }
+        : undefined
+    },
     lockReason,
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
     jobLive: jobLive?.data ?? null
@@ -107,7 +146,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export default function MethodRoute() {
   const { t } = useLingui();
-  const { root, document, draft, lockReason, jobLive } =
+  const { root, document, draft, lockReason, jobLive, approval } =
     useLoaderData<typeof loader>();
   const permissions = usePermissions();
   const head = document.root;
@@ -121,8 +160,11 @@ export default function MethodRoute() {
   const lockedStatus =
     root.type === "job"
       ? jobStatus.is("locked", head.status as never)
-      : head.status !== "Draft";
-  const reason = !permissions.has({ [page]: "Edit" })
+      : head.status !== "Draft" && !approval.required;
+  // With a rule, a change is a proposal: viewing the method is enough to make one.
+  const reason = !permissions.has({
+    [page]: approval.required ? "View" : "Edit"
+  })
     ? t`You can view this method but not change it.`
     : lockReason === "released"
       ? t`This revision is released to production. Make a new revision to change it.`
@@ -134,7 +176,7 @@ export default function MethodRoute() {
 
   const workspace = (
     <MethodEditorStoreProvider
-      key={`${root.type}:${root.id}`}
+      key={`${root.type}:${root.id}:${approval.resubmit?.requestId ?? ""}`}
       root={root}
       head={methodDocumentFromJson(document)}
       draft={draft}
@@ -155,6 +197,7 @@ export default function MethodRoute() {
         panels={jobLive ? jobMethodPanels : undefined}
         isDisabled={reason !== null}
         lockReason={reason ?? undefined}
+        approval={approval.required ? approval : undefined}
         actions={
           <>
             <HistoryButton />
