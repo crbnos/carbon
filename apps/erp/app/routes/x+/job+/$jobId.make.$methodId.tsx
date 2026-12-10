@@ -6,23 +6,23 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { jobStatus } from "@carbon/database/lifecycle";
 import type { JSONContent } from "@carbon/react";
 import { Spinner, useMount, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { usePanels } from "~/components/Layout";
-import { usePermissions, useRouteData } from "~/hooks";
+import { usePermissions } from "~/hooks";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
 import {
   getJobCorrections,
   getPartDocuments
 } from "~/modules/production/production.service";
-import type { Job } from "~/modules/production/types";
 import {
-  JobBillOfMaterial,
-  JobBillOfProcess,
   JobDocuments,
   JobEstimatesVsActuals
 } from "~/modules/production/ui/Jobs";
@@ -49,15 +49,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     jobId
   });
 
-  const [job, makeMethod, materials, operations, tags, corrections] =
-    await Promise.all([
-      api.production.getJob({ id: jobId }),
-      api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
-      api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
-      api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
-      api.shared.getTagsList({ table: "operation" }),
-      getJobCorrections(client, methodId, companyId)
-    ]);
+  const root = { type: "job" as const, id: methodId };
+  const [
+    job,
+    makeMethod,
+    materials,
+    operations,
+    corrections,
+    methodDocument,
+    methodDraft
+  ] = await Promise.all([
+    api.production.getJob({ id: jobId }),
+    api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
+    api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
+    api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
+    getJobCorrections(client, methodId, companyId),
+    api.items.getMethodDocument({ root }),
+    api.items.getMethodDraft({ root })
+  ]);
 
   if (job.error) {
     throw redirect(
@@ -72,6 +81,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       await flash(
         request,
         error(makeMethod.error, "Failed to load job make method")
+      )
+    );
+  }
+
+  if (methodDocument.error || methodDraft.error) {
+    throw redirect(
+      path.to.job(jobId),
+      await flash(
+        request,
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
       )
     );
   }
@@ -118,6 +140,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       })) ?? [],
     makeMethod: makeMethod.data,
     corrections: corrections.data ?? [],
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft,
     productionData: api.production
       .getProductionDataByOperations({
         jobOperationIds: operations?.data?.map((o) => o.id)
@@ -126,17 +150,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     files: getPartDocuments(client, companyId, makeMethod.data),
     model: api.shared
       .getModelByItemId({ itemId: makeMethod.data.itemId! })
-      .then(dataOrThrow),
-    tags: tags.data ?? []
+      .then(dataOrThrow)
   };
 }
 
 export default function JobMakeMethodRoute() {
+  const { t } = useLingui();
   const permissions = usePermissions();
   const { methodId, jobId } = useParams();
   if (!methodId) throw new Error("Could not find methodId");
   if (!jobId) throw new Error("Could not find jobId");
-  const routeData = useRouteData<{ job: Job }>(path.to.job(jobId));
   const loaderData = useLoaderData<typeof loader>();
   const {
     job,
@@ -144,7 +167,6 @@ export default function JobMakeMethodRoute() {
     materials,
     operations,
     productionData,
-    tags,
     files,
     corrections
   } = loaderData;
@@ -162,25 +184,18 @@ export default function JobMakeMethodRoute() {
       <VStack spacing={4} className="p-4">
         <JobMakeMethodTools makeMethod={makeMethod} />
 
-        <JobBillOfProcess
-          key={`bop:${methodId}`}
-          jobMakeMethodId={methodId}
-          materials={materials}
-          // @ts-expect-error
-          operations={operations}
-          locationId={routeData?.job?.locationId ?? ""}
-          tags={tags}
-          itemId={makeMethod.itemId}
-          salesOrderLineId={job.salesOrderLineId ?? ""}
-          customerId={job.customerId ?? ""}
-        />
-        <JobBillOfMaterial
-          key={`bom:${methodId}`}
-          jobMakeMethodId={methodId}
-          // @ts-expect-error TS2322 - TODO: fix type
-          materials={materials}
-          // @ts-expect-error
-          operations={operations}
+        <MethodEditor
+          root={{ type: "job", id: methodId }}
+          document={loaderData.methodDocument}
+          draft={loaderData.methodDraft}
+          isDisabled={
+            !permissions.has({ "production.jobs": "Edit" }) ||
+            jobStatus.is(
+              "locked",
+              loaderData.methodDocument.root.status as never
+            )
+          }
+          title={t`Method`}
         />
         <JobCorrections
           key={`corrections:${methodId}`}

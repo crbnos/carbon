@@ -6,7 +6,6 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,11 +14,8 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel } from "~/components";
 import { usePermissions } from "~/hooks";
-import {
-  QuoteBillOfMaterial,
-  QuoteBillOfProcess,
-  QuoteMakeMethodTools
-} from "~/modules/sales/ui/Quotes";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
+import { QuoteMakeMethodTools } from "~/modules/sales/ui/Quotes";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -30,70 +26,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!lineId) throw new Error("Could not find lineId");
   if (!methodId) throw new Error("Could not find methodId");
 
-  const [makeMethod, materials, operations, tags] = await Promise.all([
-    api.sales.getQuoteMakeMethod({ quoteMakeMethodId: methodId }),
-    api.sales.getQuoteMaterialsByMethodId({ quoteMakeMethodId: methodId }),
-    api.sales.getQuoteOperationsByMethodId({ quoteMakeMethodId: methodId }),
-    api.shared.getTagsList({ table: "operation" })
+  const root = { type: "quote" as const, id: methodId };
+  const [methodDocument, methodDraft] = await Promise.all([
+    api.items.getMethodDocument({ root }),
+    api.items.getMethodDraft({ root })
   ]);
 
-  if (makeMethod.error) {
+  if (methodDocument.error || methodDraft.error) {
     throw redirect(
       path.to.quoteLine(quoteId, lineId),
       await flash(
         request,
-        error(makeMethod.error, "Failed to load quote make method")
-      )
-    );
-  }
-  if (materials.error) {
-    throw redirect(
-      path.to.quoteLine(quoteId, lineId),
-      await flash(
-        request,
-        error(materials.error, "Failed to load quote materials")
-      )
-    );
-  }
-
-  if (operations.error) {
-    throw redirect(
-      path.to.quoteLine(quoteId, lineId),
-      await flash(
-        request,
-        error(operations.error, "Failed to load quote operations")
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
       )
     );
   }
 
   return {
-    makeMethod: makeMethod.data,
-    materials:
-      materials?.data.map((m) => ({
-        ...m,
-        description: m.description ?? "",
-        itemType: m.itemType as "Part",
-        unitOfMeasureCode: m.unitOfMeasureCode ?? "",
-        quoteOperationId: m.quoteOperationId ?? undefined
-      })) ?? [],
-    operations:
-      operations.data?.map((o) => ({
-        ...o,
-        description: o.description ?? "",
-        procedureId: o.procedureId ?? undefined,
-        assemblyInstructionId: o.assemblyInstructionId ?? undefined,
-        inspectionDocumentId: o.inspectionDocumentId ?? undefined,
-        workCenterId: o.workCenterId ?? undefined,
-        laborRate: o.laborRate ?? 0,
-        machineRate: o.machineRate ?? 0,
-        operationSupplierProcessId: o.operationSupplierProcessId ?? undefined,
-        quoteMakeMethodId: o.quoteMakeMethodId ?? methodId,
-        workInstruction: o.workInstruction as JSONContent | null,
-        tags: o.tags ?? []
-      })) ?? [],
-    tags: tags.data ?? [],
+    methodDocument: methodDocument.data,
+    methodDraft: methodDraft.data.draft,
     model: api.shared
-      .getModelByItemId({ itemId: makeMethod.data.itemId! })
+      .getModelByItemId({ itemId: methodDocument.data.root.itemId })
       .then(dataOrThrow)
   };
 }
@@ -105,27 +61,20 @@ export default function QuoteMakeMethodRoute() {
   if (!methodId) throw new Error("Could not find methodId");
 
   const loaderData = useLoaderData<typeof loader>();
-  const { makeMethod, materials, operations, tags } = loaderData;
 
   return (
     <VStack spacing={4}>
       <QuoteMakeMethodTools />
 
-      <QuoteBillOfProcess
-        key={`bop:${methodId}`}
-        quoteMakeMethodId={methodId}
-        itemId={makeMethod.itemId ?? ""}
-        materials={materials}
-        // @ts-expect-error
-        operations={operations}
-        tags={tags}
-      />
-      <QuoteBillOfMaterial
-        key={`bom:${methodId}`}
-        quoteMakeMethodId={methodId}
-        // @ts-expect-error TS2322 - TODO: fix type
-        materials={materials}
-        operations={operations}
+      <MethodEditor
+        root={{ type: "quote", id: methodId }}
+        document={loaderData.methodDocument}
+        draft={loaderData.methodDraft}
+        isDisabled={
+          !permissions.has({ "sales.quotes": "Edit" }) ||
+          loaderData.methodDocument.root.status !== "Draft"
+        }
+        title={t`Method`}
       />
       <Suspense fallback={null}>
         <Await resolve={loaderData.model}>
