@@ -15064,6 +15064,9 @@ msgstr "Şundan <0/> buna <1/>"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "şundan <0>{fromReadableId}</0>"
 
+msgid "from a change request"
+msgstr "bir değişiklik talebinden"
+
 msgid "From and To are the same storage unit"
 msgstr "Nereden ve Nereye aynı depolama birimi"
 

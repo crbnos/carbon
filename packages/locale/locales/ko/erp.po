@@ -15064,6 +15064,9 @@ msgstr "<0/>에서 <1/>까지"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "<0>{fromReadableId}</0>에서"
 
+msgid "from a change request"
+msgstr "변경 요청에서"
+
 msgid "From and To are the same storage unit"
 msgstr "출발과 도착이 같은 보관 단위입니다"
 

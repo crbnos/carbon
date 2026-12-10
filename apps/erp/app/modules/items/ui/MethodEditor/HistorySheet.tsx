@@ -195,6 +195,11 @@ function SourceText({ source }: { source: MethodRevisionSource }) {
       return <Trans>by an upgrade</Trans>;
     case "Change Notice":
       return <Trans>by a change notice</Trans>;
+    case "Approval":
+      return <Trans>from a change request</Trans>;
+    default:
+      // A new source with no label fails typecheck here, not as a blank in History.
+      return source satisfies never;
   }
 }
 

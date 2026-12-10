@@ -15064,6 +15064,9 @@ msgstr "De <0/> à <1/>"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "de <0>{fromReadableId}</0>"
 
+msgid "from a change request"
+msgstr "depuis une demande de modification"
+
 msgid "From and To are the same storage unit"
 msgstr "De et Vers sont la même unité de stockage"
 

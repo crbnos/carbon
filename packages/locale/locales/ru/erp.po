@@ -15064,6 +15064,9 @@ msgstr "От <0/> к <1/>"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "из <0>{fromReadableId}</0>"
 
+msgid "from a change request"
+msgstr "из запроса на изменение"
+
 msgid "From and To are the same storage unit"
 msgstr "Откуда и куда — одна и та же единица хранения"
 

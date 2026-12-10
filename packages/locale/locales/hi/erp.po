@@ -15064,6 +15064,9 @@ msgstr "<0/> से <1/> तक"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "<0>{fromReadableId}</0> से"
 
+msgid "from a change request"
+msgstr "परिवर्तन अनुरोध से"
+
 msgid "From and To are the same storage unit"
 msgstr "\"से\" और \"तक\" एक ही भंडारण इकाई हैं"
 

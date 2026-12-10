@@ -15064,6 +15064,9 @@ msgstr "<0/>から<1/>まで"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "<0>{fromReadableId}</0>から"
 
+msgid "from a change request"
+msgstr "変更リクエストから"
+
 msgid "From and To are the same storage unit"
 msgstr "移動元と移動先は同じ保管ユニットです"
 

@@ -15064,6 +15064,9 @@ msgstr "Z <0/> do <1/>"
 msgid "from <0>{fromReadableId}</0>"
 msgstr "z <0>{fromReadableId}</0>"
 
+msgid "from a change request"
+msgstr "z wniosku o zmianę"
+
 msgid "From and To are the same storage unit"
 msgstr "Skąd i dokąd to ta sama jednostka magazynowa"
 
