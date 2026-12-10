@@ -120,7 +120,7 @@ export function Workspace({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div className="flex h-full min-h-0 flex-col bg-card">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
         {/* The title keeps at least 18rem: on a narrow screen the actions wrap below it, not the title into them. */}
         <div className="flex min-w-[min(100%,18rem)] flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
