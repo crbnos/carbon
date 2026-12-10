@@ -1346,3 +1346,126 @@ async function quantitiesOf(company: Company, { receiptId }: Receipt) {
     .map((line) => Number(line.receivedQuantity))
     .sort((a, b) => a - b);
 }
+
+/** Each filled box's serial and expiration date, in order. */
+const datesOf = async (company: Company, { receiptLineId }: Receipt) =>
+  (
+    await company.db
+      .selectFrom("trackedEntity")
+      .select([
+        "readableId",
+        "expirationDate",
+        sql<number>`(attributes ->> 'Receipt Line Index')::int`.as("index")
+      ])
+      .where("companyId", "=", company.companyId)
+      .where(sql<boolean>`attributes ->> 'Receipt Line' = ${receiptLineId}`)
+      .orderBy("index")
+      .execute()
+  ).map((box) => [box.index, box.readableId, box.expirationDate]);
+
+describe("a serial's own expiration date", () => {
+  test("a date set on one unit leaves the other units' dates", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, 2);
+    const save = async (index: number, serialNumber: string, date: string) =>
+      unwrap(
+        await setReceiptLineSerial(ctx, {
+          ...receipt,
+          index,
+          serialNumber,
+          expiryDate: date,
+          expiryDateScope: "unit"
+        })
+      );
+
+    await save(0, "SN-1", "2027-01-01");
+    await save(1, "SN-2", "2027-02-01");
+    await save(0, "SN-1", "2027-03-01");
+
+    expect(await datesOf(company, receipt)).toEqual([
+      [0, "SN-1", "2027-03-01"],
+      [1, "SN-2", "2027-02-01"]
+    ]);
+  });
+
+  test("a line-wide date from an older screen is refused while the line's units differ", async ({
+    as,
+    company
+  }) => {
+    // An older editor sends one date for the whole line with every blur:
+    // over units dated apart, it would overwrite the date set on this one.
+    const ctx = as.system();
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, 2);
+    for (const [index, date] of ["2027-01-01", "2027-02-01"].entries()) {
+      unwrap(
+        await setReceiptLineSerial(ctx, {
+          ...receipt,
+          index,
+          serialNumber: `SN-${index + 1}`,
+          expiryDate: date,
+          expiryDateScope: "unit"
+        })
+      );
+    }
+
+    const { error } = await setReceiptLineSerial(ctx, {
+      ...receipt,
+      index: 1,
+      serialNumber: "SN-2B",
+      expiryDate: "2027-01-01"
+    });
+
+    expect(error?.category).toBe("conflict");
+    expect(await datesOf(company, receipt)).toEqual([
+      [0, "SN-1", "2027-01-01"],
+      [1, "SN-2", "2027-02-01"]
+    ]);
+  });
+
+  test("a save with no date keeps the unit's date, even where shelf life would set another", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    await createSerialPart(company);
+    await seed(company, (trx) =>
+      trx
+        .insertInto("itemShelfLife")
+        .values({
+          itemId: serialItemId(company),
+          mode: "Fixed Duration",
+          days: 30,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const receipt = await draftReceipt(company, 1);
+    unwrap(
+      await setReceiptLineSerial(ctx, {
+        ...receipt,
+        index: 0,
+        serialNumber: "SN-1",
+        expiryDate: "2030-06-30",
+        expiryDateScope: "unit"
+      })
+    );
+
+    unwrap(
+      await setReceiptLineSerial(ctx, {
+        ...receipt,
+        index: 0,
+        serialNumber: "SN-1B"
+      })
+    );
+
+    expect(await datesOf(company, receipt)).toEqual([
+      [0, "SN-1B", "2030-06-30"]
+    ]);
+  });
+});
