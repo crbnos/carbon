@@ -16460,6 +16460,9 @@ msgstr "Talimat adı"
 msgid "Instructions"
 msgstr "Talimatlar"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "Talimatlar prosedürden miras alınır."
 

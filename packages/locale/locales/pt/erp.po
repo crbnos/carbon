@@ -16460,6 +16460,9 @@ msgstr "Nome da instrução"
 msgid "Instructions"
 msgstr "Instruções"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "As instruções são herdadas do procedimento."
 

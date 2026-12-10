@@ -16460,6 +16460,9 @@ msgstr "निर्देश का नाम"
 msgid "Instructions"
 msgstr "निर्देश"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "निर्देश कार्यविधि से विरासत में मिले हैं।"
 

@@ -16460,6 +16460,9 @@ msgstr "지침 이름"
 msgid "Instructions"
 msgstr "지시사항"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "지시사항은 절차서에서 상속됩니다."
 

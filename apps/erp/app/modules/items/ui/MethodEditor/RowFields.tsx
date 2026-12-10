@@ -3,23 +3,31 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useLoaderQuery } from "@carbon/query";
+import { generateHTML, type JSONContent } from "@carbon/react";
+import { Editor } from "@carbon/react/Editor";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import {
+  AssemblyInstruction,
   Boolean,
   FormGroup,
+  InspectionDocument,
   Input,
   Item,
   Number,
+  Procedure,
   Process,
   Select,
   StandardFactor,
   SupplierProcess,
+  Tags,
   TextArea,
   Tool,
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
+import { useImageUpload } from "~/hooks/useImageUpload";
 import {
   methodOperationOrders,
   methodType,
@@ -27,6 +35,7 @@ import {
   procedureStepType
 } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import { valuesEqual } from "../../../shared/shared.utils";
 import {
   type MethodEntity,
@@ -204,7 +213,102 @@ export function OperationFields({ row, isDisabled }: FieldsProps) {
           ))}
         </FormGroup>
       )}
+      <OperationDocuments row={row} />
+      {row.operationType !== "Outside Processing" && !row.procedureId && (
+        <WorkInstructionField row={row} isDisabled={isDisabled} />
+      )}
     </RowForm>
+  );
+}
+
+/**
+ * The operation's work instructions. The text is kept as typed and joins the
+ * changes when focus leaves the editor, not on every keystroke.
+ */
+function WorkInstructionField({ row, isDisabled }: FieldsProps) {
+  const { t } = useLingui();
+  const set = useSetField("operation", row.lineageId);
+  const onUpload = useImageUpload("parts");
+  const typed = useRef<JSONContent | null>(null);
+  const initial = (row.workInstruction as JSONContent | null) ?? {};
+  if (isDisabled) {
+    return Object.keys(initial).length === 0 ? null : (
+      <div
+        className="prose prose-sm dark:prose-invert"
+        dangerouslySetInnerHTML={{ __html: generateHTML(initial) }}
+      />
+    );
+  }
+  return (
+    <div
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null))
+          return;
+        if (typed.current) set("workInstruction", typed.current);
+      }}
+    >
+      <Editor
+        label={t`Work Instructions`}
+        initialValue={initial}
+        onUpload={onUpload}
+        onChange={(content) => {
+          typed.current = content;
+        }}
+        className="min-h-32 rounded-lg border border-border px-3 py-2"
+      />
+    </div>
+  );
+}
+
+const NO_TAGS: { name: string }[] = [];
+
+/** What an operation points the floor at, by its type, and its tags. */
+function OperationDocuments({ row }: { row: MethodRow }) {
+  const { t } = useLingui();
+  const set = useSetField("operation", row.lineageId);
+  const itemId = useMethodEditor((s) => s.head.root.itemId);
+  const tags = useLoaderQuery<{ data: { name: string }[] | null }>(
+    path.to.api.tags("operation")
+  );
+  const type = row.operationType;
+  return (
+    <FormGroup title={t`Instructions and Tags`}>
+      {type === "Process" && (
+        <Procedure
+          name="procedureId"
+          label={t`Procedure`}
+          processId={(row.processId as string | null) ?? undefined}
+          onChange={(value) => set("procedureId", value?.value ?? null)}
+        />
+      )}
+      {type === "Assembly" && (
+        <AssemblyInstruction
+          name="assemblyInstructionId"
+          label={t`Assembly Instruction`}
+          itemId={itemId}
+          onChange={(value) =>
+            set("assemblyInstructionId", value?.value ?? null)
+          }
+        />
+      )}
+      {type === "Inspection" && (
+        <InspectionDocument
+          name="inspectionDocumentId"
+          label={t`Inspection Plan`}
+          itemId={itemId}
+          onChange={(value) =>
+            set("inspectionDocumentId", value?.value ?? null)
+          }
+        />
+      )}
+      <Tags
+        name="tags"
+        label={t`Tags`}
+        table="operation"
+        availableTags={tags.data?.data ?? NO_TAGS}
+        onChange={(value) => set("tags", value)}
+      />
+    </FormGroup>
   );
 }
 

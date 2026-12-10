@@ -16460,6 +16460,9 @@ msgstr "作业指导书名称"
 msgid "Instructions"
 msgstr "说明"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "说明从程序文件继承。"
 

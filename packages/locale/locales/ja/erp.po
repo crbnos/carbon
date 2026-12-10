@@ -16460,6 +16460,9 @@ msgstr "手順名"
 msgid "Instructions"
 msgstr "手順"
 
+msgid "Instructions and Tags"
+msgstr ""
+
 msgid "Instructions are inherited from the procedure."
 msgstr "手順は手順書から継承されています。"
 
