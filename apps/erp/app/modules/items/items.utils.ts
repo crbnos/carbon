@@ -2062,6 +2062,218 @@ export function methodConflictValues(
   });
 }
 
+/** A request's change that the target method no longer allows: a field another commit changed, or a row it removed. */
+export type RequestConflict = {
+  entity: MethodEntity;
+  lineageId: string;
+  /** The field whose value changed; absent when the row is not on the target. */
+  field?: string;
+  /** The field when the author started the request. */
+  base?: unknown;
+  /** The field on the target now. */
+  theirs?: unknown;
+  /** The field in the request. */
+  yours?: unknown;
+};
+
+type SnapshotEntry = {
+  values: Record<string, unknown>;
+  /** The rows it hangs from, as `"{entity}:{lineageId}"`. */
+  parents: string[];
+};
+
+/**
+ * Every row and link of a snapshot by `"{row entity}:{lineage}"`, built once.
+ * A link's lineage is the lineages it joins, `"{tool or material}:{step}"`
+ * (a use also names its item), as history and the editor name it.
+ */
+function snapshotIndex(snapshot: MethodSnapshot): Map<string, SnapshotEntry> {
+  const index = new Map<string, SnapshotEntry>();
+  for (const l of snapshot.toolSteps) {
+    index.set(`toolStep:${l.tool}:${l.step}`, {
+      values: {},
+      parents: [`tool:${l.tool}`, `step:${l.step}`]
+    });
+  }
+  for (const l of snapshot.materialSteps) {
+    index.set(`materialStep:${l.material}:${l.step}`, {
+      values: { quantity: l.quantity },
+      parents: [`material:${l.material}`, `step:${l.step}`]
+    });
+  }
+  for (const u of snapshot.materialUses) {
+    index.set(`materialUse:${u.kitMaterial}:${u.itemId}:${u.step}`, {
+      values: { quantity: u.quantity },
+      parents: [`material:${u.kitMaterial}`, `step:${u.step}`]
+    });
+  }
+  for (const rowType of METHOD_ROW_ENTITIES) {
+    const parent = SNAPSHOT_PARENT[rowType];
+    for (const row of snapshot.rows[rowType]) {
+      index.set(`${rowType}:${row.lineage}`, {
+        values: row,
+        parents: parent && row[parent] ? [`${parent}:${row[parent]}`] : []
+      });
+    }
+  }
+  return index;
+}
+
+/** The index key of a change's entity and lineage; null for an entity with no row. */
+function entryKey(entity: MethodEntity, lineageId: string): string | null {
+  if (
+    entity === "toolStep" ||
+    entity === "materialStep" ||
+    entity === "materialUse"
+  ) {
+    return `${entity}:${lineageId}`;
+  }
+  const rowType = rowEntity(entity);
+  return rowType ? `${rowType}:${lineageId}` : null;
+}
+
+/** The entity a create hangs from: a slide and a link from a step, the rest from an operation. */
+const createParentEntity = (entity: MethodEntity): MethodRowEntity =>
+  entity === "slide" ||
+  entity === "toolStep" ||
+  entity === "materialStep" ||
+  entity === "materialUse"
+    ? "step"
+    : "operation";
+
+/**
+ * PURE. The changes of a request that `target` no longer allows, in change
+ * order. Rows pair by lineage, so the target may be another version than the
+ * one the author edited. A field conflicts when the target's value differs
+ * from the author's base value and from the request's value.
+ */
+export function requestConflicts(
+  target: MethodDocument,
+  changes: readonly MethodChange[],
+  baseValues: Readonly<Record<string, unknown>>
+): RequestConflict[] {
+  const index = snapshotIndex(buildMethodSnapshot(target));
+  const entry = (entity: MethodEntity, lineageId: string) => {
+    const key = entryKey(entity, lineageId);
+    return key ? index.get(key) : undefined;
+  };
+  const conflicts: RequestConflict[] = [];
+  for (const change of changes) {
+    if (change.op === "create") {
+      if (
+        change.parent &&
+        "lineageId" in change.parent &&
+        !entry(createParentEntity(change.entity), change.parent.lineageId)
+      ) {
+        conflicts.push({
+          entity: createParentEntity(change.entity),
+          lineageId: change.parent.lineageId
+        });
+      }
+      continue;
+    }
+    const { entity, lineageId } = change;
+    const row = entry(entity, lineageId);
+    if (!row) {
+      conflicts.push({ entity, lineageId });
+      continue;
+    }
+    if (change.op !== "update") continue;
+    for (const [field, yours] of Object.entries(change.fields)) {
+      const base = baseValues[`${entity}:${lineageId}:${field}`];
+      const theirs = row.values[field];
+      if (!valuesEqual(theirs, base) && !valuesEqual(theirs, yours)) {
+        conflicts.push({ entity, lineageId, field, base, theirs, yours });
+      }
+    }
+  }
+  return conflicts;
+}
+
+/** A change's row key: `"{entity}:{lineageId}"`, or `"{entity}:{ref}"` for a create. */
+const requestRowKey = (change: MethodChange) =>
+  `${change.entity}:${change.op === "create" ? change.ref : change.lineageId}`;
+
+/** The refs to rows the same changeset creates that a change names. */
+function namedRefs(change: MethodChange): string[] {
+  const refs: unknown[] = [];
+  if (change.op === "create") {
+    refs.push(change.parent, change.position?.after);
+    refs.push(...Object.values(change.fields));
+  } else if (change.op === "move") {
+    refs.push(change.to.operation, change.position?.after);
+  } else if (change.op === "update") {
+    refs.push(...Object.values(change.fields));
+  }
+  return refs.flatMap((ref) =>
+    ref &&
+    typeof ref === "object" &&
+    "ref" in ref &&
+    typeof ref.ref === "string"
+      ? [ref.ref]
+      : []
+  );
+}
+
+/**
+ * PURE. Split a request into the rows an approver ticked, with every change
+ * they need to commit on their own, and the rest. A ticked row brings the
+ * creates it names (its parent, the row it goes after, a link's target). A
+ * ticked delete brings the deletes of the rows under it in `doc`. Both lists
+ * keep the order of `changes`.
+ */
+export function selectRequestRows(
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  keys: ReadonlySet<string>
+): { approved: MethodChange[]; remaining: MethodChange[] } {
+  const index = snapshotIndex(buildMethodSnapshot(doc));
+  const createsByRef = new Map<string, MethodChange>();
+  for (const change of changes) {
+    if (change.op === "create") createsByRef.set(change.ref, change);
+  }
+  // Each delete under its ancestors' index keys, walked once per delete.
+  const deletesUnder = new Map<string, MethodChange[]>();
+  for (const change of changes) {
+    if (change.op !== "delete") continue;
+    const start = entryKey(change.entity, change.lineageId);
+    const seen = new Set<string>();
+    const stack = start ? [...(index.get(start)?.parents ?? [])] : [];
+    while (stack.length > 0) {
+      const key = stack.pop()!;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const under = deletesUnder.get(key);
+      if (under) under.push(change);
+      else deletesUnder.set(key, [change]);
+      stack.push(...(index.get(key)?.parents ?? []));
+    }
+  }
+
+  const selected = new Set<MethodChange>();
+  const queue: MethodChange[] = [];
+  const add = (change: MethodChange | undefined) => {
+    if (!change || selected.has(change)) return;
+    selected.add(change);
+    queue.push(change);
+  };
+  for (const change of changes) {
+    if (keys.has(requestRowKey(change))) add(change);
+  }
+  while (queue.length > 0) {
+    const change = queue.pop()!;
+    for (const ref of namedRefs(change)) add(createsByRef.get(ref));
+    if (change.op !== "delete") continue;
+    const key = entryKey(change.entity, change.lineageId);
+    for (const under of (key && deletesUnder.get(key)) || []) add(under);
+  }
+
+  return {
+    approved: changes.filter((change) => selected.has(change)),
+    remaining: changes.filter((change) => !selected.has(change))
+  };
+}
+
 /** What a commit of a changeset would do, planned against the head revision. */
 export type MethodCommitPreview = {
   /** The method's head revision, which the plan was made against. */

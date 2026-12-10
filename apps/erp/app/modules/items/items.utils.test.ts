@@ -15,6 +15,8 @@ import {
   partFieldsOf,
   planMethodChange,
   materialItemIds,
+  requestConflicts,
+  selectRequestRows,
   withItemDefaults,
   selectableUnitsOfMeasure
 } from "./items.utils";
@@ -1104,6 +1106,251 @@ describe("methodConflictValues", () => {
         }
       }
     ]);
+  });
+});
+
+describe("requestConflicts", () => {
+  // An approver merges a request into a version other people also edit.
+  it("a field changed by someone else since the request is a conflict", () => {
+    const changes: MethodChange[] = [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "L-op10",
+        fields: { description: "Grind" }
+      },
+      {
+        op: "update",
+        entity: "step",
+        lineageId: "L-s1",
+        fields: { name: "Band saw" }
+      }
+    ];
+
+    expect(
+      requestConflicts(methodDoc(), changes, {
+        "operation:L-op10:description": "Saw cut",
+        "step:L-s1:name": "Saw"
+      })
+    ).toEqual([
+      {
+        entity: "operation",
+        lineageId: "L-op10",
+        field: "description",
+        base: "Saw cut",
+        theirs: "Cut",
+        yours: "Grind"
+      }
+    ]);
+  });
+
+  it("a field changed to the request's own value is not a conflict", () => {
+    const changes: MethodChange[] = [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "L-op10",
+        fields: { description: "Cut" }
+      },
+      {
+        op: "update",
+        entity: "material",
+        lineageId: "L-p1",
+        fields: { quantity: "4" }
+      }
+    ];
+
+    expect(
+      requestConflicts(methodDoc(), changes, {
+        "operation:L-op10:description": "Saw cut",
+        "material:L-p1:quantity": 2
+      })
+    ).toEqual([]);
+  });
+
+  it("a row deleted from the target is a conflict with no field", () => {
+    const doc = methodDoc();
+    doc.rows.operation = doc.rows.operation.filter((r) => r.id !== "op20");
+    doc.rows.step = doc.rows.step.filter((r) => r.id !== "s3");
+    const changes: MethodChange[] = [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "L-op20",
+        fields: { description: "Braze" }
+      },
+      { op: "delete", entity: "step", lineageId: "L-s3" },
+      {
+        op: "move",
+        entity: "step",
+        lineageId: "L-s3",
+        to: { operation: { lineageId: "L-op10" } }
+      }
+    ];
+
+    expect(
+      requestConflicts(doc, changes, {
+        "operation:L-op20:description": "Join"
+      })
+    ).toEqual([
+      { entity: "operation", lineageId: "L-op20" },
+      { entity: "step", lineageId: "L-s3" },
+      { entity: "step", lineageId: "L-s3" }
+    ]);
+  });
+
+  it("a new row under a deleted operation is a conflict", () => {
+    const doc = methodDoc();
+    doc.rows.operation = doc.rows.operation.filter((r) => r.id !== "op20");
+    const changes: MethodChange[] = [
+      {
+        op: "create",
+        entity: "step",
+        ref: "s-polish",
+        parent: { lineageId: "L-op20" },
+        fields: { name: "Polish" }
+      },
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op-paint",
+        fields: { description: "Paint" }
+      },
+      {
+        op: "create",
+        entity: "step",
+        ref: "s-mask",
+        parent: { ref: "op-paint" },
+        fields: { name: "Mask" }
+      }
+    ];
+
+    expect(requestConflicts(doc, changes, {})).toEqual([
+      { entity: "operation", lineageId: "L-op20" }
+    ]);
+  });
+});
+
+describe("selectRequestRows", () => {
+  const update = (
+    entity: "operation" | "step",
+    lineageId: string
+  ): MethodChange => ({
+    op: "update",
+    entity,
+    lineageId,
+    fields: { description: "Changed" }
+  });
+
+  // A ticked row must still commit on its own: what it names comes with it.
+  it("a ticked step brings the new operation it belongs to", () => {
+    const changes: MethodChange[] = [
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op-paint",
+        fields: { description: "Paint" }
+      },
+      update("operation", "L-op10"),
+      {
+        op: "create",
+        entity: "step",
+        ref: "s-mask",
+        parent: { ref: "op-paint" },
+        fields: { name: "Mask" }
+      }
+    ];
+
+    expect(
+      selectRequestRows(methodDoc(), changes, new Set(["step:s-mask"]))
+    ).toEqual({
+      approved: [
+        {
+          op: "create",
+          entity: "operation",
+          ref: "op-paint",
+          fields: { description: "Paint" }
+        },
+        {
+          op: "create",
+          entity: "step",
+          ref: "s-mask",
+          parent: { ref: "op-paint" },
+          fields: { name: "Mask" }
+        }
+      ],
+      remaining: [update("operation", "L-op10")]
+    });
+  });
+
+  it("a ticked row brings the new row it is placed after", () => {
+    const changes: MethodChange[] = [
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op-paint",
+        position: { after: { lineageId: "L-op20" } },
+        fields: { description: "Paint" }
+      },
+      {
+        op: "create",
+        entity: "operation",
+        ref: "op-pack",
+        position: { after: { ref: "op-paint" } },
+        fields: { description: "Pack" }
+      },
+      {
+        op: "move",
+        entity: "operation",
+        lineageId: "L-op10",
+        to: {},
+        position: { after: { ref: "op-pack" } }
+      }
+    ];
+
+    expect(
+      selectRequestRows(methodDoc(), changes, new Set(["operation:L-op10"]))
+    ).toEqual({ approved: changes, remaining: [] });
+  });
+
+  it("a ticked operation delete brings the deletes of its steps", () => {
+    const changes: MethodChange[] = [
+      { op: "delete", entity: "step", lineageId: "L-s1" },
+      { op: "delete", entity: "step", lineageId: "L-s3" },
+      { op: "delete", entity: "toolStep", lineageId: "L-t1:L-s1" },
+      { op: "delete", entity: "operation", lineageId: "L-op10" }
+    ];
+
+    expect(
+      selectRequestRows(methodDoc(), changes, new Set(["operation:L-op10"]))
+    ).toEqual({
+      approved: [
+        { op: "delete", entity: "step", lineageId: "L-s1" },
+        { op: "delete", entity: "toolStep", lineageId: "L-t1:L-s1" },
+        { op: "delete", entity: "operation", lineageId: "L-op10" }
+      ],
+      remaining: [{ op: "delete", entity: "step", lineageId: "L-s3" }]
+    });
+  });
+
+  it("rows not ticked stay on the request, in order", () => {
+    const changes: MethodChange[] = [
+      update("operation", "L-op10"),
+      update("step", "L-s1"),
+      update("step", "L-s3"),
+      { op: "delete", entity: "material", lineageId: "L-p1" }
+    ];
+
+    expect(
+      selectRequestRows(methodDoc(), changes, new Set(["step:L-s1"]))
+    ).toEqual({
+      approved: [update("step", "L-s1")],
+      remaining: [
+        update("operation", "L-op10"),
+        update("step", "L-s3"),
+        { op: "delete", entity: "material", lineageId: "L-p1" }
+      ]
+    });
   });
 });
 

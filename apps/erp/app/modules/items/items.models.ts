@@ -1659,6 +1659,53 @@ export const methodDraftValidator = z.object({
   baseValues: z.record(z.string(), z.unknown())
 });
 
+// -----------------------------------------------------------------------------
+// Method change requests (.ai/specs/2026-12-10-method-change-requests.md)
+// -----------------------------------------------------------------------------
+
+/** A request covers an item's make method or a job's method; quote methods take no rule. */
+export const methodChangeRequestRootValidator = methodRootValidator.extend({
+  type: z.enum(["make", "job"])
+});
+
+export const methodChangeRequestSubmitValidator = methodDraftValidator.extend({
+  root: methodChangeRequestRootValidator,
+  message: z.string().trim().min(1).max(500),
+  /** An approver's save: approve at once, into this make method (ignored for a job). */
+  approve: z
+    .object({ targetMakeMethodId: z.string().min(1).optional() })
+    .optional()
+});
+
+export const methodChangeApproveValidator = z
+  .object({
+    // Deduped, so one request picked twice still counts as one for `rows`.
+    requestIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(100)
+      .transform((ids) => [...new Set(ids)]),
+    /** Row keys `"{entity}:{lineageId or ref}"` of one request; absent means every row. */
+    rows: z.array(z.string().min(1)).min(1).max(2000).optional(),
+    targetMakeMethodId: z.string().min(1).optional()
+  })
+  .refine((v) => !v.rows || v.requestIds.length === 1, {
+    message: "Pick rows of one request only",
+    path: ["rows"]
+  });
+
+export const methodChangeDecisionValidator = z.object({
+  requestId: z.string().min(1),
+  notes: z.string().trim().max(2000).optional()
+});
+
+export const methodChangeResubmitValidator = methodDraftValidator
+  .pick({ baseRevision: true, changes: true, baseValues: true })
+  .extend({
+    requestId: z.string().min(1),
+    message: z.string().trim().min(1).max(500)
+  });
+
 /** What every commit operation takes besides the method it names. */
 export const methodCommitFieldsValidator = z.object({
   baseRevision: z.number().int().min(0),
