@@ -4905,10 +4905,6 @@ msgstr "Êtes-vous sûr de vouloir désactiver cet instrument de mesure ?"
 msgid "Are you sure you want to deactivate this user?"
 msgstr "Êtes-vous sûr de vouloir désactiver cet utilisateur ?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "Êtes-vous sûr de vouloir supprimer {0} de cette opération ? Cette action ne peut pas être annulée."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "Êtes-vous sûr de vouloir supprimer le champ {0} ?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "Êtes-vous sûr de vouloir supprimer le paramètre {0} ? Cela ne mettra pas à jour les formules qui utilisent ce paramètre."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "Êtes-vous sûr de vouloir supprimer le paramètre {key} de cette opération ? Cette action ne peut pas être annulée."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "Êtes-vous sûr de vouloir supprimer l'attribut {name} de cette opération ? Cette action ne peut pas être annulée."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le compte : {label} ? Cette action ne peut pas être annulée."

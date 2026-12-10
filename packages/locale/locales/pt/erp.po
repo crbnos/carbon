@@ -4905,10 +4905,6 @@ msgstr "Tem certeza de que deseja desativar este instrumento de medição?."
 msgid "Are you sure you want to deactivate this user?"
 msgstr "Tem certeza de que deseja desativar este usuário?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "Tem certeza de que deseja excluir {0} desta operação? Isto não pode ser desfeito."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "Tem certeza de que deseja excluir o campo {0}?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "Tem certeza de que deseja excluir o parâmetro {0}? Isso não atualizará nenhuma fórmula que esteja usando este parâmetro."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "Tem certeza de que deseja excluir o parâmetro {key} desta operação? Isto não pode ser desfeito."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "Tem certeza de que deseja excluir o atributo {name} desta operação? Isto não pode ser desfeito."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "Tem certeza de que deseja excluir a conta: {label}? Esta ação não pode ser desfeita."

@@ -4905,10 +4905,6 @@ msgstr "이 계측기를 비활성화하시겠습니까?"
 msgid "Are you sure you want to deactivate this user?"
 msgstr "이 사용자를 비활성화하시겠습니까?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "이 공정작업에서 {0}을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "{0} 필드를 삭제하시겠습니까?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "{0} 파라미터를 삭제하시겠습니까? 이 파라미터를 사용하는 수식은 업데이트되지 않습니다."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "이 공정작업에서 {key} 파라미터를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "이 공정작업에서 {name} 속성을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "{label} 계정을 삭제하시겠습니까? 이 작업은 실행 취소할 수 없습니다."

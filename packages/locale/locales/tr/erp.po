@@ -4905,10 +4905,6 @@ msgstr "Bu ölçüm aletini devre dışı bırakmak istediğinizden emin misiniz
 msgid "Are you sure you want to deactivate this user?"
 msgstr "Bu kullanıcıyı devre dışı bırakmak istediğinizden emin misiniz?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "Bu işlemden {0}'ı silmek istediğinizden emin misiniz? Bu geri alınamaz."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "{0} alanını silmek istediğinizden emin misiniz?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "Bu parametreyi silmek istediğinizden emin misiniz? Bu işlem bu parametreyi kullanan herhangi bir formülü güncellemeyecektir."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "Bu işlemden {key} parametresini silmek istediğinizden emin misiniz? Bu geri alınamaz."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "Bu operasyondan {name} özniteliğini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "Hesabı silmek istediğinizden emin misiniz: {label}? Bu işlem geri alınamaz."

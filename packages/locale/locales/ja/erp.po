@@ -4905,10 +4905,6 @@ msgstr "この測定器を無効化してもよろしいですか?."
 msgid "Are you sure you want to deactivate this user?"
 msgstr "このユーザーを無効化してもよろしいですか？"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "{0}をこの操作から削除してもよろしいですか?これは元に戻すことができません。"
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "{0}フィールドを削除してもよろしいですか？"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "{0}パラメータを削除してもよろしいですか？これを使用している数式は更新されません。"
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "この操作から{key}パラメータを削除してもよろしいですか？この操作は取り消せません。"
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "この操作から{name}属性を削除してもよろしいですか？この操作は取り消せません。"
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "勘定科目{label}を削除してもよろしいですか？この操作は元に戻せません。"

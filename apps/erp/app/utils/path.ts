@@ -1131,14 +1131,6 @@ export const path = {
       generatePath(`${x}/quote/${id}/${lineId}/delete`),
     deleteQuoteLineCost: (quoteId: string, lineId: string) =>
       generatePath(`${x}/quote/${quoteId}/${lineId}/cost/delete`),
-    deleteQuoteMaterials: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/delete`),
-    deleteQuoteOperationParameter: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/parameter/delete/${id}`),
-    deleteQuoteOperationStep: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/step/delete/${id}`),
-    deleteQuoteOperationTool: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/tool/delete/${id}`),
     deleteReceipt: (id: string) => generatePath(`${x}/receipt/${id}/delete`),
     deleteRentalAgreement: (id: string) =>
       generatePath(`${x}/rental-agreement/${id}/delete`),
@@ -2108,13 +2100,6 @@ export const path = {
     newQuoteLine: (id: string) => generatePath(`${x}/quote/${id}/new`),
     newQuoteLineCost: (id: string, lineId: string) =>
       generatePath(`${x}/quote/${id}/${lineId}/cost/new`),
-    newQuoteMaterial: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/new`),
-    newQuoteOperation: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/operation/new`),
-    newQuoteOperationParameter: `${x}/quote/methods/operation/parameter/new`,
-    newQuoteOperationStep: `${x}/quote/methods/operation/step/new`,
-    newQuoteOperationTool: `${x}/quote/methods/operation/tool/new`,
     newReceipt: `${x}/receipt/new`,
     newRentalAgreement: `${x}/rental-agreement/new`,
     newRentalAgreementCharge: (id: string) =>
@@ -2554,23 +2539,8 @@ export const path = {
       generatePath(`${x}/quote/${quoteId}/${lineId}/update-precision`),
     quoteMaterial: (quoteId: string, lineId: string, id: string) =>
       generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/${id}`),
-    quoteMaterialsOrder: `${x}/quote/methods/material/order`,
     quoteMethodGet: `${x}/quote/methods/get`,
     quoteMethodSave: `${x}/quote/methods/save`,
-    quoteOperation: (quoteId: string, lineId: string, id: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/operation/${id}`),
-    quoteOperationParameter: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/parameter/${id}`),
-    quoteOperationStep: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/step/${id}`),
-    quoteOperationWorkInstruction: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/${id}/work-instruction`),
-    quoteOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/quote/methods/operation/${operationId}/step/order`),
-    quoteOperationsDelete: `${x}/quote/methods/operation/delete`,
-    quoteOperationsOrder: `${x}/quote/methods/operation/order`,
-    quoteOperationTool: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/tool/${id}`),
     quotePayment: (id: string) => generatePath(`${x}/quote/${id}/payment`),
     quoteShipment: (id: string) => generatePath(`${x}/quote/${id}/shipment`),
     quoteStatus: (id: string) => generatePath(`${x}/quote/${id}/status`),

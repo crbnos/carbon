@@ -4905,10 +4905,6 @@ msgstr "确定要停用此量具吗？"
 msgid "Are you sure you want to deactivate this user?"
 msgstr "你确定要停用此用户吗？"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "你确定要从此操作中删除 {0} 吗？此操作无法撤销。"
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "你确定要删除 {0} 字段吗？"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "你确定要删除 {0} 参数吗？这不会更新任何使用此参数的公式。"
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "你确定要从此操作中删除 {key} 参数吗？此操作无法撤销。"
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "你确定要从此操作中删除 {name} 属性吗？此操作无法撤销。"
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "确定要删除科目：{label}？此操作无法撤销。"

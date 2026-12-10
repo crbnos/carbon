@@ -4905,10 +4905,6 @@ msgstr "क्या आप निश्चित हैं कि आप इस
 msgid "Are you sure you want to deactivate this user?"
 msgstr "क्या आप निश्चित हैं कि आप इस उपयोगकर्ता को निष्क्रिय करना चाहते हैं?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "क्या आप इस ऑपरेशन से {0} को हटाना चाहते हैं? यह पूर्ववत नहीं किया जा सकता।"
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "क्या आप {0} फ़ील्ड को हटाना चा
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "क्या आप {0} पैरामीटर को हटाना चाहते हैं? यह इस पैरामीटर का उपयोग करने वाले किसी भी सूत्र को अपडेट नहीं करेगा।"
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "क्या आप इस ऑपरेशन से {key} पैरामीटर को हटाना चाहते हैं? यह पूर्ववत नहीं किया जा सकता।"
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "क्या आप इस ऑपरेशन से {name} विशेषता को हटाना चाहते हैं? यह पूर्ववत नहीं किया जा सकता।"
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "क्या आप निश्चित हैं कि आप खाता हटाना चाहते हैं: {label}? यह पूर्ववत नहीं किया जा सकता।"

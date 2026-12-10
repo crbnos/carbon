@@ -4905,10 +4905,6 @@ msgstr "Вы уверены, что хотите деактивировать э
 msgid "Are you sure you want to deactivate this user?"
 msgstr "Вы уверены, что хотите деактивировать этого пользователя?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "Вы уверены, что хотите удалить {0} из этой операции? Это действие невозможно отменить."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "Вы уверены, что хотите удалить поле {0}?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "Вы уверены, что хотите удалить параметр {0}? Это не обновит никакие формулы, которые используют этот параметр."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "Вы уверены, что хотите удалить параметр {key} из этой операции? Это действие невозможно отменить."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "Вы уверены, что хотите удалить атрибут {name} из этой операции? Это действие невозможно отменить."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "Вы уверены, что хотите удалить счет: {label}? Это действие не может быть отменено."

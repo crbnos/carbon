@@ -4905,10 +4905,6 @@ msgstr "Czy chcesz dezaktywować ten przyrząd pomiarowy?"
 msgid "Are you sure you want to deactivate this user?"
 msgstr "Czy na pewno chcesz dezaktywować tego użytkownika?"
 
-#. placeholder {0}: tool.readableIdWithRevision
-msgid "Are you sure you want to delete {0} from this operation? This cannot be undone."
-msgstr "Czy na pewno chcesz usunąć {0} z tej operacji? Tej czynności nie można cofnąć."
-
 #. placeholder {0}: selectedEntry.journalEntryId
 #. placeholder {0}: selectedGroup.name
 msgid "Are you sure you want to delete {0}?"
@@ -4945,12 +4941,6 @@ msgstr "Czy na pewno chcesz usunąć pole {0}?"
 #. placeholder {0}: parameter.label
 msgid "Are you sure you want to delete the {0} parameter? This will not update any formulas that are using this parameter."
 msgstr "Czy na pewno chcesz usunąć parametr {0}? To nie spowoduje aktualizacji żadnych formuł, które używają tego parametru."
-
-msgid "Are you sure you want to delete the {key} parameter from this operation? This cannot be undone."
-msgstr "Czy na pewno chcesz usunąć parametr {key} z tej operacji? Tej czynności nie można cofnąć."
-
-msgid "Are you sure you want to delete the {name} attribute from this operation? This cannot be undone."
-msgstr "Czy na pewno chcesz usunąć atrybut {name} z tej operacji? Tej czynności nie można cofnąć."
 
 msgid "Are you sure you want to delete the account: {label}? This cannot be undone."
 msgstr "Czy na pewno chcesz usunąć konto: {label}? Tej operacji nie da się cofnąć."
