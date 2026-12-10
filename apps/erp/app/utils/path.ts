@@ -323,6 +323,15 @@ export const path = {
         generatePath(`${api}/methods/${rootType}/${rootId}/commits/preview`),
       methodCommits: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/commits`),
+      methodChangeRequest: (requestId: string) =>
+        generatePath(`${api}/methods/requests/${requestId}`),
+      methodChangeRequestAction: (
+        requestId: string,
+        action: "reject" | "withdraw" | "resubmit"
+      ) => generatePath(`${api}/methods/requests/${requestId}/${action}`),
+      methodChangeRequests: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/requests`),
+      methodChangeRequestsApprove: `${api}/methods/requests/approve`,
       methodDocument: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/document`),
       methodDraft: (rootType: string, rootId: string) =>
