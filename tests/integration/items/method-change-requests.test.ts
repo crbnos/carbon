@@ -1,0 +1,715 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
+// Method change requests: a rule on an item turns a save into a request that
+// an approver of that rule merges into a Draft version
+// (.ai/specs/2026-12-10-method-change-requests.md).
+
+import { withTransaction } from "@carbon/database/client";
+import type { TwoCompanies } from "@tests/helpers/callers";
+import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
+import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
+import type { MethodChange } from "~/modules/items/items.models";
+import * as items from "~/modules/items/items.server";
+import {
+  approveMethodChangeRequest,
+  createMakeMethodVersion
+} from "~/modules/items/items.service";
+import * as production from "~/modules/production/production.server";
+
+type As = TwoCompanies["as"];
+
+const HELD = { parts: "all", "production.jobs": "all" } as const;
+
+/**
+ * The assembly with an Active version 1 (operation "Cut" with step "Saw") and
+ * its Draft copy, version 2; an item `TWIN` with no rule; and a rule on the
+ * assembly whose approvers are `approver` and `approver2`.
+ */
+async function base(company: Company, as: As) {
+  const { db, companyId, prefix } = company;
+  const user = (name: string) => `${prefix}-${name}`;
+  const author = user("author");
+  const approver = user("approver");
+  const approver2 = user("approver2");
+  const fallbackApprover = user("fallback");
+  const processId = `${prefix}-mcr-process`;
+  const twinId = `${prefix}-twin`;
+
+  await seed(company, async (trx) => {
+    // No triggers: a user row would want the groups onboarding makes.
+    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+    await trx
+      .insertInto("user")
+      .values(
+        [author, approver, approver2, fallbackApprover].map((id) => ({
+          id,
+          email: `${id}@carbon.ms`,
+          firstName: id,
+          lastName: "Test"
+        }))
+      )
+      .execute();
+  });
+  await seed(company, async (trx) => {
+    await trx
+      .insertInto("process")
+      .values({
+        id: processId,
+        name: "Machining",
+        defaultStandardFactor: "Minutes/Piece",
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("item")
+      .values({
+        id: twinId,
+        readableId: `${prefix}-TWIN`,
+        name: "Twin",
+        type: "Part",
+        itemTrackingType: "Inventory",
+        replenishmentSystem: "Make",
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("approvalRule")
+      .values({
+        documentType: "methodChangeRequest",
+        itemId: company.assemblyId,
+        defaultApproverId: approver,
+        approverGroupIds: [approver, approver2],
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  const methodOf = async (itemId: string) =>
+    (
+      await db
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirstOrThrow()
+    ).id;
+  const addOperation = async (makeMethodId: string) => {
+    const operation = await db
+      .insertInto("methodOperation")
+      .values({
+        makeMethodId,
+        order: 1,
+        processId,
+        description: "Cut",
+        companyId,
+        createdBy: USER
+      })
+      .returning(["id", "lineageId"])
+      .$narrowType<{ lineageId: string }>()
+      .executeTakeFirstOrThrow();
+    const step = await db
+      .insertInto("methodOperationStep")
+      .values({
+        operationId: operation.id,
+        name: "Saw",
+        type: "Task",
+        companyId,
+        createdBy: USER
+      })
+      .returning("lineageId")
+      .$narrowType<{ lineageId: string }>()
+      .executeTakeFirstOrThrow();
+    return { operation: operation.lineageId, step: step.lineageId };
+  };
+
+  const active = await methodOf(company.assemblyId);
+  const lineage = await addOperation(active);
+  const copied = await createMakeMethodVersion(getTestServiceRoleClient(), db, {
+    copyFromId: active,
+    version: 2,
+    activate: true,
+    companyId,
+    createdBy: USER
+  });
+  if (copied.error) throw copied.error;
+  const draft = copied.data.id;
+  // The copy is the Draft's first revision.
+  const { revision: head } = await db
+    .selectFrom("makeMethod")
+    .select("revision")
+    .where("id", "=", draft)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const twin = await methodOf(twinId);
+  const twinLineage = await addOperation(twin);
+
+  const employee = (userId: string) => as.employee(HELD, { userId });
+
+  return {
+    author,
+    approver,
+    approver2,
+    fallbackApprover,
+    processId,
+    active,
+    draft,
+    head,
+    twin,
+    twinLineage,
+    lineage,
+    employee,
+    /** A change to the operation's description, made from "Cut". */
+    describe: (description: string) => ({
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          lineageId: lineage.operation,
+          fields: { description }
+        }
+      ] as MethodChange[],
+      baseValues: { [`operation:${lineage.operation}:description`]: "Cut" }
+    }),
+    /** A change to the step's name, made from "Saw". */
+    rename: (name: string) => ({
+      changes: [
+        {
+          op: "update",
+          entity: "step",
+          lineageId: lineage.step,
+          fields: { name }
+        }
+      ] as MethodChange[],
+      baseValues: { [`step:${lineage.step}:name`]: "Saw" }
+    }),
+    /** The author's request on the Active version. */
+    async submit(
+      change: { changes: MethodChange[]; baseValues: Record<string, unknown> },
+      message = "Change",
+      by = author
+    ) {
+      const result = await items.submitMethodChange(employee(by), {
+        root: { type: "make", id: active },
+        baseRevision: 0,
+        message,
+        ...change
+      });
+      if (result.error) throw new Error(result.error.message);
+      return result.data.id;
+    },
+    approve: (
+      requestIds: string[],
+      over: { by?: string; rows?: string[] } = {}
+    ) =>
+      items.approveMethodChanges(employee(over.by ?? approver), {
+        requestIds,
+        rows: over.rows,
+        targetMakeMethodId: draft
+      }),
+    /** The revisions written after the version copy. */
+    revisions: (column: "makeMethodId" | "jobMakeMethodId", id: string) =>
+      db
+        .selectFrom("methodRevision")
+        .select([
+          "revision",
+          "source",
+          "changeRequestId",
+          "approvedBy",
+          "createdBy"
+        ])
+        .where(column, "=", id)
+        .where("companyId", "=", companyId)
+        .where("source", "!=", "Copy")
+        .orderBy("revision")
+        .execute(),
+    status: async (requestId: string) =>
+      (
+        await db
+          .selectFrom("methodChangeRequest")
+          .select("status")
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirstOrThrow()
+      ).status,
+    operations: (makeMethodId: string) =>
+      db
+        .selectFrom("methodOperation")
+        .select(["description"])
+        .where("makeMethodId", "=", makeMethodId)
+        .where("companyId", "=", companyId)
+        .orderBy("description")
+        .execute()
+  };
+}
+
+test("with a rule on the item, a direct save is refused as approval required", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+
+  const result = await items.commitItemMethod(as.system(), {
+    makeMethodId: f.draft,
+    baseRevision: 0,
+    message: "Direct",
+    source: "API",
+    changes: f.describe("Cut fast").changes
+  });
+
+  expect(result.error).toMatchObject({
+    category: "rule",
+    details: { error: "approval_required" }
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toEqual([]);
+});
+
+test("an item with no rule and no fallback saves directly", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+
+  const result = await items.commitItemMethod(as.system(), {
+    makeMethodId: f.twin,
+    baseRevision: 0,
+    message: "Direct",
+    source: "API",
+    changes: [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: f.twinLineage.operation,
+        fields: { description: "Cut fast" }
+      }
+    ]
+  });
+
+  expect(result.error).toBeNull();
+  expect(result.data).toMatchObject({ ok: true, revision: 1 });
+});
+
+test("a request approved into a Draft version writes one revision with the request and the approver", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  const result = await f.approve([requestId]);
+
+  expect(result.data).toEqual({
+    approved: [{ requestId, revision: f.head + 1 }]
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toEqual([
+    {
+      revision: f.head + 1,
+      source: "Approval",
+      changeRequestId: requestId,
+      approvedBy: f.approver,
+      createdBy: f.author
+    }
+  ]);
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut fast" }]);
+  expect(await f.status(requestId)).toBe("Approved");
+});
+
+test("the Active version does not change when a request is approved", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  await f.approve([requestId]);
+
+  expect(await f.operations(f.active)).toEqual([{ description: "Cut" }]);
+  expect(await f.revisions("makeMethodId", f.active)).toEqual([]);
+});
+
+test("an approver's own save is approved at once and leaves no open request", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+
+  const result = await items.submitMethodChange(f.employee(f.approver), {
+    root: { type: "make", id: f.active },
+    baseRevision: 0,
+    message: "Mine",
+    ...f.describe("Cut fast"),
+    approve: { targetMakeMethodId: f.draft }
+  });
+
+  expect(result.data?.approval).toEqual({
+    outcome: "approved",
+    revision: f.head + 1
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toEqual([
+    {
+      revision: f.head + 1,
+      source: "Approval",
+      changeRequestId: result.data?.id,
+      approvedBy: f.approver,
+      createdBy: f.approver
+    }
+  ]);
+  const open = await items.getMethodChangeRequests(as.system(), {
+    root: { type: "make", id: f.draft }
+  });
+  expect(open.data).toEqual([]);
+});
+
+test("approve all writes one revision per request, oldest first", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const second = await f.submit(f.rename("Saw slow"), "Second");
+
+  const result = await f.approve([second, first]);
+
+  expect(result.data).toEqual({
+    approved: [
+      { requestId: first, revision: f.head + 1 },
+      { requestId: second, revision: f.head + 2 }
+    ]
+  });
+  expect(
+    (await f.revisions("makeMethodId", f.draft)).map((r) => [
+      r.revision,
+      r.changeRequestId
+    ])
+  ).toEqual([
+    [f.head + 1, first],
+    [f.head + 2, second]
+  ]);
+  expect([await f.status(first), await f.status(second)]).toEqual([
+    "Approved",
+    "Approved"
+  ]);
+});
+
+test("approve all stops at a conflict and returns that request with base, theirs and yours", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const second = await f.submit(f.describe("Cut slow"), "Second");
+  const third = await f.submit(f.rename("Saw slow"), "Third");
+
+  const result = await f.approve([first, second, third]);
+
+  const conflicts = [
+    {
+      entity: "operation",
+      lineageId: f.lineage.operation,
+      field: "description",
+      base: "Cut",
+      theirs: "Cut fast",
+      yours: "Cut slow"
+    }
+  ];
+  expect(result.data).toEqual({
+    approved: [{ requestId: first, revision: f.head + 1 }],
+    returned: { requestId: second, conflicts }
+  });
+  expect([
+    await f.status(first),
+    await f.status(second),
+    await f.status(third)
+  ]).toEqual(["Approved", "Returned", "Open"]);
+  expect(
+    await company.db
+      .selectFrom("methodChangeRequest")
+      .select("conflicts")
+      .where("id", "=", second)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ conflicts });
+  expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
+});
+
+test("approving some rows returns the request with the rows not approved", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const weld: MethodChange = {
+    op: "create",
+    entity: "operation",
+    ref: "op",
+    fields: { description: "Weld", processId: f.processId }
+  };
+  const tack: MethodChange = {
+    op: "create",
+    entity: "step",
+    ref: "tack",
+    parent: { ref: "op" },
+    fields: { name: "Tack", type: "Task" }
+  };
+  const seam: MethodChange = {
+    op: "create",
+    entity: "step",
+    ref: "seam",
+    parent: { ref: "op" },
+    fields: { name: "Seam", type: "Task" }
+  };
+  const requestId = await f.submit({
+    changes: [weld, tack, seam],
+    baseValues: {}
+  });
+
+  const result = await f.approve([requestId], { rows: ["step:tack"] });
+
+  expect(result.data).toEqual({
+    approved: [{ requestId, revision: f.head + 1 }]
+  });
+  expect(
+    await company.db
+      .selectFrom("methodChangeRequest")
+      .select(["status", "changes"])
+      .where("id", "=", requestId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ).toEqual({
+    status: "Returned",
+    changes: { changes: [seam], baseValues: {} }
+  });
+  expect(
+    await company.db
+      .selectFrom("methodOperationStep as s")
+      .innerJoin("methodOperation as o", "o.id", "s.operationId")
+      .select(["o.description", "s.name"])
+      .where("o.makeMethodId", "=", f.draft)
+      .where("o.companyId", "=", company.companyId)
+      .orderBy("o.description")
+      .orderBy("s.name")
+      .execute()
+  ).toEqual([
+    { description: "Cut", name: "Saw" },
+    { description: "Weld", name: "Tack" }
+  ]);
+});
+
+test("an approver of the fallback rule cannot approve a request on an item with its own rule", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  await seed(company, (trx) =>
+    trx
+      .insertInto("approvalRule")
+      .values({
+        documentType: "methodChangeRequest",
+        defaultApproverId: f.fallbackApprover,
+        approverGroupIds: [f.fallbackApprover],
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  const result = await f.approve([requestId], { by: f.fallbackApprover });
+
+  expect(result.error?.category).toBe("forbidden");
+  expect(await f.status(requestId)).toBe("Open");
+  expect(await f.revisions("makeMethodId", f.draft)).toEqual([]);
+});
+
+test("a job method takes the rule of the job's item", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const job = await createJob(company, "mcr");
+  const { jobMakeMethodId, lineageId } = await company.db
+    .selectFrom("jobOperation")
+    .select(["jobMakeMethodId", "lineageId"])
+    .where("id", "=", job.operationId)
+    .where("companyId", "=", company.companyId)
+    .$narrowType<{ jobMakeMethodId: string; lineageId: string }>()
+    .executeTakeFirstOrThrow();
+  const change = {
+    changes: [
+      {
+        op: "update",
+        entity: "operation",
+        lineageId,
+        fields: { description: "Assemble fast" }
+      }
+    ] as MethodChange[],
+    baseValues: { [`operation:${lineageId}:description`]: "Assemble" }
+  };
+
+  const direct = await production.commitJobMethod(as.system(), {
+    jobMakeMethodId,
+    baseRevision: 0,
+    message: "Direct",
+    source: "API",
+    changes: change.changes
+  });
+  expect(direct.error).toMatchObject({
+    category: "rule",
+    details: { error: "approval_required" }
+  });
+
+  const submitted = await items.submitMethodChange(f.employee(f.author), {
+    root: { type: "job", id: jobMakeMethodId },
+    baseRevision: 0,
+    message: "Faster",
+    ...change
+  });
+  const requestId = submitted.data!.id;
+  const approved = await items.approveMethodChanges(f.employee(f.approver), {
+    requestIds: [requestId]
+  });
+
+  expect(approved.data).toEqual({ approved: [{ requestId, revision: 1 }] });
+  expect(await f.revisions("jobMakeMethodId", jobMakeMethodId)).toEqual([
+    {
+      revision: 1,
+      source: "Approval",
+      changeRequestId: requestId,
+      approvedBy: f.approver,
+      createdBy: f.author
+    }
+  ]);
+});
+
+test("a retried approval commits once", async ({ as, company }) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+
+  const first = await f.approve([requestId]);
+  const retry = await f.approve([requestId]);
+
+  expect(first.data).toEqual({
+    approved: [{ requestId, revision: f.head + 1 }]
+  });
+  expect(retry.error).toMatchObject({
+    category: "rule",
+    message: "An Approved change request is final: it cannot move to Approved."
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
+});
+
+// Two approvers on one rule: the request's row lock serializes them, and the
+// second reads the first's decision under that lock.
+test("two approvers approving one request at once commit once; the second is told it is decided", async ({
+  as,
+  company,
+  connect
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+  const holder = await connect();
+  const waiter = await connect();
+  const [holderPid, waiterPid] = await Promise.all([
+    backendPid(holder),
+    backendPid(waiter)
+  ]);
+  const approve = (approverId: string) => ({
+    requestId,
+    targetMakeMethodId: f.draft,
+    approverId,
+    companyId: company.companyId
+  });
+
+  let second: Promise<unknown> | undefined;
+  await holder.transaction().execute(async (trx) => {
+    expect(
+      await approveMethodChangeRequest(trx, approve(f.approver))
+    ).toMatchObject({ outcome: "approved", revision: f.head + 1 });
+    second = withTransaction(waiter, (tx) =>
+      approveMethodChangeRequest(tx, approve(f.approver2))
+    ).catch((error: unknown) => error);
+    await waitUntilBlocked(company.db, holderPid, waiterPid);
+  });
+
+  expect(await second).toMatchObject({
+    category: "rule",
+    message: "An Approved change request is final: it cannot move to Approved."
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
+});
+
+test("a caller idempotency key cannot replay a server key", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const requestId = await f.submit(f.describe("Cut fast"));
+  await f.approve([requestId]);
+  const { idempotencyKey } = await company.db
+    .selectFrom("methodRevision")
+    .select("idempotencyKey")
+    .where("changeRequestId", "=", requestId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  // Without a rule the author commits directly, with the approval's key.
+  await company.db
+    .updateTable("approvalRule")
+    .set({ enabled: false })
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "methodChangeRequest")
+    .execute();
+
+  const result = await items.commitItemMethod(f.employee(f.author), {
+    makeMethodId: f.draft,
+    baseRevision: f.head + 1,
+    message: "Again",
+    source: "API",
+    idempotencyKey,
+    changes: f.rename("Saw slow").changes
+  });
+
+  expect(result.data).toMatchObject({
+    ok: true,
+    revision: f.head + 2,
+    replayed: false
+  });
+  expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(2);
+});
+
+test("only the author withdraws or resubmits a request", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const returned = await f.submit(f.describe("Cut slow"), "Second");
+  await f.approve([first, returned]);
+  const resubmit = (by: string) =>
+    items.resubmitMethodChange(f.employee(by), {
+      requestId: returned,
+      baseRevision: 1,
+      message: "Second, again",
+      changes: f.rename("Saw slow").changes,
+      baseValues: f.rename("Saw slow").baseValues
+    });
+  const withdraw = (by: string) =>
+    items.withdrawMethodChange(f.employee(by), { requestId: returned });
+
+  expect((await resubmit(f.approver)).error?.category).toBe("forbidden");
+  expect(await f.status(returned)).toBe("Returned");
+  expect((await resubmit(f.author)).data).toEqual({ requestId: returned });
+  expect(await f.status(returned)).toBe("Open");
+
+  expect((await withdraw(f.approver)).error?.category).toBe("forbidden");
+  expect(await f.status(returned)).toBe("Open");
+  expect((await withdraw(f.author)).data).toEqual({ requestId: returned });
+  expect(await f.status(returned)).toBe("Withdrawn");
+});

@@ -14,7 +14,7 @@
 - [x] Task 5: Pure core: request conflicts and row selection
 - [x] Task 6: Building blocks: submit, approve, reject, withdraw, resubmit, queue reads
 - [x] Task 7: Service functions and the direct-save refusal
-- [ ] Task 8: Integration tests
+- [x] Task 8: Integration tests
 - [x] Task 9: API routes and path helpers
 - [x] Task 10: Settings: the method change rule card and the Item field
 - [x] Task 11: Method editor: approval state, Submit for approval, target picker
@@ -514,7 +514,7 @@ pnpm exec turbo run typecheck --filter=erp
 **Verify:**
 
 ```bash
-packages/dev/bin/crbn test --integration -- tests/integration/items/method-change-requests.test.ts
+packages/dev/bin/crbn test --integration -- integration/items/method-change-requests.test.ts
 # Expected: 14 passed
 ```
 

@@ -14255,7 +14255,11 @@ async function lockMethodChangeRequest(
   if (!request) {
     throw new CarbonError("notFound", "The change request is not found");
   }
-  if (!methodChangeRequestStatus.can(request.status, to)) {
+  // `can` allows a move to the state a row is in; a request never moves in place.
+  if (
+    request.status === to ||
+    !methodChangeRequestStatus.can(request.status, to)
+  ) {
     throw new CarbonError(
       "rule",
       methodChangeRequestStatus.refusal(request.status, to)
