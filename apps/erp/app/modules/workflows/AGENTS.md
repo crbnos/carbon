@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/workflows
 cd apps/erp && pnpm exec vitest list app/modules/workflows
 ```
 
-- Browser flows: none for this module. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: none for this module. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - The unit tests here are the builder's pure helpers, under `apps/erp/app/modules/workflows/ui/Builder/`.
 - The plan gate on creating a workflow: `apps/erp/app/modules/shared/shared.platform-operations.test.ts`.
 - The definition, validator and trigger sync are tested in `packages/ee/src/workflows/`; the matcher and engine in `packages/jobs/src/workflows/`.
