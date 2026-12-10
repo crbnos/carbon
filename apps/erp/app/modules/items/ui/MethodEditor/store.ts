@@ -107,10 +107,18 @@ export function createMethodEditorStore({
         set({ draftState: "error" });
       }
     };
+    // One save at a time, each reading the latest changes, so an older PUT
+    // never lands after a newer save or DELETE.
+    let saving = Promise.resolve();
+    const saveNow = () => {
+      clearTimeout(timer);
+      saving = saving.then(saveDraft);
+      return saving;
+    };
     const scheduleDraft = () => {
       clearTimeout(timer);
       set({ draftState: "pending" });
-      timer = setTimeout(saveDraft, DRAFT_DELAY_MS);
+      timer = setTimeout(saveNow, DRAFT_DELAY_MS);
     };
     const withChanges = (
       changes: MethodChange[],
@@ -178,7 +186,8 @@ export function createMethodEditorStore({
           conflicts: [],
           resetKey: get().resetKey + 1
         });
-        scheduleDraft();
+        // Discarding is deliberate: drop the server draft before the user leaves.
+        void saveNow();
       },
       rebase: (head, conflicts) => {
         withChanges(get().changes, {
@@ -189,8 +198,11 @@ export function createMethodEditorStore({
         scheduleDraft();
       },
       committed: (head) => {
-        // The commit removed the draft on the server.
+        // The commit removed the draft on the server; a save still in flight
+        // would bring it back, so follow it with a DELETE.
+        const inFlight = get().draftState === "saving";
         clearTimeout(timer);
+        if (inFlight) void saveNow();
         withChanges([], {
           head,
           history: [],
@@ -203,8 +215,7 @@ export function createMethodEditorStore({
       select: (keys) => set({ selection: keys }),
       flushDraft: async () => {
         if (get().draftState !== "pending") return;
-        clearTimeout(timer);
-        await saveDraft();
+        await saveNow();
       },
       resolveConflict: (conflict) =>
         set({ conflicts: withoutConflict(get().conflicts, conflict) }),
