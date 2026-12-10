@@ -103,6 +103,7 @@ export function ReviewDialog({
     setIsSaving(true);
     setRefusals([]);
     try {
+      await store.getState().holdDraft();
       const response = await fetch(
         path.to.api.methodCommits(root.type, root.id),
         {
@@ -151,6 +152,8 @@ export function ReviewDialog({
       );
     } finally {
       setIsSaving(false);
+      // Unsaved changes that stayed (a refusal, an error) go back to the draft.
+      void store.getState().flushDraft();
     }
   };
 

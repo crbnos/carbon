@@ -42,6 +42,8 @@ export type MethodEditorState = {
   select: (keys: string[]) => void;
   /** Saves a waiting draft now, before the page is left. */
   flushDraft: () => Promise<void>;
+  /** Stops the draft save that waits and waits out the one under way, so no save lands after a commit that removes the draft. */
+  holdDraft: () => Promise<void>;
   /** Keeps the user's value for a conflict. */
   resolveConflict: (conflict: EditorConflict) => void;
   /** Takes the saved value for a conflict: the user's change to that field (or, for a deleted row, to that row) is dropped. */
@@ -198,11 +200,8 @@ export function createMethodEditorStore({
         scheduleDraft();
       },
       committed: (head) => {
-        // The commit removed the draft on the server; a save still in flight
-        // would bring it back, so follow it with a DELETE.
-        const inFlight = get().draftState === "saving";
+        // The commit removed the draft on the server.
         clearTimeout(timer);
-        if (inFlight) void saveNow();
         withChanges([], {
           head,
           history: [],
@@ -213,6 +212,10 @@ export function createMethodEditorStore({
         });
       },
       select: (keys) => set({ selection: keys }),
+      holdDraft: () => {
+        clearTimeout(timer);
+        return saving;
+      },
       flushDraft: async () => {
         if (get().draftState !== "pending") return;
         await saveNow();
