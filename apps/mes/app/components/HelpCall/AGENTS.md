@@ -35,7 +35,6 @@ cd apps/mes && pnpm exec vitest list app/components/HelpCall
 
 ## Design records
 
-- `.ai/specs/2026-12-10-mes-call-for-help.md`
 - The reasons (ERP): `apps/erp/app/modules/production/AGENTS.md`
 
 ## Code outside this folder
