@@ -2154,6 +2154,18 @@ msgstr "एक मैनुअल पेग इस परियोजना क�
 msgid "A material is a physical item used to make a part that can be used across multiple jobs"
 msgstr "एक सामग्री एक भौतिक आइटम है जो एक पार्ट बनाने के लिए उपयोग की जाती है जिसे कई जॉब में उपयोग किया जा सकता है"
 
+msgid "A material request is created"
+msgstr "सामग्री अनुरोध बनाया जाता है"
+
+msgid "A material request is deleted"
+msgstr "सामग्री अनुरोध हटाया जाता है"
+
+msgid "A material request's location changes"
+msgstr "सामग्री अनुरोध का स्थान बदलता है"
+
+msgid "A material request's status changes"
+msgstr "सामग्री अनुरोध की स्थिति बदलती है"
+
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "एक माप उपकरण (कैलिपर, माइक्रोमीटर, पिन गेज, CMM) जिसे एक रिकॉर्ड के रूप में ट्रैक किया जाता है और एक आवर्ती अंशांकन शेड्यूल का पालन किया जाता है।"
 
@@ -11174,6 +11186,9 @@ msgstr "डिलीवर किया गया"
 msgid "Delivered on"
 msgstr "को डिलीवर किया गया"
 
+msgid "Delivered quantity"
+msgstr "वितरित मात्रा"
+
 msgid "Deliveries"
 msgstr "डिलीवरी"
 
@@ -11588,6 +11603,9 @@ msgstr "खारिज की गई {changed} योजना क्रिय�
 
 msgid "Dismissed 1 planning action"
 msgstr "1 योजना कार्रवाई को खारिज किया गया"
+
+msgid "Dismissed reason"
+msgstr "खारिज करने का कारण"
 
 msgid "Dispatch"
 msgstr "रखरखाव कार्य"
@@ -17157,6 +17175,9 @@ msgstr "जॉब लॉक है"
 msgid "Job make method"
 msgstr "जॉब निर्माण विधि"
 
+msgid "Job material"
+msgstr "जॉब सामग्री"
+
 msgid "Job material issues"
 msgstr "जॉब सामग्री निर्गम"
 
@@ -18959,6 +18980,9 @@ msgstr "सामग्री की खरीद"
 
 msgid "Material Quantity"
 msgstr "सामग्री की मात्रा"
+
+msgid "Material request"
+msgstr "सामग्री अनुरोध"
 
 msgid "Material return timing updated"
 msgstr "सामग्री रिटर्न समय अपडेट किया गया"
@@ -23209,6 +23233,9 @@ msgstr "मूल आइटम। (यदि आप नीचे दिए ग�
 msgid "Parent Storage Unit"
 msgstr "मूल भंडारण इकाई"
 
+msgid "Parent tracked entity"
+msgstr "मूल ट्रैक की गई इकाई"
+
 msgid "Pareto by Type"
 msgstr "प्रकार के अनुसार पेरेटो"
 
@@ -27091,6 +27118,12 @@ msgstr "इसे NCR पूरा करने से पहले हल क�
 
 msgid "Resolved"
 msgstr "समाधान किया गया"
+
+msgid "Resolved at"
+msgstr "हल होने का समय"
+
+msgid "Resolved by"
+msgstr "हल करने वाला"
 
 msgid "Resolved Price"
 msgstr "समाधान की गई कीमत"
