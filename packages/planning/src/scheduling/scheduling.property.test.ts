@@ -7,7 +7,7 @@
 
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type CalendarWindow,
   expandCalendar,
@@ -23,6 +23,10 @@ import type { PlannedReservation, ScheduledOperation } from "./types";
 import { WorkCenterSelector, workCenterPools } from "./work-center-selector";
 
 const RUNS = 300;
+
+// Each property runs hundreds of cases. A CI runner busy with every package's
+// tests runs them about 30 times slower than a laptop, past the 5s default.
+vi.setConfig({ testTimeout: 30_000 });
 const TIME_ZONE = "America/New_York";
 /** A Friday morning, so work runs over a weekend. */
 const NOW = Date.UTC(2026, 0, 2, 13);

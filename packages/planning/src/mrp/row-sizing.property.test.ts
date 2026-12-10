@@ -7,7 +7,7 @@
 
 import { round } from "@carbon/database/precision";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChangeCandidate, OpenSupplyOrder } from "./planning-action-types";
 import {
   addDays,
@@ -18,6 +18,10 @@ import {
 } from "./row-sizing";
 
 const RUNS = 500;
+
+// Each property runs hundreds of cases. A CI runner busy with every package's
+// tests runs them about 30 times slower than a laptop, past the 5s default.
+vi.setConfig({ testTimeout: 30_000 });
 const TODAY = "2026-10-07";
 const WEEKS = 8;
 const PERIODS = Array.from({ length: WEEKS }, (_, week) => ({

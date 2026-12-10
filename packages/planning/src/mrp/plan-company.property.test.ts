@@ -7,11 +7,15 @@
 // plans. The seed is fixed, so a run repeats; raise RUNS to search further.
 
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type PlanCompanyInputs, planCompany } from "./plan-company";
 import { addDays } from "./row-sizing";
 
 const RUNS = 300;
+
+// Each property runs hundreds of cases. A CI runner busy with every package's
+// tests runs them about 30 times slower than a laptop, past the 5s default.
+vi.setConfig({ testTimeout: 30_000 });
 const TODAY = "2026-10-07";
 const WEEKS = 6;
 const ITEMS = 6;
