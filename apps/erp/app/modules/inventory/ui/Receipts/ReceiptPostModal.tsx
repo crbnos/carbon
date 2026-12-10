@@ -113,6 +113,17 @@ const ReceiptPostBody = ({ onClose }: Omit<ReceiptPostModalProps, "open">) => {
       receiptId,
       companyId
     );
+    // A failed read is not "no serials": stop before judging the lines.
+    if (receiptLineTracking.error) {
+      setValidationErrors([
+        {
+          itemReadableId: null,
+          receivedQuantity: 0,
+          receivedQuantityError: t`Failed to load the receipt's serial and batch numbers. Try again.`
+        }
+      ]);
+      return;
+    }
 
     const hasReceiptLines = routeData?.receiptLines.some(
       (line) => (line.receivedQuantity ?? 0) > 0

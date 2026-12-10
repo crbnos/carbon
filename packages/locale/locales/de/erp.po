@@ -1164,6 +1164,12 @@ msgstr "{inserted} eingefügt, {updated} aktualisiert, {0} benötigen Behebung, 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# Änderung} other {# Änderungen}}"
 
+msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+msgstr ""
+
+msgid "{itemReadableId}: the properties did not save. {reason}"
+msgstr ""
+
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} wird fertiggestellt nach dem Zieldatum von {elementName}"
 
@@ -3415,6 +3421,9 @@ msgstr "Eintrag hinzufügen"
 
 msgid "Add Event"
 msgstr "Ereignis hinzufügen"
+
+msgid "Add expiration date"
+msgstr ""
 
 msgid "Add filter"
 msgstr "Filter hinzufügen"
@@ -13719,8 +13728,14 @@ msgstr "Verfallsdatum"
 msgid "Expiration Date"
 msgstr "Verfallsdatum"
 
-msgid "Expiration Date (applies to all serials on this line)"
-msgstr "Verfallsdatum (gilt für alle Seriennummern in dieser Zeile)"
+msgid "Expiration date for new serials"
+msgstr ""
+
+msgid "Expiration date for new serials of {itemReadableId}"
+msgstr ""
+
+msgid "Expiration date of serial {position} for {itemReadableId}"
+msgstr ""
 
 msgid "Expired"
 msgstr "Abgelaufen"
@@ -13748,6 +13763,9 @@ msgstr "Verfällt (Steuerkomponente)"
 #. placeholder {0}: formatDate(status.expiresAt)
 msgid "Expires {0}"
 msgstr "Läuft ab am {0}"
+
+msgid "Expires {shownDate}"
+msgstr ""
 
 msgid "Expires <0/>"
 msgstr "Läuft ab <0/>"
@@ -14056,6 +14074,9 @@ msgstr "Fehler beim Laden von Lieferantenrückgabezeilen"
 msgid "Failed to load supplier returns"
 msgstr "Fehler beim Laden von Lieferantenrückgaben"
 
+msgid "Failed to load the receipt's serial and batch numbers. Try again."
+msgstr ""
+
 msgid "Failed to load the supplier part"
 msgstr "Fehler beim Laden des Lieferantenteils"
 
@@ -14145,6 +14166,9 @@ msgstr "Kosten konnten nicht gespeichert werden"
 
 msgid "Failed to save the earned value"
 msgstr "Fehler beim Speichern des Leistungswerts"
+
+msgid "Failed to save the serial number"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "Werkzeuge konnten nicht gespeichert werden"
@@ -29180,6 +29204,9 @@ msgstr "Sequenziell"
 msgid "Serial"
 msgstr "Seriennummer"
 
+msgid "Serial {position} of {itemReadableId}: {reason}"
+msgstr ""
+
 msgid "Serial / Batch"
 msgstr "Seriennummer / Charge"
 
@@ -33240,6 +33267,9 @@ msgstr "Die Gründe, die Sie aufzeichnen, wenn Sie eine Anfrage ablehnen"
 msgid "The receipt was not voided"
 msgstr "Der Wareneingang wurde nicht storniert"
 
+msgid "The received quantity of {itemName} did not save. {reason}"
+msgstr ""
+
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "Der Datensatz, auf den eine Workflow-Benachrichtigung verweist, benannt als eine ID plus seine Art; lassen Sie sie leer und die Benachrichtigung verweist auf den Workflow-Ausführungsdatensatz selbst."
 
@@ -33423,6 +33453,9 @@ msgstr "Der Lagerplatz, von dem diese Position kommissioniert wird; falls leer, 
 
 msgid "The storage service didn't respond in time. Please try again."
 msgstr "Der Speicherdienst hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut."
+
+msgid "The storage unit of {itemName} did not save. {reason}"
+msgstr ""
 
 msgid "The substances your materials are made of"
 msgstr "Die Stoffe, aus denen deine Materialien bestehen"

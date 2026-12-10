@@ -9,7 +9,12 @@ import {
   storage
 } from "@carbon/files";
 import { Boolean, Number, Submit, ValidatedForm } from "@carbon/form";
-import { useAction, useRevalidator } from "@carbon/query";
+import {
+  actionOutcome,
+  serviceErrorMessage,
+  useAction,
+  useRevalidator
+} from "@carbon/query";
 import {
   Badge,
   Button,
@@ -95,8 +100,22 @@ import FileDropzone from "~/components/FileDropzone";
 import StorageUnit from "~/components/Form/StorageUnit";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { ConfirmDelete } from "~/components/Modals";
-import { usePermissions, useRouteData, useUser } from "~/hooks";
+import {
+  useDateFormatter,
+  usePermissions,
+  useRouteData,
+  useUser
+} from "~/hooks";
 import { splitValidator } from "~/modules/inventory/inventory.models";
+import {
+  createReceiptSaveTracker,
+  indexReceiptTracking,
+  nextBoxEdit,
+  type SerialBox,
+  type SerialBoxEdits,
+  serialBoxesOf,
+  sharedLineDate
+} from "~/modules/inventory/inventory.utils";
 import type {
   BatchProperty,
   ItemTracking,
@@ -117,12 +136,15 @@ import BatchPropertiesConfig from "../Batches/BatchPropertiesConfig";
 import { BatchPropertiesFields } from "../Batches/BatchPropertiesFields";
 import { RentalUnitRow } from "../Shipments/RentalUnitRow";
 import { ReturnEntityForm } from "./ReturnEntityForm";
+import {
+  ReceiptSavesContext,
+  useReceiptSaveCheck,
+  useReceiptSaves
+} from "./useReceiptSaves";
 
 const ReceiptLines = () => {
   const { receiptId } = useParams();
   if (!receiptId) throw new Error("receiptId not found");
-
-  const fetcher = useAction();
 
   const { upload, deleteFile, getPath } = useReceiptFiles(receiptId);
   const routeData = useRouteData<{
@@ -165,117 +187,41 @@ const ReceiptLines = () => {
 
   const receiptLines = Array.from(receiptsById.values());
 
-  const [serialNumbersByLineId, setSerialNumbersByLineId] = useState<
-    Record<string, { index: number; number: string }[]>
-  >(() => {
-    return receiptLines.reduce((acc, line) => {
-      if (!line.requiresSerialTracking) return acc;
+  // One tracker for the receipt's saves, so the import waits for them.
+  const [saves] = useState(createReceiptSaveTracker);
 
-      const trackedEntitiesForLine = routeData?.receiptLineTracking.filter(
-        (t) => {
-          const attributes = t.attributes as TrackedEntityAttributes;
-          return attributes["Receipt Line"] === line.id;
-        }
-      );
-
-      if (!trackedEntitiesForLine) return acc;
-      return {
-        ...acc,
-        [line.id!]: Array.from(
-          { length: line.receivedQuantity ?? 0 },
-          (_, index) => {
-            const serialNumberEntity = trackedEntitiesForLine.find((t) => {
-              const attributes = t.attributes as TrackedEntityAttributes;
-              return attributes["Receipt Line Index"] === index;
-            });
-
-            const serialNumber = serialNumberEntity?.readableId || "";
-
-            return {
-              index,
-              number: serialNumber
-            };
-          }
-        )
-      };
-    }, {});
-  });
-
-  useEffect(() => {
-    setSerialNumbersByLineId(
-      receiptLines.reduce((acc, line) => {
-        if (!line.requiresSerialTracking) return acc;
-
-        const trackedEntitiesForLine = routeData?.receiptLineTracking.filter(
-          (t) => {
-            const attributes = t.attributes as TrackedEntityAttributes;
-            return attributes["Receipt Line"] === line.id;
-          }
-        );
-
-        if (!trackedEntitiesForLine) return acc;
-        return {
-          ...acc,
-          [line.id!]: Array.from(
-            { length: line.receivedQuantity ?? 0 },
-            (_, index) => {
-              const serialNumberEntity = trackedEntitiesForLine.find((t) => {
-                const attributes = t.attributes as TrackedEntityAttributes;
-                return attributes["Receipt Line Index"] === index;
-              });
-
-              const serialNumber = serialNumberEntity?.readableId || "";
-
-              return {
-                index,
-                number: serialNumber
-              };
-            }
-          )
-        };
-      }, {})
-    );
-    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
-  }, [routeData?.receipt?.sourceDocumentId, routeData?.receiptLines?.length]);
-
-  const onUpdateReceiptLine = useCallback(
-    async ({
-      lineId,
-      field,
-      value
-    }:
-      | {
-          lineId: string;
-          field: "receivedQuantity";
-          value: number;
-        }
-      | {
-          lineId: string;
-          field: "storageUnitId";
-          value: string;
-        }) => {
-      const formData = new FormData();
-
-      formData.append("ids", lineId);
-      formData.append("field", field);
-      formData.append("value", value.toString());
-      fetcher.submit(formData, {
-        method: "post",
-        action: path.to.bulkUpdateReceiptLine
-      });
-    },
-
-    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
-    []
+  const trackingByLine = useMemo(
+    () => indexReceiptTracking(routeData?.receiptLineTracking ?? []),
+    [routeData?.receiptLineTracking]
   );
 
+  // Only the person's own input lives here, each edit with the server value
+  // it replaced: the boxes are the server's units with these on top.
+  const [serialEdits, setSerialEdits] = useState<SerialBoxEdits>({});
+  const [dateEdits, setDateEdits] = useState<SerialBoxEdits>({});
+  const [newSerialDates, setNewSerialDates] = useState<Record<string, string>>(
+    {}
+  );
+
+  const editBox =
+    (setEdits: typeof setSerialEdits) =>
+    (lineId: string, index: number, value: string, server: string) =>
+      setEdits((prev) => ({
+        ...prev,
+        [lineId]: {
+          ...prev[lineId],
+          [index]: nextBoxEdit(prev[lineId]?.[index], value, server)
+        }
+      }));
+  const onSerialEdit = editBox(setSerialEdits);
+  const onDateEdit = editBox(setDateEdits);
   const isPosted =
     routeData?.receipt.status === "Posted" ||
     routeData?.receipt.status === "Voided";
   const isRental = routeData?.receipt?.sourceDocument === "Rental Agreement";
 
   return (
-    <>
+    <ReceiptSavesContext.Provider value={saves}>
       {!isRental && (
         <Card>
           <CardHeader>
@@ -291,6 +237,15 @@ const ReceiptLines = () => {
                 <Empty className="py-6" />
               ) : (
                 receiptLines.map((line, index) => {
+                  const units = trackingByLine.get(line.id ?? "");
+                  const serialBoxes = line.requiresSerialTracking
+                    ? serialBoxesOf({
+                        quantity: line.receivedQuantity ?? 0,
+                        units,
+                        serialEdits: serialEdits[line.id ?? ""],
+                        dateEdits: dateEdits[line.id ?? ""]
+                      })
+                    : EMPTY_BOXES;
                   const trackingCandidates =
                     routeData?.receiptLineTracking?.filter((t) => {
                       const attributes =
@@ -317,19 +272,27 @@ const ReceiptLines = () => {
                         !!routeData?.heldLineIds?.includes(line.id ?? "")
                       }
                       isReadOnly={isPosted}
-                      onUpdate={onUpdateReceiptLine}
                       files={routeData?.receiptFiles}
                       className={
                         index === receiptLines.length - 1 ? "border-none" : ""
                       }
-                      serialNumbers={serialNumbersByLineId[line.id!] || []}
-                      getPath={(file) => getPath(file, line.id!)}
-                      onSerialNumbersChange={(newSerialNumbers) => {
-                        setSerialNumbersByLineId((prev) => ({
+                      serialBoxes={serialBoxes}
+                      newSerialDate={
+                        newSerialDates[line.id!] ?? sharedLineDate(units) ?? ""
+                      }
+                      onNewSerialDateChange={(date) =>
+                        setNewSerialDates((prev) => ({
                           ...prev,
-                          [line.id!]: newSerialNumbers
-                        }));
-                      }}
+                          [line.id!]: date
+                        }))
+                      }
+                      onSerialEdit={(index, value, server) =>
+                        onSerialEdit(line.id!, index, value, server)
+                      }
+                      onDateEdit={(index, value, server) =>
+                        onDateEdit(line.id!, index, value, server)
+                      }
+                      getPath={(file) => getPath(file, line.id!)}
                       batchProperties={routeData?.batchProperties}
                       itemShelfLife={routeData?.itemShelfLife}
                       tracking={tracking}
@@ -398,9 +361,11 @@ const ReceiptLines = () => {
         </Card>
       )}
       <Outlet />
-    </>
+    </ReceiptSavesContext.Provider>
   );
 };
+
+const EMPTY_BOXES: SerialBox[] = [];
 
 function ReceiptFixedAssetLineItem({
   line,
@@ -699,14 +664,16 @@ function ReceiptLineItem({
   needsHeldUnit,
   className,
   isReadOnly,
-  onUpdate,
   files,
   batchProperties,
   itemShelfLife,
   tracking,
-  serialNumbers,
+  serialBoxes,
+  newSerialDate,
+  onNewSerialDateChange,
+  onSerialEdit,
+  onDateEdit,
   getPath,
-  onSerialNumbersChange,
   upload,
   deleteFile
 }: {
@@ -725,29 +692,11 @@ function ReceiptLineItem({
     days: number | null;
   }>;
   tracking: ItemTracking | undefined;
-  serialNumbers: { index: number; number: string }[];
-  getPath: (file: StorageItem) => string;
-  onSerialNumbersChange: (
-    serialNumbers: { index: number; number: string }[]
-  ) => void;
-  onUpdate: ({
-    lineId,
-    field,
-    value
-  }:
-    | {
-        lineId: string;
-        field: "receivedQuantity";
-        value: number;
-      }
-    | {
-        lineId: string;
-        field: "storageUnitId";
-        value: string;
-      }) => Promise<void>;
-  upload: (files: File[]) => Promise<void>;
-  deleteFile: (file: StorageItem) => Promise<void>;
-}) {
+} & SerialEditorProps & {
+    getPath: (file: StorageItem) => string;
+    upload: (files: File[]) => Promise<void>;
+    deleteFile: (file: StorageItem) => Promise<void>;
+  }) {
   const { t } = useLingui();
   const [items] = useItems();
   const item = items.find((p) => p.id === line.itemId);
@@ -755,6 +704,10 @@ function ReceiptLineItem({
   const unitsOfMeasure = useUnitOfMeasure();
   const splitDisclosure = useDisclosure();
   const deleteDisclosure = useDisclosure();
+
+  // A fetcher per field, so a save on one line or field never cancels another.
+  const saveQuantity = useLineFieldSave(line.id!, "receivedQuantity", itemName);
+  const saveStorageUnit = useLineFieldSave(line.id!, "storageUnitId", itemName);
 
   const remainingQuantity =
     (line.outstandingQuantity ?? 0) - (line.receivedQuantity ?? 0);
@@ -863,26 +816,7 @@ function ReceiptLineItem({
                 onChange={(value) => {
                   // Default to 0 if value is NaN, null, or undefined
                   const safeValue = isNaN(value) || value == null ? 0 : value;
-                  onUpdate({
-                    lineId: line.id!,
-                    field: "receivedQuantity",
-                    value: safeValue
-                  });
-                  // Adjust serial numbers array size while preserving existing values
-                  if (safeValue > serialNumbers.length) {
-                    onSerialNumbersChange([
-                      ...serialNumbers,
-                      ...Array.from(
-                        { length: safeValue - serialNumbers.length },
-                        () => ({
-                          index: serialNumbers.length,
-                          number: ""
-                        })
-                      )
-                    ]);
-                  } else if (safeValue < serialNumbers.length) {
-                    onSerialNumbersChange(serialNumbers.slice(0, safeValue));
-                  }
+                  saveQuantity(String(safeValue));
                 }}
               >
                 <NumberInput
@@ -954,11 +888,7 @@ function ReceiptLineItem({
                   showHeldUnitWarning ? heldUnitWarningId : undefined
                 }
                 onChange={(storageUnit) => {
-                  onUpdate({
-                    lineId: line.id!,
-                    field: "storageUnitId",
-                    value: storageUnit?.id ?? ""
-                  });
+                  saveStorageUnit(storageUnit?.id ?? "");
                 }}
               />
             </div>
@@ -1013,9 +943,12 @@ function ReceiptLineItem({
             <SerialForm
               receipt={receipt}
               line={line}
-              serialNumbers={serialNumbers}
+              serialBoxes={serialBoxes}
+              newSerialDate={newSerialDate}
+              onNewSerialDateChange={onNewSerialDateChange}
+              onSerialEdit={onSerialEdit}
+              onDateEdit={onDateEdit}
               isReadOnly={isReadOnly}
-              onSerialNumbersChange={onSerialNumbersChange}
               itemShelfLife={itemShelfLife}
               tracking={tracking}
             />
@@ -1024,9 +957,12 @@ function ReceiptLineItem({
           <SerialForm
             receipt={receipt}
             line={line}
-            serialNumbers={serialNumbers}
+            serialBoxes={serialBoxes}
+            newSerialDate={newSerialDate}
+            onNewSerialDateChange={onNewSerialDateChange}
+            onSerialEdit={onSerialEdit}
+            onDateEdit={onDateEdit}
             isReadOnly={isReadOnly}
-            onSerialNumbersChange={onSerialNumbersChange}
             batchProperties={batchProperties}
             itemShelfLife={itemShelfLife}
             tracking={tracking}
@@ -1373,14 +1309,31 @@ function BatchForm({
   );
 }
 
+/** What the serial editor of a line takes from the receipt's editor. */
+type SerialEditorProps = {
+  serialBoxes: SerialBox[];
+  /** The date a new serial on the line gets (Set on Receipt). */
+  newSerialDate: string;
+  onNewSerialDateChange: (date: string) => void;
+  /** `server` is the box's value in the last read. */
+  onSerialEdit: (index: number, value: string, server: string) => void;
+  onDateEdit: (index: number, value: string, server: string) => void;
+};
+
+/** How long a date stays unsaved while it is being typed. */
+const DATE_SAVE_DELAY_MS = 600;
+
 function SerialForm({
   line,
   receipt,
   batchProperties,
   itemShelfLife,
-  serialNumbers,
+  serialBoxes,
+  newSerialDate,
+  onNewSerialDateChange,
+  onSerialEdit,
+  onDateEdit,
   isReadOnly,
-  onSerialNumbersChange,
   tracking
 }: {
   line: ReceiptLine;
@@ -1391,27 +1344,23 @@ function SerialForm({
     mode: string;
     days: number | null;
   }>;
-  serialNumbers: { index: number; number: string }[];
   isReadOnly: boolean;
-  onSerialNumbersChange: (
-    serialNumbers: { index: number; number: string }[]
-  ) => void;
   tracking: ItemTracking | undefined;
-}) {
+} & SerialEditorProps) {
   const { t } = useLingui();
+  const saves = useReceiptSaves();
   const [items] = useItems();
   const itemReadableId = getItemReadableId(items, line.itemId) ?? "";
   const shelfLife = itemShelfLife?.data?.find(
     (sl) => sl.itemId === line.itemId
   );
   const showExpiryField = shelfLife?.mode === "Set on Receipt";
-  const [expiryDate, setExpiryDate] = useState(tracking?.expirationDate ?? "");
 
-  useEffect(() => {
-    if (tracking?.expirationDate) {
-      setExpiryDate((prev) => prev || tracking.expirationDate || "");
-    }
-  }, [tracking?.expirationDate]);
+  // A serial saved since the last read: its unit now holds the line's
+  // properties even though the read has not caught up.
+  const [savedSerial, setSavedSerial] = useState(false);
+  const hasUnit =
+    !!tracking || savedSerial || serialBoxes.some((box) => !!box.unit);
 
   // The line's batch properties: every serial on the line carries the same.
   // Shown as the server's copy with the person's own unsaved edits on top, so
@@ -1438,12 +1387,21 @@ function SerialForm({
     });
   }, [serverProperties]);
 
+  // Properties entered before the line has a serial live only here: the
+  // import must not start until the person saves or clears them.
+  useReceiptSaveCheck(`properties-unsaved:${line.id}`, () =>
+    !hasUnit && Object.keys(edits).length > 0
+      ? t`${itemReadableId}: enter a serial number to save the line's properties, or clear them.`
+      : null
+  );
+
   // One save at a time, the latest kept for when it ends: two saves in flight
   // can land in either order, and the older one would win.
+  const propertiesKey = `properties:${line.id}`;
   const savingProperties = useRef(false);
   const queuedProperties = useRef<FormData | null>(null);
   const propertiesFetcher = useAction({
-    onSettled: () => {
+    onSettled: (data) => {
       const next = queuedProperties.current;
       queuedProperties.current = null;
       savingProperties.current = next !== null;
@@ -1452,7 +1410,15 @@ function SerialForm({
           method: "post",
           action: path.to.receiptLinesTracking(receipt.id)
         });
+        return;
       }
+      const reason = serviceErrorMessage(data) ?? "";
+      saves?.end(
+        propertiesKey,
+        actionOutcome(data) === "error"
+          ? t`${itemReadableId}: the properties did not save. ${reason}`
+          : null
+      );
     }
   });
 
@@ -1467,12 +1433,13 @@ function SerialForm({
     }));
     // With no serial on the line yet there is no unit to store them on (the
     // server refuses); the first serial save sends them instead.
-    if (!receipt?.id || !tracking) return;
+    if (!receipt?.id || !hasUnit) return;
     const formData = new FormData();
     formData.append("receiptId", receipt.id);
     formData.append("receiptLineId", line.id!);
     formData.append("trackingType", "serialProperties");
     formData.append("properties", JSON.stringify(newProperties));
+    saves?.mark(propertiesKey);
     if (savingProperties.current) {
       queuedProperties.current = formData;
       return;
@@ -1492,62 +1459,93 @@ function SerialForm({
       const trimmedNumber = serialNumber.trim();
       if (!trimmedNumber) return null;
 
-      const isDuplicate = serialNumbers.some(
-        (sn, idx) => idx !== currentIndex && sn.number.trim() === trimmedNumber
+      const isDuplicate = serialBoxes.some(
+        (box, idx) =>
+          idx !== currentIndex && box.number.trim() === trimmedNumber
       );
 
-      return isDuplicate ? "Duplicate serial number" : null;
+      return isDuplicate ? t`Duplicate serial number` : null;
     },
-    [serialNumbers]
+    [serialBoxes, t]
   );
 
-  const saveSerialNumber = useCallback(
-    async (index: number, value: string) => {
-      if (!receipt?.id) return { ok: true, error: null };
+  /**
+   * The date a box's save sends, as the unit's own: the one the person set on
+   * the box, else the line's date for new serials when the unit has none. An
+   * existing unit's date is otherwise left to the server, which keeps it.
+   */
+  const dateToSend = (box: SerialBox | undefined) => {
+    if (!showExpiryField || !box) return null;
+    if (box.dateEdited && box.expirationDate) return box.expirationDate;
+    if (!box.unit?.expirationDate && newSerialDate) return newSerialDate;
+    return null;
+  };
 
-      const formData = new FormData();
-      formData.append("itemId", line.itemId!);
-      formData.append("receiptId", receipt.id);
-      formData.append("receiptLineId", line.id!);
-      formData.append("trackingType", "serial");
-      formData.append("index", index.toString());
-      formData.append("serialNumber", value);
-      if (expiryDate) {
-        formData.append("expiryDate", expiryDate);
-      }
-      if (Object.keys(properties).length > 0) {
-        formData.append("properties", JSON.stringify(properties));
-      }
+  const saveSerialNumber = async (
+    index: number,
+    value: string,
+    expiryDate: string | null
+  ): Promise<{ ok: boolean; error: string | null }> => {
+    if (!receipt?.id) return { ok: true, error: null };
 
-      try {
-        const response = await fetch(path.to.receiptLinesTracking(receipt.id), {
-          method: "POST",
-          body: formData
-        });
-        // The operation's result, `{ data, error }`; a refused form is a 422.
-        const result: { error: { message: string } | null } | null = response.ok
-          ? await response.json()
-          : null;
-        if (result && !result.error) return { ok: true, error: null };
-        return {
-          ok: false,
-          error: result?.error?.message ?? "Failed to save the serial number"
-        };
-      } catch {
-        return { ok: false, error: "Failed to save the serial number" };
-      }
-    },
-    [line.id, line.itemId, receipt?.id, expiryDate, properties]
-  );
+    const formData = new FormData();
+    formData.append("itemId", line.itemId!);
+    formData.append("receiptId", receipt.id);
+    formData.append("receiptLineId", line.id!);
+    formData.append("trackingType", "serial");
+    formData.append("index", index.toString());
+    formData.append("serialNumber", value);
+    if (expiryDate) {
+      formData.append("expiryDate", expiryDate);
+      formData.append("expiryDateScope", "unit");
+    }
+    if (Object.keys(properties).length > 0) {
+      formData.append("properties", JSON.stringify(properties));
+    }
+
+    try {
+      const response = await fetch(path.to.receiptLinesTracking(receipt.id), {
+        method: "POST",
+        body: formData
+      });
+      // The operation's result, `{ data, error }`; a refused form is a 422.
+      const result: { error: { message: string } | null } | null = response.ok
+        ? await response.json()
+        : null;
+      if (result && !result.error) return { ok: true, error: null };
+      return {
+        ok: false,
+        error: result?.error?.message ?? t`Failed to save the serial number`
+      };
+    } catch {
+      return { ok: false, error: t`Failed to save the serial number` };
+    }
+  };
 
   // The boxes whose value is on its way to the server.
   const [saving, setSaving] = useState<number[]>([]);
+  // Saves of one box run in order: a date saved right after a blur must not
+  // land before it.
+  const boxQueue = useRef(new Map<number, Promise<unknown>>());
 
-  const updateSerialNumber = useCallback(
-    async (serialNumber: { index: number; number: string }) => {
-      const { index } = serialNumber;
-      setSaving((prev) => [...prev, index]);
-      const saved = await saveSerialNumber(index, serialNumber.number.trim());
+  const updateSerialNumber = (
+    index: number,
+    number: string,
+    expiryDate: string | null
+  ) => {
+    const key = `serial:${line.id}:${index}`;
+    // Registered before anything awaits: a blur that starts this save just
+    // before the import opens is waited for.
+    saves?.begin(key);
+    setSaving((prev) => [...prev, index]);
+    const save = (boxQueue.current.get(index) ?? Promise.resolve()).then(() =>
+      saveSerialNumber(index, number.trim(), expiryDate)
+    );
+    boxQueue.current.set(index, save);
+    void save.then((saved) => {
+      if (boxQueue.current.get(index) === save) {
+        boxQueue.current.delete(index);
+      }
       setSaving((prev) => prev.filter((_, at) => at !== prev.indexOf(index)));
       setErrors((prev) => {
         const next = { ...prev };
@@ -1555,9 +1553,46 @@ function SerialForm({
         else delete next[index];
         return next;
       });
-    },
-    [saveSerialNumber]
-  );
+      if (saved.ok && number.trim()) setSavedSerial(true);
+      const position = index + 1;
+      const reason = saved.error;
+      saves?.end(
+        key,
+        reason ? t`Serial ${position} of ${itemReadableId}: ${reason}` : null
+      );
+    });
+  };
+
+  // A typed date waits a moment before it saves, so each keystroke of a year
+  // is not saved as a date of its own.
+  const latestBoxes = useRef(serialBoxes);
+  latestBoxes.current = serialBoxes;
+  const dateTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = dateTimers.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      saves?.drop(`date:${line.id}:`);
+    };
+  }, [saves, line.id]);
+
+  const changeBoxDate = (box: SerialBox, date: string) => {
+    onDateEdit(box.index, date, box.unit?.expirationDate ?? "");
+    const key = `date:${line.id}:${box.index}`;
+    saves?.mark(key);
+    clearTimeout(dateTimers.current.get(box.index));
+    dateTimers.current.set(
+      box.index,
+      setTimeout(() => {
+        dateTimers.current.delete(box.index);
+        const current = latestBoxes.current[box.index];
+        if (current?.number.trim()) {
+          updateSerialNumber(box.index, current.number, date);
+        }
+        saves?.end(key, null);
+      }, DATE_SAVE_DELAY_MS)
+    );
+  };
 
   const propertiesDisclosure = useDisclosure();
 
@@ -1600,14 +1635,13 @@ function SerialForm({
       {showExpiryField && (
         <div className="flex flex-col gap-2 max-w-xs max-md:max-w-none">
           <label className="text-xs text-muted-foreground flex items-center gap-2">
-            <LuCalendar />{" "}
-            <Trans>Expiration Date (applies to all serials on this line)</Trans>
+            <LuCalendar /> <Trans>Expiration date for new serials</Trans>
           </label>
           <DatePicker
-            aria-label={t`Expiration date`}
+            aria-label={t`Expiration date for new serials of ${itemReadableId}`}
             isDisabled={isReadOnly}
-            value={expiryDate ? parseDate(expiryDate) : null}
-            onChange={(date) => setExpiryDate(date?.toString() ?? "")}
+            value={newSerialDate ? parseDate(newSerialDate) : null}
+            onChange={(date) => onNewSerialDateChange(date?.toString() ?? "")}
           />
         </div>
       )}
@@ -1646,60 +1680,69 @@ function SerialForm({
         data-serial-boxes
         className="grid grid-cols-1 @min-[42rem]:grid-cols-3 gap-x-4 gap-y-3"
       >
-        {serialNumbers.map((serialNumber, index) => (
-          <div
-            key={`${line.id}-${index}-serial`}
-            className="flex flex-col gap-1"
-          >
-            <Input
-              placeholder={`Serial ${index + 1}`}
-              aria-label={t`Serial number ${index + 1} for ${itemReadableId}`}
-              aria-busy={saving.includes(index) || undefined}
-              isDisabled={isReadOnly}
-              value={serialNumber.number}
-              onChange={(e) => {
-                const newValue = e.target.value;
-                const error = validateSerialNumber(newValue, index);
+        {serialBoxes.map((box) => {
+          const { index } = box;
+          const position = index + 1;
+          return (
+            <div
+              key={`${line.id}-${index}-serial`}
+              className="flex flex-col gap-1"
+            >
+              <Input
+                placeholder={`Serial ${index + 1}`}
+                aria-label={t`Serial number ${index + 1} for ${itemReadableId}`}
+                aria-busy={saving.includes(index) || undefined}
+                isDisabled={isReadOnly}
+                value={box.number}
+                onChange={(e) => {
+                  const newValue = e.target.value;
+                  const error = validateSerialNumber(newValue, index);
 
-                setErrors((prev) => {
-                  const newErrors = { ...prev };
-                  if (error) {
-                    newErrors[index] = error;
-                  } else {
-                    delete newErrors[index];
+                  setErrors((prev) => {
+                    const newErrors = { ...prev };
+                    if (error) {
+                      newErrors[index] = error;
+                    } else {
+                      delete newErrors[index];
+                    }
+                    return newErrors;
+                  });
+
+                  onSerialEdit(index, newValue, box.unit?.readableId ?? "");
+                }}
+                onBlur={() => {
+                  updateSerialNumber(index, box.number, dateToSend(box));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const nextInput = e.currentTarget
+                      .closest("[data-serial-boxes]")
+                      ?.querySelector<HTMLInputElement>(
+                        `input[placeholder="Serial ${index + 2}"]`
+                      );
+                    if (nextInput) nextInput.focus();
+                    else e.currentTarget.blur();
                   }
-                  return newErrors;
-                });
-
-                const newSerialNumbers = [...serialNumbers];
-                newSerialNumbers[index] = {
-                  index,
-                  number: newValue
-                };
-                onSerialNumbersChange(newSerialNumbers);
-              }}
-              onBlur={() => {
-                updateSerialNumber(serialNumber);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  const nextInput = e.currentTarget
-                    .closest("[data-serial-boxes]")
-                    ?.querySelector<HTMLInputElement>(
-                      `input[placeholder="Serial ${index + 2}"]`
-                    );
-                  if (nextInput) nextInput.focus();
-                  else e.currentTarget.blur();
-                }
-              }}
-              className={cn(errors[index] && "border-destructive")}
-            />
-            {errors[index] && (
-              <span className="text-xs text-destructive">{errors[index]}</span>
-            )}
-          </div>
-        ))}
+                }}
+                className={cn(errors[index] && "border-destructive")}
+              />
+              {showExpiryField && (
+                <SerialBoxDate
+                  value={box.expirationDate}
+                  label={t`Expiration date of serial ${position} for ${itemReadableId}`}
+                  isDisabled={isReadOnly || !box.number.trim()}
+                  onChange={(date) => changeBoxDate(box, date)}
+                />
+              )}
+              {errors[index] && (
+                <span className="text-xs text-destructive">
+                  {errors[index]}
+                </span>
+              )}
+            </div>
+          );
+        })}
         {propertiesDisclosure.isOpen && (
           <Suspense fallback={null}>
             <Await resolve={batchProperties}>
@@ -1719,6 +1762,93 @@ function SerialForm({
       </div>
     </div>
   );
+}
+
+/**
+ * One serial's expiration date: its text until the person opens the picker,
+ * so a line of a thousand serials does not mount a thousand pickers.
+ */
+function SerialBoxDate({
+  value,
+  label,
+  isDisabled,
+  onChange
+}: {
+  value: string | null;
+  label: string;
+  isDisabled: boolean;
+  onChange: (date: string) => void;
+}) {
+  const { formatDate } = useDateFormatter();
+  const [isEditing, setIsEditing] = useState(false);
+  const shownDate = value ? formatDate(value) : null;
+  if (isEditing && !isDisabled) {
+    return (
+      <DatePicker
+        aria-label={label}
+        size="sm"
+        value={value ? parseDate(value) : null}
+        onChange={(date) => {
+          if (date) onChange(date.toString());
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={isDisabled}
+      className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
+      onClick={() => setIsEditing(true)}
+    >
+      <LuCalendar />
+      {shownDate ? (
+        <Trans>Expires {shownDate}</Trans>
+      ) : (
+        <Trans>Add expiration date</Trans>
+      )}
+    </button>
+  );
+}
+
+/**
+ * Saves one field of a receipt line through its own fetcher, and tells the
+ * receipt's save tracker when it is in flight and whether it failed.
+ */
+function useLineFieldSave(
+  lineId: string,
+  field: "receivedQuantity" | "storageUnitId",
+  itemName: string
+) {
+  const { t } = useLingui();
+  const saves = useReceiptSaves();
+  const key = `${field}:${lineId}`;
+  const fetcher = useAction({
+    onSettled: (data) => {
+      const failed = actionOutcome(data) === "error";
+      const reason = serviceErrorMessage(data) ?? "";
+      saves?.end(
+        key,
+        !failed
+          ? null
+          : field === "receivedQuantity"
+            ? t`The received quantity of ${itemName} did not save. ${reason}`
+            : t`The storage unit of ${itemName} did not save. ${reason}`
+      );
+    }
+  });
+  return (value: string) => {
+    saves?.mark(key);
+    const formData = new FormData();
+    formData.append("ids", lineId);
+    formData.append("field", field);
+    formData.append("value", value);
+    fetcher.submit(formData, {
+      method: "post",
+      action: path.to.bulkUpdateReceiptLine
+    });
+  };
 }
 
 const RECEIPT_ATTRIBUTE_KEYS = [

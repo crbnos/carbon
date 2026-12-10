@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/inventory/post-shipment integratio
 # Journal builders, serial boxes, shippable statuses
 cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-posting-lines \
   app/modules/inventory/inventory.shipment-posting-lines app/modules/inventory/inventory.utils \
-  app/modules/inventory/inventory.models
+  app/modules/inventory/inventory.models app/modules/inventory/inventory.receipt-serial-editor
 ```
 
 - What a browser test can do with a receipt: `tests/e2e/records/inventory/receipt.ts`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request.
@@ -29,6 +29,9 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - A purchase order receipt posts only while its order lines are as both the over-receipt check (`checkedPurchaseOrderLines`) and the posting read them. Under the order lines' lock (`refuseUncheckedPurchaseOrderLines`), each line the receipt receives must still hold the fields the posting built its writes from and the quantities the check saw, including a line the posting's read left out of its writes. Another receipt, or an order edit after the check (even one changed back), refuses this one.
 - A warning is accepted only with the `acknowledgement` the post returned with it; the post modal sends it back with `acknowledged`. `acknowledged` alone, or a value for a different draft or different warnings, gets the current warnings again. A value sent when the draft no longer raises a warning is refused as a changed draft.
 - A serial save that fails (a duplicate saved by another line meanwhile) rolls back to a savepoint and empties the box in the same transaction (`failed`). A later save to that box waits for it and is not undone.
+- Each serial keeps its own expiration date. The serial editor sends a date only as that unit's own (`expiryDateScope: "unit"`); a save without a date keeps the saved one. A date sent without the scope came from a page that showed one date for the line, and is refused for a unit whose own date differs while the line's units carry different dates (`planSerialExpiryWrite`).
+- The receipt's tracking is read whole, in id order past the API's row cap (`getReceiptTracking`). A failed read stops the page and the post dialog; it is never shown as a receipt without units.
+- The lines' editor shows the server's units with the person's unconfirmed edits on top (`serialBoxesOf`), and counts its saves in flight and their failures (`createReceiptSaveTracker`, `useReceiptSaves`), so a whole-draft action waits for them.
 
 ## Rules no test proves yet
 

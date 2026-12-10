@@ -1103,17 +1103,35 @@ export const setReceiptLineBatch = defineServiceFn({
  * properties, keyed by `batchProperty` id; without them the unit keeps the
  * properties it (or another unit on the line) already has.
  *
+ * Each serial keeps its own expiration date. With `expiryDateScope: "unit"`,
+ * `expiryDate` (YYYY-MM-DD) is this serial's date. Without `expiryDate` an
+ * existing serial keeps its date. An `expiryDate` without the scope is taken
+ * as one date for the whole line: it is refused for a serial whose own date
+ * differs while the line's serials carry different dates.
+ *
  * @mcp
  */
 export const setReceiptLineSerial = defineServiceFn({
-  input: z.object({
-    receiptId: z.string(),
-    receiptLineId: z.string(),
-    serialNumber: z.string(),
-    index: z.number().int().min(0),
-    expiryDate: z.string().optional(),
-    properties: z.record(z.string(), z.unknown()).optional()
-  }),
+  input: z
+    .object({
+      receiptId: z.string(),
+      receiptLineId: z.string(),
+      serialNumber: z.string(),
+      index: z.number().int().min(0),
+      expiryDate: z.string().optional(),
+      expiryDateScope: z.literal("unit").optional(),
+      properties: z.record(z.string(), z.unknown()).optional()
+    })
+    .refine(
+      (input) =>
+        input.expiryDateScope !== "unit" ||
+        !input.expiryDate ||
+        utils.isCalendarDate(input.expiryDate),
+      {
+        message: "Expiration date must be a date written YYYY-MM-DD",
+        path: ["expiryDate"]
+      }
+    ),
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
@@ -1133,6 +1151,7 @@ export const setReceiptLineSerial = defineServiceFn({
         itemId: line.itemId ?? "",
         serialNumber: input.serialNumber.trim(),
         expiryDate: input.expiryDate,
+        expiryDateScope: input.expiryDateScope,
         properties: input.properties
       });
     } catch (error) {
@@ -1163,6 +1182,12 @@ export const setReceiptLineSerial = defineServiceFn({
                 "Serial number already exists for this item"
               )
             : ctx.error("internal", "Failed to update tracking", saved.error);
+
+        case "staleDate":
+          return ctx.error(
+            "conflict",
+            "The serials on this line have different expiration dates. Reload the page to see each serial's date."
+          );
       }
     }
     return { receiptLineId: input.receiptLineId, index: input.index };

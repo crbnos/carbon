@@ -1164,6 +1164,12 @@ msgstr "{inserted} inserted, {updated} updated, {0} need fixing, {1} skipped."
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# change} other {# changes}}"
 
+msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+msgstr "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+
+msgid "{itemReadableId}: the properties did not save. {reason}"
+msgstr "{itemReadableId}: the properties did not save. {reason}"
+
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId} finishes after {elementName}'s target date"
 
@@ -3415,6 +3421,9 @@ msgstr "Add Entry"
 
 msgid "Add Event"
 msgstr "Add Event"
+
+msgid "Add expiration date"
+msgstr "Add expiration date"
 
 msgid "Add filter"
 msgstr "Add filter"
@@ -13719,8 +13728,14 @@ msgstr "Expiration date"
 msgid "Expiration Date"
 msgstr "Expiration Date"
 
-msgid "Expiration Date (applies to all serials on this line)"
-msgstr "Expiration Date (applies to all serials on this line)"
+msgid "Expiration date for new serials"
+msgstr "Expiration date for new serials"
+
+msgid "Expiration date for new serials of {itemReadableId}"
+msgstr "Expiration date for new serials of {itemReadableId}"
+
+msgid "Expiration date of serial {position} for {itemReadableId}"
+msgstr "Expiration date of serial {position} for {itemReadableId}"
 
 msgid "Expired"
 msgstr "Expired"
@@ -13748,6 +13763,9 @@ msgstr "Expires (tax component)"
 #. placeholder {0}: formatDate(status.expiresAt)
 msgid "Expires {0}"
 msgstr "Expires {0}"
+
+msgid "Expires {shownDate}"
+msgstr "Expires {shownDate}"
 
 msgid "Expires <0/>"
 msgstr "Expires <0/>"
@@ -14056,6 +14074,9 @@ msgstr "Failed to load supplier return lines"
 msgid "Failed to load supplier returns"
 msgstr "Failed to load supplier returns"
 
+msgid "Failed to load the receipt's serial and batch numbers. Try again."
+msgstr "Failed to load the receipt's serial and batch numbers. Try again."
+
 msgid "Failed to load the supplier part"
 msgstr "Failed to load the supplier part"
 
@@ -14145,6 +14166,9 @@ msgstr "Failed to save the cost"
 
 msgid "Failed to save the earned value"
 msgstr "Failed to save the earned value"
+
+msgid "Failed to save the serial number"
+msgstr "Failed to save the serial number"
 
 msgid "Failed to save tools"
 msgstr "Failed to save tools"
@@ -29180,6 +29204,9 @@ msgstr "Sequential"
 msgid "Serial"
 msgstr "Serial"
 
+msgid "Serial {position} of {itemReadableId}: {reason}"
+msgstr "Serial {position} of {itemReadableId}: {reason}"
+
 msgid "Serial / Batch"
 msgstr "Serial / Batch"
 
@@ -33240,6 +33267,9 @@ msgstr "The reasons you record when you decline an RFQ"
 msgid "The receipt was not voided"
 msgstr "The receipt was not voided"
 
+msgid "The received quantity of {itemName} did not save. {reason}"
+msgstr "The received quantity of {itemName} did not save. {reason}"
+
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 
@@ -33423,6 +33453,9 @@ msgstr "The storage bin this line picks from; if blank, picking uses the item's 
 
 msgid "The storage service didn't respond in time. Please try again."
 msgstr "The storage service didn't respond in time. Please try again."
+
+msgid "The storage unit of {itemName} did not save. {reason}"
+msgstr "The storage unit of {itemName} did not save. {reason}"
 
 msgid "The substances your materials are made of"
 msgstr "The substances your materials are made of"

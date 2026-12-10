@@ -1164,6 +1164,12 @@ msgstr "{inserted}개 추가, {updated}개 업데이트, {0}개 수정 필요, {
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 변경} other {# 변경}}"
 
+msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
+msgstr ""
+
+msgid "{itemReadableId}: the properties did not save. {reason}"
+msgstr ""
+
 msgid "{jobId} finishes after {elementName}'s target date"
 msgstr "{jobId}는 {elementName}의 목표 날짜 이후에 완료됨"
 
@@ -3415,6 +3421,9 @@ msgstr "항목 추가"
 
 msgid "Add Event"
 msgstr "이벤트 추가"
+
+msgid "Add expiration date"
+msgstr ""
 
 msgid "Add filter"
 msgstr "필터 추가"
@@ -13719,8 +13728,14 @@ msgstr "만료일"
 msgid "Expiration Date"
 msgstr "만료일"
 
-msgid "Expiration Date (applies to all serials on this line)"
-msgstr "만료일 (이 라인의 모든 일련번호에 적용)"
+msgid "Expiration date for new serials"
+msgstr ""
+
+msgid "Expiration date for new serials of {itemReadableId}"
+msgstr ""
+
+msgid "Expiration date of serial {position} for {itemReadableId}"
+msgstr ""
 
 msgid "Expired"
 msgstr "만료됨"
@@ -13748,6 +13763,9 @@ msgstr "만료일 (세금 구성 요소)"
 #. placeholder {0}: formatDate(status.expiresAt)
 msgid "Expires {0}"
 msgstr "{0}에 만료"
+
+msgid "Expires {shownDate}"
+msgstr ""
 
 msgid "Expires <0/>"
 msgstr "만료 <0/>"
@@ -14056,6 +14074,9 @@ msgstr "공급업체 반품 라인을 로드하지 못했습니다"
 msgid "Failed to load supplier returns"
 msgstr "공급업체 반품을 로드하지 못했습니다"
 
+msgid "Failed to load the receipt's serial and batch numbers. Try again."
+msgstr ""
+
 msgid "Failed to load the supplier part"
 msgstr "공급업체 부품을 불러오지 못했습니다"
 
@@ -14145,6 +14166,9 @@ msgstr "원가 저장 실패"
 
 msgid "Failed to save the earned value"
 msgstr "획득 가치를 저장할 수 없습니다"
+
+msgid "Failed to save the serial number"
+msgstr ""
 
 msgid "Failed to save tools"
 msgstr "도구 저장 실패"
@@ -29180,6 +29204,9 @@ msgstr "순차"
 msgid "Serial"
 msgstr "일련번호"
 
+msgid "Serial {position} of {itemReadableId}: {reason}"
+msgstr ""
+
 msgid "Serial / Batch"
 msgstr "일련번호/배치"
 
@@ -33240,6 +33267,9 @@ msgstr "RFQ를 거절할 때 기록하는 사유"
 msgid "The receipt was not voided"
 msgstr "입고가 무효 처리되지 않았습니다"
 
+msgid "The received quantity of {itemName} did not save. {reason}"
+msgstr ""
+
 msgid "The record a workflow notification points at, named as an id plus its kind; leave it empty and the notification links to the workflow run itself."
 msgstr "워크플로우 알림이 가리키는 기록이며, id와 종류로 이름이 지어집니다. 비워두면 알림이 워크플로우 실행 자체에 연결됩니다."
 
@@ -33423,6 +33453,9 @@ msgstr "이 라인이 피킹하는 보관 빈입니다. 공백이면 피킹은 �
 
 msgid "The storage service didn't respond in time. Please try again."
 msgstr "저장소 서비스가 제시간에 응답하지 않았습니다. 다시 시도해 주세요."
+
+msgid "The storage unit of {itemName} did not save. {reason}"
+msgstr ""
 
 msgid "The substances your materials are made of"
 msgstr "자재를 구성하는 재질"
