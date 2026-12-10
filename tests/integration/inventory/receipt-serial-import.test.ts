@@ -23,6 +23,7 @@ import {
   postReceipt,
   previewReceiptSerialImport,
   setReceiptLineSerial,
+  splitReceiptLine,
   updateReceiptLines,
   voidReceipt
 } from "~/modules/inventory/inventory.server";
@@ -881,6 +882,132 @@ describe("competing writers", () => {
       .execute();
     expect(holders).toHaveLength(2);
     expect(new Set(holders.map((holder) => holder.receiptId)).size).toBe(1);
+  });
+
+  test.for(["edit", "split"] as const)(
+    "a quantity %s arriving while Apply holds the receipt waits for it and acts on what it staged",
+    async (writer, { as, company, connect }) => {
+      await createSerialPart(company);
+      const receipt = await draftReceipt(company, `during-${writer}`);
+      const system = as.system();
+      await setQuantity(system, receipt.lineIds[0]!, 0);
+      const serials = serialsFrom(company, 1, 6);
+      const review = await reviewed(
+        system,
+        receipt,
+        upload(company, fileOf(company, serials))
+      );
+      const barrier = await connect();
+      const monitor = await connect();
+      const [a, b] = [await connect(), await connect()];
+      const [barrierPid, aPid, bPid] = await Promise.all(
+        [barrier, a, b].map(backendPid)
+      );
+
+      // Apply takes the receipt, then waits on one serial's claim.
+      const key = `receipt-serial:${company.companyId}:${company.prefix}-serial:${serials[0]}`;
+      await sql`SELECT pg_advisory_lock(hashtextextended(${key}, 0))`.execute(
+        barrier
+      );
+      const applying = applyReceiptSerialImport(as.system({ pg: a }), review);
+      await waitUntilBlocked(monitor, barrierPid, aPid);
+      const writing =
+        writer === "edit"
+          ? updateReceiptLines(as.system({ pg: b }), {
+              ids: [receipt.lineIds[0]!],
+              field: "receivedQuantity",
+              value: "3"
+            })
+          : splitReceiptLine(as.system({ pg: b }), {
+              receiptId: receipt.receiptId,
+              receiptLineId: receipt.lineIds[0]!,
+              locationId: company.locationId,
+              quantity: 2
+            });
+      await waitUntilBlocked(monitor, aPid, bPid);
+      await sql`SELECT pg_advisory_unlock(hashtextextended(${key}, 0))`.execute(
+        barrier
+      );
+      expect(unwrap(await applying).status).toBe("applied");
+      expect((await writing).error ?? null).toBeNull();
+
+      const after = await stateOf(company, receipt);
+      const quantities = after.lines.map((line) =>
+        Number(line.receivedQuantity)
+      );
+      // The writer saw the six staged units: an edit to three keeps the first
+      // three, a split of two leaves four and two.
+      expect(quantities.sort()).toEqual(writer === "edit" ? [3] : [2, 4]);
+      const positions = after.units.map((unit) => {
+        const attributes = unit.attributes as Record<string, unknown>;
+        const line = after.lines.find(
+          (l) => l.id === attributes["Receipt Line"]
+        );
+        return {
+          inRange:
+            !!line &&
+            Number(attributes["Receipt Line Index"]) <
+              Number(line.receivedQuantity),
+          key: `${attributes["Receipt Line"]}:${attributes["Receipt Line Index"]}`
+        };
+      });
+      expect(positions.every((position) => position.inRange)).toBe(true);
+      expect(new Set(positions.map((position) => position.key)).size).toBe(
+        positions.length
+      );
+      if (writer === "edit") {
+        expect(after.units.map((unit) => unit.readableId)).toEqual(
+          serials.slice(0, 3)
+        );
+      }
+    }
+  );
+
+  test("an Apply arriving while a quantity edit holds the receipt waits for it and stages nothing stale", async ({
+    as,
+    company,
+    connect
+  }) => {
+    await createSerialPart(company);
+    const receipt = await draftReceipt(company, "after-edit");
+    const system = as.system();
+    await setQuantity(system, receipt.lineIds[0]!, 0);
+    const review = await reviewed(
+      system,
+      receipt,
+      upload(company, fileOf(company, serialsFrom(company, 1, 6)))
+    );
+    const editor = await connect();
+    const monitor = await connect();
+    const importer = await connect();
+
+    // The edit holds the receipt and its line as `updateReceiptLines` does.
+    let applying: ReturnType<typeof applyReceiptSerialImport> | undefined;
+    await editor.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("receipt")
+        .select("id")
+        .where("id", "=", receipt.receiptId)
+        .forShare()
+        .execute();
+      await trx
+        .updateTable("receiptLine")
+        .set({ receivedQuantity: 7 })
+        .where("id", "=", receipt.lineIds[0]!)
+        .execute();
+      applying = applyReceiptSerialImport(as.system({ pg: importer }), review);
+      await waitUntilBlocked(
+        monitor,
+        await backendPid(trx),
+        await backendPid(importer)
+      );
+    });
+    expect(unwrap(await applying!).status).toBe("stale");
+    const after = await stateOf(company, receipt);
+    expect(after.lines.map((line) => Number(line.receivedQuantity))).toEqual([
+      7
+    ]);
+    expect(after.units).toEqual([]);
   });
 
   test("an Apply that commits while a post has read the draft is never posted unchecked or dropped", async ({
