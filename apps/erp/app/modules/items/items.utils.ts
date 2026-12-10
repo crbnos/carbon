@@ -767,7 +767,6 @@ export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
     "sourcingType",
     "storageUnitIds",
     "storageUnitId",
-    "description",
     "unitCost",
     "estimatedQuantity",
     "tags",
@@ -789,9 +788,34 @@ const REQUIRED_FIELDS: Record<MethodRowEntity, readonly string[]> = {
 const ROOT_EDITABLE_FIELDS: Partial<
   Record<MethodRootType, Partial<Record<MethodRowEntity, readonly string[]>>>
 > = {
-  quote: { material: ["unitCostSource"] },
-  job: { material: ["requiresBatchTracking", "requiresSerialTracking"] }
+  quote: { material: ["description", "unitCostSource"] },
+  job: {
+    material: ["description", "requiresBatchTracking", "requiresSerialTracking"]
+  }
 };
+
+/** Fields a create of one root type's row must also name. */
+const ROOT_REQUIRED_FIELDS: Partial<
+  Record<MethodRootType, Partial<Record<MethodRowEntity, readonly string[]>>>
+> = {
+  quote: { material: ["description"] },
+  job: { material: ["description"] }
+};
+
+/**
+ * Whether a change on a root of `type` may write `field` of `entity`: the
+ * method tables of items, quotes and jobs do not hold the same columns.
+ */
+export function canWriteField(
+  type: MethodRootType,
+  entity: MethodRowEntity,
+  field: string
+) {
+  return (
+    EDITABLE_FIELDS[entity].includes(field) ||
+    (ROOT_EDITABLE_FIELDS[type]?.[entity]?.includes(field) ?? false)
+  );
+}
 
 const toolStepKey = (toolId: string, stepId: string) => `${toolId}|${stepId}`;
 const materialStepKey = (materialId: string, stepId: string) =>
@@ -930,10 +954,7 @@ export function planMethodChange(
     report: MethodEntity
   ) => {
     const unknown = Object.keys(fields).filter(
-      (f) =>
-        !EDITABLE_FIELDS[entity].includes(f) &&
-        !ROOT_EDITABLE_FIELDS[type]?.[entity]?.includes(f) &&
-        f !== ORDER_COLUMN[entity]
+      (f) => !canWriteField(type, entity, f) && f !== ORDER_COLUMN[entity]
     );
     for (const field of unknown) {
       refuse(
@@ -953,7 +974,10 @@ export function planMethodChange(
     report: MethodEntity,
     creating: boolean
   ) => {
-    const missing = REQUIRED_FIELDS[entity].filter(
+    const missing = [
+      ...REQUIRED_FIELDS[entity],
+      ...(ROOT_REQUIRED_FIELDS[type]?.[entity] ?? [])
+    ].filter(
       (f) =>
         (creating || f in fields) &&
         (fields[f] === undefined || fields[f] === null || fields[f] === "")

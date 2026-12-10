@@ -25005,6 +25005,9 @@ msgstr "Le versioni pubblicate non possono essere modificate. Sfoglia in sola le
 msgid "Pull"
 msgstr "Estrai"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Estrai da {providerName}"
 

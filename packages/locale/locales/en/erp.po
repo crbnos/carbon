@@ -25005,6 +25005,9 @@ msgstr "Published versions can't be edited. Look around read-only, or branch a n
 msgid "Pull"
 msgstr "Pull"
 
+msgid "Pull From"
+msgstr "Pull From"
+
 msgid "Pull from {providerName}"
 msgstr "Pull from {providerName}"
 

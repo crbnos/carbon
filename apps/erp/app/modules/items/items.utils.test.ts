@@ -93,6 +93,41 @@ function plan(changes: MethodChange[], doc = methodDoc()) {
 }
 
 describe("planMethodChange", () => {
+  // Only quote and job part lines keep a description: an item method's has no such column.
+  it("refuses a part line description on an item method, and requires one on a job", () => {
+    const newPart = (ref: string): MethodChange => ({
+      op: "create",
+      entity: "material",
+      ref,
+      fields: {
+        itemId: "NUT",
+        quantity: 1,
+        unitOfMeasureCode: "EA",
+        ...(ref === "make" && { description: "Nut" })
+      }
+    });
+    const doc = methodDoc();
+    const job = methodDoc({
+      root: { ...doc.root, type: "job" },
+      rows: { ...doc.rows, material: [] },
+      materialSteps: []
+    });
+    expect(
+      [plan([newPart("make")]), plan([newPart("job")], job)].map((r) =>
+        r.refusals.map((x) => [x.code, x.key, x.message])
+      )
+    ).toEqual([
+      [
+        [
+          "unknown_field",
+          "make",
+          "description is not a field a change can write"
+        ]
+      ],
+      [["required_field", "job", "description is required"]]
+    ]);
+  });
+
   // A row without them fails its insert: the planner refuses it with a reason instead.
   it("refuses a created row without a required field, and an update that empties one", () => {
     const result = plan([

@@ -25005,6 +25005,9 @@ msgstr "Opublikowane wersje nie mogą być edytowane. Przeglądaj tylko do odczy
 msgid "Pull"
 msgstr "Pobierz"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Pobierz z {providerName}"
 

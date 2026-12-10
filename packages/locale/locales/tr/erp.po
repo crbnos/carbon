@@ -25005,6 +25005,9 @@ msgstr "Yayınlanan sürümler düzenlenemez. Salt okunur olarak göz atın veya
 msgid "Pull"
 msgstr "Çek"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "{providerName} adresinden çek"
 

@@ -36,8 +36,9 @@ import {
   type MethodNewRowEntity,
   methodNewRowValidators
 } from "../../items.models";
+import { canWriteField } from "../../items.utils";
 import { markKey } from "./apply-changes";
-import { useMethodEditorApi } from "./context";
+import { useMethodEditor, useMethodEditorApi } from "./context";
 import { options } from "./RowFields";
 
 /** What to add, and the operation it goes on (none for a part issued to the whole method). */
@@ -72,6 +73,7 @@ export function AddRowDialog({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorApi();
+  const rootType = useMethodEditor((s) => s.root.type);
   const entity = target?.entity ?? "operation";
   const [itemType, setItemType] = useState<ItemType>("Part");
   const [items] = useItems();
@@ -106,8 +108,11 @@ export function AddRowDialog({
             if (entity === "operation" && !fields.description) {
               fields.description = processName;
             }
-            // A part line is described by its item, as every bill of material names it.
-            if (entity === "material") {
+            // A quote or job part line keeps its item's name as it was then.
+            if (
+              entity === "material" &&
+              canWriteField(rootType, "material", "description")
+            ) {
               fields.description =
                 items.find((i) => i.id === fields.itemId)?.name ?? "";
             }

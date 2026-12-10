@@ -7,7 +7,7 @@ import { useLoaderQuery } from "@carbon/query";
 import { generateHTML, type JSONContent, Label } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { useLingui } from "@lingui/react/macro";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   AssemblyInstruction,
   Boolean,
@@ -15,17 +15,20 @@ import {
   InspectionDocument,
   Input,
   Item,
+  Location,
   Number,
   Procedure,
   Process,
   Select,
   StandardFactor,
+  StorageUnit,
   SupplierProcess,
   Tags,
   Tool,
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
+import { useUser } from "~/hooks";
 import { useImageUpload } from "~/hooks/useImageUpload";
 import {
   methodOperationOrders,
@@ -34,13 +37,14 @@ import {
   procedureStepType
 } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
+import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { valuesEqual } from "../../../shared/shared.utils";
 import {
   type MethodEntity,
   methodRowFieldsValidator
 } from "../../items.models";
-import type { MethodRow } from "../../items.utils";
+import { canWriteField, type MethodRow } from "../../items.utils";
 import { useMethodEditor, useMethodEditorApi } from "./context";
 import { StepLinks } from "./StepLinks";
 import { StepSlides } from "./StepSlides";
@@ -446,7 +450,18 @@ export function ParameterFields({ row, isDisabled }: FieldsProps) {
 
 export function PartFields({ row, isDisabled }: FieldsProps) {
   const { t } = useLingui();
+  const store = useMethodEditorApi();
   const set = useSetField("material", row.lineageId);
+  const describesParts = useMethodEditor((s) =>
+    canWriteField(s.root.type, "material", "description")
+  );
+  const [items] = useItems();
+  const { defaults } = useUser();
+  // Which location's bin is shown; the row keeps one bin per location.
+  const [locationId, setLocationId] = useState(
+    defaults.locationId ?? undefined
+  );
+  const storageUnitIds = (row.storageUnitIds ?? {}) as Record<string, string>;
   return (
     <RowForm row={row} isDisabled={isDisabled}>
       <FieldGrid>
@@ -454,7 +469,24 @@ export function PartFields({ row, isDisabled }: FieldsProps) {
           name="itemId"
           label={t`Item`}
           type={((row.itemType as ItemType | null) ?? "Part") as ItemType}
-          onChange={(value) => set("itemId", value?.value ?? null)}
+          onChange={(value) => {
+            const item = items.find((i) => i.id === value?.value);
+            // A new item brings its name and unit, in one undoable change.
+            store.getState().apply([
+              {
+                op: "update",
+                entity: "material",
+                lineageId: row.lineageId,
+                fields: {
+                  itemId: value?.value ?? null,
+                  ...(item && {
+                    unitOfMeasureCode: item.unitOfMeasureCode,
+                    ...(describesParts && { description: item.name })
+                  })
+                }
+              }
+            ]);
+          }}
           onTypeChange={(type) => set("itemType", type)}
         />
         <Select
@@ -472,6 +504,7 @@ export function PartFields({ row, isDisabled }: FieldsProps) {
         <UnitOfMeasure
           name="unitOfMeasureCode"
           label={t`Unit of Measure`}
+          value={(row.unitOfMeasureCode as string | null) ?? undefined}
           onChange={(value) => set("unitOfMeasureCode", value?.value ?? null)}
         />
         <Boolean
@@ -480,6 +513,29 @@ export function PartFields({ row, isDisabled }: FieldsProps) {
           onChange={(value) => set("kit", value)}
         />
       </FieldGrid>
+      <FormGroup title={t`Pull From`}>
+        <Location
+          name="locationId"
+          label={t`Location`}
+          value={locationId}
+          onChange={(value) => setLocationId(value?.value as string)}
+        />
+        <StorageUnit
+          name="storageUnitId"
+          label={t`Storage Unit`}
+          locationId={locationId}
+          itemId={(row.itemId as string | null) ?? undefined}
+          value={locationId ? storageUnitIds[locationId] : undefined}
+          isOptional
+          onChange={(value) => {
+            if (!locationId) return;
+            set("storageUnitIds", {
+              ...storageUnitIds,
+              [locationId]: value?.id ?? ""
+            });
+          }}
+        />
+      </FormGroup>
     </RowForm>
   );
 }

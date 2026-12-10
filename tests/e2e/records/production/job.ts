@@ -15,8 +15,8 @@ import type {
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
+import { addMethodPart } from "../items/method.ts";
 import { laterDate } from "../made-up.ts";
-import { saveMethod } from "./operation.ts";
 
 export const newJob = form<TestFormInput<typeof jobValidator>>("job");
 const completion =
@@ -62,19 +62,8 @@ export class Job extends TestRecord<Made<typeof create>> {
     quantity: number;
     operation?: string;
   }) {
-    const { ui } = this;
     await this.app.goto(this.page);
-    if (input.operation) {
-      await ui.named(input.operation).click();
-      await ui.line(input.operation).press("Add Part");
-    } else {
-      await ui.press("More method actions");
-      await ui.press("Add Part to the Whole Method");
-    }
-    await ui.choose("Item", input.part.readableId);
-    await ui.type("Quantity per Parent", input.quantity);
-    await ui.press("Add");
-    await saveMethod(ui);
+    await addMethodPart(this.ui, input);
   }
 
   /** Releases the job to the shop floor. A job needs an operation first. */

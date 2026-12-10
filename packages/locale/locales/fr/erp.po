@@ -25005,6 +25005,9 @@ msgstr "Les versions publiées ne peuvent pas être modifiées. Consultez en lec
 msgid "Pull"
 msgstr "Récupérer"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Importer depuis {providerName}"
 

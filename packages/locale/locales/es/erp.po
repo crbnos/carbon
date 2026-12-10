@@ -25005,6 +25005,9 @@ msgstr "Las versiones publicadas no se pueden editar. Explora en solo lectura, o
 msgid "Pull"
 msgstr "Extraer"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Extraer de {providerName}"
 

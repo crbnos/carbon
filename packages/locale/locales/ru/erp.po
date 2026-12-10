@@ -25005,6 +25005,9 @@ msgstr "Опубликованные версии нельзя редактир�
 msgid "Pull"
 msgstr "Получить"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Получить из {providerName}"
 

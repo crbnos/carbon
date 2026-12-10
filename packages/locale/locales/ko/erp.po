@@ -25005,6 +25005,9 @@ msgstr "게시된 버전은 편집할 수 없습니다. 읽기 전용으로 둘�
 msgid "Pull"
 msgstr "가져오기"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "{providerName}에서 끌어오기"
 

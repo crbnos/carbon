@@ -3,10 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { respond } from "@carbon/api/carbon.server";
+import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { Menubar, VStack } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { Suspense } from "react";
@@ -23,8 +26,7 @@ import {
 import {
   getItemChangeNoticeDataOnce,
   getMakeMethodByIdOnce,
-  getMakeMethodsOnce,
-  getRevisionLock
+  getMakeMethodsOnce
 } from "~/modules/items/items.service";
 import type { ItemFile, MakeMethod, ToolSummary } from "~/modules/items/types";
 import {
@@ -35,15 +37,13 @@ import {
   LockedHint
 } from "~/modules/items/ui/ChangeNotice";
 import {
-  BillOfMaterial,
-  BillOfProcess,
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister,
   MakeMethodTools
 } from "~/modules/items/ui/Item";
 import ItemManufacturingForm from "~/modules/items/ui/Item/ItemManufacturingForm";
-import type { MethodItemType, MethodType } from "~/modules/shared/types";
+import { MethodEditor } from "~/modules/items/ui/MethodEditor/MethodEditor";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
@@ -60,14 +60,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const requestedMethodId = url.searchParams.get("methodId");
 
-  const [makeMethods, revisionLock, changeNoticeData] = await Promise.all([
+  const [makeMethods, changeNoticeData] = await Promise.all([
     getMakeMethodsOnce(client, itemId, companyId),
-    getRevisionLock(client, { itemId, companyId }),
     // Tool → CO traceability (4b): CO history for this tool + type labels.
     getItemChangeNoticeDataOnce(client, itemId, companyId)
   ]);
-  const revisionStatus = revisionLock.revisionStatus;
-  const releaseControl = revisionLock.releaseControl;
   // Include CO-owned draft methods so a revision/new-part item created by an open
   // Change Notice still shows its BOM/BOP on the item master. The draft is the same
   // makeMethod the CO edits, so the two surfaces stay in sync. Active is still
@@ -82,9 +79,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!makeMethod) {
     return {
       methodData: null,
-      tags: [],
-      revisionStatus,
-      releaseControl,
       ...changeNoticeData
     };
   }
@@ -97,48 +91,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (fullMethod.error || !fullMethod.data) {
     return {
       methodData: null,
-      tags: [],
-      revisionStatus,
-      releaseControl,
       ...changeNoticeData
     };
   }
 
-  const [methodMaterials, methodOperations, tags, toolManufacturing] =
-    await Promise.all([
-      api.items.getMethodMaterialsByMakeMethod({
-        makeMethodId: fullMethod.data.id
-      }),
-      api.items.getMethodOperationsByMakeMethodId({
-        makeMethodId: fullMethod.data.id
-      }),
-      api.shared.getTagsList({ table: "operation" }),
-      api.items.getItemManufacturing({ id: itemId })
-    ]);
+  const root = { type: "make" as const, id: fullMethod.data.id };
+  const [methodDocument, methodDraft, toolManufacturing] = await Promise.all([
+    api.items.getMethodDocument({ root }),
+    api.items.getMethodDraft({ root }),
+    api.items.getItemManufacturing({ id: itemId })
+  ]);
+  if (methodDocument.error || methodDraft.error) {
+    throw redirect(
+      path.to.tool(itemId),
+      await flash(
+        request,
+        error(
+          methodDocument.error ?? methodDraft.error,
+          "Failed to load method"
+        )
+      )
+    );
+  }
 
   return {
     methodData: {
       makeMethod: fullMethod.data,
-      methodMaterials:
-        methodMaterials.data?.map((m) => ({
-          ...m,
-          description: m.item?.name ?? "",
-          methodType: m.methodType as MethodType,
-          itemType: m.itemType as MethodItemType
-        })) ?? [],
-      methodOperations:
-        methodOperations.data?.map((operation) => ({
-          ...operation,
-          workCenterId: operation.workCenterId ?? undefined,
-          operationSupplierProcessId:
-            operation.operationSupplierProcessId ?? undefined,
-          workInstruction: operation.workInstruction as JSONContent | null
-        })) ?? [],
+      methodDocument: methodDocument.data,
+      methodDraft: methodDraft.data.draft,
       toolManufacturing: toolManufacturing.data
     },
-    tags: tags.data ?? [],
-    revisionStatus,
-    releaseControl,
     ...changeNoticeData
   };
 }
@@ -189,14 +171,8 @@ export default function ToolDetailsRoute() {
   if (!itemId) throw new Error("Could not find itemId");
 
   const permissions = usePermissions();
-  const {
-    methodData,
-    tags,
-    revisionStatus,
-    releaseControl,
-    changeNotices,
-    changeNoticeTypes
-  } = useLoaderData<typeof loader>();
+  const { methodData, changeNotices, changeNoticeTypes } =
+    useLoaderData<typeof loader>();
 
   const draftLock = getChangeNoticeDraftLock(
     methodData?.makeMethod.changeOrderId,
@@ -271,30 +247,16 @@ export default function ToolDetailsRoute() {
             toolData.toolSummary?.replenishmentSystem ?? ""
           ) && (
             <>
-              <BillOfProcess
-                key={`bop:${itemId}`}
-                makeMethod={methodData.makeMethod}
-                // @ts-expect-error
-                operations={methodData.methodOperations ?? []}
-                materials={methodData.methodMaterials ?? []}
-                tags={tags}
-                revisionStatus={revisionStatus}
-                releaseControl={releaseControl}
-                isDisabled={!!draftLock}
-                disabledReason={lockReason}
-              />
-              <BillOfMaterial
-                key={`bom:${itemId}`}
-                makeMethod={methodData.makeMethod}
-                // @ts-expect-error
-                materials={methodData.methodMaterials ?? []}
-                // @ts-expect-error
-                operations={methodData.methodOperations}
-                replenishmentSystem={toolData.toolSummary?.replenishmentSystem}
-                revisionStatus={revisionStatus}
-                releaseControl={releaseControl}
-                isDisabled={!!draftLock}
-                disabledReason={lockReason}
+              <MethodEditor
+                root={{ type: "make", id: methodData.makeMethod.id }}
+                document={methodData.methodDocument}
+                draft={methodData.methodDraft}
+                isDisabled={
+                  !permissions.has({ "parts.tools": "Edit" }) ||
+                  methodData.makeMethod.status !== "Draft" ||
+                  !!draftLock
+                }
+                title={t`Method`}
               />
             </>
           )}

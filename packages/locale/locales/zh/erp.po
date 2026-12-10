@@ -25005,6 +25005,9 @@ msgstr "已发布的版本无法编辑。以只读方式浏览，或创建新版
 msgid "Pull"
 msgstr "拉取"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "从 {providerName} 拉取"
 

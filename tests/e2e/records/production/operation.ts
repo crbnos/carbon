@@ -15,24 +15,10 @@ import type {
   issueValidator,
   nonScrapQuantityValidator
 } from "@mes/services/models";
-import type { methodCommitMessageValidator } from "~/modules/items/items.models";
-
-const commit =
-  form<TestFormInput<typeof methodCommitMessageValidator>>("method.commit");
+import { saveMethod } from "../items/method.ts";
 const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
-
-/**
- * Saves the method editor's changes as one revision, through its review: the
- * editor keeps every edit in a draft until then.
- */
-export async function saveMethod(ui: RecordContext["ui"]) {
-  await ui.press("Review & Save");
-  await ui.save(commit, { message: faker.lorem.sentence() });
-  // A refused save keeps the review open; a saved one closes it.
-  await ui.lacks("Review Changes");
-}
 
 /** A file as a person picks it from their computer. */
 type File = { name: string; mimeType: string; buffer: Buffer };

@@ -25005,6 +25005,9 @@ msgstr "Veröffentlichte Versionen können nicht bearbeitet werden. Schauen Sie 
 msgid "Pull"
 msgstr "Abrufen"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Von {providerName} abrufen"
 

@@ -25005,6 +25005,9 @@ msgstr "प्रकाशित संस्करणों को संपा
 msgid "Pull"
 msgstr "खींचें"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "{providerName} से खींचें"
 

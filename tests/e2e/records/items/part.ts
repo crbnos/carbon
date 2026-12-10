@@ -18,13 +18,13 @@ import type {
   itemPlanningValidator,
   itemPurchasingValidator,
   itemSupersessionValidator,
-  methodMaterialValidator,
   partValidator
 } from "~/modules/items/items.models";
 import type { itemInspectionDocumentAssignmentValidator } from "~/modules/quality/quality.models";
 import type { Context } from "../../context.ts";
 import { StockTransfer } from "../inventory/stock-transfer.ts";
 import { inDays } from "../made-up.ts";
+import { addMethodPart } from "./method.ts";
 
 export type PartInput = TestFormInput<typeof partValidator>;
 export type CostInput = TestFormInput<typeof itemCostValidator>;
@@ -44,8 +44,6 @@ const purchasing =
   form<TestFormInput<typeof itemPurchasingValidator>>("part.purchasing");
 const supersession =
   form<TestFormInput<typeof itemSupersessionValidator>>("part.supersession");
-const material =
-  form<TestFormInput<typeof methodMaterialValidator>>("method.material");
 const adjustment = form<
   Omit<TestFormInput<typeof inventoryAdjustmentValidator>, "adjustmentType">
 >("inventoryAdjustment");
@@ -178,20 +176,8 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     /** The storage unit, at the user's location, it is taken from. */
     storageUnit?: string;
   }) {
-    const { ui } = this;
     await this.app.goto(`/x/part/${this.made.id}/details`);
-    await ui.press("Add Item");
-    if (input.storageUnit) {
-      // A new line opens with its source shown. Picking the part fills
-      // the line from it, but not where it is taken from.
-      await ui
-        .form("method.material")
-        .choose("Storage Unit", input.storageUnit);
-    }
-    await ui.save(material, {
-      itemId: input.part.readableId,
-      quantity: input.quantity
-    });
+    await addMethodPart(this.ui, input);
   }
 
   /** Runs planning again, as Recalculate on a planning page does. */

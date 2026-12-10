@@ -25005,6 +25005,9 @@ msgstr "As versões publicadas não podem ser editadas. Procure somente para lei
 msgid "Pull"
 msgstr "Puxar"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "Extrair de {providerName}"
 

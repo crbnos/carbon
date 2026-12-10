@@ -25005,6 +25005,9 @@ msgstr "公開済みバージョンは編集できません。読み取り専用
 msgid "Pull"
 msgstr "プル"
 
+msgid "Pull From"
+msgstr ""
+
 msgid "Pull from {providerName}"
 msgstr "{providerName}からプル"
 
