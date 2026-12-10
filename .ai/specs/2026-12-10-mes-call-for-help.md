@@ -98,7 +98,7 @@ When Resolve moves a call straight from Open, it also sets the acknowledgement. 
 | Duplicates | One active call per caller, reason and work center. A second tap returns the active call. | User answer. Gloved double taps and network retries must not notify twice. |
 | Name | `helpCall`, "Call for help", "Help calls" | User answer. Operators read plain words without training. |
 | Public API | `defineServiceFn` operations in `production.server.ts`, with `@mcp` tags | User answer. A physical button, a TV board or a workflow can use the same gate. |
-| Permissions | New page keys `production.helpCalls` and `production.helpCallReasons`. Create and cancel need only `"employee"`. | User answer. A plant can grant help calls alone. |
+| Permissions | New page keys `production.helpCalls` and `production.helpCallReasons`. Create and cancel need only `"employee"`. A role with a Production module grant holds both pages; no backfill. | User answer. A plant can grant help calls alone. A page grant falls back to its module grant. |
 | Building blocks | `packages/database/src/help-call.ts`, called by the MES routes and the ERP operations | Copies `material-request.ts`. The MES cannot import ERP module code. |
 | Create write | One Kysely `INSERT … ON CONFLICT DO NOTHING` on the partial unique index, then a read of the active row if the insert returned none | One statement settles a race. Two concurrent taps make one row. No transaction is needed. |
 | Status writes | One guarded `UPDATE`: `status IN machine.from(to)`, plus the responder rule in the same `WHERE` | No read-then-write. Two responders cannot both acknowledge. The `lifecycle` rule requires the machine predicate. |
@@ -114,7 +114,7 @@ When Resolve moves a call straight from Open, it also sets the acknowledgement. 
 | RLS (heuristic 3) | Rules in `authz/manifest.ts`. `helpCall`: SELECT for employees, no write policy. `helpCallReason`: SELECT for employees, writes on `production.helpCallReasons`. | Writes to `helpCall` go only through the operations, as with `materialRequest` updates. |
 | Form pattern (heuristic 5) | The ERP reason form: `ValidatedForm` and a validator in `production.models.ts`. The MES tiles post with `useAction`, no form. | A tap needs no form. |
 | Module layout (heuristic 6) | Operations in `production.server.ts`, validators in `production.models.ts`, UI in `production/ui/HelpCallReasons/`. No barrel. | `module-files` (the template's "barrel" line is out of date) |
-| Backward compatibility (heuristic 7) | Additive only: 2 tables, 2 enums, 2 page keys, 1 notification event, 8 operations | No existing contract changes. |
+| Backward compatibility (heuristic 7) | Additive only: 2 tables, 2 enums, 2 page keys, 1 notification event, 9 operations | No existing contract changes. |
 
 ## Data Model Changes
 
@@ -217,9 +217,9 @@ Other schema and config changes:
 2. Add `helpCall: { statement: ["broadcast_table_changes"] }` to `packages/database/src/event-system/attachments.ts`.
 3. Add both RLS rules to `packages/database/src/authz/manifest.ts`. Generate the authz migration.
 4. Add the pages `production.helpCalls` (tables `helpCall`) and `production.helpCallReasons` (tables `helpCallReason`, path `/x/production/help-call-reasons`) to `packages/database/src/access/pages/production.ts`.
-5. Grant each new page key to the roles that hold `production.jobs`, at the same level, in the backfill migration.
-6. Add `helpCallReasons` to `seed-data.ts` and one multi-row insert to `bootstrap.ts`. Add the same 5 rows to existing companies in the migration, `createdBy 'system'`.
-7. Add `helpCall` and `helpCallReason` to `packages/database/src/datasets/wipe.ts`.
+5. Add `helpCallReasons to `seed-data.ts` and one multi-row insert to `bootstrap.ts`. Add the same 5 rows to existing companies in the migration, `createdBy 'system'`.
+6. Add `helpCall` and `helpCallReason` to `packages/database/src/datasets/wipe.ts`.
+7. Add `helpCallReason.notifyGroupIds` to `ID_REF_COLUMNS` in `packages/jobs/src/backups/id-refs.ts`.
 
 Seed reasons:
 
@@ -262,7 +262,9 @@ The actor rule in `moveHelpCall`:
 | `resolveHelpCall` (`helpCallId`) | `"employee"`; the row rule decides | write |
 | `cancelHelpCall` (`helpCallId`) | `"employee"`; the row rule decides | write |
 | `getHelpCallReasons` | `"employee"` | read |
-| `upsertHelpCallReason` | `{ "production.helpCallReasons": "Edit" }` | write |
+| `getHelpCallReason` | `{ "production.helpCallReasons": "View" }` | read |
+| `createHelpCallReason` | `{ "production.helpCallReasons": "Edit" }` | write |
+| `updateHelpCallReason` | `{ "production.helpCallReasons": "Edit" }` | write |
 | `deleteHelpCallReason` | `{ "production.helpCallReasons": "Delete" }` | destructive |
 
 `createHelpCall` returns `{ id, created }` with status 200 in both cases. `created: false` means the active call already existed. After the insert or the read, the operation sends the notify event with the fixed id.
@@ -271,7 +273,7 @@ The actor rule in `moveHelpCall`:
 
 1. Add `NotificationEvent.HelpCallCreated = "help-call-created"` to `packages/notifications`.
 2. Add its content to `packages/jobs/src/inngest/functions/notifications/content.ts`: "{caller} needs help: {reason} at {work center or location}".
-3. The link opens the MES board. The plan confirms how `buildNotificationLink` builds an MES URL.
+3. `notificationTarget` returns an external target, `${MES_URL}/x/help-calls`. The topbar row and `api+/link.ts` follow it.
 4. The recipient is `{ type: "group", groupIds: reason.notifyGroupIds }`. Skip the send when the list is empty.
 
 ### MES routes: `apps/mes/app/routes/`
@@ -312,10 +314,10 @@ Deviations, each in Design Decisions:
 
 ### MES: the Help button and sheet
 
-- A `HelpCallButton` sits in `MesAppBar`, on every screen, with a 48 px hit area. Its badge shows the number of the caller's active calls.
+- A floating `HelpCallButton` sits in the MES shell (`x+/_layout.tsx`), on every screen, above the tab bar. Its badge shows the number of the caller's active calls.
 - The sheet is a plain `Modal`; on a phone it renders a bottom sheet. Body component inside `ModalContent`.
 - The tiles: a 2-column grid of large buttons, at least 96 px high, icon over name, in `sortOrder`. `useLoaderQuery` reads `api+/help-call.reasons`.
-- The screen context (operation, work center) comes from the route the button sits on. The sheet hides a forwarding reason that the context cannot serve.
+- The sheet reads the operation route's loader data (`useRouteLoaderData`) for the operation and work center. It hides a forwarding reason that this context cannot serve.
 - A `Call` tile posts with `useAction` to `x+/help-call.new`. The tile shows a spinner and disables while the post runs.
 - After a call, the sheet shows the caller's active calls from `api+/help-call.mine`: reason, "Waiting 2:14" or "{name} is coming", and a Cancel button.
 - A `Material` tile opens `NeedMaterialModal`. A `Maintenance` tile opens `MaintenanceDispatch`. A `Quality` tile opens `QualityIssueModal`. Each stays the same component as today.
@@ -332,7 +334,7 @@ Deviations, each in Design Decisions:
 ### ERP: Help Call Reasons
 
 - Archetype: the Scrap Reasons settings list and its drawer form, under Production.
-- Fields: Name, Action, Icon, Colour, Notify groups (the existing group picker), Active. Sort by drag, through `updateSortOrder`.
+- Fields: Name, Action, Icon, Colour, Notify groups (the existing group picker), Active. Sort order is a number field.
 - If Action is `Call` and Notify groups is empty, the form shows a warning: "Nobody gets a notification for this reason. Calls show on the board only."
 
 ## Acceptance Criteria
@@ -361,7 +363,7 @@ Deviations, each in Design Decisions:
 | The notify send fails after the insert. Nobody gets a notification. | Med | The create returns an error, the operator taps again, and the same event id sends again. The board shows the call in any case. |
 | `groups_for_user` is recursive and runs inside the `UPDATE` | Low | It runs once per statement, for one user. Membership graphs are small. |
 | `NULLS NOT DISTINCT` needs Postgres 15 | Low | Supabase runs 15 or later. The plan confirms the version. |
-| A notification link cannot open the MES today | Med | The plan reads `buildNotificationLink` first and adds an MES case if needed. |
+| A notification link opens only ERP pages today | Med | `notificationTarget` gains an external target. `api+/link.ts` follows it with `redirectExternal`. |
 | Operators ignore the button because nobody answers | Med | The board shows wait times. The ERP form warns about reasons with no notify group. Escalation follows in a later spec. |
 | Shared kiosk: the wrong person is the caller | Low | The call uses the effective user (`userId` from `authorize`), which is the pinned-in operator in console mode. |
 
@@ -384,3 +386,4 @@ Deviations, each in Design Decisions:
 ## Changelog
 
 - 2026-12-10: Created. Research in `.ai/research/mes-andon-help-calls.md`.
+- 2026-12-10: Corrected from planning: grants, sort order, reason operations, MES link, button place.
