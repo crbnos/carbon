@@ -24,6 +24,8 @@ import {
   CATCH_UP_RETRY_MS,
   type Cursor,
   expiredStoredKeys,
+  keepLiveLists,
+  liveListKey,
   type LoggedChanges,
   oldestCursor,
   planSync,
@@ -91,12 +93,6 @@ export type LiveListStorage = {
 
 type Stored = { rows: AnyRow[]; cursor: Cursor | null };
 
-export const liveListKey = (companyId: string, name: string) => [
-  "live",
-  companyId,
-  name
-];
-
 // Every key carries the company: an unkeyed copy once hydrated one company's
 // pickers with another's rows after a company switch.
 const storageKey = (companyId: string, name: string) => `${name}:${companyId}`;
@@ -136,18 +132,24 @@ export function useLiveList<Row extends { id: string }>(
   // re-renders a component above a Suspense boundary still hydrating. The
   // server has no lists, so a mount that hydrates starts empty, as the server
   // did; a mount on the client starts with the lists.
+  // The rows are kept with the list they came from: after a company switch
+  // the old company's rows are never shown while the new ones load.
   const hydrating = useIsHydrating();
-  const [data, setData] = useState<Row[]>(() =>
-    hydrating ? EMPTY : readRows<Row>(queryClient, queryHash)
-  );
+  const [shown, setShown] = useState(() => ({
+    queryHash,
+    rows: hydrating ? EMPTY : readRows<Row>(queryClient, queryHash)
+  }));
   useEffect(() => {
     const sync = () =>
-      startTransition(() => setData(readRows<Row>(queryClient, queryHash)));
+      startTransition(() =>
+        setShown({ queryHash, rows: readRows<Row>(queryClient, queryHash) })
+      );
     sync();
     return queryClient.getQueryCache().subscribe((event) => {
       if (event.query.queryHash === queryHash) sync();
     });
   }, [queryClient, queryHash]);
+  const data = shown.queryHash === queryHash ? shown.rows : EMPTY;
 
   const set = useCallback(
     (value: Row[] | ((current: Row[]) => Row[])) => {
@@ -206,6 +208,7 @@ export function LiveLists({
 }) {
   const { carbon, accessToken } = useCarbon();
   const queryClient = useQueryClient();
+  keepLiveLists(queryClient);
   // The company the callbacks below are working for. A read that finishes
   // after a company switch belongs to the old company and is dropped.
   const active = useRef(companyId);
