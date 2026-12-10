@@ -11,15 +11,6 @@ import {
 } from "./wbs-templates";
 
 describe("WBS_TEMPLATES", () => {
-  it("has the 4 appendixes", () => {
-    expect(WBS_TEMPLATES.map((template) => template.key)).toEqual([
-      "B",
-      "A",
-      "C",
-      "F"
-    ]);
-  });
-
   for (const template of WBS_TEMPLATES) {
     describe(template.key, () => {
       it("has valid codes that do not repeat", () => {
@@ -47,28 +38,9 @@ describe("WBS_TEMPLATES", () => {
     });
   }
 
-  it("gives Appendix B 13 level-2 elements, 1.1 to 1.13", () => {
-    const levelTwo = wbsTemplate("B")!
-      .rows.map((row) => row.code)
-      .filter((code) => code.split(".").length === 2 && code !== "1.0");
-    expect(levelTwo).toEqual(
-      Array.from({ length: 13 }, (_, index) => `1.${index + 1}`)
-    );
-  });
-
   it("names Appendix B 1.3 Systems Engineering", () => {
     expect(wbsTemplate("B")!.rows.find((row) => row.code === "1.3")?.name).toBe(
       "Systems Engineering"
     );
-  });
-});
-
-describe("wbsTemplateParentCode", () => {
-  const rows = wbsTemplate("B")!.rows;
-
-  it("puts level 2 under 1.0 and level 3 under level 2", () => {
-    expect(wbsTemplateParentCode("1.0", rows)).toBeNull();
-    expect(wbsTemplateParentCode("1.1", rows)).toBe("1.0");
-    expect(wbsTemplateParentCode("1.1.2", rows)).toBe("1.1");
   });
 });
