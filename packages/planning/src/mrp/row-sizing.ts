@@ -24,9 +24,12 @@ import type {
 /** Planning periods are weeks. */
 export const DAYS_PER_PERIOD = 7;
 
-/** Signed day difference a − b for two ISO calendar dates. */
+/**
+ * Signed day difference a − b for two ISO calendar dates. To ask only which is
+ * earlier, compare the strings: ISO dates sort by date, and need no parsing.
+ */
 export function daysBetween(a: string, b: string): number {
-  return parseDate(a).compare(parseDate(b));
+  return a === b ? 0 : parseDate(a).compare(parseDate(b));
 }
 
 /** An ISO calendar date moved by `days` (negative: earlier). */
@@ -46,7 +49,7 @@ export function weekIndexOn(
 ): number {
   let index = 0;
   for (const [i, period] of periods.entries()) {
-    if (daysBetween(period.startDate, dateIso) <= 0) index = i;
+    if (period.startDate <= dateIso) index = i;
     else break;
   }
   return index;
@@ -72,12 +75,12 @@ export function weekIndexInHorizon(
 
 /** The earlier of two ISO calendar dates. */
 export function earlierDate(a: string, b: string): string {
-  return daysBetween(a, b) <= 0 ? a : b;
+  return a <= b ? a : b;
 }
 
 /** The later of two ISO calendar dates. */
 export function laterDate(a: string, b: string): string {
-  return daysBetween(a, b) >= 0 ? a : b;
+  return a >= b ? a : b;
 }
 
 /**
@@ -125,7 +128,8 @@ export type DeriveChangeActionsInput = {
   /** all planning periods, chronological (for mapping a date to a period) */
   periods: { id: string; startDate: string }[];
   /**
-   * The reorder policy's terminal stock target (safety stock / reorder point).
+   * The reorder policy's terminal stock target (safety stock, reorder point,
+   * or for Maximum Quantity the maximum).
    * The floor is needed now, so it is claimed first: from on-hand, then the
    * earliest orders. An order holding part of it is never Cancelled, Decreased
    * or Deferred. The floor has no date of its own and never Expedites an order
@@ -637,6 +641,7 @@ function policyFloorFor(row: {
   reorderingPolicy: string;
   demandAccumulationSafetyStock: number;
   reorderPoint: number;
+  maximumInventoryQuantity: number;
   supersessionMode: string | null;
   minimumReserveQuantity: number;
 }): number {
@@ -647,8 +652,14 @@ function policyFloorFor(row: {
     case "Demand-Based Reorder":
       return Number(row.demandAccumulationSafetyStock) || 0;
     case "Fixed Reorder Quantity":
-    case "Maximum Quantity":
       return Number(row.reorderPoint) || 0;
+    // Maximum Quantity orders up to the maximum, so every order up to it is
+    // wanted: holding only the reorder point offered the rest for Cancel.
+    case "Maximum Quantity":
+      return Math.max(
+        Number(row.reorderPoint) || 0,
+        Number(row.maximumInventoryQuantity) || 0
+      );
     default:
       return 0;
   }

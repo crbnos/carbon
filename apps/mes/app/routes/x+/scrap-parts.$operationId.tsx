@@ -16,7 +16,7 @@ import { erpPosting } from "#/services/erp";
 import { scrapPartsValidator } from "#/services/models";
 import { abilityBlockRefusal } from "#/services/operations.service";
 
-/** The parts an operator can scrap at an operation and replace from the shelf. */
+/** The parts an operator can scrap at an operation and have replaced. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId } = await authorize(request, {});
   const { operationId } = params;

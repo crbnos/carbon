@@ -143,8 +143,11 @@ p.is-editor-empty:first-child:before {
   @apply ring-2 ring-primary cursor-move p-2 rounded-lg;
 }
 
+/* One line, as wide as the line allows: a part link starts with its number,
+   and only the end of a long name is cut off. `inline-block`, as an ellipsis
+   never applies inside `inline-flex`. */
 .mention {
-  @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-400;
+  @apply inline-block max-w-full truncate align-middle px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-400;
 }
 
 @keyframes spinner-fade {

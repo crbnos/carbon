@@ -9,6 +9,7 @@ import {
   SyncOperationStatusSchema
 } from "./models";
 import {
+  countedAttempts,
   getClaimEntityTypeExclusion,
   getClaimEntityTypeFilterError,
   getSyncOperationsByIds,
@@ -16,7 +17,8 @@ import {
   isCooldownTrigger,
   SYNC_OPERATION_COOLDOWN_MS,
   shouldSkipForCooldown,
-  updateOperationMetadata
+  updateOperationMetadata,
+  planSyncOperationRetry
 } from "./operations";
 import type { SyncOperationStatus, SyncOperationTrigger } from "./types";
 
@@ -362,5 +364,63 @@ describe("updateOperationMetadata", () => {
       metadata: { qbdPhase: "query" },
       updatedAt: null
     });
+  });
+});
+
+// A rate limit that lasts is not the operation's failure: its claims do not
+// bring it to the attempt cap.
+describe("countedAttempts", () => {
+  it("leaves out the claims a rate limit stopped", () => {
+    expect(
+      countedAttempts({ attemptCount: 11, metadata: { rateLimitedClaims: 9 } })
+    ).toBe(2);
+  });
+
+  it("counts every claim of an operation no rate limit stopped", () => {
+    expect(countedAttempts({ attemptCount: 3, metadata: null })).toBe(3);
+  });
+});
+
+// A record has one live row at most: a retry that queued it twice moved nothing.
+describe("planSyncOperationRetry", () => {
+  const supplier = (id: string, createdAt: string, entityId = "sup_1") => ({
+    id,
+    createdAt,
+    integration: "xero",
+    entityType: "vendor",
+    entityId,
+    direction: "push-to-accounting" as const
+  });
+
+  it("leaves a record that is already queued to its queued row", () => {
+    expect(
+      planSyncOperationRetry({
+        selected: [supplier("op_failed", "2026-12-08T19:00:00Z")],
+        live: [supplier("op_pending", "2026-12-08T20:00:00Z")]
+      })
+    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
+  });
+
+  it("queues the newest of a record's selected rows once", () => {
+    expect(
+      planSyncOperationRetry({
+        selected: [
+          supplier("op_old", "2026-12-08T19:00:00Z"),
+          supplier("op_new", "2026-12-08T20:00:00Z"),
+          supplier("op_other", "2026-12-08T19:30:00Z", "sup_2")
+        ],
+        live: []
+      })
+    ).toEqual({ retry: ["op_new", "op_other"], alreadyQueued: ["op_old"] });
+  });
+
+  it("leaves a selected row that is itself live to the status update", () => {
+    const inFlight = supplier("op_in_flight", "2026-12-08T20:00:00Z");
+    expect(
+      planSyncOperationRetry({
+        selected: [inFlight, supplier("op_failed", "2026-12-08T19:00:00Z")],
+        live: [inFlight]
+      })
+    ).toEqual({ retry: [], alreadyQueued: ["op_failed"] });
   });
 });

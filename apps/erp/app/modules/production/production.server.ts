@@ -100,6 +100,7 @@ import {
   peopleOvertimeBulkValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
+  peopleRestoreValidator,
   peopleWeekUnassignValidator,
   plannedOrderIdValidator,
   procedureStatus,
@@ -3108,7 +3109,10 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. Empty text clears it.
+ *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
+ *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
+ *   revision. An unknown number, or a bare number with several revisions, is
+ *   refused. Empty text clears it.
  *
  * @mcp
  */
@@ -4089,7 +4093,55 @@ export const unassignPerson = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People assignment removed", [
       removed.data.workCenterId
     ]);
-    return { id };
+    // what was removed, so the caller can offer to put it back
+    return { id, removed: [removed.data] };
+  }
+});
+
+/**
+ * Put back assignments an unassign removed (its `removed` rows), as an undo.
+ *
+ * @remarks
+ * All or nothing. The rows keep their ids, so repeating it changes nothing.
+ * Refused when a day has been booked since. The work centers are rescheduled.
+ *
+ * @mcp
+ */
+export const restorePersonAssignments = defineServiceFn({
+  input: peopleRestoreValidator,
+  permission: { "production.resourcePlanning": "Edit" },
+
+  async run(ctx, { rows }) {
+    const refused = await service.requireBoardReferences(ctx, {
+      employee: rows.map((row) => row.employeeId),
+      location: rows.map((row) => row.locationId),
+      shift: rows.map((row) => row.shiftId),
+      workCenter: rows.map((row) => row.workCenterId)
+    });
+    if (refused) return refused;
+
+    const written = await service.catchInternal(
+      ctx,
+      "Failed to restore people assignments",
+      () =>
+        service.restorePeopleAssignments(
+          ctx.asSystem.pg,
+          ctx.company.id,
+          ctx.auditUserId,
+          rows
+        )
+    );
+    if (written instanceof CarbonError) return written;
+    if ("conflict" in written) {
+      return ctx.error(
+        "conflict",
+        "Can't undo: that day has been booked since. Assign them again instead."
+      );
+    }
+    await service.notifyPeopleChange(ctx, "People assignment restored", [
+      ...new Set(rows.map((row) => row.workCenterId))
+    ]);
+    return { restored: written.restored };
   }
 });
 
@@ -4499,7 +4551,7 @@ export const unassignPersonWeek = defineServiceFn({
     await service.notifyPeopleChange(ctx, "People week unassignment", [
       week.workCenterId
     ]);
-    return { employeeId: week.employeeId };
+    return { employeeId: week.employeeId, removed: written };
   }
 });
 
@@ -6602,19 +6654,22 @@ export const deleteProductionEvent = defineServiceFn({
 /**
  * Delete production quantity
  *
+ * @remarks
+ * Undoes a recorded good, scrap or rework quantity, in one transaction. When the operation's good and reworked quantity drops below its target, a Done operation goes back to In Progress, and the operations its Done released (Ready, not started) go back to Waiting. A good quantity a serial unit completed also clears that unit's completion at the operation, so the shop floor can complete it again. Material the completion backflushed is not returned. It refuses in these cases:
+ * - The job is Completed, Closed or Cancelled: "Cannot modify a locked job. Reopen it first."
+ * - The unit it completed is already received to inventory.
+ *
  * @mcp destructive
  */
 export const deleteProductionQuantity = defineServiceFn({
   input: z.looseObject({ productionQuantityId: z.string() }),
   permission: { "production.jobs": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteProductionQuantity(
-        ctx.asCaller.supabase,
-        input.productionQuantityId as never
-      )
+    const result = await ctx.transaction((tx) =>
+      service.deleteProductionQuantity(tx, input.productionQuantityId)
     );
+    if (result.error) return result.error;
+    return result.data;
   }
 });
 

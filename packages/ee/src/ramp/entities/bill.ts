@@ -37,6 +37,7 @@ import {
 } from "../../spend/bill-source";
 import { isPushableInvoiceStatus } from "../../spend/gates";
 import { describeMissingVendorFields } from "../../spend/parties";
+import { rampBillInvoiceNumber } from "../lib/bill-identity";
 import { buildRampIdempotencyKey } from "../lib/client";
 import { buildLineCodingSelections } from "../lib/coding";
 import {
@@ -214,8 +215,10 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     // it, alongside the orders the invoice bills (see `buildBillMemo`) — a human
     // trace, not Ramp's own `purchase_order_ids` link, which is writable and
     // simply not wired up yet.
-    const invoiceNumber =
-      (local.supplierReference ?? "").trim() || local.readableId;
+    const invoiceNumber = rampBillInvoiceNumber({
+      supplierReference: local.supplierReference,
+      invoiceNumber: local.readableId
+    });
     const memo = buildBillMemo(local);
 
     return {

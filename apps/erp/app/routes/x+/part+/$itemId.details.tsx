@@ -311,8 +311,11 @@ export default function PartDetailsRoute() {
             <>
               {/* Phones: the method version chip, right above the method. */}
               <methodVersionSlot.Target className="flex md:hidden [&_button]:h-9 [&_button]:rounded-full [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3" />
+              {/* Keyed by method version, not item: each list keeps per-version
+                  state (the work instructions it edits, unsaved lines), and
+                  switching versions must not carry it over. */}
               <BillOfProcess
-                key={`bop:${itemId}`}
+                key={`bop:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 operations={methodData.methodOperations ?? []}
@@ -331,7 +334,7 @@ export default function PartDetailsRoute() {
                 disabledReason={lockReason}
               />
               <BillOfMaterial
-                key={`bom:${itemId}`}
+                key={`bom:${methodData.makeMethod.id}`}
                 makeMethod={methodData.makeMethod}
                 // @ts-expect-error
                 materials={methodData.methodMaterials ?? []}

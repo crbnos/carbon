@@ -25,7 +25,7 @@ import {
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
   type Actor,
-  type CarbonError,
+  CarbonError,
   createServiceContext,
   NO_ORIGIN,
   readRowRequirement,
@@ -194,7 +194,12 @@ import {
   storage
 } from "@carbon/files";
 import { parseCsv } from "@carbon/files/csv";
-import { TiptapText } from "@carbon/files/markdown";
+import {
+  type JSONContent,
+  linkPartMentions,
+  partMentionRefs,
+  TiptapText
+} from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
 import { redis } from "@carbon/kv";
 import { isEmailableContact } from "@carbon/lib/party-contact";
@@ -209,7 +214,10 @@ import { async } from "@carbon/utils/async";
 import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import { datetime, startOfPlanningWeek } from "@carbon/utils/datetime";
 import { settleQuantity } from "@carbon/utils/entity-drain";
-import { getReadableIdWithRevision } from "@carbon/utils/items";
+import {
+  getReadableIdWithRevision,
+  resolveItemRefs
+} from "@carbon/utils/items";
 import {
   generateLeasePayments,
   type LeasePaymentRowInput,
@@ -1148,6 +1156,9 @@ export async function withOperationStandards<T extends OperationStandards>(
   });
 }
 
+// One lookup per column, each bounded: an instruction names a handful of parts.
+const MAX_PART_LINKS = 100;
+
 /**
  * The stored work instruction for Markdown text. Empty text is `{}`, as the
  * editor stores it: the column is NOT NULL, so `null` refused every clear.
@@ -1157,9 +1168,66 @@ export function workInstructionFromText(text: string) {
 }
 
 /**
+ * The document with each `@[part number]` turned into the part link the
+ * editor's `@` writes. A number that names no part of the company, or a bare
+ * number with several revisions, refuses the whole text.
+ */
+async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
+  const refs = partMentionRefs(doc);
+  if (refs.length === 0) return doc;
+  if (refs.length > MAX_PART_LINKS) {
+    return ctx.error(
+      "validation",
+      `A work instruction links at most ${MAX_PART_LINKS} parts`
+    );
+  }
+  const columns = "id, name, readableId, readableIdWithRevision";
+  const [byRevision, byNumber] = await Promise.all([
+    ctx.asCaller.supabase
+      .from("item")
+      .select(columns)
+      .eq("companyId", ctx.company.id)
+      .in("readableIdWithRevision", refs),
+    ctx.asCaller.supabase
+      .from("item")
+      .select(columns)
+      .eq("companyId", ctx.company.id)
+      .in("readableId", refs)
+  ]);
+  const failed = byRevision.error ?? byNumber.error;
+  if (failed) {
+    return ctx.error("internal", "Failed to look up the linked parts", failed);
+  }
+  const items = new Map(
+    [...(byRevision.data ?? []), ...(byNumber.data ?? [])].map((item) => [
+      item.id,
+      { ...item, readableIdWithRevision: item.readableIdWithRevision ?? "" }
+    ])
+  );
+  const { found, unknown, ambiguous } = resolveItemRefs(refs, [
+    ...items.values()
+  ]);
+  if (unknown.length > 0 || ambiguous.length > 0) {
+    return ctx.error(
+      "validation",
+      [
+        ...unknown.map((ref) => `No part has the number ${ref}.`),
+        ...ambiguous.map(({ ref, options }) =>
+          options.length > 1
+            ? `${ref} has several revisions; name one of ${options.join(", ")}.`
+            : `More than one part has the number ${ref}.`
+        )
+      ].join(" ")
+    );
+  }
+  return linkPartMentions(doc, found);
+}
+
+/**
  * Replaces one operation's work instruction, as the caller. The text is
- * Markdown, stored as the editor's document; empty text clears it. An id the
- * caller cannot see, or of another company, is `notFound`.
+ * Markdown, its `@[part number]`s linked, stored as the editor's document;
+ * empty text clears it. An id the caller cannot see, or of another company, is
+ * `notFound`.
  */
 export async function setOperationWorkInstruction(
   ctx: ServiceContext,
@@ -1167,10 +1235,15 @@ export async function setOperationWorkInstruction(
   id: string,
   text: string
 ) {
+  const workInstruction = await withPartLinks(
+    ctx,
+    workInstructionFromText(text)
+  );
+  if (workInstruction instanceof CarbonError) return workInstruction;
   const updated = await ctx.asCaller.supabase
     .from(table as "jobOperation")
     .update({
-      workInstruction: workInstructionFromText(text),
+      workInstruction,
       updatedBy: ctx.auditUserId,
       updatedAt: datetime.timestamp()
     })

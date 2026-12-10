@@ -20,32 +20,44 @@ export const useDialogDismissable = () => useContext(DismissableContext);
 const InstantContext = createContext(false);
 export const useDialogInstant = () => useContext(InstantContext);
 
+// Whether the dialog is open, for a part Carbon adds around Radix's own (the
+// drawer's positioning layer).
+const OpenContext = createContext(false);
+export const useDialogOpen = () => useContext(OpenContext);
+
 export const DialogRoot = ({
-  open,
+  open: openProp,
+  defaultOpen,
   onOpenChange,
   ...props
 }: DialogPrimitive.DialogProps) => {
   const depth = useContext(DialogDepthContext);
+  // An uncontrolled dialog's state lives here, not in Radix: Radix reports
+  // its change only after the render that shows it, one render late.
+  const [ownOpen, setOwnOpen] = useState(defaultOpen ?? false);
+  const open = openProp ?? ownOpen;
   // Read once per open, and kept while it closes so the exit matches the enter.
   const [seen, setSeen] = useState({ open: false, instant: false });
-  const see = (next: boolean) =>
-    setSeen({ open: next, instant: next ? openedByShortcut() : seen.instant });
-  if (open !== undefined && open !== seen.open) see(open);
+  if (open !== seen.open) {
+    setSeen({ open, instant: open ? openedByShortcut() : seen.instant });
+  }
   return (
     <DialogDepthContext.Provider value={depth + 1}>
       <DismissableContext.Provider
-        value={open === undefined || onOpenChange !== undefined}
+        value={openProp === undefined || onOpenChange !== undefined}
       >
         <InstantContext.Provider value={seen.instant}>
-          <DialogPrimitive.Root
-            open={open}
-            onOpenChange={(next) => {
-              // Its own trigger opens an uncontrolled dialog.
-              if (open === undefined) see(next);
-              onOpenChange?.(next);
-            }}
-            {...props}
-          />
+          <OpenContext.Provider value={open}>
+            <DialogPrimitive.Root
+              open={open}
+              onOpenChange={(next) => {
+                // Its own trigger opens an uncontrolled dialog.
+                if (openProp === undefined) setOwnOpen(next);
+                onOpenChange?.(next);
+              }}
+              {...props}
+            />
+          </OpenContext.Provider>
         </InstantContext.Provider>
       </DismissableContext.Provider>
     </DialogDepthContext.Provider>

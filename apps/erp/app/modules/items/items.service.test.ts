@@ -441,7 +441,12 @@ describe("reads that fail", () => {
   };
   const args = { itemId: "item_1", companyId: "company_1" };
 
-  it.each(["demandActual", "demandForecast", "demandProjection"])(
+  it.each([
+    "demandActual",
+    "demandForecast",
+    "demandProjection",
+    "itemPlanning"
+  ])(
     "answers a failed read of %s as an error, not as no demand",
     async (table) => {
       const demand = await getItemDemand(failing(table), {
@@ -452,6 +457,22 @@ describe("reads that fail", () => {
       expect(demand.error?.message).toBe("Down");
     }
   );
+
+  it.each([
+    ["Maximum Quantity", 0],
+    ["Fixed Reorder Quantity", 0],
+    ["Demand-Based Reorder", 1]
+  ])("charts the projections a %s item plans: %i", async (policy, count) => {
+    const demand = await getItemDemand(
+      failing("none", {
+        demandProjection: [{ itemId: "item_1", periodId: "p1" }],
+        itemPlanning: [{ reorderingPolicy: policy }]
+      }),
+      { ...args, locationId: "loc_1", periods: ["p1"] }
+    );
+    expect(demand.error).toBeNull();
+    expect(demand.projections).toHaveLength(count);
+  });
 
   it.each([
     ["items", "item", {}],

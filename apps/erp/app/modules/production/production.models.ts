@@ -2031,6 +2031,32 @@ export const peopleAssignmentValidator = z.object({
   hours: zfd.numeric(z.number().gt(0).max(24).optional())
 });
 
+/**
+ * Rows an unassign removed, sent back verbatim to undo it. Same ids, so a
+ * retried undo is a no-op rather than a duplicate.
+ */
+export const peopleRestoreValidator = z.object({
+  rows: zfd.json(
+    z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          workCenterId: z.string().min(1),
+          employeeId: z.string().min(1),
+          locationId: z.string().min(1),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          shiftId: z.string().min(1).nullable(),
+          hours: z.coerce.number().gt(0).max(24).nullable(),
+          note: z.string().nullable(),
+          overtimeHours: z.coerce.number().min(0).max(24)
+        })
+      )
+      .min(1)
+      // a week at one station, with room for split shifts
+      .max(62)
+  )
+});
+
 export const peopleAbsenceValidator = z.object({
   id: zfd.text(z.string().optional()),
   employeeId: z.string().min(1, { message: "Employee is required" }),

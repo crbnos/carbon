@@ -110,7 +110,8 @@ import { z } from "zod";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import {
   notifyScheduleInputsChanged,
-  replanAfterChange
+  replanAfterChange,
+  requestMrpRun
 } from "~/modules/production/production.service";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import {
@@ -443,7 +444,9 @@ export const updateItemsSettings = defineServiceFn({
  * @remarks
  * Writes the fields sent and leaves the rest: who is notified when an
  * inventory or a sales job completes, whether opening an operation starts its
- * timer, whether the job traveler lists materials and operations, whether
+ * timer, after how many idle minutes an operation screen asks whether the
+ * operator is still working and stops their timer when nobody answers (null
+ * turns the check off), whether the job traveler lists materials and operations, whether
  * tracked material is pre-selected without a picking list, when a produced
  * unit draws its serial number (when the job is created, when it is released,
  * or the first time the unit is worked on, scrapped or received), and whether
@@ -461,6 +464,13 @@ export const updateProductionSettings = defineServiceFn({
     inventoryJobCompletedNotificationGroup: notificationGroup.optional(),
     salesJobCompletedNotificationGroup: notificationGroup.optional(),
     autoStartOperationTimer: z.boolean().optional(),
+    operationIdleTimeoutMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(1440)
+      .nullable()
+      .optional(),
     includeMaterialsOnTraveler: z.boolean().optional(),
     includeOperationsOnTraveler: z.boolean().optional(),
     autoSelectMaterialWithoutPickingList: z.boolean().optional(),
@@ -1096,14 +1106,17 @@ const employeeOrNone = z.string().min(1).nullable();
  * scheduled MRP runs on the company's clock ("HH:MM" or "HH:MM:SS"; null runs
  * it every 3 hours), whether the planning grids and demand forecasts head
  * their weeks by calendar week (ISO 8601 week of the year) rather than
- * counting from the present week, and the day planning weeks start on
- * (`planningWeekStartDay`, Sunday or Monday; Monday with calendar weeks gives
- * ISO 8601 weeks). MRP's weekly periods, the planning grids, demand forecasts,
- * planning purchase orders and the delivery date check group dates by that
- * week. A change moves each demand projection, and each open or dismissed
- * planning action, to the new week that shares six of its seven days, moves
- * each Firm planned order to the new week that holds its due date, and runs
- * MRP; `warning` says when that run failed (the change stays).
+ * counting from the present week, whether Fixed Reorder Quantity and
+ * Maximum Quantity items plan from stock levels alone, counting no demand
+ * (changing it queues an MRP run for the company once it is saved), and the
+ * day planning weeks start on (`planningWeekStartDay`, Sunday or Monday;
+ * Monday with calendar weeks gives ISO 8601 weeks). MRP's weekly periods, the
+ * planning grids, demand forecasts, planning purchase orders and the delivery
+ * date check group dates by that week. A change of the day moves each demand
+ * projection, and each open or dismissed planning action, to the new week
+ * that shares six of its seven days, moves each Firm planned order to the new
+ * week that holds its due date, and runs MRP; `warning` says when that run
+ * failed (the change stays).
  *
  * @mcp
  */
@@ -1125,6 +1138,7 @@ export const updatePlanningSettings = defineServiceFn({
       .optional(),
     skipApprovalForPlanningPurchaseOrders: z.boolean().optional(),
     useCalendarWeeks: z.boolean().optional(),
+    planReorderPointItemsFromStock: z.boolean().optional(),
     planningWeekStartDay: z.enum(weekStartDays).optional(),
     rescheduleToleranceDays: z.number().int().min(0).max(365).optional(),
     defaultPlanningHorizonDays: z
@@ -1283,6 +1297,12 @@ export const updatePlanningSettings = defineServiceFn({
         "Planning week start updated, but MRP did not run. Recalculate on a planning page.";
     }
     if (ownersRefused) return ownersRefused;
+
+    // The grids read this setting live, but the worklist and planned orders
+    // only change on a run: queue one now rather than wait for the schedule.
+    if (settings.planReorderPointItemsFromStock !== undefined) {
+      await requestMrpRun(ctx, "planning from stock levels changed");
+    }
     return { ...input, warning };
   }
 });

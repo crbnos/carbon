@@ -6,14 +6,18 @@
 // Cash/sourceAmount are document currency. Control, relief, carrying remainders,
 // and the persisted per-application realized FX snapshots are company base.
 
-import { assertExchangeRate, toBaseAmount } from "./accounting-currency.ts";
+import {
+  assertCurrencyDecimals,
+  assertExchangeRate,
+  toBaseAmount
+} from "./accounting-currency.ts";
 import {
   depositAppliedDescription,
   depositDescription,
   onAccountCreditDescription
 } from "./accounting-posting.ts";
 import { accountTypeFromClass, credit, debit } from "./ledger.ts";
-import { assertBalanced, EPSILON, round } from "./precision.ts";
+import { assertBalanced, EPSILON, round, SCALE } from "./precision.ts";
 
 export interface PaymentJournalLine {
   accountId: string;
@@ -65,6 +69,23 @@ export interface PaymentJournalAccounts {
   writeOffAccountId: string | null;
   fxGainAccountId: string | null;
   fxLossAccountId: string | null;
+  /** The FX gain account's glAccountClass. Signs the Realized FX Gain line by
+   *  the account's natural balance, so one account set as both FX defaults
+   *  reads each line on its side. Falls back to "revenue" when absent. */
+  fxGainAccountClass?: string | null;
+  /** The FX loss account's glAccountClass, as `fxGainAccountClass` for the
+   *  Realized FX Loss line. Falls back to "expense" when absent. */
+  fxLossAccountClass?: string | null;
+  /** Takes the difference an application leaves at equal source and target
+   *  rates: cash in whole cents against a carrying value with more decimals.
+   *  An account of any class; the caller refuses a control, prepayment or
+   *  bank account. Null only for a caller whose applications can leave no
+   *  such difference; the build refuses one that does. */
+  roundingAccountId: string | null;
+  /** The rounding account's glAccountClass. Signs the Rounding line by the
+   *  account's natural balance, as `discountAccountClass` signs the discount
+   *  line. Required when the journal books a Rounding line. */
+  roundingAccountClass?: string | null;
 }
 
 /**
@@ -105,6 +126,10 @@ export interface BuildPaymentJournalInput {
   applications: PaymentJournalApplicationInput[];
   /** Authoritative unused current-cash carrying remainder from funding allocation. */
   newOnAccountBase: number;
+  /** The payment currency's `currency.decimalPlaces`; its targets share the
+   *  currency. Bounds the difference an equal-rate application books as
+   *  rounding. */
+  currencyDecimals: number;
   accounts: PaymentJournalAccounts;
   fee?: PaymentJournalFeeInput;
   /** A deposit: the payment references a document. A customer payment with a
@@ -123,9 +148,35 @@ export interface BuildPaymentJournalResult {
   lines: PaymentJournalLine[];
   // Running debit(+)/credit(−) balance; ~0 for a balanced entry.
   signedDebitTotal: number;
-  // Accumulated realized FX in base currency (+gain / −loss). Mirrors the sum of
-  // the applications' stored fxGainLossAmount.
+  /** Realized FX in base currency (+gain / −loss), booked as one Realized FX
+   *  Gain or Loss line: the stored `fxGainLossAmount` of every application
+   *  that is not rounding (`isRoundingDifference`). A deposit refund computes
+   *  it from gross cash and the refunded carrying value instead. */
   totalFxImpact: number;
+  /** Rounding in base currency (+gain / −loss), booked as one Rounding line:
+   *  the stored `fxGainLossAmount` of every application at equal source and
+   *  target rates, within half a minor unit of the currency at that rate. */
+  totalRoundingImpact: number;
+}
+
+/**
+ * At equal rates no exchange moved: the stored difference is the cash's
+ * rounding to whole minor units against a carrying value with more decimals.
+ * That is at most half a minor unit at the rate, plus one base step for the
+ * conversions' own rounding. A larger difference, or any difference between
+ * two rates, is FX. Rates compare exactly: a weak base currency has tiny
+ * rates, so a tolerance would hide a real rate change.
+ */
+function isRoundingDifference(
+  app: PaymentJournalApplicationInput,
+  currencyDecimals: number
+): boolean {
+  if (app.sourceExchangeRate !== app.targetExchangeRate) return false;
+  const limit =
+    (0.5 * 10 ** -currencyDecimals) / app.sourceExchangeRate +
+    10 ** -SCALE +
+    EPSILON;
+  return Math.abs(app.fxGainLossAmount) <= limit;
 }
 
 function nonnegative(value: number, label: string): number {
@@ -160,6 +211,7 @@ export function buildPaymentJournal(
   if (!accounts.controlAccountId) {
     throw new Error("Missing control account default");
   }
+  assertCurrencyDecimals(input.currencyDecimals);
   const grossBase = toBaseAmount(
     nonnegative(totalAmount, "Payment amount"),
     exchangeRate
@@ -244,6 +296,7 @@ export function buildPaymentJournal(
   let refundedPrincipal = 0;
   let refundedCarrying = 0;
   let totalFxImpact = 0;
+  let totalRoundingImpact = 0;
   let currentCashReleased = 0;
   let currentDocumentReleased = 0;
   const priorCreditReleased = new Map<
@@ -390,7 +443,11 @@ export function buildPaymentJournal(
       isAR ? "Bad Debt Expense" : "Vendor Write-Off Income",
       target
     );
-    totalFxImpact += app.fxGainLossAmount;
+    if (isRoundingDifference(app, input.currencyDecimals)) {
+      totalRoundingImpact += app.fxGainLossAmount;
+    } else {
+      totalFxImpact += app.fxGainLossAmount;
+    }
   }
   if (currentDocumentReleased > totalAmount + EPSILON) {
     throw new Error("Applications exceed current document cash");
@@ -448,7 +505,9 @@ export function buildPaymentJournal(
   if (totalFxImpact > 0) {
     push(
       "credit",
-      "revenue",
+      accounts.fxGainAccountClass
+        ? accountTypeFromClass(accounts.fxGainAccountClass)
+        : "revenue",
       totalFxImpact,
       accounts.fxGainAccountId,
       "Realized FX Gain"
@@ -456,10 +515,30 @@ export function buildPaymentJournal(
   } else if (totalFxImpact < 0) {
     push(
       "debit",
-      "expense",
+      accounts.fxLossAccountClass
+        ? accountTypeFromClass(accounts.fxLossAccountClass)
+        : "expense",
       -totalFxImpact,
       accounts.fxLossAccountId,
       "Realized FX Loss"
+    );
+  }
+  totalRoundingImpact = round(totalRoundingImpact);
+  if (totalRoundingImpact !== 0) {
+    if (!accounts.roundingAccountId) {
+      throw new Error("Set a Rounding Account in the account defaults first.");
+    }
+    if (!accounts.roundingAccountClass) {
+      throw new Error(
+        "Set an account of this company group as the Rounding Account in Account Defaults."
+      );
+    }
+    push(
+      totalRoundingImpact > 0 ? "credit" : "debit",
+      accountTypeFromClass(accounts.roundingAccountClass),
+      Math.abs(totalRoundingImpact),
+      accounts.roundingAccountId,
+      "Rounding"
     );
   }
   assertBalanced(
@@ -468,5 +547,5 @@ export function buildPaymentJournal(
     EPSILON,
     "Payment journal (base currency)"
   );
-  return { lines, signedDebitTotal, totalFxImpact };
+  return { lines, signedDebitTotal, totalFxImpact, totalRoundingImpact };
 }

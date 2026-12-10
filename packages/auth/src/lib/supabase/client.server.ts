@@ -95,27 +95,45 @@ export const getCarbonServiceRole = (): SupabaseClient<Database> => {
   return getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch());
 };
 
-export async function getUserScopedClient(
-  userId: string,
-  options?: { workflowRunId?: string }
-): Promise<SupabaseClient<Database>> {
+/** A 5-minute token that signs in as `userId`; server-side only. */
+async function signUserToken(userId: string, workflowRunId?: string) {
   if (!SUPABASE_JWT_SECRET) {
     throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
   }
-
   const secret = new TextEncoder().encode(SUPABASE_JWT_SECRET);
-  const jwt = await new SignJWT({
+  return new SignJWT({
     sub: userId,
     aud: "authenticated",
     role: "authenticated",
-    ...(options?.workflowRunId
-      ? { workflow_run_id: options.workflowRunId }
-      : {})
+    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {})
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
     .setExpirationTime("5m")
     .sign(secret);
+}
 
+export async function getUserScopedClient(
+  userId: string,
+  options?: { workflowRunId?: string }
+): Promise<SupabaseClient<Database>> {
+  const jwt = await signUserToken(userId, options?.workflowRunId);
   return getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch());
 }
+
+/**
+ * `userId`'s client for this request, shared like `getCarbonForRequest`: the
+ * operator pinned in on a console terminal, whose session token is the
+ * terminal account's.
+ */
+export const getCarbonAsUserForRequest = (
+  userId: string,
+  request: Request
+): Promise<SupabaseClient<Database>> =>
+  oncePerRequest(`carbon:user:${userId}`, async () =>
+    getCarbonClient(
+      SUPABASE_ANON_KEY!,
+      await signUserToken(userId),
+      requestFetch(request)
+    )
+  );

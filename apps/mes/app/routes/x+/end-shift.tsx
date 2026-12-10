@@ -14,13 +14,13 @@ import { endProductionEvents } from "#/services/operations.service";
 const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId, consoleMode } = await authorize(
-    request,
-    {}
-  );
+  const { companyId, userId, consoleMode } = await authorize(request, {});
   await request.formData();
 
-  const updates = await endProductionEvents(client, {
+  // The operator's own timers (`employeeId` is the caller), ended as the
+  // service role like a timer End: whoever may start their time may stop it.
+  const serviceRole = getCarbonServiceRole();
+  const updates = await endProductionEvents(serviceRole, {
     companyId,
     employeeId: userId,
     endTime: datetime.timestamp()
@@ -34,7 +34,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   // Clock out the operator if time card is enabled
-  const serviceRole = await getCarbonServiceRole();
   const settings = await serviceRole
     .from("companySettings")
     .select("*")

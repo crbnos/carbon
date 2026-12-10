@@ -9,6 +9,7 @@ import {
   computePlanningOrders,
   lotSizeBatches,
   orderSizingRules,
+  planDemandForecast,
   reducedOrderQuantity,
   splitIntoOrders
 } from "./planning-sizing";
@@ -330,6 +331,31 @@ describe("computePlanningOrders", () => {
       expect(orders.map((o) => o.quantity)).toEqual([10]);
     });
 
+    // One order per working day capped a week at five, so a reorder quantity
+    // of 1 never caught up with a reorder point above 5.
+    it("orders as many fixed quantities in one week as the reorder point needs, round-robin over the working days", () => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: "Fixed Reorder Quantity",
+        periods: weeklyPeriods(["2026-10-05", "2026-10-12"]),
+        projections: [0, 0],
+        todayDate: TODAY,
+        params: params({ reorderPoint: 10, reorderQuantity: 1 })
+      });
+      // 2026-10-05 is a Monday: ten orders, Mon–Fri twice; week 2 is covered
+      expect(orders.map((o) => [o.periodId, o.dueDate, o.quantity])).toEqual([
+        ["p1", "2026-10-05", 1],
+        ["p1", "2026-10-06", 1],
+        ["p1", "2026-10-07", 1],
+        ["p1", "2026-10-08", 1],
+        ["p1", "2026-10-09", 1],
+        ["p1", "2026-10-05", 1],
+        ["p1", "2026-10-06", 1],
+        ["p1", "2026-10-07", 1],
+        ["p1", "2026-10-08", 1],
+        ["p1", "2026-10-09", 1]
+      ]);
+    });
+
     // Both settings at their default 0 on a short item ordered 0, five times
     // per short week, and every one became an "Order 0" planning action.
     it("suggests nothing when both the reorder point and quantity are 0", () => {
@@ -386,6 +412,64 @@ describe("computePlanningOrders", () => {
       });
       // required 18 → multiple 5 → 20
       expect(orders.map((o) => o.quantity)).toEqual([20]);
+    });
+
+    // One job per serialized unit (maximum order quantity 1): the week was
+    // capped at five orders and stopped at the reorder point, so a buffer of
+    // 10 / 15 never filled.
+    it("fills to the maximum in one week when the maximum order quantity splits the fill into more than five orders", () => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: "Maximum Quantity",
+        periods: weeklyPeriods(["2026-10-05", "2026-10-12"]),
+        projections: [0, 0],
+        todayDate: TODAY,
+        params: params({
+          reorderPoint: 10,
+          maximumInventoryQuantity: 15,
+          maximumOrderQuantity: 1
+        })
+      });
+      // fifteen orders of 1, Mon–Fri three times; week 2 is at the maximum
+      const week = [
+        "2026-10-05",
+        "2026-10-06",
+        "2026-10-07",
+        "2026-10-08",
+        "2026-10-09"
+      ];
+      expect(orders.map((o) => [o.periodId, o.dueDate, o.quantity])).toEqual(
+        [...week, ...week, ...week].map((dueDate) => ["p1", dueDate, 1])
+      );
+    });
+
+    it("fills to the maximum, not the reorder point, when each order is capped", () => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: "Maximum Quantity",
+        periods: weeklyPeriods(["2026-10-05"]),
+        projections: [2],
+        todayDate: TODAY,
+        params: params({
+          reorderPoint: 5,
+          maximumInventoryQuantity: 20,
+          maximumOrderQuantity: 4
+        })
+      });
+      // 2 + 4 + 4 + 4 + 4 + 2 = 20
+      expect(orders.map((o) => o.quantity)).toEqual([4, 4, 4, 4, 2]);
+    });
+
+    // A maximum set below the reorder point must not leave the item short:
+    // the reorder point is the floor it fills to.
+    it("fills to the reorder point when the maximum is set below it", () => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: "Maximum Quantity",
+        periods: weeklyPeriods(["2026-10-05"]),
+        projections: [2],
+        todayDate: TODAY,
+        params: params({ reorderPoint: 10, maximumInventoryQuantity: 6 })
+      });
+      // 2 + 8 = 10
+      expect(orders.map((o) => o.quantity)).toEqual([8]);
     });
   });
 
@@ -543,6 +627,12 @@ describe("splitIntoOrders", () => {
     ]);
   });
 
+  it("splits more than five daily orders round-robin over the five working days", () => {
+    expect(
+      splitIntoOrders(7, { perOrder: 1, daily: true }).map((o) => o.dayOffset)
+    ).toEqual([0, 1, 2, 3, 4, 0, 1]);
+  });
+
   it("is the whole quantity with no per-order size", () => {
     expect(splitIntoOrders(300, { perOrder: 0, daily: true })).toEqual([
       { quantity: 300, dayOffset: 0 }
@@ -597,6 +687,46 @@ describe("splitIntoOrders", () => {
           (o) => o.quantity
         )
       ).toEqual(orders.map((o) => o.quantity));
+    }
+  );
+
+  // A one-unit buffer refills in more orders than a week has working days:
+  // the split of the week's sum must give back every order on its own day.
+  it.each([
+    ["Fixed Reorder Quantity", { reorderPoint: 10, reorderQuantity: 1 }, 10],
+    [
+      "Maximum Quantity",
+      {
+        reorderPoint: 10,
+        maximumInventoryQuantity: 15,
+        maximumOrderQuantity: 1
+      },
+      15
+    ]
+  ] as const)(
+    "round-trips a week of more than five one-unit %s orders, due dates included",
+    (policy, overrides, count) => {
+      const orders = computePlanningOrders({
+        reorderingPolicy: policy,
+        periods: weeklyPeriods(["2026-10-05"]),
+        projections: [0],
+        todayDate: TODAY,
+        params: params(overrides)
+      });
+      expect(orders).toHaveLength(count);
+      const total = orders.reduce((sum, o) => sum + o.quantity, 0);
+      expect(
+        splitIntoOrders(total, orderSizingRules(policy, params(overrides))).map(
+          (o) => ({
+            quantity: o.quantity,
+            dueDate: parseDate("2026-10-05")
+              .add({ days: o.dayOffset })
+              .toString()
+          })
+        )
+      ).toEqual(
+        orders.map((o) => ({ quantity: o.quantity, dueDate: o.dueDate }))
+      );
     }
   );
 
@@ -665,5 +795,17 @@ describe("reducedOrderQuantity", () => {
     expect(reducedOrderQuantity(42, 45, { ...rules, multiples: [10] })).toBe(
       45
     );
+  });
+});
+
+describe("planDemandForecast", () => {
+  it.each([
+    ["Fixed Reorder Quantity", false],
+    ["Maximum Quantity", false],
+    ["Demand-Based Reorder", true],
+    ["Manual Reorder", true],
+    [null, true]
+  ])("%s plans its forecast: %s", (policy, plans) => {
+    expect(planDemandForecast(policy)).toBe(plans);
   });
 });
