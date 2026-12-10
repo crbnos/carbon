@@ -177,6 +177,21 @@ describe("matchReceiptSerialImportHeaders", () => {
     ).toEqual({ mapping: {}, ambiguous: ["partNumber"] });
   });
 
+  it("leaves a column the person set to none without one", () => {
+    expect(
+      matchReceiptSerialImportHeaders(["Part Number", "Serial", "Expiry"], {
+        expirationDate: null
+      })
+    ).toEqual({
+      mapping: {
+        partNumber: "Part Number",
+        serialNumber: "Serial",
+        expirationDate: null
+      },
+      ambiguous: []
+    });
+  });
+
   // Replacing the file keeps the person's choices the new file still allows.
   it("keeps a chosen column while the new file has that header once", () => {
     expect(

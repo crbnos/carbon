@@ -1180,6 +1180,9 @@ msgstr "{itemCount, plural, one {# change} other {# changes}}"
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+
 msgid "{itemReadableId}: the properties did not save. {reason}"
 msgstr "{itemReadableId}: the properties did not save. {reason}"
 
@@ -25814,6 +25817,9 @@ msgstr "Reactivate"
 msgid "Reactivation"
 msgstr "Reactivation"
 
+msgid "Read the receipt again"
+msgstr "Read the receipt again"
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 
@@ -26494,6 +26500,9 @@ msgstr "Releasing a job creates its picking list"
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "Releasing the batch releases its jobs, and each one must be ready for the floor."
+
+msgid "Reload the page"
+msgstr "Reload the page"
 
 msgid "Reload the page to try again."
 msgstr "Reload the page to try again."
@@ -33351,6 +33360,9 @@ msgstr "The reasons you record when you decline an RFQ"
 msgid "The receipt changed"
 msgstr "The receipt changed"
 
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr "The receipt has not shown them yet. Read it again before making other changes."
+
 msgid "The receipt was not voided"
 msgstr "The receipt was not voided"
 
@@ -33445,8 +33457,8 @@ msgstr "the selected class"
 msgid "The serial numbers were already on the receipt."
 msgstr "The serial numbers were already on the receipt."
 
-msgid "The serial numbers were applied. Reload the receipt to see them."
-msgstr "The serial numbers were applied. Reload the receipt to see them."
+msgid "The serial numbers were applied"
+msgstr "The serial numbers were applied"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "The service job opens when the receipt is posted."

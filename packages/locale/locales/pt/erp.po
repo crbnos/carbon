@@ -1180,6 +1180,9 @@ msgstr "{itemCount, plural, one {# alteração} other {# alterações}}"
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr ""
 
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr ""
+
 msgid "{itemReadableId}: the properties did not save. {reason}"
 msgstr ""
 
@@ -25814,6 +25817,9 @@ msgstr "Reativar"
 msgid "Reactivation"
 msgstr "Reativação"
 
+msgid "Read the receipt again"
+msgstr ""
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Leia isto — o que o Carbon fará e não fará para sua configuração. Quando parecer correto, marque como concordado abaixo."
 
@@ -26494,6 +26500,9 @@ msgstr "Liberar uma ordem de produção cria a sua lista de separação"
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "Liberar o lote de produção libera suas ordens de produção, e cada uma deve estar pronta para o chão de fábrica."
+
+msgid "Reload the page"
+msgstr ""
 
 msgid "Reload the page to try again."
 msgstr "Recarregue a página para tentar novamente."
@@ -33351,6 +33360,9 @@ msgstr "Os motivos que você registra quando recusa uma RFQ"
 msgid "The receipt changed"
 msgstr ""
 
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "O recebimento não foi anulado"
 
@@ -33445,7 +33457,7 @@ msgstr "a classe selecionada"
 msgid "The serial numbers were already on the receipt."
 msgstr ""
 
-msgid "The serial numbers were applied. Reload the receipt to see them."
+msgid "The serial numbers were applied"
 msgstr ""
 
 msgid "The service job opens when the receipt is posted."

@@ -1009,13 +1009,14 @@ const headerKey = (header: string) =>
  * column `previous` gave it while that header is still in the file exactly
  * once; otherwise a header known for the field is taken when exactly one
  * usable header fits. A field two headers fit is `ambiguous`, left for the
- * person to choose. A header the file repeats is never used.
+ * person to choose. A header the file repeats is never used. A field the
+ * person set to no column (`null`) stays without one.
  */
 export function matchReceiptSerialImportHeaders(
   headers: readonly string[],
-  previous: Partial<Record<ReceiptSerialImportField, string>> = {}
+  previous: Partial<Record<ReceiptSerialImportField, string | null>> = {}
 ): {
-  mapping: Partial<Record<ReceiptSerialImportField, string>>;
+  mapping: Partial<Record<ReceiptSerialImportField, string | null>>;
   ambiguous: ReceiptSerialImportField[];
 } {
   const counts = new Map<string, number>();
@@ -1026,9 +1027,13 @@ export function matchReceiptSerialImportHeaders(
     count === 1 ? [header] : []
   );
 
-  const mapping: Partial<Record<ReceiptSerialImportField, string>> = {};
+  const mapping: Partial<Record<ReceiptSerialImportField, string | null>> = {};
   const used = new Set<string>();
   for (const field of RECEIPT_SERIAL_IMPORT_FIELDS) {
+    if (previous[field] === null) {
+      mapping[field] = null;
+      continue;
+    }
     const kept = previous[field]?.trim();
     if (kept && usable.includes(kept) && !used.has(kept)) {
       mapping[field] = kept;
@@ -1038,7 +1043,7 @@ export function matchReceiptSerialImportHeaders(
 
   const ambiguous: ReceiptSerialImportField[] = [];
   for (const field of RECEIPT_SERIAL_IMPORT_FIELDS) {
-    if (mapping[field]) continue;
+    if (mapping[field] !== undefined) continue;
     const known = RECEIPT_SERIAL_IMPORT_HEADERS[field];
     const fits = usable.filter(
       (header) => !used.has(header) && known.includes(headerKey(header))

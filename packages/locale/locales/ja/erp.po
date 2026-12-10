@@ -1180,6 +1180,9 @@ msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr ""
 
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr ""
+
 msgid "{itemReadableId}: the properties did not save. {reason}"
 msgstr ""
 
@@ -25814,6 +25817,9 @@ msgstr "再度有効化"
 msgid "Reactivation"
 msgstr "再開"
 
+msgid "Read the receipt again"
+msgstr ""
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "これを読んでください — Carbonがあなたのセットアップで何ができて何ができないかを確認してください。問題なければ、下記で同意済みとしてマークしてください。"
 
@@ -26494,6 +26500,9 @@ msgstr "製造指図をリリースすると、そのピッキングリストが
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "バッチをリリースするとその製造指図がリリースされ、それぞれが製造現場に対応可能である必要があります。"
+
+msgid "Reload the page"
+msgstr ""
 
 msgid "Reload the page to try again."
 msgstr "ページを再度読み込んで、もう一度試してください。"
@@ -33351,6 +33360,9 @@ msgstr "RFQを辞退した理由を記録する"
 msgid "The receipt changed"
 msgstr ""
 
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "入荷が取消されませんでした"
 
@@ -33445,7 +33457,7 @@ msgstr "選択されたクラス"
 msgid "The serial numbers were already on the receipt."
 msgstr ""
 
-msgid "The serial numbers were applied. Reload the receipt to see them."
+msgid "The serial numbers were applied"
 msgstr ""
 
 msgid "The service job opens when the receipt is posted."

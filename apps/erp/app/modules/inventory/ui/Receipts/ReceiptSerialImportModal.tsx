@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useAction } from "@carbon/query";
+import { useAction, useRevalidator } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -45,14 +45,16 @@ import type { ItemTracking, ReceiptLine } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
 import { useReceiptSaves } from "./useReceiptSaves";
 
-type Mapping = Partial<Record<ReceiptSerialImportField, string>>;
+/** The column of each field; null where the person chose none. */
+type Mapping = Partial<Record<ReceiptSerialImportField, string | null>>;
 
 // Radix refuses an empty item value: the "no column" choice needs its own.
 const NO_COLUMN = "__no_column__";
 
 /** How long the import waits for the receipt's own saves to finish. */
 const SAVES_TIMEOUT_MS = 30_000;
-/** How long success waits for the receipt to show what Apply wrote. */
+/** How long Apply waits for the receipt to show what it wrote before it
+ *  offers to read the receipt again. */
 const REFRESH_TIMEOUT_MS = 15_000;
 
 /**
@@ -74,14 +76,19 @@ export function ReceiptSerialImportModal({
 }) {
   // A new wizard each time it opens: nothing of a closed one carries over.
   const [session, setSession] = useState(0);
+  // Applied but not yet on the receipt: closing would leave the person on
+  // inputs that no longer match the draft.
+  const [isLocked, setIsLocked] = useState(false);
+  const close = () => {
+    setIsLocked(false);
+    onClose();
+    setSession((n) => n + 1);
+  };
   return (
     <Modal
       open={open}
       onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-          setSession((n) => n + 1);
-        }
+        if (!next && !isLocked) close();
       }}
     >
       <ModalContent
@@ -92,10 +99,8 @@ export function ReceiptSerialImportModal({
           key={session}
           receiptId={receiptId}
           canEditQuantities={canEditQuantities}
-          onDone={() => {
-            onClose();
-            setSession((n) => n + 1);
-          }}
+          onApplied={() => setIsLocked(true)}
+          onDone={close}
         />
       </ModalContent>
     </Modal>
@@ -113,10 +118,13 @@ type Review = {
 function ImportWizard({
   receiptId,
   canEditQuantities,
+  onApplied,
   onDone
 }: {
   receiptId: string;
   canEditQuantities: boolean;
+  /** Apply wrote (or found) its result: the wizard stays until it shows. */
+  onApplied: () => void;
   onDone: () => void;
 }) {
   const { t } = useLingui();
@@ -174,6 +182,7 @@ function ImportWizard({
         setReview({ ...review, preview: outcome.preview, wasStale: true });
         return;
       }
+      onApplied();
       setApplied({
         lines: outcome.lines,
         preview: review.preview,
@@ -247,18 +256,12 @@ function ImportWizard({
     setUnresolved(null);
   };
 
-  useAppliedOnReceipt(receiptId, applied, (shown) => {
-    if (shown) {
-      toast.success(
-        applied?.unchanged
-          ? t`The serial numbers were already on the receipt.`
-          : t`Serial numbers applied to the receipt.`
-      );
-    } else {
-      toast.info(
-        t`The serial numbers were applied. Reload the receipt to see them.`
-      );
-    }
+  const refresh = useAppliedOnReceipt(receiptId, applied, () => {
+    toast.success(
+      applied?.unchanged
+        ? t`The serial numbers were already on the receipt.`
+        : t`Serial numbers applied to the receipt.`
+    );
     onDone();
   });
 
@@ -327,7 +330,7 @@ function ImportWizard({
             ambiguous={matched.ambiguous}
             isDisabled={isBusy}
             onChange={(field, header) => {
-              setMapping({ ...columns, [field]: header ?? undefined });
+              setMapping({ ...columns, [field]: header });
             }}
           />
           {unresolved && (
@@ -359,6 +362,20 @@ function ImportWizard({
               </AlertDescription>
             </Alert>
           )}
+          {refresh.isLate && (
+            <Alert variant="warning">
+              <LuCircleAlert />
+              <AlertTitle>
+                <Trans>The serial numbers were applied</Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <Trans>
+                  The receipt has not shown them yet. Read it again before
+                  making other changes.
+                </Trans>
+              </AlertDescription>
+            </Alert>
+          )}
           {preview?.status === "invalid" && <ImportIssues preview={preview} />}
           {preview?.status === "ready" && (
             <ImportProposal
@@ -369,13 +386,37 @@ function ImportWizard({
         </VStack>
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" isDisabled={isBusy} onClick={replaceFile}>
-          <Trans>Replace file</Trans>
-        </Button>
-        <Button variant="secondary" onClick={onDone}>
-          <Trans>Cancel</Trans>
-        </Button>
-        {preview?.status === "ready" ? (
+        {applied ? (
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => window.location.reload()}
+            >
+              <Trans>Reload the page</Trans>
+            </Button>
+            <Button
+              isLoading={refresh.isReading}
+              isDisabled={refresh.isReading}
+              onClick={refresh.readAgain}
+            >
+              <Trans>Read the receipt again</Trans>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="secondary"
+              isDisabled={isBusy}
+              onClick={replaceFile}
+            >
+              <Trans>Replace file</Trans>
+            </Button>
+            <Button variant="secondary" onClick={onDone}>
+              <Trans>Cancel</Trans>
+            </Button>
+          </>
+        )}
+        {applied ? null : preview?.status === "ready" ? (
           <Button
             isLoading={applyFetcher.state !== "idle" || applied !== null}
             isDisabled={
@@ -428,7 +469,7 @@ function ColumnMapping({
           </label>
           <Select
             disabled={isDisabled}
-            value={mapping[field] ?? ""}
+            value={mapping[field] === null ? NO_COLUMN : (mapping[field] ?? "")}
             onValueChange={(value) =>
               onChange(field, value === NO_COLUMN ? null : value)
             }
@@ -437,7 +478,7 @@ function ColumnMapping({
               <SelectValue placeholder={t`Choose a column`} />
             </SelectTrigger>
             <SelectContent>
-              {field === "expirationDate" && mapping[field] && (
+              {field === "expirationDate" && (
                 <SelectItem value={NO_COLUMN}>{t`None`}</SelectItem>
               )}
               {headers.map((header) => (
@@ -681,10 +722,10 @@ function ProposalLine({ line }: { line: ReceiptSerialImportLine }) {
 }
 
 /**
- * Calls `onShown(true)` once the receipt's lines show what Apply wrote: each
- * line's received quantity and every previewed serial in its box with its
- * date. Success is reported from the refreshed receipt, not from the answer
- * alone. Gives up with `onShown(false)` after a while.
+ * Calls `onShown` once the receipt's lines show what Apply wrote: each line's
+ * received quantity and every previewed serial in its box with its date.
+ * Success is reported from the refreshed receipt, not from the answer alone.
+ * Past a while it reports `isLate`; `readAgain` reads the receipt again.
  */
 function useAppliedOnReceipt(
   receiptId: string,
@@ -692,14 +733,16 @@ function useAppliedOnReceipt(
     lines: { receiptLineId: string; receivedQuantity: number }[];
     preview: ReceiptSerialImportPreview;
   } | null,
-  onShown: (shown: boolean) => void
+  onShown: () => void
 ) {
   const routeData = useRouteData<{
     receiptLines: ReceiptLine[];
     receiptLineTracking: ItemTracking[];
   }>(path.to.receipt(receiptId));
+  const revalidator = useRevalidator();
   const latest = useRef(onShown);
   latest.current = onShown;
+  const [isLate, setIsLate] = useState(false);
 
   const shown = useMemo(() => {
     if (!applied || !routeData) return false;
@@ -724,8 +767,7 @@ function useAppliedOnReceipt(
           const held = boxes.get(split.receiptLineId)?.get(unit.index);
           return (
             held?.readableId === unit.serialNumber &&
-            (!unit.expirationDate ||
-              held.expirationDate === unit.expirationDate)
+            (held.expirationDate ?? null) === unit.expirationDate
           );
         })
       )
@@ -735,10 +777,18 @@ function useAppliedOnReceipt(
   useEffect(() => {
     if (!applied) return;
     if (shown) {
-      latest.current(true);
+      latest.current();
       return;
     }
-    const timer = setTimeout(() => latest.current(false), REFRESH_TIMEOUT_MS);
+    const timer = setTimeout(() => setIsLate(true), REFRESH_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [applied, shown]);
+
+  return {
+    isLate: isLate && !shown,
+    isReading: revalidator.state !== "idle",
+    readAgain: () => {
+      void revalidator.revalidate();
+    }
+  };
 }

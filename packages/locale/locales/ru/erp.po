@@ -1180,6 +1180,9 @@ msgstr "{itemCount, plural, one {# изменение} few {# изменения
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr ""
 
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr ""
+
 msgid "{itemReadableId}: the properties did not save. {reason}"
 msgstr ""
 
@@ -25814,6 +25817,9 @@ msgstr "Переактивировать"
 msgid "Reactivation"
 msgstr "Повторная активация"
 
+msgid "Read the receipt again"
+msgstr ""
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Прочитайте это внимательно — что Carbon будет и не будет делать для вашей настройки. Когда это будет выглядеть правильно, отметьте согласие ниже."
 
@@ -26494,6 +26500,9 @@ msgstr "Запуск производственного заказа в рабо
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "Запуск серии запускает её производственные заказы, и каждый должен быть готов к цеху."
+
+msgid "Reload the page"
+msgstr ""
 
 msgid "Reload the page to try again."
 msgstr "Перезагрузите страницу и попробуйте снова."
@@ -33351,6 +33360,9 @@ msgstr "Причины, которые вы записываете, когда �
 msgid "The receipt changed"
 msgstr ""
 
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "Поступление не было аннулировано"
 
@@ -33445,7 +33457,7 @@ msgstr "выбранный класс"
 msgid "The serial numbers were already on the receipt."
 msgstr ""
 
-msgid "The serial numbers were applied. Reload the receipt to see them."
+msgid "The serial numbers were applied"
 msgstr ""
 
 msgid "The service job opens when the receipt is posted."

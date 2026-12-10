@@ -1180,6 +1180,9 @@ msgstr "{itemCount, plural, one {# 변경} other {# 변경}}"
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr ""
 
+msgid "{itemReadableId}: the line's properties are not saved yet. Try again in a moment."
+msgstr ""
+
 msgid "{itemReadableId}: the properties did not save. {reason}"
 msgstr ""
 
@@ -25814,6 +25817,9 @@ msgstr "재활성화"
 msgid "Reactivation"
 msgstr "재활성화"
 
+msgid "Read the receipt again"
+msgstr ""
+
 msgid "Read this through — what Carbon will and won't do for your setup. When it looks right, mark it agreed below."
 msgstr "Carbon이 귀사의 설정에서 무엇을 하고 무엇을 하지 않을지 내용을 확인하세요. 내용이 맞다면 아래에서 동의로 표시하세요."
 
@@ -26494,6 +26500,9 @@ msgstr "작업 지시를 릴리스하면 피킹 리스트가 생성됩니다"
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "배치를 릴리스하면 포함된 작업 지시들도 릴리스되고, 각각은 현장에 준비되어야 합니다."
+
+msgid "Reload the page"
+msgstr ""
 
 msgid "Reload the page to try again."
 msgstr "페이지를 새로고침하여 다시 시도하세요."
@@ -33351,6 +33360,9 @@ msgstr "RFQ를 거절할 때 기록하는 사유"
 msgid "The receipt changed"
 msgstr ""
 
+msgid "The receipt has not shown them yet. Read it again before making other changes."
+msgstr ""
+
 msgid "The receipt was not voided"
 msgstr "입고가 무효 처리되지 않았습니다"
 
@@ -33445,7 +33457,7 @@ msgstr "선택한 클래스"
 msgid "The serial numbers were already on the receipt."
 msgstr ""
 
-msgid "The serial numbers were applied. Reload the receipt to see them."
+msgid "The serial numbers were applied"
 msgstr ""
 
 msgid "The service job opens when the receipt is posted."

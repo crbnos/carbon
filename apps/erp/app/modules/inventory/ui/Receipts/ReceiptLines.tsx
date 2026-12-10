@@ -1420,11 +1420,22 @@ function SerialForm({
 
   // Properties entered before the line has a serial live only here: the
   // import must not start until the person saves or clears them.
-  useReceiptSaveCheck(`properties-unsaved:${line.id}`, () =>
-    !hasUnit && Object.keys(edits).length > 0
-      ? t`${itemReadableId}: enter a serial number to save the line's properties, or clear them.`
-      : null
+  // An edit the server's copy does not hold: never sent (no unit yet), or
+  // sent and not read back. Compared with this render's server copy, so a
+  // read that just caught up does not count as unsaved.
+  const hasUnsavedProperties = Object.entries(edits).some(
+    ([key, value]) => serverProperties[key] !== value
   );
+  useReceiptSaveCheck(`properties-unsaved:${line.id}`, () => {
+    if (!hasUnsavedProperties) return null;
+    return hasUnit
+      ? t`${itemReadableId}: the line's properties are not saved yet. Try again in a moment.`
+      : t`${itemReadableId}: enter a serial number to save the line's properties, or clear them.`;
+  });
+  const latestProperties = useRef(properties);
+  latestProperties.current = properties;
+  const latestUnsaved = useRef(hasUnsavedProperties);
+  latestUnsaved.current = hasUnsavedProperties;
 
   // One save at a time, the latest kept for when it ends: two saves in flight
   // can land in either order, and the older one would win.
@@ -1464,7 +1475,13 @@ function SerialForm({
     }));
     // With no serial on the line yet there is no unit to store them on (the
     // server refuses); the first serial save sends them instead.
-    if (!receipt?.id || !hasUnit) return;
+    if (!hasUnit) return;
+    sendProperties(newProperties);
+  };
+
+  /** Saves the line's properties, one save at a time, the latest kept. */
+  const sendProperties = (newProperties: Record<string, unknown>) => {
+    if (!receipt?.id) return;
     const formData = new FormData();
     formData.append("receiptId", receipt.id);
     formData.append("receiptLineId", line.id!);
@@ -1502,13 +1519,15 @@ function SerialForm({
 
   /**
    * The date a box's save sends, as the unit's own: the one the person set on
-   * the box, else the line's date for new serials when the unit has none. An
-   * existing unit's date is otherwise left to the server, which keeps it.
+   * the box, else the line's date for new serials when the box has no unit.
+   * An existing unit's date is otherwise left to the server, which keeps it.
    */
   const dateToSend = (box: SerialBox | undefined) => {
     if (!showExpiryField || !box) return null;
     if (box.dateEdited && box.expirationDate) return box.expirationDate;
-    if (!box.unit?.expirationDate && newSerialDate) return newSerialDate;
+    // Only a new unit takes the line's date: a saved one, dated or not, keeps
+    // its own until the person sets it on the box.
+    if (!box.unit && newSerialDate) return newSerialDate;
     return null;
   };
 
@@ -1584,7 +1603,13 @@ function SerialForm({
         else delete next[index];
         return next;
       });
-      if (saved.ok && number.trim()) setSavedSerial(true);
+      if (saved.ok && number.trim()) {
+        setSavedSerial(true);
+        // Properties changed while this save was on its way had no unit to
+        // go to: the line has one now. Sent before this save counts as ended,
+        // so the import keeps waiting.
+        if (latestUnsaved.current) sendProperties(latestProperties.current);
+      }
       const position = index + 1;
       const reason = saved.error;
       saves?.end(
