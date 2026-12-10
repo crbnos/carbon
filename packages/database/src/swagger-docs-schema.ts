@@ -18164,6 +18164,240 @@ export default {
         tags: ["receiptLines"]
       }
     },
+    "/helpCall": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCall.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.reasonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/helpCall"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["helpCall"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.helpCall"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["helpCall"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCall.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.reasonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["helpCall"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCall.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.reasonId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.workCenterId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.jobOperationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.note"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.acknowledgedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCall.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.helpCall"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["helpCall"]
+      }
+    },
     "/lease": {
       get: {
         parameters: [
@@ -108008,6 +108242,213 @@ export default {
         tags: ["supplyActual"]
       }
     },
+    "/helpCallReason": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.action"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.icon"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.color"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.notifyGroupIds"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/helpCallReason"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["helpCallReason"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.helpCallReason"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["helpCallReason"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.action"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.icon"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.color"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.notifyGroupIds"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["helpCallReason"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.action"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.icon"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.color"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.notifyGroupIds"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.sortOrder"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.helpCallReason.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.helpCallReason"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["helpCallReason"]
+      }
+    },
     "/apiKey": {
       get: {
         parameters: [
@@ -154431,6 +154872,101 @@ export default {
       },
       type: "object"
     },
+    helpCall: {
+      required: [
+        "id",
+        "companyId",
+        "reasonId",
+        "locationId",
+        "status",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('hc'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        reasonId: {
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          format: "text",
+          type: "string"
+        },
+        workCenterId: {
+          format: "text",
+          type: "string"
+        },
+        jobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        note: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          default: "Open",
+          enum: ["Open", "Acknowledged", "Resolved", "Cancelled"],
+          format: 'public."helpCallStatus"',
+          type: "string"
+        },
+        acknowledgedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        acknowledgedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resolvedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        resolvedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     lease: {
       required: [
         "id",
@@ -196939,6 +197475,90 @@ export default {
       },
       type: "object"
     },
+    helpCallReason: {
+      required: [
+        "id",
+        "companyId",
+        "name",
+        "action",
+        "notifyGroupIds",
+        "sortOrder",
+        "active",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('hcr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        action: {
+          default: "Call",
+          enum: ["Call", "Material", "Maintenance", "Quality"],
+          format: 'public."helpCallReasonAction"',
+          type: "string"
+        },
+        icon: {
+          format: "text",
+          type: "string"
+        },
+        color: {
+          format: "text",
+          type: "string"
+        },
+        notifyGroupIds: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
+        },
+        sortOrder: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     apiKey: {
       required: [
         "id",
@@ -215325,6 +215945,111 @@ export default {
     },
     "rowFilter.receiptLines.description": {
       name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.helpCall": {
+      name: "helpCall",
+      description: "helpCall",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/helpCall"
+      }
+    },
+    "rowFilter.helpCall.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.reasonId": {
+      name: "reasonId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.workCenterId": {
+      name: "workCenterId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.jobOperationId": {
+      name: "jobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.note": {
+      name: "note",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.acknowledgedBy": {
+      name: "acknowledgedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.acknowledgedAt": {
+      name: "acknowledgedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.resolvedBy": {
+      name: "resolvedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.resolvedAt": {
+      name: "resolvedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCall.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -262844,6 +263569,93 @@ export default {
     },
     "rowFilter.supplyActual.planningSegmentId": {
       name: "planningSegmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.helpCallReason": {
+      name: "helpCallReason",
+      description: "helpCallReason",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/helpCallReason"
+      }
+    },
+    "rowFilter.helpCallReason.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.action": {
+      name: "action",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.icon": {
+      name: "icon",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.color": {
+      name: "color",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.notifyGroupIds": {
+      name: "notifyGroupIds",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.sortOrder": {
+      name: "sortOrder",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.active": {
+      name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.helpCallReason.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

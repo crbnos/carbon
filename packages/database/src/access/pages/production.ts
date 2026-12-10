@@ -145,5 +145,20 @@ export const PAGES = [
     maxLevel: "Full",
     tables: ["scrapReason"],
     paths: ["/x/production/scrap-reasons"]
+  },
+  {
+    id: "production.helpCalls",
+    label: "Help Calls",
+    maxLevel: "Full",
+    tables: ["helpCall"],
+    // The board is in the MES; the ERP has no route for it.
+    paths: []
+  },
+  {
+    id: "production.helpCallReasons",
+    label: "Help Call Reasons",
+    maxLevel: "Full",
+    tables: ["helpCallReason"],
+    paths: ["/x/production/help-call-reasons"]
   }
 ] as const satisfies readonly Page[];

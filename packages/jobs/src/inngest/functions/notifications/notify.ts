@@ -144,6 +144,8 @@ const defaultDestinations: Partial<
     NotificationDestination.Email,
     NotificationDestination.Slack
   ],
+  // Urgent and short-lived: in-app and push reach the floor, Slack the leads.
+  [NotificationEvent.HelpCallCreated]: [NotificationDestination.Slack],
   [NotificationEvent.NonConformanceAssignment]: [
     NotificationDestination.Email,
     NotificationDestination.Slack

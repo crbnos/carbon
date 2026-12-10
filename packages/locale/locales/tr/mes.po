@@ -90,6 +90,10 @@ msgstr "{0}: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} kapatıldı. Saati değiştirilemiyor."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} yolda"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} stok kartı"
@@ -234,6 +238,9 @@ msgstr "{maxSizeMB}MB sınırı"
 msgid "{name} is already taken"
 msgstr "{name} zaten kullanılıyor"
 
+msgid "{name} is coming"
+msgstr "{name} geliyor"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, %{percent} tamamlandı"
@@ -277,6 +284,9 @@ msgstr "{station} bunu istedi. Hiçbir şey teslim edilmez ve talep panodan kald
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} stokta, hiçbir gözde değil"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} bekliyor"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel} zamanlayıcısı başlatıldı"
@@ -356,8 +366,15 @@ msgstr "Hesap Ayarları"
 msgid "Account: {0}"
 msgstr "Hesap: {0}"
 
+msgid "Acknowledge"
+msgstr "Onayla"
+
 msgid "Acknowledge & finish"
 msgstr "Onayla ve bitir"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "{0} tarafından onaylandı"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "Oturum açarak <0>Hizmet Şartları</0> ve <1>Gizlilik Politikası</1>'n
 msgid "By?"
 msgstr "Tarafından?"
 
+msgid "Call for help"
+msgstr "Yardım çağır"
+
 msgid "Cancel"
 msgstr "İptal"
 
 msgid "Cancel request"
 msgstr "Talebi iptal et"
+
+msgid "Cancel the help call for {reason}"
+msgstr "{reason} için yardım çağrısını iptal et"
 
 msgid "Cancel the request for {what}"
 msgstr "{what} talebini iptal et"
@@ -1340,6 +1363,12 @@ msgstr "Başarısız özellikler"
 msgid "Failed to add the stock"
 msgstr "Stok eklenemedi"
 
+msgid "Failed to call for help"
+msgstr "Yardım çağrılamadı"
+
+msgid "Failed to cancel the help call"
+msgstr "Yardım çağrısı iptal edilemedi"
+
 msgid "Failed to cancel the request"
 msgstr "Talep iptal edilemedi"
 
@@ -1370,11 +1399,17 @@ msgstr "Depolama birimlerini almak başarısız oldu"
 msgid "Failed to get options"
 msgstr "Seçenekler alınamadı"
 
+msgid "Failed to load help calls"
+msgstr "Yardım çağrıları yüklenemedi"
+
 msgid "Failed to load material requests"
 msgstr "Malzeme talepleri yüklenemedi"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
+
+msgid "Failed to load the reasons"
+msgstr "Nedenler yüklenemedi"
 
 msgid "Failed to process image"
 msgstr "Görüntüyü işlemede başarısız oldu"
@@ -1534,6 +1569,12 @@ msgstr "Kesin son tarih"
 
 msgid "Heading {level}"
 msgstr "Başlık {level}"
+
+msgid "Help"
+msgstr "Yardım"
+
+msgid "Help calls"
+msgstr "Yardım çağrıları"
 
 msgid "Hex value"
 msgstr "Onaltılık değer"
@@ -2128,6 +2169,9 @@ msgstr "Bu lokasyondaki hiçbir göz bu parçayı tutmuyor."
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
 
+msgid "No cancelled help calls"
+msgstr "İptal edilmiş yardım çağrısı yok"
+
 msgid "No cancelled material requests"
 msgstr "İptal edilmiş malzeme talebi yok"
 
@@ -2249,6 +2293,9 @@ msgstr "Toplama listesi yok"
 msgid "No printer configured"
 msgstr "Yazıcı yapılandırılmadı"
 
+msgid "No reasons are set up for this screen."
+msgstr "Bu ekran için neden tanımlanmamış."
+
 msgid "No reasons match."
 msgstr "Eşleşen neden yok."
 
@@ -2263,6 +2310,9 @@ msgstr "İncelenecek kalan varlık yok."
 
 msgid "No resolution"
 msgstr "Çözüm yok"
+
+msgid "No resolved help calls"
+msgstr "Çözülmüş yardım çağrısı yok"
 
 msgid "No resolved material requests"
 msgstr "Çözülmüş malzeme talebi yok"
@@ -2344,6 +2394,9 @@ msgstr "Çalışma merkezi bulunmamaktadır"
 
 msgid "No, stop my timer"
 msgstr "Hayır, sayacımı durdur"
+
+msgid "Nobody needs help right now"
+msgstr "Şu anda yardıma ihtiyaç duyan kimse yok"
 
 msgid "Non-nettable"
 msgstr "MRP dışı"
@@ -3081,6 +3134,10 @@ msgstr "Çöz"
 msgid "Resolved"
 msgstr "Çözüldü"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "{0} tarafından çözüldü"
+
 msgid "Result"
 msgstr "Sonuç"
 
@@ -3342,6 +3399,9 @@ msgstr "Bir tamamlama miktarı seçin"
 msgid "Select a customer"
 msgstr "Müşteri seçin"
 
+msgid "Select a location to see its help calls"
+msgstr "Yardım çağrılarını görmek için bir lokasyon seçin"
+
 msgid "Select a location to see its material requests"
 msgstr "Malzeme taleplerini görmek için bir lokasyon seçin"
 
@@ -3584,6 +3644,9 @@ msgstr "Esnek son tarih"
 
 msgid "Solid"
 msgstr "Düz"
+
+msgid "Someone is coming"
+msgstr "Biri geliyor"
 
 msgid "Something else"
 msgstr "Başka bir şey"
@@ -4163,6 +4226,9 @@ msgstr "Adet"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
+msgid "Unknown caller"
+msgstr "Bilinmeyen arayan"
+
 msgid "Unknown gauge"
 msgstr "Bilinmeyen ölçüm aleti"
 
@@ -4298,6 +4364,9 @@ msgstr "Fotoğrafın yüklenmesini bekleyin"
 msgid "Waiting"
 msgstr "Bekliyor"
 
+msgid "Waiting {wait}"
+msgstr "Bekleniyor {wait}"
+
 msgid "Waiting on"
 msgstr "Beklenen"
 
@@ -4384,6 +4453,9 @@ msgstr "{processName} yetkinliğinizin süresi {expiredDate}'de doldu."
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "Hesabınız henüz bir şirkete ait değildir. Devam etmek için Carbon ERP'de yerleşimi tamamlayın."
+
+msgid "Your calls"
+msgstr "Çağrılarınız"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Kuruluşunuz bir kimlik doğrulama uygulaması gerektirir. Bunu Carbon'da ayarlayın, ardından buraya geri dönün."

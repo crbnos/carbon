@@ -24,11 +24,14 @@ export type NotificationTarget = {
   path: string;
   /** A file download: a resource route that needs a full page request. */
   download: boolean;
+  /** A page in another app (the MES): a full page load on its origin. */
+  external: boolean;
 };
 
 const page = (to: string): NotificationTarget => ({
   path: to,
-  download: false
+  download: false,
+  external: false
 });
 
 /**
@@ -134,7 +137,8 @@ export function notificationTarget(
         ? null
         : {
             path: `${path.to.api.tableExport}/${encodeURIComponent(documentId)}`,
-            download: true
+            download: true,
+            external: false
           };
     case NotificationEvent.TableBulkAction:
       // documentId is the run id, not a record; the title has the counts.
@@ -174,6 +178,13 @@ export function notificationTarget(
     case NotificationEvent.MaintenanceDispatchAssignment:
     case NotificationEvent.MaintenanceDispatchCreated:
       return page(path.to.maintenanceDispatch(documentId));
+    case NotificationEvent.HelpCallCreated:
+      // Responders answer on the MES board, which shows every active call.
+      return {
+        path: path.to.external.mesHelpCalls,
+        download: false,
+        external: true
+      };
     case NotificationEvent.NonConformanceAssignment:
       return page(path.to.issue(documentId));
     case NotificationEvent.ProcedureAssignment:

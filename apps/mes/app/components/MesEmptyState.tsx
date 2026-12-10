@@ -2,9 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { useRevalidator } from "@carbon/query";
+import { Button, cn } from "@carbon/react";
+import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { LuInbox, LuTriangleAlert } from "react-icons/lu";
+import { LuInbox, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
 
 type MesEmptyStateProps = {
   title: ReactNode;
@@ -50,5 +52,26 @@ export function MesEmptyState({
       </span>
       {action}
     </div>
+  );
+}
+
+/**
+ * An empty state's action when the page's read failed: loads the page again.
+ * Busy and disabled while it loads, so a second press queues nothing.
+ */
+export function MesRetryButton() {
+  const revalidator = useRevalidator();
+  const reloading = revalidator.state !== "idle";
+  return (
+    <Button
+      size="lg"
+      variant="secondary"
+      leftIcon={<LuRefreshCw />}
+      isLoading={reloading}
+      isDisabled={reloading}
+      onClick={() => revalidator.revalidate()}
+    >
+      <Trans>Try again</Trans>
+    </Button>
   );
 }

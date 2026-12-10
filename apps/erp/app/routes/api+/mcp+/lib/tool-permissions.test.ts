@@ -129,6 +129,12 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   purchasing_cancelPurchaseRequisition: { module: null, actions: [] },
   purchasing_createPurchaseRequisition: { module: null, actions: [] },
   purchasing_updatePurchaseRequisition: { module: null, actions: [] },
+  // Any employee calls for help and cancels only their own. A responder is
+  // decided in the body: Edit on help calls, or a reason's notify group.
+  production_acknowledgeHelpCall: { module: null, actions: [] },
+  production_cancelHelpCall: { module: null, actions: [] },
+  production_createHelpCall: { module: null, actions: [] },
+  production_resolveHelpCall: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
   projects_upsertIndirectPool: { module: null, actions: [] },

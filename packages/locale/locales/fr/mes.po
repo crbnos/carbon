@@ -90,6 +90,10 @@ msgstr "{0} est {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} est clôturé. Sa durée ne peut pas être modifiée."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} est en route"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} articles"
@@ -234,6 +238,9 @@ msgstr "Limite de {maxSizeMB}MB"
 msgid "{name} is already taken"
 msgstr "{name} est déjà utilisé"
 
+msgid "{name} is coming"
+msgstr "{name} arrive"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% terminé"
@@ -277,6 +284,9 @@ msgstr "{station} l'a demandé. Rien n'est livré, et la demande quitte le table
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} en stock, sans casier"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} en attente"
 
 msgid "{workTypeLabel} timer started"
 msgstr "Chronomètre {workTypeLabel} démarré"
@@ -356,8 +366,15 @@ msgstr "Paramètres du compte"
 msgid "Account: {0}"
 msgstr "Compte : {0}"
 
+msgid "Acknowledge"
+msgstr "Accuser réception"
+
 msgid "Acknowledge & finish"
 msgstr "Reconnaître et terminer"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "Pris en compte par {0}"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "En vous connectant, vous acceptez les <0>Conditions d'utilisation</0> et
 msgid "By?"
 msgstr "Par qui ?"
 
+msgid "Call for help"
+msgstr "Demander de l'aide"
+
 msgid "Cancel"
 msgstr "Annuler"
 
 msgid "Cancel request"
 msgstr "Annuler la demande"
+
+msgid "Cancel the help call for {reason}"
+msgstr "Annuler la demande d'aide pour {reason}"
 
 msgid "Cancel the request for {what}"
 msgstr "Annuler la demande pour {what}"
@@ -1340,6 +1363,12 @@ msgstr "Caractéristiques non conformes"
 msgid "Failed to add the stock"
 msgstr "Échec de l'ajout du stock"
 
+msgid "Failed to call for help"
+msgstr "Échec de la demande d'aide"
+
+msgid "Failed to cancel the help call"
+msgstr "Échec de l'annulation de la demande d'aide"
+
 msgid "Failed to cancel the request"
 msgstr "Échec de l'annulation de la demande"
 
@@ -1370,11 +1399,17 @@ msgstr "Échec de la récupération des unités de stockage"
 msgid "Failed to get options"
 msgstr "Impossible d'obtenir les options"
 
+msgid "Failed to load help calls"
+msgstr "Échec du chargement des demandes d'aide"
+
 msgid "Failed to load material requests"
 msgstr "Impossible de charger les demandes de matières"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Échec du chargement des casiers. Fermez ceci et réessayez."
+
+msgid "Failed to load the reasons"
+msgstr "Échec du chargement des motifs"
 
 msgid "Failed to process image"
 msgstr "Échec du traitement de l'image"
@@ -1534,6 +1569,12 @@ msgstr "Échéance ferme"
 
 msgid "Heading {level}"
 msgstr "Titre {level}"
+
+msgid "Help"
+msgstr "Aide"
+
+msgid "Help calls"
+msgstr "Demandes d'aide"
 
 msgid "Hex value"
 msgstr "Valeur hexadécimale"
@@ -2128,6 +2169,9 @@ msgstr "Aucun casier de ce site ne contient cette pièce."
 msgid "No camera was found. Choose a file instead."
 msgstr "Aucune caméra trouvée. Choisissez plutôt un fichier."
 
+msgid "No cancelled help calls"
+msgstr "Aucune demande d'aide annulée"
+
 msgid "No cancelled material requests"
 msgstr "Aucune demande de matière annulée"
 
@@ -2249,6 +2293,9 @@ msgstr "Aucune liste de prélèvement"
 msgid "No printer configured"
 msgstr "Aucune imprimante configurée"
 
+msgid "No reasons are set up for this screen."
+msgstr "Aucun motif n'est configuré pour cet écran."
+
 msgid "No reasons match."
 msgstr "Aucun motif ne correspond."
 
@@ -2263,6 +2310,9 @@ msgstr "Aucune entité restante à inspecter."
 
 msgid "No resolution"
 msgstr "Aucune résolution"
+
+msgid "No resolved help calls"
+msgstr "Aucune demande d'aide résolue"
 
 msgid "No resolved material requests"
 msgstr "Aucune demande de matière résolue"
@@ -2344,6 +2394,9 @@ msgstr "Aucun poste de travail n'existe"
 
 msgid "No, stop my timer"
 msgstr "Non, arrêter mon chronomètre"
+
+msgid "Nobody needs help right now"
+msgstr "Personne n'a besoin d'aide pour le moment"
 
 msgid "Non-nettable"
 msgstr "Exclu du calcul des besoins"
@@ -3081,6 +3134,10 @@ msgstr "Résoudre"
 msgid "Resolved"
 msgstr "Résolue"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "Résolu par {0}"
+
 msgid "Result"
 msgstr "Résultat"
 
@@ -3342,6 +3399,9 @@ msgstr "Sélectionner une quantité de production"
 msgid "Select a customer"
 msgstr "Sélectionner un client"
 
+msgid "Select a location to see its help calls"
+msgstr "Sélectionnez un site pour voir ses demandes d'aide"
+
 msgid "Select a location to see its material requests"
 msgstr "Sélectionnez un site pour voir ses demandes de matières"
 
@@ -3584,6 +3644,9 @@ msgstr "Échéance souple"
 
 msgid "Solid"
 msgstr "Uni"
+
+msgid "Someone is coming"
+msgstr "Quelqu'un arrive"
 
 msgid "Something else"
 msgstr "Autre chose"
@@ -4163,6 +4226,9 @@ msgstr "Unité"
 msgid "Unknown"
 msgstr "Inconnu"
 
+msgid "Unknown caller"
+msgstr "Demandeur inconnu"
+
 msgid "Unknown gauge"
 msgstr "Instrument de mesure inconnu"
 
@@ -4298,6 +4364,9 @@ msgstr "Attendez la fin du téléversement de la photo"
 msgid "Waiting"
 msgstr "En attente"
 
+msgid "Waiting {wait}"
+msgstr "En attente {wait}"
+
 msgid "Waiting on"
 msgstr "En attente de"
 
@@ -4384,6 +4453,9 @@ msgstr "Votre qualification {processName} a expiré le {expiredDate}."
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "Votre compte ne fait pas encore partie d'une société. Terminez l'onboarding dans Carbon ERP pour continuer."
+
+msgid "Your calls"
+msgstr "Vos demandes"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Votre organisation nécessite une application d'authentification. Configurez-la dans Carbon, puis revenez ici."

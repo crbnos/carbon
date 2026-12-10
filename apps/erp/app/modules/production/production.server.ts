@@ -5,6 +5,7 @@
 import { CarbonError, defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
+import * as helpCalls from "@carbon/database/help-call";
 import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { scrapAllowance } from "@carbon/database/precision";
 import {
@@ -13,6 +14,10 @@ import {
 } from "@carbon/database/production-record-reads";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import {
+  HELP_CALL_NOT_NOTIFIED,
+  notifyHelpCallCreated
+} from "@carbon/lib/help-call";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
@@ -61,6 +66,7 @@ import {
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
+  refuseKeyWithout,
   setOperationWorkInstruction,
   withOperationStandards,
   updateSortOrder
@@ -112,7 +118,8 @@ import {
   scheduleJobUpdateValidator,
   scheduleOperationReorderValidator,
   shouldStartAssemblyPlan,
-  updatePlannedOrderValidator
+  updatePlannedOrderValidator,
+  helpCallReasonInputValidator
 } from "./production.models";
 import type { JobStatus } from "./production.service";
 import * as service from "./production.service";
@@ -10963,5 +10970,305 @@ export const getJobDocumentDownloadUrl = defineServiceFn({
       entityId: jobId,
       name
     });
+  }
+});
+
+/**
+ * Get help call reasons
+ *
+ * @remarks
+ * The reasons an operator picks from when they call for help, in their set
+ * order. `action` says whether the reason raises a help call (`Call`) or
+ * opens another form (`Material`, `Maintenance`, `Quality`).
+ *
+ * @mcp read
+ */
+export const getHelpCallReasons = defineServiceFn({
+  input: z.looseObject({
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0),
+    search: z.string().nullable().optional()
+  }),
+  permission: { "production.helpCallReasons": "View" },
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getHelpCallReasons(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        payload(ctx, input).build() as never
+      )
+    );
+  }
+});
+
+/**
+ * Get a help call reason
+ *
+ * @param helpCallReasonId - The reason.
+ *
+ * @mcp read
+ */
+export const getHelpCallReason = defineServiceFn({
+  input: z.object({ helpCallReasonId: z.string().min(1) }),
+  permission: { "production.helpCallReasons": "View" },
+  async run(ctx, { helpCallReasonId }) {
+    return unwrap(
+      ctx,
+      await service.getHelpCallReason(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        helpCallReasonId
+      )
+    );
+  }
+});
+
+/**
+ * Create a help call reason
+ *
+ * @remarks
+ * Adds a tile to the MES help sheet. A `Call` reason raises a help call and
+ * notifies its `notifyGroupIds`; with none, the call shows on the board only.
+ *
+ * @param name - The tile's label.
+ * @param action - `Call`, or the form the tile opens: `Material`, `Maintenance` or `Quality`.
+ * @param notifyGroupIds - The groups or people a `Call` notifies. They may also acknowledge and resolve it.
+ * @param sortOrder - The tile's place in the sheet, lowest first.
+ *
+ * @mcp
+ */
+export const createHelpCallReason = defineServiceFn({
+  input: helpCallReasonInputValidator,
+  permission: { "production.helpCallReasons": "Create" },
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.insertHelpCallReason(ctx.asCaller.supabase, {
+        ...input,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
+    );
+  }
+});
+
+/**
+ * Update a help call reason
+ *
+ * @remarks
+ * Takes every field. Turn `active` off to hide a reason that has calls: it
+ * cannot be deleted.
+ *
+ * @param helpCallReasonId - The reason to update.
+ *
+ * @mcp
+ */
+export const updateHelpCallReason = defineServiceFn({
+  input: helpCallReasonInputValidator.extend({
+    helpCallReasonId: z.string().min(1)
+  }),
+  permission: { "production.helpCallReasons": "Edit" },
+  async run(ctx, { helpCallReasonId, ...input }) {
+    return unwrap(
+      ctx,
+      await service.updateHelpCallReason(ctx.asCaller.supabase, {
+        ...input,
+        id: helpCallReasonId,
+        companyId: ctx.company.id,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+    );
+  }
+});
+
+/**
+ * Delete a help call reason
+ *
+ * @remarks
+ * A reason with help calls is refused: turn `active` off instead, so its
+ * history keeps its name.
+ *
+ * @param helpCallReasonId - The reason to delete.
+ *
+ * @mcp destructive
+ */
+export const deleteHelpCallReason = defineServiceFn({
+  input: z.object({ helpCallReasonId: z.string().min(1) }),
+  permission: { "production.helpCallReasons": "Full" },
+  async run(ctx, { helpCallReasonId }) {
+    const deleted = await service.deleteHelpCallReason(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      helpCallReasonId
+    );
+    if (deleted.error?.code === "23503") {
+      return ctx.error(
+        "rule",
+        "This reason has help calls. Turn Active off instead."
+      );
+    }
+    return unwrap(ctx, deleted);
+  }
+});
+
+/**
+ * Get help calls
+ *
+ * @remarks
+ * Every help call, newest first. A call is `Open` until a responder
+ * acknowledges it, then `Resolved`, or `Cancelled` by its caller.
+ *
+ * @mcp read
+ */
+export const getHelpCalls = defineServiceFn({
+  input: z.looseObject({
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0)
+  }),
+  permission: { "production.helpCalls": "View" },
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getHelpCalls(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        payload(ctx, input).build() as never
+      )
+    );
+  }
+});
+
+/**
+ * Call for help
+ *
+ * @remarks
+ * Raises a help call for a `Call` reason and notifies the reason's groups.
+ * A second call by the same person for the same reason at the same location
+ * and work center, while the first is active, returns the first: `created`
+ * is false.
+ * With `jobOperationId`, the call is placed at the operation's work center
+ * and location.
+ *
+ * @param reasonId - A `Call` reason.
+ * @param locationId - Where the caller is.
+ * @param workCenterId - The caller's work center, when there is one.
+ * @param jobOperationId - The operation the caller is on, when there is one.
+ * @param note - What the caller needs, in their words.
+ *
+ * @returns `helpCallId`, and `created`: false when an active call was returned.
+ *
+ * @mcp
+ */
+export const createHelpCall = defineServiceFn({
+  input: z.object({
+    reasonId: z.string().min(1),
+    locationId: z.string().min(1),
+    workCenterId: z.string().min(1).optional(),
+    jobOperationId: z.string().min(1).optional(),
+    note: z.string().max(500).optional()
+  }),
+  // Every employee may call for help; the reason decides who is told.
+  permission: "employee",
+  async run(ctx, input) {
+    const keyRefused = refuseKeyWithout(ctx, {
+      "production.helpCalls": "Edit"
+    });
+    if (keyRefused) return keyRefused;
+
+    // The table has no API write: the insert holds the company and caller.
+    const created = await helpCalls.createHelpCall(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (!created.data) {
+      return created.cause
+        ? ctx.error("internal", created.error, created.cause)
+        : ctx.error("rule", created.error);
+    }
+
+    const { id, notifyGroupIds } = created.data;
+    try {
+      await notifyHelpCallCreated({
+        companyId: ctx.company.id,
+        helpCallId: id,
+        notifyGroupIds,
+        from: ctx.auditUserId
+      });
+    } catch (error) {
+      return ctx.error("internal", HELP_CALL_NOT_NOTIFIED, error);
+    }
+    return { helpCallId: id, created: created.data.created };
+  }
+});
+
+const helpCallMoveInput = z.object({ helpCallId: z.string().min(1) });
+
+/**
+ * Acknowledge a help call
+ *
+ * @remarks
+ * Tells the caller that someone is on the way. A responder is a person with
+ * Edit on help calls, or a member of one of the reason's notify groups. A call
+ * already acknowledged is refused with the name of who came first.
+ *
+ * @param helpCallId - The call to acknowledge.
+ *
+ * @mcp
+ */
+export const acknowledgeHelpCall = defineServiceFn({
+  input: helpCallMoveInput,
+  permission: "employee",
+  async run(ctx, { helpCallId }) {
+    return service.moveHelpCall(ctx, helpCallId, "Acknowledged");
+  }
+});
+
+/**
+ * Resolve a help call
+ *
+ * @remarks
+ * Closes an open or acknowledged call. A responder who fixes it at once
+ * resolves straight from Open; the call is then acknowledged at the same
+ * moment. Who may resolve is who may acknowledge.
+ *
+ * @param helpCallId - The call to resolve.
+ *
+ * @mcp
+ */
+export const resolveHelpCall = defineServiceFn({
+  input: helpCallMoveInput,
+  permission: "employee",
+  async run(ctx, { helpCallId }) {
+    return service.moveHelpCall(ctx, helpCallId, "Resolved");
+  }
+});
+
+/**
+ * Cancel your own help call
+ *
+ * @remarks
+ * The caller no longer needs help. Only the person who raised the call
+ * cancels it; anyone else's reads as not found.
+ *
+ * @param helpCallId - The call to cancel.
+ *
+ * @mcp
+ */
+export const cancelHelpCall = defineServiceFn({
+  input: helpCallMoveInput,
+  permission: "employee",
+  async run(ctx, { helpCallId }) {
+    return service.moveHelpCall(ctx, helpCallId, "Cancelled");
   }
 });

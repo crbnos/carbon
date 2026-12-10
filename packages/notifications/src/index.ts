@@ -21,6 +21,8 @@ export enum NotificationEvent {
   ChangeNoticeDone = "change-order-done",
   DigitalQuoteResponse = "digital-quote-response",
   GaugeCalibrationExpired = "gauge-calibration-expired",
+  // An operator called for help from the MES; documentId is the help call.
+  HelpCallCreated = "help-call-created",
   // Accounting sync needs attention (failed sync operations); like Workflow,
   // the text is carried on the payload — documentId is the provider id, not a
   // readable document.
@@ -258,6 +260,7 @@ export function getNotificationTopic(
     case NotificationEvent.JobAssignment:
     case NotificationEvent.JobOperationAssignment:
     case NotificationEvent.JobOperationMessage:
+    case NotificationEvent.HelpCallCreated:
     case NotificationEvent.JobCompleted:
     case NotificationEvent.JobsProjectedLate:
       return NotificationTopic.Job;
@@ -336,6 +339,8 @@ export function getNotificationEmailHeading(event: NotificationEvent): string {
       return "Job operation assigned to you";
     case NotificationEvent.JobOperationMessage:
       return "New job operation message";
+    case NotificationEvent.HelpCallCreated:
+      return "Help called";
     case NotificationEvent.PurchaseInvoiceAssignment:
       return "Purchase invoice assigned to you";
     case NotificationEvent.PurchaseOrderAssignment:
@@ -441,6 +446,8 @@ export function getNotificationEmailCtaLabel(event: NotificationEvent): string {
       return "View suggestion";
     case NotificationEvent.GaugeCalibrationExpired:
       return "View gauge";
+    case NotificationEvent.HelpCallCreated:
+      return "Open help calls";
     case NotificationEvent.SalesRuleViolation:
       return "View document";
     case NotificationEvent.QuoteExpired:

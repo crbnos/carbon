@@ -35,6 +35,7 @@ const Users = ({
   type,
   helperText,
   verbose = false,
+  onChange,
   ...props
 }: UsersProps) => {
   const {
@@ -58,6 +59,7 @@ const Users = ({
         : items.map((item) => item.id)
     );
     validate();
+    onChange?.(items);
   };
 
   return (

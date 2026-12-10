@@ -16,6 +16,7 @@ import {
   LuSquareKanban,
   LuStepForward,
   LuTimerOff,
+  LuHand,
   LuTrash,
   LuTruck
 } from "react-icons/lu";
@@ -137,6 +138,11 @@ export default function useProductionSubmodules() {
           name: t`Scrap Reasons`,
           to: path.to.scrapReasons,
           icon: <LuTrash />
+        },
+        {
+          name: t`Help Call Reasons`,
+          to: path.to.helpCallReasons,
+          icon: <LuHand />
         }
       ]
     }

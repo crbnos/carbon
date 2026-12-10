@@ -44,6 +44,7 @@ import type {
   getProductionProjections,
   getProductionQuantities,
   getProductionRecordVersions,
+  getHelpCallReasons,
   getScrapReasons,
   JobOperationBatchListMember
 } from "./production.service";
@@ -232,6 +233,10 @@ export type ProductionPlanningItem = Omit<
 
 export type PlanningAction = NonNullable<
   Awaited<ReturnType<typeof getPlanningActions>>["data"]
+>[number];
+
+export type HelpCallReason = NonNullable<
+  Awaited<ReturnType<typeof getHelpCallReasons>>["data"]
 >[number];
 
 export type ScrapReason = NonNullable<

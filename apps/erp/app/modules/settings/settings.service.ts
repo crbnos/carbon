@@ -57,6 +57,7 @@ import {
   periodCloseTaskDefinitions,
   projectStates,
   returnReasons,
+  helpCallReasons,
   scrapReasons,
   seedUnitsOfMeasure,
   sequences,
@@ -4788,6 +4789,18 @@ export async function seedCompany(
         .values(
           scrapReasons.map((name) => ({
             name,
+            companyId,
+            createdBy: "system"
+          }))
+        )
+        .execute();
+
+      // the reasons on the MES Help sheet
+      await trx
+        .insertInto("helpCallReason")
+        .values(
+          helpCallReasons.map((reason) => ({
+            ...reason,
             companyId,
             createdBy: "system"
           }))

@@ -23752,6 +23752,444 @@ export type Database = {
           }
         ];
       };
+      helpCall: {
+        Row: {
+          acknowledgedAt: string | null;
+          acknowledgedBy: string | null;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          jobOperationId: string | null;
+          locationId: string;
+          note: string | null;
+          reasonId: string;
+          resolvedAt: string | null;
+          resolvedBy: string | null;
+          status: Database["public"]["Enums"]["helpCallStatus"];
+          updatedAt: string | null;
+          updatedBy: string | null;
+          workCenterId: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          acknowledgedAt?: string | null;
+          acknowledgedBy?: string | null;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          jobOperationId?: string | null;
+          locationId: string;
+          note?: string | null;
+          reasonId: string;
+          resolvedAt?: string | null;
+          resolvedBy?: string | null;
+          status?: Database["public"]["Enums"]["helpCallStatus"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          workCenterId?: string | null;
+        };
+        Update: {
+          acknowledgedAt?: string | null;
+          acknowledgedBy?: string | null;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          jobOperationId?: string | null;
+          locationId?: string;
+          note?: string | null;
+          reasonId?: string;
+          resolvedAt?: string | null;
+          resolvedBy?: string | null;
+          status?: Database["public"]["Enums"]["helpCallStatus"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          workCenterId?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "helpCall_acknowledgedBy_fkey";
+            columns: ["acknowledgedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_acknowledgedBy_fkey";
+            columns: ["acknowledgedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_acknowledgedBy_fkey";
+            columns: ["acknowledgedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_acknowledgedBy_fkey";
+            columns: ["acknowledgedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_acknowledgedBy_fkey";
+            columns: ["acknowledgedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "helpCall_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "helpCall_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperation";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationQueueTime";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithDependencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_locationId_fkey";
+            columns: ["locationId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "location";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_reasonId_fkey";
+            columns: ["reasonId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "helpCallReason";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_resolvedBy_fkey";
+            columns: ["resolvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_resolvedBy_fkey";
+            columns: ["resolvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_resolvedBy_fkey";
+            columns: ["resolvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_resolvedBy_fkey";
+            columns: ["resolvedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_resolvedBy_fkey";
+            columns: ["resolvedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "helpCall_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCall_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "helpCall_workCenterId_fkey";
+            columns: ["workCenterId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "workCenter";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_workCenterId_fkey";
+            columns: ["workCenterId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "workCenters";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "helpCall_workCenterId_fkey";
+            columns: ["workCenterId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "workCentersWithBlockingStatus";
+            referencedColumns: ["id", "companyId"];
+          }
+        ];
+      };
+      helpCallReason: {
+        Row: {
+          action: Database["public"]["Enums"]["helpCallReasonAction"];
+          active: boolean;
+          color: string | null;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          icon: string | null;
+          id: string;
+          name: string;
+          notifyGroupIds: string[];
+          sortOrder: number;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action?: Database["public"]["Enums"]["helpCallReasonAction"];
+          active?: boolean;
+          color?: string | null;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          icon?: string | null;
+          id?: string;
+          name: string;
+          notifyGroupIds?: string[];
+          sortOrder?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          action?: Database["public"]["Enums"]["helpCallReasonAction"];
+          active?: boolean;
+          color?: string | null;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          icon?: string | null;
+          id?: string;
+          name?: string;
+          notifyGroupIds?: string[];
+          sortOrder?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "helpCallReason_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "helpCallReason_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "helpCallReason_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "helpCallReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "helpCallReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       holiday: {
         Row: {
           companyId: string;
@@ -117118,6 +117556,8 @@ export type Database = {
       glAccountClass: "Asset" | "Liability" | "Equity" | "Revenue" | "Expense";
       glConsolidatedRate: "Average" | "Current" | "Historical";
       glIncomeBalance: "Balance Sheet" | "Income Statement";
+      helpCallReasonAction: "Call" | "Material" | "Maintenance" | "Quality";
+      helpCallStatus: "Open" | "Acknowledged" | "Resolved" | "Cancelled";
       implementationStateKind:
         | "gate"
         | "task"

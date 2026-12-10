@@ -90,6 +90,10 @@ msgstr "{0} is {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} is closed. Its time cannot change."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} is on the way"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} items"
@@ -234,6 +238,9 @@ msgstr "{maxSizeMB}MB limit"
 msgid "{name} is already taken"
 msgstr "{name} is already taken"
 
+msgid "{name} is coming"
+msgstr "{name} is coming"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% complete"
@@ -277,6 +284,9 @@ msgstr "{station} asked for it. Nothing is delivered, and the request leaves the
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} waiting"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel} timer started"
@@ -356,8 +366,15 @@ msgstr "Account Settings"
 msgid "Account: {0}"
 msgstr "Account: {0}"
 
+msgid "Acknowledge"
+msgstr "Acknowledge"
+
 msgid "Acknowledge & finish"
 msgstr "Acknowledge & finish"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "Acknowledged by {0}"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "By signing in, you agree to the <0>Terms of Service</0> and <1>Privacy P
 msgid "By?"
 msgstr "By?"
 
+msgid "Call for help"
+msgstr "Call for help"
+
 msgid "Cancel"
 msgstr "Cancel"
 
 msgid "Cancel request"
 msgstr "Cancel request"
+
+msgid "Cancel the help call for {reason}"
+msgstr "Cancel the help call for {reason}"
 
 msgid "Cancel the request for {what}"
 msgstr "Cancel the request for {what}"
@@ -1340,6 +1363,12 @@ msgstr "Failed characteristics"
 msgid "Failed to add the stock"
 msgstr "Failed to add the stock"
 
+msgid "Failed to call for help"
+msgstr "Failed to call for help"
+
+msgid "Failed to cancel the help call"
+msgstr "Failed to cancel the help call"
+
 msgid "Failed to cancel the request"
 msgstr "Failed to cancel the request"
 
@@ -1370,11 +1399,17 @@ msgstr "Failed to fetch storageUnits"
 msgid "Failed to get options"
 msgstr "Failed to get options"
 
+msgid "Failed to load help calls"
+msgstr "Failed to load help calls"
+
 msgid "Failed to load material requests"
 msgstr "Failed to load material requests"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Failed to load the bins. Close this and try again."
+
+msgid "Failed to load the reasons"
+msgstr "Failed to load the reasons"
 
 msgid "Failed to process image"
 msgstr "Failed to process image"
@@ -1534,6 +1569,12 @@ msgstr "Hard deadline"
 
 msgid "Heading {level}"
 msgstr "Heading {level}"
+
+msgid "Help"
+msgstr "Help"
+
+msgid "Help calls"
+msgstr "Help calls"
 
 msgid "Hex value"
 msgstr "Hex value"
@@ -2128,6 +2169,9 @@ msgstr "No bin at this location holds this part."
 msgid "No camera was found. Choose a file instead."
 msgstr "No camera was found. Choose a file instead."
 
+msgid "No cancelled help calls"
+msgstr "No cancelled help calls"
+
 msgid "No cancelled material requests"
 msgstr "No cancelled material requests"
 
@@ -2249,6 +2293,9 @@ msgstr "No picking lists"
 msgid "No printer configured"
 msgstr "No printer configured"
 
+msgid "No reasons are set up for this screen."
+msgstr "No reasons are set up for this screen."
+
 msgid "No reasons match."
 msgstr "No reasons match."
 
@@ -2263,6 +2310,9 @@ msgstr "No remaining entities to inspect."
 
 msgid "No resolution"
 msgstr "No resolution"
+
+msgid "No resolved help calls"
+msgstr "No resolved help calls"
 
 msgid "No resolved material requests"
 msgstr "No resolved material requests"
@@ -2344,6 +2394,9 @@ msgstr "No work centers exist"
 
 msgid "No, stop my timer"
 msgstr "No, stop my timer"
+
+msgid "Nobody needs help right now"
+msgstr "Nobody needs help right now"
 
 msgid "Non-nettable"
 msgstr "Non-nettable"
@@ -3081,6 +3134,10 @@ msgstr "Resolve"
 msgid "Resolved"
 msgstr "Resolved"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "Resolved by {0}"
+
 msgid "Result"
 msgstr "Result"
 
@@ -3342,6 +3399,9 @@ msgstr "Select a completion quantity"
 msgid "Select a customer"
 msgstr "Select a customer"
 
+msgid "Select a location to see its help calls"
+msgstr "Select a location to see its help calls"
+
 msgid "Select a location to see its material requests"
 msgstr "Select a location to see its material requests"
 
@@ -3584,6 +3644,9 @@ msgstr "Soft deadline"
 
 msgid "Solid"
 msgstr "Solid"
+
+msgid "Someone is coming"
+msgstr "Someone is coming"
 
 msgid "Something else"
 msgstr "Something else"
@@ -4163,6 +4226,9 @@ msgstr "Unit"
 msgid "Unknown"
 msgstr "Unknown"
 
+msgid "Unknown caller"
+msgstr "Unknown caller"
+
 msgid "Unknown gauge"
 msgstr "Unknown gauge"
 
@@ -4298,6 +4364,9 @@ msgstr "Wait for the photo to upload"
 msgid "Waiting"
 msgstr "Waiting"
 
+msgid "Waiting {wait}"
+msgstr "Waiting {wait}"
+
 msgid "Waiting on"
 msgstr "Waiting on"
 
@@ -4384,6 +4453,9 @@ msgstr "Your {processName} qualification expired on {expiredDate}."
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
+
+msgid "Your calls"
+msgstr "Your calls"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Your organization requires an authenticator app. Set it up in Carbon, then come back here."

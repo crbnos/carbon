@@ -4990,6 +4990,10 @@ msgstr "Czy chcesz usunąć typ przyrządu: {0}? Tej czynności nie można cofn�
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "Czy na pewno chcesz usunąć grupę: {0}? Tej czynności nie można cofnąć."
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr "Czy na pewno chcesz usunąć powód wezwania pomocy: {0}? Tej operacji nie można cofnąć."
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Czy na pewno chcesz usunąć święto: {name}? Tej czynności nie można cofnąć."
 
@@ -7838,6 +7842,9 @@ msgstr "Kolor"
 
 msgid "Colors"
 msgstr "Kolory"
+
+msgid "Colour"
+msgstr "Kolor"
 
 msgid "Column"
 msgstr "Kolumna"
@@ -10832,6 +10839,9 @@ msgstr "Usuń Finansowanie"
 msgid "Delete Group"
 msgstr "Usuń grupę"
 
+msgid "Delete Help Call Reason"
+msgstr "Usuń powód wezwania pomocy"
+
 msgid "Delete Holiday"
 msgstr "Usuń Święto"
 
@@ -12407,6 +12417,9 @@ msgstr "Edytuj typ przyrządu"
 
 msgid "Edit Group"
 msgstr "Edytuj grupę"
+
+msgid "Edit Help Call Reason"
+msgstr "Edytuj powód wezwania pomocy"
 
 msgid "Edit Holiday"
 msgstr "Edytuj Święto"
@@ -15354,6 +15367,9 @@ msgstr "Wspomagane"
 msgid "Guided implementation"
 msgstr "Wdrożenie z przewodnikiem"
 
+msgid "Hand"
+msgstr "Ręka"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Obsługuj powtarzające się i odwracające dowody księgowe"
 
@@ -15392,6 +15408,12 @@ msgstr "Zdrowy"
 
 msgid "Help"
 msgstr "Pomoc"
+
+msgid "Help Call Reason"
+msgstr "Powód wezwania pomocy"
+
+msgid "Help Call Reasons"
+msgstr "Powody wezwań pomocy"
 
 msgid "Hex value"
 msgstr "Wartość szesnastkowa"
@@ -15826,6 +15848,9 @@ msgstr "Eksport ICE"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "Eksport ICE, RO{fiscalYear}"
+
+msgid "Icon"
+msgstr "Ikona"
 
 msgid "Icon Emoji"
 msgstr "Emoji ikony"
@@ -19993,6 +20018,9 @@ msgstr "Nowe konto księgowe"
 msgid "New Group"
 msgstr "Nowa Grupa"
 
+msgid "New Help Call Reason"
+msgstr "Nowy powód wezwania pomocy"
+
 msgid "New Holiday"
 msgstr "Nowe Święto"
 
@@ -21560,6 +21588,9 @@ msgstr "Bezpłatna wymiana"
 msgid "No-charge Replacement"
 msgstr "Bezpłatna Wymiana"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr "Nikt nie otrzymuje powiadomienia dla tego powodu. Wezwania są widoczne tylko na tablicy."
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Nikt na tym koncie nie może zatwierdzić wymuszonego usunięcia, więc nie można o nie wystąpić. Pracownicy Carbon ich nie zatwierdzają: o nie musi wystąpić jeden z administratorów własnej firmy."
 
@@ -21929,6 +21960,9 @@ msgstr "Powiadomienia, {0} nieprzeczytanych"
 
 msgid "Notify"
 msgstr "Powiadom"
+
+msgid "Notify groups"
+msgstr "Powiadom grupy"
 
 msgid "Notify someone"
 msgstr "Powiadom kogoś"
@@ -27863,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (najdrobniejsze specjalne)"
 
+msgid "Safety"
+msgstr "Bezpieczeństwo"
+
 msgid "Safety stock"
 msgstr "Zapas bezpieczeństwa"
 
@@ -30202,6 +30239,9 @@ msgstr "Posortuj od najwcześniejszego"
 msgid "Sort latest first"
 msgstr "Posortuj od najnowszego"
 
+msgid "Sort order"
+msgstr "Kolejność sortowania"
+
 msgid "Sorted by activity date, newest first"
 msgstr "Posortowane według daty aktywności, najnowsze najpierw"
 
@@ -31040,6 +31080,9 @@ msgstr "Wykryto łańcuch zastąpień"
 
 msgid "Supersession Mode"
 msgstr "Tryb zastąpienia"
+
+msgid "Supervisor"
+msgstr "Przełożony"
 
 msgid "supplier"
 msgstr "Dostawca"

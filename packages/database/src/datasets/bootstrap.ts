@@ -25,6 +25,7 @@ import {
   paymentTerms,
   periodCloseTaskDefinitions,
   returnReasons,
+  helpCallReasons,
   scrapReasons,
   seedUnitsOfMeasure,
   sequences,
@@ -157,6 +158,24 @@ export async function seedCompanyReferenceData(
       [name, companyId]
     );
   }
+
+  // One statement for the whole list: $1 is the company, then 3 per reason.
+  await client.query(
+    `INSERT INTO "helpCallReason" (name, action, "sortOrder", "companyId", "createdBy") VALUES ${helpCallReasons
+      .map(
+        (_, i) =>
+          `($${i * 3 + 2}, $${i * 3 + 3}::"helpCallReasonAction", $${i * 3 + 4}, $1, 'system')`
+      )
+      .join(", ")}`,
+    [
+      companyId,
+      ...helpCallReasons.flatMap((reason) => [
+        reason.name,
+        reason.action,
+        reason.sortOrder
+      ])
+    ]
+  );
 
   for (const name of returnReasons) {
     await client.query(

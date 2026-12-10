@@ -13,6 +13,7 @@ import {
 import { formBodyMiddleware } from "@carbon/auth/middleware/form-body.server";
 import { maintenanceMiddleware } from "@carbon/auth/middleware/maintenance.server";
 import { securityMiddleware } from "@carbon/auth/middleware/security.server";
+import { QUERY_DEVTOOLS as showQueryDevtools } from "@carbon/env";
 import { validator } from "@carbon/form";
 import { LocaleProvider, resolveLanguage } from "@carbon/locale";
 import { requestMiddleware } from "@carbon/logger/middleware.server";
@@ -141,6 +142,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     NODE_ENV,
     POSTHOG_API_HOST,
     POSTHOG_PROJECT_PUBLIC_KEY,
+    QUERY_DEVTOOLS,
     SUPABASE_URL,
     TENANT_TYPE,
     SUPABASE_ANON_KEY,
@@ -166,6 +168,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         NODE_ENV,
         POSTHOG_API_HOST,
         POSTHOG_PROJECT_PUBLIC_KEY,
+        QUERY_DEVTOOLS,
         SUPABASE_URL,
         TENANT_TYPE,
         SUPABASE_ANON_KEY,
@@ -365,14 +368,15 @@ function Document({
 
 /**
  * The query devtools button floats over form controls, so a browser driven by
- * automation (`navigator.webdriver`) does not get it. Developers still do.
+ * automation (`navigator.webdriver`) does not get it. Developers still do,
+ * unless `QUERY_DEVTOOLS=false` is set in `.env`.
  */
 function QueryDevtools() {
   const [automated, setAutomated] = useState(true);
   useEffect(() => {
     setAutomated(navigator.webdriver === true);
   }, []);
-  if (automated) return null;
+  if (automated || !showQueryDevtools) return null;
   return <ReactQueryDevtools buttonPosition="bottom-right" />;
 }
 

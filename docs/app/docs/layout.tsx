@@ -95,6 +95,7 @@ const REFERENCE_GROUPS: { label: string; slugs: string[] }[] = [
       "work-centers",
       "maintenance",
       "mes",
+      "help-calls",
       "assembly-instructions"
     ]
   },

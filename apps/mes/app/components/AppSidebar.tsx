@@ -38,6 +38,7 @@ import {
   LuCirclePlay,
   LuClipboardCheck,
   LuClipboardList,
+  LuHand,
   LuHeadphones,
   LuHistory,
   LuMapPin,
@@ -76,6 +77,7 @@ export function AppSidebar({
   activeMaintenanceCount,
   openServiceJobCount,
   openMaterialRequestCount,
+  activeHelpCallCount,
   company,
   companies,
   consoleEnabled,
@@ -92,6 +94,7 @@ export function AppSidebar({
   activeMaintenanceCount: number;
   openServiceJobCount: number;
   openMaterialRequestCount: number;
+  activeHelpCallCount: number;
   company: Company;
   companies: Company[];
   consoleEnabled?: boolean;
@@ -113,11 +116,13 @@ export function AppSidebar({
 
   const queues = (
     <QueueLinks
+      consoleMode={consoleMode}
       counts={{
         active: activeEvents,
         maintenance: activeMaintenanceCount,
         service: openServiceJobCount,
-        materialRequests: openMaterialRequestCount
+        materialRequests: openMaterialRequestCount,
+        helpCalls: activeHelpCallCount
       }}
     />
   );
@@ -393,7 +398,10 @@ function BackToErpLink() {
   );
 }
 
-export type QueueKey = keyof typeof MES_NAV_SHORTCUTS | "materialRequests";
+export type QueueKey =
+  | keyof typeof MES_NAV_SHORTCUTS
+  | "materialRequests"
+  | "helpCalls";
 
 /** Every digit has its queue, so a later queue has no shortcut. */
 const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
@@ -416,7 +424,8 @@ export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
       key: "materialRequests",
       icon: LuPackageSearch,
       to: path.to.materialRequests
-    }
+    },
+    { key: "helpCalls", icon: LuHand, to: path.to.helpCalls }
   ];
 
 /** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */
@@ -437,7 +446,8 @@ export function useQueueTitles(): Record<QueueKey, string> {
       service: t`Service`,
       inspections: t`Inspections`,
       lineFeed: t`Line feed`,
-      materialRequests: t`Material requests`
+      materialRequests: t`Material requests`,
+      helpCalls: t`Help calls`
     }),
     [t]
   );
@@ -451,27 +461,37 @@ export function queueKeyForPath(pathname: string): QueueKey | undefined {
   return pathname.startsWith(`${path.to.jobDag("")}/`) ? "jobs" : undefined;
 }
 
-function QueueLinks({ counts }: { counts: Partial<Record<QueueKey, number>> }) {
+// A console is the operator's screen: it calls for help but has no Help calls board.
+const CONSOLE_QUEUES = QUEUES.filter((queue) => queue.key !== "helpCalls");
+
+function QueueLinks({
+  consoleMode,
+  counts
+}: {
+  consoleMode: boolean;
+  counts: Partial<Record<QueueKey, number>>;
+}) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const titles = useQueueTitles();
+  const queues = consoleMode ? CONSOLE_QUEUES : QUEUES;
 
   useShortcutKeyMap(
     useMemo(
       () =>
-        QUEUES.flatMap((queue) => {
+        queues.flatMap((queue) => {
           const shortcut = QUEUE_SHORTCUTS[queue.key];
           return shortcut
             ? [{ shortcut, action: () => navigate(queue.to) }]
             : [];
         }),
-      [navigate]
+      [navigate, queues]
     )
   );
 
   return (
     <>
-      {QUEUES.map((queue) => (
+      {queues.map((queue) => (
         <NavRailLink
           key={queue.key}
           to={queue.to}

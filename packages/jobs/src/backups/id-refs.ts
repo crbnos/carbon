@@ -64,6 +64,7 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   ],
   externalIntegrationMapping: ["entityId"],
   externalLink: ["documentId"],
+  helpCallReason: ["notifyGroupIds"],
   indirectExpenseStatement: ["dimensionValueId"],
   indirectPoolAccount: ["dimensionValueId"],
   inspection: ["acceptedUnitIds", "sourceDocumentId", "sourceDocumentLineId"],

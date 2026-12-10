@@ -90,6 +90,10 @@ msgstr "{0} 为 {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0}已关闭。其时间无法更改。"
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} 正在路上"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} 个物料"
@@ -234,6 +238,9 @@ msgstr "{maxSizeMB}MB 限制"
 msgid "{name} is already taken"
 msgstr "{name} 已被占用"
 
+msgid "{name} is coming"
+msgstr "{name} 即将到达"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, 已完成 {percent}%"
@@ -277,6 +284,9 @@ msgstr "{station} 提出了此需求。不会送料，该请求将从看板中�
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} 等待中"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel}计时已开始"
@@ -356,8 +366,15 @@ msgstr "账户设置"
 msgid "Account: {0}"
 msgstr "科目：{0}"
 
+msgid "Acknowledge"
+msgstr "确认收到"
+
 msgid "Acknowledge & finish"
 msgstr "确认并完成"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "已由 {0} 确认"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "登录即表示您同意<0>服务条款</0>和<1>隐私政策。</1>"
 msgid "By?"
 msgstr "谁？"
 
+msgid "Call for help"
+msgstr "呼叫求助"
+
 msgid "Cancel"
 msgstr "取消"
 
 msgid "Cancel request"
 msgstr "取消申请"
+
+msgid "Cancel the help call for {reason}"
+msgstr "取消针对{reason}的求助呼叫"
 
 msgid "Cancel the request for {what}"
 msgstr "取消 {what} 的申请"
@@ -1340,6 +1363,12 @@ msgstr "失效特性"
 msgid "Failed to add the stock"
 msgstr "添加库存失败"
 
+msgid "Failed to call for help"
+msgstr "呼叫求助失败"
+
+msgid "Failed to cancel the help call"
+msgstr "取消求助呼叫失败"
+
 msgid "Failed to cancel the request"
 msgstr "取消申请失败"
 
@@ -1370,11 +1399,17 @@ msgstr "获取存储单位失败"
 msgid "Failed to get options"
 msgstr "获取选项失败"
 
+msgid "Failed to load help calls"
+msgstr "加载求助呼叫失败"
+
 msgid "Failed to load material requests"
 msgstr "无法加载物料申请"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "加载料箱失败。请关闭后重试。"
+
+msgid "Failed to load the reasons"
+msgstr "加载原因失败"
 
 msgid "Failed to process image"
 msgstr "处理图像失败"
@@ -1534,6 +1569,12 @@ msgstr "硬性截止日期"
 
 msgid "Heading {level}"
 msgstr "标题 {level}"
+
+msgid "Help"
+msgstr "求助"
+
+msgid "Help calls"
+msgstr "求助呼叫"
 
 msgid "Hex value"
 msgstr "十六进制值"
@@ -2128,6 +2169,9 @@ msgstr "此地点的料箱中没有该零件。"
 msgid "No camera was found. Choose a file instead."
 msgstr "未找到摄像头。请改为选择文件。"
 
+msgid "No cancelled help calls"
+msgstr "没有已取消的求助呼叫"
+
 msgid "No cancelled material requests"
 msgstr "没有已取消的物料申请"
 
@@ -2249,6 +2293,9 @@ msgstr "没有拣货单"
 msgid "No printer configured"
 msgstr "未配置打印机"
 
+msgid "No reasons are set up for this screen."
+msgstr "此屏幕未设置任何原因。"
+
 msgid "No reasons match."
 msgstr "没有匹配的原因。"
 
@@ -2263,6 +2310,9 @@ msgstr "没有剩余实体要检验。"
 
 msgid "No resolution"
 msgstr "无解决方案"
+
+msgid "No resolved help calls"
+msgstr "没有已解决的求助呼叫"
 
 msgid "No resolved material requests"
 msgstr "没有已处理的物料申请"
@@ -2344,6 +2394,9 @@ msgstr "无工作中心"
 
 msgid "No, stop my timer"
 msgstr "不，停止我的计时器"
+
+msgid "Nobody needs help right now"
+msgstr "当前无人需要帮助"
 
 msgid "Non-nettable"
 msgstr "不计入MRP"
@@ -3081,6 +3134,10 @@ msgstr "解决"
 msgid "Resolved"
 msgstr "已处理"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "已由 {0} 解决"
+
 msgid "Result"
 msgstr "结果"
 
@@ -3342,6 +3399,9 @@ msgstr "选择完成数量"
 msgid "Select a customer"
 msgstr "选择客户"
 
+msgid "Select a location to see its help calls"
+msgstr "选择地点以查看其求助呼叫"
+
 msgid "Select a location to see its material requests"
 msgstr "选择地点以查看其物料申请"
 
@@ -3584,6 +3644,9 @@ msgstr "软性截止日期"
 
 msgid "Solid"
 msgstr "纯色"
+
+msgid "Someone is coming"
+msgstr "有人正在赶来"
 
 msgid "Something else"
 msgstr "其他"
@@ -4163,6 +4226,9 @@ msgstr "件"
 msgid "Unknown"
 msgstr "未知"
 
+msgid "Unknown caller"
+msgstr "未知呼叫人"
+
 msgid "Unknown gauge"
 msgstr "未知量具"
 
@@ -4298,6 +4364,9 @@ msgstr "请等待照片上传完成"
 msgid "Waiting"
 msgstr "等待中"
 
+msgid "Waiting {wait}"
+msgstr "等待 {wait}"
+
 msgid "Waiting on"
 msgstr "等待"
 
@@ -4384,6 +4453,9 @@ msgstr "您的{processName}资格已于{expiredDate}过期。"
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "您的账户尚未属于任何公司。完成 Carbon ERP 入职流程以继续。"
+
+msgid "Your calls"
+msgstr "您的呼叫"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "您的组织需要身份验证器应用。在 Carbon 中设置，然后返回此处。"

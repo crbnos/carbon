@@ -90,6 +90,10 @@ msgstr "{0} की स्थिति: {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} बंद है। इसका समय परिवर्तित नहीं किया जा सकता।"
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} रास्ते में है"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} आइटम"
@@ -234,6 +238,9 @@ msgstr "{maxSizeMB}MB सीमा"
 msgid "{name} is already taken"
 msgstr "{name} पहले से मौजूद है"
 
+msgid "{name} is coming"
+msgstr "{name} आ रहा है"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% पूर्ण"
@@ -277,6 +284,9 @@ msgstr "{station} ने इसका अनुरोध किया था। 
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} प्रतीक्षा में"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel} टाइमर शुरू हुआ"
@@ -356,8 +366,15 @@ msgstr "खाता सेटिंग्स"
 msgid "Account: {0}"
 msgstr "खाता: {0}"
 
+msgid "Acknowledge"
+msgstr "स्वीकार करें"
+
 msgid "Acknowledge & finish"
 msgstr "स्वीकार करें और समाप्त करें"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "{0} द्वारा स्वीकृत"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "साइन इन करके, आप <0>सेवा की शर�
 msgid "By?"
 msgstr "द्वारा?"
 
+msgid "Call for help"
+msgstr "सहायता के लिए कॉल करें"
+
 msgid "Cancel"
 msgstr "रद्द करें"
 
 msgid "Cancel request"
 msgstr "अनुरोध रद्द करें"
+
+msgid "Cancel the help call for {reason}"
+msgstr "{reason} के लिए सहायता कॉल रद्द करें"
 
 msgid "Cancel the request for {what}"
 msgstr "{what} के लिए अनुरोध रद्द करें"
@@ -1340,6 +1363,12 @@ msgstr "विफल विशेषताएं"
 msgid "Failed to add the stock"
 msgstr "स्टॉक जोड़ने में विफल"
 
+msgid "Failed to call for help"
+msgstr "सहायता के लिए कॉल करने में विफल"
+
+msgid "Failed to cancel the help call"
+msgstr "सहायता कॉल रद्द करने में विफल"
+
 msgid "Failed to cancel the request"
 msgstr "अनुरोध रद्द करने में विफल"
 
@@ -1370,11 +1399,17 @@ msgstr "storageUnits को प्राप्त करने में वि�
 msgid "Failed to get options"
 msgstr "विकल्प प्राप्त करने में विफल"
 
+msgid "Failed to load help calls"
+msgstr "सहायता कॉल लोड करने में विफल"
+
 msgid "Failed to load material requests"
 msgstr "सामग्री अनुरोध लोड नहीं हो सके"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "बिन लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
+
+msgid "Failed to load the reasons"
+msgstr "कारण लोड करने में विफल"
 
 msgid "Failed to process image"
 msgstr "छवि को संसाधित करने में विफल"
@@ -1534,6 +1569,12 @@ msgstr "सख़्त समय-सीमा"
 
 msgid "Heading {level}"
 msgstr "शीर्षक {level}"
+
+msgid "Help"
+msgstr "सहायता"
+
+msgid "Help calls"
+msgstr "सहायता कॉल"
 
 msgid "Hex value"
 msgstr "हेक्स मान"
@@ -2128,6 +2169,9 @@ msgstr "इस स्थान के किसी भी बिन में �
 msgid "No camera was found. Choose a file instead."
 msgstr "कोई कैमरा नहीं मिला। इसके बजाय फ़ाइल चुनें।"
 
+msgid "No cancelled help calls"
+msgstr "कोई रद्द सहायता कॉल नहीं"
+
 msgid "No cancelled material requests"
 msgstr "कोई रद्द सामग्री अनुरोध नहीं"
 
@@ -2249,6 +2293,9 @@ msgstr "कोई पिकिंग सूची नहीं"
 msgid "No printer configured"
 msgstr "कोई प्रिंटर कॉन्फ़िगर नहीं किया गया"
 
+msgid "No reasons are set up for this screen."
+msgstr "इस स्क्रीन के लिए कोई कारण सेट नहीं है।"
+
 msgid "No reasons match."
 msgstr "कोई कारण मेल नहीं खाता।"
 
@@ -2263,6 +2310,9 @@ msgstr "निरीक्षण करने के लिए कोई शे�
 
 msgid "No resolution"
 msgstr "कोई समाधान नहीं"
+
+msgid "No resolved help calls"
+msgstr "कोई हल की गई सहायता कॉल नहीं"
 
 msgid "No resolved material requests"
 msgstr "कोई निपटाया गया सामग्री अनुरोध नहीं"
@@ -2344,6 +2394,9 @@ msgstr "कोई वर्क सेंटर मौजूद नहीं ह�
 
 msgid "No, stop my timer"
 msgstr "नहीं, मेरा टाइमर रोकें"
+
+msgid "Nobody needs help right now"
+msgstr "अभी किसी को सहायता की आवश्यकता नहीं है"
 
 msgid "Non-nettable"
 msgstr "MRP से बाहर"
@@ -3081,6 +3134,10 @@ msgstr "हल करें"
 msgid "Resolved"
 msgstr "निपटाया गया"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "{0} द्वारा हल किया गया"
+
 msgid "Result"
 msgstr "परिणाम"
 
@@ -3342,6 +3399,9 @@ msgstr "पूर्ण मात्रा का चयन करें"
 msgid "Select a customer"
 msgstr "एक ग्राहक चुनें"
 
+msgid "Select a location to see its help calls"
+msgstr "सहायता कॉल देखने के लिए एक स्थान चुनें"
+
 msgid "Select a location to see its material requests"
 msgstr "सामग्री अनुरोध देखने के लिए स्थान चुनें"
 
@@ -3584,6 +3644,9 @@ msgstr "नरम समय-सीमा"
 
 msgid "Solid"
 msgstr "ठोस"
+
+msgid "Someone is coming"
+msgstr "कोई आ रहा है"
 
 msgid "Something else"
 msgstr "कुछ और"
@@ -4163,6 +4226,9 @@ msgstr "इकाई"
 msgid "Unknown"
 msgstr "अज्ञात"
 
+msgid "Unknown caller"
+msgstr "अज्ञात कॉलर"
+
 msgid "Unknown gauge"
 msgstr "अज्ञात गेज"
 
@@ -4298,6 +4364,9 @@ msgstr "फ़ोटो अपलोड होने तक प्रतीक�
 msgid "Waiting"
 msgstr "प्रतीक्षा में"
 
+msgid "Waiting {wait}"
+msgstr "प्रतीक्षा {wait}"
+
 msgid "Waiting on"
 msgstr "प्रतीक्षा में"
 
@@ -4384,6 +4453,9 @@ msgstr "आपकी {processName} योग्यता {expiredDate} को �
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "आपका खाता अभी तक किसी कंपनी का हिस्सा नहीं है। जारी रखने के लिए Carbon ERP में ऑनबोर्डिंग पूर्ण करें।"
+
+msgid "Your calls"
+msgstr "आपकी कॉल"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "आपके संगठन को एक ऑथेंटिकेटर ऐप की आवश्यकता है। इसे Carbon में सेट अप करें, फिर यहाँ वापस आएं।"

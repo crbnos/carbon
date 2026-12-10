@@ -76,6 +76,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   gauge: 3,
   gaugeCalibrationRecord: 4,
   group: 23, // min 29
+  helpCall: 2,
   holiday: 3,
   inspection: 5,
   inspectionDocument: 3,

@@ -4990,6 +4990,10 @@ msgstr "您确定要删除量具类型：{0}？此操作无法撤销。"
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "您确定要删除该组：{0}？此操作无法撤销。"
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr "确定要删除求助原因：{0}吗？此操作无法撤销。"
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "您确定要删除假期：{name}？此操作无法撤销。"
 
@@ -7837,6 +7841,9 @@ msgid "Color"
 msgstr "颜色"
 
 msgid "Colors"
+msgstr "颜色"
+
+msgid "Colour"
 msgstr "颜色"
 
 msgid "Column"
@@ -10832,6 +10839,9 @@ msgstr "删除资金"
 msgid "Delete Group"
 msgstr "删除群组"
 
+msgid "Delete Help Call Reason"
+msgstr "删除求助原因"
+
 msgid "Delete Holiday"
 msgstr "删除假期"
 
@@ -12407,6 +12417,9 @@ msgstr "编辑量具类型"
 
 msgid "Edit Group"
 msgstr "编辑组"
+
+msgid "Edit Help Call Reason"
+msgstr "编辑求助原因"
 
 msgid "Edit Holiday"
 msgstr "编辑假期"
@@ -15354,6 +15367,9 @@ msgstr "引导式"
 msgid "Guided implementation"
 msgstr "引导式实施"
 
+msgid "Hand"
+msgstr "手"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "处理循环和冲销凭证"
 
@@ -15392,6 +15408,12 @@ msgstr "健康"
 
 msgid "Help"
 msgstr "帮助"
+
+msgid "Help Call Reason"
+msgstr "求助原因"
+
+msgid "Help Call Reasons"
+msgstr "求助原因"
 
 msgid "Hex value"
 msgstr "十六进制值"
@@ -15826,6 +15848,9 @@ msgstr "ICE 导出"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE 导出，FY{fiscalYear}"
+
+msgid "Icon"
+msgstr "图标"
 
 msgid "Icon Emoji"
 msgstr "图标表情符号"
@@ -19993,6 +20018,9 @@ msgstr "新总账科目"
 msgid "New Group"
 msgstr "新建群组"
 
+msgid "New Help Call Reason"
+msgstr "新建求助原因"
+
 msgid "New Holiday"
 msgstr "新假期"
 
@@ -21560,6 +21588,9 @@ msgstr "无偿更换"
 msgid "No-charge Replacement"
 msgstr "无偿更换"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr "此原因不会发送任何通知。呼叫仅显示在看板上。"
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "此账户中没有人可以审批强制删除，因此无法提交申请。Carbon 工作人员不负责审批，必须由公司自己的管理员提出申请。"
 
@@ -21929,6 +21960,9 @@ msgstr "通知，{0} 未读"
 
 msgid "Notify"
 msgstr "通知"
+
+msgid "Notify groups"
+msgstr "通知群组"
 
 msgid "Notify someone"
 msgstr "通知某人"
@@ -27863,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4（最细特殊）"
 
+msgid "Safety"
+msgstr "安全"
+
 msgid "Safety stock"
 msgstr "安全库存"
 
@@ -30202,6 +30239,9 @@ msgstr "最早优先排序"
 msgid "Sort latest first"
 msgstr "最新优先排序"
 
+msgid "Sort order"
+msgstr "排序"
+
 msgid "Sorted by activity date, newest first"
 msgstr "按活动日期排序，最新在前"
 
@@ -31040,6 +31080,9 @@ msgstr "检测到替代链"
 
 msgid "Supersession Mode"
 msgstr "替代模式"
+
+msgid "Supervisor"
+msgstr "主管"
 
 msgid "supplier"
 msgstr "供应商"

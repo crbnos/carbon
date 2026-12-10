@@ -37,3 +37,6 @@ export const DISMISS_PIN_OVERLAY_SHORTCUT: ShortcutInput = {
   key: KeyboardKeys.Escape,
   enabledOnInputElements: true
 };
+
+/** Open the help sheet from any screen. */
+export const HELP_CALL_SHORTCUT: ShortcutInput = "alt+h";

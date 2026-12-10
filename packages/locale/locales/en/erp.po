@@ -4990,6 +4990,10 @@ msgstr "Are you sure you want to delete the gauge type: {0}? This cannot be undo
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "Are you sure you want to delete the group: {0}? This cannot be undone."
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 
@@ -7838,6 +7842,9 @@ msgstr "Color"
 
 msgid "Colors"
 msgstr "Colors"
+
+msgid "Colour"
+msgstr "Colour"
 
 msgid "Column"
 msgstr "Column"
@@ -10832,6 +10839,9 @@ msgstr "Delete Funding"
 msgid "Delete Group"
 msgstr "Delete Group"
 
+msgid "Delete Help Call Reason"
+msgstr "Delete Help Call Reason"
+
 msgid "Delete Holiday"
 msgstr "Delete Holiday"
 
@@ -12407,6 +12417,9 @@ msgstr "Edit Gauge Type"
 
 msgid "Edit Group"
 msgstr "Edit Group"
+
+msgid "Edit Help Call Reason"
+msgstr "Edit Help Call Reason"
 
 msgid "Edit Holiday"
 msgstr "Edit Holiday"
@@ -15354,6 +15367,9 @@ msgstr "Guided"
 msgid "Guided implementation"
 msgstr "Guided implementation"
 
+msgid "Hand"
+msgstr "Hand"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Handle recurring and reversing journal entries"
 
@@ -15392,6 +15408,12 @@ msgstr "Healthy"
 
 msgid "Help"
 msgstr "Help"
+
+msgid "Help Call Reason"
+msgstr "Help Call Reason"
+
+msgid "Help Call Reasons"
+msgstr "Help Call Reasons"
 
 msgid "Hex value"
 msgstr "Hex value"
@@ -15826,6 +15848,9 @@ msgstr "ICE Export"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE Export, FY{fiscalYear}"
+
+msgid "Icon"
+msgstr "Icon"
 
 msgid "Icon Emoji"
 msgstr "Icon Emoji"
@@ -19993,6 +20018,9 @@ msgstr "New GL Account"
 msgid "New Group"
 msgstr "New Group"
 
+msgid "New Help Call Reason"
+msgstr "New Help Call Reason"
+
 msgid "New Holiday"
 msgstr "New Holiday"
 
@@ -21560,6 +21588,9 @@ msgstr "No-charge replacement"
 msgid "No-charge Replacement"
 msgstr "No-charge Replacement"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr "Nobody gets a notification for this reason. Calls show on the board only."
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 
@@ -21929,6 +21960,9 @@ msgstr "Notifications, {0} unread"
 
 msgid "Notify"
 msgstr "Notify"
+
+msgid "Notify groups"
+msgstr "Notify groups"
 
 msgid "Notify someone"
 msgstr "Notify someone"
@@ -27863,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (finest special)"
 
+msgid "Safety"
+msgstr "Safety"
+
 msgid "Safety stock"
 msgstr "Safety stock"
 
@@ -30202,6 +30239,9 @@ msgstr "Sort earliest first"
 msgid "Sort latest first"
 msgstr "Sort latest first"
 
+msgid "Sort order"
+msgstr "Sort order"
+
 msgid "Sorted by activity date, newest first"
 msgstr "Sorted by activity date, newest first"
 
@@ -31040,6 +31080,9 @@ msgstr "Supersession chain detected"
 
 msgid "Supersession Mode"
 msgstr "Supersession Mode"
+
+msgid "Supervisor"
+msgstr "Supervisor"
 
 msgid "supplier"
 msgstr "supplier"

@@ -181,6 +181,20 @@ const previews = [
     ]
   },
   {
+    name: "HelpCallCreated",
+    heading: "Help called",
+    message: "Help called: Need a supervisor",
+    reference: "Need a supervisor",
+    cta: "Open help calls",
+    url: "https://mes.carbon.ms/x/help-calls",
+    details: [
+      { label: "Work center", value: "CNC Mill 1" },
+      { label: "Location", value: "Main Plant" },
+      { label: "Note", value: "Spindle alarm on the second setup" },
+      { label: "Called by", value: "Tom Sawyer" }
+    ]
+  },
+  {
     name: "MaintenanceDispatchCreated",
     heading: "New maintenance dispatch",
     message: "New maintenance dispatch MD-0012 created",

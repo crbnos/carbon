@@ -345,6 +345,8 @@ export const Constants = {
       glAccountClass: ["Asset", "Liability", "Equity", "Revenue", "Expense"],
       glConsolidatedRate: ["Average", "Current", "Historical"],
       glIncomeBalance: ["Balance Sheet", "Income Statement"],
+      helpCallReasonAction: ["Call", "Material", "Maintenance", "Quality"],
+      helpCallStatus: ["Open", "Acknowledged", "Resolved", "Cancelled"],
       implementationStateKind: [
         "gate",
         "task",

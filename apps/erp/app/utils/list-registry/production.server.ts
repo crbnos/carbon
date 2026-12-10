@@ -11,10 +11,12 @@ import {
   getJobOperationBatchMembers,
   getJobs,
   getProcedures,
+  getHelpCallReasons,
   getScrapReasons,
   JOB_OPERATION_BATCHES_PAGING,
   JOBS_PAGING,
   PROCEDURES_PAGING,
+  HELP_CALL_REASONS_PAGING,
   SCRAP_REASONS_PAGING
 } from "~/modules/production/production.service";
 import { BATCH_LIST_EXPORT_VALUES } from "~/modules/production/ui/Batches/batch-list-export";
@@ -174,10 +176,18 @@ export const scrapReasonsList = searchList({
   service: getScrapReasons
 });
 
+export const helpCallReasonsList = searchList({
+  key: "help-call-reasons",
+  gate: { "production.helpCallReasons": "View" },
+  paging: HELP_CALL_REASONS_PAGING,
+  service: getHelpCallReasons
+});
+
 export const productionLists: Record<string, ListDefinition> = {
   [jobsList.key]: jobsList,
   [assemblyInstructionsList.key]: assemblyInstructionsList,
   [operationBatchesList.key]: operationBatchesList,
   [proceduresList.key]: proceduresList,
-  [scrapReasonsList.key]: scrapReasonsList
+  [scrapReasonsList.key]: scrapReasonsList,
+  [helpCallReasonsList.key]: helpCallReasonsList
 };

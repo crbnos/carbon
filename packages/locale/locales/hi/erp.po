@@ -4990,6 +4990,10 @@ msgstr "क्या आप गेज प्रकार {0} को हटान
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "क्या आप समूह {0} को हटाना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।"
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr "क्या आप वाकई सहायता कॉल का कारण {0} हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।"
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "क्या आप छुट्टी {name} को हटाना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।"
 
@@ -7837,6 +7841,9 @@ msgid "Color"
 msgstr "रंग"
 
 msgid "Colors"
+msgstr "रंग"
+
+msgid "Colour"
 msgstr "रंग"
 
 msgid "Column"
@@ -10832,6 +10839,9 @@ msgstr "हटाएँ फंडिंग"
 msgid "Delete Group"
 msgstr "समूह हटाएं"
 
+msgid "Delete Help Call Reason"
+msgstr "सहायता कॉल का कारण हटाएँ"
+
 msgid "Delete Holiday"
 msgstr "छुट्टी हटाएं"
 
@@ -12407,6 +12417,9 @@ msgstr "गेज प्रकार संपादित करें"
 
 msgid "Edit Group"
 msgstr "समूह संपादित करें"
+
+msgid "Edit Help Call Reason"
+msgstr "सहायता कॉल का कारण संपादित करें"
 
 msgid "Edit Holiday"
 msgstr "छुट्टी संपादित करें"
@@ -15354,6 +15367,9 @@ msgstr "निर्देशित"
 msgid "Guided implementation"
 msgstr "निर्देशित कार्यान्वयन"
 
+msgid "Hand"
+msgstr "हाथ"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "आवर्ती और उलट जर्नल प्रविष्टियों को संभालें"
 
@@ -15392,6 +15408,12 @@ msgstr "स्वस्थ"
 
 msgid "Help"
 msgstr "मदद"
+
+msgid "Help Call Reason"
+msgstr "सहायता कॉल का कारण"
+
+msgid "Help Call Reasons"
+msgstr "सहायता कॉल के कारण"
 
 msgid "Hex value"
 msgstr "हेक्स मान"
@@ -15826,6 +15848,9 @@ msgstr "ICE निर्यात करें"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "ICE निर्यात करें, FY{fiscalYear}"
+
+msgid "Icon"
+msgstr "आइकन"
 
 msgid "Icon Emoji"
 msgstr "आइकन इमोजी"
@@ -19993,6 +20018,9 @@ msgstr "नया लेजर खाता"
 msgid "New Group"
 msgstr "नया समूह"
 
+msgid "New Help Call Reason"
+msgstr "नया सहायता कॉल कारण"
+
 msgid "New Holiday"
 msgstr "नई छुट्टी"
 
@@ -21560,6 +21588,9 @@ msgstr "नि:शुल्क प्रतिस्थापन"
 msgid "No-charge Replacement"
 msgstr "नि:शुल्क प्रतिस्थापन"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr "इस कारण के लिए किसी को सूचना नहीं मिलती। कॉल केवल बोर्ड पर दिखती हैं।"
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "इस खाते में कोई भी ज़बरन हटाने को अनुमोदित नहीं कर सकता, इसलिए इसका अनुरोध नहीं किया जा सकता। Carbon के स्टाफ़ इन्हें अनुमोदित नहीं करते: कंपनी के अपने किसी एडमिन को अनुरोध करना होगा।"
 
@@ -21929,6 +21960,9 @@ msgstr "सूचनाएं, {0} अपढ़"
 
 msgid "Notify"
 msgstr "सूचित करें"
+
+msgid "Notify groups"
+msgstr "समूहों को सूचित करें"
 
 msgid "Notify someone"
 msgstr "किसी को सूचित करें"
@@ -27863,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (सबसे बारीक विशेष)"
 
+msgid "Safety"
+msgstr "सुरक्षा"
+
 msgid "Safety stock"
 msgstr "सुरक्षा स्टॉक"
 
@@ -30202,6 +30239,9 @@ msgstr "पहले जल्द से जल्द क्रमित कर�
 msgid "Sort latest first"
 msgstr "पहले नवीनतम क्रमित करें"
 
+msgid "Sort order"
+msgstr "क्रमबद्ध करने का क्रम"
+
 msgid "Sorted by activity date, newest first"
 msgstr "गतिविधि की तिथि के अनुसार क्रमबद्ध, नवीनतम पहले"
 
@@ -31040,6 +31080,9 @@ msgstr "प्रतिस्थापन श्रृंखला का पत
 
 msgid "Supersession Mode"
 msgstr "प्रतिस्थापन मोड"
+
+msgid "Supervisor"
+msgstr "पर्यवेक्षक"
 
 msgid "supplier"
 msgstr "आपूर्तिकर्ता"

@@ -20,6 +20,7 @@ import {
   dimensions,
   failureModes,
   gaugeTypes,
+  helpCallReasons,
   nonConformanceRequiredActions,
   nonConformanceTypes,
   paymentTerms,
@@ -355,6 +356,14 @@ export const COVERAGE = {
       "production status matrix",
       "material request with status",
       "both"
+    )
+  },
+  helpCallStatus: {
+    values: enumValues("helpCallStatus"),
+    missing: matrix(
+      "production status matrix",
+      "help call with status",
+      "all four"
     )
   },
   pickingListStatus: {
@@ -1458,6 +1467,7 @@ export function foundation(ctx: ValidationCtx): void {
     ],
     ["production.pickingLists", dataset.production.pickingLists],
     ["production.materialRequests", dataset.production.materialRequests],
+    ["production.helpCalls", dataset.production.helpCalls],
     ["quality.workflows", dataset.quality.workflows],
     ["quality.nonConformances", dataset.quality.nonConformances],
     ["quality.inspections", dataset.quality.inspections],
@@ -4830,6 +4840,49 @@ export function eventsJobAndPicking(ctx: ValidationCtx): void {
     }
   }
   checkCoverage(fail, { materialRequestStatus: seenRequestStatuses });
+
+  // Only a Call reason makes a row; one active call per reason and station.
+  const seenCallStatuses = new Set<string>();
+  const activeCallKeys = new Set<string>();
+  for (const [index, call] of dataset.production.helpCalls.entries()) {
+    const where = `production.helpCalls[${index}]`;
+    seenCallStatuses.add(call.status);
+    const reason = helpCallReasons.find((r) => r.name === call.reason);
+    if (reason?.action !== "Call") {
+      fail(`${where}: "${call.reason}" is not a seeded Call reason`);
+    }
+    const job = jobByKey.get(call.job);
+    if (!job) {
+      fail(`${where}: unknown job key "${call.job}"`);
+      continue;
+    }
+    if (!RELEASED_OPEN_JOB_STATUSES.has(job.status)) {
+      fail(
+        `${where}: job "${call.job}" is ${job.status}, not an open released job`
+      );
+    }
+    const opCount = rootOpCountOf(job.item);
+    if (
+      !Number.isInteger(call.operationOrder) ||
+      call.operationOrder < 1 ||
+      call.operationOrder > opCount
+    ) {
+      fail(
+        `${where}: operationOrder ${call.operationOrder} is not within the ${opCount} root operations of "${job.item}"`
+      );
+    }
+    if (call.status === "Open" || call.status === "Acknowledged") {
+      const key = `${call.reason}|${call.job}|${call.operationOrder}`;
+      if (activeCallKeys.has(key)) {
+        fail(`${where}: a second active "${call.reason}" call at one station`);
+      }
+      activeCallKeys.add(key);
+    }
+    if (call.note !== undefined && !call.note.trim()) {
+      fail(`${where}: empty note`);
+    }
+  }
+  checkCoverage(fail, { helpCallStatus: seenCallStatuses });
 }
 
 export function genealogy(ctx: ValidationCtx): void {
@@ -8576,6 +8629,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["production.productionRecordInputs", production.productionRecordInputs],
     ["production.pickingLists", production.pickingLists],
     ["production.materialRequests", production.materialRequests],
+    ["production.helpCalls", production.helpCalls],
     ["quality.workflows", quality.workflows],
     ["quality.nonConformances", quality.nonConformances],
     ["quality.inspections", quality.inspections],

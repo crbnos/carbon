@@ -90,6 +90,10 @@ msgstr "{0} ist {1}"
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} ist abgeschlossen. Die Zeit kann nicht mehr geändert werden."
 
+#. placeholder {0}: acknowledger.fullName
+msgid "{0} is on the way"
+msgstr "{0} ist unterwegs"
+
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
 msgstr "{0} Artikel"
@@ -234,6 +238,9 @@ msgstr "{maxSizeMB}MB Grenze"
 msgid "{name} is already taken"
 msgstr "{name} ist bereits vergeben"
 
+msgid "{name} is coming"
+msgstr "{name} kommt"
+
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
 msgstr "{name}, {0}, {percent}% abgeschlossen"
@@ -277,6 +284,9 @@ msgstr "{station} hat es angefordert. Es wird nichts geliefert, und die Anforder
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} auf Lager, in keinem Lagerplatz"
+
+msgid "{waiting} waiting"
+msgstr "{waiting} wartend"
 
 msgid "{workTypeLabel} timer started"
 msgstr "{workTypeLabel}-Timer gestartet"
@@ -356,8 +366,15 @@ msgstr "Kontoeinstellungen"
 msgid "Account: {0}"
 msgstr "Konto: {0}"
 
+msgid "Acknowledge"
+msgstr "Bestätigen"
+
 msgid "Acknowledge & finish"
 msgstr "Bestätigen & beenden"
+
+#. placeholder {0}: acknowledger.fullName
+msgid "Acknowledged by {0}"
+msgstr "Bestätigt von {0}"
 
 #. placeholder {0}: members.length
 msgid "across {0} jobs"
@@ -722,11 +739,17 @@ msgstr "Mit der Anmeldung stimmen Sie den <0>Nutzungsbedingungen</0> und der <1>
 msgid "By?"
 msgstr "Von?"
 
+msgid "Call for help"
+msgstr "Hilfe anfordern"
+
 msgid "Cancel"
 msgstr "Abbrechen"
 
 msgid "Cancel request"
 msgstr "Anforderung abbrechen"
+
+msgid "Cancel the help call for {reason}"
+msgstr "Hilfeanruf für {reason} abbrechen"
 
 msgid "Cancel the request for {what}"
 msgstr "Die Anforderung für {what} abbrechen"
@@ -1340,6 +1363,12 @@ msgstr "Fehlgeschlagene Merkmale"
 msgid "Failed to add the stock"
 msgstr "Bestand konnte nicht hinzugefügt werden"
 
+msgid "Failed to call for help"
+msgstr "Hilfe konnte nicht angefordert werden"
+
+msgid "Failed to cancel the help call"
+msgstr "Hilfeanruf konnte nicht abgebrochen werden"
+
 msgid "Failed to cancel the request"
 msgstr "Anforderung konnte nicht abgebrochen werden"
 
@@ -1370,11 +1399,17 @@ msgstr "Fehler beim Abrufen von Lagerbereichen"
 msgid "Failed to get options"
 msgstr "Fehler beim Abrufen von Optionen"
 
+msgid "Failed to load help calls"
+msgstr "Hilfeanrufe konnten nicht geladen werden"
+
 msgid "Failed to load material requests"
 msgstr "Materialanforderungen konnten nicht geladen werden"
 
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Lagerplätze konnten nicht geladen werden. Schließen Sie dies und versuchen Sie es erneut."
+
+msgid "Failed to load the reasons"
+msgstr "Die Gründe konnten nicht geladen werden"
 
 msgid "Failed to process image"
 msgstr "Fehler beim Verarbeiten des Bildes"
@@ -1534,6 +1569,12 @@ msgstr "Harte Frist"
 
 msgid "Heading {level}"
 msgstr "Überschrift {level}"
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "Help calls"
+msgstr "Hilfeanrufe"
 
 msgid "Hex value"
 msgstr "Hex-Wert"
@@ -2128,6 +2169,9 @@ msgstr "Kein Lagerplatz an diesem Standort enthält dieses Teil."
 msgid "No camera was found. Choose a file instead."
 msgstr "Keine Kamera gefunden. Wählen Sie stattdessen eine Datei."
 
+msgid "No cancelled help calls"
+msgstr "Keine stornierten Hilfeanrufe"
+
 msgid "No cancelled material requests"
 msgstr "Keine stornierten Materialanforderungen"
 
@@ -2249,6 +2293,9 @@ msgstr "Keine Kommissionierlisten"
 msgid "No printer configured"
 msgstr "Kein Drucker konfiguriert"
 
+msgid "No reasons are set up for this screen."
+msgstr "Für diese Ansicht sind keine Gründe eingerichtet."
+
 msgid "No reasons match."
 msgstr "Keine Gründe gefunden."
 
@@ -2263,6 +2310,9 @@ msgstr "Keine verbleibenden Einheiten zu prüfen."
 
 msgid "No resolution"
 msgstr "Keine Lösung"
+
+msgid "No resolved help calls"
+msgstr "Keine erledigten Hilfeanrufe"
 
 msgid "No resolved material requests"
 msgstr "Keine erledigten Materialanforderungen"
@@ -2344,6 +2394,9 @@ msgstr "Keine Arbeitsplätze vorhanden"
 
 msgid "No, stop my timer"
 msgstr "Nein, Timer stoppen"
+
+msgid "Nobody needs help right now"
+msgstr "Im Moment braucht niemand Hilfe"
 
 msgid "Non-nettable"
 msgstr "Nicht disponierbar"
@@ -3081,6 +3134,10 @@ msgstr "Klären"
 msgid "Resolved"
 msgstr "Erledigt"
 
+#. placeholder {0}: resolver.fullName
+msgid "Resolved by {0}"
+msgstr "Erledigt von {0}"
+
 msgid "Result"
 msgstr "Ergebnis"
 
@@ -3342,6 +3399,9 @@ msgstr "Fertigstellungsmenge auswählen"
 msgid "Select a customer"
 msgstr "Kunde auswählen"
 
+msgid "Select a location to see its help calls"
+msgstr "Wählen Sie einen Standort, um dessen Hilfeanrufe zu sehen"
+
 msgid "Select a location to see its material requests"
 msgstr "Standort wählen, um seine Materialanforderungen zu sehen"
 
@@ -3584,6 +3644,9 @@ msgstr "Weiche Frist"
 
 msgid "Solid"
 msgstr "Einfarbig"
+
+msgid "Someone is coming"
+msgstr "Jemand kommt"
 
 msgid "Something else"
 msgstr "Etwas anderes"
@@ -4163,6 +4226,9 @@ msgstr "Einheit"
 msgid "Unknown"
 msgstr "Unbekannt"
 
+msgid "Unknown caller"
+msgstr "Unbekannter Anrufer"
+
 msgid "Unknown gauge"
 msgstr "Unbekanntes Prüfmittel"
 
@@ -4298,6 +4364,9 @@ msgstr "Warten, bis das Foto hochgeladen ist"
 msgid "Waiting"
 msgstr "Wartend"
 
+msgid "Waiting {wait}"
+msgstr "Wartezeit {wait}"
+
 msgid "Waiting on"
 msgstr "Wartet auf"
 
@@ -4384,6 +4453,9 @@ msgstr "Ihre {processName}-Qualifikation ist am {expiredDate} abgelaufen."
 
 msgid "Your account isn't part of a company yet. Complete onboarding in the Carbon ERP to continue."
 msgstr "Ihr Konto ist noch nicht Teil eines Unternehmens. Schließen Sie das Onboarding in Carbon ERP ab, um fortzufahren."
+
+msgid "Your calls"
+msgstr "Ihre Anrufe"
 
 msgid "Your organization requires an authenticator app. Set it up in Carbon, then come back here."
 msgstr "Ihre Organisation erfordert eine Authentifizierungs-App. Richten Sie sie in Carbon ein und kommen Sie dann hierher zurück."

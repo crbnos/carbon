@@ -1162,6 +1162,8 @@ export const path = {
       generatePath(`${x}/shared/views/delete/${id}`),
     deleteScrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/delete/${id}`),
+    deleteHelpCallReason: (id: string) =>
+      generatePath(`${x}/production/help-call-reasons/delete/${id}`),
     deleteSerialNumberSequence: (id: string) =>
       generatePath(`${x}/settings/serial-numbers/delete/${id}`),
     deleteServiceJobEstimateLine: (jobId: string, lineId: string) =>
@@ -1282,6 +1284,7 @@ export const path = {
     external: {
       mes: MES_URL,
       mesBatch: (id: string) => `${MES_URL}/x/batch/${id}`,
+      mesHelpCalls: `${MES_URL}/x/help-calls`,
       mesJob: (id: string) => `${MES_URL}/x/job/${id}`,
       mesJobOperation: (id: string) => `${MES_URL}/x/operation/${id}`,
       mesJobOperationComplete: (id: string) => `${MES_URL}/x/end/${id}`,
@@ -2121,6 +2124,7 @@ export const path = {
     newSalesRFQLine: (id: string) => generatePath(`${x}/sales-rfq/${id}/new`),
     newSalesRule: `${x}/sales/sales-rules/new`,
     newScrapReason: `${x}/production/scrap-reasons/new`,
+    newHelpCallReason: `${x}/production/help-call-reasons/new`,
     newSerialNumberSequence: `${x}/settings/serial-numbers/new`,
     newService: `${x}/service/new`,
     newServiceJob: `${x}/service-job/new`,
@@ -2776,6 +2780,9 @@ export const path = {
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,
+    helpCallReason: (id: string) =>
+      generatePath(`${x}/production/help-call-reasons/${id}`),
+    helpCallReasons: `${x}/production/help-call-reasons`,
     security: `${x}/settings/security`,
     selectCompany,
     sequences: `${x}/settings/sequences`,

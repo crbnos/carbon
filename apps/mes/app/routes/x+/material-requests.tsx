@@ -9,16 +9,10 @@ import {
   materialRequestDelivery
 } from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
-import { useRevalidator } from "@carbon/query";
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@carbon/react";
+import { Badge, Tabs, TabsList, TabsTrigger } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import {
-  LuBox,
-  LuMapPin,
-  LuMessageSquarePlus,
-  LuRefreshCw
-} from "react-icons/lu";
+import { LuBox, LuMapPin, LuMessageSquarePlus } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
@@ -33,7 +27,7 @@ import {
   RequestOutcome
 } from "#/components/MaterialRequest/RequestOutcome";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
-import { MesEmptyState } from "#/components/MesEmptyState";
+import { MesEmptyState, MesRetryButton } from "#/components/MesEmptyState";
 import { userContext } from "#/context";
 import type {
   ClosedMaterialRequest,
@@ -159,7 +153,6 @@ function MaterialRequestsBoard() {
   const { status, requests, bins, history, loadFailed, noLocation } =
     useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();
-  const revalidator = useRevalidator();
   const { t } = useLingui();
   const open = requests.length;
   const shown = status === "Open" ? open : history.length;
@@ -237,18 +230,7 @@ function MaterialRequestsBoard() {
                 empty[status]
               )
             }
-            action={
-              loadFailed && (
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  leftIcon={<LuRefreshCw />}
-                  onClick={() => revalidator.revalidate()}
-                >
-                  <Trans>Try again</Trans>
-                </Button>
-              )
-            }
+            action={loadFailed && <MesRetryButton />}
           />
         )}
       </div>

@@ -35,6 +35,7 @@
     "./document-edit.server": "./src/document-edit.server.ts",
     "./email.server": "./src/email.server.ts",
     "./events": "./src/events.ts",
+    "./help-call": "./src/help-call.ts",
     "./inngest": "./src/inngest/client.ts",
     "./party-contact": "./src/party-contact.ts",
     "./packing-slip-document.server": "./src/packing-slip-document.server.tsx",

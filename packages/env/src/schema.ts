@@ -595,6 +595,12 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "false hides the React Query devtools button the ERP and MES show in development",
+    browser: true
   }
 });
 

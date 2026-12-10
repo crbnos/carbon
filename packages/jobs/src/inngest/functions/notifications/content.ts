@@ -312,6 +312,33 @@ async function buildEventContent(
       };
     }
 
+    case NotificationEvent.HelpCallCreated: {
+      const helpCall = await client
+        .from("helpCall")
+        .select("note, helpCallReason(name), workCenter(name), location(name)")
+        .eq("id", documentId)
+        .eq("companyId", opts.companyId)
+        .single();
+
+      if (helpCall.error) {
+        logger.error("Failed to get helpCall", { error: helpCall.error });
+        throw documentLookupError(helpCall.error);
+      }
+
+      const reason = helpCall.data.helpCallReason?.name ?? "Help";
+      return {
+        // The caller is not named here: the bell adds "by {caller}" and the
+        // email a "Called by" row (`getActorLabel`).
+        description: `Help called: ${reason}`,
+        reference: reason,
+        details: buildDetails([
+          { label: "Work center", value: helpCall.data.workCenter?.name },
+          { label: "Location", value: helpCall.data.location?.name },
+          { label: "Note", value: helpCall.data.note }
+        ])
+      };
+    }
+
     case NotificationEvent.MaintenanceDispatchCreated: {
       const maintenanceDispatchCreated = await client
         .from("maintenanceDispatch")
@@ -1704,6 +1731,8 @@ export function getActorLabel(type: NotificationEvent): string | null {
       return "Rejected by";
     case NotificationEvent.MaintenanceDispatchCreated:
       return "Created by";
+    case NotificationEvent.HelpCallCreated:
+      return "Called by";
     case NotificationEvent.SalesRuleViolation:
       return "Submitted by";
     default:

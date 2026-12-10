@@ -4990,6 +4990,10 @@ msgstr "Êtes-vous sûr de vouloir supprimer le type d'instrument : {0} ? Cette 
 msgid "Are you sure you want to delete the group: {0}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le groupe : {0}? Cette action ne peut pas être annulée."
 
+#. placeholder {0}: helpCallReason.name
+msgid "Are you sure you want to delete the help call reason: {0}? This cannot be undone."
+msgstr "Êtes-vous sûr de vouloir supprimer le motif d'appel d'aide : {0} ? Cette action est irréversible."
+
 msgid "Are you sure you want to delete the holiday: {name}? This cannot be undone."
 msgstr "Êtes-vous sûr de vouloir supprimer le jour férié : {name} ? Cette action ne peut pas être annulée."
 
@@ -7838,6 +7842,9 @@ msgstr "Couleur"
 
 msgid "Colors"
 msgstr "Couleurs"
+
+msgid "Colour"
+msgstr "Couleur"
 
 msgid "Column"
 msgstr "Colonne"
@@ -10832,6 +10839,9 @@ msgstr "Supprimer Financement"
 msgid "Delete Group"
 msgstr "Supprimer le groupe"
 
+msgid "Delete Help Call Reason"
+msgstr "Supprimer le motif d'appel d'aide"
+
 msgid "Delete Holiday"
 msgstr "Supprimer le jour férié"
 
@@ -12407,6 +12417,9 @@ msgstr "Modifier le type d'instrument"
 
 msgid "Edit Group"
 msgstr "Modifier le groupe"
+
+msgid "Edit Help Call Reason"
+msgstr "Modifier le motif d'appel d'aide"
 
 msgid "Edit Holiday"
 msgstr "Modifier le congé"
@@ -15354,6 +15367,9 @@ msgstr "Guidé"
 msgid "Guided implementation"
 msgstr "Mise en œuvre guidée"
 
+msgid "Hand"
+msgstr "Main"
+
 msgid "Handle recurring and reversing journal entries"
 msgstr "Gérer les écritures comptables récurrentes et contrepassées"
 
@@ -15392,6 +15408,12 @@ msgstr "Sain"
 
 msgid "Help"
 msgstr "Aide"
+
+msgid "Help Call Reason"
+msgstr "Motif d'appel d'aide"
+
+msgid "Help Call Reasons"
+msgstr "Motifs d'appel d'aide"
 
 msgid "Hex value"
 msgstr "Valeur hexadécimale"
@@ -15826,6 +15848,9 @@ msgstr "Exportation ICE"
 
 msgid "ICE Export, FY{fiscalYear}"
 msgstr "Exportation ICE, EF{fiscalYear}"
+
+msgid "Icon"
+msgstr "Icône"
 
 msgid "Icon Emoji"
 msgstr "Emoji d'icône"
@@ -19993,6 +20018,9 @@ msgstr "Nouveau compte général"
 msgid "New Group"
 msgstr "Nouveau Groupe"
 
+msgid "New Help Call Reason"
+msgstr "Nouveau motif d'appel d'aide"
+
 msgid "New Holiday"
 msgstr "Nouveau Congé"
 
@@ -21560,6 +21588,9 @@ msgstr "remplacement gratuit"
 msgid "No-charge Replacement"
 msgstr "Remplacement gratuit"
 
+msgid "Nobody gets a notification for this reason. Calls show on the board only."
+msgstr "Personne ne reçoit de notification pour ce motif. Les appels apparaissent uniquement sur le tableau."
+
 msgid "Nobody in this account can approve a force delete, so it cannot be requested. Carbon staff do not approve them: one of the company's own Admins must ask."
 msgstr "Personne dans ce compte ne peut approuver une suppression forcée, elle ne peut donc pas être demandée. L'équipe Carbon ne les approuve pas : un administrateur propre à la société doit en faire la demande."
 
@@ -21929,6 +21960,9 @@ msgstr "Notifications, {0} non lues"
 
 msgid "Notify"
 msgstr "Notifier"
+
+msgid "Notify groups"
+msgstr "Notifier les groupes"
 
 msgid "Notify someone"
 msgstr "Notifier quelqu'un"
@@ -27863,6 +27897,9 @@ msgstr "S-3"
 msgid "S-4 (finest special)"
 msgstr "S-4 (spécial le plus fin)"
 
+msgid "Safety"
+msgstr "Sécurité"
+
 msgid "Safety stock"
 msgstr "Stock de sécurité"
 
@@ -30202,6 +30239,9 @@ msgstr "Trier du plus ancien au plus récent"
 msgid "Sort latest first"
 msgstr "Trier du plus récent au plus ancien"
 
+msgid "Sort order"
+msgstr "Ordre de tri"
+
 msgid "Sorted by activity date, newest first"
 msgstr "Trié par date d’activité, les plus récentes en premier"
 
@@ -31040,6 +31080,9 @@ msgstr "Chaîne de remplacement détectée"
 
 msgid "Supersession Mode"
 msgstr "Mode de remplacement"
+
+msgid "Supervisor"
+msgstr "Superviseur"
 
 msgid "supplier"
 msgstr "Fournisseur"
