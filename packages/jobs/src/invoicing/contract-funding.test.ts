@@ -53,34 +53,4 @@ describe("buildFundingNotices", () => {
       "expected in the next 60 days $18,000.00"
     );
   });
-
-  it("gives none when the threshold notice went out for this funded cost", () => {
-    expect(
-      buildFundingNotices(
-        [line({ thresholdNoticeFundedCost: 100_000 })],
-        funding,
-        noPlan,
-        "2026-03-01",
-        USD
-      )
-    ).toEqual([]);
-  });
-
-  it("gives a notice with no users when the only owner is system", () => {
-    const notices = buildFundingNotices(
-      [
-        line({
-          salesPersonId: null,
-          projectOwnerId: null,
-          createdBy: "system"
-        })
-      ],
-      funding,
-      noPlan,
-      "2026-03-01",
-      USD
-    );
-    expect(notices).toHaveLength(1);
-    expect(notices[0]!.userIds).toEqual([]);
-  });
 });

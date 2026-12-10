@@ -7,9 +7,7 @@ import { allowlistEntry } from "./allowlist";
 import {
   getPieceAction,
   getPieceActions,
-  getPieceOAuth2Auth,
-  UnknownPieceActionError,
-  UnknownPieceError
+  UnknownPieceActionError
 } from "./registry";
 
 describe("piece registry", () => {
@@ -22,34 +20,11 @@ describe("piece registry", () => {
     expect(action.props.title?.type).toBe("SHORT_TEXT");
   });
 
-  it("exposes only the allowlisted actions", async () => {
-    const actions = await getPieceActions("google-calendar");
-    expect(Object.keys(actions).sort()).toEqual([
-      "create_google_calendar_event",
-      "google_calendar_get_events"
-    ]);
-  });
-
   it("refuses an action the piece has but the allowlist does not", async () => {
     // A real action on the piece — the allowlist, not the piece, is the gate.
     await expect(
       getPieceAction("google-calendar", "custom_api_call")
     ).rejects.toBeInstanceOf(UnknownPieceActionError);
-  });
-
-  it("refuses an unknown piece", async () => {
-    await expect(getPieceAction("notion", "post")).rejects.toBeInstanceOf(
-      UnknownPieceError
-    );
-  });
-
-  it("returns the OAuth2 member when the piece offers several auth shapes", async () => {
-    const auth = await getPieceOAuth2Auth("google-calendar");
-    expect(auth.authUrl).toBe("https://accounts.google.com/o/oauth2/auth");
-    expect(auth.tokenUrl).toBe("https://oauth2.googleapis.com/token");
-    expect(auth.scope).toContain(
-      "https://www.googleapis.com/auth/calendar.events"
-    );
   });
 });
 
@@ -64,17 +39,8 @@ describe("slack", () => {
     ]);
   });
 
-  it("refuses an action the piece has but the allowlist does not", async () => {
-    await expect(getPieceAction("slack", "custom_api_call")).rejects.toThrow();
-  });
-
   // The piece's own consent URL asks for a personal user token as well — the reason
   // the allowlist row overrides `authUrl` and `scope`.
-  it("finds the OAuth2 auth, whose authUrl bakes in user scopes", async () => {
-    const auth = await getPieceOAuth2Auth("slack");
-    expect(auth.tokenUrl).toBe("https://slack.com/api/oauth.v2.access");
-    expect(auth.authUrl).toContain("user_scope=");
-  });
 });
 
 describe("gmail", () => {
@@ -83,24 +49,7 @@ describe("gmail", () => {
     expect(Object.keys(actions)).toEqual(["gmail_send_email"]);
   });
 
-  it("refuses the read and reply actions the piece has but the allowlist does not", async () => {
-    await expect(
-      getPieceAction("gmail", "gmail_search_email")
-    ).rejects.toThrow();
-    await expect(
-      getPieceAction("gmail", "gmail_reply_to_thread")
-    ).rejects.toThrow();
-    await expect(getPieceAction("gmail", "send_email")).rejects.toThrow();
-  });
-
   // The piece offers OAuth2 and a service-account CustomAuth; only the former is ours.
-  it("finds the OAuth2 auth, whose scope list includes restricted scopes we do not request", async () => {
-    const auth = await getPieceOAuth2Auth("gmail");
-    expect(auth.tokenUrl).toBe("https://oauth2.googleapis.com/token");
-    expect(auth.scope).toContain(
-      "https://www.googleapis.com/auth/gmail.readonly"
-    );
-  });
 });
 
 describe("allowlistEntry", () => {

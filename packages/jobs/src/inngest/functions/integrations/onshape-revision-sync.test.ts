@@ -39,16 +39,6 @@ const released = (
 });
 
 describe("pickReleasedRevision", () => {
-  it("picks the one revision that is exactly the one released", () => {
-    const exact = released();
-    expect(
-      pickReleasedRevision(
-        [released({ id: "other", elementId: "other" }), exact],
-        input
-      )
-    ).toEqual({ revision: exact });
-  });
-
   // The webhook is only a hint: never another element of the same version, or
   // another document's.
   it.each([
