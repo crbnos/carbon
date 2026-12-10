@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "Hat beslemesi yüklenemedi"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "Parça ayrıntıları yüklenemedi."
 
 msgid "Could not look up this label. Try again."
 msgstr "Bu etiket aranamadı. Tekrar deneyin."
@@ -1961,7 +1961,7 @@ msgstr "Malzeme gerekli"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Gerekli: {0}"
 
 msgid "New"
 msgstr "Yeni"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "Kullanılabilir izlenen varlık bulunamadı"
 
 msgid "No bin"
-msgstr ""
+msgstr "Göz yok"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Kamera bulunamadı. Bunun yerine bir dosya seçin."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Stokta yok · Siparişte"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Elde yok"
 
 msgid "None on the shelf"
 msgstr "Rafta hiç yok"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "ERP'yi aç"
 
 msgid "Open item"
-msgstr ""
+msgstr "Açık stok kartı"
 
 msgid "Open item image"
 msgstr "Stok kartı görselini aç"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Hazırlık, zamanlayıcı çalışıyor"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Raf eksik"
 
 msgid "short"
 msgstr "kısa"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "İstasyon: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Hattaki istasyonlar"
 
 msgid "stations short"
 msgstr "eksik istasyonlar"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Adımlar eksik"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Bu lokasyondaki stok"
 
 msgid "Stock at:"
 msgstr "Stok konumu:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Doğrula"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "Set {kit} üzerinden"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "Set {kit} üzerinden (op {op} için verildi)"
 
 msgid "View"
 msgstr "Görüntüle"

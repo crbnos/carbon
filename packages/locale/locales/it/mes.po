@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "Impossibile caricare l'alimentazione linea"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "Impossibile caricare i dettagli del componente."
 
 msgid "Could not look up this label. Try again."
 msgstr "Impossibile cercare questa etichetta. Riprova."
@@ -1961,7 +1961,7 @@ msgstr "Serve materiale"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Richiede {0}"
 
 msgid "New"
 msgstr "Nuovo"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "Nessuna entità tracciata disponibile trovata"
 
 msgid "No bin"
-msgstr ""
+msgstr "Nessun contenitore"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Nessuna fotocamera trovata. Scegli invece un file."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Nessuna giacenza · In ordine"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Nessuna giacenza disponibile"
 
 msgid "None on the shelf"
 msgstr "Nessuno sullo scaffale"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "Apri ERP"
 
 msgid "Open item"
-msgstr ""
+msgstr "Articolo aperto"
 
 msgid "Open item image"
 msgstr "Apri immagine dell'articolo"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Attrezzaggio, timer in corso"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Scaffale insufficiente"
 
 msgid "short"
 msgstr "breve"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "Stazione: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Postazioni sulla linea"
 
 msgid "stations short"
 msgstr "postazioni in carenza"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Passi mancanti"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Giacenza in questa ubicazione"
 
 msgid "Stock at:"
 msgstr "Disponibile in:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Verifica"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "tramite Kit {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "tramite Kit {kit} (prelevato all'operazione {op})"
 
 msgid "View"
 msgstr "Visualizza"

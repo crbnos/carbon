@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "No se pudo cargar la alimentación de línea"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "No se pudieron cargar los detalles de la pieza."
 
 msgid "Could not look up this label. Try again."
 msgstr "No se pudo buscar esta etiqueta. Inténtelo de nuevo."
@@ -1961,7 +1961,7 @@ msgstr "Se necesita material"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Necesita {0}"
 
 msgid "New"
 msgstr "Nuevo"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "No se encontraron entidades rastreadas disponibles"
 
 msgid "No bin"
-msgstr ""
+msgstr "Sin contenedor"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "No se encontró ninguna cámara. Elija un archivo en su lugar."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Sin existencias · En pedido"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Sin existencias"
 
 msgid "None on the shelf"
 msgstr "Ninguno en el estante"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "Abrir ERP"
 
 msgid "Open item"
-msgstr ""
+msgstr "Artículo abierto"
 
 msgid "Open item image"
 msgstr "Abrir imagen del artículo"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Preparación, temporizador en marcha"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Estante insuficiente"
 
 msgid "short"
 msgstr "corto"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "Estación: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Estaciones en la línea"
 
 msgid "stations short"
 msgstr "estaciones con faltante"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Faltan pasos"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Existencias en esta ubicación"
 
 msgid "Stock at:"
 msgstr "Existencias en:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Verificar"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "vía Kit {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "vía Kit {kit} (emitido en la operación {op})"
 
 msgid "View"
 msgstr "Ver"

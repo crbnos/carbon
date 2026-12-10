@@ -953,7 +953,7 @@ msgid "{componentCount, plural, one {# component} other {# components}}"
 msgstr "{componentCount, plural, one {# 个组件} other {# 个组件}}"
 
 msgid "{conflicts, plural, one {# conflict} other {# conflicts}}"
-msgstr ""
+msgstr "{conflicts, plural, one {# 个冲突} other {# 个冲突}}"
 
 msgid "{count, plural, one {# asset} other {# assets}}"
 msgstr "{count, plural, one {# 项资产} other {# 项资产}}"
@@ -974,7 +974,7 @@ msgid "{count, plural, one {# tool on this operation is not linked to a step, so
 msgstr "{count, plural, other {此操作中有 # 个工具未关联到步骤，因此会在每个步骤中显示。}}"
 
 msgid "{count, plural, one {# unsaved change} other {# unsaved changes}}"
-msgstr ""
+msgstr "{count, plural, one {# 项未保存的更改} other {# 项未保存的更改}}"
 
 msgid "{count, plural, one {# warning} other {# warnings}}"
 msgstr "{count, plural, one {# 条警告} other {# 条警告}}"
@@ -1239,7 +1239,7 @@ msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
 msgid "{name} (copy)"
-msgstr ""
+msgstr "{name}（副本）"
 
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
@@ -1281,7 +1281,7 @@ msgid "{name} unassigned"
 msgstr "已取消 {name} 的分配"
 
 msgid "{name} was deleted while you changed it"
-msgstr ""
+msgstr "{name} 在您修改期间已被删除"
 
 msgid "{name}, {rowName}"
 msgstr "{name}, {rowName}"
@@ -1290,7 +1290,7 @@ msgid "{name}: {changed}"
 msgstr "{name}: {changed}"
 
 msgid "{name}: {field} was changed by both of you"
-msgstr ""
+msgstr "{name}：{field} 已被你们双方同时更改"
 
 msgid "{name}: {value}"
 msgstr "{name}: {value}"
@@ -1403,7 +1403,7 @@ msgid "{quantity} without a serial number"
 msgstr "{quantity} 无序列号"
 
 msgid "{queued} job upgrades queued"
-msgstr ""
+msgstr "{queued} 个工单升级排队中"
 
 #. placeholder {0}: module.rows.length
 msgid "{reached}/{0} pages"
@@ -3541,10 +3541,10 @@ msgid "Add Parameter"
 msgstr "添加参数"
 
 msgid "Add Part"
-msgstr ""
+msgstr "添加零件"
 
 msgid "Add Part to the Whole Method"
-msgstr ""
+msgstr "将零件添加到整个方法"
 
 msgid "Add Partner"
 msgstr "添加合作伙伴"
@@ -3715,7 +3715,7 @@ msgid "Add to stock for future use"
 msgstr "添加到库存以供将来使用"
 
 msgid "Add Tool"
-msgstr ""
+msgstr "添加刀具"
 
 msgid "Add tools"
 msgstr "添加工具"
@@ -3941,7 +3941,7 @@ msgid "All change requests"
 msgstr "所有变更请求"
 
 msgid "All changes saved"
-msgstr ""
+msgstr "所有更改已保存"
 
 msgid "All changes to auditable entities are being recorded."
 msgstr "所有可审计实体的更改都正在被记录。"
@@ -7591,7 +7591,7 @@ msgid "Choose which part numbers new quote, order, invoice and packing slip line
 msgstr "选择新建报价单、订单、发票和装箱单的行打印哪些零件号。客户可以覆盖此选择。"
 
 msgid "Choose which value to keep"
-msgstr ""
+msgstr "选择保留的值"
 
 msgid "Choose your style"
 msgstr "选择您的风格"
@@ -11423,13 +11423,13 @@ msgid "Diagram title"
 msgstr "图表标题"
 
 msgid "did {duration} of labor"
-msgstr ""
+msgstr "人工 {duration}"
 
 msgid "did {duration} of machine"
-msgstr ""
+msgstr "机器 {duration}"
 
 msgid "did {duration} of setup"
-msgstr ""
+msgstr "换型 {duration}"
 
 msgid "Difference"
 msgstr "差异"
@@ -11528,7 +11528,7 @@ msgid "Discard"
 msgstr "丢弃"
 
 msgid "Discard Changes"
-msgstr ""
+msgstr "放弃更改"
 
 msgid "Discard import"
 msgstr "丢弃导入"
@@ -11815,7 +11815,7 @@ msgid "Draft Journal Entries"
 msgstr "草稿分录"
 
 msgid "Draft not saved"
-msgstr ""
+msgstr "草稿未保存"
 
 msgid "Draft only"
 msgstr "仅限草稿"
@@ -11827,7 +11827,7 @@ msgid "Draft Request"
 msgstr "草稿请求"
 
 msgid "Draft saved"
-msgstr ""
+msgstr "草稿已保存"
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "已于 <0/> 保存为草稿。在此之前不会保存任何内容。"
@@ -11854,7 +11854,7 @@ msgid "Drag the red waypoints in the viewer"
 msgstr "在查看器中拖动红色路点"
 
 msgid "Drag to another operation"
-msgstr ""
+msgstr "拖到其他工序"
 
 msgid "Drag to place on drawing"
 msgstr "拖动以在图纸上放置"
@@ -13391,7 +13391,7 @@ msgid "Every asset's payment rows are cut again from the payment terms. Rows you
 msgstr "每项资产的付款行将从付款条件中重新生成。您编辑、添加或删除的行将被替换。"
 
 msgid "Every change below is saved together as one revision of the method."
-msgstr ""
+msgstr "以下所有更改将作为该方法的一个修订版一并保存。"
 
 msgid "Every change to an active lease, with the amounts before and after."
 msgstr "对启用租赁的每项更改，显示更改前后的金额。"
@@ -13464,7 +13464,7 @@ msgid "Every row was imported successfully."
 msgstr "每一行都已成功导入。"
 
 msgid "Every saved change to this method, newest first."
-msgstr ""
+msgstr "此方法的所有已保存更改，最新的在前。"
 
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "此类型的每个存储单元都不计入MRP：MRP 和拣货会忽略其中的库存。"
@@ -14135,7 +14135,7 @@ msgid "Failed to save the earned value"
 msgstr "保存已赚值失败"
 
 msgid "Failed to save the work instruction"
-msgstr ""
+msgstr "保存作业指导书失败"
 
 msgid "Failed to save tools"
 msgstr "保存工具失败"
@@ -14644,7 +14644,7 @@ msgid "For example Site or Ordered by"
 msgstr "例如：站点或下单人"
 
 msgid "For example: inspect edges before welding"
-msgstr ""
+msgstr "例如：焊接前检查边缘"
 
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
@@ -14832,7 +14832,7 @@ msgstr "来自零件的物料清单"
 
 #. placeholder {0}: job.fromVersion
 msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr ""
+msgstr "来自版本 {0} · {changes, plural, one {# 项更改} other {# 项更改}}"
 
 msgid "From:"
 msgstr "来源："
@@ -16454,7 +16454,7 @@ msgid "Instructions"
 msgstr "说明"
 
 msgid "Instructions and Tags"
-msgstr ""
+msgstr "指导书与标签"
 
 msgid "Instructions are inherited from the procedure."
 msgstr "说明从程序文件继承。"
@@ -17341,7 +17341,7 @@ msgid "Keep editing"
 msgstr "继续编辑"
 
 msgid "Keep Editing"
-msgstr ""
+msgstr "继续编辑"
 
 msgid "Keep existing pricing, only add new items"
 msgstr "保留现有定价，仅添加新物料"
@@ -17362,7 +17362,7 @@ msgid "Keep mine"
 msgstr "保留我的"
 
 msgid "Keep Mine"
-msgstr ""
+msgstr "保留我的"
 
 msgid "Keep my numbers"
 msgstr "保留我的数量和日期"
@@ -17386,7 +17386,7 @@ msgid "Keep picking"
 msgstr "继续拣货"
 
 msgid "Keep the job's side of a conflict"
-msgstr ""
+msgstr "保留工单一方的冲突内容"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
@@ -17814,7 +17814,7 @@ msgid "Leave empty, or enter 0, to show everything MRP plans."
 msgstr "留空或输入 0 以显示 MRP 计划的所有内容。"
 
 msgid "Leave the method?"
-msgstr ""
+msgstr "离开此方法？"
 
 msgid "Leave this page"
 msgstr "离开此页面"
@@ -17824,7 +17824,7 @@ msgid "Leave Value empty to print the “{0}” custom field."
 msgstr "将值留空以打印“{0}”自定义字段。"
 
 msgid "Leave without saving"
-msgstr ""
+msgstr "不保存直接离开"
 
 msgid "Left item"
 msgstr "左项"
@@ -18233,7 +18233,7 @@ msgid "Load"
 msgstr "负荷"
 
 msgid "Load More"
-msgstr ""
+msgstr "加载更多"
 
 msgid "Load newer"
 msgstr "加载更新"
@@ -19214,7 +19214,7 @@ msgid "Method Revision"
 msgstr "方法修订版"
 
 msgid "Method saved"
-msgstr ""
+msgstr "方法已保存"
 
 msgid "Method type"
 msgstr "供料方式"
@@ -19492,7 +19492,7 @@ msgid "More items for {0}: {1}"
 msgstr "{0}的更多项目: {1}"
 
 msgid "More method actions"
-msgstr ""
+msgstr "更多方法操作"
 
 msgid "More options"
 msgstr "更多选项"
@@ -19607,7 +19607,7 @@ msgid "Move to Group"
 msgstr "移动到组"
 
 msgid "Move to Operation"
-msgstr ""
+msgstr "移动到工序"
 
 msgid "Move to tax codes"
 msgstr "转移到税码"
@@ -20642,7 +20642,7 @@ msgid "No changes recorded"
 msgstr "未记录任何更改"
 
 msgid "No changes saved yet"
-msgstr ""
+msgstr "尚无已保存的更改"
 
 msgid "No changes yet."
 msgstr "还没有变更。"
@@ -21094,7 +21094,7 @@ msgid "No open invoices"
 msgstr "没有未结发票"
 
 msgid "No open job was made from an older version"
-msgstr ""
+msgstr "没有从旧版本创建的未结工单"
 
 msgid "No open jobs for sales orders are projected to complete at this location in the next {horizon} days."
 msgstr "该地点在接下来{horizon}天内没有计划完成的销售订单相关的未结工单。"
@@ -21133,10 +21133,10 @@ msgid "No open work has a target date."
 msgstr "没有未结工作设置了目标日期。"
 
 msgid "No operation"
-msgstr ""
+msgstr "无工序"
 
 msgid "No operation (issued to the whole method)"
-msgstr ""
+msgstr "无工序（发放给整个方法）"
 
 msgid "No operations"
 msgstr "无工序"
@@ -21158,7 +21158,7 @@ msgid "No operations yet"
 msgstr "暂无工序"
 
 msgid "No operations yet. Add one to start the method."
-msgstr ""
+msgstr "尚无工序。请添加一个工序以开始此方法。"
 
 msgid "No operators."
 msgstr "没有操作员。"
@@ -21200,7 +21200,7 @@ msgid "No parts or charges"
 msgstr "无零件更改。"
 
 msgid "No parts or tools on this method"
-msgstr ""
+msgstr "此方法没有零件或刀具"
 
 msgid "No passkeys registered yet."
 msgstr "还没有已登记的通行密钥。"
@@ -21296,7 +21296,7 @@ msgid "No production events recorded for this operation yet"
 msgstr "此操作尚未记录任何生产事件"
 
 msgid "No production events yet."
-msgstr ""
+msgstr "尚无生产事件。"
 
 msgid "No production recorded yet."
 msgstr "还没有生产记录。"
@@ -21578,7 +21578,7 @@ msgid "No upcoming invoice."
 msgstr "暂无即将开具的发票。"
 
 msgid "No upgrade base"
-msgstr ""
+msgstr "无升级基准版本"
 
 msgid "No value"
 msgstr "没有值"
@@ -21781,7 +21781,7 @@ msgid "Not job time"
 msgstr "不是工单时间"
 
 msgid "Not made from a released version"
-msgstr ""
+msgstr "非基于已发布版本制作"
 
 msgid "Not mapped"
 msgstr "未映射"
@@ -23056,7 +23056,7 @@ msgid "Outliers"
 msgstr "异常值"
 
 msgid "Outline"
-msgstr ""
+msgstr "大纲"
 
 msgid "Output"
 msgstr "输出"
@@ -23365,7 +23365,7 @@ msgid "Part of this invoice is already in the opening inventory. That part is po
 msgstr "发票的一部分已计入期初库存。该部分改为过账至此科目，而不计入库存。"
 
 msgid "Part or Tool"
-msgstr ""
+msgstr "零件或刀具"
 
 msgid "Part Supersession"
 msgstr "零件替代"
@@ -23416,7 +23416,7 @@ msgid "Parts & items"
 msgstr "零件和物料"
 
 msgid "Parts issued to the whole method"
-msgstr ""
+msgstr "整个方法的零件发料"
 
 msgid "Parts of the open balance to pay by a date."
 msgstr "在某一日期前需支付的未付余额部分。"
@@ -25031,7 +25031,7 @@ msgid "Pull"
 msgstr "拉取"
 
 msgid "Pull From"
-msgstr ""
+msgstr "领料来源"
 
 msgid "Pull from {providerName}"
 msgstr "从 {providerName} 拉取"
@@ -25748,7 +25748,7 @@ msgid "ready to keep or revert"
 msgstr "就绪保存或恢复"
 
 msgid "Ready, work recorded"
-msgstr ""
+msgstr "就绪，已记录工作"
 
 msgid "Ready: due to pay"
 msgstr "就绪：已到期，待付款"
@@ -26028,7 +26028,7 @@ msgstr "录音"
 
 #. placeholder {0}: record.index + 1
 msgid "Record {0}"
-msgstr ""
+msgstr "记录 {0}"
 
 msgid "Record a credit from a supplier — it reduces what you owe them. Applications to specific invoices are added after it is created."
 msgstr "记录来自供应商的贷项凭证——它减少了您欠该供应商的金额。与特定发票的关联在创建完成后添加。"
@@ -27585,7 +27585,7 @@ msgid "Review & create"
 msgstr "查看和创建"
 
 msgid "Review & Save"
-msgstr ""
+msgstr "检查并保存"
 
 msgid "Review a correction"
 msgstr "评审更正"
@@ -27594,7 +27594,7 @@ msgid "Review again"
 msgstr "再次评审"
 
 msgid "Review Changes"
-msgstr ""
+msgstr "检查变更"
 
 msgid "Review Date"
 msgstr "评审日期"
@@ -27780,10 +27780,10 @@ msgid "Roles that set default permissions for new employees"
 msgstr "为新员工设置默认权限的角色"
 
 msgid "Roll Out to Jobs"
-msgstr ""
+msgstr "下发至工单"
 
 msgid "Roll Out Version {version} to Jobs"
-msgstr ""
+msgstr "将版本 {version} 下发至工单"
 
 msgid "Roll secret"
 msgstr "轮换密钥"
@@ -28206,13 +28206,13 @@ msgid "Save Draft"
 msgstr "保存草稿"
 
 msgid "Save draft and leave"
-msgstr ""
+msgstr "保存草稿并离开"
 
 msgid "Save Method"
 msgstr "保存方法"
 
 msgid "Save or discard your changes before you sync."
-msgstr ""
+msgstr "同步前请保存或放弃您的更改。"
 
 msgid "Save signature"
 msgstr "保存签名"
@@ -28294,7 +28294,7 @@ msgid "Saving a copy of your current data"
 msgstr "正在保存您当前数据的副本"
 
 msgid "Saving draft…"
-msgstr ""
+msgstr "正在保存草稿…"
 
 msgid "Saving this change firms the planned order. MRP then keeps its quantity and dates, and raises a planning action when it disagrees. Unfirm gives the order back to MRP."
 msgstr "保存此更改将确认该计划订单。随后 MRP 保留其数量和日期，并在两者不一致时生成计划操作。取消确认将把该订单退回 MRP。"
@@ -29165,7 +29165,7 @@ msgid "Sent via Stripe"
 msgstr "已通过 Stripe 发送"
 
 msgid "Separate options with commas"
-msgstr ""
+msgstr "选项之间用逗号分隔"
 
 msgid "Sequence"
 msgstr "编号规则"
@@ -29953,7 +29953,7 @@ msgid "Show more"
 msgstr "显示更多"
 
 msgid "Show older"
-msgstr ""
+msgstr "显示更早的记录"
 
 msgid "Show on this document"
 msgstr "在此文件中显示"
@@ -30540,13 +30540,13 @@ msgid "Started"
 msgstr "开始于"
 
 msgid "started labor"
-msgstr ""
+msgstr "已开始人工"
 
 msgid "started machine"
-msgstr ""
+msgstr "已开始机器"
 
 msgid "started setup"
-msgstr ""
+msgstr "已开始换型"
 
 msgid "Starting"
 msgstr "开始中"
@@ -30674,7 +30674,7 @@ msgid "Steps built on their own, then fitted as one piece: in the step that uses
 msgstr "步骤独自构建，然后作为一个整体拼接：在使用它的步骤中，或者在没有东西使用它时，紧随其自身步骤之后。"
 
 msgid "Steps can be removed"
-msgstr ""
+msgstr "步骤可被删除"
 
 msgid "Still dark out on the floor."
 msgstr "车间仍在黑暗中。"
@@ -31532,7 +31532,7 @@ msgid "Sync Activity"
 msgstr "同步活动"
 
 msgid "Sync Assembly Steps"
-msgstr ""
+msgstr "同步装配步骤"
 
 msgid "Sync Off"
 msgstr "同步已关闭"
@@ -31541,7 +31541,7 @@ msgid "Sync operation"
 msgstr "同步操作"
 
 msgid "Sync Procedure"
-msgstr ""
+msgstr "同步程序文件"
 
 msgid "Sync Tie-Out"
 msgstr "同步对账"
@@ -31553,7 +31553,7 @@ msgstr "已同步"
 #. placeholder {1}: data.updated
 #. placeholder {2}: data.deleted
 msgid "Synced {count} steps ({0} new, {1} updated, {2} removed)"
-msgstr ""
+msgstr "已同步 {count} 个步骤（新增 {0}，更新 {1}，删除 {2}）"
 
 msgid "System"
 msgstr "系统"
@@ -31608,7 +31608,7 @@ msgid "Take the shortest remaining shelf life across the materials consumed to m
 msgstr "采用制造此物料所消耗的原材料中最短的保质期。当产品的有效期取决于其成分时使用。"
 
 msgid "Take Theirs"
-msgstr ""
+msgstr "采用对方版本"
 
 msgid "taken"
 msgstr "已采取"
@@ -32092,7 +32092,7 @@ msgstr "此步骤使用的 {appName} 帐户不可用 — 它已断开连接或�
 
 #. placeholder {0}: conflict.reason
 msgid "The {entity} cannot be upgraded ({0})"
-msgstr ""
+msgstr "{entity} 无法升级（{0}）"
 
 msgid "The accent color used across Carbon."
 msgstr "整个 Carbon 中使用的强调色"
@@ -32300,7 +32300,7 @@ msgid "The code that identifies a bank internationally, 8 or 11 characters. A cr
 msgstr "用于在国际范围内识别银行的代码，包含8个或11个字符。没有该代码，跨境付款将无法正确路由，而国内转账通常使用本地路由代码进行。"
 
 msgid "The commit could not be read"
-msgstr ""
+msgstr "无法读取提交记录"
 
 msgid "The company already has a posted opening balance journal."
 msgstr "公司已有一份已过账的期初余额凭证。"
@@ -32508,7 +32508,7 @@ msgid "The document could not be opened."
 msgstr "无法打开文件。"
 
 msgid "The draft could not be saved"
-msgstr ""
+msgstr "无法保存草稿"
 
 msgid "The earliest delivery date is {earliest}."
 msgstr "最早交货日期为 {earliest}。"
@@ -32547,7 +32547,7 @@ msgid "The evening hours, {name}."
 msgstr "傍晚时段，{name}。"
 
 msgid "The events could not be read."
-msgstr ""
+msgstr "无法读取事件。"
 
 msgid "The exact material part, not just its properties"
 msgstr "傍晚时刻，{name}。"
@@ -32649,7 +32649,7 @@ msgid "The group account this account rolls up to; determines its type, class, a
 msgstr "该账户汇总到的集团账户；确定其类型、级别和报表中的位置。"
 
 msgid "The history could not be read"
-msgstr ""
+msgstr "无法读取历史记录"
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "此工作中心的操作员人工时薪；与记录的人工小时数相结合，将人工成本计入工单的在制品。"
@@ -32748,7 +32748,7 @@ msgid "The items in that list have no reading as text."
 msgstr "该列表中的项目无法读取为文本。"
 
 msgid "The job and the version both changed the {entity}'s {field}"
-msgstr ""
+msgstr "工单和版本都修改了 {entity} 的 {field}"
 
 #. placeholder {0}: changedSince.version
 msgid "The Job changed after version {0} was confirmed"
@@ -32791,7 +32791,7 @@ msgid "The job's work-in-progress balance moves to this asset now, and completin
 msgstr "工单的在制品余额现已转移至此资产，完成工单将扫入其余部分。只显示未关联销售订单或其他资产的未结工单。"
 
 msgid "The jobs could not be read"
-msgstr ""
+msgstr "无法读取工单"
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "该规则应用的调整类型 - 折扣、附加费或固定覆盖；与金额类型结合以计算每行的实际增量。"
@@ -32940,13 +32940,13 @@ msgid "The material types you organize your stock by"
 msgstr "您用来组织库存的原材料类型"
 
 msgid "The method could not be read"
-msgstr ""
+msgstr "无法读取方法"
 
 msgid "The method was not saved"
-msgstr ""
+msgstr "方法未保存"
 
 msgid "The method was saved by someone else while you edited"
-msgstr ""
+msgstr "您编辑期间，方法已被他人保存"
 
 msgid "The model is still loading."
 msgstr "模型正在加载。"
@@ -33043,10 +33043,10 @@ msgid "The opening balances are as of the end of {0}."
 msgstr "期初余额截止至 {0} 末。"
 
 msgid "The operation takes the procedure's work instructions, steps and parameters. Steps that are not in the procedure are removed."
-msgstr ""
+msgstr "工序采用程序文件的作业指导书、步骤和参数。不在程序文件中的步骤将被删除。"
 
 msgid "The operation's steps follow the assembly instruction. Steps synced from an instruction before are updated or removed; steps written by hand stay."
-msgstr ""
+msgstr "工序的步骤遵循装配作业指导。此前从作业指导同步的步骤将被更新或删除；手动编写的步骤保留。"
 
 msgid "The operations and steps your parts move through"
 msgstr "您的零件所经历的工序和步骤"
@@ -33082,7 +33082,7 @@ msgid "The part has a newer model than this instruction."
 msgstr "该零件有比此说明更新的模型。"
 
 msgid "The part is issued at the operation you choose."
-msgstr ""
+msgstr "零件在您选择的工序处发料。"
 
 msgid "The part is manufactured as its own job when the parent that needs it is built."
 msgstr "当需要该零件的父级被构造时，该零件被制造为其自己的工作。"
@@ -33450,7 +33450,7 @@ msgid "the station's working hours from its shifts, less holidays and maintenanc
 msgstr "该工作站从其班次的工作时间，减去使其脱机的假日和维护。配置的小时数（您分配的人员）显示在下方。"
 
 msgid "The step takes its tools and its parts with it."
-msgstr ""
+msgstr "该步骤连同其刀具和零件一并移除。"
 
 msgid "The step's settings — this run predates recording the values it used."
 msgstr "步骤的设置 — 此运行早于记录其使用的值。"
@@ -33603,7 +33603,7 @@ msgid "The units to deliver"
 msgstr "待交付的件"
 
 msgid "The upgrades were not queued"
-msgstr ""
+msgstr "升级未加入队列"
 
 msgid "The upload of <0>{name}</0> stopped at {stopped}%. Drop the same file again to continue."
 msgstr "<0>{name}</0> 的上传在 {stopped}% 处停止。再次放下相同文件以继续。"
@@ -33627,7 +33627,7 @@ msgid "The values break the rule \"{constraint}\"."
 msgstr "这些值违反了规则 \"{constraint}\"。"
 
 msgid "The version changes a {entity} the job removed"
-msgstr ""
+msgstr "该版本会更改工单已移除的{entity}"
 
 msgid "The version of the new document"
 msgstr "新文件的版本"
@@ -33636,7 +33636,7 @@ msgid "The version of the new procedure"
 msgstr "新程序文件的版本"
 
 msgid "The version removes a {entity} the job changed"
-msgstr ""
+msgstr "该版本会移除工单已更改的{entity}"
 
 msgid "The version stamp for this document; new versions create a copy that supersedes the previous one without deleting it."
 msgstr "此文件的版本标记；新版本创建一个副本，取代前一个版本而不删除它。"
@@ -33735,7 +33735,7 @@ msgid "These bill of materials lines use a different unit than their item is sto
 msgstr "这些物料清单行使用的单位与其物料的库存单位不同，因此无法与库存进行比较。请更正该行或物料的计量单位。"
 
 msgid "These changes cannot be saved"
-msgstr ""
+msgstr "这些更改无法保存"
 
 msgid "These custom fields will only be available for entities with the same tags"
 msgstr "这些自定义字段仅对具有相同标签的实体可用"
@@ -35537,7 +35537,7 @@ msgid "Untitled line"
 msgstr "未命名行"
 
 msgid "Untitled operation"
-msgstr ""
+msgstr "未命名工序"
 
 msgid "Untitled step"
 msgstr "未命名步骤"
@@ -35691,13 +35691,13 @@ msgstr "升级"
 
 #. placeholder {0}: job.readableId
 msgid "Upgrade {0}"
-msgstr ""
+msgstr "升级 {0}"
 
 msgid "Upgrade open jobs made from an older version. An upgrade keeps what the job changed and the work already recorded on it."
-msgstr ""
+msgstr "升级由旧版本创建的未结工单。升级会保留工单已做的更改以及已记录在其上的工作。"
 
 msgid "Upgrade Selected"
-msgstr ""
+msgstr "升级所选"
 
 msgid "Upgrade to Business"
 msgstr "升级到商业版"
@@ -36146,7 +36146,7 @@ msgid "via"
 msgstr "经由"
 
 msgid "via {kitId}"
-msgstr ""
+msgstr "通过 {kitId}"
 
 msgid "via Digital Quote"
 msgstr "通过数字报价"
@@ -36215,7 +36215,7 @@ msgid "View Employees"
 msgstr "查看员工"
 
 msgid "View File"
-msgstr ""
+msgstr "查看文件"
 
 msgid "View full size"
 msgstr "查看原图"
@@ -36689,7 +36689,7 @@ msgid "What category of failure this is — Mechanical, Electrical, Software, Op
 msgstr "这是什么类别的故障 — 机械、电气、软件、操作员、原材料等；汇总到故障模式帕累托报告中，以便类别细分有意义。"
 
 msgid "What changed and why"
-msgstr ""
+msgstr "变更内容及原因"
 
 msgid "What changes day to day"
 msgstr "每天变化的内容"
@@ -37085,7 +37085,7 @@ msgid "Where this supplier is in your onboarding, such as Prospect or Qualified.
 msgstr "该供应商处于您的准入流程中的哪个阶段，例如潜在或合格。此列表由贵公司管理，不影响审批，也不影响您可以使用的供应商。"
 
 msgid "Where Used"
-msgstr ""
+msgstr "使用位置"
 
 msgid "Where you are today"
 msgstr "你今天的位置"
@@ -37328,7 +37328,7 @@ msgid "Work center (optional)"
 msgstr "工作中心（可选）"
 
 msgid "Work Center and Time"
-msgstr ""
+msgstr "工作中心和工时"
 
 msgid "Work center for {deviceName}"
 msgstr "{deviceName} 的工作中心"
@@ -37659,7 +37659,7 @@ msgid "Your job here: check a real sample of each row, then mark it validated. F
 msgstr "你的工作是：检查每一行的真实样本，然后标记为已验证。基础数据首先加载，然后是主记录，最后是截止时的未结交易。"
 
 msgid "Your latest changes are not in your draft yet. Save the draft to keep them for later."
-msgstr ""
+msgstr "您的最新更改尚未保存到草稿中。请保存草稿以便稍后保留这些更改。"
 
 msgid "Your latest changes could not be saved. Are you sure you want to leave this page?"
 msgstr "您的最新更改未能保存。您确定要离开此页面吗？"

@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "Die Linienversorgung konnte nicht geladen werden"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "Die Details des Teils konnten nicht geladen werden."
 
 msgid "Could not look up this label. Try again."
 msgstr "Dieses Etikett konnte nicht abgerufen werden. Bitte versuchen Sie es erneut."
@@ -1961,7 +1961,7 @@ msgstr "Material benötigt"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Benötigt {0}"
 
 msgid "New"
 msgstr "Neu"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "Keine verfügbaren verfolgten Entitäten gefunden"
 
 msgid "No bin"
-msgstr ""
+msgstr "Kein Lagerplatz"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Keine Kamera gefunden. Wählen Sie stattdessen eine Datei."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Nicht auf Lager · In Bestellung"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Kein Bestand vorhanden"
 
 msgid "None on the shelf"
 msgstr "Nichts im Regal"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "ERP öffnen"
 
 msgid "Open item"
-msgstr ""
+msgstr "Offener Artikel"
 
 msgid "Open item image"
 msgstr "Artikelbild öffnen"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Rüsten, Timer läuft"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Regalbestand knapp"
 
 msgid "short"
 msgstr "kurz"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "Station: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Arbeitsstationen an der Linie"
 
 msgid "stations short"
 msgstr "Arbeitsplätze fehlen"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Schritte fehlen"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Bestand an diesem Standort"
 
 msgid "Stock at:"
 msgstr "Bestand in:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Bestätigen"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "über Set {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "über Set {kit} (ausgegeben bei Arbeitsgang {op})"
 
 msgid "View"
 msgstr "Anzeigen"

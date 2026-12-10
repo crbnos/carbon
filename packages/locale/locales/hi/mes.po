@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "लाइन फ़ीड लोड नहीं हो सका"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "पार्ट का विवरण लोड नहीं हो सका।"
 
 msgid "Could not look up this label. Try again."
 msgstr "यह लेबल खोजा नहीं जा सका। फिर से प्रयास करें।"
@@ -1961,7 +1961,7 @@ msgstr "सामग्री की ज़रूरत"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "{0} की आवश्यकता है"
 
 msgid "New"
 msgstr "नया"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "कोई उपलब्ध ट्रैक किए गए इकाइयां नहीं मिलीं"
 
 msgid "No bin"
-msgstr ""
+msgstr "कोई बिन नहीं"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "कोई कैमरा नहीं मिला। इसके बजाय फ़ाइल चुनें।"
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "स्टॉक में कुछ नहीं · ऑर्डर पर"
 
 msgid "None on hand"
-msgstr ""
+msgstr "कोई स्टॉक उपलब्ध नहीं"
 
 msgid "None on the shelf"
 msgstr "शेल्फ पर कुछ नहीं"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "ERP खोलें"
 
 msgid "Open item"
-msgstr ""
+msgstr "खुला आइटम"
 
 msgid "Open item image"
 msgstr "आइटम की छवि खोलें"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "सेटअप, टाइमर चल रहा है"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "शेल्फ में कमी"
 
 msgid "short"
 msgstr "छोटा"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "स्टेशन: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "उत्पादन लाइन पर स्टेशन"
 
 msgid "stations short"
 msgstr "कम स्टेशन"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "चरण गायब हैं"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "इस स्थान पर स्टॉक"
 
 msgid "Stock at:"
 msgstr "स्टॉक का स्थान:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "सत्यापित करें"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "किट {kit} के माध्यम से"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "किट {kit} के माध्यम से (ऑप {op} पर जारी)"
 
 msgid "View"
 msgstr "देखें"

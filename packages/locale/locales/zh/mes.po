@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "无法加载生产线"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "无法加载零件详情。"
 
 msgid "Could not look up this label. Try again."
 msgstr "无法查询此标签，请重试。"
@@ -1961,7 +1961,7 @@ msgstr "需要物料"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "需要 {0}"
 
 msgid "New"
 msgstr "新建"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "未找到可用的追踪实体"
 
 msgid "No bin"
-msgstr ""
+msgstr "无料箱"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "未找到摄像头。请改为选择文件。"
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "无库存 · 已订购"
 
 msgid "None on hand"
-msgstr ""
+msgstr "无现存库存"
 
 msgid "None on the shelf"
 msgstr "货架上没有"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "打开 ERP"
 
 msgid "Open item"
-msgstr ""
+msgstr "未结物料"
 
 msgid "Open item image"
 msgstr "打开物料图片"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "换型，计时器运行中"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "货架缺料"
 
 msgid "short"
 msgstr "短缺"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "工位：{stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "产线工位"
 
 msgid "stations short"
 msgstr "工位短缺"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "缺少步骤"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "此地点的库存"
 
 msgid "Stock at:"
 msgstr "库存位置："
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "验证"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "经由套件 {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "经由套件 {kit}（在工序 {op} 发料）"
 
 msgid "View"
 msgstr "查看"

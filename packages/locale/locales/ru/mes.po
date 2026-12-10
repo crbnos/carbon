@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "Не удалось загрузить линию подачи"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "Не удалось загрузить сведения о детали."
 
 msgid "Could not look up this label. Try again."
 msgstr "Не удалось найти эту метку. Попробуйте ещё раз."
@@ -1961,7 +1961,7 @@ msgstr "Нужен материал"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Требуется {0}"
 
 msgid "New"
 msgstr "Новое"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "Не найдено доступных отслеживаемых объектов"
 
 msgid "No bin"
-msgstr ""
+msgstr "Нет ячейки"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Камера не найдена. Выберите файл."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Нет в наличии · Заказано"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Нет в наличии"
 
 msgid "None on the shelf"
 msgstr "Нет на полке"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "Открыть ERP"
 
 msgid "Open item"
-msgstr ""
+msgstr "Открытая позиция"
 
 msgid "Open item image"
 msgstr "Открыть изображение номенклатуры"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Наладка, таймер запущен"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Не хватает на полке"
 
 msgid "short"
 msgstr "короткий"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "Станция: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Посты на линии"
 
 msgid "stations short"
 msgstr "постов не хватает"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Шаги не заполнены"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Запас на этой площадке"
 
 msgid "Stock at:"
 msgstr "Запасы в:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Подтвердить"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "через комплект {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "через комплект {kit} (выдан на операции {op})"
 
 msgid "View"
 msgstr "Просмотр"

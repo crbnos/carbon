@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "라인 피드를 불러올 수 없습니다"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "부품 상세 정보를 불러올 수 없습니다."
 
 msgid "Could not look up this label. Try again."
 msgstr "이 라벨을 조회할 수 없습니다. 다시 시도하세요."
@@ -1961,7 +1961,7 @@ msgstr "자재 필요"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "{0} 필요"
 
 msgid "New"
 msgstr "신규"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "가용 추적 항목을 찾을 수 없습니다"
 
 msgid "No bin"
-msgstr ""
+msgstr "빈 없음"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "카메라를 찾을 수 없습니다. 대신 파일을 선택하세요."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "재고 없음 · 발주 중"
 
 msgid "None on hand"
-msgstr ""
+msgstr "보유 재고 없음"
 
 msgid "None on the shelf"
 msgstr "선반에 없음"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "ERP 열기"
 
 msgid "Open item"
-msgstr ""
+msgstr "미결 품목"
 
 msgid "Open item image"
 msgstr "품목 이미지 열기"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "셋업, 타이머 실행 중"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "선반 부족"
 
 msgid "short"
 msgstr "부족"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "스테이션: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "라인의 작업 스테이션"
 
 msgid "stations short"
 msgstr "스테이션 부족"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "단계가 누락되었습니다"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "이 사업장의 재고"
 
 msgid "Stock at:"
 msgstr "재고 위치:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "확인"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "키트 {kit} 경유"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "키트 {kit} 경유 (작업 {op}에서 출고)"
 
 msgid "View"
 msgstr "보기"

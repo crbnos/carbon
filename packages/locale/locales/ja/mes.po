@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "ラインフィードを読み込めませんでした"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "部品の詳細を読み込めませんでした。"
 
 msgid "Could not look up this label. Try again."
 msgstr "このラベルを検索できませんでした。再試行してください。"
@@ -1961,7 +1961,7 @@ msgstr "資材が必要"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "{0} 必要"
 
 msgid "New"
 msgstr "新規"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "利用可能な追跡対象エンティティが見つかりません"
 
 msgid "No bin"
-msgstr ""
+msgstr "ビン未設定"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "在庫なし · 発注済"
 
 msgid "None on hand"
-msgstr ""
+msgstr "手持ち在庫なし"
 
 msgid "None on the shelf"
 msgstr "棚にありません"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "ERP を開く"
 
 msgid "Open item"
-msgstr ""
+msgstr "オープン品目"
 
 msgid "Open item image"
 msgstr "品目の画像を開く"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "段取り、タイマー実行中"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "棚の在庫不足"
 
 msgid "short"
 msgstr "短縮"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "ステーション: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "ライン上のステーション"
 
 msgid "stations short"
 msgstr "ステーション不足"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "ステップが未記録です"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "この拠点の在庫"
 
 msgid "Stock at:"
 msgstr "在庫場所："
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "確認"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "キット {kit} 経由"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "キット {kit} 経由（工程 {op} で払出）"
 
 msgid "View"
 msgstr "表示"

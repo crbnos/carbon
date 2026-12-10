@@ -928,7 +928,7 @@ msgid "Could not load the line feed"
 msgstr "Nie udało się wczytać zasilania linii"
 
 msgid "Could not load the part's details."
-msgstr ""
+msgstr "Nie udało się wczytać szczegółów części."
 
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
@@ -1961,7 +1961,7 @@ msgstr "Potrzebny materiał"
 
 #. placeholder {0}: quantity(station.need)
 msgid "Needs {0}"
-msgstr ""
+msgstr "Potrzeba: {0}"
 
 msgid "New"
 msgstr "Nowy"
@@ -2018,7 +2018,7 @@ msgid "No available tracked entities found"
 msgstr "Nie znaleziono dostępnych śledzonych jednostek"
 
 msgid "No bin"
-msgstr ""
+msgstr "Brak pojemnika"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Nie znaleziono kamery. Zamiast tego wybierz plik."
@@ -2238,7 +2238,7 @@ msgid "None in stock · On order"
 msgstr "Brak w zapasie · zamówione"
 
 msgid "None on hand"
-msgstr ""
+msgstr "Brak na stanie"
 
 msgid "None on the shelf"
 msgstr "Brak na półce"
@@ -2367,7 +2367,7 @@ msgid "Open ERP"
 msgstr "Otwórz ERP"
 
 msgid "Open item"
-msgstr ""
+msgstr "Otwarty artykuł"
 
 msgid "Open item image"
 msgstr "Otwórz zdjęcie artykułu"
@@ -3315,7 +3315,7 @@ msgid "Setup, timer running"
 msgstr "Przezbrojenie, licznik działa"
 
 msgid "Shelf short"
-msgstr ""
+msgstr "Niedobór na półce"
 
 msgid "short"
 msgstr "krótkie"
@@ -3481,7 +3481,7 @@ msgid "Station: {stationName}"
 msgstr "Stacja: {stationName}"
 
 msgid "Stations on the line"
-msgstr ""
+msgstr "Stanowiska na linii"
 
 msgid "stations short"
 msgstr "stanowiska z brakami"
@@ -3509,7 +3509,7 @@ msgid "Steps are missing"
 msgstr "Brakuje kroków"
 
 msgid "Stock at this location"
-msgstr ""
+msgstr "Zapas w tej lokalizacji"
 
 msgid "Stock at:"
 msgstr "Stan magazynowy w:"
@@ -4053,10 +4053,10 @@ msgid "Verify"
 msgstr "Zweryfikuj"
 
 msgid "via Kit {kit}"
-msgstr ""
+msgstr "przez zestaw {kit}"
 
 msgid "via Kit {kit} (issued at op {op})"
-msgstr ""
+msgstr "przez zestaw {kit} (wydano w operacji {op})"
 
 msgid "View"
 msgstr "Wyświetl"
