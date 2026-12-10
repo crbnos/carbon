@@ -17,7 +17,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { forwardRef } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 
@@ -55,6 +55,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const { getInputProps, error } = useField(name);
     const formState = useFormStateContext();
     const isDisabled =
@@ -78,7 +79,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
             <VStack spacing={1}>
               {label && (
                 <Label
-                  htmlFor={name}
+                  htmlFor={fieldId}
                   className="text-sm text-foreground cursor-pointer"
                 >
                   <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
@@ -89,7 +90,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
               )}
             </VStack>
             <Switch
-              id={name}
+              id={fieldId}
               variant={variant}
               {...getInputProps()}
               checked={value}
@@ -120,7 +121,7 @@ const Boolean = forwardRef<HTMLInputElement, FormBooleanProps>(
         {/* A switch is always on or off, never blank: its checkbox validator
             reads as optional, so the tag shows only when a form asks. */}
         {label && (
-          <FormLabel htmlFor={name} isOptional={isOptional ?? false}>
+          <FormLabel htmlFor={fieldId} isOptional={isOptional ?? false}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}

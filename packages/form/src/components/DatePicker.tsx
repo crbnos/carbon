@@ -20,7 +20,7 @@ import { parseDate } from "@internationalized/date";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -82,6 +82,7 @@ const DatePicker = ({
   const isDisabled =
     formState.isDisabled || formState.isReadOnly || isDisabledProp;
   const { validate } = useFormContext();
+  const fieldId = useFieldId(name);
   const {
     error,
     defaultValue,
@@ -138,7 +139,7 @@ const DatePicker = ({
     >
       {label && inlineField.showLabel && (
         <FormLabel
-          htmlFor={name}
+          htmlFor={fieldId}
           isOptional={isRequired ? false : (fieldIsOptional ?? false)}
         >
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

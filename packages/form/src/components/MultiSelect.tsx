@@ -16,7 +16,7 @@ import {
 import { getTestId } from "@carbon/testing";
 
 import type { ReactNode } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
@@ -79,6 +79,7 @@ const MultiSelect = ({
   emptyMessage,
   ...props
 }: MultiSelectProps) => {
+  const fieldId = useFieldId(name);
   const { error, isOptional: fieldIsOptional } = useField(name);
   const [value, setValue] = useControlFieldWithValue<string[]>(
     name,
@@ -101,7 +102,7 @@ const MultiSelect = ({
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
+        <FormLabel htmlFor={fieldId} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}

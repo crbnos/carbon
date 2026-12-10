@@ -15,7 +15,7 @@ import type {
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
-import { addMethodPart } from "../items/method.ts";
+import { addMethodPart, saveMethod } from "../items/method.ts";
 import { laterDate } from "../made-up.ts";
 
 export const newJob = form<TestFormInput<typeof jobValidator>>("job");
@@ -64,6 +64,24 @@ export class Job extends TestRecord<Made<typeof create>> {
   }) {
     await this.app.goto(this.page);
     await addMethodPart(this.ui, input);
+  }
+
+  /** Sets the labor time of each operation on its method, then saves every
+   *  change as one revision. */
+  async retimeOperations(
+    times: {
+      operation: { entered: { description: string } };
+      laborTime: number;
+    }[]
+  ) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    for (const { operation, laborTime } of times) {
+      const { description } = operation.entered;
+      await ui.named(description).click();
+      await ui.line(description).type("Labor Time", laborTime);
+    }
+    await saveMethod(ui);
   }
 
   /** Releases the job to the shop floor. A job needs an operation first. */

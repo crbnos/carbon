@@ -194,6 +194,13 @@ export class Operation extends TestRecord<Made<typeof create>> {
         );
     },
     /** Its form on the job shows what was `entered`. */
+    /** Its row on the job's method, read again from the server, shows `laborTime`. */
+    takes: async (laborTime: number) => {
+      await this.app.goto(this.jobPage);
+      const { description } = this.made.entered;
+      await this.ui.named(description).click();
+      await this.ui.line(description).shows({ laborTime });
+    },
     matchesEntered: async () => {
       await this.app.goto(this.jobPage);
       const { description } = this.made.entered;

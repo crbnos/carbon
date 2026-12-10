@@ -99,6 +99,11 @@ export type FormProps<DataType, Subaction extends string | undefined> = {
    */
   subaction?: Subaction;
   /**
+   * Prefixes each field's element id. Give one to a form that can render
+   * beside another form with the same field names, so each label names its own input.
+   */
+  fieldIdPrefix?: string;
+  /**
    * Reset the form to the default values after the form has been successfully submitted.
    * This is useful if you want to submit the same form multiple times,
    * and don't redirect in-between submissions.
@@ -263,6 +268,7 @@ export function ValidatedForm<
   formRef: formRefProp,
   onReset,
   subaction,
+  fieldIdPrefix,
   resetAfterSubmit = false,
   disableFocusOnError = false,
   isDisabled = false,
@@ -481,6 +487,7 @@ export function ValidatedForm<
       formId: form.formOptions.formId,
       action,
       subaction,
+      fieldIdPrefix,
       defaultValuesProp: defaultValues,
       fetcher,
       validatorSchema: validator,
@@ -494,6 +501,7 @@ export function ValidatedForm<
       customFocusHandlers,
       defaultValues,
       fetcher,
+      fieldIdPrefix,
       form.formOptions.formId,
       subaction,
       validator

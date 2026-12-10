@@ -13,7 +13,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { useId } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type RadiosProps = {
@@ -31,6 +31,7 @@ const Radios = ({
   options,
   orientation = "vertical"
 }: RadiosProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const formState = useFormStateContext();
   const isDisabled = formState.isDisabled || formState.isReadOnly;
@@ -41,7 +42,7 @@ const Radios = ({
       {label && (
         <FormLabel
           id={`${id}-label`}
-          htmlFor={name}
+          htmlFor={fieldId}
           isOptional={fieldIsOptional ?? false}
         >
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
@@ -49,7 +50,7 @@ const Radios = ({
       )}
       <RadioGroup
         {...getInputProps({
-          id: name
+          id: fieldId
         })}
         // A label's `for` cannot name a radiogroup (a div): name it by id.
         aria-labelledby={label ? `${id}-label` : undefined}

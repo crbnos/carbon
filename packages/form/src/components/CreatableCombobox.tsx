@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import { forwardRef } from "react";
 
 import { flushSync } from "react-dom";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useAutoSelectSingleOption } from "../internal/autoSelectSingleOption";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
@@ -65,6 +65,7 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -110,7 +111,7 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
       >
         {label && inlineField.showLabel && (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isConfigured={isConfigured}
             onConfigure={onConfigure}
             isOptional={resolvedIsOptional}
@@ -120,12 +121,12 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
         )}
         <input
           {...getInputProps({
-            id: name,
+            id: fieldId,
             value: value ?? ""
           })}
           type="hidden"
           name={name}
-          id={name}
+          id={fieldId}
         />
         <CreatableComboboxBase
           ref={ref}

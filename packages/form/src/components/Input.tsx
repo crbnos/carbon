@@ -18,7 +18,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { ChangeEvent, ReactNode } from "react";
 import { forwardRef, useState } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import type { ValidationBehaviorOptions } from "../internal/getInputProps";
 
@@ -58,6 +58,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -86,7 +87,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
       >
         {label ? (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isOptional={resolvedIsOptional}
             isConfigured={isConfigured}
             onConfigure={onConfigure}
@@ -94,7 +95,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         ) : (
-          <label htmlFor={name} className="sr-only">
+          <label htmlFor={fieldId} className="sr-only">
             {rest.placeholder ?? name}
           </label>
         )}
@@ -104,7 +105,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
             <InputBase
               ref={ref}
               {...getInputProps({
-                id: name,
+                id: fieldId,
                 ...rest
               })}
               maxLength={characterLimit ?? maxLength}
@@ -118,7 +119,7 @@ const Input = forwardRef<HTMLInputElement, FormInputProps>(
           <InputBase
             ref={ref}
             {...getInputProps({
-              id: name,
+              id: fieldId,
               ...rest
             })}
             maxLength={characterLimit ?? maxLength}

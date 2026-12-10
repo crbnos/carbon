@@ -22,7 +22,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import { forwardRef, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { IoMdAdd, IoMdClose } from "react-icons/io";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useFieldArray } from "../internal/state/fieldArray";
 
@@ -148,6 +148,7 @@ type ArrayInputProps = InputProps & {
 
 const ArrayInput = forwardRef<HTMLInputElement, ArrayInputProps>(
   ({ name, onRemove, removeLabel, isDisabled, isReadOnly, ...rest }, ref) => {
+    const fieldId = useFieldId(name);
     const { getInputProps, error } = useField(name);
 
     return (
@@ -160,7 +161,7 @@ const ArrayInput = forwardRef<HTMLInputElement, ArrayInputProps>(
           <InputBase
             ref={ref}
             {...getInputProps({
-              id: name,
+              id: fieldId,
               ...rest
             })}
             isDisabled={isDisabled}

@@ -28,7 +28,7 @@ import { forwardRef, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { IoMdAdd, IoMdClose } from "react-icons/io";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useFieldArray } from "../internal/state/fieldArray";
 
@@ -167,6 +167,7 @@ const ArrayNumericInput = ({
   isReadOnly,
   ...rest
 }: ArrayNumericInputProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error } = useField(name);
 
   return (
@@ -179,7 +180,7 @@ const ArrayNumericInput = ({
         <NumberField
           // @ts-expect-error
           {...getInputProps({
-            id: name,
+            id: fieldId,
             ...rest
           })}
           isDisabled={isDisabled}

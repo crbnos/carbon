@@ -94,6 +94,8 @@ function RowForm({
       key={`${row.lineageId}:${resetKey}`}
       validator={methodRowFieldsValidator}
       defaultValues={row}
+      // Several rows can be open at once, each a form with the same field names.
+      fieldIdPrefix={`${row.lineageId}-`}
       isDisabled={isDisabled}
       // Enter in a field must not post the form: the editor saves on review.
       onSubmit={(_, event) => event.preventDefault()}

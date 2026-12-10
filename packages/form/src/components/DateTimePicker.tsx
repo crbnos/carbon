@@ -23,7 +23,7 @@ import {
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
 
@@ -69,6 +69,7 @@ const DateTimePicker = ({
   const isDisabled =
     formState.isDisabled || formState.isReadOnly || isDisabledProp;
   const { validate } = useFormContext();
+  const fieldId = useFieldId(name);
   const {
     error,
     defaultValue,
@@ -116,7 +117,7 @@ const DateTimePicker = ({
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
+        <FormLabel htmlFor={fieldId} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}

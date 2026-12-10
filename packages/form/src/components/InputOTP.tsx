@@ -14,7 +14,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect } from "react";
-import { useControlField, useField } from "../hooks";
+import { useControlField, useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import type { ValidationBehaviorOptions } from "../internal/getInputProps";
 import { useFormContext } from "../userFacingFormContext";
@@ -51,6 +51,7 @@ const InputOTP = forwardRef<HTMLInputElement, FormInputOTPProps>(
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const { error, isOptional: fieldIsOptional } = useField(name);
     const [value, setValue] = useControlField<string>(name);
     const formState = useFormStateContext();
@@ -71,7 +72,7 @@ const InputOTP = forwardRef<HTMLInputElement, FormInputOTPProps>(
       >
         {label ? (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isOptional={resolvedIsOptional}
             isConfigured={isConfigured}
             onConfigure={onConfigure}

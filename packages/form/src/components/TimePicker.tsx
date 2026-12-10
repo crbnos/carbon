@@ -18,7 +18,7 @@ import type {
 } from "@internationalized/date";
 import { parseTime } from "@internationalized/date";
 import { useState } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type TimePickerProps = {
@@ -34,6 +34,7 @@ type TimeValue = Time | CalendarDateTime | ZonedDateTime;
 const TimePicker = ({ name, label, termId, onChange }: TimePickerProps) => {
   const formState = useFormStateContext();
   const isDisabled = formState.isDisabled || formState.isReadOnly;
+  const fieldId = useFieldId(name);
   const {
     error,
     defaultValue,
@@ -53,7 +54,7 @@ const TimePicker = ({ name, label, termId, onChange }: TimePickerProps) => {
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
+        <FormLabel htmlFor={fieldId} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}

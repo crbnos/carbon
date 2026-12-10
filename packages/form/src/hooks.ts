@@ -67,6 +67,15 @@ export type FieldProps = {
 };
 
 /**
+ * The element id of the field `name`: the name itself, after the form's
+ * `fieldIdPrefix` when it has one.
+ */
+export const useFieldId = (name: string) => {
+  const { fieldIdPrefix } = useInternalFormContext("useFieldId");
+  return fieldIdPrefix ? `${fieldIdPrefix}${name}` : name;
+};
+
+/**
  * Provides the data and helpers necessary to set up a field.
  */
 export const useField = (
